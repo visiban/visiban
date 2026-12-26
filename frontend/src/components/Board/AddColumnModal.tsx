@@ -8,6 +8,7 @@ import { IntakeNoteIcon } from "./IntakeColumnCallout";
 import ModalWrapper from "../shared/ModalWrapper";
 import { isImeComposing } from "../../utils/imeComposition";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { ChevronDownIcon } from "../Layout/shellIcons";
 
 interface Props {
   boardId: number;
@@ -103,17 +104,23 @@ export default function AddColumnModal({ boardId, onAdded, onClose, boardColors,
         {positionOptions.length > 0 && (
           <div className="min-w-0">
             <label htmlFor="add-column-position" className="text-xs text-fg-tertiary mb-1 block">Position</label>
-            <select
-              id="add-column-position"
-              value={position}
-              onChange={(e) => onPositionChange?.(e.target.value)}
-              disabled={saving !== false}
-              aria-describedby={willBecomeIntake ? "add-column-intake" : undefined}
-              title={positionLabel}
-              className="w-full min-w-0 truncate bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {positionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            {/* appearance-none: WebKit ignores min-height and padding on a natively drawn select, so we draw the arrow. */}
+            <div className="relative">
+              <select
+                id="add-column-position"
+                value={position}
+                onChange={(e) => onPositionChange?.(e.target.value)}
+                disabled={saving !== false}
+                aria-describedby={willBecomeIntake ? "add-column-intake" : undefined}
+                title={positionLabel}
+                className="peer w-full min-w-0 truncate appearance-none bg-surface border border-line rounded pl-3 pr-8 py-1.5 text-sm text-fg-secondary max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {positionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-fg-tertiary peer-disabled:opacity-40">
+                <ChevronDownIcon />
+              </span>
+            </div>
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">

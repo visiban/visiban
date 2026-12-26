@@ -5155,7 +5155,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onSelect: onRenameBoard,
       });
     }
-    // #3336: appends at the end. The toolbar's "+ Column" is gone; this, ⌘K and the column menu are the keyboard paths.
+    // #3527: defaults to just before the trailing done columns. The toolbar's "+ Column" is gone; this, ⌘K and the column menu are the keyboard paths.
     if (canAddStructure) {
       items.push({
         id: "add-column",

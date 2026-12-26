@@ -2674,7 +2674,7 @@ describe('BoardView', () => {
       expect(published()).toEqual([])
     }
 
-    it('Board actions "Add column…" appends; the toolbar has no Add column', async () => {
+    it('Board actions "Add column…" needs no reorder with no done column; the toolbar has no Add column', async () => {
       const ctx = setup()
       render(<BoardView {...defaultProps()} />)
       await act(async () => {})
@@ -2917,7 +2917,8 @@ describe('BoardView', () => {
       })
 
       it('prefills the chosen spot for the column menu, the header separators and a lane separator', async () => {
-        const { container } = await renderBoard()
+        const view = await renderBoard()
+        const { container } = view
         await click('Add left of To Do')
         expect(line()).toBe(start)
         await click('Add right of To Do')
@@ -2932,6 +2933,10 @@ describe('BoardView', () => {
         }
         await userEvent.setup().click(screen.getByTestId('lane-sep-before-11-20'))
         expect(line()).toBe(between)
+        // Done first, so this separator's spot (the start) differs from the default.
+        await setColumns(view, [done, todo])
+        await userEvent.setup().click(screen.getByTestId('lane-sep-before-11-20'))
+        expect(line()).toBe(start)
       })
 
       const reorder = () => vi.mocked(mockBoardContextValue.reorderColumns)
@@ -2965,6 +2970,17 @@ describe('BoardView', () => {
         await click('Confirm Add')
         // Appending needs no order call.
         expect(reorder()).not.toHaveBeenCalled()
+      })
+
+      it('still reorders when the column already on the board is not where the select says', async () => {
+        const view = await renderBoard()
+        openPalette()
+        await pick(String(done.id))
+        await startAdd()
+        // The WS echo landed first, somewhere other than the chosen end.
+        await setColumns(view, [column(99, 'New Column'), todo, done])
+        await finishAdd(99)
+        expect(reorder().mock.calls.at(-1)![0]).toEqual([todo.id, done.id, 99])
       })
 
       it('keeps the intake note in step with the select', async () => {

@@ -165,6 +165,8 @@ describe('AddColumnModal Position field (#3527)', () => {
     expect(name).toHaveAccessibleDescription('Position: After “To Do”.')
     expect(name.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(select.compareDocumentPosition(screen.getByLabelText('WIP limit (optional)')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // WebKit ignores min-height on a natively drawn select, which would leave it under 44px on touch.
+    expect(select).toHaveClass('appearance-none')
     expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual(positionOptions.map((o) => o.label))
     expect(select).not.toHaveAttribute('aria-describedby')
   })
