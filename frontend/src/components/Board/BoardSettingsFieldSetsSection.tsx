@@ -373,7 +373,8 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
                       ))}
                     </div>
                   </fieldset>
-                  <fieldset className="flex flex-col gap-1">
+                  {/* `min-w-0`: a fieldset is otherwise never narrower than its longest word, so a lane name pushed it out (#2883). */}
+                  <fieldset className="flex flex-col gap-1 min-w-0">
                     <legend className="text-xs text-fg-muted mb-1">Shows on</legend>
                     <label className="flex items-center gap-1.5 text-sm max-sm:min-h-11">
                       <input type="radio" className="accent-primary" name="fs-scope" checked={draft.scope === "all"} onChange={() => setDraft({ ...draft, scope: "all", swimlanes: [] })} />Every card

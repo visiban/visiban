@@ -760,9 +760,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             <>
             <ul className="mt-2 space-y-1.5" aria-label={currentColumn ? `To finish in ${currentColumn.name}` : "To finish in this column"}>
               {tracks.map((t) => (
-                <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
-                  <span>{t.name}</span>
-                  <span className="font-semibold">
+                <li key={t.id} className="flex flex-wrap justify-between gap-x-3 rounded-md border border-line px-3 py-1.5 text-sm">
+                  <span className="min-w-[8ch] break-words">{t.name}</span>
+                  <span className="ml-auto shrink-0 font-semibold">
                     {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? (t.notSet ? "Not set" : "Open") : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>

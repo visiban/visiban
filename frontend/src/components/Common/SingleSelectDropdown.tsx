@@ -501,8 +501,10 @@ export default function SingleSelectDropdown<T extends string | number>({
     </div>
   );
 
+  // #2883: as a block box the button would be as wide as its longest word. A flex item with `min-w-0` stops at the
+  // container instead and the label wraps; `max-w-full` here, not on the button, leaves a caller's own `max-w-*` alone.
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-start max-w-full">
       <button
         ref={triggerRef}
         id={`${id}-trigger`}
@@ -518,7 +520,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             ? triggerNameFor(ariaLabel, displayLabel, ariaLabelDetail, triggerPrefix)
             : undefined
         }
-        className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
+        className={`max-sm:min-h-11 min-w-0 text-left bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
           (active ?? selected !== null)
             ? "border-primary-soft text-info"
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
@@ -532,7 +534,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         {labelClassName !== undefined ? <span className={labelClassName}>{displayLabel}</span> : <span className="min-w-0 break-words">{displayLabel}</span>}
         {triggerSuffix}
         <svg
-          className="w-3 h-3 text-fg-muted"
+          className="w-3 h-3 text-fg-muted shrink-0"
           viewBox="0 0 16 16"
           fill="currentColor"
         >
