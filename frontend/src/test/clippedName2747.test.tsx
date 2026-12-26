@@ -45,6 +45,43 @@ describe('ClippedName (#2747)', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
+  it('opens again on a second tap while the name still holds focus, and closes for a pen outside', () => {
+    render(<ClippedName name={LONG}><span className="truncate">{LONG}</span></ClippedName>)
+    const name = screen.getByText(LONG)
+    act(() => name.focus())
+    settle()
+    const outside = (pointerType: string) => {
+      const e = new Event('pointerdown', { bubbles: true })
+      Object.defineProperty(e, 'pointerType', { value: pointerType })
+      act(() => { document.body.dispatchEvent(e) })
+    }
+    outside('mouse')
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    outside('pen')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(name).toHaveFocus()
+    fireEvent.click(name)
+    settle()
+    expect(screen.getByRole('tooltip')).toHaveTextContent(LONG)
+  })
+
+  it('measures an inner label, and holds the reveal back while the popover is open', () => {
+    const textRef = createRef<HTMLSpanElement>()
+    const ui = (suspended: boolean) => (
+      <ClippedName name={LONG} interactive textRef={textRef} suspended={suspended}>
+        <button type="button"><span ref={textRef}>{LONG}</span></button>
+      </ClippedName>
+    )
+    const { rerender } = render(ui(false))
+    const button = screen.getByRole('button')
+    expect(button).not.toHaveAttribute('tabindex')
+    act(() => button.focus())
+    settle()
+    expect(screen.getByRole('tooltip')).toHaveTextContent(LONG)
+    rerender(ui(true))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it('adds no tab stop and no tooltip when the name fits, and drops both when it starts to fit', () => {
     textWidth = 100
     render(<ClippedName name={LONG}><span className="truncate">{LONG}</span></ClippedName>)

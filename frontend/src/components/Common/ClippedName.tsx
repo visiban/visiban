@@ -1,4 +1,4 @@
-import { cloneElement, useCallback, useLayoutEffect, useState, type ReactElement, type Ref } from "react";
+import { cloneElement, useCallback, useLayoutEffect, useState, type ReactElement, type Ref, type RefObject } from "react";
 import { assignRef } from "../../utils/assignRef";
 import Tooltip from "./Tooltip";
 
@@ -10,6 +10,10 @@ interface Props {
    * name becomes a tab stop, but only while it is clipped.
    */
   interactive?: boolean;
+  /** The element inside the child that clips, when it is not the child itself (the board switcher's label, which clamps to two lines on a phone). */
+  textRef?: RefObject<HTMLElement | null>;
+  /** Hold the reveal back while the child's own popover is open. */
+  suspended?: boolean;
   /** One DOM element (or a router link) that carries `truncate` and renders `name`, with no `title`. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accepts any cloned child element; only cloneElement's shape matters here
   children: ReactElement<any>;
@@ -26,19 +30,21 @@ const PLAIN_STOP =
  * adds no tab stop. A CSS clip never shortens what a screen reader reads, so the tooltip is not a description
  * of the name: it would be read twice.
  */
-export default function ClippedName({ name, interactive = false, children }: Props) {
+export default function ClippedName({ name, interactive = false, textRef, suspended = false, children }: Props) {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [clipped, setClipped] = useState(false);
 
   useLayoutEffect(() => {
-    if (!el) return;
-    const measure = () => setClipped(el.scrollWidth > el.clientWidth);
+    const text = textRef ? textRef.current : el;
+    if (!text) return;
+    // A clamped label hides whole lines. A one-line name is judged by width only: its descenders can overflow the line box.
+    const measure = () => setClipped(text.scrollWidth > text.clientWidth || (!!textRef && text.scrollHeight > text.clientHeight + 4));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    ro.observe(text);
     return () => ro.disconnect();
-  }, [el, name]);
+  }, [el, name, textRef]);
 
   // cloneElement's `ref` replaces the child's own (the rename button's focus return), so forward to both.
   const childRef = (children.props as { ref?: Ref<HTMLElement> }).ref;
@@ -49,7 +55,7 @@ export default function ClippedName({ name, interactive = false, children }: Pro
 
   const plainStop = clipped && !interactive;
   return (
-    <Tooltip content={name} wrap describe={false} disabled={!clipped}>
+    <Tooltip content={name} wrap describe={false} disabled={!clipped || suspended} openOnClick={plainStop}>
       {cloneElement(children, {
         ref,
         ...(plainStop && { tabIndex: 0, className: `${children.props.className ?? ""} ${PLAIN_STOP}` }),
