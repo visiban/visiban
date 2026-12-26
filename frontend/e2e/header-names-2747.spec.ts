@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures/test'
-import { routeAuth } from './helpers'
+import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, BOARD_LIST_ITEM, BOARD_USER } from './fixtures/board'
 
 // #2747 (owner ruling 2026-12-26): a long name in a fixed-height header is revealed in full on focus or tap, the
@@ -141,4 +141,20 @@ test('a clipped breadcrumb link reveals its name on focus and still opens the gr
   await expect(page).toHaveURL(/\/groups\/1$/)
   await expect(header.getByRole('heading', { level: 1 })).toContainText(LONG)
   await context.close()
+})
+
+test('the board switcher reveals a clipped board name on focus, and not while its panel is open (#2747)', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 })
+  await routeAuth(page)
+  await routeBoard(page, { ...BOARD_FULL, name: LONG })
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  const header = page.getByRole('banner')
+  const trigger = header.getByRole('button', { name: `${LONG}, switch board` })
+  await expect(trigger).toBeVisible()
+  const height = (await header.boundingBox())!.height
+  await trigger.focus()
+  await expectRevealed(page, header, LONG, height)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Switch board' })).toBeVisible()
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
 })
