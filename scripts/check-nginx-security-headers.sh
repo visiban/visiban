@@ -46,7 +46,9 @@
 #                  CONTROL: a copy of the plain-HTTP template with an
 #                  `add_header X-Test` in `location /api/` must fail, so a
 #                  runtime check that can no longer fail is caught. Needs bash,
-#                  curl, openssl, envsubst.
+#                  curl, openssl, envsubst. The same requests also check the
+#                  request log: one line each, with a route-shaped path. Its own
+#                  negative control is a copy that logs $request.
 #
 #   (no argument)  also fails when the CI job's nginx image differs from the base
 #                  frontend/Dockerfile(.prod) ships or the one
@@ -380,6 +382,7 @@ run_config() {
     -e "s#http://backend:8000#http://127.0.0.1:$STUB_PORT#g" \
     -e "s#/usr/share/nginx/html#$w/html#g" \
     -e "s#/etc/letsencrypt/live/localhost/#$w/certs/#g" \
+    -e "s#/var/log/nginx/#$w/#g" \
     "$rendered"
   # The stub upstream: answers every proxied path with 200 and no headers of
   # its own, so whatever security header reaches the client came from nginx.
@@ -387,6 +390,8 @@ run_config() {
 server {
     listen 127.0.0.1:$STUB_PORT;
     location / { default_type text/plain; return 200 "stub\n"; }
+    # Closes the connection without an answer, which nginx reports as a 502.
+    location /media/down/ { return 444; }
 }
 EOF
   cat > "$w/nginx.conf" <<EOF
@@ -445,7 +450,28 @@ EOF
     [ "$kind" = tls ] && want Strict-Transport-Security 'max-age=[0-9]+'
   done
 
-  [ "$bad" -eq 0 ] && echo "  ok   ${src#"$ROOT"/} ($kind):$seen"
+  # The request log: a planted value in the path, query and Referer of requests
+  # that succeed, miss a file and fail upstream appears in neither log file.
+  local planted="plantedValue-Zq73xw" line logged
+  for path in "/api/share/$planted/?q=$planted" "/media/down/$planted" "/assets/$planted.js" "/?q=$planted"; do
+    curl -sS -o /dev/null --max-time 5 -H "Referer: $base/share/$planted" "${curl_args[@]+"${curl_args[@]}"}" "$base$path" \
+      || { echo "FAIL $src $path: request failed"; bad=1; }
+  done
+  if [ "$kind" = tls ]; then
+    curl -sS -o /dev/null --max-time 5 --resolve localhost:80:127.0.0.1 "http://localhost/share/$planted" || bad=1
+  fi
+  if grep -q "$planted" "$w/access.log" "$w/error.log"; then
+    echo "FAIL $src: a log holds more than the route shape:"; grep -h "$planted" "$w/access.log" "$w/error.log" | sed -n "1,3p"; bad=1
+  fi
+  case "$kind" in
+    image) logged='GET /api/share/\* HTTP/1.1" 404|GET /assets/\* HTTP/1.1" 404|GET / HTTP/1.1" 200' ;;
+    *) logged='GET /api/share/\* HTTP/1.1" 200|GET /media/\* HTTP/1.1" 502|GET /assets/\* HTTP/1.1" 404|GET / HTTP/1.1" 200' ;;
+  esac
+  while IFS= read -r line; do
+    grep -qE "\"$line" "$w/access.log" || { echo "FAIL $src: no request log line matches: $line"; bad=1; }
+  done <<< "$(tr '|' '\n' <<< "$logged")"
+
+  [ "$bad" -eq 0 ] && echo "  ok   ${src#"$ROOT"/} ($kind):$seen; request log"
   nginx -c "$w/nginx.conf" -s quit 2>/dev/null || true
   # Wait for the old master to release the ports before the next config binds them.
   local i=0
@@ -474,6 +500,16 @@ runtime() {
     echo "  ok   negative control: a location add_header in /api/ drops the headers and is detected"
   fi
 
+  sed 's/$request_method $visiban_log_path $server_protocol/$request/' "$HTTP_TEMPLATE" > "$w/neglog.conf"
+  rc=0; run_config "$w/neglog.conf" http "$w/neglog" > "$w/neglog.log" 2>&1 || rc=$?
+  if [ "$rc" -eq 0 ] || ! grep -q 'more than the route shape' "$w/neglog.log"; then
+    echo "FAIL negative control: a log format with \$request was NOT detected at runtime"
+    sed 's/^/    /' "$w/neglog.log"
+    bad=1
+  else
+    echo "  ok   negative control: a log format with \$request is detected"
+  fi
+
   [ "$bad" -eq 0 ] && echo "=== --runtime: PASSED (every path of every config sends the full set) ===" \
                    || echo "=== --runtime: FAILED ==="
   return "$bad"
@@ -490,6 +526,6 @@ case "${1:-}" in
     else
       exit 1
     fi ;;
-  -h|--help) sed -n '2,74p' "$0" ;;
+  -h|--help) sed -n '2,76p' "$0" ;;
   *) echo "Usage: $0 [--self-test | --runtime]" >&2; exit 1 ;;
 esac

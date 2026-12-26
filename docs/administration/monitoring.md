@@ -33,7 +33,7 @@ docker compose -f docker-compose.prod.yml logs -f backend nginx
 | `backend-init` | Migration and static file errors at startup |
 | `backend` | Application errors and warnings |
 | `backend-analytics` | Errors on the Analytics and Summary views |
-| `nginx` | Requests, proxy errors such as `502` |
+| `nginx` | [Requests](#request-log-format), with proxy errors such as `502` |
 | `db`, `valkey` | Database and cache problems |
 | `certbot` | Certificate renewal |
 | `scheduler`, `webhook-dispatcher`, `backup` | Optional jobs, when you enabled them |
@@ -79,6 +79,25 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 - **On a request record,** `message` is the status text (`Not Found`), not the text you see in the `text` format. Match on `status_code` and `route` instead.
 - **Accept lines that are not JSON.** These are not converted: the server's access log, output that management commands print, anything written before logging is configured at startup, and nginx, PostgreSQL and Valkey output.
 - **Tracebacks are not scrubbed.** They contain the exception's own text, so give log storage the same access rules as the database.
+
+## Request log format
+
+nginx and the backend each write one line per request, with the method, a route-shaped path, the status and the size. A route-shaped path keeps the fixed words and numeric ids of a URL, writes `*` for any other part, and leaves out the query string.
+
+| Process | Line |
+|---|---|
+| Backend, HTTP | `203.0.113.7:51234 - - [26/Dec/2026:14:05:09] "GET /api/v1/boards/12/cards/" 200 5120` |
+| Backend, WebSocket | `203.0.113.7:51234 - - [26/Dec/2026:14:05:10] "WSCONNECT /ws/boards/12/" - -` |
+| nginx | `203.0.113.7 - - [26/Dec/2026:14:05:09 +0000] "GET /api/v1/boards/12/* HTTP/1.1" 200 5120 "-" "Mozilla/5.0" "-" 0.042 "10.0.0.5:8000" "200"` |
+
+- **nginx** keeps only the start of the path. Look up the full route in the backend line for the same time.
+- **After the user agent,** nginx writes the `X-Forwarded-For` header, the request time in seconds, the backend's address and the backend's status.
+- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
+- **Backend warnings** such as `Not Found: /api/v1/boards/12/` use the same paths.
+
+**Watch out:** since 1.3, a log parser that reads the full URL or the referrer needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
+
+A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
 
 ## Operational metrics
 
