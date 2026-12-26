@@ -3191,8 +3191,8 @@ check_log_format() {
   local bad=0 out got
   # One LOG_FORMAT per container that gets DJANGO_SECRET_KEY, i.e. loads settings.
   if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backend.settings.logFormat=json 2>&1)"; then
-    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | [.env[].name] as $n | select($n | contains(["DJANGO_SECRET_KEY"])) | "value:" + ([.env[] | select(.name == "LOG_FORMAT") | .value] | join(","))' <<< "$out" | sed '/^$/d' | sort -u)"
-    [ "$got" = "value:json" ] || { fail "logFormat=json must set LOG_FORMAT=json once in every container that loads settings (got '${got}')"; bad=1; }
+    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | "secret=" + ([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length | tostring) + " format=" + ([.env[] | select(.name == "LOG_FORMAT") | .value] | join(","))' <<< "$out" | grep '^secret=1' | sort -u)" || true
+    [ "$got" = "secret=1 format=json" ] || { fail "logFormat=json must set LOG_FORMAT=json once in every container that loads settings (got '$(tr '\n' ';' <<< "$got")')"; bad=1; }
   else
     fail "backend.settings.logFormat=json does not render: $(first_line <<< "$out")"; bad=1
   fi
