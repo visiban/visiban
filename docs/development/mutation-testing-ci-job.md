@@ -23,15 +23,15 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
 
 | Target | Code | Mutants scored | Excluded by pragma | Tests | Shards |
 |---|---|---:|---:|---|---:|
-| `permissions` | `boards/permissions.py` | 172 | 4 | the five RBAC files | 1 (3 until #3277) |
-| `cards` | `boards/services/cards.py` | 374 | 0 | the 13 files of the 2026-10-09 whole-module re-measure (movement suites, view suites, both gap files) | 14 (16 until #3277) |
+| `permissions` | `boards/permissions.py` | 172 | 4 | the RBAC files, plus `test_swimlane_field_thresholds_2217` added by #3276 | 1 (3 until #3277) |
+| `cards` | `boards/services/cards.py` | 374 | 0 | the 13 files of the 2026-10-09 whole-module re-measure (movement suites, view suites, both gap files) and the suites added since, last by #3276 | 11 (16 until #3277, 14 until #3276) |
 | `card_movement` | `CardMovement` in `boards/models.py` only | 67 (70 before the #2517 pragmas) | 44 (41 before #2517) | the six movement-record files of the 2026-10-08 re-measure, plus `test_movement_mutation_gaps_2517` | 1 (2 until #3277) |
-| `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 23 files, plus 38 added by #3277 (61 in all) | 34 (29 until #3277) |
+| `import_export` | `boards/views/import_export.py`, whole module | 1826 | 5 | 70 files (23 before #3277; the rest added by #3277 and #3283) | 37 (29 until #3277, 34 until #3276) |
 | **Total** | | **2439** | **53** | | **50** |
 
 **Yes, but:**
 
-- **`permissions` tests:** the five RBAC files are `test_rbac`, `test_rbac_boundaries`, `test_explicit_permissions`, `test_permissions_unit_mutation_gaps`, and `test_permissions_mutation_gaps_2517` for the #2212 card-detail extension registry, the admin-only event predicate and the #1075 absent-subject denial.
+- **`permissions` tests:** #3276 added `test_swimlane_field_thresholds_2217` for the admin-only swimlane threshold redaction (#2217). The first five RBAC files are `test_rbac`, `test_rbac_boundaries`, `test_explicit_permissions`, `test_permissions_unit_mutation_gaps`, and `test_permissions_mutation_gaps_2517` for the #2212 card-detail extension registry, the admin-only event predicate and the #1075 absent-subject denial.
 - **`import_export` tests:**
     - See [2026-12-20 run below the floor: import/export](mutation-testing-history.md#2026-12-20-run-below-the-floor-importexport-3277). The list starts with the nine of the head run (#1502), the remainder run's (#1484), and `test_import_csv_custom_fields` for the #1449 code.
     - `test_import_validators_mutation_gaps_2514` covers the JSON-import validators (#2514; exact-message and boundary tests that call the helpers directly, no database).
@@ -40,6 +40,7 @@ Mutant counts are the `total` and excluded figures from the 2026-10-25 CI mutmut
     - `test_import_entry_requirements_mutation_gaps_2768` covers the field-set and entry-requirement import helpers (#2768).
     - Last, because only a mutant every other file let through reaches them, are `test_import_history_attribution` and `test_import_export_schema_mutation_gaps` (#1930).
     - Also `test_import_export_mutation_gaps_2770` and `test_export_csv_stream_2585` for the #2770 survivors (kept ahead of the two slow schema files in the list).
+    - `test_import_export_mutation_gaps_3283` (no database) and `test_import_export_mutation_gaps_3283_db` cover the survivors of the 2026-12-25 run (#3277, #3283).
 
 **#2514 (JSON-import validators).** The 214 survivors of the weekly run at `d05373ea` are killed by `test_import_validators_mutation_gaps_2514.py`, which calls the helpers directly. They were in the parent-name and lane-tier checks, `_json_skip_counts`, the `_*_error` checkers, `_validate_json_import_values`, `_block_reason_error` and `_imported_card_blocks`.
 
@@ -95,19 +96,30 @@ The new split, sized from those measurements:
 | `card_movement` | 48 x ~65 s = 52 min (job 11/44: 24 mutants in ~26 min) | 2 | 24 | ~26 min (9 m and 28 m jobs measured) |
 | `import_export` | 1786 x ~25 s = 744 min | 29 | 61-62 | ~26 min average at sizing. |
 
+**Re-split after the 2026-12-25 run (#3276).** 13 of the 34 `import_export` shards ran out of the 140 minute run budget (see [2026-12-25 run](mutation-testing-history.md#2026-12-25-run-above-the-floor-not-fully-measured)). Three shards moved from `cards` to `import_export`, and the budget and the job timeout each rose by 15 minutes:
+
+| Target | Mutants (2026-12-25) | Shards | Mutants per shard | Slowest shard |
+|---|---:|---:|---:|---|
+| `permissions` | 237 | 1 | 237 | not re-estimated |
+| `cards` | 990 | 11 (was 14) | 90 | about 125 min (98 min measured for 70-71 mutants) |
+| `card_movement` | 78 | 1 | 78 | not re-estimated |
+| `import_export` | 4419 | 37 (was 34) | 119-120 | see below |
+
+`RUN_BUDGET_S` is 155 minutes and `timeout:` is `180m`. That is about 1.2x the time per `import_export` mutant. It is enough for the shards that missed by up to about 18 mutants, and not by itself for the three worst. It has not been measured; the next run at a quiet hour is the proof. 3 hours is the limit on GitLab's shared runners, so the timeout cannot rise again.
+
 **Yes, but:**
 
 - **`import_export`, observed since the re-shard:** shards 35/50 and 36/50 are the slowest in every run, at 69.1 min (2026-10-25), 82.1 min (2026-10-28) and 66.9 min (2026-11-01) against the former `timeout: 90m`, i.e. as little as about 8 minutes of headroom.
-- **`import_export`, timeout:** both near-60 m jobs of 2026-10-18 (14/44, 15/44) held a hanging mutant, which is the evidence for a long timeout. `timeout` is now `150m` (#2111).
+- **`import_export`, timeout:** both near-60 m jobs of 2026-10-18 (14/44, 15/44) held a hanging mutant, which is the evidence for a long timeout. `timeout` was raised to `150m` (#2111).
 
 Each job spends about 5 minutes on setup on top of the mutants: services, `pip install` of the backend and test requirements, and mutmut's baseline test run (up to ~2.5 min for `cards` at the CI estimate).
 
 - **Original estimate:** the slowest job at about 35 minutes with `timeout: 60m` (1.7x headroom). The 2026-10-10 sizing was an estimate; the 2026-10-18 run is the first measurement that exceeded it, and showed it was too low for `cards`.
-- **Now:** with the re-derived split the average job is about 35 minutes including setup, and `timeout` is `165m` (`150m` from #2111 until #3277, `90m` before that).
+- **Now:** the 50 jobs of 2026-12-25 averaged 105 minutes including setup (87.7 runner-hours in all, on runners shared with merge request pipelines), and `timeout` is `180m` (`165m` from #3277 until #3276, `150m` from #2111, `90m` before that).
 - **Survivors** cost a full test pass instead of a pass to the first failure. At a 3 to 4% survivor rate that adds about a minute to a shard.
 - **A shard that times out** makes the report exit 2 (not measured), never a smaller score.
 - **Why the timeout, not more shards:** the default response to long shards is to raise that target's count (and `parallel:`), but the shard cap is now fully used (below). So the timeout was raised from 60m to 90m (#1818), then to 150m (#2111: the slowest shard reached 82.1 min, about 8 minutes under 90m). mutmut lets a single mutant run 10x the baseline, so one hanging mutant costs minutes that no split can remove, and only timeout headroom absorbs it.
-- **The 150 minute `timeout:`** deliberately exceeds the project's 60 minute default job timeout. As of 2026-10-21 no runner caps it (all seven project runners have no maximum timeout, and GitLab SaaS shared runners allow up to 3 hours).
+- **The 180 minute `timeout:`** (150 minutes when this was checked) deliberately exceeds the project's 60 minute default job timeout. As of 2026-10-21 no runner caps it (all seven project runners have no maximum timeout, and GitLab SaaS shared runners allow up to 3 hours).
 - **Why #2111 raised the timeout instead of rebalancing:** the dealing is round-robin, so every `import_export` shard has 61-62 mutants and the same expected cost.
 
     Shards 35/50 and 36/50 (`import_export` shards 14 and 15) are slow because of which mutants land on them (slow or hanging ones), not their count, and there is no per-mutant timing to deal them apart. Moving one shard from another target would cut `import_export` shards by about 3%, which is noise against a 55 to 82 minute spread.
@@ -184,7 +196,7 @@ About 145 `import_export` mutants (1780 now against 1635 measured) belong to cod
   - **Where phantoms come from:** mutmut 2.5.1 makes one whenever two lines have the same text and both carry mutants (two closing `    )` lines, for example). Its status lookup is keyed by line text, so it files the later line's mutant under the earlier line, as a row that's never run.
   - That is the "extra untested mutant" the 2026-10-08 and 2026-10-09 re-measures couldn't explain (`permissions.py` line 316, `import_export.py` line 422). The real mutant is still run and scored correctly. Without the filter every weekly run would be "unfinished".
 - `backend-mutation-report` groups the stats files by target.
-    - `--expect-shards` gets `permissions=1,cards=14,...` from `python3 backend/mutmut_config.py expect-shards`; a missing shard, a missing target or an unexpected one is exit 2.
+    - `--expect-shards` gets `permissions=1,cards=11,...` from `python3 backend/mutmut_config.py expect-shards`; a missing shard, a missing target or an unexpected one is exit 2.
     - Within a target, every shard registers the whole target's mutants (other shards' lines as `skipped`), so every shard's `total` must be equal and the shards' non-skipped mutants must add up to exactly that total; otherwise exit 2.
     - The targets are then summed (each target's `total`, `excluded` and `phantom` once) into the merged score, which `MUTATION_MIN` gates. The log prints one line per target first, and names any target under the floor on its own (not gated).
 - The artifact `mutmut-cicd-stats.json` (30 days) has the merged counts and `score_adjusted` / `score_raw` at the top level, and `targets.<name>` with each target's counts and scores.
@@ -214,10 +226,10 @@ On 2026-12-06 (pipeline 3160237021) `backend-mutation 29/50` (`import_export`) h
 
     Every target must end with a newline, which `self-test` checks, because mutmut never adds text after the final newline and so no mutant can extend the original.
 - mutmut resumes from `.mutmut-cache`: a killed mutant keeps its verdict, any other verdict is kept while the tests hash is unchanged, and the rest are `untested` and run again. Checked mutants are not redone, only the baseline test run and the unfinished mutants.
-- All attempts share a 140 minute budget (`MUTATION_RUN_BUDGET_S` overrides it; it was 125 until #3277), so a stuck run is killed well before the job's 165 minutes (150 until #3277). After the last attempt, or the budget, the driver still runs `mutmut results` and the export. A mutant that never got a verdict is `untested`, the export exits 2 and the report says not measured; nothing is ever counted as killed.
+- All attempts share a 155 minute budget (`MUTATION_RUN_BUDGET_S` overrides it; it was 125 until #3277 and 140 until #3276), so a stuck run is killed well before the job's 180 minutes (150 until #3277, 165 until #3276). After the last attempt, or the budget, the driver still runs `mutmut results` and the export. A mutant that never got a verdict is `untested`, the export exits 2 and the report says not measured; nothing is ever counted as killed.
 - The log lines start with `SUPERVISOR:`. The self-test (`mutmut_config.py self-test`) exercises the supervisor with a fake command, no mutmut needed.
 
-A run that exits cleanly is checked too: if the cache still lists mutants of this shard as `untested` (counted the way the export counts them), it is re-run, within the same two retries and 140 minute budget. A run that makes no progress while its worker is alive (a mutant stuck in a test) is not detected; only the 140 minute budget bounds it.
+A run that exits cleanly is checked too: if the cache still lists mutants of this shard as `untested` (counted the way the export counts them), it is re-run, within the same two retries and 155 minute budget. A run that makes no progress while its worker is alive (a mutant stuck in a test) is not detected; only the 155 minute budget bounds it.
 
 ### The floor (decision, #1384)
 

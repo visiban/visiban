@@ -380,12 +380,111 @@ The weekly run of 2026-12-20 (pipeline 3224438932) scored a merged adjusted 86.4
     How many kills only a no-database test makes was not measured, so this saving is not counted in the estimate above; at about 89 s saved per such kill in CI (19.8 s x the 4.5 CI/SQLite ratio of the old list), about 4 of them per shard bring the slowest shard under 120 minutes.
 - **What is not proven.** The per-mutant CI costs are one shard's averages scaled by local SQLite ratios, and the slowest-shard figure assumes the old kills cost what they did on 12-20. The 2026-12-27 weekly run is the measurement.
 
-    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` is now `140 * 60` and the `backend-mutation` job's `timeout:` is `165m`, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is 140 minutes.
+    Step (1) below was applied ahead of that run (`RUN_BUDGET_S` was then `140 * 60` and the `backend-mutation` job's `timeout:` `165m`; #3276 raised them to `155 * 60` and `180m` after the 2026-12-25 run, with 25 minutes for setup, `mutmut results` and the export, which take under 3 minutes of a job; no project runner caps the job timeout and the SaaS limit is 3 hours), so the budget is now 155 minutes.
 
-    If an `import_export` shard on the 2026-12-27 run uses more than about 130 of the 140 minutes, in this order:
+    If an `import_export` shard on the 2026-12-27 run uses more than about 145 of the 155 minutes, in this order:
 
     - (1) done; the next raise would need the 3 hour limit rechecked;
     - (2) move one or two more shards from `cards` to `import_export` in `TARGETS` (the `parallel:` total stays 50);
     - (3) re-balance by cost, since the dealing is round-robin and the cost is not even.
 
     More than 50 shards is not available. Do not drop whole test files that kill mutants.
+
+## 2026-12-25 run: above the floor, not fully measured
+
+A manual play of the weekly job on `main` at `e013dd97b` (pipeline 3247094165, report job 19310636804).
+
+| Target | Adjusted score | Survived | Unmeasured |
+|---|---|---:|---:|
+| `permissions` | 89.9% (213/237) | 24 | 0 |
+| `cards` | 98.7% (977/990) | 13 | 0 |
+| `card_movement` | 100% (78/78) | 0 | 0 |
+| `import_export` | 95.8% (4017/4192) | 175 | 227 of 4419 |
+| **Merged** | **96.1% (5285/5497)** | **212** | **227** |
+
+**Worst case:** count every unmeasured mutant as a survivor: 5285 / (5497 + 227) = 5285 / 5724 = 92.3%, above the 90% floor. The report still exited 2 (not measured), because `import_export` shards ran out of the 140 minute `RUN_BUDGET_S`.
+
+### The shards that hit the run budget
+
+13 of the 34 `import_export` shards logged `SUPERVISOR: wall-clock budget spent`. The mutant counts are each shard's own (`killed` plus `survived` against its share of 4419), not its `untested` figure, which includes other shards' mutants. The share not measured adds up to the 227.
+
+| Job (`backend-mutation`) | `import_export` shard | Runner | Job minutes | Mutants measured |
+|---|---:|---|---:|---:|
+| 17/50 | 1 | `gitlab-runner-dell-02` | 141 | 129 of 130 |
+| 24/50 | 8 | `gitlab-runner-dell-01` | 141 | 124 of 130 |
+| 25/50 | 9 | `gitlab-runner-dell-01` | 141 | 127 of 130 |
+| 28/50 | 12 | `gitlab-runner-dell-01` | 141 | 122 of 130 |
+| 31/50 | 15 | `gitlab-runner-dell-02` | 141 | 123 of 130 |
+| 32/50 | 16 | `gitlab-runner-dell-01` | 141 | 59 of 130 |
+| 33/50 | 17 | `gitlab-runner-dell-02` | 141 | 81 of 130 |
+| 34/50 | 18 | `gitlab-runner-dell-01` | 141 | 112 of 130 |
+| 35/50 | 19 | `gitlab-runner-dell-01` | 141 | 113 of 130 |
+| 38/50 | 22 | `gitlab-runner-dell-03` | 141 | 128 of 130 |
+| 40/50 | 24 | `Runner-03-NUC` | 140 | 129 of 130 |
+| 46/50 | 30 | `gitlab-runner-dell-02` | 141 | 120 of 130 |
+| 50/50 | 34 | `gitlab-runner-dell-01` | 141 | 95 of 129 |
+
+- **Runners:** 11 of the 13 ran on `gitlab-runner-dell-01` or `-02`, while several merge request pipelines shared the runners. The seven `import_export` shards on `gitlab-runner-nuc-2` all finished, in 74 to 111 minutes. One run cannot separate the runner from the load on it.
+- **The change (#3276):** `cards` 14 to 11 shards, `import_export` 34 to 37, `RUN_BUDGET_S` 140 to 155 minutes, job `timeout:` 165 to 180 minutes (see [Shard arithmetic](mutation-testing-ci-job.md#shard-arithmetic)).
+- **What it buys:** (155 / 140) x (37 / 34) = about 1.2x the time per mutant. That is enough for the shards that missed by up to about 18 mutants. It is **not** enough by itself for the three that measured 59, 81 and 95. The re-split also deals different mutants to each shard.
+- **Not proven:** this run does not show that the next one fits. The next run at a quiet hour is the proof.
+
+### `permissions` and `cards` survivors (#3276)
+
+All 24 `permissions` and 13 `cards` survivors are killed. None was excluded by pragma.
+
+| Survivors | Count | Killed by |
+|---|---:|---|
+| `permissions`: admin-only swimlane threshold redaction (#2217) | 24 | `test_swimlane_field_thresholds_2217.py`, which existed but was not listed |
+| `cards`: partial dimension plan write (#3479) | 9 | `test_dimension_plan_patch_3479.py`, which existed but was not listed |
+| `cards`: `set_block_until` reason default, denial text and hook name; an empty plan `PATCH` with no plan | 4 | new `test_mutation_gaps_3276_r2.py` |
+
+The deny path of `without_admin_only_lane_thresholds` with an input missing (no role, no flag, a malformed id) is already asserted by `test_swimlane_field_thresholds_2217.py`.
+
+Measured locally on SQLite: each survivor was applied alone with mutmut 2.5.1 to a throwaway copy of the repository, and the files above were run with `-x`, after passing unmutated. The whole target was not re-run.
+
+### `import_export` survivors and unmeasured mutants (#3277, #3283)
+
+**Method.** Each of the 175 survivors and 227 unmeasured mutants was applied alone (mutmut 2.5.1, the same ids as CI) to a throwaway copy of the repository at `e013dd97b`, on SQLite. The tests run were those in `_IMPORT_EXPORT_TESTS` whose coverage reaches the line, after the two new files. A failure that was an `ERROR` or came from `test_concurrent_imports` did not count: that test was removed and the mutant run again. "New code" is a line added since the 2026-12-06 run.
+
+| Group | Total | Killed | Excluded (pragma) | Left |
+|---|---:|---:|---:|---:|
+| Survivors, new code | 107 | 89 | 5 | 13 |
+| Survivors, old code | 68 | 40 | 0 | 28 |
+| Unmeasured, new code | 118 | 115 | 0 | 3 |
+| Unmeasured, old code | 109 | 97 | 0 | 12 |
+
+The kills come from test files already listed, from files that existed and are now listed, and from the new `test_import_export_mutation_gaps_3283.py` and `test_import_export_mutation_gaps_3283_db.py`.
+
+**Excluded by pragma (5):** four `getattr` setting defaults (attachment count and bytes, reference cap, `DEMO_MODE`), which `settings.py` always defines, and `ROLE_RANK.get(current, 0)`, where `current` is always a key.
+
+**Left in new code (16).** None has a pragma, because the line also holds mutants that a test does kill.
+
+| Function | Mutants (line at `e013dd97b`) | Why no test can tell the difference |
+|---|---|---|
+| `_plan_import_files` | 3616, 3617 (fallback name and type) | neither fallback is an allowed type, so the entry is skipped either way |
+| `_plan_json_import` | 3862 (`schema_version` default) | 0 and 1 are both only compared with the supported version, 2 |
+| `_plan_json_import` | 4085, 4086 (`name` default of a column and a swimlane) | an earlier check in the same function refuses a column or swimlane whose name is not text, so the default is never read |
+| `_write_json_board` | 4352 (`+= 1` to `= 1` on `skipped["board_settings"]`) | the count is always 0 at that point |
+| `_write_json_board` | 4481 (`added` starts at 1) | `_import_members` always overwrites it |
+| `_write_json_board` | 4532 (priority default) | an invalid priority becomes `medium` |
+| `_write_json_board` | 4613 (`and` to `or` on the attachment id) | the id is validated as an integer or null. With `or`, a null id is stored under the key `None`, which `remap_attachment_refs` never looks up because it only looks up integers |
+| `_write_json_board` | 4956, 4993 (`event_type` default) | both defaults are unknown types and are skipped |
+| `_write_json_board` | 4402 (in-memory rollup field) | the next statement writes the column, and the board is fetched again before it is returned (read from the code, not proven) |
+| `import_board` | 5880, 5881 (file name and content type fallbacks) | neither fallback matches a format check, and both variables are assigned again |
+| `_import_archive` | 5927 (`committed = None`) | only its truth value is read |
+| `export` | 6876 (`"row"` tag in a dictionary key) | the tag only keeps the tuple apart from a hash string |
+
+**Left in old code (40), not examined:** 28 earlier survivors and 12 earlier unmeasured mutants. The survivors are in `_import_csv` (8), `export` (7), `_csv_custom_field_cell` (3), `import_trello` (2) and eight other functions with one each. The unmeasured ones are in the OpenAPI declarations of `import_board` (5), `import_trello` (4) and `export_history` (2), and one in `_import_csv`. #3277 and #3283 ask only for new code.
+
+**Projected merged score, not a measured one.** It adds this work and #3276 to the 2026-12-25 counts and assumes that no other mutant changes:
+
+- `import_export`: (4419 - 5 excluded - 56 left) / (4419 - 5) = 4358 / 4414 = 98.7%.
+- Merged: (5724 - 5 - 56) / (5724 - 5) = 5663 / 5719 = 99.0%.
+
+**Not proven.**
+
+- The weekly job was not run. It has to show the scores above, and that no shard runs out of the run budget with the added files.
+- The export estimate's link count and throttle (#3512) reached `import_export.py` after this run. Their mutants were not measured; their suite, `test_export_links_left_out_3512.py`, is listed.
+- Counts come from several local passes. A kill from a test that fails at random under load would be counted as a kill.
+- A mutant left in old code was run against the tests that reach its line, not against every listed file.

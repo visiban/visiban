@@ -18,7 +18,7 @@ So the project keeps **three** schedules (#1383, #1384), not one per job. All th
 | 02:00 | Saturday | TruePPM weekly mutation testing and nightly suite | about 3 h 20 min (estimate) |
 | 05:45 | Daily | Visiban Nightly | 51 min |
 
-The durations are from the scheduled runs of 2026-12-06 to 2026-12-25; the TruePPM nightly figure counts only runs from 2026-12-21 on, after its mutation jobs left the weekday pipeline. Check them again before moving a schedule: Sunday has the least slack, and a mutation shard may run for up to 165 minutes (#2111, #3277) before the report job starts.
+The durations are from the scheduled runs of 2026-12-06 to 2026-12-25; the TruePPM nightly figure counts only runs from 2026-12-21 on, after its mutation jobs left the weekday pipeline. Check them again before moving a schedule: Sunday has the least slack, and a mutation shard may run for up to 180 minutes (#2111, #3277, #3276) before the report job starts.
 
 The Visiban schedules:
 

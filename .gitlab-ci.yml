@@ -2593,7 +2593,7 @@ backend-schema-fuzz-git-lens:
 # that lets them drift. Each shard has its own Postgres service, so shards cannot
 # collide on test data; a target's mutants are dealt round-robin over its shards
 # (sizes differ by at most one). Shard sizes and the per-mutant cost behind them
-# are in the doc ("Shard arithmetic"): about 30 min of mutants plus ~5 min setup
+# are in the doc ("Shard arithmetic"): (2026-10-18 sizing) about 30 min of mutants plus ~5 min setup
 # per job (the 2026-10-18 scheduled run showed `cards` and one `import_export`
 # shard blowing past 60m at the old 7 / 33 split, so the split was re-derived
 # from those measurements: 3 / 16 / 2 / 29 = 50). At most 50 shards (GitLab's
@@ -2602,9 +2602,9 @@ backend-schema-fuzz-git-lens:
 # the baseline, and a single timed-out mutant costs minutes no split can remove.
 # A mutmut worker that dies (#2925, `database is locked`) no longer holds a shard to the timeout:
 # the driver kills a `mutmut run` that hangs without its worker, or re-runs one that exits
-# clean with mutants untested, restores the source and resumes (<= 2 retries, 140 min in all).
-# `timeout: 165m` (150m until #3277) is therefore headroom for those outliers (~5x the ~30 min
-# average shard), not a substitute for sharding. It was 90m until #2111: the
+# clean with mutants untested, restores the source and resumes (<= 2 retries, 155 min in all).
+# `timeout: 180m` (165m until #3276) is therefore headroom for those outliers (the 50 jobs of
+# 2026-12-25 averaged 105 min), not a substitute for sharding. It was 90m until #2111: the
 # slowest shard (import_export 36/50) reached 82.1 min on 2026-10-28. It
 # deliberately exceeds the
 # project's 60 m default job timeout; as of 2026-10-21 no runner caps it (all 7
@@ -2634,7 +2634,7 @@ backend-schema-fuzz-git-lens:
 # bump it deliberately and re-baseline. `backend-mutation-report` merges the
 # shard stats files into the one `mutmut-cicd-stats.json` artifact (30 days).
 backend-mutation:
-  interruptible: false  # scheduled-only, up to 165 min; a merge must not cancel it (#2421)
+  interruptible: false  # scheduled-only, up to 180 min; a merge must not cancel it (#2421)
   extends: .pip-cache
   stage: test
   needs: []
@@ -2642,11 +2642,11 @@ backend-mutation:
   # = sum of TARGETS' shard counts in backend/mutmut_config.py (checked by
   # `mutmut_config.py self-test --ci-file`, run in the mutation-score-selftest member of lint-selftests-python).
   parallel: 50
-  # 165m = the 140 min `RUN_BUDGET_S` in backend/mutmut_config.py plus 25 min for
-  # setup, `mutmut results` and the export; the two move together (#3277). The slowest
-  # import_export shard of 2026-12-20 used 113.5 of the former 125 min and the extended
-  # test list was estimated at about 126 min. No project runner caps the timeout.
-  timeout: 165m
+  # 180m = the 155 min `RUN_BUDGET_S` in backend/mutmut_config.py plus 25 min for
+  # setup, `mutmut results` and the export; the two move together (#3277, #3276). On
+  # 2026-12-25, 13 import_export shards ran out of the former 140 min. 3 h is the limit on
+  # GitLab's shared runners and no project runner sets a lower one, so there is no further raise.
+  timeout: 180m
   allow_failure: true
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $MUTATION_TEST == "true"'
