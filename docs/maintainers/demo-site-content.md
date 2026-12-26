@@ -58,7 +58,7 @@ The seven other boards each also show off (#1363):
 
 **Gated stages:** In a stage with sub-columns, the demo boards' gated stages also carry work and wait data in the dwell API ([#2360](https://gitlab.com/visiban/visiban/-/issues/2360)), which the Analytics page will display once [#2750](https://gitlab.com/visiban/visiban/-/issues/2750) lands.
 
-**History depth:** The seven hand-built showcase boards (Rollout Waves among them), Customer Implementation, Platform Program, Deal Support and the 11 gallery boards (Software Development, Legal & Compliance, Team Board, Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap) share one history depth.
+**History depth:** The seven hand-built showcase boards (Rollout Waves among them), Customer Implementation, Platform Program, Deal Support, Deal Desk and the 11 gallery boards (Software Development, Legal & Compliance, Team Board, Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap) share one history depth.
 
 - They get 20 finished cards in each of their first six lanes (14 in the last 90 days) and 8 in each lane after that.
 - The cards are written by `_analytics_history.py` from its planner (`_analytics_plan.py`), the one history path for the demo boards and the gallery samples exported from them (#2774).
@@ -112,7 +112,7 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 - **Checks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a check on a stage, and the board's custom fields grouped into named field sets.
 - **Health:** a board health status with a note and a history entry.
 - **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set.
-- **Entry requirements:** every board except Simple Kanban and Deal Support has at least one; these six have:
+- **Entry requirements:** every board except Simple Kanban, Deal Support and Deal Desk has at least one; these six have:
 
     | Board | Entry requirement (all Warn) |
     |---|---|
@@ -146,14 +146,25 @@ Each also has two or three field sets and a board health status; Customer Suppor
 
 **Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Four hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
 
-- **Deal Support** (id 23, [#3529](https://gitlab.com/visiban/visiban/-/issues/3529)) sits under both sales boards, **Sales Territory (Overlay)** and **Sales Pipeline**. Each card is one person, approval or piece of work that one deal needs from somebody else, and names the customer, because the board serves two parents.
-    - **Shape:** Backlog, To do, Doing and Done, with a WIP limit on Doing. A lane is a kind of help (Solutions engineering, Overlay specialists, Legal and deal desk, Services, Executive sponsors), so the board also shows where the people are spent. No sub-columns, checks, field sets or entry requirements.
-    - **Sales Territory (Overlay):** 32 cards under 19 deals, from Identify to Won. Two are planned for Commercial, one was released because its deal reached Commit, one pair was linked, unlinked and linked again, and two are blocked because no overlay specialist is free.
-    - **Sales Pipeline:** 18 cards under 13 deals, from Qualified to Closed Won. Two are planned for Closed Won and one is blocked on a customer's counsel.
-    - The cards are in `_demo_site_deal_support.py` and the links in `LINKS` in `_demo_site_connected.py`. A child must be something a rep would ask another person for to move that deal, judged from the two titles alone.
-- **Platform Program** (initiatives, id 12) sits above Software Team: ten of that team's cards are children of four initiatives, two of them planned for In Delivery. Software Team stays the child tier.
-- **Product Roadmap** sits above **Software Development** (#3507): a feature and the engineering work behind it, ten linked cards and three planned ones.
-- **Children fit their parent:** help is asked for after its deal began and while the deal is open, so every child of a won deal was done before it closed, every child of a shipped initiative is done, a planned child has not left its first column, and a feature close to release has no untouched child. A test holds these rules.
+A child board does not follow its parent's columns. It shows how somebody else's work gets done, so its columns answer one question the parent cannot. Four rules hold for all of them ([#3529](https://gitlab.com/visiban/visiban/-/issues/3529)):
+
+1. The columns answer one question the parent board cannot.
+2. The lanes say who does the work, and each linked card is in the right one.
+3. Only the first column means nobody has started, because Children view counts every later column as in progress.
+4. Work the parent's own owner does is a checklist item on the parent, not a child card.
+
+- **Deal Support** (id 23) sits under **Sales Territory (Overlay)** and answers: who has my request?
+    - **Columns:** Requested, Assigned, In progress and Done, with a WIP limit on In progress. A card in Requested has no assignee, because nobody has picked it up; every card in Assigned and In progress has one. Waiting on a customer is the blocked flag with a reason, not a column.
+    - **Lanes:** Solutions engineering, Overlay specialists, Legal and deal desk, Services, Executive sponsors, each with a lead and a backup to ask.
+    - **Links:** 32 cards under 19 deals, from Identify to Won. Two are planned for Commercial, one was released because its deal reached Commit, one pair was linked, unlinked and linked again, and two are blocked on the customer. Two deals wait for an overlay AE or SA nobody has assigned.
+- **Deal Desk** (id 24) sits under **Sales Pipeline** and answers: who is holding the paperwork?
+    - **Columns:** Submitted, In review, Needs changes and Approved, with a WIP limit on In review. Needs changes means it went back to the rep, and the card has a comment that says what to change.
+    - **Lanes:** Pricing, Contract terms, Security review. The cards are discounts, contract terms and security questionnaires only. A pitch deck or a demo is a checklist item on the deal.
+    - **Links:** 24 cards under 14 deals, from Qualified to Closed Won. Two are planned for Negotiation and one is blocked on a customer's counsel.
+- **Product Roadmap** sits above **Software Development** (#3507), which answers: is it built and tested? Ten linked cards and three planned ones, each in the lane of the squad that does the work.
+- **Platform Program** (initiatives, id 12) sits above **Software Team**, which answers: is it live? Ten of that team's cards are children of four initiatives, two of them planned for In Delivery. Its Rollout column holds work that is merged and being released in stages, but not live everywhere yet; "Reduce frontend bundle below 200 KB gzipped" is there, under an initiative that has not shipped.
+- **Where the cards are:** Deal Support in `_demo_site_deal_support.py`, Deal Desk in `_demo_site_deal_desk.py`, and the links in `LINKS` in `_demo_site_connected.py`. Neither sales child board has sub-columns, checks, field sets or entry requirements. Every card on them names its customer.
+- **Children fit their parent:** a child must be work its parent needs, judged from the two cards alone. Help is asked for after its deal began and while the deal is open, so every child of a won deal was done before it closed, every child of a shipped initiative is done, a planned child has not left its first column, and a feature close to release has no untouched child. A test holds these rules.
 - **Customer Implementation** (id 11) and **Project Delivery** (id 20) were child boards of the two sales boards until #3529 and now stand alone. Customer Implementation still holds the delivery work of customers the overlay has won, so five of the overlay's won deals are 6 to 19 days old, older than that work; a board shows no stale mark in a done column.
 - **Structure on Customer Implementation and Platform Program** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)), in their own vocabulary and without generated cards.
 
@@ -164,7 +175,7 @@ Each also has two or three field sets and a board health status; Customer Suppor
         - Customer sign-off as a check on UAT.
         - Entry requirements: UAT blocks a card without a go-live date and an environment, and Live warns when the Implementation set is incomplete. "Cutover plan and rollback" has no go-live date yet, so it is held in Build.
     - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, a Funding check on In Delivery, and In Delivery warns when the Initiative set is incomplete; "Operational readiness" has no design doc yet.
-- **Where new child cards go:** Sales Territory (Overlay) and Sales Pipeline send them to Deal Support, Platform Program to Software Team and Product Roadmap to Software Development, where Add child starts.
+- **Where new child cards go:** Sales Territory (Overlay) sends them to Deal Support, Sales Pipeline to Deal Desk, Platform Program to Software Team and Product Roadmap to Software Development, where Add child starts.
 - **Visitor access:** every seeded board, these included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay), Deal Support and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the parent boards, through the direct membership, which outranks the group-inherited role.
 
 **Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management and Sales Territory.
@@ -243,7 +254,7 @@ The per-board memberships stay as well, because an explicit board role outranks 
 | Revenue | Sales Territory, Sales Territory (Overlay), Deal Support, Customer Implementation |
 | Trust & Safety | Content Moderation |
 
-Simple Kanban and every board of `_demo_site_gallery.py` except Sales Territory (Overlay) stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
+Simple Kanban, Deal Desk and every board of `_demo_site_gallery.py` except Sales Territory (Overlay) stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
 
 ## Visitor extras
 

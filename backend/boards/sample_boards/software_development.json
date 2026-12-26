@@ -671,14 +671,14 @@
   "cards": [
     {
       "title": "Keyboard shortcut that opens the command palette",
-      "description": "",
+      "description": "Ctrl+K, or Command+K on a Mac, opens the palette from any page. Waits until the palette itself is in build.",
       "next_action": "",
       "column": "Backlog",
       "swimlane": "Web App",
       "priority": "low",
       "assignee": "demo1",
       "labels": [
-        "Improvement"
+        "Feature"
       ],
       "due_date": "2026-04-24",
       "weight": 7,
@@ -690,15 +690,13 @@
         "Story points": "1",
         "Issue type": "Story",
         "Release": "1.9",
-        "Environments": "[\"Staging\",\"Production\"]",
-        "Needs migration": "true",
+        "Needs migration": "false",
         "Target date": "2026-03-25"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null,
         "Target date": null
       },
@@ -738,7 +736,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Improvement",
+          "to_value": "+Feature",
           "actor": "demo3",
           "created_at": "2026-03-09T01:55:12+00:00",
           "imported_from_username": null,
@@ -1364,13 +1362,15 @@
     },
     {
       "title": "Tablet split view remembers its divider position",
-      "description": "Web App squad work item. Link the merge request once a branch exists, and move it to Review only when CI is green.",
+      "description": "Keep the width the user set for the board and the card, per device.",
       "next_action": "",
       "column": "Testing",
-      "swimlane": "Web App",
+      "swimlane": "Mobile",
       "priority": "high",
       "assignee": null,
-      "labels": [],
+      "labels": [
+        "Feature"
+      ],
       "due_date": "2026-02-18",
       "weight": 8,
       "position": 0,
@@ -1408,7 +1408,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Web App",
+          "to_swimlane": "Mobile",
           "moved_by": "demo3",
           "moved_at": "2026-02-21T00:00:00+00:00",
           "notes": "Card created",
@@ -1422,8 +1422,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "",
@@ -1437,8 +1437,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -1452,8 +1452,8 @@
         {
           "from_column": "In Progress",
           "to_column": "In Review",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "",
@@ -1467,8 +1467,8 @@
         {
           "from_column": "In Review",
           "to_column": "Testing",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -1481,6 +1481,17 @@
         }
       ],
       "activities": [
+        {
+          "event_type": "label_change",
+          "from_value": "",
+          "to_value": "+Feature",
+          "actor": "demo3",
+          "created_at": "2026-02-21T23:02:24+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
         {
           "event_type": "priority_change",
           "from_value": "medium",
@@ -1972,15 +1983,14 @@
     },
     {
       "title": "Offline queue for card edits on flaky connections",
-      "description": "Owned by the API squad. Split anything bigger than eight points before it enters Ready.",
+      "description": "Hold edits made without a connection and send them in order once the device is back online.",
       "next_action": "",
       "column": "In Review",
-      "swimlane": "API",
+      "swimlane": "Mobile",
       "priority": "urgent",
       "assignee": "demo1",
       "labels": [
-        "Hotfix",
-        "Improvement"
+        "Feature"
       ],
       "due_date": null,
       "weight": 2,
@@ -1990,9 +2000,9 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "2",
-        "Issue type": "Chore",
+        "Issue type": "Story",
         "Release": "1.8",
-        "Environments": "[\"Staging\",\"Production\"]",
+        "Environments": "[\"Dev\",\"Staging\"]",
         "Needs migration": "false",
         "Spec": "https://wiki.example.com/specs/1010",
         "Target date": "2026-04-04",
@@ -2017,7 +2027,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Merged and deployed. Monitoring for regressions.",
+          "body": "Queued edits replay in order after a reconnect. Ready for review.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -2025,7 +2035,7 @@
         },
         {
           "author": "demo3",
-          "body": "Tests are passing. Ready for staging deploy.",
+          "body": "Please cover the case where the card was deleted while the device was offline.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -2069,7 +2079,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "API",
+          "to_swimlane": "Mobile",
           "moved_by": "demo3",
           "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "Card created",
@@ -2083,8 +2093,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo1",
           "moved_at": "2026-02-28T00:00:00+00:00",
           "notes": "",
@@ -2098,8 +2108,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo1",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -2113,8 +2123,8 @@
         {
           "from_column": "In Progress",
           "to_column": "In Review",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo1",
           "moved_at": "2026-03-10T00:00:00+00:00",
           "notes": "",
@@ -2141,7 +2151,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Hotfix, Improvement",
+          "to_value": "+Feature",
           "actor": "demo2",
           "created_at": "2026-02-24T04:48:00+00:00",
           "imported_from_username": null,
@@ -2504,15 +2514,14 @@
     },
     {
       "title": "Webhook retry with exponential backoff",
-      "description": "",
+      "description": "Retry a failed delivery on a growing delay, then mark it failed so it can be replayed by hand.",
       "next_action": "",
       "column": "Ready",
-      "swimlane": "Developer Docs",
+      "swimlane": "API",
       "priority": "urgent",
       "assignee": null,
       "labels": [
-        "Blocked",
-        "Tech Debt"
+        "Feature"
       ],
       "due_date": "2026-04-22",
       "weight": 2,
@@ -2524,14 +2533,12 @@
         "Story points": "1",
         "Issue type": "Story",
         "Release": "1.8",
-        "Environments": "[\"Dev\",\"Staging\",\"Production\"]",
         "Needs migration": "false"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null
       },
       "dimension_plans": {},
@@ -2539,7 +2546,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "PR submitted. Waiting for review.",
+          "body": "Agreed the schedule: five tries over 24 hours, then the delivery is marked failed.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -2552,7 +2559,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Developer Docs",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "Card created",
@@ -2566,8 +2573,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Developer Docs",
-          "to_swimlane": "Developer Docs",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo2",
           "moved_at": "2026-03-14T00:00:00+00:00",
           "notes": "",
@@ -2583,7 +2590,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Blocked, Tech Debt",
+          "to_value": "+Feature",
           "actor": "demo2",
           "created_at": "2026-03-08T11:31:12+00:00",
           "imported_from_username": null,
@@ -6422,17 +6429,16 @@
     },
     {
       "title": "Push notification for cards assigned to me",
-      "description": "",
+      "description": "Send one push when a card is assigned to me, if my preferences allow it.",
       "next_action": "",
       "column": "Backlog",
-      "swimlane": "Platform",
+      "swimlane": "Mobile",
       "priority": "medium",
       "assignee": "demo1",
       "labels": [
-        "Bug",
         "Feature"
       ],
-      "due_date": "2026-02-23",
+      "due_date": null,
       "weight": 3,
       "position": 5,
       "created_at": "2026-02-24T00:00:00+00:00",
@@ -6440,49 +6446,28 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "1",
-        "Issue type": "Spike",
+        "Issue type": "Story",
         "Release": "2.0",
-        "Environments": "[\"Dev\",\"Staging\"]",
         "Needs migration": "false",
-        "Spec": "https://wiki.example.com/specs/1011",
-        "Target date": "2026-03-18"
+        "Spec": "https://wiki.example.com/specs/1011"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null,
-        "Spec": null,
-        "Target date": null
+        "Spec": null
       },
       "dimension_plans": {},
       "external_ref": null,
-      "comments": [
-        {
-          "author": "demo3",
-          "body": "Refactored to reduce complexity. Much cleaner.",
-          "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo3",
-          "body": "Found an edge case during testing -- fixing now.",
-          "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        }
-      ],
+      "comments": [],
       "checklist": [],
       "movements": [
         {
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Platform",
+          "to_swimlane": "Mobile",
           "moved_by": "demo3",
           "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "Card created",
@@ -6495,28 +6480,6 @@
         }
       ],
       "activities": [
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo3",
-          "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo3",
-          "created_at": "2026-02-24T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
@@ -6531,7 +6494,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Bug, Feature",
+          "to_value": "+Feature",
           "actor": "demo2",
           "created_at": "2026-02-24T01:55:12+00:00",
           "imported_from_username": null,
@@ -6545,17 +6508,6 @@
           "to_value": "3",
           "actor": "demo2",
           "created_at": "2026-02-24T02:52:48+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "due_date_change",
-          "from_value": "",
-          "to_value": "2026-02-23",
-          "actor": "demo1",
-          "created_at": "2026-02-24T03:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6746,14 +6698,14 @@
     },
     {
       "title": "Audit log writer shared by every service",
-      "description": "Platform squad work item. Link the merge request once a branch exists, and move it to Review only when CI is green.",
+      "description": "One helper that every service calls to record who did what and when.",
       "next_action": "",
       "column": "In Review",
       "swimlane": "Platform",
       "priority": "low",
       "assignee": "demo1",
       "labels": [
-        "Improvement"
+        "Feature"
       ],
       "due_date": null,
       "weight": 3,
@@ -6763,9 +6715,9 @@
       "archived_at": null,
       "custom_field_values": {
         "Story points": "13",
-        "Issue type": "Bug",
+        "Issue type": "Story",
         "Release": "Unscheduled",
-        "Environments": "[\"Dev\",\"Staging\",\"Production\"]",
+        "Environments": "[\"Dev\",\"Staging\"]",
         "Needs migration": "false",
         "Spec": "https://wiki.example.com/specs/1035",
         "Target date": "2026-03-21",
@@ -6786,15 +6738,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Refactored to reduce complexity. Much cleaner.",
-          "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Merged and deployed. Monitoring for regressions.",
+          "body": "Boards, cards and accounts write through the helper. Ready for review.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -6803,32 +6747,26 @@
       ],
       "checklist": [
         {
-          "text": "Check accessibility",
-          "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update documentation",
+          "text": "Move every service to the helper",
           "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update changelog",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update API docs",
-          "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
           "text": "Run integration tests",
           "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Security review",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Update documentation",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -6910,7 +6848,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Improvement",
+          "to_value": "+Feature",
           "actor": "demo1",
           "created_at": "2026-02-24T10:33:36+00:00",
           "imported_from_username": null,
@@ -6943,7 +6881,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Check accessibility",
+          "to_value": "Move every service to the helper",
           "actor": "demo1",
           "created_at": "2026-02-26T05:45:36+00:00",
           "imported_from_username": null,
@@ -6954,53 +6892,31 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update documentation",
-          "actor": "demo1",
-          "created_at": "2026-02-26T16:07:40.800000+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Update changelog",
-          "actor": "demo1",
-          "created_at": "2026-02-27T02:29:45.600000+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Update API docs",
-          "actor": "demo1",
-          "created_at": "2026-02-27T12:51:50.400000+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
           "to_value": "Run integration tests",
           "actor": "demo1",
-          "created_at": "2026-02-27T23:13:55.200000+00:00",
+          "created_at": "2026-02-26T18:43:12+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
           "column_name": null
         },
         {
-          "event_type": "checklist_item_checked",
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Security review",
+          "actor": "demo1",
+          "created_at": "2026-02-27T07:40:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Update documentation",
           "actor": "demo1",
-          "created_at": "2026-03-04T00:00:00+00:00",
+          "created_at": "2026-02-27T20:38:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -7009,9 +6925,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Update changelog",
-          "actor": "demo2",
-          "created_at": "2026-03-05T19:12:00+00:00",
+          "to_value": "Move every service to the helper",
+          "actor": "demo3",
+          "created_at": "2026-03-02T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -7022,18 +6938,7 @@
           "from_value": "",
           "to_value": "Run integration tests",
           "actor": "demo1",
-          "created_at": "2026-03-09T09:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-12T00:00:00+00:00",
+          "created_at": "2026-03-04T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -9725,15 +9630,14 @@
     },
     {
       "title": "Typed client SDK for the analytics endpoints",
-      "description": "",
+      "description": "A typed client that beta customers can install instead of writing their own requests.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "Developer Docs",
+      "swimlane": "Platform",
       "priority": "high",
       "assignee": "demo1",
       "labels": [
-        "Feature",
-        "Hotfix"
+        "Feature"
       ],
       "due_date": null,
       "weight": 3,
@@ -9745,7 +9649,7 @@
         "Story points": "5",
         "Issue type": "Story",
         "Release": "1.9",
-        "Environments": "[\"Dev\",\"Production\"]",
+        "Environments": "[\"Dev\"]",
         "Needs migration": "false"
       },
       "custom_field_values_changed_at": {
@@ -9764,7 +9668,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Tests are passing. Ready for staging deploy.",
+          "body": "Types come from the API schema now. Pagination helpers are next.",
           "created_at": "2026-02-26T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -9802,7 +9706,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Developer Docs",
+          "to_swimlane": "Platform",
           "moved_by": "demo3",
           "moved_at": "2026-02-14T00:00:00+00:00",
           "notes": "Card created",
@@ -9816,8 +9720,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Developer Docs",
-          "to_swimlane": "Developer Docs",
+          "from_swimlane": "Platform",
+          "to_swimlane": "Platform",
           "moved_by": "demo1",
           "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
@@ -9831,8 +9735,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Developer Docs",
-          "to_swimlane": "Developer Docs",
+          "from_swimlane": "Platform",
+          "to_swimlane": "Platform",
           "moved_by": "demo1",
           "moved_at": "2026-02-26T00:00:00+00:00",
           "notes": "",
@@ -9859,7 +9763,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Feature, Hotfix",
+          "to_value": "+Feature",
           "actor": "demo2",
           "created_at": "2026-02-14T23:02:24+00:00",
           "imported_from_username": null,
@@ -11035,14 +10939,14 @@
     },
     {
       "title": "Add CSP headers to the web app",
-      "description": "",
+      "description": "Send a Content-Security-Policy header with every page of the web app.",
       "next_action": "",
       "column": "Ready",
-      "swimlane": "Quality",
+      "swimlane": "Security",
       "priority": "medium",
       "assignee": "demo1",
       "labels": [
-        "Blocked"
+        "Improvement"
       ],
       "due_date": "2026-04-01",
       "weight": 3,
@@ -11054,14 +10958,12 @@
         "Story points": "1",
         "Issue type": "Chore",
         "Release": "2.0",
-        "Environments": "[\"Dev\",\"Production\"]",
         "Needs migration": "false"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null
       },
       "dimension_plans": {},
@@ -11069,15 +10971,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "Merged and deployed. Monitoring for regressions.",
-          "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Found an edge case during testing -- fixing now.",
+          "body": "Plan: report-only for one release, then enforce.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -11090,7 +10984,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Quality",
+          "to_swimlane": "Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-10T00:00:00+00:00",
           "notes": "Card created",
@@ -11104,8 +10998,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Quality",
-          "to_swimlane": "Quality",
+          "from_swimlane": "Security",
+          "to_swimlane": "Security",
           "moved_by": "demo1",
           "moved_at": "2026-03-14T00:00:00+00:00",
           "notes": "",
@@ -11132,7 +11026,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Blocked",
+          "to_value": "+Improvement",
           "actor": "demo2",
           "created_at": "2026-03-10T07:40:48+00:00",
           "imported_from_username": null,
@@ -11167,17 +11061,6 @@
           "from_value": "",
           "to_value": "",
           "actor": "demo2",
-          "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -11407,15 +11290,14 @@
     },
     {
       "title": "Store saved filter views per board in the API",
-      "description": "API squad work item. Link the merge request once a branch exists, and move it to Review only when CI is green.",
+      "description": "Endpoints to save, list and delete a named filter view on a board.",
       "next_action": "",
       "column": "Backlog",
       "swimlane": "API",
       "priority": "high",
       "assignee": "demo1",
       "labels": [
-        "Blocked",
-        "Improvement"
+        "Feature"
       ],
       "due_date": null,
       "weight": 5,
@@ -11427,14 +11309,12 @@
         "Story points": "1",
         "Issue type": "Story",
         "Release": "Unscheduled",
-        "Environments": "[\"Dev\",\"Staging\"]",
-        "Needs migration": "false"
+        "Needs migration": "true"
       },
       "custom_field_values_changed_at": {
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null
       },
       "dimension_plans": {},
@@ -11442,7 +11322,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "Blocked on upstream API change. Following up.",
+          "body": "Agreed: a view belongs to one user and one board. Sharing comes later.",
           "created_at": "2026-02-19T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -11452,7 +11332,7 @@
       "checklist": [
         {
           "text": "Write unit tests",
-          "is_checked": true,
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         },
@@ -11506,7 +11386,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Blocked, Improvement",
+          "to_value": "+Feature",
           "actor": "demo3",
           "created_at": "2026-02-19T01:55:12+00:00",
           "imported_from_username": null,
@@ -11557,17 +11437,6 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Write unit tests",
-          "actor": "demo2",
-          "created_at": "2026-02-19T09:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -11581,10 +11450,10 @@
     },
     {
       "title": "Manual replay of failed webhook deliveries",
-      "description": "",
+      "description": "Send a failed delivery again from the dashboard, with its original body.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "Quality",
+      "swimlane": "API",
       "priority": "medium",
       "assignee": "demo3",
       "labels": [
@@ -11600,7 +11469,7 @@
         "Story points": "8",
         "Issue type": "Story",
         "Release": "1.8",
-        "Environments": "[\"Dev\",\"Staging\",\"Production\"]",
+        "Environments": "[\"Dev\"]",
         "Needs migration": "false",
         "Spec": "https://wiki.example.com/specs/1037",
         "Target date": "2026-04-27"
@@ -11618,16 +11487,8 @@
       "external_ref": null,
       "comments": [
         {
-          "author": "demo1",
-          "body": "Tests are passing. Ready for staging deploy.",
-          "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
           "author": "demo3",
-          "body": "PR submitted. Waiting for review.",
+          "body": "The replay endpoint works. The dashboard button is next.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -11640,7 +11501,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Quality",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "Card created",
@@ -11654,8 +11515,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Quality",
-          "to_swimlane": "Quality",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
@@ -11669,8 +11530,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Quality",
-          "to_swimlane": "Quality",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -11722,17 +11583,6 @@
           "to_value": "2026-03-13",
           "actor": "demo1",
           "created_at": "2026-03-06T04:48:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -12693,14 +12543,13 @@
     },
     {
       "title": "Enforce API key scopes on every endpoint",
-      "description": "",
+      "description": "Refuse a request whose key does not have the scope the endpoint needs.",
       "next_action": "",
       "column": "In Review",
-      "swimlane": "Platform",
+      "swimlane": "API",
       "priority": "high",
       "assignee": "demo3",
       "labels": [
-        "Blocked",
         "Feature"
       ],
       "due_date": "2026-04-03",
@@ -12713,7 +12562,7 @@
         "Story points": "1",
         "Issue type": "Story",
         "Release": "2.0",
-        "Environments": "[\"Dev\",\"Staging\",\"Production\"]",
+        "Environments": "[\"Dev\",\"Staging\"]",
         "Needs migration": "false",
         "Spec": "https://wiki.example.com/specs/1067",
         "Security review": "In review"
@@ -12735,8 +12584,16 @@
       },
       "comments": [
         {
+          "author": "demo3",
+          "body": "Read and write scopes are enforced on every endpoint.",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "edited_at": null,
+          "body_format": "plain"
+        },
+        {
           "author": "demo1",
-          "body": "Blocked on upstream API change. Following up.",
+          "body": "Please add a test for a key with no scope at all.",
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -12749,7 +12606,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Platform",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-02-22T00:00:00+00:00",
           "notes": "Card created",
@@ -12763,8 +12620,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Platform",
-          "to_swimlane": "Platform",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -12778,8 +12635,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Platform",
-          "to_swimlane": "Platform",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-04T00:00:00+00:00",
           "notes": "",
@@ -12793,8 +12650,8 @@
         {
           "from_column": "In Progress",
           "to_column": "In Review",
-          "from_swimlane": "Platform",
-          "to_swimlane": "Platform",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
@@ -12821,7 +12678,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Blocked, Feature",
+          "to_value": "+Feature",
           "actor": "demo1",
           "created_at": "2026-02-23T04:48:00+00:00",
           "imported_from_username": null,
@@ -12857,6 +12714,17 @@
           "to_value": "2026-04-03",
           "actor": "demo3",
           "created_at": "2026-02-24T06:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "comment_added",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo3",
+          "created_at": "2026-03-08T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17061,11 +16929,11 @@
       "attachments": []
     },
     {
-      "title": "SOC 2 evidence collection for access reviews",
-      "description": "",
+      "title": "Collect audit log evidence for the SOC 2 auditor",
+      "description": "Export three months of audit log entries, once every service writes to the log.",
       "next_action": "",
       "column": "Backlog",
-      "swimlane": "Quality",
+      "swimlane": "Security",
       "priority": "high",
       "assignee": "demo2",
       "labels": [
@@ -17078,10 +16946,9 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Story points": "13",
-        "Issue type": "Bug",
+        "Story points": "5",
+        "Issue type": "Chore",
         "Release": "Unscheduled",
-        "Environments": "[\"Staging\",\"Production\"]",
         "Needs migration": "false",
         "Spec": "https://wiki.example.com/specs/1069",
         "Target date": "2026-04-20"
@@ -17090,7 +16957,6 @@
         "Story points": null,
         "Issue type": null,
         "Release": null,
-        "Environments": null,
         "Needs migration": null,
         "Spec": null,
         "Target date": null
@@ -17100,19 +16966,19 @@
       "comments": [],
       "checklist": [
         {
-          "text": "Get code review approval",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update API docs",
+          "text": "Agree the date range with the auditor",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Write unit tests",
+          "text": "Export the entries",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Get the export signed off",
           "is_checked": false,
           "assignee": null,
           "due_date": null
@@ -17123,7 +16989,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Quality",
+          "to_swimlane": "Security",
           "moved_by": "demo3",
           "moved_at": "2026-02-18T00:00:00+00:00",
           "notes": "Card created",
@@ -17194,7 +17060,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Get code review approval",
+          "to_value": "Agree the date range with the auditor",
           "actor": "demo2",
           "created_at": "2026-02-18T04:19:12+00:00",
           "imported_from_username": null,
@@ -17205,7 +17071,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update API docs",
+          "to_value": "Export the entries",
           "actor": "demo2",
           "created_at": "2026-02-18T05:16:48+00:00",
           "imported_from_username": null,
@@ -17216,20 +17082,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write unit tests",
+          "to_value": "Get the export signed off",
           "actor": "demo2",
           "created_at": "2026-02-18T06:14:24+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Get code review approval",
-          "actor": "demo3",
-          "created_at": "2026-02-18T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -18335,15 +18190,14 @@
     },
     {
       "title": "Add curl examples to the analytics endpoint pages",
-      "description": "",
+      "description": "One request that can be copied and run for each analytics endpoint.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "Infrastructure",
+      "swimlane": "Developer Docs",
       "priority": "low",
       "assignee": "demo1",
       "labels": [
-        "Bug",
-        "Feature"
+        "Improvement"
       ],
       "due_date": "2026-03-26",
       "weight": 7,
@@ -18352,10 +18206,10 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Story points": "5",
+        "Story points": "2",
         "Issue type": "Chore",
         "Release": "1.9",
-        "Environments": "[\"Dev\",\"Staging\",\"Production\"]",
+        "Environments": "[\"Dev\"]",
         "Needs migration": "false"
       },
       "custom_field_values_changed_at": {
@@ -18374,15 +18228,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Tests are passing. Ready for staging deploy.",
-          "created_at": "2026-03-13T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Blocked on upstream API change. Following up.",
+          "body": "The board summary page has its examples. Cycle time and throughput are left.",
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -18391,26 +18237,26 @@
       ],
       "checklist": [
         {
-          "text": "Verify on staging",
+          "text": "Board summary page",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Review pull request",
+          "text": "Cycle time page",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Profile for performance",
+          "text": "Throughput page",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Write unit tests",
-          "is_checked": true,
+          "text": "Get review from the API squad",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -18420,7 +18266,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Infrastructure",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo3",
           "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "Card created",
@@ -18434,8 +18280,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Infrastructure",
-          "to_swimlane": "Infrastructure",
+          "from_swimlane": "Developer Docs",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo3",
           "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "",
@@ -18449,8 +18295,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Infrastructure",
-          "to_swimlane": "Infrastructure",
+          "from_swimlane": "Developer Docs",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo3",
           "moved_at": "2026-03-14T00:00:00+00:00",
           "notes": "",
@@ -18477,7 +18323,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Bug, Feature",
+          "to_value": "+Improvement",
           "actor": "demo1",
           "created_at": "2026-03-02T23:02:24+00:00",
           "imported_from_username": null,
@@ -18521,7 +18367,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Verify on staging",
+          "to_value": "Board summary page",
           "actor": "demo1",
           "created_at": "2026-03-04T03:50:24+00:00",
           "imported_from_username": null,
@@ -18532,7 +18378,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Review pull request",
+          "to_value": "Cycle time page",
           "actor": "demo1",
           "created_at": "2026-03-04T12:28:48+00:00",
           "imported_from_username": null,
@@ -18543,7 +18389,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Profile for performance",
+          "to_value": "Throughput page",
           "actor": "demo1",
           "created_at": "2026-03-04T21:07:12+00:00",
           "imported_from_username": null,
@@ -18554,7 +18400,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write unit tests",
+          "to_value": "Get review from the API squad",
           "actor": "demo1",
           "created_at": "2026-03-05T05:45:36+00:00",
           "imported_from_username": null,
@@ -18565,31 +18411,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Verify on staging",
+          "to_value": "Board summary page",
           "actor": "demo3",
           "created_at": "2026-03-06T19:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Write unit tests",
-          "actor": "demo3",
-          "created_at": "2026-03-11T07:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,

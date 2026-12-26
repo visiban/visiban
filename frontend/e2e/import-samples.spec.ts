@@ -47,7 +47,7 @@ test.describe('import board — sample gallery', () => {
 
     // Two of the first four cards say so, on a line they already had (#3507).
     await expect(dialog.getByText(/· 2 linked boards/)).toHaveCount(2)
-    await expect(page.getByText('Show all 23 samples')).toBeVisible()
+    await expect(page.getByText('Show all 24 samples')).toBeVisible()
     await expect(dialog.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
@@ -236,7 +236,7 @@ test.describe('import board: a sample with its child board (#3507)', () => {
         await mock(page)
         await openImport(page)
         await page.getByRole('button', { name: /^Show all/ }).click()
-        await expect(page.getByRole('heading', { level: 4 })).toHaveCount(23)
+        await expect(page.getByRole('heading', { level: 4 })).toHaveCount(24)
         const fewer = page.getByRole('button', { name: /^Show fewer/ })
         expect((await fewer.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await fewer.click()

@@ -12,8 +12,8 @@ helper (#3507). Three things happen, in this order:
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
 2. **Boards are connected** (#2598): Platform Program gets Software Team below
-   it, Product Roadmap gets Software Development (#3507), and both sales boards,
-   Sales Territory (Overlay) and Sales Pipeline, get Deal Support (#3529).
+   it, Product Roadmap gets Software Development (#3507), Sales Territory
+   (Overlay) gets Deal Support and Sales Pipeline gets Deal Desk (#3529).
    Links are written directly (the seed is not a request), with the same rows
    the link service writes: a ``CardParentLink`` and one ``parent_linked`` /
    ``child_linked`` activity per end. Children mode reads real work.
@@ -56,6 +56,7 @@ from ._demo_site_data import (
     PROGRAM_BOARD_NAME,
     days_from_today,
 )
+from ._demo_site_deal_desk import DEAL_DESK_BOARD_NAME as DEAL_DESK
 from ._demo_site_deal_support import DEAL_SUPPORT_BOARD_NAME as DEAL_SUPPORT
 from ._seed_history import history_window, write_activity_trail
 
@@ -341,7 +342,7 @@ def _build_overlay(cmd, board, cards, users, anchor):
 #: needs, judged from the two titles alone (#3529), and its progress fits its
 #: parent's stage: ``LinkedCardsAgreeTests`` holds the rules.
 LINKS = (
-    # What an open deal needs from somebody else (#3529). The help a won deal got came before it closed.
+    # What an open deal needs from another person (#3529). The help a won deal got came before it closed.
     (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Walk Harborview's architects through the core ledger design", None, None),
     (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Line up a tier-one bank reference for Harborview's deputy CIO", None, None),
     (OVERLAY, "Core ledger modernization", DEAL_SUPPORT, "Answer Harborview's core ledger security questionnaire", None, None),
@@ -395,35 +396,40 @@ LINKS = (
     (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Audit log writer shared by every service", None, None),
     (ROADMAP, "Saved filter views per board", DEVELOPMENT, "Store saved filter views per board in the API", None, None),
     (ROADMAP, "Content Security Policy headers", DEVELOPMENT, "Add CSP headers to the web app", None, None),
-    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "SOC 2 evidence collection for access reviews", "Launched", "planned"),
+    (ROADMAP, "SOC 2 Type II -- audit logging", DEVELOPMENT, "Collect audit log evidence for the SOC 2 auditor", "Launched", "planned"),
     (ROADMAP, "Push notification preferences", DEVELOPMENT, "Push notification for cards assigned to me", "In Build", "planned"),
     (ROADMAP, "Keyboard-driven command palette for navigation", DEVELOPMENT, "Keyboard shortcut that opens the command palette", "In Build", "planned"),
-    # The other sales board asks the same people (#3529).
-    (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_SUPPORT, "Review Vanguard Logistics' renewal and expansion terms", None, None),
-    (PIPELINE, "Sakura Electronics -- 100-Seat Engineering Board", DEAL_SUPPORT, "Tailor a pitch deck for Sakura Electronics' engineers", None, None),
-    (PIPELINE, "Pinnacle Health -- HIPAA Module Add-on", DEAL_SUPPORT, "Explain our HIPAA safeguards to Pinnacle Health", None, None),
-    (PIPELINE, "Nordic Finance Group -- SOC 2 Compliance Package", DEAL_SUPPORT, "Walk Nordic Finance Group through our SOC 2 report", None, None),
-    (PIPELINE, "Celtic Insurance -- Claims Processing Board", DEAL_SUPPORT, "Build a claims processing demo for Celtic Insurance", None, None),
-    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_SUPPORT, "Scope Iberian Software's 200-user migration", None, None),
-    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_SUPPORT, "Review Iberian Software's license terms", None, None),
-    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Scope Brightwave Systems' 300-seat migration", None, None),
-    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Approve a volume discount for Brightwave Systems", None, None),
-    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_SUPPORT, "Reserve a migration lead for Brightwave Systems", "Closed Won", "planned"),
-    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_SUPPORT, "Compare our compliance workflow with a competitor's for Summit Financial", None, None),
-    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_SUPPORT, "Get our executive sponsor on Summit Financial's closing call", None, None),
-    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DEAL_SUPPORT, "Book onboarding sessions for Cirrus Cloud's DevOps teams", "Closed Won", "planned"),
-    (PIPELINE, "Avon Insurance -- Claims Processing Board", DEAL_SUPPORT, "Settle the flagged contract clause with Avon Insurance", None, None),
-    (PIPELINE, "Jeddah Retail -- 200-Store Operations License", DEAL_SUPPORT, "Build the return on investment case for Jeddah Retail", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_SUPPORT, "Approve 200-store terms for Atlas Retail Group", None, None),
-    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_SUPPORT, "Host an executive briefing for Atlas Retail Group", None, None),
-    (PIPELINE, "Outback Mining -- Safety Incident Board", DEAL_SUPPORT, "Find a safety reference customer for Outback Mining", None, None),
+    # The paperwork a pipeline deal waits for (#3529).
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_DESK, "Approve a 200-store discount for Atlas Retail Group", None, None),
+    (PIPELINE, "Atlas Retail Group -- 200-Store Operations Deal", DEAL_DESK, "Agree one contract for all Atlas Retail Group stores", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_DESK, "Approve a volume discount for Brightwave Systems", None, None),
+    (PIPELINE, "Brightwave Systems -- 300-Seat Migration from Jira", DEAL_DESK, "Answer Brightwave Systems' security questionnaire", None, None),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_DESK, "Answer Summit Financial's security questionnaire", None, None),
+    (PIPELINE, "Summit Financial -- Compliance Workflow Package", DEAL_DESK, "Agree multi-year terms with Summit Financial", None, None),
+    (PIPELINE, "Avon Insurance -- Claims Processing Board", DEAL_DESK, "Settle the flagged contract clause with Avon Insurance", None, None),
+    (PIPELINE, "Avon Insurance -- Claims Processing Board", DEAL_DESK, "Answer Avon Insurance's security questionnaire", None, None),
+    (PIPELINE, "Jeddah Retail -- 200-Store Operations License", DEAL_DESK, "Approve a multi-year discount for Jeddah Retail", None, None),
+    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DEAL_DESK, "Answer Cirrus Cloud's security questionnaire", None, None),
+    (PIPELINE, "Cirrus Cloud -- DevOps Pipeline Board License", DEAL_DESK, "Approve a prepayment discount for Cirrus Cloud", None, None),
+    (PIPELINE, "Coral Coast Health -- Patient Journey Board", DEAL_DESK, "Answer Coral Coast Health's security questionnaire", None, None),
+    (PIPELINE, "Coral Coast Health -- Patient Journey Board", DEAL_DESK, "Agree a data residency clause with Coral Coast Health", None, None),
+    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_DESK, "Approve a 200-user discount for Iberian Software", None, None),
+    (PIPELINE, "Iberian Software -- Platform Migration 200 Users", DEAL_DESK, "Review Iberian Software's license terms", None, None),
+    (PIPELINE, "Outback Mining -- Safety Incident Board", DEAL_DESK, "Approve a competitive discount for Outback Mining", None, None),
+    (PIPELINE, "Outback Mining -- Safety Incident Board", DEAL_DESK, "Review the liability cap Outback Mining asked for", None, None),
+    (PIPELINE, "Acme Corp -- Annual Platform License", DEAL_DESK, "Draft Acme Corp's annual license contract", "Negotiation", "planned"),
+    (PIPELINE, "Celtic Insurance -- Claims Processing Board", DEAL_DESK, "Approve a three-year discount for Celtic Insurance", None, None),
+    (PIPELINE, "Celtic Insurance -- Claims Processing Board", DEAL_DESK, "Answer Celtic Insurance's security questionnaire", "Negotiation", "planned"),
+    (PIPELINE, "Nordic Finance Group -- SOC 2 Compliance Package", DEAL_DESK, "Approve a package discount for Nordic Finance Group", None, None),
+    (PIPELINE, "Frankfurt Finance -- Compliance Workflow Deal", DEAL_DESK, "Review Frankfurt Finance's data processing agreement", None, None),
+    (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_DESK, "Review Vanguard Logistics' renewal and expansion terms", None, None),
+    (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_DESK, "Approve a renewal discount for Vanguard Logistics", None, None),
 )
 
 #: Which board is each board's default child board ("Add child" starts there).
-#: One entry per connected pair: ``LINKS`` joins no other boards. Two boards may
-#: share a child board; a card on it still has one parent.
+#: One entry per connected pair: ``LINKS`` joins no other boards.
 DEFAULT_CHILD_BOARDS = {
-    OVERLAY: DEAL_SUPPORT, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DEAL_SUPPORT,
+    OVERLAY: DEAL_SUPPORT, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DEAL_DESK,
 }
 
 #: The boards the flagship layer and the activity vocabulary are written on. All
@@ -686,7 +692,7 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     overlay, impl, program, software = (seeded[n][1] for n in (OVERLAY, IMPLEMENTATION_BOARD_NAME, PROGRAM_BOARD_NAME, SOFTWARE))
 
     # Blocked and unblocked (#1149): two open blocks and two that were cleared.
-    # The blocked child cards of Children mode are in the Deal Support spec (#3529).
+    # The blocked child cards of Children mode are in the Deal Support and Deal Desk specs (#3529).
     # Both open ones wait on the customer, so they are External (#3020) and
     # "Exclude external blocks" in analytics has something to leave out.
     _block(acts, overlay["Contract renewal at risk"], maya, "Their VP Operations has not agreed to a call about the renewal.", 0.8,

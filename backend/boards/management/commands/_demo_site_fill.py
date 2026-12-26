@@ -203,7 +203,6 @@ PLACES = {
     # By what the card's own checklist and comments say is done.
     "Software Team": {"Review": {
         "Add keyboard shortcut to create a card": 1, "Paginate movement history": 0, "Audit endpoints for IDOR": 0,
-        "Reduce frontend bundle below 200 KB gzipped": 0,
     }},
     "Property Management": {"In Progress": {
         "Kitchen sink leaking under cabinet": 1, "Turnover: repaint and deep clean": 0,

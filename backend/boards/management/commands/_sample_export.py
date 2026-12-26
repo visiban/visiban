@@ -306,9 +306,7 @@ def sample_bundle(parent, child, parts, admin):
 
     ``parts`` maps each board's pk to its :class:`SampleParts`. The links are
     read by the group export's own reader, so they have the form and the order a
-    real export of the two boards has. A child board may serve two parents
-    (#3529): only the history of the cards these links join goes in, and never
-    that of a card whose parent is on a board outside the file.
+    real export of the two boards has.
     """
     from boards.permissions import get_board_role
     from boards.views.group_bundle import _links_export
@@ -317,8 +315,6 @@ def sample_bundle(parent, child, parts, admin):
     boards = [parent, child]
     # The document's order is the order of the sample's cards: both are the board export.
     indexes = [_json_export_document(board, get_board_role(admin, board)).card_index for board in boards]
-    links = _links_export(boards, indexes, admin)
-    linked = {tuple(end) for link in links for end in (link["parent"], link["child"])}
     bundle = {
         "group": {
             "name": f"{parent.name} and {child.name}",
@@ -327,11 +323,10 @@ def sample_bundle(parent, child, parts, admin):
             ),
         },
         "default_child_boards": [{"board": 0, "child_board": 1}],
-        "links": _clamp_to_anchor(links),
+        "links": _clamp_to_anchor(_links_export(boards, indexes, admin)),
         "activities": [
             {"board": b, "card": card, "rows": rows}
             for b, board in enumerate(boards) for card, rows in sorted(parts[board.pk].link_rows.items())
-            if (b, card) in linked
         ],
     }
     body = sample_boards.assemble_bundle(bundle, *(parts[board.pk].json_bytes for board in boards))

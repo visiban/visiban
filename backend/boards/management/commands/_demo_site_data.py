@@ -11,8 +11,9 @@ Sales Territory (Overlay) (account — a second, richer account-coverage shape,
 deliberately overlapping Sales Territory per #1412), Content Moderation
 (content queue), Logistics Exceptions (shipment) and Rollout Waves (rollout
 wave). Simple Kanban, Customer Implementation, Platform Program, the boards of
-``_demo_site_gallery.GALLERY_BOARDS`` and Deal Support
-(``_demo_site_deal_support``) are seeded too but are not showcase boards. The
+``_demo_site_gallery.GALLERY_BOARDS``, Deal Support
+(``_demo_site_deal_support``) and Deal Desk (``_demo_site_deal_desk``) are
+seeded too but are not showcase boards. The
 point of the roster is that a visitor recognizes one domain within a click and
 sees the swimlane as a real entity with its own fields, not as a Trello-style
 grouping.
@@ -24,7 +25,7 @@ seeds nothing else.
 
 Seven of the showcase boards are written out below, as are Simple Kanban,
 Customer Implementation and Platform Program; the other specs live in
-``_demo_site_gallery`` and ``_demo_site_deal_support``. The
+``_demo_site_gallery``, ``_demo_site_deal_support`` and ``_demo_site_deal_desk``. The
 place of every entry in ``BOARDS`` is load-bearing (it is the board's URL); see
 the comment on the overlay entry.
 
@@ -70,6 +71,7 @@ A field value is the string the API would store, except that a
 normalizer the API uses, so a value the API would refuse fails the seed.
 """
 
+from ._demo_site_deal_desk import DEAL_DESK
 from ._demo_site_deal_support import DEAL_SUPPORT
 from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, SETTLED, VALUES, CardFacts
 from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
@@ -108,7 +110,7 @@ DEMO_SITE_USERS = {
 
 #: The group tree (#3196): a top-level group and its subgroups, each with the
 #: showcase boards it holds. A board not listed here stands alone on purpose
-#: (Simple Kanban, every board of ``GALLERY_BOARDS``), so the demo also
+#: (Simple Kanban, every board of ``GALLERY_BOARDS``, Deal Desk), so the demo also
 #: shows an ungrouped board. The connected boards sit where their domain
 #: is: the program board above Software Team with Engineering, the delivery
 #: board and the overlay board's child board, Deal Support, with Revenue.
@@ -168,12 +170,13 @@ BOARDS = [
     PRODUCT_ROADMAP,
     {
         "name": "Software Team",
-        "description": "A product engineering board: bugs, features, and tech debt flowing to release.",
+        "description": "A product engineering board: bugs, features, and tech debt flowing to release. Rollout holds merged work that is being released in stages and is not live everywhere yet.",
         "card_density": "dense",
         "columns": [
             ("Backlog", "#6B7280", False),
             ("In Progress", "#F59E0B", False),
             ("Review", "#8B5CF6", False),
+            ("Rollout", "#14B8A6", False),
             ("Done", "#10B981", True),
         ],
         "swimlanes": [("Web app", "#3B82F6"), ("API", "#22C55E"), ("Infrastructure", "#F97316")],
@@ -188,21 +191,21 @@ BOARDS = [
             ("Board-level search", "Search card titles and descriptions from the board header.", 1, 0, "high", "admin", ("Feature",),
              [("admin", "Backend endpoint is up; wiring the UI now."), ("jordan", "Remember to debounce the input."),
               ("jordan", "@{visitor} can you try the search box and tell me if the debounce feels right?")], 2, 0),
-            ("Empty state copy for a fresh board", "Replace the blank board with a friendly first-card prompt.", 3, 0, "low", "maya", ("Feature",), [], 1, None),
+            ("Empty state copy for a fresh board", "Replace the blank board with a friendly first-card prompt.", 4, 0, "low", "maya", ("Feature",), [], 1, None),
             ("Paginate movement history", "The history endpoint returns everything; add cursor pagination.", 2, 1, "high", "jordan", ("Tech debt",),
              [("admin", "Please keep the response shape backward compatible."), ("jordan", "Parked until the flaky test is fixed; CI is red on this branch.")], 8, -2),
-            ("Fix pagination cursors on Safari", "Cursor param is double-encoded when it contains a plus sign.", 3, 1, "medium", "jordan", ("Bug",), [], 2, None),
+            ("Fix pagination cursors on Safari", "Cursor param is double-encoded when it contains a plus sign.", 4, 1, "medium", "jordan", ("Bug",), [], 2, None),
             ("Rate limit auth endpoints", "Throttle login and password-reset attempts per IP.", 1, 1, "urgent", "admin", ("Feature",), [], 4, -1),
             ("Document the card weight rollup", "Explain how weights roll up per swimlane in the API docs.", 0, 1, "low", None, ("Tech debt",), [], 12, None),
             ("Audit endpoints for IDOR", "Confirm every detail endpoint checks object-level access.", 2, 1, "urgent", "admin", ("Tech debt",),
              [("maya", "Found two candidates in the attachments routes; filed follow-ups.")], 1, 1),
-            ("Add health check for the load balancer", "A cheap /healthz that checks the DB connection.", 3, 1, "medium", "jordan", ("Feature",), [], 0, None),
+            ("Add health check for the load balancer", "A cheap /healthz that checks the DB connection.", 4, 1, "medium", "jordan", ("Feature",), [], 0, None),
             ("Upgrade PostgreSQL 15 to 16", "Plan the maintenance window and test the restore path.", 0, 2, "medium", None, ("Tech debt",), [], 6, 14),
             ("Automated database backups to S3", "Nightly pg_dump with 14-day retention.", 1, 2, "high", "admin", ("Feature",),
              [("jordan", "Restore drill scheduled for Friday.")], 2, 5),
-            ("Reduce frontend bundle below 200 KB gzipped", "Split the analytics charts into a lazy chunk.", 2, 2, "medium", "maya", ("Tech debt",), [], 5, 3),
+            ("Reduce frontend bundle below 200 KB gzipped", "Split the analytics charts into a lazy chunk.", 3, 0, "medium", "maya", ("Tech debt",), [], 5, 3),
             ("Set up preview environments for merge requests", "One ephemeral stack per MR, torn down on merge.", 0, 2, "low", None, ("Feature",), [], 0, None),
-            ("Migrate CI images to kaniko", "Drop Docker-in-Docker from the build jobs.", 3, 2, "medium", "jordan", ("Tech debt",), [], 1, None),
+            ("Migrate CI images to kaniko", "Drop Docker-in-Docker from the build jobs.", 4, 2, "medium", "jordan", ("Tech debt",), [], 1, None),
             ("Investigate flaky concurrent-moves test", "Fails roughly one run in twenty; suspect a missing row lock.", 1, 2, "high", "jordan", ("Bug",),
              [("admin", "Bisected to the reorder helper. Adding select_for_update.")], 10, -4),
             ("Structured JSON logging", "Emit one JSON object per log line for the aggregator.", 3, 2, "low", "maya", ("Feature",), [], 2, None),
@@ -1231,8 +1234,8 @@ BOARDS = [
 # board above so no earlier board id, and so no demo URL, moves.
 BOARDS.extend(b for b in GALLERY_BOARDS if b["name"] not in {listed["name"] for listed in BOARDS})
 
-# The child board of both sales boards (#3529), last for the same reason.
-BOARDS.append(DEAL_SUPPORT)
+# The child boards of the two sales boards (#3529), last for the same reason.
+BOARDS.extend((DEAL_SUPPORT, DEAL_DESK))
 
 #: The import dialog's entry for each board defined in this module (#3507);
 #: the ``_demo_site_gallery`` specs carry their own. ``id`` is the sample's file
@@ -1241,7 +1244,7 @@ _GALLERY = {
     "Software Team": {
         "id": "software_team",
         "order": 13,
-        "summary": "See a product team's bugs, features and tech debt move through review to done.",
+        "summary": "See a product team's bugs, features and tech debt move through review and a staged rollout to done.",
         "swimlane_theme": "service area",
         "highlights": "Story points, target release, a QA sign-off check, merge and pull request links",
     },
@@ -1387,6 +1390,17 @@ def _filler_cards(spec, count, subjects, places, column_counts, label_names):
     return out
 
 
+def _detail_filler(spec, generated, details):
+    """Give the generated cards ``details`` names their own description, lane and label."""
+    if set(details) - generated:
+        raise ValueError(f"{spec['name']}: no generated card is called {sorted(set(details) - generated)}")
+    lanes = [lane[0] for lane in spec["swimlanes"]]
+    for i, card in enumerate(spec["cards"]):
+        if card[0] in details:
+            description, lane, label = details[card[0]]
+            spec["cards"][i] = (card[0], description, card[2], lanes.index(lane), *card[4:6], (label,), *card[7:])
+
+
 def _resolutions(**by_choice):
     return {"is_dimension": True, "choice_resolutions": dict(by_choice)}
 
@@ -1399,9 +1413,17 @@ _STRUCTURE = {
              "Tighten validation", "Improve error copy", "Profile slow query", "Add audit log entry", "Update dependency"),
             ("card detail", "board header", "search", "saved filters", "notifications", "import", "export",
              "webhooks", "attachments", "swimlane settings", "analytics", "keyboard shortcuts"),
-            (32, 5, 18, 15),
+            (32, 5, 18, 0, 15),
             ("Bug", "Feature", "Tech debt"),
         ),
+        # The four generated cards that are children on Platform Program, in words a reader of
+        # that board understands, and in the lane that does the work (#3529).
+        "filler_details": {
+            "Cache board summary: swimlane settings": ("Keep the row settings in the board summary cache, so a large board loads without reading them again.", "API", "Tech debt"),
+            "Profile slow query: board header": ("The query that counts cards for the board header is slow on large boards.", "API", "Bug"),
+            "Tighten validation: attachments": ("Refuse a file that is too large or not what its name says, a finding of the last security review.", "API", "Bug"),
+            "Add audit log entry: board header": ("Record who renamed a board or changed its settings, a finding of the last security review.", "API", "Feature"),
+        },
         "wip": {"In Progress": (8, 30), "Review": (24, 80)},
         "sub_columns": {"Review": ["Code review", "QA", "Ready to merge"]},
         "dimensions": [(
@@ -1661,6 +1683,7 @@ def _apply_structure():
             count, subjects, places, cycle, labels = structure["filler"]
             spec["cards"] = list(spec["cards"]) + _filler_cards(spec, count, subjects, places, cycle, labels)
             generated = {card[0] for card in spec["cards"][-count:]}
+            _detail_filler(spec, generated, structure.get("filler_details", {}))
         else:
             # A connected board (#2599): its own fields, valued on every card.
             spec["card_fields"] = list(spec["card_fields"]) + list(structure["fields"])
@@ -1695,7 +1718,7 @@ def _apply_structure():
                 for check in {check for checks in structure["tracks"].values() for check in checks}:
                     values.setdefault(card.title, {})[check] = SETTLED[name](card)
         spec["structure"] = {
-            k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held", "check_values")
+            k: v for k, v in structure.items() if k not in ("filler", "filler_details", "dimensions", "fields", "held", "check_values")
         }
         spec["structure"].update(
             placement=placement, dimensions=[d[0] for d in structure["dimensions"]],

@@ -1132,7 +1132,20 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Research account background",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Walk their privacy officer through the HIPAA safeguards",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1213,6 +1226,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Research account background",
+          "actor": "demo3",
+          "created_at": "2026-03-02T10:33:36+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Walk their privacy officer through the HIPAA safeguards",
+          "actor": "demo3",
+          "created_at": "2026-03-02T22:04:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Research account background",
+          "actor": "demo3",
+          "created_at": "2026-03-04T04:48:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1263,7 +1309,26 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Agree the migration plan",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Map procurement process",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Send the final offer",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1396,6 +1461,61 @@
           "to_value": "2026-02-28",
           "actor": "demo1",
           "created_at": "2026-02-13T18:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Agree the migration plan",
+          "actor": "demo3",
+          "created_at": "2026-02-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Map procurement process",
+          "actor": "demo3",
+          "created_at": "2026-02-15T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send the final offer",
+          "actor": "demo3",
+          "created_at": "2026-02-16T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Agree the migration plan",
+          "actor": "demo1",
+          "created_at": "2026-02-20T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Map procurement process",
+          "actor": "demo2",
+          "created_at": "2026-02-24T04:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1813,7 +1933,26 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Host an executive briefing",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Present ROI analysis",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Collect the signed order form",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1950,6 +2089,72 @@
           "to_value": "2",
           "actor": "demo2",
           "created_at": "2026-02-15T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Host an executive briefing",
+          "actor": "demo1",
+          "created_at": "2026-02-17T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Present ROI analysis",
+          "actor": "demo1",
+          "created_at": "2026-02-18T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Collect the signed order form",
+          "actor": "demo1",
+          "created_at": "2026-02-19T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Host an executive briefing",
+          "actor": "demo1",
+          "created_at": "2026-02-24T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Present ROI analysis",
+          "actor": "demo2",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Collect the signed order form",
+          "actor": "demo3",
+          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2652,7 +2857,20 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Send the competitor comparison",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Invite our executive sponsor to the closing call",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -2796,6 +3014,39 @@
           "to_value": "2026-02-17",
           "actor": "demo2",
           "created_at": "2026-02-24T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send the competitor comparison",
+          "actor": "demo1",
+          "created_at": "2026-02-24T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Invite our executive sponsor to the closing call",
+          "actor": "demo1",
+          "created_at": "2026-02-25T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Send the competitor comparison",
+          "actor": "demo2",
+          "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -3337,7 +3588,20 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Walk their auditors through our SOC 2 report",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -3451,6 +3715,39 @@
           "to_value": "2026-03-18",
           "actor": "demo2",
           "created_at": "2026-02-09T08:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Walk their auditors through our SOC 2 report",
+          "actor": "demo1",
+          "created_at": "2026-02-09T14:52:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-02-10T03:50:24+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo3",
+          "created_at": "2026-02-13T20:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4126,7 +4423,20 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Book onboarding sessions",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -4248,6 +4558,39 @@
           "to_value": "4",
           "actor": "demo1",
           "created_at": "2026-02-23T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-02-24T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Book onboarding sessions",
+          "actor": "demo1",
+          "created_at": "2026-02-25T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo3",
+          "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -5021,7 +5364,26 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Build a claims processing demo",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Send follow-up email",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -5135,6 +5497,61 @@
           "to_value": "2026-02-28",
           "actor": "demo1",
           "created_at": "2026-02-28T06:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Build a claims processing demo",
+          "actor": "demo1",
+          "created_at": "2026-02-28T16:48:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-03-01T07:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send follow-up email",
+          "actor": "demo1",
+          "created_at": "2026-03-01T21:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Build a claims processing demo",
+          "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo2",
+          "created_at": "2026-03-06T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -12141,7 +12558,20 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Draft commercial proposal",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Line up a safety reference customer",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -12259,6 +12689,39 @@
           "to_value": "2026-02-15",
           "actor": "demo3",
           "created_at": "2026-02-27T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Draft commercial proposal",
+          "actor": "demo1",
+          "created_at": "2026-02-27T21:07:12+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Line up a safety reference customer",
+          "actor": "demo1",
+          "created_at": "2026-02-28T20:09:36+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Draft commercial proposal",
+          "actor": "demo3",
+          "created_at": "2026-03-03T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -14269,7 +14732,7 @@
       "attachments": []
     },
     {
-      "title": "Qatar Airways Cargo -- Logistics Board Deal",
+      "title": "Dunmore Air Cargo -- Logistics Board Deal",
       "description": "Opportunity in the EMEA territory. Keep the forecast category and close date current before Monday's pipeline call.",
       "next_action": "",
       "column": "Demo",
@@ -14381,7 +14844,7 @@
           "event_type": "assignee_change",
           "from_value": "Unassigned",
           "to_value": "demo1",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-02T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14392,7 +14855,7 @@
           "event_type": "label_change",
           "from_value": "",
           "to_value": "+Upsell",
-          "actor": "demo1",
+          "actor": "demo3",
           "created_at": "2026-03-02T17:16:48+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14403,7 +14866,7 @@
           "event_type": "priority_change",
           "from_value": "medium",
           "to_value": "low",
-          "actor": "demo2",
+          "actor": "demo1",
           "created_at": "2026-03-02T21:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14414,7 +14877,7 @@
           "event_type": "weight_change",
           "from_value": "1",
           "to_value": "2",
-          "actor": "demo1",
+          "actor": "demo3",
           "created_at": "2026-03-03T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14425,7 +14888,7 @@
           "event_type": "due_date_change",
           "from_value": "",
           "to_value": "2026-03-21",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-03T08:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
