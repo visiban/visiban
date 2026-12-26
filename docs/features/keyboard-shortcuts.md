@@ -129,6 +129,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
     - They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, and leave a collapsed lane collapsed.
     - They do nothing in Children view, in Matrix view or on a board with one lane.
     - Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
+- **`/` and `F`** work on the Board tab in Cards and Matrix views. They do nothing on Summary, History, Analytics or in Children view.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 The board toolbar gives way in a fixed order when its row runs short; the dialog lists it under **Board**, and [The board toolbar](board-toolbar.md#when-the-row-runs-short) describes each step.

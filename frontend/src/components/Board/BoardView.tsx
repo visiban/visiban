@@ -3121,6 +3121,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         return;
       }
       if (e.key === "f") {
+        // #3537: only where a filter bar is drawn. Elsewhere it would be found open on return to the Board tab.
+        if (viewRef.current !== "board" && viewRef.current !== "lens") return;
         e.preventDefault();
         // The lens has its own filter row on the shared Row 2; `f` must toggle
         // whichever one is actually on screen. Without this the shortcut
@@ -3148,6 +3150,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const id = lastHoveredSwimlaneId.current;
         if (id !== null) toggleCollapsedSwimlane(id);
       } else if (e.key === "/") {
+        // The Lens filter row has no search box.
+        if (viewRef.current !== "board") return;
         e.preventDefault();
         setShowFilters(true);
         setTimeout(() => searchRef.current?.focus(), 0);
@@ -4129,9 +4133,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [changeWithUndo]);
   // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
   const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
+  const panelSeq = useRef(0);
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
-    setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
+    setPanelRequest({ seq: ++panelSeq.current, target, rowId, returnTo });
   }, []);
+  // #3537: dropped once the panel has taken it. Phone and desktop toolbars are different trees, so crossing 600px
+  // mounts a new FilterPanel, which would replay a kept request.
+  const panelRequestHandled = useCallback(() => setPanelRequest(null), []);
   // #3174 — ⌘K: the viewer's Show column rules switch (published for the palette; null for admins, who get
   // no switch), and "Open Advanced filters", which opens Filters on Advanced as the "Matching any" chip does.
   // #3534: only where the rule pills are drawn (the Board tab's column grid; Children and Matrix mode draw none). Off
@@ -5824,6 +5832,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
                 onChangeUndoable={changeWithUndo}
                 request={panelRequest}
+                onRequestHandled={panelRequestHandled}
                 resultCount={filterResultCount}
                 appliedFilter={appliedFilter}
                 activeCount={activeCount}
