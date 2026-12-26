@@ -20,7 +20,7 @@ Archived cards vanish from the board grid and drag-and-drop but still count in a
 
 | Action | How | Result |
 |---|---|---|
-| Archive | Open the card, click **Archive card** in the footer, confirm | Card is immediately hidden from the board |
+| Archive | Open the card, click **Archive card** in the footer (on a phone, at the end of the **Card** tab), confirm | Card is immediately hidden from the board |
 | View | Press <kbd>Y</kbd>, or open **View** in the board toolbar and choose **Show archived cards** | The tab lists each archived card's title, its column and swimlane, and the date archived |
 | Unarchive | Click **Unarchive** next to a card in that list | Card returns to its original column and swimlane, at its original position when that slot is still free, otherwise at the end of the cell |
 
