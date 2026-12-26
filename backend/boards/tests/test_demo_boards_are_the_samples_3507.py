@@ -745,6 +745,24 @@ class DealDeskTests(_SalesChildBoardTests, SimpleTestCase):
             with self.subTest(card["title"]):
                 self.assertTrue(any(c["body"].startswith("Sent back: ") for c in card["comments"]))
 
+    def test_an_approved_request_was_sent_back_only_if_its_comment_says_why(self):
+        sent_back = 0
+        for card in self._in("Approved"):
+            with self.subTest(card["title"]):
+                stay = [m["moved_at"] for m in card["movements"] if "Needs changes" in (m["from_column"], m["to_column"])]
+                written = [c["created_at"] for c in card["comments"] if c["body"].startswith("Sent back: ")]
+                self.assertEqual(len(stay), 2 * len(written))
+                if written:
+                    sent_back += 1
+                    self.assertTrue(stay[0] <= written[0] < stay[1])
+        self.assertEqual(sent_back, len(SPECS[self.BOARD]["rework"]["cards"]))
+
+    def test_most_finished_requests_were_approved_the_first_time(self):
+        finished = [c for c in self.data["cards"] if c["archived_at"]]
+        sent_back = [c for c in finished if any(m["to_column"] == "Needs changes" for m in c["movements"])]
+        self.assertGreater(len(sent_back), 0)
+        self.assertLess(len(sent_back), len(finished) / 2)
+
     def test_somebody_is_reviewing_what_is_in_review(self):
         self.assertTrue(all(c["assignee"] for c in self.cards.values() if c["column"] != "Submitted"))
 

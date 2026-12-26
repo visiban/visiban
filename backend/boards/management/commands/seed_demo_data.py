@@ -1319,6 +1319,7 @@ class Command(BaseCommand):
 
         cards = self._seed_spec_cards(
             board, spec["cards"], columns, lanes, labels, users, anchor, weights=spec.get("card_weights", {}),
+            rework=spec.get("rework"),
         )
         self._add_demo_site_extras(board, spec, cards, lanes, users, anchor)
         self._add_demo_site_structure(board, spec, columns, cards, users, anchor)
@@ -1343,11 +1344,11 @@ class Command(BaseCommand):
                 write_activity_trail(card, actors=people)
         # After the trail, so its generic rows do not describe these states twice.
         connected.add_card_states(spec, cards, users, anchor)
-        self._add_demo_site_analytics_history(board, users, anchor)
+        self._add_demo_site_analytics_history(board, users, anchor, spec.get("rework"))
         return board, cards
 
     @staticmethod
-    def _add_demo_site_analytics_history(board, users, anchor):
+    def _add_demo_site_analytics_history(board, users, anchor, rework=None):
         """Finished, archived cards for the Analytics tab (#2759), on every board (#2774).
 
         The cards a showcase board shows are too few to give a lane a verdict
@@ -1357,9 +1358,13 @@ class Command(BaseCommand):
         """
         # The visitor is every visitor at once, so it is never the assignee.
         people = [u for key, u in users.items() if key != "visitor"]
-        add_analytics_history(board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people)
+        add_analytics_history(
+            board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people,
+            rework_column=rework["column"] if rework else None,
+        )
 
-    def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0, weights=None):
+    def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0, weights=None,
+                         rework=None):
         """Create cards from spec tuples with their history and comments; return ``{title: Card}``.
 
         Shared by the hand-built boards and the cards the overlay board gets on
@@ -1368,7 +1373,8 @@ class Command(BaseCommand):
         already holds some. Does not write the activity trail: the caller does
         that last, once each card is in its final state. ``weights`` is the
         spec's ``card_weights`` (#2774): a card it names gets that weight, any
-        other the deterministic one from its index.
+        other the deterministic one from its index. ``rework`` is the spec's
+        ``rework`` (#3529): cards it does not name skip that column.
         """
         weights = weights or {}
         today = anchor.date()
@@ -1394,14 +1400,16 @@ class Command(BaseCommand):
             )
             if label_names:
                 card.labels.set([labels[n] for n in label_names])
-            created_age = self._add_demo_site_history(card, columns, col_i, anchor, idx, last_moved, users)
-            for c_i, (author, body) in enumerate(comments):
+            skipped = rework["column"] if rework and title not in rework["cards"] else None
+            created_age = self._add_demo_site_history(card, columns, col_i, anchor, idx, last_moved, users, skipped)
+            for c_i, (author, body, *written) in enumerate(comments):
                 comment = CardComment.objects.create(
                     card=card, author=users[author], body=body.replace("{visitor}", visitor_name),
                 )
                 # The last comment lands on the day of the card's last move and
-                # earlier ones a day apart before it, never before the card existed.
-                age = min(last_moved + len(comments) - 1 - c_i, created_age)
+                # earlier ones a day apart before it, never before the card existed;
+                # a comment that says how many days ago it was written keeps that (#3529).
+                age = min(written[0] if written else last_moved + len(comments) - 1 - c_i, created_age)
                 CardComment.objects.filter(pk=comment.pk).update(
                     created_at=anchor - datetime.timedelta(days=age)
                 )
@@ -1654,7 +1662,7 @@ class Command(BaseCommand):
         today = timezone.now().date()
         return datetime.datetime(today.year, today.month, today.day, tzinfo=datetime.timezone.utc)
 
-    def _add_demo_site_history(self, card, columns, col_i, anchor, idx, last_moved, users):
+    def _add_demo_site_history(self, card, columns, col_i, anchor, idx, last_moved, users, skipped=None):
         """Backdated creation + one movement per stage the card has passed.
 
         Every card gets a creation movement so the History tab is never empty,
@@ -1662,6 +1670,7 @@ class Command(BaseCommand):
         movement lands exactly ``last_moved`` days before ``anchor`` — that one
         value drives the staleness tint, so it is authored per card (#1363);
         the earlier stages are spaced back from it by a 3-6 day dwell.
+        ``skipped`` names a column the card did not pass on its way (#3529).
         Returns the card's age in days (its creation).
         """
         # The visitor is excluded: it is every visitor at once, so seeded
@@ -1675,7 +1684,9 @@ class Command(BaseCommand):
         ends_lost = columns[col_i].is_done and _LOST_OUTCOME_RE.search(columns[col_i].name)
         path = [
             column for i, column in enumerate(columns[: col_i + 1])
-            if i in (0, col_i) or not (column.is_done and (ends_lost or _LOST_OUTCOME_RE.search(column.name)))
+            if i in (0, col_i) or not (
+                column.name == skipped or column.is_done and (ends_lost or _LOST_OUTCOME_RE.search(column.name))
+            )
         ]
         steps = len(path) - 1
         created_age = last_moved + dwell * steps

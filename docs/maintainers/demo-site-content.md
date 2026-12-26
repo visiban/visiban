@@ -158,7 +158,7 @@ A child board does not follow its parent's columns. It shows how somebody else's
     - **Lanes:** Solutions engineering, Overlay specialists, Legal and deal desk, Services, Executive sponsors, each with a lead and a backup to ask.
     - **Links:** 32 cards under 19 deals, from Identify to Won. Two are planned for Commercial, one was released because its deal reached Commit, one pair was linked, unlinked and linked again, and two are blocked on the customer. Two deals wait for an overlay AE or SA nobody has assigned.
 - **Deal Desk** (id 24) sits under **Sales Pipeline** and answers: who is holding the paperwork?
-    - **Columns:** Submitted, In review, Needs changes and Approved, with a WIP limit on In review. Needs changes means it went back to the rep, and the card has a comment that says what to change.
+    - **Columns:** Submitted, In review, Needs changes and Approved, with a WIP limit on In review. Needs changes means it went back to the rep, and the card has a comment that says what to change. Most approved requests never went through it: the spec's `rework` key names the column and the cards that did, and one finished card in four behind the Analytics tab did too.
     - **Lanes:** Pricing, Contract terms, Security review. The cards are discounts, contract terms and security questionnaires only. A pitch deck or a demo is a checklist item on the deal.
     - **Links:** 24 cards under 14 deals, from Qualified to Closed Won. Two are planned for Negotiation and one is blocked on a customer's counsel.
 - **Product Roadmap** sits above **Software Development** (#3507), which answers: is it built and tested? Ten linked cards and three planned ones, each in the lane of the squad that does the work.

@@ -38,7 +38,7 @@ Card tuple layout:
     (title, description, column_index, swimlane_index, priority, assignee,
      label_names, comments, last_moved_days_ago, due_offset_days)
 where ``assignee`` is a key of DEMO_SITE_USERS or None, and ``comments`` is a
-list of (author_key, body). A body may contain the literal ``{visitor}``,
+list of (author_key, body) or (author_key, body, days_ago). A body may contain the literal ``{visitor}``,
 replaced with the published visitor's username at seed time (it is an
 @mention that backs a seeded "mentioned you" notification).
 
@@ -62,6 +62,12 @@ title (titles are unique per board) or swimlane name:
     checklists           {card_title: [(text, is_checked), ...]}
     relations            [(from_title, "blocks" | "relates_to", to_title)]
     external_refs        {card_title: (provider, ref, url)}
+
+A board with a column that means "sent back" names it in ``rework`` (#3529):
+    rework               {"column": name, "cards": (card_title, ...)}
+A card on its way past that column skips it unless ``cards`` names it, and so do
+most of the finished cards behind the Analytics tab. Without the key, every card
+walks through every column.
 
 ``display`` is an optional dict of the #1391 display-only definition columns
 (``number_prefix``, ``number_suffix``, ``number_decimals``, ``choice_colors``).

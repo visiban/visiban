@@ -33,13 +33,17 @@ DEAL_DESK = {
         ("Approved", "#10B981", True),
     ],
     "column_limits": {"In review": (8, None)},
+    # Most requests are approved the first time. One that is named here was sent back
+    # on the way, and has the comment that says why.
+    "rework": {"column": "Needs changes", "cards": ("Agree one contract for all Atlas Retail Group stores",)},
     "swimlanes": [("Pricing", "#22C55E"), ("Contract terms", "#8B5CF6"), ("Security review", "#0EA5E9")],
     "labels": [("Closing soon", "#F59E0B"), ("Non-standard terms", "#EF4444"), ("Renewal", "#3B82F6")],
     "cards": [
         ("Approve a 200-store discount for Atlas Retail Group", "One discount for every store, instead of one per region.",
          3, 0, "high", "admin", (), [("admin", "Approved for all 200 stores.")], 2, None),
         ("Agree one contract for all Atlas Retail Group stores", "One agreement that covers all 200 stores, with a list of stores attached.",
-         3, 1, "high", "jordan", ("Non-standard terms",), [], 4, None),
+         3, 1, "high", "jordan", ("Non-standard terms",),
+         [("jordan", "Sent back: the list of stores is missing. Attach it to the agreement.", 8), ("jordan", "List attached. Approved.")], 4, None),
         ("Approve a volume discount for Brightwave Systems", "300 users in one order. The discount is above what the region can approve.",
          1, 0, "high", "admin", ("Closing soon",), [], 2, 3),
         ("Answer Brightwave Systems' security questionnaire", "Their standard supplier questionnaire, 60 questions.",
