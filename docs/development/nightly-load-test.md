@@ -105,17 +105,17 @@ A missing index, a data-volume change, or a query-plan flip can leave the query 
 
 - **Home's live counts scope:** the boards are the load-test board and the 199 extra boards, with the ids read from the board list at run time, capped at 200 like the server.
 - **Home's live counts cost:** it is one columns read and one aggregate over every open card of those boards, each card with its column-entry subquery. Cost follows the open cards across all of them, not the board count, which the query-count test (`test_home_attention_counts_3186.py`) cannot see.
-- **Home's live counts budgets:** the p95 budget is pending ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187)); the peak-RSS budget is committed.
+- **Home's live counts budgets:** 195 ms p95 ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187); 138.4 ms measured) and 285 MB peak RSS.
 - **Home's My cards fixture:** `--assign-extra-board-cards` gives `demo3` every open card on their 199 extra boards (about 1,600, half with a due date). The script refuses to time it when `count` is under 1,000 (a seed without the flag).
 - **Home's My cards cost:** the filter is served by `card_board_open_assignee_idx`, but the order (`due_date`, the column-entry subquery, `id`, `LIMIT 50`) cannot use an index. The column-entry subquery therefore runs for every assigned open card before the 50 are taken: cost follows the assigned open cards, not the page size.
 - **Home's My cards budget:** pending ([#3267](https://gitlab.com/visiban/visiban/-/issues/3267)); not memory-gated (50 rows). The measured plan is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
 - **Home's My checks fixture:** `--owned-checks-boards` seeds 4 boards of 500 cards with 6 checks each, all owned by `loadtest_checks`: **12,000 owned checks**. Of those, 2,400 are on cards in the done column, 1,200 on archived cards in an open column, and **8,400 on live cards outside a done column**, of which **4,840 are open** (the rest are done, not applicable or lane-excepted). The script refuses to time it when `count` is under 3,000.
 - **Home's My checks cost:** the 8,400 candidate rows are all read, each with a value subquery and a lane-exception subquery, sorted, and judged open or not in Python before 50 are listed. Cost follows the checks owned, not the page size.
 - **Home's My checks throttle:** the endpoint shares the `card_query` scope with `cards/` and `cards/mine/`, which is per user (9999/hour under the job's `DEBUG=True`). `loadtest_checks` sends nothing else, so it cannot use up `demo3`'s allowance for `my_cards`.
-- **Home's My checks budget:** pending ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503)); not memory-gated: the read holds all 8,400 candidates in a Python list, but as narrow tuples of four values, not as model rows.
+- **Home's My checks budget:** 100 ms p95 ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503); 68.5 ms measured); not memory-gated: the read holds all 8,400 candidates in a Python list, but as narrow tuples of four values, not as model rows.
 - **Children view fixture:** 500 parents over 5 lanes with 100 children each (the per-parent cap), 50,000 links, on "Visiban Load Test Children View Board" and its child board ([#2538](https://gitlab.com/visiban/visiban/-/issues/2538)).
 - **Children view cost:** the endpoint recomputes every live link on the board per page with correlated subqueries. A request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it.
-- **Children view gating:** p95 and peak RSS are measured with the aged iteration count. Gated on p95 and peak RSS since job 18346366386 (p95 325ms, 258MB; [#2538](https://gitlab.com/visiban/visiban/-/issues/2538)); whether the per-page recompute should become per-lane or cached is that issue's open decision.
+- **Children view gating:** p95 and peak RSS are measured with the aged iteration count. Gated on p95 and peak RSS since job 18346366386 (p95 325ms, 258MB; [#2538](https://gitlab.com/visiban/visiban/-/issues/2538)); the owner ruled on 2026-12-26 to **keep the per-page recompute, with no caching** (264.2 ms p95 in job 19320913525, against 460 ms).
 
 **Other scenario notes**
 
@@ -190,7 +190,7 @@ The other flags shown are the script's defaults. The CI job provisions five toke
 `--analytics-token-file` is optional: without it the aged and linked scenarios are skipped, with a `NOTE` line, so a local run against a plain fixture still works.
 
 - **Skipping can fail the run.** Once any of those 21 scenarios has a committed budget (p95 or peak memory) in the baseline, skipping them fails the run instead: a gate that measured nothing must not pass.
-- **Pending budgets only.** A scenario with only a pending budget keeps it a `NOTE`. `move_preview` is pending, but the others have committed budgets, so skipping the set fails the run.
+- **Pending budgets only.** A scenario with only a pending budget keeps it a `NOTE`. One committed budget in the set is enough to fail the run.
 - **Fixture checks.** CI always passes the flag, and the script fails before timing anything if:
     - the aged board has fewer than `--min-aged-archived` archived cards (default 1,000)
     - the linked board has fewer than `--min-linked-cards` cards (default 500) or any without a parent
@@ -276,7 +276,8 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
     - Its `remeasure.recovered` list is empty and load1 was about 1 at these scenarios.
     - The run failed on `card_search` alone ([#3076](https://gitlab.com/visiban/visiban/-/issues/3076)), which is not re-derived.
     - The seven `flow_*` scenarios also got their peak-RSS budgets from it (300 MB from 213.2 MB).
-- `home_attention_counts` ([#3186](https://gitlab.com/visiban/visiban/-/issues/3186)) has a 285 MB peak-RSS budget from the same run (200.1 MB). Its p95 is still pending against [#3187](https://gitlab.com/visiban/visiban/-/issues/3187): the run read 252.3 ms, about six times `board_list`, and the plan check that issue asks for found a cost that should not be budgeted. See [the `home_attention_counts` plan](#the-home_attention_counts-plan-3187).
+- `home_attention_counts` ([#3186](https://gitlab.com/visiban/visiban/-/issues/3186)) has a 285 MB peak-RSS budget from the same run (200.1 MB).
+    - Its p95 budget, 195 ms ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187)), is from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 138.4 ms. See [the `home_attention_counts` plan](#the-home_attention_counts-plan-3187).
 - `computed_values_results` ([#2858](https://gitlab.com/visiban/visiban/-/issues/2858)) is committed at 175 ms p95 ([#2870](https://gitlab.com/visiban/visiban/-/issues/2870)).
     - **What it times:** `GET /api/v1/boards/{id}/computed-values/results/` with no `cards` or `hidden` filter, as the analytics user, on its own board seeded by `seed_demo_data --computed-values-board` (in the CI seed command). The read sends `?placement=swimlane`, as the band does since #2664.
     - **Board:** 5,000 live cards over 10 swimlanes, two number fields with a value on every card, half the cards carrying the scope label, and the maximum 8 definitions, which between them use every aggregate and every card scope.
@@ -297,17 +298,18 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
     - **Source:** the 2026-12-07 scheduled run (pipeline 3162338176, job 18716420348), where it measured 714.6 ms and 293.9 MB.
     - That is the slower of two measured runs; the 2026-12-08 run (pipeline 3167731546, job 18744600937) measured 490.5 ms and 270.5 MB.
     - The same formula applies (x1.4, rounded up to a multiple of 5). The [drill-down note](nightly-load-test-exit-run.md#the-drill-down-day-and-what-is-recorded-to-explain-a-miss--2878) is on the exit run page.
-- `move_preview` ([#3148](https://gitlab.com/visiban/visiban/-/issues/3148)) is pending against #3148.
+- `move_preview` ([#3148](https://gitlab.com/visiban/visiban/-/issues/3148)) is committed at 105 ms p95, from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 71.6 ms.
     - **What it times:** `GET /api/v1/groups/{id}/move-preview/?parent={target}` as the analytics user on a group subtree seeded by `seed_demo_data --move-preview-group` (in the CI seed command).
     - **Fixture:** 4 boards of 2,500 cards, every other card assigned to one of 20 members who lose access when the group moves, and every fifth card archived. It adds 10,000 cards, so other budgets may move.
     - **Guard:** the script refuses a preview that does not move 4 boards or counts no more cards than the unassign cap.
-    - **Index:** the preview's card reads use the partial index `card_board_open_assignee_idx`. Scheduled runs since 2026-12-17 have recorded it with the index (73 to 82 ms p95), none without it.
-    - **The "before" figure:** the scenario and the index ship together, so the "before" figure for #3148 comes from a deliberate run with migration `0175_card_board_open_assignee_idx` reversed. On a throwaway branch, run `python manage.py migrate boards 0174` in the job after its `migrate` step (this also reverses any later `boards` migration), then compare with a run that keeps the index, on the same runner and fixture.
+    - **Index:** the preview's card reads use the partial index `card_board_open_assignee_idx` (migration `0175_card_board_open_assignee_idx`). Every scheduled run has recorded the scenario with it.
+    - **Before and after the index:** measurement recorded below.
 - `my_cards` ([#3192](https://gitlab.com/visiban/visiban/-/issues/3192)) is pending against [#3267](https://gitlab.com/visiban/visiban/-/issues/3267). NUC runs since 2026-12-20 have recorded it; the local EXPLAIN is in [the `my_cards` EXPLAIN note](#the-my_cards-explain-3192).
-- `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is pending against #3503 until a NUC run records it. It is measured after every other scenario.
-- `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are pending against #2745.
-    - The only NUC run with them so far (job 19169379243, 2026-12-21) ran them on a loaded host (load1 about 18, 90% of CPU busy), so no budget was taken from it. See [Dimension matrix](#dimension-matrix-2745).
-    - Apart from the scenarios named as pending above (`move_preview`, the p95 of `home_attention_counts` ([#3187](https://gitlab.com/visiban/visiban/-/issues/3187)), `my_cards`, `my_checks` and the three `dimension_matrix` scenarios), every scenario is committed.
+- `my_checks` ([#3503](https://gitlab.com/visiban/visiban/-/issues/3503), the read of [#3497](https://gitlab.com/visiban/visiban/-/issues/3497)) is committed at 100 ms p95, from job 19320913525 (2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC, load1 about 1): 68.5 ms. It is measured after every other scenario.
+- `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are committed at 260, 85 and 120 ms p95, from the same job: 183.6, 58.4 and 82.2 ms.
+    - The earlier run with them (job 19169379243, 2026-12-21) ran on a loaded host (load1 about 18, 90% of CPU busy), so no budget was taken from it. See [Dimension matrix](#dimension-matrix-2745).
+    - `my_cards` is the one scenario named here that is still pending; every other scenario in this list is committed.
+    - In job 19320913525, `card_search` breached on its first pass (103.3 ms against 100 ms) and recovered on the re-measure (84.3 ms). Its budget is unchanged.
 - The whole file was re-derived on 2026-11-25 from NUC job 18346366386 (scheduled run, pipeline 3111903584, `main` at `f22f8d19a`, `gitlab-runner-nuc-3-visiban`).
     - All 42 scenarios were in the artifact and the job passed `--server-pid-file`, so every scenario has a committed p95 budget and, for the 27 then in `_MEMORY_GATED`, a committed `budget_peak_rss_mb`.
     - That cleared the `pending_budget` / `pending_memory_budget` keys that cited:
@@ -338,7 +340,7 @@ Since [#3335](https://gitlab.com/visiban/visiban/-/issues/3335) the aggregate ru
 
 Measured again on the same kind of fixture (a private copy of the dev compose database, `demo3`'s 200 boards, `EXPLAIN (ANALYZE)`, medians of five): estimate 173,871 both times, execution 416 ms with `jit` on (373 ms of it JIT) and 22 ms with it off. This plan is the one above on a warmer machine; neither is a NUC figure.
 
-How much of the NUC's 252 ms was JIT is still not known, because that run records no plan. Take the p95 budget from a NUC run made after this change.
+**NUC confirmation:** `home_attention_counts` p95 was 252.3 ms before this change (job 19141221967) and 138.4 ms with it (job 19320913525, 2026-12-26). Neither run records a plan, so how much of the difference was JIT alone is inferred. The budget, 195 ms, is from the later run.
 
 #### The `my_cards` EXPLAIN (#3192)
 

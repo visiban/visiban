@@ -45,7 +45,7 @@ cursor page, as a one-board user (#1805).
   - computed_values_summary_results GET  .../{computed-values board}/computed-values/results/?placement=summary  (#2664, 3 Summary widgets)
   - my_cards                GET  /api/v1/cards/mine/  (#3192, as demo3: about 1,600 open assigned cards over 199 boards)
   - my_checks               GET  /api/v1/cards/dimension-plans/mine/  (#3503, as loadtest_checks: 12,000 owned checks over 4 boards)
-  - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3; budget: #3187)
+  - home_attention_counts   GET  /api/v1/boards/attention-counts/?ids=<demo3's 200 boards>  (#3186, as demo3)
   - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
   - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
   - dimension_matrix_500    the page-1 read on the 500-card board (the #2652 acceptance size)

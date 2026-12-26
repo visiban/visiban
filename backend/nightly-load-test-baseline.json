@@ -1,7 +1,7 @@
 {
   "_readme": "Committed p95 latency budgets for the nightly-load-test CI job (#1082). See docs/development/nightly-load-test.md for the full contract: fixture size, budget-derivation rule, and how to re-derive this file at each release. DO NOT hand-edit budget_p95_ms to a round number — every value here must trace to a measured_p95_ms via the stated formula.",
   "status": "ci-derived",
-  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing from those issues is pending any more (the one exception is the dimension_matrix entry, pending #2745: not yet measured, since the nightly script has no scenario for it until #2745): the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and their pending_budget / pending_memory_budget keys are gone; only dimension_matrix still carried pending_budget after that pass (the nine #2785 scenarios, added later, and share_link_board were set on 2026-12-21 from job 19141221967, see their notes (#2993, #3237)). Set later from a different run (2026-12-08, #2884): aged_flow_cumulative_flow_day, whose p95 and peak-RSS budgets use the same formula on job 18716420348 (2026-12-07 scheduled run, pipeline 3162338176); see its note. Set later: computed_values_results and computed_values_summary_results, from job 18907904887 (2026-12-12 scheduled run, pipeline 3188913364), see their notes (#2870). share_link_board was first set from job 19065334703 (2026-12-17 scheduled run, pipeline 3211196427, gitlab-runner-nuc-2-visiban, #3054); job 19141221967 supersedes it (#3237), see its note. Also pending a NUC run: move_preview is pending #3148. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
+  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing from those issues is pending any more (the one exception is the dimension_matrix entry, pending #2745: not yet measured, since the nightly script has no scenario for it until #2745): the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and their pending_budget / pending_memory_budget keys are gone; only dimension_matrix still carried pending_budget after that pass (the nine #2785 scenarios, added later, and share_link_board were set on 2026-12-21 from job 19141221967, see their notes (#2993, #3237)). Set later from a different run (2026-12-08, #2884): aged_flow_cumulative_flow_day, whose p95 and peak-RSS budgets use the same formula on job 18716420348 (2026-12-07 scheduled run, pipeline 3162338176); see its note. Set later: computed_values_results and computed_values_summary_results, from job 18907904887 (2026-12-12 scheduled run, pipeline 3188913364), see their notes (#2870). share_link_board was first set from job 19065334703 (2026-12-17 scheduled run, pipeline 3211196427, gitlab-runner-nuc-2-visiban, #3054); job 19141221967 supersedes it (#3237), see its note. Set later: home_attention_counts p95 (#3187, #3335), dimension_matrix, dimension_matrix_next_page and dimension_matrix_500 (#2745), move_preview (#3148) and my_checks (#3503), from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, main, Runner-03-NUC; load1 about 1); see their notes. Still pending: my_cards, against #3267. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
   "measured_at": "2026-11-25T05:29:03.572181+00:00",
   "fixture": {
     "board_name": "Visiban Load Test Board",
@@ -414,7 +414,7 @@
       "measured_p99_ms": 325.5,
       "budget_p95_ms": 460,
       "budget_peak_rss_mb": 365,
-      "note": "Children mode's first page (#2370) on a parent board with 500 parents, about 100 children each (#2538). The endpoint recomputes every live link on the board per page with correlated subqueries, so one request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it. If its p95 or peak RSS is out of proportion, whether the per-page recompute should become per-lane or cached is the open question #2538 owns.",
+      "note": "Children mode's first page (#2370) on a parent board with 500 parents, about 100 children each (#2538). The endpoint recomputes every live link on the board per page with correlated subqueries, so one request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it. Owner ruling, 2026-12-26 (#2538): keep the per-page recompute, with no caching (264.2 ms p95 in job 19320913525, against 460 ms).",
       "measured_peak_rss_mb": 257.9
     },
     "flow_overview_group_swimlane": {
@@ -522,11 +522,10 @@
     "move_preview": {
       "method": "GET",
       "path": "/api/v1/groups/{move_group_id}/move-preview/?parent={move_target_id}",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#3148",
-      "note": "The group move preview (#3031, #3080) on a group subtree of 4 boards with 2,500 cards each, half assigned to 20 members who lose access under the move (seed_demo_data --move-preview-group): the (board, assignee) DISTINCT read, the count and the capped id read all run. Uses card_board_open_assignee_idx (#3148). Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
+      "measured_p95_ms": 71.6,
+      "measured_p99_ms": 72.2,
+      "budget_p95_ms": 105,
+      "note": "The group move preview (#3031, #3080) on a group subtree of 4 boards with 2,500 cards each, half assigned to 20 members who lose access under the move (seed_demo_data --move-preview-group): the (board, assignee) DISTINCT read, the count and the capped id read all run. Uses card_board_open_assignee_idx (#3148). Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
     },
     "share_link_board": {
       "method": "GET",
@@ -539,38 +538,34 @@
     "dimension_matrix": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/dimension-matrix/",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2745",
-      "note": "The dimension matrix read (#2652, #1924), page 1: GET .../dimension-matrix/?group=column&sort=<first field>:age as the analytics user on the 2,000-card x 12-dimension board (--dimension-matrix-boards, #2745: values on 11 of 12 cells, plans on a third, a lane exception and an entry requirement). Page 1 always reads every live card's values and plans and orders, counts and groups them in Python, then stores the cursor-page snapshot. Not memory-gated. No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one from the first scheduled nightly-load-test run after the scenario merges."
+      "measured_p95_ms": 183.6,
+      "measured_p99_ms": 184.5,
+      "budget_p95_ms": 260,
+      "note": "The dimension matrix read (#2652, #1924), page 1: GET .../dimension-matrix/?group=column&sort=<first field>:age as the analytics user on the 2,000-card x 12-dimension board (--dimension-matrix-boards, #2745: values on 11 of 12 cells, plans on a third, a lane exception and an entry requirement). Page 1 always reads every live card's values and plans and orders, counts and groups them in Python, then stores the cursor-page snapshot. Not memory-gated. Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
     },
     "dimension_matrix_next_page": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/dimension-matrix/?group=column&sort={field}:age&cursor={page 1 next_cursor}",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2745",
-      "note": "\"Show 50 more\" on the 2,000-card dimension matrix board (#2745): the cursor is page 1's next_cursor, read once untimed, and every timed request is served from the snapshot the dimension_matrix scenario's requests stored (same user, params and board version), so it times a snapshot hit: one bisect plus cells for the page's 50 cards. A p95 near dimension_matrix's means the snapshot is missing. Not memory-gated. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
+      "measured_p95_ms": 58.4,
+      "measured_p99_ms": 61.9,
+      "budget_p95_ms": 85,
+      "note": "\"Show 50 more\" on the 2,000-card dimension matrix board (#2745): the cursor is page 1's next_cursor, read once untimed, and every timed request is served from the snapshot the dimension_matrix scenario's requests stored (same user, params and board version), so it times a snapshot hit: one bisect plus cells for the page's 50 cards. A p95 near dimension_matrix's means the snapshot is missing. Not memory-gated. Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
     },
     "dimension_matrix_500": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/dimension-matrix/?group=column&sort={field}:age",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#2745",
-      "note": "The dimension matrix page 1 on the 500-card x 12-dimension board (#2745), the #2652 acceptance size, same parameters and fixture shape as dimension_matrix. Not memory-gated. Not measured yet: the budget comes from the first scheduled nightly-load-test run after this scenario merges."
+      "measured_p95_ms": 82.2,
+      "measured_p99_ms": 83.4,
+      "budget_p95_ms": 120,
+      "note": "The dimension matrix page 1 on the 500-card x 12-dimension board (#2745), the #2652 acceptance size, same parameters and fixture shape as dimension_matrix. Not memory-gated. Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
     },
     "home_attention_counts": {
       "method": "GET",
       "path": "/api/v1/boards/attention-counts/?ids={demo3's 200 board ids}",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#3187",
-      "note": "#3187: peak RSS from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC; load1 about 1). p95 (252.3 ms in that run) stays pending: PostgreSQL JIT compilation dominated the query when its plan was checked locally; see docs/development/nightly-load-test.md.",
+      "measured_p95_ms": 138.4,
+      "measured_p99_ms": 139.2,
+      "budget_p95_ms": 195,
+      "note": "p95 from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1): 138.4 ms, against 252.3 ms in job 19141221967, before the query ran with PostgreSQL JIT off (#3335); this is the NUC confirmation of that change (#3187). Peak RSS from job 19141221967 (the 2026-12-19 scheduled run, pipeline 3221491476, Runner-03-NUC).",
       "budget_peak_rss_mb": 285,
       "measured_peak_rss_mb": 200.1
     },
@@ -586,11 +581,10 @@
     "my_checks": {
       "method": "GET",
       "path": "/api/v1/cards/dimension-plans/mine/",
-      "measured_p95_ms": null,
-      "measured_p99_ms": null,
-      "budget_p95_ms": null,
-      "pending_budget": "#3503",
-      "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated: the 8,400 candidates are held in a Python list, but as narrow tuples of four values, not as model rows. Not measured yet: the budget comes from a NUC nightly-load-test run."
+      "measured_p95_ms": 68.5,
+      "measured_p99_ms": 70.2,
+      "budget_p95_ms": 100,
+      "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated: the 8,400 candidates are held in a Python list, but as narrow tuples of four values, not as model rows. Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
     }
   }
 }

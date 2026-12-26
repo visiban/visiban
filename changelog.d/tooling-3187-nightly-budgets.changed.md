@@ -1,0 +1,1 @@
+- The nightly load test now gates p95 latency for Home's live counts, My checks, the group move preview and the three dimension matrix reads.
