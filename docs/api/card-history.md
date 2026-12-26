@@ -2,8 +2,6 @@
 
 Read what happened to a card: its movements, time in each column, activity, and merged timeline.
 
-**Why it matters:** these records are the audit trail for how work moved.
-
 ## History
 
 ### Paging a card's history lists
@@ -216,12 +214,12 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3*. `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` and `comment_deleted` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked` (#1149), `block_category_changed` (#3020), `block_until_changed` (#1842), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
-| `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
-| `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371), `relation_added` and `relation_removed` (#3137) |
+| `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
+| `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked`, `children_removed_board_deleted`, `parent_removed_board_deleted`, `planned_released`, `needed_changed`, `relation_added` and `relation_removed` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`comment`:** neither `comment_edited` nor `comment_deleted` stores the comment text: `from_value` and `to_value` are `""`.
 
@@ -348,7 +346,7 @@ A client that names its groups (any list without `gate`) gets the same entries a
 ```
 
 <a id="timeline-counts"></a>
-**`counts`** (*added in 1.3*, #967; present only with `include_counts=true`)
+**`counts`** (*added in 1.3*; present only with `include_counts=true`)
 
 ```json
 {
@@ -378,7 +376,7 @@ Clients must treat `counts` as optional: a request without `include_counts=true`
 | `imported_from_username` | string / null | *Since 1.2.* The underlying record's `imported_from_username` |
 | `data` | object | Raw fields from the underlying record |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`kind`:** `"move"` is for movement records, `"activity"` for field-change or system activity records, and `"gate"` for gate transitions with no movement. Skip a `kind` you do not know.
 - **`ts`:** it is `moved_at` for movements, `created_at` for activities and gate transitions.

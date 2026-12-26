@@ -13,7 +13,7 @@ Click **New board** (**Create a board** if you have none yet). The Create Board 
 
 **Yes, but:** a template applies once, at creation. Afterward you can rename, reorder, add, or remove columns freely.
 
-**Go deeper:** the full template list is in [Lay out the board: Board creation](../features/board.md#board-creation).
+The full template list is in [Lay out the board: Board creation](../features/board.md#board-creation).
 
 ## Customizing columns
 
@@ -38,13 +38,13 @@ Mark every column where work finishes as **done** (for example "Done", "Closed",
 
 <a id="why-this-matters"></a>
 
-**Why it matters:** Without a marked done column:
+Without a marked done column:
 
 - completed cards keep accumulating dwell time in their current column
 - the heatmap shows those columns as bottlenecks even though the work is finished
 - the **Finished (7d)** and **Finished (30d)** counts in the Summary view stay at zero
 
-**How it works:** Marking a column done tells Visiban to:
+Marking a column done tells Visiban to:
 
 - **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-column figures for active columns
 - **Count a card's first entry into it as completion**, which powers the **Finished (7d)** and **Finished (30d)** figures in the Summary view and the [flow metric](../features/analytics-flow-charts.md#flow-metrics) charts
@@ -74,4 +74,4 @@ The built-in pipeline templates already mark their finishing columns, so check b
 
 <a id="next-steps"></a>
 
-**Next:** Import a [sample board](sample-boards.md) to see a full one. To add people, see [Inviting your team](first-boot.md#inviting-your-team). **Go deeper:** [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.
+**Next:** Import a [sample board](sample-boards.md) to see a full one. To add people, see [Inviting your team](first-boot.md#inviting-your-team). [Analytics](../features/analytics.md) covers the dwell-time heatmap, stalled cards, and CSV export.

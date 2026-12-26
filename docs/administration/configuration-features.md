@@ -26,7 +26,7 @@ docker build --build-arg VITE_DOCS_BASE_URL=https://docs.example.internal/visiba
 |---|---|---|
 | `VITE_DOCS_BASE_URL` | Docs base URL, `http://` or `https://` only | empty (`https://docs.visiban.com`, version-matched) |
 
-**Yes, but:** the value is used exactly as given (a trailing slash is ignored) with no version segment added, so the mirror should serve one doc set at that address. Anything else is ignored.
+The value is used exactly as given (a trailing slash is ignored) with no version segment added, so the mirror should serve one doc set at that address. Anything else is ignored.
 
 **Watch out:** `VITE_DOCS_BASE_URL` is baked into the JavaScript bundle, so it can't be changed on a prebuilt release image. Use the Docs address setting there. Both settings take `http://` or `https://` only, and the Docs address is shown to anyone who can reach the instance, signed in or not, so it refuses an address with a user name or password in it.
 
@@ -74,7 +74,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 | `MCP_THROTTLE_PREAUTH_RATE` | `30/min` | Per-client-IP limit on failed MCP authentication attempts |
 | **`WEBHOOKS_ENABLED` <span class="vb-version" title="Added in 1.3">1.3+</span>** | `false` | Lets board admins register [outbound webhooks](../features/webhooks.md) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`GIT_LENS_ENABLED`:** the lens is a read-only board built from a public GitHub or GitLab repository's issues. While off, there is no Lens tab, no Lens settings, and no related API surface.
 - **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](../features/issue-board-lens-monitoring.md#monitoring-outbound-api-usage).

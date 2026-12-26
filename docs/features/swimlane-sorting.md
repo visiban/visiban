@@ -2,8 +2,6 @@
 
 Sort lanes for yourself from the Lanes menu, without changing the board for anyone else.
 
-**Why it matters:** the lanes that need you can sit at the top.
-
 ## Sort swimlanes
 
 Swimlanes appear in one shared **board order** for everyone. To see them another way without changing the board for your team, sort your own view with the **Lanes** control in the row above the board.

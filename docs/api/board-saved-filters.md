@@ -2,8 +2,6 @@
 
 List, save and delete your own named filters on a board. They are private to each user.
 
-**Why it matters:** a saved filter brings the same view back without rebuilding it.
-
 ## Saved Filters
 
 Saved filters are per-user filter presets on a board. Any board member (including viewers) can save and restore their own. Filters are private: no user can see or modify another's.
@@ -108,7 +106,7 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 - **`customFields`, `choice`:** `{kind, values, op?, operands?}`. `op` is `in` (the default), `not_in` (needs at least 1 operand), `empty` or `not_empty`.
 - **`customFields`, `multi_choice`:** `{kind, values, op?, operands?}`. `op` is `any` (the default), `all`, `none` (both need at least 1 operand), `empty` or `not_empty`.
 - **`customFields`, limits and errors:** `operands` has at most 50 strings; `min`, `max`, `operand` and `preset` are strings of at most 500 characters. An unknown `op`, a missing required operand or bound, or an unknown `preset` is a `400` with a plain-string `detail`.
-- **`customFields`, dimension fields:** *added in 1.3*: a `choice` value, used for a dimension field, may also carry `resolutions` (distinct strings from `open`, `not_set`, `done`, `not_applicable`), `unassigned` (boolean) and `stale` (boolean), all optional. A `{kind, values}` entry saved earlier stays valid. Unknown keys on a `choice` or `multi_choice` entry are ignored, as before 1.3, and so are these three keys on a `multi_choice` entry.
+- **`customFields`, dimension fields:** *added in 1.3*: a `choice` value, used for a dimension field, may also carry `resolutions` (distinct strings from `open`, `not_set`, `done`, `not_applicable`), `unassigned` (boolean) and `stale` (boolean), all optional. A `{kind, values}` entry saved earlier stays valid. Unknown keys on a `choice` or `multi_choice` entry are ignored, and so are these three keys on a `multi_choice` entry.
 - **`laneFilter`, size:** at most 20 items and 50 rules in all. A group is `{kind: "group", id, join, rules: [rule, ...]}`; groups do not nest.
 - **`laneFilter`, rule shape:** `{kind: "rule", id, join, field, op, value?, values?, min?, max?}`. `id` is a non-negative integer, and `join` is `"and"` or `"or"` (ignored on the first).
 
@@ -147,7 +145,7 @@ All keys are optional. The total serialized size of `state_json` must not exceed
 
 A client released before 1.3 reads only `equals`, so it treats a range, "is empty" or "has a value" entry (whose `equals` is `""`) as no filter on that field. It keeps the `op`, `min` and `max` keys when it saves a preset again, unless the user edits that field's filter in the old client, which rewrites the entry as `equals` only.
 
-**Dimension filter keys (#2653, *Added in 1.3*):** a `choice` entry may carry `resolutions`, `unassigned` and `stale` next to `values`:
+**Dimension filter keys (*Added in 1.3*):** a `choice` entry may carry `resolutions`, `unassigned` and `stale` next to `values`:
 
 ```json
 {
@@ -175,7 +173,7 @@ The server checks shape only and does not check the keys against the field. The 
 
 Matching is client-side: `resolutions` and the exact `values` are OR-ed, then `unassigned` and `stale` narrow the result. Additive, so older `{kind, values}` entries and clients are unaffected.
 
-**Due date Custom range (#2742, *Added in 1.3*):** `dueRange` is optional and additive. The client writes `dueDate: null` alongside it; the server does not enforce that pairing.
+**Due date Custom range (*Added in 1.3*):** `dueRange` is optional and additive. The client writes `dueDate: null` alongside it; the server does not enforce that pairing.
 
 ```json
 {

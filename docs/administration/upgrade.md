@@ -9,7 +9,7 @@ Back up the database, check out the new release, point `APP_VERSION` at it, run 
 
 **Why it matters:** [additive-only migrations](../development/database-migrations.md#zero-downtime-migration-rules) keep the old code safe against the new schema, so you can migrate while the instance is live and keep the interruption to the restart. Release notes list the changes that need an operator action.
 
-**Go deeper:**
+More:
 
 - Running Helm with more than one backend replica? Use the [Zero-Downtime Upgrade Playbook](zero-downtime-upgrade.md).
 - Need to undo an upgrade? See [Rollback guidance](#rollback-guidance).
@@ -26,7 +26,7 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 | 1.1.x | 1.2.x (minor) | Yes | [Upgrading to 1.2.x](upgrade/1.2.md) |
 | 1.2.x | 1.3.x (minor) | Yes, except Helm with the Bitnami PostgreSQL subchart | [Upgrading to 1.3.x](upgrade/1.3.md) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **1.0.0:** run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration.
 - **1.1.x to 1.2.x:** most changes are additive and need no operator action, but read the `!!!` callouts listed below.
@@ -50,7 +50,7 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 
 Visiban supports **PostgreSQL 15, 16, 17 and 18**. The Compose file and the Helm chart ship PostgreSQL 17. An external database (`externalDatabase` in Helm, your own `DATABASE_URL` in Compose) can run any supported major.
 
-**Why this range:** Django 5.2 needs PostgreSQL 14 or newer, and PostgreSQL 14 reached upstream end of life in November 2026. The floor is the oldest major that still gets security fixes. CI applies every migration and runs a rotating slice of the backend tests on each major in the range, and a failure on any major blocks the merge (#2463, #2481).
+**Why this range:** Django 5.2 needs PostgreSQL 14 or newer, and PostgreSQL 14 reached upstream end of life in November 2026. The floor is the oldest major that still gets security fixes. CI applies every migration and runs a rotating slice of the backend tests on each major in the range, and a failure on any major blocks the merge.
 
 **Watch out:** the shipped major changes only in a release whose notes say so. The new major refuses to start on a data directory from the old one, so that upgrade needs a dump and restore. See [When the local stack won't start](compose-operations.md#when-the-local-stack-wont-start).
 

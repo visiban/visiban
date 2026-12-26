@@ -6,9 +6,9 @@
 
 A board or group admin can mark a board or a group **On track**, **At risk** or **Off track**. A group's status carries down to its subgroups and boards, so one status on a group covers a whole workstream, and any board or subgroup can set its own instead.
 
-**Why it matters:** cards tell you how each piece of work is going, but not whether the workstream as a whole is in trouble. A health status gives a project manager that answer on the dashboard, in the group tree and on every board.
+Cards tell you how each piece of work is going, but not whether the workstream as a whole is in trouble. A health status gives a project manager that answer on the dashboard, in the group tree and on every board.
 
-**How it works:** a status is set by hand, or, on a board that turns on [automatic health status](#auto-health), calculated each night from its lanes' open cards.
+A status is set by hand, or, on a board that turns on [automatic health status](#auto-health), calculated each night from its lanes' open cards.
 
 - A status set by hand always wins over a calculated one.
 - A group's status is never worked out from its boards.

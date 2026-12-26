@@ -2,8 +2,6 @@
 
 Board admins change settings, members, and the public share link here.
 
-**Why it matters:** these controls decide who can see and change the board.
-
 ## Board settings
 
 Open **Board settings** from **Board actions ⋮** in the board header (or press `⌘,` / `Ctrl+,`). Board settings has a left sidebar of sections, grouped:

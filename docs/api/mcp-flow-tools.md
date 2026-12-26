@@ -2,19 +2,19 @@
 
 Ask how work is flowing on a board, which cards need attention, and what the computed values are.
 
-**Why it matters:** an agent can report on flow without pulling every card and doing the math itself.
+An agent can report on flow without pulling every card and doing the math itself.
 
 **Watch out:** every tool here needs a token with the `mcp:read` scope (see [Authentication](mcp.md#authentication)). Every call counts against the [rate limit](mcp.md#rate-limiting) and also spends from the compute bucket. Failures are [tool errors](mcp.md#tool-errors).
 
 ## `board_flow_metrics`
 
-> **Added in 1.3** (#1151)
+> **Added in 1.3**
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (ADR #1532; both default to 90 days). Cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`. WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (both default to 90 days). Cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`. WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
 
-**Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
+WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
-The `blocked` block follows the window, `swimlane_id` (since #2280) and `label_id` (#2789), but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
+The `blocked` block follows the window, `swimlane_id` (since 1.3) and `label_id`, but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](mcp.md#rate-limiting).
 
@@ -34,7 +34,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 **Watch out:** A value that reaches the tool out of range, or a swimlane or label that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane or label of another board and a nonexistent one get the same message.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
 **Returns:**
 
@@ -51,7 +51,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 | `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}], reason_count}` |
 | `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`window_days`, `swimlane_id`, `label_id`:** `null` when not given. `window_days` is `null` when a date range was used.
 - **`from_date`, `to_date`:** a missing end is filled in; both are `null` for a rolling window.
@@ -71,11 +71,11 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
     - `days` and `total_days` are rounded to 0.1. `top_reasons` is ordered by block count, then by time, and holds at most 10. `reason_count` *(added in 1.3)* is the number of distinct reasons before that cut.
 - **`blocked_summary`:** for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`).
 
-**Yes, but:** The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts). Use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
+The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts). Use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
 
 ## `aging_cards`
 
-> **Added in 1.3** (#1151)
+> **Added in 1.3**
 
 Cards that have been in their current column longer than the given percentile of how long cards stayed in that column.
 
@@ -91,7 +91,7 @@ Cards that have been in their current column longer than the given percentile of
 - A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
 - `aging_cards` takes no `from_date` or `to_date`: it reports the age of current work against a fixed 90-day history, not a date range.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
 **Returns:** `{percentile, swimlane_id, label_id, history_days, excluded_incomplete_history, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
 
@@ -102,12 +102,12 @@ Cards that have been in their current column longer than the given percentile of
 - `excluded_incomplete_history` (*new in 1.3*): how many cards outside a done column, under the same `swimlane_id` and `label_id`, were left out of current dwell because their history is broken or misdated, so they are never listed however long they have been there. `0` when there are none.
     - This includes a card restored from the archive outside the app (the Django admin or a direct database update), which has no record of being restored.
     - A card with no recorded movement at all (imported without history) has no current dwell either, but is not in this count.
-- A planned child is never aging, and a released child is measured from its release (*1.3*, #2755).
+- A planned child is never aging, and a released child is measured from its release (*1.3*).
 - `total` is the number flagged before the cap; `truncated` is `true` when `total` exceeds `limit`.
 
 ## `needs_attention`
 
-> **Added in 1.3** (#2789)
+> **Added in 1.3**
 
 The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`).
 
@@ -135,7 +135,7 @@ The three flow tools follow the [stability rules](mcp.md#stability-and-versionin
 
 ## `list_computed_values`
 
-> **Added in 1.3** (#2857)
+> **Added in 1.3**
 
 The board's [computed values](../features/computed-values.md) with their numbers. All board roles; `mcp:read`; compute bucket.
 

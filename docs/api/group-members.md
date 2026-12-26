@@ -1,8 +1,6 @@
 # Manage group members and ownership
 
-List and manage who belongs to a group, directly or by inheritance.
-
-**Why it matters:** a member's role on the group decides which of the endpoints below they can call.
+List and manage who belongs to a group, directly or by inheritance. A member's role on the group decides which of the endpoints below they can call.
 
 ## Members
 
@@ -42,7 +40,7 @@ List group members. Requires group membership. Returns every direct and inherite
 
 > **Added in 1.3**
 
-The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including the admin-only `has_all_content_access` and `is_site_admin`), returned in pages (#1780). Requires group membership.
+The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including the admin-only `has_all_content_access` and `is_site_admin`), returned in pages. Requires group membership.
 
 **Query parameters**
 
@@ -100,7 +98,7 @@ Setting the owner's role to `admin` is accepted. Only active admins count toward
 
 > **Added in 1.2**
 
-A role change that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). The same `404` answers a role change whose membership was removed while it waited.
+A role change that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. The same `404` answers a role change whose membership was removed while it waited.
 
 ### `DELETE /api/v1/groups/{id}/members/{user_id}/`
 Remove a member. Requires group admin, and cannot remove a site admin who is a member of the group. Returns `204` when the membership is removed.
@@ -123,7 +121,7 @@ Remove a member. Requires group admin, and cannot remove a site admin who is a m
 
 Hand a group to another admin.
 
-**Why it matters:** owner-only actions, such as deleting the group, follow the owner.
+Owner-only actions, such as deleting the group, follow the owner.
 
 **Watch out:** only the current owner can transfer, and `confirmation` must match the group name exactly.
 
@@ -150,6 +148,6 @@ The previous owner becomes a regular admin after transfer. Returns the updated g
 - `400 Bad Request` — confirmation does not match group name
 - `400 Bad Request` — `new_owner_id` is not a member of this group
 - `400 Bad Request` — `new_owner_id` is a member but not an admin
-- `400 Bad Request` *(1.3+)* — `new_owner_id` is a deactivated account (`New owner must be an active user.`); before 1.3 the transfer succeeded and left the group owned by an account that cannot sign in (#1828)
+- `400 Bad Request` *(1.3+)* — `new_owner_id` is a deactivated account (`New owner must be an active user.`)
 - `400 Bad Request` — the group's owner changed while the request was being processed (`Only the group owner can transfer ownership.`)
-- `404 Not Found` *(1.2+)* — the group was deleted while the request waited for it (#1719)
+- `404 Not Found` *(1.2+)* — the group was deleted while the request waited for it

@@ -187,7 +187,7 @@ The server mints a link with `single_use: true` and `delivery: "email"` and send
 | `429 Too Many Requests` | 10 sends/hour per admin, or 200/day instance-wide |
 | `502 Bad Gateway` | `{"code": "<error code>"}` — the mail server refused or could not be reached |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`429`:** the hourly limit is shared with that admin's group invite emails. The daily limit is for site-admin invites, a budget separate from group invite emails, so group admins cannot exhaust it. Refused or failed sends don't count.
 - **`502`:** the just-created link is revoked automatically. `code` is a sanitized SMTP code (`auth_failed`, `connection_refused`, `dns_failure`, `tls_failure`, `timeout`, `config_unusable`, `unknown`).
@@ -201,7 +201,7 @@ Revoke an invite link immediately. The link can no longer be used for registrati
 *(1.3+)* Recorded in the [action log](admin-action-log.md#action-log) as `invite_link.revoked` (`reason` `admin`).
 
 !!! note "Differs from the other revoke endpoints"
-    This route deliberately keeps its 1.1 contract: `200 OK` with the revoked link and `400` on a repeat revoke. The board-scoped, group-scoped and [`admin/board-invite-links`](#delete-apiv1adminboard-invite-linksid) revokes answer `204` with no body, `404` on a repeat revoke and `400` for a used invite. The two conventions stay different for all of 1.x because changing a shipped status code would break 1.1 clients (#1912).
+    This route deliberately keeps its 1.1 contract: `200 OK` with the revoked link and `400` on a repeat revoke. The board-scoped, group-scoped and [`admin/board-invite-links`](#delete-apiv1adminboard-invite-linksid) revokes answer `204` with no body, `404` on a repeat revoke and `400` for a used invite. The two conventions stay different for all of 1.x because changing a shipped status code would break 1.1 clients.
 
 **Permission:** `IsSiteAdmin`.
 
@@ -255,7 +255,7 @@ Every board's [invites](boards.md#board-invites) — emailed invites and shareab
 | `offset` | Zero-based row offset (default `0`). |
 | `page_size` | Rows per page (default `50`, max `200`). |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`status`:**
     - Any other value is `400 {"detail": "'<value>' is not a valid status.", "code": "invalid_query_param"}`.
@@ -302,7 +302,7 @@ Every board's [invites](boards.md#board-invites) — emailed invites and shareab
 | `single_use`, `use_count` | `use_count` is the number of distinct people who redeemed the invite (each account counts once). |
 | `can_register` | Advisory, computed when read: whether a new person could create an account from this invite under the current registration mode. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`prefix`:** the full token is never returned.
 - **`status`:** it always matches the `?status=` filter (see the note below).
@@ -328,7 +328,7 @@ Every board's [invites](boards.md#board-invites) — emailed invites and shareab
 | `401 Unauthorized` | `{"detail": "Authentication credentials were not provided."}` | No credentials. |
 | `403 Forbidden` | `{"detail": "You must be a site administrator to perform this action."}` | Not a site admin. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`403 Forbidden`:**
     - "not a site admin" includes a board admin, or an account with all-content access but no site admin.
@@ -353,4 +353,4 @@ Revoke any board's invite, emailed or shareable. Sets `revoked_at` and `revoked_
 
 **Yes, but:** the site-admin check runs before the lookup, so a non-admin gets `403` even for an id that does not exist.
 
-This endpoint behaves exactly like the [board-scoped revoke](boards.md#delete-apiv1boardsidinvite-linkslink_id): `204` on success, `400` for a used invite, `404` for an unknown or already-revoked one. The endpoint is new in 1.2 and in no GA release; before this change the 1.2 pre-releases answered `200` with the row and `400` for a repeat revoke. The separate site invite-link revoke (`DELETE /api/v1/admin/invite-links/{id}/`) keeps its 1.1 behavior (`200` with a body, `400` on a repeat revoke), which differs from this family on purpose and stays that way for all of 1.x (#1912).
+This endpoint behaves exactly like the [board-scoped revoke](boards.md#delete-apiv1boardsidinvite-linkslink_id): `204` on success, `400` for a used invite, `404` for an unknown or already-revoked one. The endpoint is new in 1.2 and in no GA release; before this change the 1.2 pre-releases answered `200` with the row and `400` for a repeat revoke. The separate site invite-link revoke (`DELETE /api/v1/admin/invite-links/{id}/`) keeps its 1.1 behavior (`200` with a body, `400` on a repeat revoke), which differs from this family on purpose and stays that way for all of 1.x.

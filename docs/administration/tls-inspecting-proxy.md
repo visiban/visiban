@@ -7,9 +7,9 @@ Some networks send all outbound HTTPS through a proxy that decrypts and re-signs
 
 **Why it matters:** without the setting, webhooks fail with `tls_error`, OIDC and social sign-in fail at the token exchange, Git Lens can't reach GitHub or GitLab, and SMTP over TLS can't connect.
 
-**The big picture:** you name a PEM file holding the proxy's root CA. Visiban **adds** those roots to the public ones it already trusts, for every outbound TLS client the server runs. It never replaces them, so a destination the proxy doesn't inspect still verifies.
+You name a PEM file holding the proxy's root CA. Visiban **adds** those roots to the public ones it already trusts, for every outbound TLS client the server runs. It never replaces them, so a destination the proxy doesn't inspect still verifies.
 
-**Go deeper:** [Configuration](configuration.md), [Operate a Helm install](helm-operations.md), [Webhooks](../features/webhooks.md), [Email](email.md).
+See [Configuration](configuration.md), [Operate a Helm install](helm-operations.md), [Webhooks](../features/webhooks.md), [Email](email.md).
 
 ---
 
@@ -99,7 +99,7 @@ Changing the ConfigMap or Secret doesn't restart anything. After you replace the
 
 - **`REQUESTS_CA_BUNDLE`**: with `OUTBOUND_TLS_EXTRA_CA_FILE` set, Visiban's own HTTPS clients (sign-in and Git Lens) ignore it, because the setting passes its own combined bundle on each request. Unset, `REQUESTS_CA_BUNDLE` keeps working as before, as a **replacement** for the public roots, not an addition. Prefer the new setting.
 - **`SSL_CERT_FILE`**: untouched. It still sets OpenSSL's default store, which is the base the SMTP connection starts from.
-- **`EMAIL_BACKEND`**: the extra roots apply to Visiban's default mail backend. If you set `EMAIL_BACKEND` explicitly (for example to a third-party relay's backend), that backend builds its own TLS context and doesn't see them. This is a known limit (#3003).
+- **`EMAIL_BACKEND`**: the extra roots apply to Visiban's default mail backend. If you set `EMAIL_BACKEND` explicitly (for example to a third-party relay's backend), that backend builds its own TLS context and doesn't see them. This is a known limit (tracked in #3003).
 - **`EMAIL_SSL_CERTFILE`** (a client certificate for SMTP): still applied. Django builds that context with no root CAs at all, so with a client certificate the SMTP connection trusts only the extra roots, not the system store plus them.
 - **Database, Valkey and inbound TLS** aren't covered: the setting is for the server's outbound HTTPS and SMTP clients only.
 

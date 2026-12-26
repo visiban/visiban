@@ -6,7 +6,7 @@ Create a board from a Trello export.
 
 ## `POST /api/v1/boards/import/trello/`
 
-> **Added in 1.2** (#456)
+> **Added in 1.2**
 
 Import a Trello JSON export (Trello: **Menu → Print, export, and share → Export as JSON**) into a new board. The flow is stateless and has two steps: call with `?dry_run=true` for a preview of exactly what will be created, then re-upload the same file with `?confirm=true` to create the board. Both modes run the same parsing and mapping code, so the preview is what the import does.
 
@@ -58,7 +58,7 @@ An export, or a `mapping`, that contains an unpaired UTF-16 surrogate (`"\ud800"
 | `include_archived_lists` | boolean | `false` | Import archived (closed) lists as columns, and their cards as archived cards. |
 | `add_matched_members` | boolean | `false` | Add [matched members](#member-matching) to the board and assign them to their cards. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`swimlane_label_ids`:**
     - The ids come from `mapping.labels[].trello_id` in the preview.
@@ -73,7 +73,7 @@ An export, or a `mapping`, that contains an unpaired UTF-16 surrogate (`"\ud800"
 
 - **Labels** keep their names. Trello color names are converted to hex (`#RRGGBB`); an unnamed label is named after its color. A duplicate name gets a `" (2)"` suffix (then `(3)`, and so on).
 - **Labels to swimlanes** for the labels listed in `swimlane_label_ids`. A card goes to the swimlane of the first mapped label in **the card's own label order**; any other mapped labels stay as ordinary labels. Cards with no mapped label go to the default swimlane.
-- **Checklists** are flattened into one checklist per card. When a card has several checklists, each item's text is prefixed with its checklist name. Since 1.3 (#2197) a checklist item keeps its Trello due date (`due`, converted to a UTC date like a card's; an unreadable one is left empty and counted in `invalid_due_dates`) and its member (`idMember`), matched like card members below.
+- **Checklists** are flattened into one checklist per card. When a card has several checklists, each item's text is prefixed with its checklist name. Since 1.3 a checklist item keeps its Trello due date (`due`, converted to a UTC date like a card's; an unreadable one is left empty and counted in `invalid_due_dates`) and its member (`idMember`), matched like card members below.
 - **Comments** are imported with their original timestamps.
 - **Archived cards** (closed in Trello) are imported archived.
 - **Attachments** are not copied. Each attachment is appended to the card description as a link, and only `http` and `https` URLs are kept. Uploaded files are reported under `unmappable` as `attachment_files`.
@@ -91,9 +91,9 @@ This stops a crafted file from probing whether a username exists. The response r
 - `add_matched_members: true`: matched users are added to the board with the `member` role and assigned to their cards (the first matched Trello member on each card) and, since 1.3, to their checklist items.
     - Since 1.3 each added user gets a `board_invite` notification, as an add through the [members endpoint](board-members.md#members) does, unless they turned board invite notifications off; assigning cards or checklist items still sends none.
     - No `member.added` change-feed event is recorded for them: the board is new in the same request, and its `board.created` event carries the member count.
-- A checklist item whose member did not match, or any checklist item when `add_matched_members` is `false`, imports unassigned (#2197).
+- A checklist item whose member did not match, or any checklist item when `add_matched_members` is `false`, imports unassigned.
 
-Since 1.2 (#1702), with either setting, every comment is authored by the importer and keeps its Trello time. The Trello author's display name is kept as text in the comment's `imported_from_username` (at most 150 characters, line breaks collapsed), never matched to an account, and the body starts with the plain-text line `(imported from Trello)`. Earlier versions authored a matched member's comments as that member when `add_matched_members` was `true`, and put the author's name in the body (`Full Name (imported from Trello):`) otherwise; comments imported then are unchanged.
+Since 1.2, with either setting, every comment is authored by the importer and keeps its Trello time. The Trello author's display name is kept as text in the comment's `imported_from_username` (at most 150 characters, line breaks collapsed), never matched to an account, and the body starts with the plain-text line `(imported from Trello)`. Earlier versions authored a matched member's comments as that member when `add_matched_members` was `true`, and put the author's name in the body (`Full Name (imported from Trello):`) otherwise; comments imported then are unchanged.
 
 Unmatched members are listed in the preview by their Trello name (from the uploader's own file).
 

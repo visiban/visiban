@@ -2,14 +2,14 @@
 
 Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs.enabled=true`) so the notification scans run. On Compose the board-event prune also runs by default; the notification prune stays off until you enable it. On Helm both prune jobs stay off until you enable each one.
 
-**Why it matters:** Visiban has no task queue, and nothing runs these commands on a web request. Without a schedule, opted-in users never get due-date or stale-card notifications. The due-soon window and its once-per-card rule follow [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) (UTC by default).
+Visiban has no task queue, and nothing runs these commands on a web request. Without a schedule, opted-in users never get due-date or stale-card notifications. The due-soon window and its once-per-card rule follow [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) (UTC by default).
 
 !!! note "Added in 1.2"
     Before 1.2, Visiban documented these commands but shipped nothing to run
     them — each needed a hand-written host cron line. 1.2 ships an opt-in
     scheduler for Docker Compose and native CronJobs for Kubernetes.
 
-**The big picture:** Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
+Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
 
 - users who turn on **Due date approaching** or **Card has gone stale** in
   their notification preferences never receive those notifications, in the bell
@@ -28,7 +28,7 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
 | `compute_health_status` | *(1.3+)* Computes the [auto health status](../features/health-status.md) of every board that turned it on; other boards are untouched | 02:00 | Yes |
 
-**Yes, but:** the scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on:
+The scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on:
 
 - The three notification scans run. The due-date and stale-card scans only act for users who switched the matching preference on.
 - On the Compose scheduler, `prune_board_events` also runs by default (since 1.3), because the change feed keeps card payloads until pruned.

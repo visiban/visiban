@@ -2,8 +2,6 @@
 
 Read `board://{board_id}` and `card://{card_id}` with `resources/read`.
 
-**Why it matters:** one read loads the context that would otherwise take several tool calls.
-
 ## Resources
 
 > **Added in 1.2**
@@ -23,7 +21,7 @@ A read-only board snapshot: metadata, columns, swimlanes, up to 200 active cards
 | Field | Type | Description |
 |---|---|---|
 | `id` | integer | Board primary key. |
-| `uid` | string | Stable public short id, as in `list_boards`. Added in 1.3 (#1974). |
+| `uid` | string | Stable public short id, as in `list_boards`. Added in 1.3. |
 | `name` | string | Board name. |
 | `description` | string | Board description; empty string when unset. |
 | `created_at` | string | ISO 8601 timestamp. |

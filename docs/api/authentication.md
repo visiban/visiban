@@ -11,13 +11,13 @@ curl -s -X POST http://localhost:8000/api/v1/auth/login/ \
 curl -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b" http://localhost:8000/api/v1/boards/
 ```
 
-**Why it matters:** an unauthenticated request gets `401 Unauthorized`, and a leaked long-lived token stays valid until you revoke it.
+An unauthenticated request gets `401 Unauthorized`, and a leaked long-lived token stays valid until you revoke it.
 
 **Yes, but:** for scripts, prefer a Personal Access Token (`vbn_` plus 40 hex characters) over a session token. Revoke one with `DELETE /api/v1/auth/tokens/{id}/`; a password change revokes them all.
 
-**Go deeper:** [Obtain a token](#1-obtain-a-token), [Personal Access Tokens](auth-tokens.md#personal-access-tokens), [Scopes](auth-tokens.md#scopes), [Session authentication](#session-authentication), [Common errors](#common-errors).
+See [Obtain a token](#1-obtain-a-token), [Personal Access Tokens](auth-tokens.md#personal-access-tokens), [Scopes](auth-tokens.md#scopes), [Session authentication](#session-authentication), [Common errors](#common-errors).
 
-**The big picture:** Visiban supports two authentication methods: **token** (recommended for scripts and API clients) and **session** (used by the browser SPA).
+Visiban supports two authentication methods: **token** (recommended for scripts and API clients) and **session** (used by the browser SPA).
 
 Token authentication covers two token types that share the same `Authorization: Token <value>` header scheme:
 
@@ -37,7 +37,7 @@ Log in with a username or email and password to get an API token.
 
 ### 1. Obtain a token
 
-> **Changed in 1.2** (#1206) — the `username` field (and the optional `email` field) now also accepts an account's email address; earlier releases accepted the exact-case username only.
+> **Changed in 1.2** — the `username` field (and the optional `email` field) now also accepts an account's email address; earlier releases accepted the exact-case username only.
 
 Log in to get your API token. The token is permanent until you log out or it is revoked.
 

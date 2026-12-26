@@ -6,9 +6,9 @@
 
 In a card's *Card* tab, expand **Connected**, open **Relations** → **+ Add relation** to say what blocks it. On a card with nothing there yet, press **Related card** in the **Add to this card** row first. A blocked card shows a red ⊖ on the board.
 
-**Why it matters:** You can see what is stuck while scanning a column, without opening anything.
+You can see what is stuck while scanning a column, without opening anything.
 
-**How it works:** three relation directions link two cards on the same board.
+Three relation directions link two cards on the same board.
 
 | Direction | Meaning | Affects the board indicator |
 |---|---|---|

@@ -4,7 +4,7 @@ Every limit on this page has a default that works out of the box; change one onl
 
 **Why it matters:** These limits stop one user or one heavy request from filling the media volume, exhausting memory or flooding another server.
 
-**The big picture:** [import](limits-import.md#import-limits), [attachments](limits-attachments.md#attachment-limits), [analytics](limits-analytics.md#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](limits-webhooks.md#webhooks). Limits fixed in code and the scale tested are in [Application limits](application-limits.md). For pod and database capacity, see [Sizing](sizing.md).
+This page covers [import](limits-import.md#import-limits), [attachments](limits-attachments.md#attachment-limits), [analytics](limits-analytics.md#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](limits-webhooks.md#webhooks). Limits fixed in code and the scale tested are in [Application limits](application-limits.md). For pod and database capacity, see [Sizing](sizing.md).
 
 ## Limits on their own pages
 
@@ -29,7 +29,7 @@ One card's comments and checklist items are capped, so a single member (or a lea
 - **Both:** `0` = no limit. A negative value refuses to start.
 - **Helm:** `backend.settings.commentMaxPerCard` and `backend.settings.checklistMaxItemsPerCard`.
 
-**How it works:**
+In detail:
 
 - A comment or checklist item past its cap gets `400` with `"code": "comment_quota_exceeded"` or `"code": "checklist_quota_exceeded"` and a readable `detail`, which the card detail panel shows; nothing is stored.
 - The defaults are far above normal use, so an existing install keeps working.
@@ -45,7 +45,7 @@ One card's comments and checklist items are capped, so a single member (or a lea
 
 Linking a card to a parent on another board, adding a child card to a parent (**Add child**), and removing a link from either end share a per-user rate limit.
 
-**Why it matters:** Each link write records history on two cards and notifies two boards, which the general per-user API limit alone does not bound tightly enough.
+Each link write records history on two cards and notifies two boards, which the general per-user API limit alone does not bound tightly enough.
 
 | Variable | Description | Default |
 |---|---|---|

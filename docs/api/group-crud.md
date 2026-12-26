@@ -2,8 +2,6 @@
 
 List, create, update, and delete groups and their hierarchy.
 
-**Why it matters:** a group is the unit of shared access, so every other section here hangs off a group `id`.
-
 ## Groups
 
 ### `GET /api/v1/groups/`
@@ -275,8 +273,6 @@ The list and retrieve endpoints still return the ancestors of a user's groups, s
 - This matches the nested routes, which already answer `403` to such a user (`/members/`, `/boards/`, `/subgroups/`, `/labels/`, `/descendant-boards/`, `/descendant-boards/paged/`, `/star/`), and the group WebSocket channel, which does not admit them.
 - Users with access to all content always receive every field.
 
-**Backward compatibility:** before 1.2 these fields carried the ancestor's real values for this role; no key was removed or retyped.
-
 ### `PUT /api/v1/groups/{id}/` / `PATCH /api/v1/groups/{id}/`
 Update group fields. Both `PUT` and `PATCH` are accepted. Requires group admin.
 
@@ -295,7 +291,7 @@ A change is accepted only when, in this order:
 
 Changing `parent` revokes unused invite links in the moved subtree whose creator no longer administers the link's group through the new ancestor chain (see [Invite links](group-invites.md#invite-links)).
 
-*(1.3+, #3036)* After those rules pass, an installed extension can still refuse the move (a directory-managed group, for example): `403 Forbidden` with `{"detail": "<reason>", "code": "group_move_refused"}`, and nothing in the request is saved. Without an extension this never happens.
+*(1.3+)* After those rules pass, an installed extension can still refuse the move (a directory-managed group, for example): `403 Forbidden` with `{"detail": "<reason>", "code": "group_move_refused"}`, and nothing in the request is saved. Without an extension this never happens.
 
 **Errors:**
 
@@ -316,7 +312,7 @@ Changing `parent` revokes unused invite links in the moved subtree whose creator
 
 > **Added in 1.2**
 
-An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). A `parent` that is deleted meanwhile answers the unknown-parent `400`.
+An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. A `parent` that is deleted meanwhile answers the unknown-parent `400`.
 
 ### `DELETE /api/v1/groups/{id}/`
 Delete a group. Requires the group owner, who must also hold an admin membership on the group itself, or a user with access to all content (`can_access_all_content`). The `is_site_admin` flag alone does not grant it.
@@ -362,7 +358,7 @@ List direct subgroups of this group that are visible to the requesting user. Req
 
 > **Added in 1.3**
 
-The same subgroups as `GET /api/v1/groups/{id}/subgroups/`, with the same access rule and row shape, returned in pages (#1885). Ordered by subgroup `id`, oldest first, so a rename does not move a row and a new subgroup is added at the end.
+The same subgroups as `GET /api/v1/groups/{id}/subgroups/`, with the same access rule and row shape, returned in pages. Ordered by subgroup `id`, oldest first, so a rename does not move a row and a new subgroup is added at the end.
 
 **Query parameters**
 
@@ -381,8 +377,6 @@ The same subgroups as `GET /api/v1/groups/{id}/subgroups/`, with the same access
 
 Star and unstar groups for the current user.
 
-**Why it matters:** starred groups give a client a personal shortcut list.
-
 **Watch out:** starring needs membership in the group, not just authentication.
 
 ### `POST /api/v1/groups/{id}/star/`
@@ -392,7 +386,7 @@ Star (favorite) a group. Requires group membership (any role) — not just authe
 
 > **Added in 1.2**
 
-A star that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719).
+A star that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 
 ### `DELETE /api/v1/groups/{id}/star/`
 Unstar a group. Requires group membership (any role) — not just authentication. Returns `204 No Content`.
@@ -436,13 +430,11 @@ Returns the updated group object.
 
 > **Added in 1.2**
 
-A `PATCH` that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719).
+A `PATCH` that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 
 ## Group shared labels
 
 List, create, and manage the group's shared label library.
-
-**Why it matters:** one label set can be reused across the group instead of re-created per board.
 
 **Watch out:** reading needs group membership; creating a label needs group admin.
 
@@ -465,14 +457,14 @@ Create a group shared label. Requires group admin.
 
 > **Added in 1.2**
 
-A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719).
+A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 
 ### `PATCH /api/v1/groups/{id}/labels/{label_id}/`
 Update a group shared label name or color. Requires group admin. `color` must be hex (`#RRGGBB` or `#RGB`) since 1.3; see [Color values](boards.md#color-values).
 
 > **Added in 1.2**
 
-An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). The same `404` answers an update of a label deleted while it waited; before, the update re-created the deleted label.
+An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. The same `404` answers an update of a label deleted while it waited; before, the update re-created the deleted label.
 
 ### `DELETE /api/v1/groups/{id}/labels/{label_id}/`
 Delete a group shared label. Requires group admin. Does **not** remove the label from boards that already inherited it.

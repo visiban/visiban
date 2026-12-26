@@ -2,8 +2,6 @@
 
 Find boards, read their columns, swimlanes and cards, and create, move, update, block and archive cards.
 
-**Why it matters:** these are the tools an agent uses for day-to-day card work.
-
 **Watch out:** every tool needs a token with the `mcp:read` scope; write tools also need `mcp:write` (see [Authentication](mcp.md#authentication)). Every call counts against the [rate limit](mcp.md#rate-limiting), and `list_cards` also spends from the compute bucket. Failures are [tool errors](mcp.md#tool-errors).
 
 ## User fields
@@ -12,7 +10,7 @@ Users are identified by username and display name, matching the REST API. Every 
 
 The `assignee` argument of `list_cards`, `create_card`, and `update_card` takes a username, matched case-insensitively.
 
-*Changed in 1.2 (before GA, #1671): the 1.2 pre-releases reported these fields as email address strings and took the `create_card`/`update_card` assignee as `assignee_email`; that argument is now `assignee`. The `list_cards` `assignee` filter kept its name but now matches a username instead of an email address, so an email value returns no cards rather than an error.*
+*Changed in 1.2 (before GA): the 1.2 pre-releases reported these fields as email address strings and took the `create_card`/`update_card` assignee as `assignee_email`; that argument is now `assignee`. The `list_cards` `assignee` filter kept its name but now matches a username instead of an email address, so an email value returns no cards rather than an error.*
 
 *Changed in 1.2 (before GA): `assignee_email` is no longer listed in the `create_card`/`update_card` input schema.*
 
@@ -24,24 +22,24 @@ The `assignee` argument of `list_cards`, `create_card`, and `update_card` takes 
 
 ## Stable identifiers (`uid`)
 
-> **Added in 1.3** (#1974)
+> **Added in 1.3**
 
 Every board, column, swimlane, label, and card in tool and resource output carries a `uid` next to its integer `id` (`archive_card`, which returns no card object, carries it as `card_uid` next to `card_id`): the 16-character [stable UID](../features/stable-uids.md) the REST API, the [WebSocket frames](websockets.md) (`card_uid`, `column_uid`, ...) and the [change feed](events.md) use. Use `uid` to match an MCP card to a `card.*` event or a REST card, and as the key in any external system. Tool arguments still take the integer `id`s, unchanged.
 
 A movement has no `uid` of its own (its integer `id` identifies it), but it carries the `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` snapshots REST's movement history serves, which survive a rename or delete of the column or swimlane.
 
-*Changed in 1.3 (#1974): before 1.3 only `list_boards` returned a `uid`. The new keys are additive; no existing key changed.*
+*Changed in 1.3: each of these results returns a `uid`. The new keys are additive; no existing key changed.*
 
 ## Optimistic concurrency
 
-> **Added in 1.3** (#1974)
+> **Added in 1.3**
 
 Every card object in tool and resource output (from `list_cards`, `create_card`, `move_card`, `update_card`, `board://` and `card://`) carries `version`. It is a counter that goes up on every field update, every block or unblock (since 1.3), and every move of the card, over MCP or REST.
 
 Pass it back as the optional `version` argument of `move_card` or `update_card` to make the write conditional:
 
 - If the card changed since you read it, the call returns a `version_conflict` [tool error](mcp.md#tool-errors) carrying `current_version`, and nothing is written or broadcast.
-- Omit `version` and the call behaves exactly as before 1.3, with no check.
+- Omit `version` and the call makes no version check.
 
 **Watch out:** `move_card`'s `version` is the REST move endpoint's `version` body field, with the same semantics and the same error. The REST `PATCH`/`PUT` card endpoints still neither accept nor check `version`; the conditional update exists on the MCP `update_card` tool only.
 
@@ -133,13 +131,13 @@ Lists a board's columns, ordered by position. All board roles may call it.
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3, #1102) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
+**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
 
-**Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2, #1428); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)). *(1.3+, #3245)* `wip_limit` `null` or `0` means no limit; a `0` is never enforced, and a column write of `0` or less is stored as `null`.
+**Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)). *(1.3+)* `wip_limit` `null` or `0` means no limit; a `0` is never enforced, and a column write of `0` or less is stored as `null`.
 
-`policy` (since 1.3, #1101) is the column's written entry criteria and definition of done, `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`, or `null`. It is [advisory](../features/column-policies.md), so `move_card` never refuses a move because of it. Read it before moving a card if you want to follow the team's policy.
+`policy` (since 1.3) is the column's written entry criteria and definition of done, `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`, or `null`. It is [advisory](../features/column-policies.md), so `move_card` never refuses a move because of it. Read it before moving a card if you want to follow the team's policy.
 
-`entry_enforcement` (`warn`, `block` or `hard`) and `entry_requirements` (since 1.3, #1923) are the column's [entry requirements](../features/entry-requirements.md), in the same shape as REST's column. Unlike `policy` they are enforced: `move_card` and `create_card` into a column whose requirements the card does not meet return `entry_requirements_unmet` in `block` and `hard` mode, so read them first.
+`entry_enforcement` (`warn`, `block` or `hard`) and `entry_requirements` (since 1.3) are the column's [entry requirements](../features/entry-requirements.md), in the same shape as REST's column. Unlike `policy` they are enforced: `move_card` and `create_card` into a column whose requirements the card does not meet return `entry_requirements_unmet` in `block` and `hard` mode, so read them first.
 
 ## `list_swimlanes`
 
@@ -159,9 +157,9 @@ Lists a board's swimlanes, ordered by position. All board roles may call it.
 
 Lists a board's cards, ordered by column position, then swimlane position, then card position, with ties broken by id so paging is stable. (The REST card list orders by `position` then id by default; the MCP ordering is the board's visual reading order.) All board roles may call it.
 
-**By the numbers:** A call returns at most 200 cards.
+A call returns at most 200 cards.
 
-**How it works:** When more cards match than were returned, the result says so in-band: the array is unchanged, but the result's content gains one extra text block, `Showing N of M cards; call again with offset=K`, and its `_meta` carries `{"visiban/total": M, "visiban/truncated": true}`. A complete result has neither.
+When more cards match than were returned, the result says so in-band: the array is unchanged, but the result's content gains one extra text block, `Showing N of M cards; call again with offset=K`, and its `_meta` carries `{"visiban/total": M, "visiban/truncated": true}`. A complete result has neither.
 
 Page past the cap with `limit`/`offset`. Pass `include_meta: true` to get the total and flag in the returned data itself.
 
@@ -190,7 +188,7 @@ Page past the cap with `limit`/`offset`. Pass `include_meta: true` to get the to
 - The `unassigned` and `overdue` filters exist only on the board-scoped REST list (`GET /api/v1/boards/{board_id}/cards/`); the cross-board `GET /api/v1/cards/` and this tool do not have them.
 - To find unassigned cards over MCP, list the cards and check for `assignee: null`.
 
-*Changed in 1.2: `limit`, `offset` and `include_meta` are new and optional, and the card fields are unchanged. A call that omits them returns the same array as before; the only difference is the in-band notice and `_meta` on a call that was truncated (#1762).*
+*Changed in 1.2: `limit`, `offset` and `include_meta` are new and optional, and the card fields are unchanged. A call that omits them returns the same array as before; the only difference is the in-band notice and `_meta` on a call that was truncated.*
 
 **Returns:** by default, an array of `{id, uid, version, title, description, next_action, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, blocked_until, gates_passed, dimension_plans}`.
 
@@ -219,9 +217,9 @@ Creates a card, appended to the end of its column/swimlane cell (or inserted at 
 
 **Returns:** the created card, same shape as one row of `list_cards`. Writes a `CardMovement` record with no "from" column (matching how the REST API records card creation) and broadcasts `card.created` on the board's WebSocket channel.
 
-**How it works:** The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above. When `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2 (#1926): the frame carried the tool's return shape, which web clients could not apply.*
+The broadcast frame (and its [change-feed](events.md) row) carries the full card exactly as a REST create sends it, not the tool's return shape above. When `position` is given and differs from the position the card was appended at, the follow-up reorder also sends a `card.moved` frame (`{card}`, with no `movement`, plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards it shifted). *Fixed in 1.2: the frame carried the tool's return shape, which web clients could not apply.*
 
-With `position`, the create and the reorder are one transaction: if the call returns an error, no card was created and no frame was sent, so it is safe to retry. *Fixed in 1.2 (#1992): a reorder that failed left the card created behind the error, and a retry created a duplicate.*
+With `position`, the create and the reorder are one transaction: if the call returns an error, no card was created and no frame was sent, so it is safe to retry. *Fixed in 1.2: a reorder that failed left the card created behind the error, and a retry created a duplicate.*
 
 **Watch out:** Enforces the column's and the swimlane's WIP and weight limits exactly as `move_card` does, with no override. Nothing is written:
 
@@ -252,7 +250,7 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 
 **Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card. A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).
 
-Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2 (#1926).*
+Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2.*
 
 ## `update_card`
 
@@ -270,7 +268,7 @@ Records a `CardActivity` audit entry per field that changed, and broadcasts `car
 
 ## `block_card`
 
-> **Added in 1.3** (#1149)
+> **Added in 1.3**
 
 Marks a card manually blocked, with a reason, so its blocked time is measured and can be grouped by reason. Same rules as the REST [block endpoint](cards.md#block-and-unblock-since-13): requires `admin` or `member` board role (a `member` may block only cards they created, unless a moderator) and the `mcp:write` scope.
 
@@ -283,7 +281,7 @@ Marks a card manually blocked, with a reason, so its blocked time is measured an
 
 ## `unblock_card`
 
-> **Added in 1.3** (#1149)
+> **Added in 1.3**
 
 Clears a card's manual block. Same roles and scope as `block_card`.
 
@@ -295,7 +293,7 @@ Returns `card_not_blocked` if the card has no open block. A `blocks` relation to
 
 ## `set_dimension_plan`
 
-> **Added in 1.3** (#2704)
+> **Added in 1.3**
 
 Replaces a card's plan for one [dimension field](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), the same write as `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`. Requires `admin` or `member` board role (a member may plan only cards they created) and the `mcp:write` scope.
 
@@ -317,4 +315,4 @@ Soft-deletes a card. Idempotent — archiving an already-archived card succeeds 
 
 **Arguments:** `card_id` (required).
 
-**Returns:** `{"card_id": <id>, "card_uid": <uid>, "archived_at": <ISO 8601 timestamp>}`. `card_uid` (*added in 1.3, #1974*) is the card's [stable UID](#stable-identifiers-uid), the same value the `card.archived` WebSocket frame carries. The result has no card object and so no `version`.
+**Returns:** `{"card_id": <id>, "card_uid": <uid>, "archived_at": <ISO 8601 timestamp>}`. `card_uid` (*added in 1.3*) is the card's [stable UID](#stable-identifiers-uid), the same value the `card.archived` WebSocket frame carries. The result has no card object and so no `version`.

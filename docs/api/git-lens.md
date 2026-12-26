@@ -13,9 +13,9 @@ Then read the grid with `GET /api/v1/git-lens/board/{board_id}/`. `PUT` needs bo
 
 **Why it matters:** the REST endpoints are experimental and can change without notice, while the WebSocket events and `git_lens_enabled` are stable.
 
-**Go deeper:** [Endpoints](#endpoints), [Filtering](#filtering), [Refresh and rate limits](#refresh-and-rate-limits), [Admin usage](#admin-usage).
+See [Endpoints](#endpoints), [Filtering](#filtering), [Refresh and rate limits](#refresh-and-rate-limits), [Admin usage](#admin-usage).
 
-**The big picture:** Issue Board Lens surfaces GitHub or GitLab issues directly inside a Visiban board, pivoted by column and swimlane dimensions.
+Issue Board Lens surfaces GitHub or GitLab issues directly inside a Visiban board, pivoted by column and swimlane dimensions.
 
 !!! warning "Experimental feature"
     Read-only and **public repositories only**. The REST endpoints below are subject to change without a deprecation notice until the feature leaves experimental status. The contract surfaces listed under [Stable contract surfaces](#stable-contract-surfaces) are the exception.
@@ -109,7 +109,7 @@ Returned by the board data endpoint. Contains the full issue grid for a board at
 | `has_open_pr` | boolean | `true` when an open MR/PR references or closes this issue |
 | `pipeline_evidence` | object / null | Why the issue landed in its pipeline column (see [PipelineEvidence](#pipelineevidence) below) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`milestone_due`:** carried through from the provider so current-milestone detection needs no second API call. Additive field.
 - **`swimlane_keys`:** an issue may appear in **multiple** swimlane keys (e.g. when it carries more than one label and `swimlane_dim` is `"label"`); the UI renders it in each matching lane.
@@ -150,7 +150,7 @@ Placement uses a first-match ladder in the order shown above (e.g. a closed issu
 
 Read, save, or remove a board's repository connection, and fetch the pivoted issue grid.
 
-**Why it matters:** Visiban saves only the connection; issues come from the provider and are cached briefly.
+Visiban saves only the connection; issues come from the provider and are cached briefly.
 
 **Watch out:** any board member can read, but only a board admin or site admin can `PUT` or `DELETE` the connection. A caller with no access to the board gets `404 Not Found`.
 
@@ -295,7 +295,7 @@ Fetch live issue data from the remote provider for a board, pivoted into columns
     - Applied **server-side** on both providers. Max 255 characters.
     - Deliberately single-valued, because neither the GitLab nor the GitHub API can express "assigned to any of N" in one call.
 - **`closed_limit`:** values are `"0"`, `"20"`, `"50"`, `"100"` or `"all"`. With a number, open issues are read first with the whole fetch budget, then that many of the **most recently updated** closed issues are read in one extra request, so closed issues never take budget from open ones (`"0"` hides closed issues).
-- **`closed_limit`, `"all"`:** the single all-states read of earlier releases, where closed issues share the budget. It is the default, so a request without this parameter returns the same result as before 1.3; any other value is treated as `"all"`.
+- **`closed_limit`, `"all"`:** the single all-states read of earlier releases, where closed issues share the budget. It is the default, so a request without this parameter is unaffected; any other value is treated as `"all"`.
 - **`closed_limit`:** the web app sends `"50"` unless the user picks another value. Ignored when `state` is set.
 - **`refresh`:**
     - It gets past the ~60s server cache, so the response carries a fresh `fetched_at`.
@@ -503,7 +503,7 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
 | `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out |
 | `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)* |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`auth_required`:** the user must connect their GitHub account via profile settings before fetching data.
 - **`rate_limited`:** `retry_after` is the number of seconds to wait before retrying.
@@ -532,7 +532,7 @@ Detection is automatic; there is no configuration and no per-release maintenance
    due date is nearest — the next upcoming due date, or, if every candidate is already past, the
    most recent past one (an overdue milestone is still the one in progress). "Past" is judged against
    today in [`INSTANCE_TIMEZONE`](../administration/configuration-features.md#instance-time-zone) (UTC by
-   default; *since 1.3*, #3419).
+   default; *since 1.3*).
 2. Only when **no** candidate carries a due date *and* `column_dim=pipeline`: the milestone with
    the most issues sitting in Doing/Review.
 3. Otherwise no lane is marked.
@@ -548,14 +548,14 @@ pipeline columns, so leading with it would make the badge flicker between pivots
 
 Server-side caching and per-user fetch budgets keep upstream traffic bounded.
 
-**Why it matters:** every board that points at the same repository shares the provider's rate limit, so the main limits are per user and repository, not per board: 12 fetches per user per repository, 48 per user across repositories, and an optional instance-wide GitLab budget.
+Every board that points at the same repository shares the provider's rate limit, so the main limits are per user and repository, not per board: 12 fetches per user per repository, 48 per user across repositories, and an optional instance-wide GitLab budget.
 
 **Watch out:** over budget, you get a cached copy if one exists, otherwise `429 Too Many Requests` with `code: "fetch_budget_exhausted"`.
 
 Board data is cached server-side for ~60 seconds per repository, pivot and filter combination,
 shared across everyone viewing that board. `?refresh=1` deliberately bypasses that cache.
 
-**By the numbers:** Three limits bound how much upstream traffic one account can cause, and *(1.3+, #3147)*
+Three limits bound how much upstream traffic one account can cause, and *(1.3+)*
 an optional fourth bounds the whole instance's GitLab traffic in token mode. The first two are per user
 **per repository** — not per board — because the budget being protected is the provider's rate
 limit, which every board pointing at the same repository shares:
@@ -567,7 +567,7 @@ limit, which every board pointing at the same repository shares:
 | 48 upstream fetches from any path | user, all repositories | 5 min | Same behavior |
 | *(1.3+)* `GIT_LENS_GITLAB_INSTANCE_FETCH_BUDGET` GitLab fetches (off by default) | the whole instance, GitLab in token mode only | 5 min | Same behavior |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **48 upstream fetches:** backstops the per-repository limit, which is scoped on a repository slug the caller can change at will.
 - **Instance budget:**
@@ -589,7 +589,7 @@ Filtered responses are retained for a shorter period than the unfiltered board (
 10). The unfiltered board is the hot, genuinely shared entry; filtered combinations are a long
 tail that is far less likely to be re-read.
 
-**Yes, but:** refresh is available to **every** board role including viewers — the lens is a read-only surface
+Refresh is available to **every** board role including viewers — the lens is a read-only surface
 whose main audience is viewers, so the cap is on rate, not on role.
 
 ---
@@ -598,7 +598,7 @@ whose main audience is viewers, so the cap is on rate, not on role.
 
 Read the lens's outbound call counters and the limits that bound them.
 
-**Why it matters:** an admin can check that the lens stays within provider rate limits.
+An admin can check that the lens stays within provider rate limits.
 
 **Watch out:** counters are approximate and cache-backed, so a cache flush or restart resets them. A personal access token also needs the `admin` scope.
 

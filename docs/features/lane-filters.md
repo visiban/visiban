@@ -2,8 +2,6 @@
 
 Lane filters hide whole swimlanes by name, contact email, health or swimlane field values.
 
-**Why it matters:** a board with many lanes shows only the ones you are asking about.
-
 ## Lane filters
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -47,7 +45,7 @@ Rules apply as soon as they are complete; **Done** only closes the builder. A fi
     - With **is not**, a multi-select rule reads *Pricing regions: not EMEA* for one value and *Pricing regions: none of EMEA, APAC* for several, because the rule keeps lanes holding none of them.
     - Dismissing a chip removes that filter or group.
     - The **Lane filters** button shows how many rules are active; the Filters badge and **Clear all** count all lane rules together as one filter.
-- **Lanes with no matching cards** stay visible by default. To hide them, turn on **Hide lanes with no matching cards** at the bottom of the lane filter rules (1.3+).
+- **Lanes with no matching cards** stay visible by default. To hide them, turn on **Hide lanes with no matching cards** at the bottom of the lane filter rules.
     - It takes effect only while a card filter or a Show chip is active (otherwise it is grayed out but keeps its setting), and hides every lane with no card that matches.
     - It is not a rule: it does not count toward the **Lane filters** badge, and **Clear lane filters** leaves it on.
     - The focused lane always shows.

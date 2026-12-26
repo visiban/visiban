@@ -6,7 +6,7 @@ Assign one of five roles at the group or board level; see the guides below.
 
 **Why it matters:** Roles determine who can restructure a board versus who can only view it.
 
-**The big picture:** Visiban uses role-based access control (RBAC) at both the group and board level.
+Visiban uses role-based access control (RBAC) at both the group and board level.
 
 | Guide | Description |
 |---|---|

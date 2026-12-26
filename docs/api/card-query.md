@@ -2,8 +2,6 @@
 
 Query cards on every board you can see, list the checks you own, and work the queue of cards that need a new assignee.
 
-**Why it matters:** one call can answer a question that spans boards, without reading each board in turn.
-
 ## Cross-board card query
 
 ### `GET /api/v1/cards/`
@@ -94,7 +92,7 @@ A filter value that fails its type check (`?updated_since=x`, `?assignee=x`) ret
 
 ### `GET /api/v1/cards/mine/`
 
-> **Added in 1.3** (#3138)
+> **Added in 1.3**
 
 The caller's own open cards across every board they can access, for a "My cards" list that does not
 require opening each board. A card is listed when it is assigned to the requesting user, is not archived, and is not in a
@@ -192,7 +190,7 @@ This is a deliberately small shape, not the full card object. Open the card on i
 
 ### `GET /api/v1/cards/dimension-plans/mine/`
 
-> **Added in 1.3** (#3497)
+> **Added in 1.3**
 
 The open checks you own, across every board you can access, for a "My checks" list. A check is a
 [dimension](../features/dimension-fields.md) on a card, and you own it when you are the `owner` of its
@@ -327,7 +325,7 @@ A non-integer `board`, `group` or `page` answers `400` with the field name as th
 | `results[].reason` | string | `no_access` or `view_only` |
 | `boards` | array | Per-board facet `{id, name, count}`, sorted by name |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`results[].reason`:**
     - `no_access` means the assignee has no access to the board, or their account is deactivated while still holding a board role. `view_only` means the assignee can see the board but not edit.
@@ -338,7 +336,7 @@ Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not 
 
 ### `GET /api/v1/boards/{id}/needs-reassignment/`
 
-!!! warning "Experimental in 1.3 (#3203)"
+!!! warning "Experimental in 1.3"
     This endpoint may change in a minor release. It is listed in `scripts/compat-baseline/experimental.json` and is not covered by the 1.x compatibility promise until it is declared stable.
 
 The flagged cards on one board, for the in-board cue. **Board admins only**: your current role on the board must be admin, or you must be a site admin.

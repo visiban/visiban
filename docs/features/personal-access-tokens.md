@@ -6,7 +6,7 @@
 
 Open **Settings → Account → Access tokens**, fill in the **New token** form, and click **Generate token**. Then send it as `Authorization: Token vbn_...` on API requests.
 
-**Why it matters:** Each token acts on your behalf, limited to your own access rights and narrowed by its [scopes](#scopes). Scripts, CI pipelines, and integrations never need your password or a browser session cookie.
+Each token acts on your behalf, limited to your own access rights and narrowed by its [scopes](#scopes). Scripts, CI pipelines, and integrations never need your password or a browser session cookie.
 
 **When to use a PAT:**
 
@@ -90,7 +90,7 @@ Tokens that already existed when your instance upgraded to 1.2 have **no scopes 
 
 The MCP server refuses them: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access tokens; see [MCP Server](mcp-server.md#generating-a-bearer-token)). *(1.3+)* MCP scopes are granted from a signed-in session only: a request authenticated with a token can't create a token that has one.
 
-Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated (#1571):
+Replace pre-1.2 tokens with scoped ones as you rotate them. *(1.3+)* They are deprecated:
 
 - Every REST response to one carries a `Deprecation: @1793404800` header and a `Link` to this section, and the server logs each token's use once an hour, by token and user id.
 - A site administrator can list the remaining ones, with their owners, in **Admin → People → Legacy tokens** (see the [admin panel guide](../administration/admin-panel.md#legacy-tokens-section)) or through [`GET /api/v1/admin/legacy-tokens/`](../api/admin-users.md#get-apiv1adminlegacy-tokens). If the owner cannot be reached, the administrator can revoke one from the tab or with [`DELETE /api/v1/admin/legacy-tokens/{id}/`](../api/admin-users.md#delete-apiv1adminlegacy-tokensid). The revoke is recorded in the admin action log.

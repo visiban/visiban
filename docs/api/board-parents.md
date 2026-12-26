@@ -9,7 +9,7 @@ Read parent boards, flows, attention counts and the children view, and check the
 ### `GET /api/v1/boards/{id}/parent-boards/`
 
 Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may change before
-GA). The boards whose cards this board's cards can take as a parent (#1104):
+GA). The boards whose cards this board's cards can take as a parent:
 boards whose cards can have children and on which you are `member` or `admin`,
 ordered by name, uncapped.
 
@@ -20,14 +20,14 @@ ordered by name, uncapped.
 {"results": [{"id": 12, "name": "Portfolio", "parent_name_singular": "Initiative", "parent_name_plural": "Initiatives"}]}
 ```
 
-`parent_name_singular` and `parent_name_plural` (#2212) are that board's raw names; empty means it set none.
+`parent_name_singular` and `parent_name_plural` are that board's raw names; empty means it set none.
 
 Cards on `GET .../full/` carry a `parent` key; see
 [Cards: `parent` on a card](cards.md#parent-on-a-card).
 
 ### `GET /api/v1/boards/flows/`
 
-> **Added in 1.3** (#2643); follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+> **Added in 1.3**; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
 
 The upstream to downstream board pairs, for the nav drawer and board switcher. A board's downstream boards are the boards its cards' children live on.
 
@@ -67,7 +67,7 @@ The upstream to downstream board pairs, for the nav drawer and board switcher. A
 
 ### `GET /api/v1/boards/attention-counts/`
 
-> **Added in 1.3** (#3186); follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+> **Added in 1.3**; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
 
 Live stale and blocked card counts for several boards in one call, for Home's board rows. **Minimum role:** any authenticated user, with the same access gate as other board reads: a board you cannot open, or that does not exist, is left out of `results` with no error. Not paginated: the response is one object with a `results` array.
 
@@ -99,7 +99,7 @@ Live stale and blocked card counts for several boards in one call, for Home's bo
 | `results[].stale` | integer | Open cards past their column's staleness threshold |
 | `results[].blocked` | integer | Open cards blocked by hand or by an active blocking card on the same board |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`results[].stale`:**
     - Counted from column entry (or, for a card released from planned, from its release if that is later). A card waiting until a date is not stale until that date.
@@ -126,7 +126,7 @@ Live stale and blocked card counts for several boards in one call, for Home's bo
 
 ### `GET /api/v1/boards/{id}/children-view/`
 
-Since 1.3 (#2370); follows the 1.0+ compatibility rules from 1.3 GA (it may
+Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may
 change before GA). All work in progress on a board whose cards can have
 children, by lane and parent, computed for you. It backs the Board tab's
 Children view.
@@ -150,7 +150,7 @@ The same events also cover:
 
 Re-read again after `recheck_after_s`, and once more that long after you load or reconnect, because a window already open sends nothing. A client that does both is at most one 10-second window plus its own re-read delay behind (the web app: about 15 seconds). See [WebSockets](websockets.md).
 
-`in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
+`in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 
 **Query parameters** (all optional)
 
@@ -229,7 +229,7 @@ The example lists one of row 40's four not-done children, for brevity.
 | `child_boards[]` | The distinct child boards, with their columns |
 | `next_cursor` | Opaque cursor: send it back as `cursor` for the next page |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`lanes[]`, identity and rows:** `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open).
 - **`lanes[]`, counts:** `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `waiting` (since 1.3: how many of `blocked` [wait until a date](cards.md#waiting-until-since-13)); `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress).
@@ -288,7 +288,7 @@ The example lists one of row 40's four not-done children, for brevity.
 
 ## Children setting blockers (since 1.3)
 
-`GET /api/v1/boards/{id}/children-setting-blockers/` — what stands in the way of changing `cards_can_have_children`, for the Board settings Rules page (#2208). **Minimum role:** board admin (or site admin); a member gets `403`, a user who cannot open the board `404`.
+`GET /api/v1/boards/{id}/children-setting-blockers/` — what stands in the way of changing `cards_can_have_children`, for the Board settings Rules page. **Minimum role:** board admin (or site admin); a member gets `403`, a user who cannot open the board `404`.
 
 ```json
 {
@@ -311,7 +311,7 @@ The example lists one of row 40's four not-done children, for brevity.
 
 ## Default team access warning (since 1.3)
 
-`GET /api/v1/boards/{board_id}/swimlanes/{id}/default-team-access/`: default team members who can't be assigned on a child board this lane feeds (#2211, since 1.3), for the Edit Swimlane warning. **Minimum role:** admin (`403` below it; `404` without access to the board). Read-only.
+`GET /api/v1/boards/{board_id}/swimlanes/{id}/default-team-access/`: default team members who can't be assigned on a child board this lane feeds, for the Edit Swimlane warning. **Minimum role:** admin (`403` below it; `404` without access to the board). Read-only.
 
 ```json
 {"members": [{"id": 12, "boards": [{"id": 7, "name": "Delivery"}], "hidden_count": 0}]}
@@ -321,7 +321,7 @@ The child boards are the boards this lane's parent cards already have children o
 
 ## Default child board options (since 1.3)
 
-`GET /api/v1/boards/{id}/default-child-board-options/` — the boards you may pick as this board's `default_child_board`, for the Board settings Rules select (#2208). **Minimum role:** board admin (or site admin); a member gets `403`, a user who cannot open the board `404`.
+`GET /api/v1/boards/{id}/default-child-board-options/` — the boards you may pick as this board's `default_child_board`, for the Board settings Rules select. **Minimum role:** board admin (or site admin); a member gets `403`, a user who cannot open the board `404`.
 
 ```json
 {"boards": [{"id": 7, "name": "Delivery"}], "boards_total": 1,
@@ -332,9 +332,9 @@ The child boards are the boards this lane's parent cards already have children o
 Only boards where you are admin, whose cards cannot have children, that have a swimlane, and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse.
 
 - **Cap:** at most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3); `boards_total` counts every qualifying board.
-- **`unavailable`** (since 1.3): lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100.
+- **`unavailable`**: lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100.
 - **`reason`:** `no_column` (no columns), `no_swimlane` (no swimlanes) or `first_column_closed` (its first column does not allow card creation).
-- **`unavailable_total`** (since 1.3): counts every such board; when it is greater than the length of `unavailable` the list was cut.
+- **`unavailable_total`**: counts every such board; when it is greater than the length of `unavailable` the list was cut.
 - **Never listed:** boards whose cards can have children, and this board itself.
 - **Current value:** this board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot.
 
@@ -342,7 +342,7 @@ The read costs the same number of queries however many boards qualify (pinned in
 
 ## Delete impact (since 1.3)
 
-`GET /api/v1/boards/{id}/delete-impact/` — what deleting this board does to [parent/child card links](cards.md#parent-and-children-since-13) on other boards, for the delete confirm (#2208). **Minimum role:** the delete's own gate, the board owner or a user with access to all content (`can_access_all_content`); anyone else gets `403` (or `404` without access).
+`GET /api/v1/boards/{id}/delete-impact/` — what deleting this board does to [parent/child card links](cards.md#parent-and-children-since-13) on other boards, for the delete confirm. **Minimum role:** the delete's own gate, the board owner or a user with access to all content (`can_access_all_content`); anyone else gets `403` (or `404` without access).
 
 ```json
 {"child_cards": 14, "parent_boards": [{"id": 3, "name": "Pipeline"}], "hidden_parent_boards": false, "parent_cards": 0}

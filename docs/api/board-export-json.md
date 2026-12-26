@@ -13,7 +13,7 @@ Export the board as JSON (`application/json`). Same permissions as the CSV varia
 
 The top-level `schema_version` is always `2` in every export since 1.0.0-rc.11, so in every 1.x release. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
 
-Version history (owner rule, #2973): a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable, and the test suite imports a fixture file of each (`backend/boards/tests/fixtures/board_export_v<N>.json`).
+Version history (owner rule): a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable, and the test suite imports a fixture file of each (`backend/boards/tests/fixtures/board_export_v<N>.json`).
 
 | `schema_version` | Written by | Change |
 |---|---|---|
@@ -134,7 +134,7 @@ On JSON import, relations are restored after the cards are created, with the `ca
 
 <a id="board-members-in-the-json-export"></a>
 
-Since 1.3 (#1441), a top-level `members` array, after `relations`, lists the board's direct members as `{"username": ..., "role": ...}`, sorted by username, where `role` is `admin`, `member`, `collaborator` or `viewer`. It carries what `/full/` `members` already shows every reader of the board, so every role that may export gets it: no email, no moderator or site-admin flag, and only direct memberships of active accounts (not access through a group, the owner's implied access or all-content access). Additive: `schema_version` stays `2` and an importer that predates it ignores it.
+Since 1.3, a top-level `members` array, after `relations`, lists the board's direct members as `{"username": ..., "role": ...}`, sorted by username, where `role` is `admin`, `member`, `collaborator` or `viewer`. It carries what `/full/` `members` already shows every reader of the board, so every role that may export gets it: no email, no moderator or site-admin flag, and only direct memberships of active accounts (not access through a group, the owner's implied access or all-content access). Additive: `schema_version` stays `2` and an importer that predates it ignores it.
 
 On JSON import the list is ignored unless the import option `import_members` is `true` (see [Import options](board-import.md#import-options)). With it, each entry is matched by username, case-insensitively, against the same pool as assignees (Rule 5: the importer, people who share a board or group with them, and the target group; any active account for a site admin or an all-content user), never by email.
 
@@ -146,7 +146,7 @@ On JSON import the list is ignored unless the import option `import_members` is 
 
 The design and its threat model: [Decision record](../adr/0021-member-export-import.md#member-export-import) (proposed, owner sign-off pending).
 
-`import_summary.notices` (since 1.3, #2973, JSON import only) is an array of strings: facts about the restore that lost nothing from the file. It currently holds one entry, that the board's export restriction (`export_min_role`) was reset to the default because a file does not carry it. Unlike `warnings`, it is present on every JSON import; clients should ignore unknown entries.
+`import_summary.notices` (since 1.3, JSON import only) is an array of strings: facts about the restore that lost nothing from the file. It currently holds one entry, that the board's export restriction (`export_min_role`) was reset to the default because a file does not carry it. Unlike `warnings`, it is present on every JSON import; clients should ignore unknown entries.
 
 Both export formats read the card rows in chunks of 500 (since 1.3): the cards and their related rows (movements, comments and the rest) are fetched from the database one chunk at a time rather than for the whole board at once.
 
@@ -161,7 +161,7 @@ Because the CSV is streamed, an error after the first chunk (a database outage, 
 
 A reverse proxy must speak HTTP/1.1 to the backend to detect a response cut off by a server restart. The bundled nginx (1.30) does by default, while with HTTP/1.0 upstream, a streamed body ends when the connection closes and a partial file can look complete (set `proxy_http_version 1.1` on an older nginx). An error in the first chunk is still a `500`.
 
-Since 1.3 (#1101), each column object also carries its [policy](board-columns.md#column-policy-since-13) (`null` when it has none). Additive: `schema_version` stays `2`, and JSON import restores it after checking it like the column API does.
+Since 1.3, each column object also carries its [policy](board-columns.md#column-policy-since-13) (`null` when it has none). Additive: `schema_version` stays `2`, and JSON import restores it after checking it like the column API does.
 
 Since 1.3, the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`.
 
@@ -170,7 +170,7 @@ Since 1.3, the payload also carries the board's `parent_name_singular`, `parent_
 - CSV import and export carry no board settings and are unchanged.
 - Parent/child links, planned children (`needed_at_column`, `planned_released_at`), the removed-link record and `default_child_board` are not in a single board's export, so an imported board with the flag on starts with no links. [A group's export](groups.md#group-export) carries them between its boards (see [Decision record](../adr/0020-parent-links-export-import.md#parent-links-export-import)).
 
-Since 1.3 (#2761), the payload also carries these board settings, all additive (`schema_version` stays `2`; a file without the keys imports with the defaults):
+Since 1.3, the payload also carries these board settings, all additive (`schema_version` stays `2`; a file without the keys imports with the defaults):
 
 | Key | Carried as | On import |
 |---|---|---|
@@ -182,7 +182,7 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 | `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
 | `health_auto_enabled`, `health_off_track_cards` | boolean, `1` to `1000` | Otherwise `400` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`time_zone`:** `""` or `null` is UTC; any other value that is not a tz database name is `400`.
 - **`commitment_column`:**
@@ -221,7 +221,7 @@ On JSON import every name is matched only against the fields, labels and columns
 - More than 8 entries of one `placement` (or more than 16 in all) is `400` with code `limit_exceeded`.
 - An entry whose `field` is not a number field of the file's `custom_fields` is skipped, with a line in `import_summary.warnings`. So is an entry with `group_by: "field"` whose `group_field` is not a dropdown field of the file's `custom_fields` (for example a widget whose field was retyped before the export).
 - A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
-- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode`, `placement` or `group_by` takes the create default (`sum`, `all`, `follow`, `swimlane`, `swimlane`), so a file from before #2664 imports as swimlane values. `group_field` is ignored unless `group_by` is `"field"`.
+- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode`, `placement` or `group_by` takes the create default (`sum`, `all`, `follow`, `swimlane`, `swimlane`), so an older file without `group_by` imports as swimlane values. `group_field` is ignored unless `group_by` is `"field"`.
 
 Since 1.3, the payload also carries the board's [`card_sections`](board-settings.md#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`.
 
@@ -241,12 +241,12 @@ Since 1.3, each swimlane object also carries its [limits](board-swimlanes.md#swi
 
 All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
 
-Since 1.3 (#1102, #1921), the export carries [sub-columns and tracks](cards.md#gated-stages-and-gate-transitions-13-1102) and dimension fields, all additive (`schema_version` stays `2`; an older file without the keys imports as a plain board):
+Since 1.3, the export carries [sub-columns and tracks](cards.md#gated-stages-and-gate-transitions-13-1102) and dimension fields, all additive (`schema_version` stays `2`; an older file without the keys imports as a plain board):
 
 - Each column carries `sub_columns` (the ordered sub-column names; `[]` for a plain column) and `tracks` (the names of the dimension fields bound to the stage, in order). Each swimlane carries `not_applicable_tracks`, the names of the dimension fields the lane is exempt from. Each `custom_fields` entry carries `is_dimension` and `choice_resolutions` (choice name to `satisfied` or `not_applicable`).
 - Each card carries `gates_passed` (its sub-column index, `0` to the column's sub-column count minus one; larger or non-integer values are a `400`) and `gate_transitions`, its gate history oldest first (`{kind, from_index, to_index, column, sub_column, reason, cause, actor, created_at, imported_from_username, movement_index}`). `movement_index` is the position of the movement that caused the transition in the same card's `movements` array, or `null`.
-- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a column with sub-columns; anything else is a `400`). A card creation in a column with sub-columns counts as touching it and carries `to_gates_passed: 0` (since 1.3, #2822); creations recorded before that change export `null`.
-- Since #2655, each movement also carries `entry_unmet`, the [Warn record](cards.md#entry-requirements-since-13-1923) of a move into a Warn column with unmet entry requirements (`null` otherwise). It is informational: its uids name the source board's requirements, so import ignores the key.
+- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a column with sub-columns; anything else is a `400`). A card creation in a column with sub-columns counts as touching it and carries `to_gates_passed: 0` (since 1.3); creations recorded before that change export `null`.
+- Since 1.3, each movement also carries `entry_unmet`, the [Warn record](cards.md#entry-requirements-since-13-1923) of a move into a Warn column with unmet entry requirements (`null` otherwise). It is informational: its uids name the source board's requirements, so import ignores the key.
 
 On import, `gates_passed` is restored whatever the `history` option. `gate_transitions` are restored only with `history` on, attributed to the importing user with the file's `actor` kept in `imported_from_username`; an unknown `kind` is skipped and an unknown `cause` becomes `import`. A transition is re-linked to its movement through `movement_index`; a `null`, absent or out-of-range index leaves the link empty, because the file has no other safe key.
 
@@ -254,7 +254,7 @@ Since 1.3, each card also carries `next_action`, its typed [Next action](cards.m
 
 Surrounding whitespace is trimmed on import. A `next_action_change` activity travels in `activities` like any other.
 
-Since 1.3 (#2243), each swimlane object also carries its [lane health status](../features/health-status.md#lane-status), `health_status` (`"on_track"`, `"at_risk"`, `"off_track"` or `null` for no status), as the last key. Additive: `schema_version` stays `2`, an older file without the key imports as `null`, and any other value is a `400`.
+Since 1.3, each swimlane object also carries its [lane health status](../features/health-status.md#lane-status), `health_status` (`"on_track"`, `"at_risk"`, `"off_track"` or `null` for no status), as the last key. Additive: `schema_version` stays `2`, an older file without the key imports as `null`, and any other value is a `400`.
 
 Since 1.3, these lists and keys have a stated order, so it does not depend on how the database returns rows.
 
@@ -345,7 +345,7 @@ This applies to the JSON export and is not a promise that two export files are b
 }
 ```
 
-**Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span> (#2897). Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
+**Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span>. Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
 
 ```json
 {
@@ -372,7 +372,7 @@ This applies to the JSON export and is not a promise that two export files are b
 | `attachments[].content_sha256` | string | Lowercase SHA-256 of the bytes; names the archive member `files/<sha256>` in an export with files. |
 | `attachments[].uploaded_by`, `imported_from_username` | string or null | Username of the uploader, and the original name kept by an earlier import. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`attachments[].id`:** it exists so inline `attachment:<id>` images in descriptions and comments can be rewritten on import.
 - **`attachments[].source`:** see [Import with files](board-import.md#import-with-files-since-13) for how an import treats `description` and `comment`.
@@ -380,7 +380,7 @@ This applies to the JSON export and is not a promise that two export files are b
 The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
 
 ## `GET /api/v1/boards/{id}/export/?format=zip`
-<span class="vb-version" title="Added in 1.3">1.3+</span> (#2897) Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
+<span class="vb-version" title="Added in 1.3">1.3+</span> Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
 
 **Permission:** the same gate as the other formats: board membership and the `export_min_role` threshold (`403` with `code: "export_restricted"`; owners and site admins bypass; no access is `404`).
 
@@ -418,8 +418,8 @@ Returns the size of the board's files without building an archive, and what the 
 | `file_count` | integer | Number of distinct card files on the board: files with the same content are counted once, as the archive stores them once. |
 | `file_bytes` | integer | Total bytes of those files plus the zip's per-entry overhead (256 bytes per file, 512 and 22 more for the archive itself) |
 | `max_bytes` | integer | The largest an export with files may be: the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`. |
-| `links_left_out` | integer | *(1.3+, #3512)* Parent/child links between this board's cards and cards on other boards you can open. No format of a single-board export carries them. |
-| `can_export_group` | boolean or null | *(1.3+, #3512)* Whether you may use the [group's export](group-export-import.md), which keeps links between its boards. The group export's size limits still apply, so it can refuse a large group. `null` when the board is not directly in a group. |
+| `links_left_out` | integer | *(1.3+)* Parent/child links between this board's cards and cards on other boards you can open. No format of a single-board export carries them. |
+| `can_export_group` | boolean or null | *(1.3+)* Whether you may use the [group's export](group-export-import.md), which keeps links between its boards. The group export's size limits still apply, so it can refuse a large group. `null` when the board is not directly in a group. |
 
 **Yes, but:**
 

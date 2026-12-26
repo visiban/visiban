@@ -2,15 +2,11 @@
 
 Change site settings and email delivery, and put the instance into maintenance mode.
 
-**Why it matters:** each of these settings affects every user of the instance.
-
 ---
 
 ## Site settings
 
 Read and change the instance-wide settings.
-
-**Why it matters:** these values apply to every user, such as registration mode and whether uploads are allowed.
 
 **Permission:** site admin only; non-admin users receive `403 Forbidden`.
 
@@ -163,7 +159,7 @@ Available to any site admin. It changes no settings and accepts no server overri
 supplied in the request body — an admin-gated endpoint that delivered to an arbitrary
 address would be usable as an open relay and as a network probe.
 
-**By the numbers:** Throttled to **5 requests per hour** per user (raised to 9999/hour in `DEBUG`, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass).
+Throttled to **5 requests per hour** per user (raised to 9999/hour in `DEBUG`, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass).
 
 ```json
 { "success": true, "code": null, "sent_to": "admin@example.org" }
@@ -205,7 +201,7 @@ The `detail` wording may be refined in any release; do not match on it.
     authentication failure can contain the submitted credentials. Only the code and the
     exception type are logged server-side — the error text is not logged either.
 
-**Yes, but:** new codes may be added in any minor release; treat an unrecognized `code` as `unknown`.
+New codes may be added in any minor release; treat an unrecognized `code` as `unknown`.
 
 ---
 
@@ -215,10 +211,7 @@ The `detail` wording may be refined in any release; do not match on it.
 
 Switch the whole instance to read-only for an upgrade or migration.
 
-**Why it matters:** most writes stop while it is on, so turn it off again when the work is done.
-
-Turning `maintenance_mode` on puts the whole instance into read-only mode, for the duration
-of an upgrade or a migration.
+Turn it off again when the work is done: most writes stop while it is on.
 
 ```bash
 curl -X PATCH https://visiban.example.com/api/v1/admin/settings/ \
@@ -245,7 +238,7 @@ While it is active:
   `maintenance_mode` and `maintenance_message` so a client can show the notice, signed in or
   not. When `maintenance_mode` is `true`, `maintenance_message` is always non-empty.
   `GET /api/v1/auth/user/` and `/auth/me/` still report both, with the same values, but those
-  copies are deprecated (#1872).
+  copies are deprecated.
 - **The notice is public.** `site-config` needs no authentication, and an anonymous write gets
   the notice in its `503` body, so anyone who can reach the instance can read it. Keep internal
   detail out of `maintenance_message`.
@@ -260,12 +253,10 @@ While it is active:
     The **only** exempt paths under `/accounts/` are the SSO login round trip — `/accounts/<provider>/login/` and `/accounts/<provider>/login/callback/` — so a signed-out SSO-only admin can still sign back in. Every other `/accounts/` write (signup, email management, password change, 3rd-party connect/disconnect) is **not** exempt.
 
     These are the recovery path: a maintenance mode you cannot switch off is an outage. Self-registration, profile updates and token creation are likewise **not** exempt and are blocked like any other write.
-    profile updates and token creation are likewise **not** exempt and are blocked like any other
-    write.
 
 ### Scheduled window
 
-> **Added in 1.3** (#1128)
+> **Added in 1.3**
 
 `PATCH /api/v1/admin/settings/` with a future start makes maintenance begin by itself:
 

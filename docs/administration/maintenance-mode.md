@@ -6,7 +6,7 @@ Turn on maintenance mode to put a Visiban instance into **read-only mode** for t
 
 **Why it matters:** an operator can stop concurrent writes without stopping the instance.
 
-**Go deeper:** for the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
+For the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
 
 ## When to use it
 
@@ -50,7 +50,7 @@ Set a start time under **Site admin → General → Maintenance → Schedule**, 
 | **Schedule** (**Update schedule** once a window is set) | Saves the window. |
 | **Cancel schedule** | Removes a window that is set. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Expected end:** it must be after the start and within 366 days.
 
@@ -61,7 +61,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 - **During a window the toggle reads On**, although nobody switched it. The effect is the same as turning it on by hand: the same notice, the same `503`, the same exemptions.
 - **The Message stays hidden until the window starts.** The dates are public before then, on the same [`site-config` endpoint](../api/auth-registration.md#get-apiv1authsite-config) as the notice.
 
-**How it works:** no scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
+No scheduled job is involved. The start time is compared with the clock on every request, so there is nothing to set up and nothing that can fail to run. Keep the server clocks synchronized.
 
 **Watch out:** schedule a window only once every backend pod runs 1.3. During a rolling upgrade from 1.2, a pod still on 1.2 does not know about the window and keeps accepting writes. Finish the rolling upgrade first: a change saved on a 1.2 pod can also take up to 60 seconds to reach 1.3 pods.
 
@@ -104,7 +104,7 @@ Times are entered and shown in your [time zone preference](../features/user-sett
 
 ## Known limitation: an already-open tab can lag behind
 
-**Yes, but:** nothing pushes maintenance state to a browser tab that is already open. There is no WebSocket event for it. A tab learns the instance is in maintenance mode in one of these ways:
+Nothing pushes maintenance state to a browser tab that is already open. There is no WebSocket event for it. A tab learns the instance is in maintenance mode in one of these ways:
 
 - **It tries to write.** The `503` response tells the client immediately, and the banner
   appears at that point.

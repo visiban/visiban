@@ -63,7 +63,7 @@ baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_M
     - That is one board shape on one runner, not a figure for your data: a longer range or an older board holds more, and a single chart less.
 - **Measure first:** measure your own peak (the `analytics.replay` log line reports each request's `movements` held and `streamed`) before raising either setting.
 
-**Yes, but:** that estimate does not hold for a board with years of history. A `512Mi` limit is too small for a board of that age. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing).
+That estimate does not hold for a board with years of history. A `512Mi` limit is too small for a board of that age. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing).
 
 On a board with 11,990 active and 143,880 archived cards (about 3 years), one cumulative-flow `?date=` drill-down (218,843 streamed rows) peaked at 676-720 MB of process memory, with `ANALYTICS_MAX_CONCURRENT=1` and the default `ANALYTICS_MAX_MOVEMENTS`. That was measured before 1.3 cut what one drill-down holds; it has not been measured again on that runner.
 

@@ -6,14 +6,14 @@
 
 Set `GIT_LENS_ENABLED=true`, then pick a provider and `owner/repo` in **Board Settings → Issue lens** (under Integrations). A read-only **Lens** tab shows that repository's issues as a kanban board.
 
-**Why it matters:** You get a configurable two-dimensional pivot (columns on one axis, swimlanes on the other) that native GitHub and GitLab boards don't offer.
+You get a configurable two-dimensional pivot (columns on one axis, swimlanes on the other) that native GitHub and GitLab boards don't offer.
 
 > **OSS core** — The Issue Board Lens is part of the open-source core; no enterprise license is required. See [Open-Core Boundary](../architecture/open-core-boundary.md#issue-board-lens-oss) for the full ruling.
 
 !!! warning "Experimental feature"
     The Issue Board Lens is experimental. Its configuration options and behavior may change in future releases.
 
-**The big picture:** the lens is a live view of the source repository, which stays the single source of truth. There's no sync, no webhooks, and no write-back to the provider. Visiban only reads.
+The lens is a live view of the source repository, which stays the single source of truth. There's no sync, no webhooks, and no write-back to the provider. Visiban only reads.
 
 **Yes, but:** public repositories only, read-only, 300 issues per refresh by default (an operator can raise it to 1,000), and manual refresh. See [Limitations in this release](#limitations-in-this-release).
 

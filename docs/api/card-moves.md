@@ -2,8 +2,6 @@
 
 Move a card between columns and swimlanes, mark it blocked, and set a plan (owner, next action, target date) for each of its dimensions.
 
-**Why it matters:** these calls record where work moved and why it stopped, which the board history and analytics read.
-
 ## Move
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/move/`
@@ -92,7 +90,7 @@ The example shows only two fields of `card`; the response carries the whole card
 | `notes` | string | Optional notes recorded at move time (empty string by default) |
 | `card_deleted` | boolean | *Added in 1.3*. `true` when the card was hard-deleted |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`imported_from_username`:** it is set only on records created by a board import with history (see the [history endpoints](card-history.md#history)).
 - **`card_deleted`:**
@@ -178,7 +176,7 @@ POST /api/v1/boards/1/cards/42/move/?force=true
 
 #### Swimlane limits
 
-> **Added in 1.3** (#1150)
+> **Added in 1.3**
 
 A swimlane can have its own `wip_limit` and `weight_limit` (see [Swimlane limits](boards.md#swimlane-limits-since-13)). The same paths enforce them: move, create, restore, and a `PATCH` that raises `weight`.
 
@@ -215,7 +213,7 @@ The `*_uid` fields in the movement record are permanent: they stay set after the
 
 ## Block and unblock (since 1.3)
 
-> **Added in 1.3** (#1149)
+> **Added in 1.3**
 
 A card can be marked **blocked** with a reason ("Waiting on customer", "Vendor outage") and later unblocked. It is a *state*, not a dependency: use a [`blocks` relation](card-relations.md#relations-since-12) when the blocker is another card.
 
@@ -254,7 +252,7 @@ Both actions follow the edit rule: **minimum role Member**, and a member may blo
 
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/block/category/`
 
-*Added in 1.3 (#3020).* Sets or clears the category of the card's open block, so a block can be recategorized without unblocking. Same roles as block: minimum Member, and a member only on cards they created unless a moderator or board admin.
+*Added in 1.3.* Sets or clears the category of the card's open block, so a block can be recategorized without unblocking. Same roles as block: minimum Member, and a member only on cards they created unless a moderator or board admin.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -278,7 +276,7 @@ Sending the category the block already has is a no-op `200`: no activity, no ver
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/block/until/`
 <a id="waiting-until-since-13"></a>
 
-*Added in 1.3 (#1842).* Sets, changes or clears the "Waiting until" date of the card's open block. Same roles as block.
+*Added in 1.3.* Sets, changes or clears the "Waiting until" date of the card's open block. Same roles as block.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -348,7 +346,7 @@ Every manual block of the card, newest first, open or closed. Readable by every 
 | `column_uid` | string | That column's [stable UID](../features/stable-uids.md) |
 | `duration_seconds` | integer | Measured to `unblocked_at`, or to now while open |
 | `imported_from_username` | string \| `null` | As on activities: set only on blocks created by a board import |
-| `category` | string \| `null` | *Added in 1.3 (#3020).* `"internal"`, `"external"` or `null` (uncategorized) |
+| `category` | string \| `null` | *Added in 1.3.* `"internal"`, `"external"` or `null` (uncategorized) |
 
 ```json
 [
@@ -379,7 +377,7 @@ Each [dimension](../features/dimension-fields.md#dimension-fields-13) on a card 
 
 Same edit rule as block: **minimum role Member**, and a member may plan only cards they created unless they have the `is_moderator` entitlement or are a board admin. It bumps `version` and broadcasts `card.updated` with the full card after the transaction commits; there is no new WebSocket event type.
 
-To list the open checks you own across boards, use [`GET /api/v1/cards/dimension-plans/mine/`](card-query.md#get-apiv1cardsdimension-plansmine) *(since 1.3)*.
+To list the open checks you own across boards, use [`GET /api/v1/cards/dimension-plans/mine/`](card-query.md#get-apiv1cardsdimension-plansmine).
 
 ### `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
@@ -395,7 +393,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 - **`target_date`:** an open dimension past its target date (before today in [`INSTANCE_TIMEZONE`](../administration/configuration-features.md#instance-time-zone), UTC by default) counts toward the card's "need attention" count.
 
-**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3, #2703): see [dimension plan edits](card-stages.md#card-activity-dimension-plan-edits-since-13).
+**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3): see [dimension plan edits](card-stages.md#card-activity-dimension-plan-edits-since-13).
 
 | Status | When |
 |---|---|
@@ -405,7 +403,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
-*Added in 1.3* (#3479). Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
+*Added in 1.3*. Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
 
 - **Clearing a part:** send `null` for `owner_id` or `target_date`, and `""` for `next_action` (`null` there is a `400`). A plan left with all three empty is removed.
 - **Changing nothing:** a body that names one or two parts and repeats their stored values, or names none, answers `200` and leaves `version` alone.

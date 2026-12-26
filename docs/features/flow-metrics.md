@@ -29,7 +29,7 @@ Every chart, API response and MCP tool uses these. The [flow metric definitions]
 | **WIP** | the number of cards, not archived, currently in each column that is not done. |
 | **Cumulative flow** | for each day, the number of cards in each column at the end of that day. On a very wide, long board the Overview may send and draw fewer, evenly spaced days (the first and last always stay) so the response stays under 1 MiB (except on a board whose columns alone fill it; see the [size budget](../api/board-flow-metrics.md#flow-metric-overview-budget)); the chart says "Showing N of M days". |
 | **Blocked time** | the time cards spent blocked, reported as its own metric: total, per column and per reason. It is never subtracted from lead time, cycle time, dwell time or age. A block does not count while the card is in a done column: it counts again from a reopen, and a block set on a card in done counts from when the card leaves. |
-| **Needs attention** | the cards, not archived and not in a done column, that are blocked, have been in progress longer than the 85th percentile of cycle time, or have been in their current column longer than that column's stale threshold. A card waiting until a date (#1842) is left out until that date, unless an active blocking relation blocks it. |
+| **Needs attention** | the cards, not archived and not in a done column, that are blocked, have been in progress longer than the 85th percentile of cycle time, or have been in their current column longer than that column's stale threshold. A card waiting until a date is left out until that date, unless an active blocking relation blocks it. |
 
 **Yes, but:** under **Needs attention**, a planned child is never stalled, and a released one is measured from the later of its release and its column entry (else its last move, else its creation).
 
@@ -183,8 +183,8 @@ Analytics includes archived cards as part of the historical record.
 
 A few labels look alike but measure different things:
 
-- **Finished (7d) and Finished (30d)** on the Summary view (labeled **7d Velocity** and **30d Velocity** before 1.3) are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The **Done 30d** column under **Metrics (30d)** was removed in 1.3 because it repeated **Finished (30d)**; the API still returns `done_30d`, the same value as `velocity_30d`.
-- **Days first to last move** in the dwell heatmap (labeled **Velocity** before 1.3) is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. The API field keeps its name, and the **Export CSV** header stays `Velocity (days)` so scripts that read the file by column name keep working.
+- **Finished (7d) and Finished (30d)** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The **Done 30d** column under **Metrics (30d)** was removed in 1.3 because it repeated **Finished (30d)**; the API still returns `done_30d`, the same value as `velocity_30d`.
+- **Days first to last move** in the dwell heatmap is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. The API field keeps its name, and the **Export CSV** header stays `Velocity (days)` so scripts that read the file by column name keep working.
 - **`aging_cards`** in the MCP server compares a card's current dwell with the column's completed-dwell percentile. It is not the **WIP age** chart, which ages whole in-progress cards against cycle time.
 
 **Go deeper:** [Analytics view](analytics.md) and [Summary view](analytics-summary.md).

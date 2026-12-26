@@ -11,7 +11,7 @@ Omit `template` for the `simple_kanban` layout; omit `swimlane_name` for no swim
 
 **Why it matters:** columns, swimlanes, labels, membership, and sharing all enforce board roles, so check the role a call needs before you script it.
 
-**The big picture:** everything you do with a board short of the cards inside it (see [Cards API](cards.md)).
+Everything you do with a board short of the cards inside it (see [Cards API](cards.md)).
 
 ## Find your task
 

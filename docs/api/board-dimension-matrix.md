@@ -2,11 +2,9 @@
 
 Read one row for each live card and one cell for each dimension field.
 
-**Why it matters:** it answers which cards carry which values without loading every card.
-
 ## `GET /api/v1/boards/{id}/dimension-matrix/`
 
-!!! info "Since 1.3 (#2652)"
+!!! info "Since 1.3"
 
 The dimension matrix read: one row per live card on the board, one cell per
 [dimension field](../features/dimension-fields.md#dimension-fields-13). Sorting, filtering, the
@@ -37,7 +35,7 @@ an empty or malformed value is a `400`, never "no filter".
 | `due` | *Added in 1.3*. `overdue`, `today`, `this_week` or `none` (no due date) |
 | `due_from`, `due_to` | Inclusive `YYYY-MM-DD` bounds on the due date (*Added in 1.3*) |
 | `blocked` | `true` or `false` (default); `1` and `0` are accepted too (*Added in 1.3*) |
-| `planned` | `hide` or `only`. *Added in 1.3* (#3075). Hides planned children, or keeps only them. |
+| `planned` | `hide` or `only`. *Added in 1.3*. Hides planned children, or keeps only them. |
 | `join` | `and` (default) or `or` (*Added in 1.3*) |
 | `search` | Title or description contains this text (case-insensitive). |
 | `cursor` | The previous page's `next_cursor`, sent with the same other parameters. |
@@ -94,7 +92,7 @@ list, a non-numeric id, or more than 100 ids is also a `400`, with
 `lane must be a list of ids.` (naming the parameter). These filters add no
 queries, so the query count stays flat.
 
-**Cursor pages (*since 1.3*, #2745).** A request with a `cursor` reads the order,
+**Cursor pages (*since 1.3*).** A request with a `cursor` reads the order,
 `counts`, `groups` and `total` that your own first page computed, plus fresh cells for
 its own rows. Page 1 (no `cursor`) always recomputes from current data.
 
@@ -175,7 +173,7 @@ its own rows. Page 1 (no `cursor`) always recomputes from current data.
 | `total` | Cards matching the filters. |
 | `next_cursor` | Opaque cursor: send it back as `cursor` for the next page |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`rows[]`:**
     - Fields: `id`, `title`, `column`, `swimlane`, `assignee` (a user id or `null`), `priority`, `due_date`, `is_blocked` (a manual block) and `dimensions` (keyed by field id).
@@ -211,7 +209,7 @@ choice has no mapped resolution, or a choice since removed, is `open`.
 | `404 Not Found` | `{"detail": "..."}` | No such board, or no access |
 | `429 Too Many Requests` | `{"detail": "Request was throttled. ...", "code": "throttled"}`, `Retry-After` header | Throttle scope `dimension_matrix` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`400 Bad Request`:**
     - A malformed or empty parameter.

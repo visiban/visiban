@@ -12,9 +12,9 @@ List a board's cards with `GET` on the same path.
 
 **Yes, but:** the target column must have `allow_card_creation` enabled, and WIP or weight limits can answer `409`. See [create](card-crud.md#post-apiv1boardsboard_idcards) and [WIP and weight limit enforcement](card-moves.md#wip-weight-limit-enforcement).
 
-**Why it matters:** card writes appear in activity history and reach connected clients over WebSockets, so a script's moves are visible to the team.
+Card writes appear in activity history and reach connected clients over WebSockets, so a script's moves are visible to the team.
 
-**The big picture:** cards and everything attached to one — moves, comments, attachments, links, checklists, relations, and activity history.
+Cards and everything attached to one — moves, comments, attachments, links, checklists, relations, and activity history.
 
 - <a id="cards"></a><a id="get-apiv1boardsboard_idcards"></a><a id="post-apiv1boardsboard_idcards"></a><a id="get-apiv1boardsboard_idcardsid"></a><a id="patch-apiv1boardsboard_idcardsid"></a><a id="custom-field-values-since-12"></a><a id="external-ref-since-12"></a><a id="delete-apiv1boardsboard_idcardsid"></a><a id="archive"></a><a id="post-apiv1boardsboard_idcardsidarchive"></a><a id="post-apiv1boardsboard_idcardsidunarchive"></a><a id="get-apiv1boardsboard_idcardsarchived"></a><a id="get-apiv1boardsboard_idcardsidstatus"></a>[Cards: Create, read, and update](card-crud.md): Create, read, update, and delete [cards](card-crud.md#cards), [archive](card-crud.md#archive) and restore them, and read a card's status.
 - <a id="block-and-unblock-since-13"></a><a id="post-apiv1boardsboard_idcardsidblock"></a><a id="put-apiv1boardsboard_idcardsidblockcategory"></a><a id="put-apiv1boardsboard_idcardsidblockuntil"></a><a id="post-apiv1boardsboard_idcardsidunblock"></a><a id="dimension-plans-since-13"></a><a id="put-apiv1boardsboard_idcardsiddimension-plansfield_id"></a><a id="get-apiv1boardsboard_idcardsidblocks"></a><a id="move"></a><a id="post-apiv1boardsboard_idcardsidmove"></a><a id="entry-requirements-since-13-1923"></a><a id="wip-weight-limit-enforcement"></a><a id="swimlane-limits"></a><a id="waiting-until-since-13"></a>[Move and block cards](card-moves.md): Move a card, block or unblock it, read its block history, and set dimension plans.

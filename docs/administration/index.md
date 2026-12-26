@@ -4,7 +4,7 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 
 **Why it matters:** each table below covers one kind of task, so you can skip the other two.
 
-**Go deeper:**
+More:
 
 - Upgrading? Start with [Upgrading](upgrade.md).
 - First install or secrets? Start with [Configuration](configuration.md).

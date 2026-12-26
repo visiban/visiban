@@ -216,6 +216,7 @@ export const sidebar = [
         collapsed: true,
         items: pages('api', [
           ['', 'API Overview'],
+          ['changelog', 'Changes by release'],
           ['authentication', 'Authentication API'],
           ['auth-tokens', 'Auth: Access tokens'],
           ['auth-login', 'Auth: Sign-in and passwords'],

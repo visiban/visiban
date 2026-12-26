@@ -4,7 +4,7 @@ Run `python manage.py seed_demo_data` to populate a board with realistic fake da
 
 **Why it matters:** never point it at a database with real data. See the guard below.
 
-**The big picture:** the command has three levels.
+The command has three levels.
 
 - **Default:** one "Visiban Demo Board" ([Overview](#overview)).
 - **`--demo-site`:** [public demo content](#hosted-demo-instance).
@@ -54,11 +54,11 @@ python manage.py seed_demo_data --wipe --force --seed 42
 | `--with-notifications` | off | Adds unread notifications for `demo2` (not with `--demo-site`) |
 | `--aged-generations N` | `0` | Adds a separate board with N archived generations |
 | `--linked-boards` | off | Adds the card-parent-link fixture |
-| `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions (#2858) |
-| `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card (#3054) |
-| `--dimension-matrix-boards` | off | Adds the dimension matrix fixtures: a 2,000-card and a 500-card board, each with 12 dimension fields, values and plans (#2745) |
-| `--owned-checks-boards` | off | Adds the owned-checks fixture: 4 boards of 500 cards with 6 checks each, all owned by the `loadtest_checks` account (#3503) |
-| `--move-preview-group` | off | Adds the group move-preview fixture: a group and subgroup with 4 boards of 2,500 cards, half assigned to members who lose access when the group moves (#3148) |
+| `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions |
+| `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card |
+| `--dimension-matrix-boards` | off | Adds the dimension matrix fixtures: a 2,000-card and a 500-card board, each with 12 dimension fields, values and plans |
+| `--owned-checks-boards` | off | Adds the owned-checks fixture: 4 boards of 500 cards with 6 checks each, all owned by the `loadtest_checks` account |
+| `--move-preview-group` | off | Adds the group move-preview fixture: a group and subgroup with 4 boards of 2,500 cards, half assigned to members who lose access when the group moves |
 | `--export` | | Retired: the command refuses to run |
 
 **Yes, but:**
@@ -162,7 +162,7 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 
 ### Gallery sample exporter
 
-The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards (#2774); the separate sample generator (`boards/seed_data/`) is gone. The exporter seeds the boards the way `--demo-site` does, dated from the fixed anchor `2026-03-15`, exports each one through the real board exporter and writes it as a sample (JSON, CSV, manifest entry and the generated docs tables).
+The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards; the separate sample generator (`boards/seed_data/`) is gone. The exporter seeds the boards the way `--demo-site` does, dated from the fixed anchor `2026-03-15`, exports each one through the real board exporter and writes it as a sample (JSON, CSV, manifest entry and the generated docs tables).
 
 - **All 22 samples** come from the demo site's board list, `BOARDS` in `boards/management/commands/_demo_site_data.py`. Each definition carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`). The `title` must be the board's name; the export fails if it is not.
 - **An `id` never changes.** It is the file name and part of the API, so the Team Board sample keeps the id `simple_kanban`, and the one-lane Simple Kanban board has `simple_kanban_one_lane`.

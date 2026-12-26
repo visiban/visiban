@@ -4,7 +4,7 @@ List the sign-in providers, reset or change a password, and choose a new usernam
 
 **Why it matters:** a client needs these to show the right sign-in buttons, recover an account and clear a forced password or username change. To log in with a password, see [Obtain a token](authentication.md#1-obtain-a-token).
 
-**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
+See [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
 
 ---
 
@@ -65,15 +65,13 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 
 A connect round trip (see [Connected accounts](auth-connected-accounts.md#connected-accounts)) reports back to the SPA's `/settings` page instead. It returns `?connected=<provider>` on success and `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account. It returns `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
 
-A [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) (1.3, #2065) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
+A [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) (1.3) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
 
 ---
 
 ## Forgot password
 
 Request a reset email, then confirm the reset with the emailed link's `uid` and `token`.
-
-**Why it matters:** it is the recovery path for an account you cannot sign in to.
 
 **Watch out:** a successful reset deletes the account's login token and all of its Personal Access Tokens.
 
@@ -87,7 +85,7 @@ Request a password reset email. **No authentication required.**
 
 - The response is always `200 OK` regardless of whether the email matches a registered account — this prevents user enumeration.
 - If the email belongs to an account with a usable password, a reset link is emailed. The link points to the frontend route `/reset-password/{uid}/{token}`.
-- If the email belongs to an **OAuth-only** account (no password set) and the address is verified on that account, the same reset link is emailed; confirming it sets the account's first password. *Changed in 1.2 (#1314).*
+- If the email belongs to an **OAuth-only** account (no password set) and the address is verified on that account, the same reset link is emailed; confirming it sets the account's first password. *Changed in 1.2.*
 - For an OAuth-only account, the link is valid only while **the address it was sent to** is still verified on the account. *Changed in 1.2.*
     - If that address has since been unverified or removed, `POST /api/v1/auth/password/reset/confirm/` refuses the link with `400 {"token": ["Invalid value"]}` and no password is set — even if another address on the account is verified.
     - Any change to which of the account's addresses are verified voids its outstanding links; request a new one.
@@ -221,11 +219,7 @@ not accept the same body — but since 1.2 they enforce the same rules.
 | `new_password2` | Yes | Must match `new_password1`. |
 
 !!! warning "Changed in 1.2: `old_password` is now required"
-    Before 1.2 this endpoint did not check the current password at all — any
-    authenticated caller, including one holding only a Personal Access Token,
-    could change the account's password without knowing it.
-
-    It now requires `old_password` and returns `400` if it is missing or wrong,
+    The endpoint requires `old_password` and returns `400` if it is missing or wrong,
     exactly as `/auth/change-password/` does with `current_password`. This is a
     deliberate, security-driven exception to the rule that new request fields
     are optional: an integration that omits `old_password` must be updated to
@@ -235,24 +229,18 @@ not accept the same body — but since 1.2 they enforce the same rules.
     set their first password from a signed-in session, matching
     `/auth/change-password/`; a request authenticated with a token is refused
     with `403 Forbidden` in that case, and so is a session without a recent
-    with `403 Forbidden` in that case, and so is a session without a recent
     provider sign-in to the account (`"code": "recent_login_required"`, see
-    `/auth/change-password/` above; #1260).
+    `/auth/change-password/` above).
 
-- **Minimum 12 characters** (changed in 1.2, #1258). Previously this endpoint
-  accepted 8, Django's default. The minimum now comes from the instance-wide
+- **Minimum 12 characters** (changed in 1.2). The minimum comes from the instance-wide
   password policy, so it matches every other password-set path.
-- The current session is kept alive after the change (same as
-  `/auth/change-password/`) — the caller is not logged out.
-- All of the user's Personal Access Tokens are revoked on success, same as
-  `/auth/change-password/` — see [Personal Access Tokens](auth-tokens.md#personal-access-tokens).
-- The login API token is revoked on success, and a caller that authenticated
-  with it receives a replacement in the optional `key` field, same as
-  `/auth/change-password/` — see
-  [API token on password change](#api-token-on-password-change).
-- **Clears `must_change_password` on success** (changed in 1.2, #1259), same
-  as `/auth/change-password/`. Either endpoint satisfies a forced password
-  change.
+
+It otherwise behaves as `/auth/change-password/` does:
+
+- The current session stays alive; the caller is not logged out.
+- All of the user's [Personal Access Tokens](auth-tokens.md#personal-access-tokens) are revoked.
+- The login API token is revoked, and a caller that authenticated with it receives a replacement in the optional `key` field ([API token on password change](#api-token-on-password-change)).
+- `must_change_password` is cleared (changed in 1.2), so either endpoint satisfies a forced password change.
 
 **Response** `200 OK { "detail": "New password has been saved." }` on success,
 plus `key` when the request was authenticated with the login API token.
@@ -301,7 +289,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it return
 ```
 
 - Username must be 1-150 characters; only letters, digits, and `@/./ +/-/_`
-- Uniqueness is checked case-insensitively (`iexact`), and since 1.2 (#1221) the username also can't be another active account's email address. Both failures return the same `"That username is already taken."`
+- Uniqueness is checked case-insensitively (`iexact`), and since 1.2 the username also can't be another active account's email address. Both failures return the same `"That username is already taken."`
 - On success, `must_change_username` is cleared
 - **Changed in 1.2:** changing the username is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that sends a different username answers `403 Forbidden` and nothing is written; sending the stored username back unchanged is not a change.
 

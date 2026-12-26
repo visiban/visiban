@@ -2,8 +2,6 @@
 
 List the boards that live in a group.
 
-**Why it matters:** this is how a client shows a group's boards without opening each one.
-
 ## Boards
 
 **Watch out:** a board the caller cannot open is not listed, and the unpaged list returns every listed board in one array; prefer `boards/paged/`.
@@ -13,7 +11,7 @@ List boards in this group. Requires group membership.
 
 A board is listed only when the caller's role on it resolves the same way as for board detail; a board the caller cannot open is not listed.
 
-Pass `?expand=group` to populate `group_detail` on each board (see [Expanding foreign-key fields](index.md#expanding-foreign-key-fields)). *(1.2+)* The ancestor chain is resolved with one bulk fetch, so the query count does not grow with the number of boards (#1316).
+Pass `?expand=group` to populate `group_detail` on each board (see [Expanding foreign-key fields](index.md#expanding-foreign-key-fields)). *(1.2+)* The ancestor chain is resolved with one bulk fetch, so the query count does not grow with the number of boards.
 
 Returns every listed board as one array. In a flat organization with every board in one group that is every board, so use [`boards/paged/`](#get-apiv1groupsidboardspaged) for bounded pages.
 
@@ -21,7 +19,7 @@ Returns every listed board as one array. In a flat organization with every board
 
 > **Added in 1.3**
 
-The same boards as `GET /api/v1/groups/{id}/boards/`, with the same access rule, per-board payload and `?expand=group` support, returned in pages (#1784). Ordered by board `id`, oldest first: editing a board does not move it, and a board created in the group is added at the end. A board moved into the group or newly made visible can insert an earlier row; a deletion, a move out, or lost access can skip one.
+The same boards as `GET /api/v1/groups/{id}/boards/`, with the same access rule, per-board payload and `?expand=group` support, returned in pages. Ordered by board `id`, oldest first: editing a board does not move it, and a board created in the group is added at the end. A board moved into the group or newly made visible can insert an earlier row; a deletion, a move out, or lost access can skip one.
 
 **Query parameters**
 
@@ -44,7 +42,7 @@ Boards created here inherit the group's `shared_labels` and `allowed_priorities`
 
 > **Added in 1.2**
 
-A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1638).
+A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 
 **Request**
 
@@ -66,7 +64,7 @@ Since 1.2, a body that is not a JSON object, or a non-string `swimlane_name`, re
 
 The body is validated by the same serializer as [`POST /api/v1/boards/`](boards.md#post-apiv1boards), so every writable board field is accepted here, not just the four above. All are optional and take the same defaults and validation as on the board page: `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, `export_min_role`, `card_density`, `show_wip_at_limit`, `always_show_column_rules` (1.3+), `allow_assignee_override` (1.3+), `show_row_chip_field_names`, `health_status` (1.3+) and `default_preset` (1.3+) (field table under [`GET /api/v1/boards/{id}/`](boards.md#get-apiv1boardsid)). A supplied `allowed_priorities` is overwritten by the group's own list when that list differs from the default four priorities.
 
-The board always lands in the group in the URL. A `group` key in the body is ignored, not validated and not an error (#1655), so a client that echoes a board object back does not get a `400`. To put the board somewhere else, create it with `POST /api/v1/boards/` and a `group`, or use [`POST /api/v1/boards/{id}/move-group/`](boards.md#post-apiv1boardsidmove-group).
+The board always lands in the group in the URL. A `group` key in the body is ignored, not validated and not an error, so a client that echoes a board object back does not get a `400`. To put the board somewhere else, create it with `POST /api/v1/boards/` and a `group`, or use [`POST /api/v1/boards/{id}/move-group/`](boards.md#post-apiv1boardsidmove-group).
 
 **Response** `201 Created` with the board object, in the same shape as `GET /api/v1/boards/{id}/`.
 
@@ -128,7 +126,7 @@ Example:
 | `404 Not Found` | `{"detail": "Not found."}` | The group does not exist, the caller cannot see it, or it is being deleted |
 | `429 Too Many Requests` | `{"detail": "Request was throttled. ..."}`, `Retry-After` header | The caller's per-user API budget is spent (`user` scope, see [Rate limits](index.md#rate-limits)) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`400`, validation:** an `export_min_role` or `card_density` outside its allowed values is one example. A body that is not a JSON object, or a non-string `swimlane_name`, also answers `400` (1.2+).
 - **`403`, not a group member:** such a caller sees the group as [navigation-only](group-crud.md#ancestor-groups-navigation-only): they are not a member of it or of an ancestor. This is checked before the admin rule.
@@ -138,7 +136,7 @@ List all boards in this group and all of its descendant subgroups that the reque
 
 A board is listed only when the caller's role on it resolves the same way as for board detail; a board the caller cannot open is not listed. The same rule applies to `GET /api/v1/groups/{id}/boards/` and the paged variant.
 
-**Response** — array of board summary objects (same shape as `GET /api/v1/groups/{id}/boards/`). Each board's `group_detail` is always populated with a `GroupBrief` payload including the `ancestors` chain, so callers can render a full relative breadcrumb without an extra request (#845). `ancestors` is root-first and does **not** include the board's direct parent group — that name is in `group_name`.
+**Response** — array of board summary objects (same shape as `GET /api/v1/groups/{id}/boards/`). Each board's `group_detail` is always populated with a `GroupBrief` payload including the `ancestors` chain, so callers can render a full relative breadcrumb without an extra request. `ancestors` is root-first and does **not** include the board's direct parent group — that name is in `group_name`.
 
 **Errors:** `404 Not Found` if the group does not exist or the caller cannot see it; `403 Forbidden` if the caller sees the group only as [navigation-only](group-crud.md#ancestor-groups-navigation-only) (a member of a descendant subgroup, not of this group or an ancestor).
 
@@ -148,7 +146,7 @@ This endpoint is never paginated: it returns the whole subtree in one array, and
 
 > **Added in 1.2**
 
-The same boards as `GET /api/v1/groups/{id}/descendant-boards/`, with the same access rules and the same per-board payload (including `group_detail.ancestors`), returned in pages (#1317). Requires group membership. A board is listed only when the caller's role on it resolves the same way as for board detail.
+The same boards as `GET /api/v1/groups/{id}/descendant-boards/`, with the same access rules and the same per-board payload (including `group_detail.ancestors`), returned in pages. Requires group membership. A board is listed only when the caller's role on it resolves the same way as for board detail.
 
 **Query parameters**
 

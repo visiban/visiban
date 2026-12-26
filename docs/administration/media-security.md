@@ -4,7 +4,7 @@ Visiban validates every attachment before it's written to storage and serves dow
 
 **Why it matters:** attachments hold sensitive user content.
 
-**The big picture:** this page covers upload validation, authenticated serving, general bucket hardening, and cleaning up orphaned files.
+This page covers upload validation, authenticated serving, general bucket hardening, and cleaning up orphaned files.
 
 ---
 
@@ -110,7 +110,7 @@ Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-m
 
 ## Removing orphaned attachment files
 
-> **Added in 1.2** (#1817)
+> **Added in 1.2**
 
 Deleting a card, column, swimlane or board, or deleting attachments in the Django admin, removes the attachment files once the delete commits. If the delete rolls back, the files stay. A file also stays while another attachment row points at the same path.
 

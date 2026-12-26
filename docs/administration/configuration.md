@@ -4,7 +4,7 @@ Find every secret, credential, and environment variable Visiban needs in local d
 
 **Why it matters:** In production, `DB_PASSWORD`, `REDIS_PASSWORD`, and `APP_VERSION` are required, and `DJANGO_SECRET_KEY` must be unique and kept secret.
 
-**The big picture:** this page covers [production settings](#production-deployment). Every other area has its own page:
+This page covers [production settings](#production-deployment). Every other area has its own page:
 
 | Page | Covers |
 |---|---|

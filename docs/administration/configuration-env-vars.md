@@ -8,7 +8,7 @@ Start with [Configure your instance](configuration.md) for the required producti
 
 For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](email.md#environment-variables).
 
-**The big picture:** Only the first three are required. The rest default to safe local values, but production needs several of them set (see [Step 1](../getting-started/installation.md#step-1-clone-and-configure)). OAuth variables are in [OAuth and SSO](../getting-started/oauth.md).
+Only the first three are required. The rest default to safe local values, but production needs several of them set (see [Step 1](../getting-started/installation.md#step-1-clone-and-configure)). OAuth variables are in [OAuth and SSO](../getting-started/oauth.md).
 
 | Variable | Required | Description |
 |---|:---:|---|
@@ -172,7 +172,7 @@ Once an environment variable name has shipped, it keeps working. When a name is 
 | `VISIBAN_MIGRATE_CONNECT_TIMEOUT` | `MIGRATE_CONNECT_TIMEOUT_SECONDS` | 1.2 | Shipped in 1.2 pre-releases |
 | `VISIBAN_MIGRATE_LOCK_TIMEOUT` | `MIGRATE_LOCK_TIMEOUT_SECONDS` | 1.2 | Shipped in 1.2 pre-releases |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`VISIBAN_IMPORT_MAX_SIZE`:** renamed to match `MAX_UPLOAD_SIZE_BYTES`. The Helm key `backend.settings.importMaxSizeBytes` is unchanged.
 - **`DEMO_USER_THROTTLE_RATE`:** renamed to match `MCP_THROTTLE_*_RATE` and the Helm key `demo.throttle.userRate`, which is unchanged.

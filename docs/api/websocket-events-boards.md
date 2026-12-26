@@ -88,7 +88,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 <a id="reorder-payloads"></a>
 
 !!! note "The 1.0 plural reorder events were dropped in 1.1"
-    The plural event names `columns.reordered` and `swimlanes.reordered`, emitted in 1.0, were dropped in 1.1 (#944). Only the singular forms are emitted: subscribe to `column.reordered` and `swimlane.reordered`.
+    The plural event names `columns.reordered` and `swimlanes.reordered`, emitted in 1.0, were dropped in 1.1. Only the singular forms are emitted: subscribe to `column.reordered` and `swimlane.reordered`.
 
 !!! note
     `contact_email` and `notes` are intentionally omitted from WebSocket swimlane payloads to prevent viewer-role clients from receiving PII that the REST API would withhold. Admins who need these fields should re-fetch the swimlane via REST after receiving an update event.

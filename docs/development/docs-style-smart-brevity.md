@@ -47,8 +47,8 @@ Each page follows this order. Skip a part only if it would be empty or padded.
 
     Keep it under about 60 characters. In Starlight, set a short `sidebar.label` so the nav stays scannable.
 2. **Lede: one sentence.** Give the single thing the reader must know or do. If they stop reading here, they should still act correctly.
-3. **Why it matters:** one or two sentences on the consequence: what breaks, what it costs, or what it unlocks.
-4. **Bold-label axioms:** short, labeled blocks the reader can jump between. Use only the labels that fit:
+3. **Why it matters** (optional): one or two sentences on the consequence: what breaks, what it costs, or what it unlocks. Leave it out if it only restates the title or lede.
+4. **Bold-label axioms:** short, labeled blocks the reader can jump between. Use them only where the reader would jump to them, [at most one per section](#one-label-per-section):
     - **The big picture:** where this fits in the whole system.
     - **How it works:** the mechanism, in steps or bullets.
     - **By the numbers:** limits, defaults, sizes, timeouts.
@@ -56,6 +56,12 @@ Each page follows this order. Skip a part only if it would be empty or padded.
     - **Watch out:** a footgun with a non-obvious failure mode.
     - **Go deeper:** links to the next page or the reference.
 5. **Sections (`##`)** for the task steps and reference material, in the order the reader does them.
+
+## One label per section
+
+**Use at most one bold label in a section** (the text between two headings, of any level). The labels are **Why it matters**, **The big picture**, **How it works**, **By the numbers**, **Yes, but**, **Watch out**, and **Go deeper**.
+
+Stacked labels stop signaling anything. Pick the one the reader most needs to find, usually **Watch out** or **Yes, but**, and write the rest as plain sentences. A callout is not a label: it keeps its box and severity.
 
 ## Sentence and paragraph rules
 
@@ -132,6 +138,7 @@ These four rules cover the body of every user and reference page: `features/`, `
 Don't write `#NNNN` or `!NNNN` in user or reference prose, linked or not. Say what the product does.
 
 - **ADR status lines are the exception.** A decision record may name the issue that set its status.
+- **A pointer to an open limitation stays.** Write "(tracked in #NNNN)" next to a limit or missing feature whose issue is open, and remove it when the issue closes.
 - Traceability belongs in the commit message, the MR, and the changelog.
 - A link to the issue tracker stays only when the reader has something to do there, such as report a problem.
 
@@ -239,7 +246,8 @@ What changed, and why:
 
 ## Checklist for a rewrite MR
 
-- [ ] Every page has a lede sentence and a **Why it matters:** line.
+- [ ] Every page has a lede sentence, and no **Why it matters:** line that only restates it.
+- [ ] No section has more than [one bold label](#one-label-per-section).
 - [ ] The page follows the [long-form page rules](#long-form-pages): no issue or MR numbers, no history, one clause per cell, one version badge per feature or section.
 - [ ] `check-rewrite-facts.mjs --base origin/main <section>` reports `problems 0`, or only the removals the long-form page rules require, listed in the MR. That means no code block, inline-code token, external or internal link, callout (per severity), blockquote label, bullet lead term, list or table number, version note, or published anchor was lost.
 - [ ] A reviewer read the old and new pages side by side for facts stated only in prose, which the check can't see.

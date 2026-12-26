@@ -2,8 +2,6 @@
 
 Choose whether cards match all or any filters, save the set, and share it in a link.
 
-**Why it matters:** a view you built once can be reused or handed to a teammate.
-
 ## Saved filters
 
 Go deeper: [Save a filter once, reuse it in one click](saved-filters.md).

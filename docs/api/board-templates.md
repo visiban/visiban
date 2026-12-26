@@ -2,14 +2,12 @@
 
 List the templates a new board can start from.
 
-**Why it matters:** the template decides which columns a new board gets.
-
 ## Templates
 
 ### `GET /api/v1/boards/templates/`
 List all active board templates. Requires authentication. Used by the board creation modal to populate the template picker.
 
-This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{id}/boards/`) read the same `BoardTemplate` table, so a template's listed columns are exactly the columns a new board gets (#1115).
+This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{id}/boards/`) read the same `BoardTemplate` table, so a template's listed columns are exactly the columns a new board gets.
 
 **Response**
 

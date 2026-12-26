@@ -21,7 +21,7 @@ Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "p
 Get a single column. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/columns/`
-Create a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Review", "color": "#8B5CF6", "wip_limit": 3, "weight_limit": null, "allow_card_creation": false, "is_done": false }`
 
@@ -77,7 +77,7 @@ Column objects returned by all endpoints include the following fields:
 >
 > *(1.3+)* A column `wip_limit` of `0` is never a limit: a REST write of `0` or a negative value is stored as `null` (JSON import converts `0` the same way and rejects a negative with `400`), and a `0` stored before 1.3 is not enforced.
 >
-> Since 1.2 (#1428) limits are checked on every API card write path except board import (REST, MCP, and the Django admin), not just the move endpoint. Board import and the operator seed commands are exempt by design: import restores a board as exported, so an imported column can hold more than its limit — see [Field Enforcement](../architecture/field-enforcement.md).
+> Since 1.2 limits are checked on every API card write path except board import (REST, MCP, and the Django admin), not just the move endpoint. Board import and the operator seed commands are exempt by design: import restores a board as exported, so an imported column can hold more than its limit — see [Field Enforcement](../architecture/field-enforcement.md).
 
 **Request fields**
 
@@ -111,7 +111,7 @@ Column objects returned by all endpoints include the following fields:
 | `404 Not Found` | The board does not exist or you have no access to it. |
 
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
-Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3)
 
@@ -119,7 +119,7 @@ Update a column. Requires board admin. *(1.3+, #2009)* A caller below admin gets
 
 `PUT` requires `name`, as on create (`400` with `{"name": ["This field is required."]}` without it); any other writable field you leave out keeps its current value, it is not reset to its default. To change one field without resending the name, use `PATCH`.
 
-*(since 1.3, #3116)* To save these fields together with the column's stage and track fields, all or nothing, use [`PUT .../columns/{col_id}/configuration/`](cards.md#put-apiv1boardsboard_idcolumnscolumn_idconfiguration).
+*(since 1.3)* To save these fields together with the column's stage and track fields, all or nothing, use [`PUT .../columns/{col_id}/configuration/`](cards.md#put-apiv1boardsboard_idcolumnscolumn_idconfiguration).
 
 #### Column staleness (since 1.3)
 
@@ -149,7 +149,7 @@ Every change writes a board setting-change row named `column:<column uid>:stalen
 
 #### What the last sub-column counts as (since 1.3)
 
-`last_sub_column_is_work` says how flow reports count the time cards spend in the last sub-column of a split column (#3493): `false` (the default) is waiting, `true` is work.
+`last_sub_column_is_work` says how flow reports count the time cards spend in the last sub-column of a split column: `false` (the default) is waiting, `true` is work.
 
 - It applies to all recorded time, past and future. Reports work the split out when they are read, so changing it also changes past reports, and changing it back restores them.
 - With `true`, no sub-column of the column has `is_wait: true`, its wait numbers are `0` (not `null`) and all its recorded time is work. A number that is `null` for another reason (a sample that is too small, no sub-column record) stays `null`. The column's total times do not change.
@@ -160,7 +160,7 @@ Every change writes a board setting-change row named `column:<column uid>:stalen
 
 #### Column policy (since 1.3)
 
-`policy` holds a column's entry criteria and definition of done (#1101). It is advisory: no card move, create or restore is ever refused because of it.
+`policy` holds a column's entry criteria and definition of done. It is advisory: no card move, create or restore is ever refused because of it.
 
 | Key | Type | Rules |
 |---|---|---|
@@ -186,38 +186,38 @@ Criteria are stored trimmed, and a policy whose two lists are both empty is stor
 
 The `column.updated` socket event carries the column with its `policy`, like every other field.
 
-*(1.3+, #2968)* Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](board-settings.md#allow_assignee_override-since-13-1923). *(since 1.3, #3117)* Every other `is_done` change writes a `column:<column uid>:is_done` row (the commitment column being marked done writes only the `commitment_column_uid` row), and a `policy` change writes a `column:<column uid>:policy` row.
+Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](board-settings.md#allow_assignee_override-since-13-1923). Every other `is_done` change writes a `column:<column uid>:is_done` row (the commitment column being marked done writes only the `commitment_column_uid` row), and a `policy` change writes a `column:<column uid>:policy` row.
 
-*(1.3+)* A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged.
+A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged.
 
-*(1.3+)* Creating a child board's column, or changing its `name`, `color` or `wip_limit` (or `staleness_threshold_days` or `never_stale`), sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on that board (folded into the `is_done` frame when one is sent), so Children view shows the change.
+Creating a child board's column, or changing its `name`, `color` or `wip_limit` (or `staleness_threshold_days` or `never_stale`), sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on that board (folded into the `is_done` frame when one is sent), so Children view shows the change.
 
 An `is_done` change when no linked child sits in that column sends the same frame with the empty `parent_ids` list, because Children view shows `is_done` per column. See [WebSockets](websockets.md).
 
 ### `DELETE /api/v1/boards/{id}/columns/{col_id}/`
 Delete a column. Requires board admin.
 
-*(1.3+, #2832)* Swimlane not-applicable exceptions for a dimension that only this column tracked are deleted with it, and each affected lane emits `swimlane.updated`.
+*(1.3+)* Swimlane not-applicable exceptions for a dimension that only this column tracked are deleted with it, and each affected lane emits `swimlane.updated`.
 
-Since 1.2, if cards keep being created in, or moved into, the column during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry (#1602). A create or move targeting the column mid-delete waits for the delete, then returns `404`.
+Since 1.2, if cards keep being created in, or moved into, the column during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry. A create or move targeting the column mid-delete waits for the delete, then returns `404`.
 
-*(1.3+, #2500)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. *(1.3+, #2654)* Deleting any column of a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children view drops the column. See [WebSockets](websockets.md).
+*(1.3+)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. *(1.3+)* Deleting any column of a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children view drops the column. See [WebSockets](websockets.md).
 
 ### `POST /api/v1/boards/{id}/columns/reorder/`
 Reorder columns. Requires board admin.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 an entry beyond the 64-bit integer range is a `400` (it returned `500` before).
 
-Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [3, 1, 4, 2] }`. `order` must be **exactly** this board's current column IDs: every column once, no duplicates, no ID from another board.
 
 A partial list, a duplicate, a foreign ID, or (on a board that has columns) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, same
 rule as checklist-item reorder.)*
 
-*(1.3+, #2553)* A reorder also releases each [planned child](../features/child-cards.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.
+*(1.3+)* A reorder also releases each [planned child](../features/child-cards.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.
 
-*(1.3+, #2500)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column. A reorder that keeps the first column sends no listed ids. *(1.3+, #2654)* Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there). This way Children view shows the new order. See [WebSockets](websockets.md).
+*(1.3+)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column. A reorder that keeps the first column sends no listed ids. *(1.3+)* Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there). This way Children view shows the new order. See [WebSockets](websockets.md).
 
 ---
 
@@ -227,7 +227,7 @@ Replace a column's entry requirements. **Board admin or site admin only**
 (`403` otherwise).
 
 Replace-all: the `requirements` list becomes the column's
-whole list, in order (at most 10). Emits `column.updated`. *(since 1.3, #3117)* A save that changes the requirements or `entry_enforcement` writes a `column:<column uid>:entry_requirements` [board setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
+whole list, in order (at most 10). Emits `column.updated`. A save that changes the requirements or `entry_enforcement` writes a `column:<column uid>:entry_requirements` [board setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
 
 ```json
 {
@@ -267,7 +267,7 @@ operator, operand, position}]`; `operand` is a decimal string or `null`).
 A
 column `PATCH` cannot write them. The public share endpoint omits both.
 
-*(1.3+, #3244)* A save that changes a child board column's requirements or mode also sends one
+A save that changes a child board column's requirements or mode also sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked
 to a live child on that board, so the Children Move dialog's rules line refreshes. A save that
 changes nothing sends none.
@@ -328,7 +328,7 @@ cards counted. It takes no row locks and runs in no transaction: nothing is writ
 
 ## Weight limits (since 1.3)
 
-> **Added in 1.3** (#2894)
+> **Added in 1.3**
 
 Turning weight off on a board that has weight limits would otherwise leave limits nobody can see. These endpoints show what each limit would become as a card-count limit and apply the switch in one write.
 
@@ -421,7 +421,7 @@ One atomic write, recorded in the board's setting changes.
 | `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts`, or with no kept weight limit that the restore would enforce |
 | `409` | `{"code": "no_enforced_weight_limit", "detail": "..."}`: `card_counts` or `remove` when no weight limit is enforced; nothing changes |
 
-Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+, #3245)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children view](board-parents.md#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
+Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children view](board-parents.md#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
 
 ## `always_show_column_rules` (since 1.3, #3174)
 

@@ -6,9 +6,9 @@
 
 Board admins define typed fields in **Board Settings → Card fields**, and everyone then fills them in on the card.
 
-**Why it matters:** A label is an untyped tag; a custom field is a named key with a type, for what built-in fields don't cover: sprint, budget, region, array type, anything.
+A label is an untyped tag; a custom field is a named key with a type, for what built-in fields don't cover: sprint, budget, region, array type, anything.
 
-**The big picture:** this page covers card fields. Two related pages cover the rest:
+This page covers card fields. Two related pages cover the rest:
 
 - [Swimlane fields and field sets](swimlane-fields.md): typed fields on rows, and named groups of card fields. Card and swimlane fields are separate per-board schemas: both may define the same name, and they are never merged or compared.
 - [Checks (dimension fields)](dimension-fields.md): a dropdown whose choices count as open, done or not applicable.

@@ -2,8 +2,6 @@
 
 Read and update the signed-in user's profile and preferences, and search for other users.
 
-**Why it matters:** clients build their account settings and user pickers on these endpoints.
-
 **Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
 
 ---
@@ -30,9 +28,9 @@ All of them except `uploads_enabled` also appear on `site-config`: `git_lens_ena
     - The OpenAPI schema marks the `/auth/user/` copies `deprecated: true`.
     - They are still returned, with unchanged values, for the whole 1.x line. Removal needs a major version.
 
-    `git_lens_enabled` is **not** deprecated on `/auth/user/`. It is a frozen 1.x field there (#1666), and `site-config` carries the same value.
+    `git_lens_enabled` is **not** deprecated on `/auth/user/`. It is a frozen 1.x field there, and `site-config` carries the same value.
 
-    The bundled web app reads these four from `site-config` (#1913) and no longer reads the `/auth/user/` copies. Third-party clients should do the same.
+    The bundled web app reads these four from `site-config` and no longer reads the `/auth/user/` copies. Third-party clients should do the same.
 
 ### `GET /api/v1/auth/me/`
 Returns the authenticated user's profile.
@@ -181,14 +179,12 @@ Update the authenticated user's profile. All fields are optional.
     - Must be an absolute `http://` or `https://` URL with a host and no embedded credentials (`user:pass@`), or an empty string to clear.
     - Any other value (`javascript:`, `data:`, relative paths, `ftp:`) is rejected with `400` and an `avatar_url` error. Validated on write only; values stored earlier are returned unchanged.
 - **`show_column_rules`:** any other value answers `400` with a `show_column_rules` error. Added in 1.3.
-- **`advanced_filters_open`:** `true` or `false` stores the choice; `null` resets it to "not chosen" (same as `show_column_rules`). Any other type answers `400` with an `advanced_filters_open` error. Added in 1.3; `null` is accepted too.
+- **`advanced_filters_open`:** `true` or `false` stores the choice; `null` resets it to "not chosen". Any other type answers `400` with an `advanced_filters_open` error. Added in 1.3.
 - **`default_board_id`:** must be a board the user is a member of, or `null` to clear.
 
-**`default_board_id`** — set the board to redirect to after login. Accepts a board `id` (integer) or `null` to clear.
+A `default_board_id` the user is not a member of returns `400 Bad Request`, which prevents enumeration of boards the user has no access to. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count.
 
-The value must be a board the requesting user is a member of; supplying a foreign board ID returns `400 Bad Request`, which prevents enumeration of boards the user has no access to. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count.
-
-> **Changed in 1.2** (#1273) — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable. Earlier releases stored either value directly.
+> **Changed in 1.2** — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable.
 
 **Notice to the previous address** (**added in 1.2**) — once an account's email changes to a different address, the previous address gets a short notice that the email changed.
 
@@ -220,8 +216,8 @@ The notices contain fixed text only, and a failed send does not fail the request
     - A session on an account with a password must also send `current_password` or gets `400`, and a session on an account without a password needs a recent provider sign-in or gets `403` with `"code": "recent_login_required"` (see `email` above).
     - A `PATCH` that omits `email` leaves a pending change alone.
     - A round-trip update, where a client GETs the profile, modifies it, and PATCHes or PUTs the full object back (including `PUT /api/v1/auth/user/`), sends the current `email` and therefore **also withdraws** a pending change. Clients should send `email` only when the user edited it.
-- Choosing an address that is already a verified address of your own account applies it immediately. The exception is an address that collides with another account's username or active email (1.2+, #1221, #1312): the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
-- An address already verified by another account, or (1.2+, #1221) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](auth-registration.md#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
+- Choosing an address that is already a verified address of your own account applies it immediately. The exception is an address that collides with another account's username or active email (1.2+): the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
+- An address already verified by another account, or (1.2+) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](auth-registration.md#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
 - `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](auth-login.md#api-token-on-password-change) does remove the never-confirmed ones (since 1.3).
 
 With `optional` (the default) or `none`, `email` is written directly, as before (including `""` to clear it), and `pending_email` stays `null`.
@@ -258,14 +254,7 @@ PATCH /api/v1/auth/me/
 | `429 Too Many Requests` | Too many username or email changes — the request changed `username` or `email` and exhausted the per-user budget it shares with `POST /api/v1/auth/choose-username/` |
 | `401 Unauthorized` | Request is not authenticated |
 
-**Yes, but:**
-
-- **`current_password` is wrong:** the same `400` answers when the account's password changed while the request was in flight (including a hash re-encode at login with the same password; retry).
-- **`email` changed with a token:** the token is a personal access token or the login API token, rather than an interactive session. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
-- **`email` changed on a password-less account:**
-    - This means `has_usable_password: false`, and a session that has not signed in to the account through one of its connected sign-in providers within the last 5 minutes (`ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds).
-    - Checked before any other `email` rule; nothing in the request is applied. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
-- **`username` changed with a token:** the token is a personal access token or the login API token, rather than an interactive session. Nothing in the request is applied. Also applies to `PATCH` and `PUT /api/v1/auth/user/`.
+The `403` rows also apply to `PATCH` and `PUT /api/v1/auth/user/`. In them, "token" means a personal access token or the login API token, and nothing in the request is applied.
 
 ### `GET /api/v1/auth/user/` / `PUT /api/v1/auth/user/` / `PATCH /api/v1/auth/user/`
 
@@ -278,11 +267,11 @@ The same profile as `/auth/me/`, served by dj-rest-auth: it reads and writes thr
 
 ### `DELETE /api/v1/auth/me/pending-email/`
 
-Withdraw the authenticated user's pending email change (see [Changing `email` when verification is mandatory](#patch-apiv1authme)). The unconfirmed address is removed from the account, so the link already sent stops working, and `email` is unchanged. Added in 1.2 (#1293).
+Withdraw the authenticated user's pending email change (see [Changing `email` when verification is mandatory](#patch-apiv1authme)). The unconfirmed address is removed from the account, so the link already sent stops working, and `email` is unchanged. Added in 1.2.
 
 Only the address the pending change tracks is removed. Concurrent change requests are serialized (see above), so there is only ever one such address.
 
-**Permission:** Requires authentication, from an interactive session only (changed in 1.2, #1838): a request authenticated with a token (a personal access token or the login API token) answers `403 Forbidden` and nothing is changed, the same rule as changing `email` itself. Acts only on the caller's own pending change; the request takes no address or id. Blocked while the account has a forced password or username change pending, like other profile endpoints except `GET`/`PATCH /api/v1/auth/me/`.
+**Permission:** Requires authentication, from an interactive session only (changed in 1.2): a request authenticated with a token (a personal access token or the login API token) answers `403 Forbidden` and nothing is changed, the same rule as changing `email` itself. Acts only on the caller's own pending change; the request takes no address or id. Blocked while the account has a forced password or username change pending, like other profile endpoints except `GET`/`PATCH /api/v1/auth/me/`.
 
 **Request body:** none.
 
@@ -300,7 +289,7 @@ Idempotent: with no change pending it changes nothing and still returns `204`. O
 
 ### `DELETE /api/v1/auth/me/pending-connect/`
 
-Dismiss the one-time `Connect {Provider}?` prompt: clears `pending_connect_provider` for this session. Added in 1.2 (#1314).
+Dismiss the one-time `Connect {Provider}?` prompt: clears `pending_connect_provider` for this session. Added in 1.2.
 
 **Permission:** Requires authentication. Acts only on the caller's own session.
 
@@ -312,7 +301,7 @@ Idempotent.
 
 ### `POST /api/v1/auth/me/notices/{key}/dismiss/`
 
-Dismiss a one-time notice (a first-meet tip, the upgrade note, a "Moved here" note or the Compact-card marks note) for your account, on every tab and device. Added in 1.3 (#3174). **Stable:** part of the `/auth/me/` contract from 1.3; the path, the `204` and the `404` will not change in 1.x, and existing `key` values are never removed or renamed (new ones may be added).
+Dismiss a one-time notice (a first-meet tip, the upgrade note, a "Moved here" note or the Compact-card marks note) for your account, on every tab and device. Added in 1.3. **Stable:** part of the `/auth/me/` contract from 1.3; the path, the `204` and the `404` will not change in 1.x, and existing `key` values are never removed or renamed (new ones may be added).
 
 **Permission:** Requires authentication. Acts only on your own account, and any board role may call it: it is not board-scoped and changes only what you are shown.
 
@@ -338,9 +327,9 @@ It is refused with `403`:
 
 ### `POST /api/v1/auth/me/pending-email/resend/`
 
-Email the confirmation link for the authenticated user's pending email change again. The address is always the pending one; the request can't choose it. Added in 1.2 (#1293).
+Email the confirmation link for the authenticated user's pending email change again. The address is always the pending one; the request can't choose it. Added in 1.2.
 
-**Permission:** Requires authentication, from an interactive session only (changed in 1.2, #1838). Same gating as `DELETE /api/v1/auth/me/pending-email/`: a token caller answers `403 Forbidden` before the pending change is looked up, so the answer is the same whether or not one is pending.
+**Permission:** Requires authentication, from an interactive session only (changed in 1.2). Same gating as `DELETE /api/v1/auth/me/pending-email/`: a token caller answers `403 Forbidden` before the pending change is looked up, so the answer is the same whether or not one is pending.
 
 **Request body:** none (any body is ignored).
 
@@ -368,7 +357,7 @@ The link is sent through the same confirmation email as the original request and
 
 Find active users by display name or username.
 
-**Why it matters:** it powers @mention autocomplete and the member invite typeahead.
+It powers @mention autocomplete and the member invite typeahead.
 
 **Watch out:** limited to 30 requests per minute per user, and it never matches on email.
 

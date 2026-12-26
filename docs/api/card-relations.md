@@ -2,8 +2,6 @@
 
 Connect cards on one board that block or relate to each other, and break a card down into child cards on another board.
 
-**Why it matters:** dependencies and breakdowns show what a card is waiting on.
-
 ## Relations (since 1.2)
 
 Typed links between two cards **on the same board**. The board stores one
@@ -56,8 +54,8 @@ within each group.
 | Field | Type | Description |
 |---|---|---|
 | `id` | integer | Relation PK — pass to the delete endpoint |
-| `relation_type` | string (enum) | `blocks` or `relates_to` — the **stored** type, identical from both ends of the relation (*Changed in 1.3, #1976*: published as the `RelationTypeEnum` enum in OpenAPI; values unchanged) |
-| `direction` | string (enum) | `blocks`, `blocked_by`, or `relates_to` — the type as read from the card in the URL (*Changed in 1.3, #1976*: published as the `DirectionEnum` enum in OpenAPI; values unchanged) |
+| `relation_type` | string (enum) | `blocks` or `relates_to` — the **stored** type, identical from both ends of the relation |
+| `direction` | string (enum) | `blocks`, `blocked_by`, or `relates_to` — the type as read from the card in the URL |
 | `card` | object | The card at the other end — `{ id, uid, title, column, archived }` |
 | `created_at` | string | ISO 8601 timestamp of when the relation was created |
 
@@ -92,11 +90,9 @@ the board, and collaborators have read-only access to card state.
 | `to_card` | integer | PK of the card at the other end, on this board and not archived |
 | `direction` | string | `blocks`, `blocked_by`, or `relates_to` — stated from the point of view of the card in the URL. |
 
-The request names a **direction**, not a storage layout. `blocked_by` records
-"the other card blocks this one", so both readings are creatable from the same
-card without the client needing to know which end is stored as `from_card`.
-`relates_to` is normalized by card id, so sending it from either end produces
-the same row.
+The request names a **direction**, not a storage layout: `blocked_by` records
+"the other card blocks this one", so a client never needs to know which end is
+stored as `from_card`.
 
 Returns `201` with the same object shape as the list endpoint, resolved to the
 card in the URL.
@@ -105,7 +101,7 @@ card in the URL.
 — both plain strings, the same shape as `feature_disabled` and
 `export_restricted` — so a client branches on `body.code === "<code>"` rather
 than string-matching the message. (1.2.0-beta.1 returned both values as
-single-item lists; that was normalized before 1.2.0, #1660.)
+single-item lists; that was normalized before 1.2.0.)
 
 | `code` | Condition |
 |---|---|
@@ -115,13 +111,9 @@ single-item lists; that was normalized before 1.2.0, #1660.)
 | `relation_exists` | The same relation already exists, including the same fact stated from the other end |
 | `relation_cycle` | `to_card` already blocks this card — two cards cannot block each other |
 
-**Yes, but:**
-
-- **`archived_card`:** existing relations to a card archived later are kept and flagged, but a new one is refused.
-
 An unknown `direction` is rejected as an ordinary field error on `direction`.
 
-**Yes, but:** Cycles longer than two hops (A → B → C → A) are **not** detected and are
+Cycles longer than two hops (A → B → C → A) are **not** detected and are
 permitted.
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/relations/{relation_id}/`
@@ -136,7 +128,7 @@ endpoint cards, so `created_by` is recorded for attribution, not authorization.
 
 ### Real-time
 
-Adding or removing a relation also writes a `relation_added` or `relation_removed` [history](card-history.md#history) entry on each of the two cards (since 1.3, #3137), and publishes **two** `card.updated` events on the
+Adding or removing a relation also writes a `relation_added` or `relation_removed` [history](card-history.md#history) entry on each of the two cards (since 1.3), and publishes **two** `card.updated` events on the
 board channel — one per card at each end — because both cards' relation lists,
 and the blocked card's `blocker_count`, change together. Each event carries a
 complete card payload. See [WebSockets](websockets.md).
@@ -147,7 +139,7 @@ complete card payload. See [WebSockets](websockets.md).
 
 A card on a board whose cards can have children (`cards_can_have_children`,
 see [Boards](boards.md)) can be the **parent** of cards on another board, its
-**children** (#1104). Relations stay same-board; this link is the cross-board
+**children**. Relations stay same-board; this link is the cross-board
 one. The rules:
 
 - **Two tiers.** The parent is on a board with `cards_can_have_children: true`,
@@ -189,7 +181,7 @@ Refusals are `400` with a `code`:
 | `children_on_other_board` | That parent's children are on another board |
 | `children_limit` | That parent has 100 children |
 | `parent_archived` | That parent is archived: restore it first (since 1.3) |
-| `child_is_parent` / `parent_is_child` | Would make a third tier: this card has children of its own (for example a leftover parent, #2446), or the parent is itself a child |
+| `child_is_parent` / `parent_is_child` | Would make a third tier: this card has children of its own (for example a leftover parent), or the parent is itself a child |
 
 **Yes, but:**
 
@@ -198,21 +190,16 @@ Refusals are `400` with a `code`:
 - **`link_not_allowed`, Undo:** a card that was linked to that parent and then unlinked may be linked back (Undo).
 - **`parent_archived`, order:** it is checked after `link_exists`, so re-saving a link the card already has still answers `link_exists`. Archiving or restoring a parent never removes its existing links.
 - **`parent_archived`:** one exception: a card that was linked to that parent and then unlinked may be linked back while it is archived, so an unlink can be undone. A card never linked to it is refused.
-- **`parent_archived`, Add child:** `POST .../children/` refuses an archived parent with the same code, always: its new card was never linked.
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`
 
 Remove this card's parent link. `204`, or `404` when it has none. Allowed on an archived card.
 
-The server
-remembers the pair, so the card can be linked back to the same parent even
-while that parent is archived (see `parent_archived` above).
+The server remembers the pair for the Undo exception under `parent_archived`
+above. That record has no API, export or event of its own; linking the pair again
+clears it, and deleting either card removes it.
 
-The record has no
-API, export or event of its own; linking the pair again clears it, and
-deleting either card removes it.
-
-The Board tab's Children view reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](boards.md#children-mode-since-13) (#2370).
+The Board tab's Children view reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](boards.md#children-mode-since-13).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/children/`
 
@@ -257,14 +244,14 @@ not just this parent's children. A parent with no children has no `board`.
 
 `board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable exactly the moves the move endpoint would refuse you. Since 1.3 it also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
 
-*Since 1.3 (#2553):* each row also carries `planned` (boolean): `true` while
+*Since 1.3:* each row also carries `planned` (boolean): `true` while
 the child is planned for a later parent column and not yet released, so its
 `due_date` is inactive and it is neither Overdue nor Due soon. It is the
 child's own state, the same value as the card read's `planned`; the Needed
 column is not sent here. Like the other row fields, it is not sent when
 `visible` is `false`.
 
-*Since 1.3 (#3218, #3520):* `board` and its columns carry what the Children Move
+*Since 1.3:* `board` and its columns carry what the Children Move
 dialog's per-column rules line ("Needs Design link · WIP limit 5 · Stale after
 14 days") needs. All four additions are optional and read-only, and, like the
 rest of `board`, are sent only on the visible branch (you hold a role on the
@@ -378,7 +365,7 @@ registered or visible to you. `GET` only.
 | `value` | Typed as above, or `null` (not set). |
 | `display` | Optional preformatted read string, at most 200 characters, shown instead of `value`. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`group`:** it is the extension's optional `group` attribute, `about` when it declares none. An extension with any other value is left out. A client that meets an unknown value drops that section.
 
@@ -389,7 +376,7 @@ on the card payload, `/full/`, the card list, MCP, export or the public share.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/child-board-options/`
 
-Where Add child may put a new child of this card, computed for you (#2208).
+Where Add child may put a new child of this card, computed for you.
 Any role on this card's board.
 
 ```json
@@ -441,9 +428,9 @@ Any role on this card's board.
   `unavailable` holds at most 100 of them; when `unavailable_total` is greater
   than its length the list was cut, so a client can say "Showing 100 of N".
   `0` when unauthenticated.
-- `disabled_reason` (since 1.3, #2447): `"parent_archived"` when this card is
+- `disabled_reason` (since 1.3): `"parent_archived"` when this card is
   archived, since Add child refuses an archived parent with that code; else `null`.
-- `default_team` (#2211, since 1.3): the default team of this card's lane, as
+- `default_team` (since 1.3): the default team of this card's lane, as
   `{"swimlane": {"id", "name"}, "member_ids": [...]}` (active members still
   listed as non-viewers on this card's board, team order), or `null` when the
   lane has no such member. Each `boards` entry, and a
@@ -452,12 +439,12 @@ Any role on this card's board.
 
 Empty lists and `null`s when this card's board cannot have children.
 
-- **Needed** (#2371, since 1.3): `needed_at_column` omitted or `null` is
+- **Needed** (since 1.3): `needed_at_column` omitted or `null` is
   "Needed: Now", as before. A column id plans the child for when this card
   reaches that column: it must be a column on this card's board after the
   one this card is in, else `400` keyed `needed_at_column` (also for a
   non-integer). See [Planned children](#planned-children-since-13).
-- **Due date** (#2549, since 1.3): `due_date` omitted or `null` stores no
+- **Due date** (since 1.3): `due_date` omitted or `null` stores no
   date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
   edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
   planned child the date is stored but inactive until the child is released.
@@ -473,13 +460,13 @@ plans the child again.
 `200` returns
 `{"needed_at_column", "planned", "planned_released_at"}`.
 
-- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived (*since 1.3*, #1957); nothing is saved.
+- **Roles:** `member` or higher on this card's board (`403` below that). `404` if this card is archived (*since 1.3*); nothing is saved.
 - **A column** also needs `member` or higher on the parent's board (a viewer there may only set Now), must come after the
   parent's current column, and the card must be in its board's first column.
   Every refusal is `400` keyed `needed_at_column` and names no column.
 - A card with no parent, or a missing key, is `400`. The card's due date is
   kept. A change records a `needed_changed` history row; a no-op records none.
-- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and, since #2370,
+- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and, since 1.3,
   `card.children_changed` `{parent_id}` on the parent's board. A no-op sends neither.
 
 #### Planned children (since 1.3)
@@ -502,9 +489,8 @@ On the reads that carry `parent` (`/full/`, the card list, retrieve and
     - Its `due_date` is inactive: not Overdue, Due soon or Stale.
     - `is_stale` applies this rule on every read (board, card, card query, share link) whether or not these fields are present.
 - **`needed_now`:** released means the parent reached or skipped past the column, its column was deleted, or Needed was set to Now by hand. `needed_now_reason` says which.
-- **`planned_released_at`:** that is when the parent reached its column, it was pulled, its column was deleted, or Needed was set to Now by hand. Stale restarts from it. An already released child keeps its first value.
-- **`needed_now_reason`:** `null` whenever `needed_now` is false.
-- **`needed_now_reason`, `parent`:** the parent reached or skipped past the Needed column.
+- **`planned_released_at`:** the release time (a parent pull counts as a release). Stale restarts from it. An already released child keeps its first value.
+- **`needed_now_reason`:** `null` whenever `needed_now` is false. `parent` means the parent reached or skipped past the Needed column.
 - **`needed_now_reason`, `cancelled`:** the plan was called off (its column was deleted, or Needed was set to Now by hand, which also turns an earlier `parent` into `cancelled`; deleting the Needed column of an already released link does the same, and writes no history row).
 - **`needed_now_reason`, visibility:** it carries the cause only, never the parent, its column or who moved it, so every reader gets it, including one who cannot open the parent's board.
 
@@ -614,13 +600,13 @@ Older clients that ignore the three keys read `todo` without planned children.
 
 When the caller cannot open the child board, the rollup is
 `{"visible": false, "total": N}` and nothing else (none of the planned keys): no state, time, title,
-board or id (an accepted count-only disclosure, #1104).
+board or id (an accepted count-only disclosure).
 
 `children_rollup` is **present** on `GET .../full/`, the per-board card list and
 `GET .../cards/{id}/`, on cards of a parent-tier board only. It is **absent**
 from every other board's cards, `archived/`, the cross-board `GET /api/v1/cards/`,
 write responses, every event payload, change-feed row and webhook, and share
-links. Refetch the card on `card.children_changed` or `card.children_bulk_changed` (#2500), and carry the last value
+links. Refetch the card on `card.children_changed` or `card.children_bulk_changed`, and carry the last value
 over when a frame replaces the card, as for `parent`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/parent-candidates/?board=&search=`

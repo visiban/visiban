@@ -4,7 +4,7 @@ Two flags control what a "site admin" can do on your instance: who can manage it
 
 **Why it matters:** You can give a support engineer visibility into every board without instance-settings access, or give an admin the settings panel without reading every board.
 
-**Go deeper:** Day-to-day actions live in the [Admin Panel](admin-panel.md).
+Day-to-day actions live in the [Admin Panel](admin-panel.md).
 
 ## What is a site admin?
 
@@ -22,7 +22,7 @@ Two flags control what a "site admin" can do on your instance: who can manage it
     - This is the "omniscient" content access.
     - *(1.3+)* only a superuser can grant it from the admin panel or API.
 
-**Yes, but:** before Visiban 1.0.0 these two were coupled, and `is_site_admin` implied content access. They are now independent for accounts that are not superusers (see the note below), so operators can grant admin panel access without also granting board/group omniscience, and vice versa.
+Before Visiban 1.0.0 these two were coupled, and `is_site_admin` implied content access. They are now independent for accounts that are not superusers (see the note below), so operators can grant admin panel access without also granting board/group omniscience, and vice versa.
 
 !!! note
     Existing site admins are **automatically migrated**: the database migration sets `can_access_all_content=True` for every row where `is_site_admin=True`, so no access is lost on upgrade.
@@ -56,7 +56,7 @@ Or use **Make admin** in the admin panel, which sets `is_site_admin` alone.
 
 To let a user (e.g. a support engineer) see all boards **without** admin panel access, a superuser enables `can_access_all_content` in the admin panel (**Site admin → Users → Grant all-content**) and leaves `is_site_admin` off.
 
-> **Changed in 1.3** (#1830)
+> **Changed in 1.3**
 
 **Who can grant all-content access.** Only a superuser, because the flag reads and writes every board and group.
 
@@ -197,7 +197,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
 
 > **Added in 1.2**
 
-**Emailed group and board invites work only for the address they were sent to.** Visiban stores a keyed fingerprint of the address (an HMAC keyed from `DJANGO_SECRET_KEY`), never the address itself, and checks it every time the invite is used (#1678):
+**Emailed group and board invites work only for the address they were sent to.** Visiban stores a keyed fingerprint of the address (an HMAC keyed from `DJANGO_SECRET_KEY`), never the address itself, and checks it every time the invite is used:
 
 - **Joining with an existing account:** the account must have the invited address. Capitalization and surrounding spaces don't matter; `+tags` and dots do.
     - Under `EMAIL_VERIFICATION=mandatory` that means a verified address (a pending, unconfirmed change does not count).
@@ -222,7 +222,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
 - **Invites emailed before the upgrade** carry no fingerprint and keep working for whoever holds them until they are used, expire or are revoked. Revoke and resend any you want tied to an address.
 - **Changing `DJANGO_SECRET_KEY`** makes pending emailed site, group and board invites unusable, because their fingerprints no longer match. Resend them after a key change.
     - Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
-- *(New in 1.2)* **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way (#1703): the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
+- *(New in 1.2)* **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way: the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
 
 > **Added in 1.2**
 
@@ -235,6 +235,6 @@ Site admins can also have Visiban **email an invite** straight to an address. Un
 - **Availability:** `invite_email_available` on `GET /api/v1/auth/site-config/` tells clients whether sending is currently possible. Emailing requires working outbound email and can be switched off with `INVITE_EMAIL_ENABLED=false` (see [Email invites](email.md#email-invites)). If emailing isn't available (email isn't set up, or `INVITE_EMAIL_ENABLED` is off), the section points you to **Site admin → Email** instead; on a demo site it says only that email invites are disabled.
 - **Binding:** the invite is bound to the address you entered. Only a sign-up with that address (capitalization and surrounding spaces ignored) can use it.
 
-**Yes, but:** following the link does not verify the recipient's address. Registration still follows the normal email-verification setting.
+Following the link does not verify the recipient's address. Registration still follows the normal email-verification setting.
 
 See [First Boot](../getting-started/first-boot.md) for a full walkthrough of the invite link workflow, and [Admin Panel](admin-panel.md) for the user management interface.

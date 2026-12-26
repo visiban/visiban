@@ -9,13 +9,13 @@ curl -s -X POST http://localhost:8000/api/v1/auth/ws-ticket/ -H "Authorization: 
 
 Every frame arrives as `{ "event": "card.moved", "data": { ... }, "event_id": 84213 }`.
 
-**Why it matters:** a handler written against these events also serves the [change feed](events.md), which carries the same payloads.
+A handler written against these events also serves the [change feed](events.md), which carries the same payloads.
 
 **Watch out:** a ticket is consumed by the upgrade, so get a new one for every connection attempt, including every reconnect. A refused handshake opens and then closes at once with `4001` (not authenticated) or `4003` (not a board member), so don't treat the `open` event as proof of access. See [How a refused handshake reaches the client](websocket-connecting.md#how-a-refused-handshake-reaches-the-client).
 
-**Go deeper:** [Ticket authentication](websocket-connecting.md#ticket-authentication-since-12), [Event reference](#event-reference), [Delivery guarantees](websocket-delivery.md#delivery-guarantees), [Client example](#client-example-javascript).
+See [Ticket authentication](websocket-connecting.md#ticket-authentication-since-12), [Event reference](#event-reference), [Delivery guarantees](websocket-delivery.md#delivery-guarantees), [Client example](#client-example-javascript).
 
-**The big picture:** Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
+Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
 
 - **Board channel** — scoped to one board; receives all mutation events for that board
 - **Group channel** (since 1.1) — scoped to one group; receives board create/update/delete events for boards that live in that group

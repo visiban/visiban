@@ -11,9 +11,9 @@ Set `MCP_SERVER_ENABLED=true` on the backend, generate a token with the **mcp:re
 !!! note "Off by default"
     The MCP server is disabled until an operator sets `MCP_SERVER_ENABLED=true`. While it's off, `/mcp` returns `404 Not Found` and the MCP SDK is never imported.
 
-**The big picture:** this guide connects an AI agent (Claude Desktop or any other [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP) client) to a self-hosted Visiban instance: enabling the server, issuing a credential, and wiring up the client.
+This guide connects an AI agent (Claude Desktop or any other [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP) client) to a self-hosted Visiban instance: enabling the server, issuing a credential, and wiring up the client.
 
-**Go deeper:** for the full tool/resource reference (argument and return shapes, error codes), see [API Reference — MCP Server](../api/mcp.md).
+For the full tool/resource reference (argument and return shapes, error codes), see [API Reference — MCP Server](../api/mcp.md).
 
 ## What is the Visiban MCP server?
 
@@ -33,7 +33,7 @@ The MCP server reuses Visiban's existing [Personal Access Token](personal-access
 
 In **Settings > Access tokens**, tick **mcp:read** (plus `mcp:write` only if you want the agent to create, move, update, or archive cards) before generating the token. The default `read` and `write` scopes alone are refused at `/mcp`.
 
-**Yes, but:** *(1.3+)* an `mcp:*` scope is granted from a signed-in session only. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header; see the [API reference](../api/auth-tokens.md#post-apiv1authtokens).
+*(1.3+)* an `mcp:*` scope is granted from a signed-in session only. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header; see the [API reference](../api/auth-tokens.md#post-apiv1authtokens).
 
 For a read-only worked example against demo data, see [Ask Your Own Agent About the Demo Data](mcp-demo-walkthrough.md).
 
@@ -93,8 +93,8 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 | `list_cards` | List a board's cards, with optional filters | any | `mcp:read` |
 | `board_flow_metrics` | Cycle time p50/p85/p95, weekly throughput, WIP per column and blocked time over a window, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `aging_cards` | Cards sitting in their current column longer than a percentile of that column's historical dwell time, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
-| `needs_attention` | The Analytics page's Needs attention list: blocked, past the cycle-time p85, or stalled, optionally for one swimlane and one label (*1.3*, #2789) | any | `mcp:read` |
-| `list_computed_values` | The board's [computed values](computed-values.md): each definition with its total, average, minimum, maximum or count per swimlane (*1.3*, #2857) | any | `mcp:read` |
+| `needs_attention` | The Analytics page's Needs attention list: blocked, past the cycle-time p85, or stalled, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
+| `list_computed_values` | The board's [computed values](computed-values.md): each definition with its total, average, minimum, maximum or count per swimlane (*1.3*) | any | `mcp:read` |
 | `create_card` | Create a card in a column/swimlane cell; enforces WIP/weight limits and entry requirements | admin, member | `mcp:read` + `mcp:write` |
 | `move_card` | Move a card to a new column/swimlane/position; enforces WIP/weight limits and [entry requirements](entry-requirements.md) | admin, member | `mcp:read` + `mcp:write` |
 | `update_card` | Update title/description/priority/assignee/labels/due date | admin, member | `mcp:read` + `mcp:write` |

@@ -6,7 +6,7 @@ Visiban has several ways to break work down or track progress inside a column. P
 
 **Why it matters:** they look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
 
-**The big picture:** a checklist and a child card belong to one card. Sub-columns, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A check belongs to the board: every card has it, and a column can show it on the cards in that column. See [Split a column into steps and checks](sub-columns.md). Neither sub-columns nor checks block a move.
+A checklist and a child card belong to one card. Sub-columns, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A check belongs to the board: every card has it, and a column can show it on the cards in that column. See [Split a column into steps and checks](sub-columns.md). Neither sub-columns nor checks block a move.
 
 ## Compare the tools
 

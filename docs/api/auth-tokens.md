@@ -4,7 +4,7 @@ Create, list and revoke Personal Access Tokens, and limit what each one may do w
 
 **Why it matters:** scripts and CI should use a token that can do only what they need.
 
-**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
+See [send the token](authentication.md#2-make-authenticated-requests), [Common errors](authentication.md#common-errors).
 
 ---
 
@@ -14,7 +14,7 @@ Personal Access Tokens (PATs) are named, long-lived tokens tied to a user accoun
 
 **Token format:** `vbn_` prefix + 40 hex characters, e.g. `vbn_0123456789abcdef0123456789abcdef01234567`.
 
-**Why it matters:** a PAT keeps working for scripts and CI until it expires, you revoke it, or the password changes.
+A PAT keeps working for scripts and CI until it expires, you revoke it, or the password changes.
 
 **Watch out:** The raw token is shown **once**, at creation; Visiban stores only a SHA-256 hash.
 
@@ -78,11 +78,11 @@ The response never includes the raw token value, only the first 8 characters (`p
 
 Create a new Personal Access Token.
 
-Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expires_at` that is not a string, is not a real date (for example `2026-02-30T00:00:00Z`), or is any non-string value other than `null` (`0`, `false`, `[]`, `{}`) return `400 Bad Request` with `Invalid expires_at value.` (before 1.2 these returned `500` or silently created a non-expiring token). Only `null`, `""` or omitting the field means no expiry. An `expires_at` with no UTC offset is read as UTC.
+Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expires_at` that is not a string, is not a real date (for example `2026-02-30T00:00:00Z`), or is any non-string value other than `null` (`0`, `false`, `[]`, `{}`) return `400 Bad Request` with `Invalid expires_at value.`. Only `null`, `""` or omitting the field means no expiry. An `expires_at` with no UTC offset is read as UTC.
 
 **Permission:** Requires authentication. A user may have at most 10 active PATs.
 
-An `mcp:read` or `mcp:write` scope is granted from an interactive session only (**changed in 1.3**, #3349): sign in to the web app and create the token in **Settings > Access tokens**. A request authenticated with a token (a pre-1.2 PAT or the login API token) can create a token with the other scopes.
+An `mcp:read` or `mcp:write` scope is granted from an interactive session only (**changed in 1.3**): sign in to the web app and create the token in **Settings > Access tokens**. A request authenticated with a token (a pre-1.2 PAT or the login API token) can create a token with the other scopes.
 
 Log in, then create the token with the returned `key`:
 
@@ -154,7 +154,7 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 | `403 Forbidden` | The request was authenticated with a *scoped* PAT — scoped tokens cannot create tokens (see [Scopes](#scopes)) |
 | `403 Forbidden` | *(1.3+)* `scopes` includes `mcp:read` or `mcp:write` and the request was authenticated with a token rather than an interactive session: `{"detail": "Creating a token with an MCP scope is available from an interactive session only."}` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Site maximum lifetime:**
     - "missing" means `expires_at` is absent, `null` or `""`. The body is `{"detail": "This site requires access tokens to expire within N days. Choose an expiry date."}`.
@@ -171,7 +171,7 @@ A browser WebSocket upgrade cannot carry an `Authorization` header, and the sess
 
 **Permission:** Requires authentication. Accepts any supported credential — PAT, session token, or session cookie.
 
-A *scoped* PAT must hold both `read` and `write` (**changed in 1.3**, #3348): minting a ticket is a `POST`, which needs `write` (see [Scopes](#scopes)), and the socket it opens delivers board and group events, which need `read`. A token with only one of the two cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
+A *scoped* PAT must hold both `read` and `write` (**changed in 1.3**): minting a ticket is a `POST`, which needs `write` (see [Scopes](#scopes)), and the socket it opens delivers board and group events, which need `read`. A token with only one of the two cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
 
 **Request body:** none.
 
@@ -218,7 +218,7 @@ See [WebSocket API → Credential revocation](websocket-delivery.md#credential-r
 
 ### `GET /api/v1/auth/tokens/policy/`
 
-> **Added in 1.3** (#1572)
+> **Added in 1.3**
 
 The token lifetime policy that [`POST /api/v1/auth/tokens/`](#post-apiv1authtokens) enforces, so a client can show it before creating a token.
 
@@ -274,8 +274,6 @@ Revoke a Personal Access Token. The token is immediately invalidated and cannot 
 > **Added in 1.2**
 
 Limit what each Personal Access Token may do.
-
-**Why it matters:** a leaked token can only do what its scopes allow.
 
 **Watch out:** tokens created before 1.2 carry no scopes. They are refused once the operator turns on `PAT_REFUSE_LEGACY_TOKENS`.
 
@@ -347,7 +345,7 @@ See [Connected accounts](auth-connected-accounts.md), [Change password](auth-log
 
 ### Legacy tokens
 
-> **Added in 1.3** (#1571)
+> **Added in 1.3**
 
 Tokens created before 1.2 (`scopes: null`) are deprecated. The `Deprecation` value is an RFC 9745 date, the 1.2.0 GA (2026-10-31). Every REST response to a request authenticated with one carries:
 

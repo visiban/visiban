@@ -2,8 +2,6 @@
 
 Swimlanes are the board's rows: sort, limit, staff, and focus them.
 
-**Why it matters:** they decide what each row of the board stands for and how full it may get.
-
 ## Swimlanes
 
 Swimlanes represent entities moving through your pipeline (customers, projects, epics). Each swimlane has a full-width **header band** tinted with the swimlane's color. Left to right it holds:

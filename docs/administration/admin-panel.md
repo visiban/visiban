@@ -4,14 +4,14 @@ The admin panel at `/admin` is where site admins manage users, registration, inv
 
 **Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
 
-**The big picture:** The panel has two groups of sections, and it is accessible to site admins only.
+The panel has two groups of sections, and it is accessible to site admins only.
 
 - **Instance** holds **General** and **Email**.
 - **People** holds **Users**, **Invite links**, **Board invites**, and **Legacy tokens**.
 
 Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General.
 
-**Go deeper:** Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
+Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](site-admins.md).
 
 ## General and Email sections
 
@@ -41,7 +41,7 @@ Set who can create an account. Changes take effect within about 60 seconds, with
     - Turning it off applies to all users, including board admins.
     - Existing attachments are preserved and can still be viewed and downloaded.
 
-**By the numbers:** feature changes take effect within about 60 seconds because of server-side caching. Toggling a feature never deletes or alters existing data.
+Feature changes take effect within about 60 seconds because of server-side caching. Toggling a feature never deletes or alters existing data.
 
 ### Email section
 
@@ -73,7 +73,7 @@ Put the whole instance into **read-only mode** during an upgrade or migration. I
 - **Message:** leave it blank to use the built-in default.
 - **Schedule:** only an admin ends it. See [Scheduling a window in advance](maintenance-mode.md#scheduling-a-window-in-advance).
 
-**How it works:** site admins are exempt and keep full read/write access (signed in through the browser or using a personal access token), but still see the notice. The setting lives in the database, so it survives a restart, and it takes effect immediately for every worker.
+Site admins are exempt and keep full read/write access (signed in through the browser or using a personal access token), but still see the notice. The setting lives in the database, so it survives a restart, and it takes effect immediately for every worker.
 
 ### Personal access tokens
 
@@ -97,7 +97,7 @@ Set how long the [personal access tokens](../features/personal-access-tokens.md)
 
 Changes to either field are recorded in [Change history](#change-history) (`pat_max_lifetime.changed`, `pat_default_lifetime.changed`).
 
-**Go deeper:** [Maintenance Mode](maintenance-mode.md) is the full runbook: what everyone else sees, the exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a known limitation on tabs left open in the background.
+[Maintenance Mode](maintenance-mode.md) is the full runbook: what everyone else sees, the exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a known limitation on tabs left open in the background.
 
 ### Help links
 
@@ -287,7 +287,7 @@ Grants or revokes site admin status.
 Controls the `can_access_all_content` flag independently of admin status (for accounts that are not superusers). When enabled, the user can read and write every board and group on the instance regardless of membership.
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
-- *(1.3+)* **Grant all-content** is available to, and shown to, superusers only, on every account (#1830). A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](site-admins.md#granting-and-revoking-content-access-separately).
+- *(1.3+)* **Grant all-content** is available to, and shown to, superusers only, on every account. A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](site-admins.md#granting-and-revoking-content-access-separately).
 - *(1.3+)* Each grant and revoke, and each **Make admin** and **Demote admin**, is recorded with who did it in the [admin action log](../api/admin-action-log.md#action-log).
 - **Revoke all-content** removes that access. The user will only see boards and groups they are explicitly a member of. It is not shown for a superuser account, because superuser status implies all-content access (the API refuses it); remove superuser status in the Django admin first.
 
@@ -358,7 +358,7 @@ After you click **Create**, the dialog shows the full join URL (`/join/<token>`)
 
 ### Inviting by email
 
-> **Added in 1.2** (#731)
+> **Added in 1.2**
 
 Under **Users**, select **Invite people**, enter an address and select **Send invite**. Visiban creates a single-use link that expires in 7 days (the API also accepts 1 or 30) and sends it from the instance's sender address. The address is not stored.
 

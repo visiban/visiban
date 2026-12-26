@@ -4,7 +4,7 @@ The Helm defaults fit a small team: raise backend memory before a large board wi
 
 **Why it matters:** An undersized backend pod is OOM-killed, which drops every WebSocket.
 
-**The big picture:** [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [WebSocket access re-checks](#websocket-access-re-check-load), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md); what has been tested is in [Application limits](application-limits.md#what-has-been-tested).
+This page covers [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [WebSocket access re-checks](#websocket-access-re-check-load), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md); what has been tested is in [Application limits](application-limits.md#what-has-been-tested).
 
 ## Backend memory and CPU sizing
 
@@ -25,7 +25,7 @@ Opening Analytics on a big board is the request that pushes the backend past its
 
 Since 1.3 a second `daphne` process serves the board analytics routes, so a CPU-heavy Analytics request cannot slow the interactive requests (cards, boards, notifications) the main process serves. It is on by default; see [Analytics process](configuration-network.md#analytics-process) for the routes and the opt-out.
 
-**By the numbers:**
+Limits:
 
 - **Helm:** the `analytics` container has its own `backend.analyticsProcess.resources`: `requests: 50m / 192Mi`, `limits: 500m / 1Gi`. The backend container keeps `backend.resources` (`100m / 256Mi`, `500m / 1Gi`). The pod therefore requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`.
 - **Compose:** the `backend-analytics` service has no limit of its own, like `backend`. Plan host memory for two idle baselines (about 115 MB each, above) plus the Analytics peaks below, which now land in `backend-analytics`. Measured on a board with a year of history under 1 to 8 concurrent Overview opens, the two processes peaked at about 120 MB (main) and 163-166 MB (analytics), against 165-168 MB for a single process ([Analytics process](configuration-network.md#analytics-process)).
@@ -44,7 +44,7 @@ Use these as a starting point for `backend.resources.limits.memory`, and raise i
 | Medium | `1Gi` (the default) | `512Mi` |
 | Large | `2Gi` | `1Gi` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Small:** up to about 2.4k active cards and under a year of history. `1Gi` also works.
 - **Medium:** up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history, or about 12k active with 3 years of history at `ANALYTICS_MAX_CONCURRENT=1`.
@@ -86,7 +86,7 @@ If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autosca
 
 ### Measured on a 3-year board
 
-The code as it stood before #2962 was measured on 2026-11-25, over three runs (the third is job 18367981631):
+The code as it stood before the 1.3 drill-down change was measured on 2026-11-25, over three runs (the third is job 18367981631):
 
 - **Fixture:** `seed_demo_data --scale 100 --aged-generations 12`, which gave 11,990 active and 143,880 archived cards (12 generations, about 3 years).
 - **Setup:** the NUC runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`.
@@ -101,7 +101,7 @@ The code as it stood before #2962 was measured on 2026-11-25, over three runs (t
 **Yes, but:**
 
 - **Drill-down:** 720 MB on the first run, 678 MB on the second (10 requests, about 5.1-5.8 s each, 218,843 streamed rows) and 676 MB on the third.
-- **Drill-down since #2962:** the figures above, and the drill-down figures elsewhere on this page, were measured before 1.3 cut what one drill-down holds in memory (#2962). On a local board of the same size (macOS, PostgreSQL, one request in a fresh process, a day that lists 83,930 cards) one drill-down added 108-114 MB, against 378-382 MB before, and returned the same bytes. It has not been measured again on the NUC.
+- **Drill-down since 1.3:** the figures above, and the drill-down figures elsewhere on this page, were measured before 1.3 cut what one drill-down holds in memory. On a local board of the same size (macOS, PostgreSQL, one request in a fresh process, a day that lists 83,930 cards) one drill-down added 108-114 MB, against 378-382 MB before, and returned the same bytes. It has not been measured again on the NUC.
 - **Refusals:** 150,001 held movements is over `ANALYTICS_MAX_MOVEMENTS=150000`. The overview is refused on the same count.
 - **Concurrent opens:** from the third run.
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.
@@ -124,7 +124,7 @@ These are upper-bound figures for the current Overview. They were measured on 20
 - Process memory is higher than the Python allocation in the table: about 115 MB idle, plus the request, plus memory the process keeps.
 - These numbers come from a local run (Apple Silicon laptop, PostgreSQL 17, `DEBUG=False`, an aged copy of the demo seed), before the current code and the [Analytics limits](limits-analytics.md#analytics-limits). Current code should shrink most of these numbers. Treat them as a floor, not a guarantee, and re-measure on your own data.
 
-**Go deeper:** [Helm chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visiban/README.md#backend-sizing), [Kubernetes install](../getting-started/kubernetes.md).
+See [Helm chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visiban/README.md#backend-sizing), [Kubernetes install](../getting-started/kubernetes.md).
 
 ## Database connection pool
 
@@ -163,7 +163,7 @@ By default each HTTP request opens and closes its own PostgreSQL connection. Set
 
 Every open board or group socket re-checks its user's access in the database, so the database load from open sockets grows with the number of sockets, not with the number of writes.
 
-**By the numbers:**
+Limits:
 
 - A socket re-checks at most once per window of 5 seconds plus up to 2 seconds of per-socket jitter (about 7 seconds), and only when a frame arrives after the window has lapsed. An idle socket re-checks once per 30-second keepalive ping.
 - One re-check costs about 3-4 queries: the user row and its credential, the board with its group chain, and the membership, plus a group read when the role may come from a group.

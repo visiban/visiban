@@ -1,6 +1,6 @@
 # Upgrade a multi-replica Helm deployment with no downtime
 
-> **Added in 1.2** (#860)
+> **Added in 1.2**
 
 Run `helm upgrade` with the new chart version and let Kubernetes roll the backend one pod at a time. Old pods keep serving while new pods migrate.
 
@@ -15,11 +15,11 @@ Run `helm upgrade` with the new chart version and let Kubernetes roll the backen
 
     Running more than one backend without the chart? See [Multi-replica deployments](#multi-replica-deployments).
 
-**The big picture:** this playbook rolls a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no downtime window. It covers pre-flight checks, the rolling deploy itself, and how to roll back if something goes wrong mid-rollout. It assumes the install path in [Kubernetes (Helm)](../getting-started/kubernetes.md) and a `backendReplicaCount` of 2 or more (the `values-prod.yaml` overlay default).
+This playbook rolls a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no downtime window. It covers pre-flight checks, the rolling deploy itself, and how to roll back if something goes wrong mid-rollout. It assumes the install path in [Kubernetes (Helm)](../getting-started/kubernetes.md) and a `backendReplicaCount` of 2 or more (the `values-prod.yaml` overlay default).
 
 **Out of scope:** major version upgrades (`1.x → 2.0`), which are covered per-release in the [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes), and multi-region coordination.
 
-**How it works:** this playbook relies on the same migration-safety rules every Visiban code change follows:
+This playbook relies on the same migration-safety rules every Visiban code change follows:
 
 - nullable-first columns
 - add-then-drop column removal

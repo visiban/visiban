@@ -26,9 +26,9 @@ There are two ways to authenticate the handshake:
 
 The exact-host match ignores both the scheme and the port (an `http` origin matches an `https` host). `ALLOWED_HOSTS` entries that are `*` or start with a dot (such as `.example.com`) are not applied to this match: an install that uses them must list its public origin (for example `https://boards.example.com`) in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, otherwise browser WebSocket connections are refused. An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
 
-**Watch out:** `manage.py check` and `check --deploy` emit system-check warning `accounts.W002` when `DEBUG` is off, `ALLOWED_HOSTS` contains `*` or a leading-dot entry, no non-loopback origin is listed in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, and no exact public host is listed in `ALLOWED_HOSTS`. Listing a public origin clears it. To accept the configuration deliberately, add `"accounts.W002"` to `SILENCED_SYSTEM_CHECKS` (set the `SILENCED_SYSTEM_CHECKS=accounts.W002` environment variable; Helm: `backend.settings.silencedSystemChecks`).
+`manage.py check` and `check --deploy` emit system-check warning `accounts.W002` when `DEBUG` is off, `ALLOWED_HOSTS` contains `*` or a leading-dot entry, no non-loopback origin is listed in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, and no exact public host is listed in `ALLOWED_HOSTS`. Listing a public origin clears it. To accept the configuration deliberately, add `"accounts.W002"` to `SILENCED_SYSTEM_CHECKS` (set the `SILENCED_SYSTEM_CHECKS=accounts.W002` environment variable; Helm: `backend.settings.silencedSystemChecks`).
 
-**How it works:** The server checks board membership before completing the handshake, regardless of which method authenticated the connection. The connection is closed with one of two application-defined codes if either check fails.
+The server checks board membership before completing the handshake, regardless of which method authenticated the connection. The connection is closed with one of two application-defined codes if either check fails.
 
 The table also lists two retryable codes for a check that cannot complete:
 
@@ -44,7 +44,7 @@ Since 1.3 a handshake `4001` or `4003` reaches the client as that close code, wh
 | `4503` | Server error, retry (since 1.3) — the server could not complete the mid-stream access re-check. |
 | `1011` | Internal error (standard code) — also retryable: handle it exactly like `4503`. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`4001`:** The client must log in (or obtain a fresh ticket) before reconnecting.
 - **`4003`:**
@@ -66,7 +66,7 @@ Standard WebSocket close codes (`1000` normal, `1001` going away, `1006` abnorma
 
 #### How a refused handshake reaches the client
 
-**How it works:** Since 1.3 the server refuses a handshake with `4001` or `4003` by completing the upgrade and then closing the connection at once with that code, so **the close code reaches the client**. Nothing is sent between the two: no event, no keepalive ping, and the connection never joins the board or group channel.
+Since 1.3 the server refuses a handshake with `4001` or `4003` by completing the upgrade and then closing the connection at once with that code, so **the close code reaches the client**. Nothing is sent between the two: no event, no keepalive ping, and the connection never joins the board or group channel.
 
 **Watch out:** A client's `open` handler can still run just before its `close` handler (a browser fires both), so don't treat `open` as proof of access. In the Visiban web app this means a refused board or group page can show **Live** for an instant before **Offline**, and the open can trigger the page's usual resync: one extra REST request, answered under the same access rule as the handshake.
 
@@ -86,7 +86,7 @@ What a client sees:
 | Open connection closed with `4003`, `4503` (since 1.3) or `1000` | The close code, as sent. |
 | Open connection closed by an unexpected server error | `1011`, sent by Daphne's error handler. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Refused with `4001` or `4003`:** No message arrives in between.
 - **Refused with `1011` or for `Origin`:** A browser reports close code `1006`. A `1011` is temporary, so retry with a fresh ticket for every attempt; an `Origin` refusal needs a configuration change.
@@ -95,11 +95,11 @@ What a client sees:
 
 The Visiban web app handles a `4001` or `4003` the same way at the handshake and on an open connection: it stops retrying and the indicator shows **Offline**. A `4001` signs you out; a `4003` checks your session first and signs you out only if it has ended.
 
-**How it works:** It treats a `4503` or `1011` close, and a failed upgrade (a `1011` refusal, an HTTP `500`), like any unexpected close. It keeps reconnecting every 3 seconds, the indicator shows **Reconnecting…** (**Offline** in amber on a board), and you stay signed in. The retries also stop when the server closes the connection with `1000` twice in a row with no message delivered in between (see [Connection status](../features/realtime.md#connection-status)).
+It treats a `4503` or `1011` close, and a failed upgrade (a `1011` refusal, an HTTP `500`), like any unexpected close. It keeps reconnecting every 3 seconds, the indicator shows **Reconnecting…** (**Offline** in amber on a board), and you stay signed in. The retries also stop when the server closes the connection with `1000` twice in a row with no message delivered in between (see [Connection status](../features/realtime.md#connection-status)).
 
 #### Handshake during an outage (since 1.3)
 
-**How it works:** A handshake whose authentication or access check cannot complete because a server-side store (the database or the cache) failed is refused with `1011`, never with `4001` or `4003`, and the connection is never admitted (#2086, #2144). `4001` still means the credential itself was checked and is not valid, and `4003` that the access check completed and found no access. The cases are:
+A handshake whose authentication or access check cannot complete because a server-side store (the database or the cache) failed is refused with `1011`, never with `4001` or `4003`, and the connection is never admitted. `4001` still means the credential itself was checked and is not valid, and `4003` that the access check completed and found no access. The cases are:
 
 | Handshake | Failure | Result |
 |---|---|---|
@@ -107,26 +107,26 @@ The Visiban web app handles a `4001` or `4003` the same way at the handshake and
 | Session cookie, any session engine | The session is absent or expired (the cache, if any, is healthy), or it no longer matches the account's password | `4001`, as before. |
 | Ticket | The ticket cache, the database, or the cache-only session backend that holds the minting session fails while the ticket is redeemed | `1011`. |
 | Ticket | The ticket is expired, already spent, or tampered with, or its minting credential is revoked | `4001`, as before. |
-| Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cached_db` | The cache is unavailable (the session lookup falls back to the database, then writing the session back to the cache fails) | `1011` (#2144). |
-| Session cookie, with the `db` session engine (the default) | The database is unavailable | `1011` (#2144). |
-| Any | The board or group membership lookup fails because the database is unavailable, whichever way the connection was authenticated | `1011` (#2144). This also covers consumers an extension registers on the WebSocket router. |
-| Any | Joining the board or group channel fails because the channel layer (Redis or Valkey) is unavailable | `1011` (#2144). |
+| Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cached_db` | The cache is unavailable (the session lookup falls back to the database, then writing the session back to the cache fails) | `1011`. |
+| Session cookie, with the `db` session engine (the default) | The database is unavailable | `1011`. |
+| Any | The board or group membership lookup fails because the database is unavailable, whichever way the connection was authenticated | `1011`. This also covers consumers an extension registers on the WebSocket router. |
+| Any | Joining the board or group channel fails because the channel layer (Redis or Valkey) is unavailable | `1011`. |
 
 **Yes, but:**
 
 - **Ticket, `1011`:** If the ticket was already claimed when the failure happened, it stays spent: get a new ticket for the retry, as for every connection attempt.
 
-The `1011` refusals in this table reach a client as a refused upgrade (HTTP `403`) through the bundled server, while the `4001` rows arrive as `4001` (since 1.3); see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client). The `1011` is still the server's answer, and it keeps an outage from being recorded as a failed authentication.
+The `1011` refusals in this table reach a client as a refused upgrade (HTTP `403`) through the bundled server, while the `4001` rows arrive as `4001`; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client). The `1011` is still the server's answer, and it keeps an outage from being recorded as a failed authentication.
 
 Each of these refusals logs a `WARNING` that names at most the error class (for example `websocket handshake could not complete: error=OperationalError`), never the error message, which can include a database, cache or channel-layer host. Before 1.3 the `cached_db`, `db`, membership-lookup and channel-layer rows failed the upgrade with HTTP `500` and the server logged the full error. An error that isn't a database, cache or channel-layer connection failure (a bug, for example) still fails the upgrade with HTTP `500`, and the connection is not admitted.
 
-REST requests made with the session cookie during the same cache-only session outage, to any endpoint that authenticates with or reads the session, answer a retryable `503` with `code: "session_unavailable"` and keep the session cookie, so the web app keeps the user signed in and retries (*1.3+*, #2143); see [Session unavailable (503)](index.md#session-unavailable-503). Before 1.3 they answered `401`, which signed the web app user out and deleted the session cookie.
+REST requests made with the session cookie during the same cache-only session outage, to any endpoint that authenticates with or reads the session, answer a retryable `503` with `code: "session_unavailable"` and keep the session cookie, so the web app keeps the user signed in and retries (*1.3+*); see [Session unavailable (503)](index.md#session-unavailable-503). Before 1.3 they answered `401`, which signed the web app user out and deleted the session cookie.
 
 ---
 
 ## Ticket authentication (since 1.2)
 
-**Why it matters:** Session and CSRF cookies are `SameSite=Lax`, so the cookie is not sent on a WebSocket upgrade initiated from another origin. Native, CLI, and agent clients have no cookie jar at all. Those clients authenticate with a **ticket**: a short-lived, single-use credential obtained over REST and spent on the handshake.
+Session and CSRF cookies are `SameSite=Lax`, so the cookie is not sent on a WebSocket upgrade initiated from another origin. Native, CLI, and agent clients have no cookie jar at all. Those clients authenticate with a **ticket**: a short-lived, single-use credential obtained over REST and spent on the handshake.
 
 **Watch out:** A ticket **authenticates only**. Board and group membership is still resolved on every connection, so a ticket for a non-member is closed with `4003` exactly as a session connection would be (see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client)).
 
@@ -198,12 +198,12 @@ All server-to-client messages use the same envelope:
 
 `event` is a dotted string identifying the event type. `data` is event-specific — see the table below.
 
-**How it works:** `event_id` (since 1.2) is the id of this event's row in the board [change feed](events.md). It is **additive** — `event` and `data` are unchanged — and is **omitted entirely**, never sent as `null`, on the few frames that are broadcast without a feed row (the group channel's frames, and `ping`).
+`event_id` (since 1.2) is the id of this event's row in the board [change feed](events.md). It is **additive** — `event` and `data` are unchanged — and is **omitted entirely**, never sent as `null`, on the few frames that are broadcast without a feed row (the group channel's frames, and `ping`).
 
 **Watch out:** Use it to order and de-duplicate frames, not as a resume point. Frames from two concurrent writes can arrive in either `event_id` order, so an event with a lower id than your last frame can still be committing when the socket drops, and `after=<last frame event_id>` could skip it.
 
 After a reconnect, resync with `GET /api/v1/boards/<id>/events/?after=<feed cursor>`, where the cursor is the last row `id` your last feed read returned, equal to `next_cursor` when a page has one (after an empty page, keep the `after` you sent; the feed never hands out a cursor past an event still committing). Skip ids you have already applied.
 
-A client's first cursor comes from paging the feed to the end and discarding the rows before it fetches `/full/`; see [How the two surfaces fit together](events.md#how-the-two-surfaces-fit-together). Frames carry no horizon-safe cursor by design (#2159). See [Event coverage](events.md#event-coverage).
+A client's first cursor comes from paging the feed to the end and discarding the rows before it fetches `/full/`; see [How the two surfaces fit together](events.md#how-the-two-surfaces-fit-together). Frames carry no horizon-safe cursor by design. See [Event coverage](events.md#event-coverage).
 
-**Watch out:** Clients should ignore unknown event types to remain forward-compatible with new events added in future releases.
+Clients should ignore unknown event types to remain forward-compatible with new events added in future releases.

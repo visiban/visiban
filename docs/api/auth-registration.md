@@ -4,7 +4,7 @@ Create an account, confirm its email address, and read the public settings a cli
 
 **Why it matters:** what registration accepts depends on how the instance is configured.
 
-**Go deeper:** [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
+See [send the token](authentication.md#2-make-authenticated-requests), [trailing slashes](authentication.md), [Common errors](authentication.md#common-errors).
 
 ---
 
@@ -90,8 +90,6 @@ Site admins can change the registration mode in **Site admin → General**. See 
 
 Create an account, as allowed by the instance's `registration_mode`.
 
-**Why it matters:** the same endpoint is open, invite-only, or closed depending on that mode.
-
 ### `POST /api/v1/auth/registration/`
 
 Register a new user account. Behavior depends on the instance's current `registration_mode` (see `GET /api/v1/auth/site-config/` above).
@@ -135,7 +133,7 @@ With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the re
 
 #### An address that is already in use
 
-> **Changed in 1.2** (#1877)
+> **Changed in 1.2**
 
 What a registration for an address that another account already uses gets depends on `EMAIL_VERIFICATION`:
 
@@ -194,7 +192,7 @@ What happens:
 - The account is created and the invite redeemed in one transaction, so when several sign-ups race on one single-use invite (site, group or board) exactly one account is created; the others are redirected with an `auth_error` such as `invite_invalid` and leave no account behind.
 - A sign-up refused at invite redemption clears the pending invite from the session, so the person needs a fresh invite link to try again.
 
-> **Added in 1.2** (#1678)
+> **Added in 1.2**
 
 **Watch out:** An emailed site, group or board invite is bound to the address it was sent to. Registration with a different `email` is refused with `400 {"email": ["This invite was sent to a different email address. Sign up with the address the invite was sent to, or ask for a new invite."], "code": "invite_recipient_mismatch"}`.
 
@@ -239,7 +237,7 @@ What happens:
 | `409 Conflict` (`invite_already_redeemed`, 1.1+) | The same email previously redeemed this multi-use invite link |
 | `429 Too Many Requests` | Per-IP `register` throttle exceeded (10 requests/minute) |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`invite_invalid`:**
     - Covers a token that does not match any known site, group (`vbng_`) or board (`vbnb_`) invite, has been revoked, or has already been used (single-use links).
@@ -285,7 +283,7 @@ Confirm an email address from the key in a confirmation link. The link in the em
     - For a pending email change (1.2+), also returned when another active account holds the address unverified or uses it as its username.
     - Applies to signup confirmations too (for example, two accounts that signed up with the same address before either confirmed it).
 
-> **Changed in 1.2** (#1293) — the `409` case used to answer `200 {"detail": "ok"}` without confirming anything. It's only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
+> **Changed in 1.2** — the `409` case used to answer `200 {"detail": "ok"}` without confirming anything. It's only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
 
 ### `GET /accounts/confirm-email/{key}/`
 
@@ -315,4 +313,4 @@ Send the confirmation email again for an address awaiting verification.
 | `400 Bad Request` | The `email` value is not a valid address |
 | `429 Too Many Requests` | Too many requests from this IP (`resend_email` throttle scope) |
 
-> **Added in 1.2** (#1552) — scoped rate limit for this endpoint.
+> **Added in 1.2** — scoped rate limit for this endpoint.

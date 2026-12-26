@@ -4,7 +4,7 @@ Secrets, external services, pod security, network policies, backups, upgrades, a
 
 **Why it matters:** The [Kubernetes quick start](../getting-started/kubernetes.md) gets a release running. This page covers what you tune and fix after that.
 
-**Go deeper:** [Kubernetes quick start](../getting-started/kubernetes.md), [Upgrading](upgrade.md), [Zero-downtime upgrade](zero-downtime-upgrade.md), [Back up and restore](backup-and-restore.md).
+See [Kubernetes quick start](../getting-started/kubernetes.md), [Upgrading](upgrade.md), [Zero-downtime upgrade](zero-downtime-upgrade.md), [Back up and restore](backup-and-restore.md).
 
 `<chart-version>` in the commands on this page is the chart version you [picked at install](../getting-started/kubernetes.md#1-get-the-chart); `<installed-chart-version>` is the one `helm list` shows.
 
@@ -110,7 +110,7 @@ externalRedis:
   # existingSecretPasswordKey: redis-password  # the default
 ```
 
-**How it works:** The backend reads the password as `REDIS_URL_PASSWORD` and percent-encodes it into both URLs itself, so it can contain any character, including `/`, `@`, `:`, and `$`. If the URL has a username (a Redis 6+ ACL user, as on most managed services), the username is kept and the password is added to it.
+The backend reads the password as `REDIS_URL_PASSWORD` and percent-encodes it into both URLs itself, so it can contain any character, including `/`, `@`, `:`, and `$`. If the URL has a username (a Redis 6+ ACL user, as on most managed services), the username is kept and the password is added to it.
 
 | Key | Default | Description |
 |---|---|---|
@@ -152,9 +152,9 @@ The backend reaches it at `<release>-valkey-primary:6379`. The bundled PostgreSQ
 
 **Turn on Valkey auth.** By default the bundled Valkey has no password, so that upgrading an existing install changes nothing.
 
-**Why it matters:** The only thing restricting access is the [network policies](#network-policies) below. Those are off by default, and only a CNI that implements them enforces them. (`docker-compose.prod.yml` always runs Valkey with a password.)
+The only thing restricting access is the [network policies](#network-policies) below. Those are off by default, and only a CNI that implements them enforces them. (`docker-compose.prod.yml` always runs Valkey with a password.)
 
-**How it works:** Set `valkey.auth.enabled=true` and **exactly one** password source. The install fails with an explanation if you set neither or both. The chart doesn't generate a password for you, because a generated one would change on every render under `helm template` and GitOps tools.
+Set `valkey.auth.enabled=true` and **exactly one** password source. The install fails with an explanation if you set neither or both. The chart doesn't generate a password for you, because a generated one would change on every render under `helm template` and GitOps tools.
 
 === "Chart-managed password"
 
@@ -233,9 +233,9 @@ Each of them runs:
 - the backend's `collectstatic` output (`STATIC_ROOT`)
 - nginx's `/var/cache/nginx` (its client, proxy, and fastcgi buffering temp dirs) and `/run` (`nginx.pid`, `nginx.lock`)
 
-The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/etc/valkey`, which are already `emptyDir`/`ConfigMap` mounts from #1200.
+The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/etc/valkey`, which are already `emptyDir`/`ConfigMap` mounts.
 
-**What you can override:** The bundled Valkey's hardening (chart 0.5.0, #1200) is fixed. You can override the backend Deployment's, the bundled PostgreSQL StatefulSet's (chart 0.6.0, #1210), and the frontend Deployment's (chart 0.7.0, #1224):
+**What you can override:** The bundled Valkey's hardening (chart 0.5.0) is fixed. You can override the backend Deployment's, the bundled PostgreSQL StatefulSet's (chart 0.6.0), and the frontend Deployment's (chart 0.7.0):
 
 | Key | Default | Purpose |
 |---|---|---|
@@ -265,7 +265,7 @@ postgresql:
 
 `scripts/helm-structure-check.sh` asserts `runAsNonRoot` and a full capability drop on every rendered pod, with no exclusions.
 
-**The frontend container listens on 8080, not 80 (chart 0.7.0).** The published frontend image now runs as the non-root `nginx` user (uid 101) and listens on 8080 by itself (#1528), so it needs no chart overrides.
+**The frontend container listens on 8080, not 80 (chart 0.7.0).** The published frontend image now runs as the non-root `nginx` user (uid 101) and listens on 8080 by itself, so it needs no chart overrides.
 
 - **Direct `docker run` users** must publish `-p 80:8080`.
 - **The production Compose file is unaffected.** Its `frontend-build` job only copies the static files into a volume that the stock `nginx` service serves on 80/443.
@@ -289,7 +289,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 **What's allowed:**
 
-- Ingress controller → frontend (port 8080, the frontend container's own listen port, #1224; the frontend Service itself still fronts port 80 by default)
+- Ingress controller → frontend (port 8080, the frontend container's own listen port; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
 - Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
 - Backend → PostgreSQL (port 5432)
@@ -545,7 +545,7 @@ The reboot step comes from reading the [containerd source](https://github.com/co
 
 ## Upgrading PostgreSQL major versions
 
-**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3-deployment.md) if a release still runs it.
+**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies. See the [upgrade note](upgrade/1.3-deployment.md) if a release still runs it.
 
 Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`.
 

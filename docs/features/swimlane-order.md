@@ -2,8 +2,6 @@
 
 Board admins set the order every member sees, by hand or by saving a sort.
 
-**Why it matters:** every member sees the lanes in this order unless they sort their own view.
-
 ## Reorder lanes by hand
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

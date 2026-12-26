@@ -6,7 +6,7 @@
 
 In a card's *Card* tab, expand **Links and files** and find **Pull / merge request** → **+ Link a pull or merge request**, paste the URL, and click **Save link**.
 
-**Why it matters:** Anyone looking at the board can jump from the work item straight to the code.
+Anyone looking at the board can jump from the work item straight to the code.
 
 **By the numbers:**
 
@@ -15,7 +15,7 @@ In a card's *Card* tab, expand **Links and files** and find **Pull / merge reque
 - **Reference:** a short label such as `acme/web#12` or `group/project!45`.
 - **Any http or https URL works**, so self-hosted GitLab and other code hosts are supported.
 
-**Go deeper:** the link is also in the REST API; see [API](#api).
+The link is also in the REST API; see [API](#api).
 
 > **Two kinds of "link".** This page is the card's one pull or merge request. General links to documents, sheets and other pages, and uploaded files, live in the card's [Links and files](links-and-files.md) list, which also shows this pull request as a row. Parent and child cards are [Child cards](child-cards.md), not links.
 

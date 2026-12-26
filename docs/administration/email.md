@@ -2,9 +2,9 @@
 
 Configure SMTP with environment variables or in **Site admin → Email**; exactly one of the two is in effect at a time.
 
-**Why it matters:** Without working email there are no password resets, email verification or [notification email](../features/notifications.md#email-notifications) (since 1.2).
+Without working email there are no password resets, email verification or [notification email](../features/notifications.md#email-notifications) (since 1.2).
 
-**How it works:** Visiban uses Django's email backend. Settings are never merged across the two sources:
+Visiban uses Django's email backend. Settings are never merged across the two sources:
 
 1. **Environment variables** ([below](#environment-variables)): the default.
 2. **The admin UI:** **Site admin → Email** stores the same settings in the database, so you can configure and test SMTP without shell access or a restart. See [Configuring SMTP from the admin UI](#configuring-smtp-from-the-admin-ui).
@@ -41,7 +41,7 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
     - Set it to `true` if your relay runs on this host.
     - `EMAIL_HOST` and the other variables above are your own configuration and are never checked.
 - **`EMAIL_USE_SSL`:** mutually exclusive with `EMAIL_USE_TLS`.
-- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (#3003). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
+- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (tracked in #3003). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`NOTIFICATION_EMAIL_ENABLED`:** set it to `false` to stop notification mail instance-wide without touching per-user preferences. Password resets and email verification are unaffected, because silencing notifications must not lock anyone out of account recovery.
 - **`NOTIFICATION_EMAIL_TIMEOUT`:** notification mail is sent from the card-mutation path, so an unreachable SMTP host would otherwise hang a worker. It applies only when neither `EMAIL_TIMEOUT` nor the admin-UI timeout is set, so a timeout you configured is never overridden.
 - **`NOTIFICATION_EMAIL_ASYNC`:** the background thread keeps a slow or unreachable SMTP host from making card actions appear to hang, but delivery is best-effort: recycling a worker mid-send drops that batch. Set it to `false` to send inline.
@@ -57,7 +57,7 @@ With `INVITE_EMAIL_ENABLED` on, group admins and site admins can send an invite 
 - **Turn it off:** set `INVITE_EMAIL_ENABLED=false` to remove the option instance-wide. The send endpoints then return `403` with `code: "invite_email_disabled"`. It is always off when `DEMO_MODE` is on.
 - **Mail settings:** it uses the same mail configuration as everything else, with `NOTIFICATION_EMAIL_TIMEOUT` as its socket timeout floor.
 
-**By the numbers:** the rate limits are fixed, not configurable. Refused or failed sends don't count.
+The rate limits are fixed, not configurable. Refused or failed sends don't count.
 
 | Limit | Applies to |
 |---|---|

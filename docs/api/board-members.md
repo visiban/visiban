@@ -15,9 +15,9 @@ For a caller who is not a site admin, the response (and the `member.added` / `me
 
 When the target is a site admin with no direct membership, the stored role is the higher of the requested role and the role the user already holds through a group, so the new membership never lowers it. Any other user's new direct membership keeps its ordinary precedence over a group-inherited role.
 
-*(1.3+, #1942)* A request that would store a role below `admin` for a user who is already an admin of the board through its group (or a parent group) returns `400 Bad Request` with `"code": "group_admin_role_floor"` and writes nothing. Branch on `code`. Raising the stored role to `admin`, or a request that leaves the stored role as it is, is accepted, and removing a direct membership returns the user to their group role.
+*(1.3+)* A request that would store a role below `admin` for a user who is already an admin of the board through its group (or a parent group) returns `400 Bad Request` with `"code": "group_admin_role_floor"` and writes nothing. Branch on `code`. Raising the stored role to `admin`, or a request that leaves the stored role as it is, is accepted, and removing a direct membership returns the user to their group role.
 
-*(1.3+, #1828)* A request that would give the board owner a stored role below `admin` returns `400 Bad Request` and writes nothing, for every caller including site admins:
+*(1.3+)* A request that would give the board owner a stored role below `admin` returns `400 Bad Request` and writes nothing, for every caller including site admins:
 
 ```json
 {"detail": "The board owner's membership cannot be removed or demoted. The owner keeps admin access to the board while they own it.", "code": "board_owner_protected"}
@@ -231,7 +231,7 @@ The field is named `token` here and on the [group invite-link create response](g
 | `404 Not Found` | `{"detail": "..."}` | No such board. |
 | `429 Too Many Requests` | `{"detail": "Request was throttled. ..."}`, `Retry-After` header | The caller's standard per-user API budget (DRF `user` scope, 5000 requests/hour, shared with every other authenticated endpoint) is spent. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Active links:**
     - Active means pending: not revoked, not consumed, not expired, and its creator is still a board admin.
@@ -258,7 +258,7 @@ The cap is checked under a lock on the board row, so concurrent requests cannot 
 | `invite_only` | **Never**, whoever created the link | Joins. |
 | `closed` | Never. | Joins. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`invite_only`:** only an emailed single-use invite sent by a site admin admits a new account (see [Authentication](authentication.md#invite-only-mode)).
 
@@ -312,14 +312,14 @@ Revoke a pending invite, emailed or shareable. Requires board admin; any board a
 
 The [site-admin board-invite revoke](admin.md#delete-apiv1adminboard-invite-linksid) behaves identically: `204` on success, `400` for a used invite, `404` for an unknown or already-revoked one.
 
-The exception in the invite family is the site invite-link revoke, [`DELETE /api/v1/admin/invite-links/{id}/`](admin.md#delete-apiv1admininvite-linksid), which keeps its 1.1 contract (`200` with the revoked link, `400` on a repeat revoke) for all of 1.x (#1912).
+The exception in the invite family is the site invite-link revoke, [`DELETE /api/v1/admin/invite-links/{id}/`](admin.md#delete-apiv1admininvite-linksid), which keeps its 1.1 contract (`200` with the revoked link, `400` on a repeat revoke) for all of 1.x.
 
 Creating, sending and revoking publish `invite_link.created` / `invite_link.revoked` on the board's [WebSocket channel](websocket-events-access.md#invite-events-since-12) with just `{ "id": <int> }`.
 
 ### `GET /api/v1/boards/join/{token}/`
 Public preview of an invite — no authentication. Returns `{ "board_id", "board_name", "role", "can_register" }`.
 
-The **board name is disclosed to anyone holding the token**, deliberately and as in the group join preview (#801): the token is a 160-bit capability, so its holder may see what it grants before signing in. `can_register` is the same advisory bit as on the list.
+The **board name is disclosed to anyone holding the token**, deliberately and as in the group join preview: the token is a 160-bit capability, so its holder may see what it grants before signing in. `can_register` is the same advisory bit as on the list.
 
 | Status | Body | When |
 |---|---|---|
@@ -358,7 +358,7 @@ A redeemed single-use invite is consumed either way. Redeeming it again as the p
 
 > **Added in 1.2**
 
-A join that arrives while the board is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1631).
+A join that arrives while the board is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 
 Both join endpoints share the per-IP `join_group` throttle (10/hour) with the [group join endpoints](groups.md): board and group join attempts from one address draw from one budget.
 
@@ -375,7 +375,7 @@ Generate (or regenerate) a public share token for the board. Requires board admi
 
 If a token exists, this call invalidates it immediately and returns a new UUID, so existing share links stop working. This is how a link is **rotated**.
 
-*(1.2+, #1935)* This response is where clients should read the token: show it (or `share_url`) to the admin now. The `share_token` field on [`GET /api/v1/boards/{id}/full/`](board-crud.md#get-apiv1boardsidfull) is deprecated and will be removed in 2.0; to tell later whether a link is set, read `share_link_active` there.
+*(1.2+)* This response is where clients should read the token: show it (or `share_url`) to the admin now. The `share_token` field on [`GET /api/v1/boards/{id}/full/`](board-crud.md#get-apiv1boardsidfull) is deprecated and will be removed in 2.0; to tell later whether a link is set, read `share_link_active` there.
 
 **Permissions:** board `admin` or `site_admin` only.
 
@@ -390,7 +390,7 @@ If a token exists, this call invalidates it immediately and returns a new UUID, 
 
 Omitting it or sending `null` creates a link that never expires; this API default is part of the 1.x contract and does not change. Any other integer returns `400 Bad Request`. New in 1.1.
 
-*(1.2+, #1865)* The **Sharing** tab in board settings pre-selects **30 days** and sends it explicitly; choosing **Never** sends `null`. Clients calling the API directly keep the "never expires" default unless they send a value.
+*(1.2+)* The **Sharing** tab in board settings pre-selects **30 days** and sends it explicitly; choosing **Never** sends `null`. Clients calling the API directly keep the "never expires" default unless they send a value.
 
 *(1.2+)* The link records the admin who enabled it, and lasts only while that account keeps the standing that let it enable sharing on this board: active, and a board `admin` or `site_admin` there (by membership, ownership, group role, or all-content access).
 
@@ -458,9 +458,9 @@ Returns a read-only board payload identified by its UUID share token. No authent
 
 **Rate limiting:** 120 requests/hour per IP, plus a 240 requests/hour per-token limit as defense in depth against CGNAT/proxy-pool abuse of a single link. Exceeding either returns `429 Too Many Requests`.
 
-**Caching** *(1.3+, #1965)*: the response body is cached for up to 15 seconds (`SHARE_BOARD_CACHE_TTL_SECONDS`; `0` disables it), so a write that does not broadcast a board event, and time-based fields such as `is_stale`, can lag by up to that window. Revocation, rotation, expiry and enabler deactivation are checked on every request, before the cache, and are never delayed. Suited to read-heavy boards that are shared widely.
+**Caching** *(1.3+)*: the response body is cached for up to 15 seconds (`SHARE_BOARD_CACHE_TTL_SECONDS`; `0` disables it), so a write that does not broadcast a board event, and time-based fields such as `is_stale`, can lag by up to that window. Revocation, rotation, expiry and enabler deactivation are checked on every request, before the cache, and are never delayed. Suited to read-heavy boards that are shared widely.
 
-**Response headers** *(since #3224)*: every response from this endpoint (`200`, `404`, `410`) carries `Cache-Control: no-store`, so a browser or shared proxy does not keep a copy of the board.
+**Response headers** *(since 1.3)*: every response from this endpoint (`200`, `404`, `410`) carries `Cache-Control: no-store`, so a browser or shared proxy does not keep a copy of the board.
 
 **Planned children:** the payload carries no planned field. The share page shows a card's plain `due_date` and never works out Overdue, so a planned child cannot look overdue there.
 
@@ -564,6 +564,6 @@ Public card objects use `uid` as the identifier and carry no database `id`. `ass
 - *Changed in 1.3*, so `is_stale` and stale counts can rise after the upgrade.
 - A Done-column card is judged on its last move against the board's `staleness_threshold_days`, so it can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 
-`gates_passed` (since 1.3, #1102) is the card's sub-column index in its column, read-only, matching the `sub_columns` the public column objects carry.
+`gates_passed` (since 1.3) is the card's sub-column index in its column, read-only, matching the `sub_columns` the public column objects carry.
 
 `blocker_count` (since 1.2) is the number of active cards blocking this one — see [Card relations](cards.md#relations-since-12). The count is included, but the relation list is not: relations are same-board only, so every blocker is a card this payload already carries, whereas the relation rows themselves carry the creating user and a timestamp that this payload deliberately excludes.

@@ -83,7 +83,7 @@ Per-IP rate limits (the login throttle, the anonymous request ceiling, allauth's
 |---|---|---|
 | `NUM_PROXIES` | `1` | Number of reverse proxies in front of the backend that append to `X-Forwarded-For` |
 
-**Yes, but:**
+Limits and exceptions:
 
 - The default `1` counts this chart's own frontend nginx: correct for Docker Compose and for Helm with the ingress disabled and nothing else in front of the frontend Service.
 - Helm renders `2` when `ingress.enabled` is true, `frontend.service.type` is `ClusterIP` and `backend.settings.numProxies` is unset; an explicit value always wins.

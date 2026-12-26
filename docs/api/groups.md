@@ -7,15 +7,15 @@ curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json
   -d '{"name": "Engineering"}' http://localhost:8000/api/v1/groups/
 ```
 
-**Why it matters:** group access decides which boards a user sees, and the default member role no longer has any effect.
+Group access decides which boards a user sees, and the default member role no longer has any effect.
 
-**By the numbers:** `GET /api/v1/groups/` is paginated: `?offset` defaults to `0`, `?page_size` defaults to `50` (max `200`). Subgroups nest at most 6 levels deep.
+`GET /api/v1/groups/` is paginated: `?offset` defaults to `0`, `?page_size` defaults to `50` (max `200`). Subgroups nest at most 6 levels deep.
 
 **Yes, but:** the list can include groups you have no access to, returned navigation-only with their fields withheld. See [Ancestor groups](group-crud.md#ancestor-groups-navigation-only).
 
-**Go deeper:** [Members](group-members.md#members), [Boards](group-boards.md#boards), [Invite links](group-invites.md#invite-links), [Shared labels](group-crud.md#group-shared-labels), [Board defaults](group-crud.md#board-defaults), [Join](group-invites.md#join-public).
+See [Members](group-members.md#members), [Boards](group-boards.md#boards), [Invite links](group-invites.md#invite-links), [Shared labels](group-crud.md#group-shared-labels), [Board defaults](group-crud.md#board-defaults), [Join](group-invites.md#join-public).
 
-**The big picture:** groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels are copied onto boards created in the group. `allowed_priorities` is also copied but is deprecated and not enforced ([#1429](https://gitlab.com/visiban/visiban/-/issues/1429)), and the default member role is deprecated and has no effect ([#1430](https://gitlab.com/visiban/visiban/-/issues/1430)).
+Groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels are copied onto boards created in the group. `allowed_priorities` is also copied but is deprecated and not enforced ([#1429](https://gitlab.com/visiban/visiban/-/issues/1429)), and the default member role is deprecated and has no effect ([#1430](https://gitlab.com/visiban/visiban/-/issues/1430)).
 
 <a id="groups"></a>
 <a id="get-apiv1groups"></a>

@@ -6,7 +6,7 @@ Board analytics are served by a second `daphne` process: Compose service `backen
 
 **Why it matters:** a heavy Analytics request cannot slow card and board requests on the main process. In exchange you run, size and watch a second process.
 
-**The big picture:** [what it serves](#what-it-serves), [sizing](#size-it), [health and what to watch](#health-and-what-to-watch), [PgBouncer and pooling](#database-pooling-and-pgbouncer), [turning it off](#turn-it-off), [examples](#examples).
+This page covers [what it serves](#what-it-serves), [sizing](#size-it), [health and what to watch](#health-and-what-to-watch), [PgBouncer and pooling](#database-pooling-and-pgbouncer), [turning it off](#turn-it-off), [examples](#examples).
 
 ## What it serves
 
@@ -59,7 +59,7 @@ Details: [Database connection pool](sizing.md#database-connection-pool).
 
 ## Turn it off
 
-Everything then runs in the main process, as before 1.3, and the separation is lost: a heavy Analytics request can slow card requests again, and the main process needs the memory the analytics process had. The API answers the same.
+Everything then runs in the main process, and the separation is lost: a heavy Analytics request can slow card requests again, and the main process needs the memory the analytics process had. The API answers the same.
 
 - **Compose:** set `ANALYTICS_PROCESS_ENABLED=false` in `.env`, then run `docker compose -f docker-compose.prod.yml up -d`. nginx sends analytics to `backend`; the `backend-analytics` container stays defined and idles.
 - **Helm:** set `backend.analyticsProcess.enabled: false`. On a running release this is briefly visible; see [Analytics process](configuration-network.md#analytics-process).

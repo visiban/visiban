@@ -8,15 +8,15 @@ MCP_SERVER_ENABLED=true   # backend environment; restart the backend
 # Authorization: Bearer vbn_0123456789abcdef0123456789abcdef01234567
 ```
 
-**Why it matters:** the server is off by default, and `/mcp` returns `404 Not Found` until you enable it.
+The server is off by default, and `/mcp` returns `404 Not Found` until you enable it.
 
 **Watch out:** `/mcp` takes `Bearer`, while the REST API takes `Token`. Write tools also need the `mcp:write` scope. See [Authentication](#authentication).
 
-**Go deeper:** [Enabling the server](#enabling-the-server), [Connecting a client](#connecting-a-client), [Tools](#tools), [Resources](#resources), [Stability and versioning](#stability-and-versioning) (the last section before the roadmap).
+See [Enabling the server](#enabling-the-server), [Connecting a client](#connecting-a-client), [Tools](#tools), [Resources](#resources), [Stability and versioning](#stability-and-versioning) (the last section before the roadmap).
 
-**The big picture:** Visiban can expose its boards to AI agents over the [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP). An MCP-compatible client — Claude, Copilot, or a custom agent — connects to `/mcp`, authenticates with a Personal Access Token, and calls tools that read and write your Visiban data.
+Visiban can expose its boards to AI agents over the [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP). An MCP-compatible client — Claude, Copilot, or a custom agent — connects to `/mcp`, authenticates with a Personal Access Token, and calls tools that read and write your Visiban data.
 
-**Watch out:** `/mcp` returns `404 Not Found` unless the server starts with `MCP_SERVER_ENABLED=true`.
+`/mcp` returns `404 Not Found` unless the server starts with `MCP_SERVER_ENABLED=true`.
 
 For a step-by-step client setup, see the [MCP server guide](../features/mcp-server.md).
 
@@ -70,15 +70,15 @@ MCP_SERVER_ENABLED=true
 | Methods | `POST` |
 | Session mode | Stateless |
 
-**How it works:** The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
+The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
 
-**Go deeper:** browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
+Browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
 
 **Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: the transport holds a long-lived Server-Sent Events response open, and a buffering proxy withholds event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
 
 ### DNS rebinding protection
 
-**How it works:** The transport checks every request's `Host` and `Origin` headers against `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, which stops a malicious web page from using DNS rebinding to reach the MCP server from a victim's browser.
+The transport checks every request's `Host` and `Origin` headers against `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, which stops a malicious web page from using DNS rebinding to reach the MCP server from a victim's browser.
 
 **Watch out:** A request whose `Host` is not allowed gets `421 Misdirected Request`. If you reach the server on a hostname the backend does not know, add it to `ALLOWED_HOSTS`.
 
@@ -160,7 +160,7 @@ Scopes are non-hierarchical: `mcp:read` does not grant `mcp:write`, and `mcp:wri
 - **`403`:** same message as the REST API; the MCP error also carries `error.data.code` (`must_change_username` for the username case).
 - **`403`, to fix:** change the password or choose a username in the web app, then retry.
 
-**How it works:** Authentication is enforced at the transport layer, before any MCP protocol frame is parsed, so an unauthenticated caller never reaches the protocol machinery. The `401` body is a JSON-RPC error envelope, so spec-compliant clients surface a useful message.
+Authentication is enforced at the transport layer, before any MCP protocol frame is parsed, so an unauthenticated caller never reaches the protocol machinery. The `401` body is a JSON-RPC error envelope, so spec-compliant clients surface a useful message.
 
 ### Protocol errors and limits
 
@@ -191,11 +191,11 @@ These responses come from the MCP SDK rather than from a Visiban tool, so a clie
 
 > **Added in 1.2**
 
-**How it works:** DRF's request throttles (`DEFAULT_THROTTLE_RATES`) never apply to `/mcp`: the MCP server is mounted in-process at the ASGI level and calls tool functions directly, not through a DRF view.
+DRF's request throttles (`DEFAULT_THROTTLE_RATES`) never apply to `/mcp`: the MCP server is mounted in-process at the ASGI level and calls tool functions directly, not through a DRF view.
 
 `/mcp` has its own per-token limiter, keyed on the presented Personal Access Token (never on IP or the raw token value). Limits therefore hold whatever network or proxy a caller uses, and across every backend replica, because they share the cache backend the REST throttles use.
 
-**By the numbers:** Two limits stack on every call:
+Two limits stack on every call:
 
 | Bucket | Applies to | Default | Setting |
 |---|---|---|---|
@@ -217,7 +217,7 @@ MCP_THROTTLE_COMPUTE_RATE=30/min
 
 ### Failed-authentication limit (per IP)
 
-> **Added in 1.2** (#1679)
+> **Added in 1.2**
 
 The per-token limits above only apply once a token has resolved, so they cannot slow a caller who keeps presenting invalid tokens. `/mcp` therefore also applies an approximate per-IP limit to **failed** token lookups:
 
@@ -225,11 +225,11 @@ The per-token limits above only apply once a token has resolved, so they cannot 
 |---|---|---|---|
 | Pre-auth failures | Requests whose Bearer token is unknown, revoked, expired, or otherwise fails lookup (HTTP `401`) | `30/min` per client IP | `MCP_THROTTLE_PREAUTH_RATE` |
 
-**How it works:** Only failed lookups spend this budget. A valid token that merely lacks the `mcp:read` scope is not counted, and neither are successful requests, but the check runs before the lookup for every request.
+Only failed lookups spend this budget. A valid token that merely lacks the `mcp:read` scope is not counted, and neither are successful requests, but the check runs before the lookup for every request.
 
 **Watch out:** Once an IP has used its budget, further requests from it, **valid ones included**, are answered `429` (a `Retry-After` header and a JSON-RPC error with `data.code: "throttled"` and `data.retry_after`) until the window slides. Valid agents that share an IP with a client that keeps failing (an agent looping on a revoked token, or a hostile host behind the same NAT) are therefore blocked too.
 
-**Yes, but:** This is a best-effort brake on guessing, not a hard cap: the counter is approximate, and concurrent or multi-replica failures can exceed the budget or lose counts.
+This is a best-effort brake on guessing, not a hard cap: the counter is approximate, and concurrent or multi-replica failures can exceed the budget or lose counts.
 
 The client IP is resolved with the same `NUM_PROXIES` logic as the REST throttles; set `NUM_PROXIES` to match your proxy chain or all clients behind a proxy will share one bucket.
 
@@ -315,11 +315,11 @@ A tool that can fail for a reason other than "your token can't reach `/mcp` at a
 }
 ```
 
-**Go deeper:** a failed call is marked `isError: true`; see [Result envelope](mcp-errors.md#result-envelope) and the [notes on individual codes](mcp-errors.md).
+A failed call is marked `isError: true`; see [Result envelope](mcp-errors.md#result-envelope) and the [notes on individual codes](mcp-errors.md).
 
-**How it works:** Every error has a `code` your agent can branch on, and the table below is the complete set. Codes are never removed; new ones may be added in a minor release, so treat an unrecognized `code` as a generic failure rather than crashing.
+Every error has a `code` your agent can branch on, and the table below is the complete set. Codes are never removed; new ones may be added in a minor release, so treat an unrecognized `code` as a generic failure rather than crashing.
 
-**By the numbers:** Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded` and `swimlane_weight_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
+Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded` and `swimlane_weight_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
 
 **Watch out:** Branch on `code`, never on `detail`.
 

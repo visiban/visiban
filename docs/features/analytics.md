@@ -4,8 +4,6 @@
 
 Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where cards stall and how fast work finishes.
 
-**Why it matters:** The two views turn your board's movement history into bottleneck and flow data, for anyone checking pipeline health rather than moving cards.
-
 !!! warning "Done columns must be marked before analytics data is accurate"
     The dwell-time heatmap excludes columns that are marked as done. If your "Done" or "Released" column is not marked, closed work continues to accumulate dwell cycles and distorts the heatmap.
 
@@ -100,7 +98,7 @@ While an analytics view is loading, other requests to the server can respond mor
 
 The limits below show on a board with about three years of history and 12k active cards. They were measured with `ANALYTICS_MAX_CONCURRENT=1` on `daphne`.
 
-- **Drill-down memory.** One cumulative-flow day drill-down (`?date=`) peaked at about 676-720 MB of process memory before 1.3 cut what it holds (#2962), which has not been measured again on that runner. The chart's default backend memory limit is `1Gi` for this reason. See [Backend memory and CPU sizing](../administration/sizing.md#backend-memory-and-cpu-sizing).
+- **Drill-down memory.** One cumulative-flow day drill-down (`?date=`) peaked at about 676-720 MB of process memory before 1.3 cut what it holds, which has not been measured again on that runner. The chart's default backend memory limit is `1Gi` for this reason. See [Backend memory and CPU sizing](../administration/sizing.md#backend-memory-and-cpu-sizing).
 - **Overview and cumulative flow are refused.** A board that old holds more movements than `ANALYTICS_MAX_MOVEMENTS` (150000 by default), so the Overview and the cumulative flow chart without a date return `422 analytics_too_large`. This is by design: the limit protects the backend from running out of memory. See [Analytics limits](../administration/limits-analytics.md#analytics-limits).
 
 ### API reference
@@ -134,7 +132,7 @@ The response includes these threshold fields:
 | `stale_warning_pct` | The board's warning percentage (0--100). |
 | `done_columns` | List of column names excluded from the heatmap because they are marked as done. |
 
-**Yes, but:**
+Limits and exceptions:
 
 - **`staleness_threshold_days`:** always reflects the board setting regardless of any `stalled_days` override.
 - **`column_stale_threshold_days`:** `null` for a done or never-stale column; used for each column's cell coloring.

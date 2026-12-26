@@ -6,9 +6,9 @@
 
 Each term the app uses for organizing work has one plain definition here, with what it belongs to, where to find it, and a link to its full section. The app links to these definitions, so a term in a tooltip or a settings panel lands on the entry below.
 
-**Why it matters:** several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a check can both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
+Several terms sound alike. A checklist item and a child card both break a card down, and a sub-column and a check can both sit inside a column, but each does a different job. To choose between them, see [Breaking work down: which tool?](breaking-work-down.md).
 
-**How it works:** every entry has the same four lines: what it is, what it belongs to, where to find it, and the section that explains it in full. The anchor of each entry is stable: a heading elsewhere can be renamed without breaking a link to the entry here (see [Anchors](#concept-anchors)).
+Every entry has the same four lines: what it is, what it belongs to, where to find it, and the section that explains it in full. The anchor of each entry is stable: a heading elsewhere can be renamed without breaking a link to the entry here (see [Anchors](#concept-anchors)).
 
 **Yes, but:** this page defines terms; it does not repeat the rules. Limits, permissions and edge cases are in the linked sections.
 

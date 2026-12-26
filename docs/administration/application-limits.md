@@ -4,7 +4,7 @@ Visiban has limits set in code that no environment variable changes, and a short
 
 **Why it matters:** An evaluator or operator can see what a user can hit and what has been tested, without reading the code or several admin pages.
 
-**The big picture:** [hard limits](#hard-limits-fixed-in-code), [configurable limits](#configurable-limits), [what has been tested](#what-has-been-tested). For pod and database capacity, see [Sizing](sizing.md).
+This page covers [hard limits](#hard-limits-fixed-in-code), [configurable limits](#configurable-limits), [what has been tested](#what-has-been-tested). For pod and database capacity, see [Sizing](sizing.md).
 
 ## Hard limits fixed in code
 
@@ -47,11 +47,11 @@ No setting changes these. Each value was read from the code on `main` when this 
 - **Group nesting depth:** see [Groups](../features/groups.md).
 - **Cards unassigned in one move:** the move preview reads at most 501 ids to show this.
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Native and Trello board import:** the file size cap is configurable; see [Limits](limits-import.md#import-limits). Details: [Export and import](../features/export-import.md#import), [Trello import](../features/trello-import.md#limits).
 
-**Yes, but:**
+Limits and exceptions:
 
 - **Scope:** the table covers caps a user or operator can hit. It is not every internal bound in the code.
 - **Imports:** import caps are listed in [Export and import](../features/export-import.md#import), the [import API reference](../api/board-import.md#post-apiv1boardsimport) and [Trello import](../features/trello-import.md#limits). The file size cap is under [Limits](limits-import.md#import-limits). Numbers are not repeated here, so they cannot drift.
@@ -72,7 +72,7 @@ Each row links to the page that holds the measurement and says how it was taken.
 | 200 accessible boards for one user, 20 members on a board | Card search across many boards and the board list | [Nightly load test: the fixture](../development/nightly-load-test.md#the-fixture) | Measured nightly |
 | A board with archived history (about a year in the CI job) | Flow and analytics reads | [Nightly load test: the fixture](../development/nightly-load-test.md#the-fixture) | Measured nightly; deeper aged boards are a manual run |
 | 500 parents with 100 children each (the per-parent cap), 50,000 links | Children view first-page read (`children_view` scenario) | [Nightly load test: the fixture](../development/nightly-load-test.md#the-fixture) | Measured nightly; the page says whether to make the recompute per-lane or cached is an open decision |
-| About 12,000 active and 144,000 archived cards (3 years) | Process memory for a cumulative-flow drill-down and concurrent Analytics opens | [Sizing: Measured on a 3-year board](sizing.md#measured-on-a-3-year-board) | Drill-down measured on three runs and concurrent opens on one, on the NUC runner, before the #2962 memory cut; whole-board analytics requests are refused at the default `ANALYTICS_MAX_MOVEMENTS` |
+| About 12,000 active and 144,000 archived cards (3 years) | Process memory for a cumulative-flow drill-down and concurrent Analytics opens | [Sizing: Measured on a 3-year board](sizing.md#measured-on-a-3-year-board) | Drill-down measured on three runs and concurrent opens on one, on the NUC runner, before 1.3 reduced drill-down memory; whole-board analytics requests are refused at the default `ANALYTICS_MAX_MOVEMENTS` |
 | Backend memory tiers | Suggested pod memory per board size | [Sizing: Suggested memory tiers](sizing.md#suggested-memory-tiers) | Interpolated from earlier peaks, not measured per tier |
 | About 2,400 to 24,000 cards, up to 2,000 swimlanes | Board fetch (`board_full`) latency as the board grows; no errors at any size | [Version benchmarks: Finding the ceiling](../development/load-test-version-benchmarks.md#finding-the-ceiling-max-cards-and-swimlanes) | Measured once on a shared development machine |
 | 10 concurrent users | Board fetch and card search latency against one `daphne` process | [Version benchmarks: larger fixtures and concurrency](../development/load-test-version-benchmarks.md#main-only-larger-fixtures-and-concurrency) | Measured once on a 592-card board and a single dev-mode process; it says little about a scaled deployment |
@@ -92,4 +92,4 @@ Each row links to the page that holds the measurement and says how it was taken.
 
 **Import timing:** see [Import limits](limits-import.md#import-limits) and #3164 for any figure recorded there. This page makes no import-time claim.
 
-**Yes, but:** the laptop and shared-machine figures are for comparing versions, not for capacity planning. For planning, use the [Sizing](sizing.md) tiers and measure your own instance.
+The laptop and shared-machine figures are for comparing versions, not for capacity planning. For planning, use the [Sizing](sizing.md) tiers and measure your own instance.
