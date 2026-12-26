@@ -139,7 +139,7 @@ effective_cache_size = 1GB
 
     - **Analytics time limit:** each analytics request sets PostgreSQL's `statement_timeout` for its session. It can miss its own queries and be left behind on another client's.
     - **Session locks:** the migration lock and the archive-import slots can fail to release, so later imports are refused as busy.
-    - **Server-side cursors:** analytics and exports read large results with Django's `.iterator()`, which can fail mid-read.
+    - **Server-side cursors:** analytics reads large results with Django's `.iterator()`, which can fail mid-read.
 
     If your pooler is in one of these modes, change it to session mode.
 

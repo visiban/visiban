@@ -153,7 +153,7 @@ By default each HTTP request opens and closes its own PostgreSQL connection. Set
 
 **Health checks:** with the pool on, Visiban also enables Django's `CONN_HEALTH_CHECKS`, so a connection that died (PostgreSQL restart or failover) is replaced instead of being handed to a request.
 
-**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions, or put [pgBouncer in session mode](../architecture/scaling.md#postgresql) in front.
+**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions. To stay under it, lower `DATABASE_POOL_MAX_SIZE` or raise `max_connections`; a session-mode pooler does not reduce the connections these pools hold.
 
 - The migrate init container, the CronJobs and the scheduler inherit the same environment, so each of them also opens up to `DATABASE_POOL_MIN_SIZE` connections while it runs; count them too.
 - The migration lock connection deliberately bypasses the pool.
