@@ -33,7 +33,7 @@ Only the first three are required. The rest default to safe local values, but pr
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm` |
 | `OIDC_PROVIDER_NAME` | No | Label on the OIDC login button (default: `SSO`). |
 | `OUTBOUND_TLS_EXTRA_CA_FILE` | No | Path to a PEM file of extra root CAs the server trusts **in addition to** the public roots <span class="vb-version" title="Added in 1.3">1.3+</span> |
-| `LOG_FORMAT` | No | Application log format: `text` (default) or `json`, one JSON object per line. Any other value stops startup. See [JSON logs](monitoring.md#json-logs) <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `LOG_FORMAT` | No | Application log format: `text` (default) or `json`, one JSON object per line. Any other value stops startup. Helm: `backend.settings.logFormat`. See [JSON logs](monitoring.md#json-logs) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `METRICS_ENABLED` | No | Set `true` to serve [operational metrics](monitoring.md#operational-metrics) for Prometheus on their own port (default: `false`) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `METRICS_TOKEN` | With `METRICS_ENABLED` | Bearer token a scraper must send. At least 32 characters of printable ASCII, no spaces <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `METRICS_PORT` | No | Port of the metrics listener (default: `9464`) <span class="vb-version" title="Added in 1.3">1.3+</span> |
@@ -95,7 +95,7 @@ Only the first three are required. The rest default to safe local values, but pr
 - **`METRICS_ENABLED`, `METRICS_TOKEN`, `METRICS_PORT`:**
     - With metrics on, a missing or unusable token, or a port that cannot be opened, stops startup. The message never repeats the token.
     - With metrics off, the token and port do nothing. An invalid port still stops startup.
-    - Never publish the port or proxy to it.
+    - Never publish the port or proxy to it. Helm: the `metrics` block; see [Turn metrics on with Helm](monitoring.md#turn-metrics-on-with-helm).
 - **`WEBHOOK_EGRESS_PROXY`:**
     - Deliveries go through it as a `CONNECT` tunnel to the destination address Visiban already checked. Added in 1.3.
     - Empty (default) delivers directly, as before; `HTTPS_PROXY` is never read for webhooks.

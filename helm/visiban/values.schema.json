@@ -213,6 +213,10 @@
               "minimum": 0,
               "description": "MALLOC_ARENA_MAX: glibc malloc arenas for the backend process (#2879). 0 = glibc's default."
             },
+            "logFormat": {
+              "description": "LOG_FORMAT (#1467): application log format of every backend-image pod.",
+              "enum": ["text", "json"]
+            },
             "gcFreezeAfterStartup": {
               "type": "boolean",
               "description": "GC_FREEZE_AFTER_STARTUP: gc.freeze() after startup (#3008). false = Python's default collector behavior."
@@ -631,6 +635,38 @@
         "enabled": {
           "description": "Requires a CNI that ENFORCES NetworkPolicy (Calico, Cilium). kind's default kindnetd admits the objects and ignores them.",
           "type": "boolean"
+        }
+      }
+    },
+    "metrics": {
+      "description": "Operational metrics for Prometheus (#1467). Off by default. Needs a token from token or existingSecret (templates/_validate.tpl).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "token": { "type": "string" },
+        "existingSecret": { "type": "string" },
+        "existingSecretKey": { "type": "string" },
+        "podMonitor": {
+          "description": "Prometheus Operator PodMonitor (templates/podmonitor.yaml). Needs the operator's CRDs.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "interval": { "type": "string" },
+            "labels": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "networkPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "description": "NetworkPolicy peers admitted to the metrics ports. An empty peer is refused: it would not name anyone.",
+              "type": "array",
+              "items": { "type": "object", "minProperties": 1 }
+            }
+          }
         }
       }
     },

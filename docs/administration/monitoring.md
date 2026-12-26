@@ -75,6 +75,7 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 | `exc_type`, `traceback` | When an exception was logged |
 
 - **Compose:** add `LOG_FORMAT=json` to `.env`, then run `docker compose -f docker-compose.prod.yml up -d`.
+- **Helm:** set `backend.settings.logFormat: json`. It covers the server containers and the scheduled jobs.
 - **On a request record,** `message` is the status text (`Not Found`), not the text you see in the `text` format. Match on `status_code` and `route` instead.
 - **Accept lines that are not JSON.** These are not converted: the server's access log, output that management commands print, anything written before logging is configured at startup, and nginx, PostgreSQL and Valkey output.
 - **Tracebacks are not scrubbed.** They contain the exception's own text, so give log storage the same access rules as the database.
@@ -85,7 +86,7 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 
 Visiban can serve request, WebSocket and live-update counts to Prometheus. It is off by default. The metrics describe the instance only: they never name a board, user or card. (For flow and cycle-time charts, see [Analytics](../features/analytics.md).)
 
-### Turn metrics on
+### Turn metrics on with Docker Compose
 
 1. Generate a token: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
 2. In `.env`, set `METRICS_ENABLED=true` and `METRICS_TOKEN=<the token>`.
@@ -105,6 +106,32 @@ scrape_configs:
 - **The token is required.** With metrics on, a missing token, one shorter than 32 characters, or one with spaces stops startup. A port that is already in use does too.
 - **Not encrypted:** the listener speaks plain HTTP, so keep the scrape on a private network.
 - **Scrape every process.** Each one keeps its own counts from its own start, so add them up in the query. Turned the [analytics process](analytics-process.md) off? Leave that target out.
+
+### Turn metrics on with Helm
+
+Put this in your values file, with the token in the file that holds your secrets:
+
+```yaml
+metrics:
+  enabled: true
+  token: <the token>
+  podMonitor:
+    enabled: true          # needs the Prometheus Operator
+    labels:
+      release: prometheus  # whatever your Prometheus selects by
+  networkPolicy:
+    from:                  # needed when networkPolicy.enabled is true
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+```
+
+- **Ports:** the `backend` container serves port 9464 and the `analytics` container port 9465. No Service or Ingress carries them.
+- **Your own Secret:** set `metrics.existingSecret`, and `metrics.existingSecretKey` if the key is not `metrics-token`. You need this when `secret.existingSecret` is set, and it may be the same Secret. Without a usable token source the chart refuses to render.
+- **Why a `PodMonitor` and not a `ServiceMonitor`:** each process keeps its own counts, so Prometheus has to scrape every container of every replica. A `ServiceMonitor` would also need the metrics ports on a Service.
+- **The operator's labels:** it adds `pod` and `container`, which tell the replicas and the two processes apart, and sets `job` to `<namespace>/<release name>`. Use that in the first alert below.
+- **Without the operator:** leave `podMonitor` off and point your own pod discovery at the two container ports, `metrics` and `an-metrics`.
+- **Network policies:** with `networkPolicy.enabled` and an empty `metrics.networkPolicy.from`, nobody can scrape. Never open port 8000 to Prometheus instead: that lets it reach the whole application without passing nginx.
 
 ### What is measured
 

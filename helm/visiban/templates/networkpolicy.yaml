@@ -110,6 +110,36 @@ spec:
         - port: 8001
           protocol: TCP
     {{- end }}
+{{- $metricsPeers := ((.Values.metrics | default dict).networkPolicy | default dict).from }}
+{{- if and (include "visiban.metricsEnabled" .) $metricsPeers }}
+---
+# Allow the operator's own peers (metrics.networkPolicy.from) → the metrics ports
+# (#1467), and nothing else: never port 8000 or 8001, which would let them past
+# nginx to the whole application. No default peer: the chart cannot know where
+# Prometheus runs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "visiban.fullname" . }}-allow-metrics
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "visiban.backend.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- toYaml $metricsPeers | nindent 8 }}
+      ports:
+        - port: 9464
+          protocol: TCP
+        {{- if .Values.backend.analyticsProcess.enabled }}
+        - port: 9465
+          protocol: TCP
+        {{- end }}
+{{- end }}
 {{- if .Values.postgresql.enabled }}
 ---
 # Allow the backend pod (app container and its migrate init container) → PostgreSQL

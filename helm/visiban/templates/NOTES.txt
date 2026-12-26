@@ -110,6 +110,13 @@ WARNING: The bundled Valkey is unprotected: valkey.auth.enabled=false and
 {{- end }}
 {{- end }}
 
+{{- if and (include "visiban.metricsEnabled" .) .Values.networkPolicy.enabled (not ((.Values.metrics.networkPolicy | default dict).from)) }}
+
+WARNING: metrics are on, but the NetworkPolicy admits nobody to the metrics
+  ports, so Prometheus cannot scrape them. Name who may in
+  metrics.networkPolicy.from. See docs/administration/monitoring.md.
+{{- end }}
+
 {{- $unsafeHosts := include "visiban.unsafeAllowedHosts" . }}
 {{- if and $unsafeHosts .Values.backend.settings.allowUnsafeHosts }}
 

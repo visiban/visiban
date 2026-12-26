@@ -272,6 +272,11 @@ install on kind is therefore not evidence that these policies work. CI's
 With the analytics process on, the backend Service's port `8001` (the `analytics`
 container) admits the frontend pods only; every other client uses port `8000`.
 
+With `metrics.enabled`, only the peers in `metrics.networkPolicy.from` reach the
+metrics ports (`9464` and `9465`). The list is empty by default, so set it, or
+Prometheus is blocked. See
+<https://visiban.gitlab.io/visiban/administration/monitoring/>.
+
 The scheduled-job pods (`component: scheduler`) are already on those lists, as
 are the public-demo seed and reset pods (`component: demo-seed`) while demo mode is on.
 If you add a workload that opens a PostgreSQL or Valkey connection, add its
