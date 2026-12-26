@@ -148,6 +148,7 @@ metrics:
 - **`route`** is the URL pattern, such as `api/share/<str:token>/`, never the address that was requested. A request that matched nothing is `unresolved`, and every MCP request is `/mcp`.
 - **`method`** is `OTHER` for anything that is not a standard method.
 - **`code`** is `500` when the application failed before it answered and `499` when the client left first.
+- **Size is bounded.** Series come only from Visiban's own URL patterns and the standard methods. A scrape is usually around 1 MB, and at most about 7 MB per process if someone tries every method on every URL.
 - **Duration** stops when the response starts, so a long download does not count as slow.
 - **`accepted` includes refusals that need a reason code.** A signed-out user or a non-member is accepted and closed at once, so the browser can read why. `refused` is every handshake that ended without an accept.
 - **Send failures** are messages Valkey did not accept, as in an outage. A message dropped because one connection's queue was full is not counted.
