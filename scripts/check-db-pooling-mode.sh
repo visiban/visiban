@@ -9,7 +9,7 @@
 # Matches a setting (`POOL_MODE: transaction`, `pool_mode = transaction`,
 # `poolMode=transaction`, a `${VAR:-transaction}` default, or a Kubernetes env
 # `name: POOL_MODE` / `value:` pair, with comments between them), not prose.
-# In a `.md` file, a line that also says "not supported" or "unsupported" is
+# In a `.md` or `.mdx` file, a line that also says "not supported" or "unsupported" is
 # allowed, so a page can name the setting it forbids. No other file is.
 #
 # Limits, not caught: a Markdown table row (`| pool_mode | transaction |`), a
@@ -48,7 +48,7 @@ run_check() {
     out="$(awk -v file="$f" '
       {
         line = tolower($0)
-        allowed = (file ~ /[.]md$/ && line ~ /not supported|unsupported/)
+        allowed = (file ~ /[.]mdx?$/ && line ~ /not supported|unsupported/)
         bad = (line ~ /pool_?mode["\047`]?[ \t]*[:=][ \t]*["\047`]?([$][{][a-z0-9_]+:?-["\047]?)?(transaction|statement)/)
         if (named && line ~ /^[ \t]*value[ \t]*:[ \t]*["\047]?([$][{][a-z0-9_]+:?-["\047]?)?(transaction|statement)/) bad = 1
         # A comment line between `name:` and `value:` keeps the pair open.
@@ -101,6 +101,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   expect pass docs/a.md 'POOL_MODE: session'
   expect pass docs/a.md 'Transaction pooling is not supported.'
   expect pass docs/a.md '`pool_mode = transaction` is not supported.'
+  expect pass docs-site/src/content/docs/a.mdx '`pool_mode = transaction` is not supported.'
   expect pass helm/values.yaml '- name: POOL_MODE\n  value: session'
 
   echo "self-test OK: catches transaction and statement pooling settings; allows session and, in Markdown, 'not supported'."
