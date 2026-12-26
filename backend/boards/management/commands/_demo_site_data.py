@@ -69,6 +69,9 @@ A card on its way past that column skips it unless ``cards`` names it, and so do
 most of the finished cards behind the Analytics tab. Without the key, every card
 walks through every column.
 
+A board whose first column holds only unassigned cards sets ``assign_on_pickup``
+(#3529): the history dates each card's assignment at its move out of that column.
+
 ``display`` is an optional dict of the #1391 display-only definition columns
 (``number_prefix``, ``number_suffix``, ``number_decimals``, ``choice_colors``).
 A field value is the string the API would store, except that a

@@ -37,6 +37,9 @@ DEAL_SUPPORT = {
         ("In progress", "#F59E0B", False),
         ("Done", "#10B981", True),
     ],
+    # A Requested card has nobody on it, so its history names somebody only
+    # from the move that picked it up (#3529).
+    "assign_on_pickup": True,
     "column_limits": {"In progress": (8, None)},
     "swimlanes": [
         ("Solutions engineering", "#3B82F6"), ("Overlay specialists", "#8B5CF6"), ("Legal and deal desk", "#F97316"),

@@ -1329,6 +1329,7 @@ class Command(BaseCommand):
         # weight, checklist item and comment it holds gets the activity the
         # API would have written for it.
         people = [u for key, u in users.items() if key != "visitor"]
+        pickup = columns[0] if spec.get("assign_on_pickup") else None
         # A card behind one of the visitor's "assigned" notifications was the
         # visitor's first, assigned by the notification's actor, and has moved
         # on since: the API only notifies the person it assigns.
@@ -1339,16 +1340,18 @@ class Command(BaseCommand):
         for title, card in cards.items():
             if title in assigned:
                 write_activity_trail(card, actors=people, earlier_assignee=users["visitor"],
-                                     earlier_assigned_by=assigned[title])
+                                     earlier_assigned_by=assigned[title], assigned_on_leaving=pickup)
             else:
-                write_activity_trail(card, actors=people)
+                write_activity_trail(card, actors=people, assigned_on_leaving=pickup)
         # After the trail, so its generic rows do not describe these states twice.
         connected.add_card_states(spec, cards, users, anchor)
-        self._add_demo_site_analytics_history(board, users, anchor, spec.get("rework"))
+        self._add_demo_site_analytics_history(
+            board, users, anchor, spec.get("rework"), spec.get("assign_on_pickup", False),
+        )
         return board, cards
 
     @staticmethod
-    def _add_demo_site_analytics_history(board, users, anchor, rework=None):
+    def _add_demo_site_analytics_history(board, users, anchor, rework=None, assign_on_pickup=False):
         """Finished, archived cards for the Analytics tab (#2759), on every board (#2774).
 
         The cards a showcase board shows are too few to give a lane a verdict
@@ -1360,7 +1363,7 @@ class Command(BaseCommand):
         people = [u for key, u in users.items() if key != "visitor"]
         add_analytics_history(
             board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people,
-            rework_column=rework["column"] if rework else None,
+            rework_column=rework["column"] if rework else None, assign_on_pickup=assign_on_pickup,
         )
 
     def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0, weights=None,

@@ -11955,7 +11955,7 @@
         {
           "author": "demo2",
           "body": "Asked our CRO to call their VP Operations directly.",
-          "created_at": "2026-03-11T00:00:00+00:00",
+          "created_at": "2026-03-02T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -12178,6 +12178,17 @@
           "column_name": null
         },
         {
+          "event_type": "comment_added",
+          "from_value": "",
+          "to_value": "",
+          "actor": "demo2",
+          "created_at": "2026-03-02T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Not required",
@@ -12218,17 +12229,6 @@
           "created_at": "2026-03-08T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Legal review",
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo2",
-          "created_at": "2026-03-11T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
           "assigned_by": null,
           "column_name": null
         }
@@ -13247,7 +13247,7 @@
         {
           "author": "demo1",
           "body": "Load test scheduled after the holiday freeze.",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -13455,7 +13455,7 @@
           "from_value": "",
           "to_value": "",
           "actor": "demo1",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,

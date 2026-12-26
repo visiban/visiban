@@ -501,7 +501,7 @@
     },
     {
       "title": "Agree multi-year terms with Summit Financial",
-      "description": "A three-year term at a fixed rate.",
+      "description": "A three-year term.",
       "next_action": "",
       "column": "Needs changes",
       "swimlane": "Contract terms",
@@ -2173,7 +2173,7 @@
     },
     {
       "title": "Approve a 200-user discount for Iberian Software",
-      "description": "The customer asked for a revised proposal with a bigger discount.",
+      "description": "The customer wants a bigger discount for their 200 users.",
       "next_action": "",
       "column": "Needs changes",
       "swimlane": "Pricing",

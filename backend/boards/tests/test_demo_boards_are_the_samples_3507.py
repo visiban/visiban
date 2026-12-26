@@ -636,6 +636,74 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         }
         self.assertEqual(found, self.LANES)
 
+    #: The lane of every child of a deal: the kind of help, or of paperwork, it asks for (#3529).
+    SALES_LANES = {
+        "Walk Harborview's architects through the core ledger design": "Overlay specialists",
+        "Line up a tier-one bank reference for Harborview's deputy CIO": "Executive sponsors",
+        "Answer Harborview's core ledger security questionnaire": "Solutions engineering",
+        "Draft Harborview's core ledger contract terms": "Legal and deal desk",
+        "Assign an overlay AE to Bluefin's claims automation deal": "Overlay specialists",
+        "Prepare Bluefin's claims proof of concept readout": "Solutions engineering",
+        "Approve a three-year ramp for Evergreen's clinical platform": "Legal and deal desk",
+        "Scope services for Evergreen's four new hospitals": "Services",
+        "Settle final terms with Evergreen's procurement team": "Legal and deal desk",
+        "Assign an overlay AE and SA to Keystone's warehouse evaluation": "Overlay specialists",
+        "Write a competitive brief for Keystone's warehouse evaluation": "Solutions engineering",
+        "Turn Granite Peak's data residency redlines": "Legal and deal desk",
+        "Agree two-region terms with Granite Peak's infrastructure team": "Overlay specialists",
+        "Get our CRO on a call with Keystone's VP Operations": "Executive sponsors",
+        "Draft Keystone's base platform renewal proposal": "Legal and deal desk",
+        "Find an underwriting reference customer for Bluefin": "Executive sponsors",
+        "Brief our VP for Bluefin's underwriting alignment call": "Executive sponsors",
+        "Run Altair's fab yield architecture workshop": "Overlay specialists",
+        "Check our state cooperative listing for Orion's fare platform": "Overlay specialists",
+        "Connect Copperline's third NOC to the proof of value": "Solutions engineering",
+        "Prepare Copperline's NOC readout for their SVP": "Solutions engineering",
+        "Draft Copperline's NOC consolidation proposal": "Legal and deal desk",
+        "Draft slides for Orion's public board meeting": "Solutions engineering",
+        "Clear Orion's board meeting slides for public release": "Legal and deal desk",
+        "Answer Halcyon's data residency question for the safety data lake": "Overlay specialists",
+        "Book a security specialist for Copperline's 5G core assessment": "Overlay specialists",
+        "Name a delivery lead for Halcyon's compliance reporting": "Services",
+        "Demo the dashboards to Evergreen's population health team": "Solutions engineering",
+        "Compile Harborview's branch analytics usage review": "Services",
+        "Run the load test for Summit Retail's store inventory sync": "Solutions engineering",
+        "Explain the sepsis model's false positives to Evergreen's clinicians": "Overlay specialists",
+        "Quote the overlay engagement for Keystone's cross-dock pilot": "Legal and deal desk",
+        "Approve a 200-store discount for Atlas Retail Group": "Pricing",
+        "Agree one contract for all Atlas Retail Group stores": "Contract terms",
+        "Approve a volume discount for Brightwave Systems": "Pricing",
+        "Answer Brightwave Systems' security questionnaire": "Security review",
+        "Answer Summit Financial's security questionnaire": "Security review",
+        "Agree multi-year terms with Summit Financial": "Contract terms",
+        "Settle the flagged contract clause with Avon Insurance": "Contract terms",
+        "Answer Avon Insurance's security questionnaire": "Security review",
+        "Approve a multi-year discount for Jeddah Retail": "Pricing",
+        "Answer Cirrus Cloud's security questionnaire": "Security review",
+        "Approve a prepayment discount for Cirrus Cloud": "Pricing",
+        "Answer Coral Coast Health's security questionnaire": "Security review",
+        "Agree a data residency clause with Coral Coast Health": "Contract terms",
+        "Approve a 200-user discount for Iberian Software": "Pricing",
+        "Review Iberian Software's license terms": "Contract terms",
+        "Approve a competitive discount for Outback Mining": "Pricing",
+        "Review the liability cap Outback Mining asked for": "Contract terms",
+        "Draft Acme Corp's annual license contract": "Contract terms",
+        "Approve a three-year discount for Celtic Insurance": "Pricing",
+        "Answer Celtic Insurance's security questionnaire": "Security review",
+        "Approve a package discount for Nordic Finance Group": "Pricing",
+        "Review Frankfurt Finance's data processing agreement": "Contract terms",
+        "Review Vanguard Logistics' renewal and expansion terms": "Contract terms",
+        "Approve a renewal discount for Vanguard Logistics": "Pricing",
+    }
+
+    def test_a_deals_child_cards_sit_in_the_lane_of_the_help_they_ask_for(self):
+        lane = {(name, c["title"]): c["swimlane"] for name in SPECS for c in _active(_sample(name))}
+        found = {
+            child: lane[child_board, child]
+            for parent_board, _parent, child_board, child, *_rest in connected.LINKS if parent_board in self.SALES
+        }
+        self.assertEqual(found, self.SALES_LANES)
+
     #: The territory of every pipeline deal that waits for paperwork (#3529).
     DEAL_LANES = {
         "Atlas Retail Group -- 200-Store Operations Deal": "Japan & Korea",
@@ -686,6 +754,8 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         (connected.OVERLAY, "Pharmacovigilance data lake", "Compliance flagged", "Answer Halcyon's data residency question for the safety data lake"),
         (connected.PIPELINE, "Avon Insurance -- Claims Processing Board", "Legal review flagged", "Settle the flagged contract clause with Avon Insurance"),
         (connected.PIPELINE, "Frankfurt Finance -- Compliance Workflow Deal", "Legal review flagged", "Review Frankfurt Finance's data processing agreement"),
+        (connected.OVERLAY, "Contract renewal at risk", "Asked our CRO", "Get our CRO on a call with Keystone's VP Operations"),
+        (connected.OVERLAY, "Store inventory integration", "Load test scheduled", "Run the load test for Summit Retail's store inventory sync"),
     )
     #: The same, for the comment that reports a child as done.
     REPORTED_BY = (
@@ -790,6 +860,20 @@ class DealSupportTests(_SalesChildBoardTests, SimpleTestCase):
         for card in self.cards.values():
             with self.subTest(card["title"]):
                 self.assertEqual(card["assignee"] is None, card["column"] == "Requested")
+
+    def test_nobody_is_assigned_before_the_request_leaves_requested(self):
+        """Archived cards too: their history is written by a second generator (#3529)."""
+        archived = set()
+        for card in self.data["cards"]:
+            assigned = [a["created_at"] for a in card["activities"] if a["event_type"] == "assignee_change"]
+            if not assigned:
+                continue
+            left = [m["moved_at"] for m in card["movements"] if m["from_column"] == "Requested"]
+            with self.subTest(card["title"]):
+                self.assertTrue(left)
+                self.assertGreaterEqual(min(assigned), min(left))
+            archived.add(bool(card["archived_at"]))
+        self.assertEqual(archived, {True, False})
 
     def test_an_unfilled_overlay_role_is_a_request_nobody_has(self):
         """The overlay's own coverage gaps: a deal that says it has no AE or SA has its request in Requested."""

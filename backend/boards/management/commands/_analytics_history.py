@@ -47,7 +47,7 @@ def history_title(lane_name, seq):
 HISTORY_TITLE_MARK = " -- finished item "
 
 
-def add_analytics_history(board, *, key, actor, anchor, assignees=(), rework_column=None, **counts):
+def add_analytics_history(board, *, key, actor, anchor, assignees=(), rework_column=None, assign_on_pickup=False, **counts):
     """Write the planned finished cards onto ``board``; return how many were written.
 
     ``key`` seeds the plan (the board name, so each board differs and a
@@ -135,7 +135,11 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), rework_col
                 card=card, board=board, card_uid=card.uid, card_title=card.title, actor=actor,
                 event_type="assignee_change", from_value="Unassigned", to_value=card.assignee.username,
             ))
-            activity_stamps.append(at(p.created) + datetime.timedelta(hours=1))
+            # With ``assign_on_pickup`` the card had nobody until it left the first column (#3529).
+            activity_stamps.append(
+                at(next(days for step, days in p.arrivals if step > 0)) if assign_on_pickup
+                else at(p.created) + datetime.timedelta(hours=1)
+            )
         if p.block:
             b = p.block
             column = path[p.arrivals[b.step][0]]
