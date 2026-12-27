@@ -133,7 +133,10 @@ def route_shape(path):
 
 
 def shape_text(text):
-    """``text`` with every path and URL in it reduced to its route shape."""
+    """``text`` with its paths and URLs reduced to their route shape.
+
+    Covers a path that starts with ``/`` and a URL that starts with a scheme.
+    """
 
     def replace(match):
         if match["keep"]:

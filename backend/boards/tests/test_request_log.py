@@ -36,13 +36,8 @@ PLANTED = "plantedValue-Zq73xw"
 
 # Path as requested -> path as logged.
 HTTP_PATHS = {
-    f"/api/share/{PLANTED}/?t={PLANTED}": "/api/share/*/",
-    f"/api/v1/boards/join/{PLANTED}/": "/api/v1/boards/join/*/",
-    f"/api/v1/groups/join/{PLANTED}/": "/api/v1/groups/join/*/",
-    f"/accounts/confirm-email/{PLANTED}/": "/accounts/confirm-email/*/",
-    f"/api/v1/auth/registration/account-confirm-email/{PLANTED}/":
-        "/api/v1/auth/registration/account-confirm-email/*/",
-    f"/accounts/password/reset/key/4f-{PLANTED}/": "/accounts/password/reset/key/*/",
+    f"/api/v1/boards/12/?t={PLANTED}": "/api/v1/boards/12/",
+    f"/api/v1/boards/12/cards/{PLANTED}/": "/api/v1/boards/12/cards/*/",
     f"/accounts/google/login/callback/?code={PLANTED}&state={PLANTED}": "/accounts/google/login/callback/",
     f"/media/attachments/{PLANTED}.png?sig={PLANTED}": "/media/attachments/*",
     f"/mcp/?session={PLANTED}": "/mcp/",

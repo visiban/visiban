@@ -92,7 +92,7 @@ nginx and the backend each write one line per request, with the method, a route-
 
 - **nginx** keeps only the start of the path. Look up the full route in the backend line for the same time.
 - **After the user agent,** nginx writes the `X-Forwarded-For` header, the request time in seconds, the backend's address and the backend's status.
-- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. A request nginx refuses itself, such as `/admin/*` from an address that is not allowed, is a `403` line with `"-"` as the backend's status. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
+- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. A request nginx refuses itself, such as `/admin` from an address that is not allowed (deeper pages are written as `/admin/*`), is a `403` line with `"-"` as the backend's status. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
 - **Backend warnings** such as `Not Found: /api/v1/boards/12/` use the same paths.
 
 **Watch out:** since 1.3, a log parser that reads the full URL or the referrer needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
