@@ -141,6 +141,14 @@ class AccessTests(_Base):
         self.assertIsNone(_client(self.member).get(f"/api/v1/boards/{other.pk}/lane-view/").json()["view"])
 
 
+class HeadTests(_Base):
+    def test_head_answers_like_get_and_the_view_stays_as_it_was(self):
+        self.put(self.manual())
+        response = _client(self.member).head(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.get()["view"]["lane_ids"], self.ids[::-1])
+
+
 class PrivacyTests(_Base):
     def test_no_write_changes_the_board_order_or_records_or_sends_an_event(self):
         before = list(Swimlane.objects.order_by("pk").values_list("pk", "position"))
@@ -472,6 +480,11 @@ class QueryCountTests(_Base):
                 board=self.board, user=User.objects.create_user(username=f"m{i}", password="x"), role="member",
             )
         self.assertEqual(self._count(), before)
+
+    def test_every_board_load_pays_three_queries_when_there_is_no_view(self):
+        self.get()  # warm the per-process caches
+        # The board, the reader's own membership, the view: never the whole roster.
+        self.assertLessEqual(self._count(), 3)
 
 
 class OneRowTests(_Base):

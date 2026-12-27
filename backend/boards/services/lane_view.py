@@ -87,7 +87,11 @@ def _own(board, user):
 
 
 def _last_reorder(board):
-    """``(actor_id, created_at)`` of the newest reorder still in the feed, or ``(None, None)``."""
+    """``(actor_id, created_at)`` of the newest reorder still in the feed, or ``(None, None)``.
+
+    Only event retention bounds the scan when a board has none. That is accepted: it runs for the admin
+    summary and while a changed order is unseen, never on a load without a view.
+    """
     row = (
         BoardEvent.objects.filter(board_id=board.pk, event=EVT_SWIMLANE_REORDERED)
         .order_by("-id").values_list("actor_id", "created_at").first()

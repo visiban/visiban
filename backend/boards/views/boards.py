@@ -2384,7 +2384,7 @@ class BoardViewSet(
     @action(detail=True, methods=["get", "put", "delete"], url_path="lane-view")
     def lane_view(self, request, pk=None):
         """The requesting user's own lane order. Every query is keyed on request.user."""
-        board, role = get_board_for_user(pk, request.user)
+        board, role = get_board_for_user(pk, request.user, slim=True)
         # HEAD answers like GET.
         if request.method in ("GET", "HEAD"):
             return Response(LaneViewStateSerializer(_lane_view.state(board, request.user, role)).data)
@@ -2413,7 +2413,7 @@ class BoardViewSet(
     )
     @action(detail=True, methods=["post"], url_path="lane-view/seen")
     def lane_view_seen(self, request, pk=None):
-        board, _ = get_board_for_user(pk, request.user)
+        board, _ = get_board_for_user(pk, request.user, slim=True)
         body = LaneViewSeenSerializer(data=require_json_object(request))
         body.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -2431,7 +2431,7 @@ class BoardViewSet(
     )
     @action(detail=True, methods=["get"], url_path="lane-order-summary")
     def lane_order_summary(self, request, pk=None):
-        board, role = get_board_for_user(pk, request.user)
+        board, role = get_board_for_user(pk, request.user, slim=True)
         if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
         return Response(LaneOrderSummarySerializer(_lane_view.summary(board, request.user, role)).data)
