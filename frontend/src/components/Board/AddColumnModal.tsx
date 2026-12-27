@@ -28,10 +28,12 @@ interface Props {
   replacesIntake?: boolean;
   /** Focus target when the control that opened the dialog is gone at close (#3336). */
   restoreFocusTo?: () => HTMLElement | null;
+  /** The name already typed in the inline field (#749, "More options…"). */
+  initialName?: string;
 }
 
-export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, positionOptions = [], position = "start", onPositionChange, willBecomeIntake, replacesIntake, restoreFocusTo }: Props) {
-  const [name, setName] = useState("");
+export default function AddColumnModal({ boardId, onAdded, onClose, boardColors, positionOptions = [], position = "start", onPositionChange, willBecomeIntake, replacesIntake, restoreFocusTo, initialName = "" }: Props) {
+  const [name, setName] = useState(initialName);
   const [color, setColor] = useState(COLUMN_COLORS[0]);
   const [wipLimit, setWipLimit] = useState("");
   const [weightLimit, setWeightLimit] = useState("");

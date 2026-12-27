@@ -1,5 +1,5 @@
 import client from "./client";
-import type { User, NoticeKey, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart } from "../types";
+import type { User, NoticeKey, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart, PendingSocialSignup, SocialSignupResult } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -316,3 +316,15 @@ export const getAdminLegacyTokens = (params: { offset?: number } = {}) =>
 // 204 No Content (#3045): a hard delete; the owner's integrations using it stop working.
 export const revokeAdminLegacyToken = (id: number) =>
   client.delete<void>(`/api/v1/admin/legacy-tokens/${id}/`).then(() => undefined);
+
+// The Welcome step (#1318): a first provider sign-in whose email the provider did not
+// verify. All three act on the sign-up held in this browser's session, and answer 410
+// (GET, POST) when there is none.
+export const getPendingSocialSignup = () =>
+  client.get<PendingSocialSignup>("/api/v1/auth/social-signup/").then((r) => r.data);
+
+export const submitSocialSignup = (data: { signup_id: string; name: string; username: string; email: string }) =>
+  client.post<SocialSignupResult>("/api/v1/auth/social-signup/", data).then((r) => r.data);
+
+export const dropPendingSocialSignup = (): Promise<void> =>
+  client.delete("/api/v1/auth/social-signup/").then(() => undefined);

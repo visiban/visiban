@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
-import { EXPANDED_LANE_GRID, columnTrackLine, commitPreview, frameCoalesced, laneHeightPreview, separatorTrackLine, useGestureAbort } from "./boardGrid";
+import { EXPANDED_LANE_GRID, columnTrackLine, commitPreview, frameCoalesced, laneHeightPreview, separatorTrackLine, useGestureAbort, SEPARATOR_FOCUS_CLASS, type InsertSpot } from "./boardGrid";
 
 const DRAG_THRESHOLD = 4; // px — movement beyond this is a resize, not a click
 
@@ -26,7 +26,7 @@ function laneAbove(separator: HTMLElement | null): { lane: HTMLElement | null; g
 
 interface Props {
   isAdmin: boolean;
-  onInsert: () => void;
+  onInsert: (spot: InsertSpot) => void;
   /** Stored min-height of the swimlane immediately above this separator. Undefined on first use. */
   currentHeight?: number;
   /** Called once, on release after a drag, with the swimlane above's new height (the drag itself is painted without state, #3378). */
@@ -55,6 +55,11 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
+    const pressX = e.clientX;
+    const insert = () => {
+      const anchor = containerRef.current;
+      if (anchor) onInsert({ anchor, x: pressX, y: anchor.getBoundingClientRect().bottom });
+    };
     if (canResize) {
       // Use stored height if available, otherwise measure the lane above from the DOM.
       const { lane: prevRow, grid: laneRow } = laneAbove(containerRef.current);
@@ -90,7 +95,7 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
         detach();
         const height = last;
         if (height !== null) commitPreview(preview.end, () => setHeight!(height));
-        if (clicked && isAdmin) onInsert();
+        if (clicked && isAdmin) insert();
       };
       setGestureAbort(() => {
         detach();
@@ -100,14 +105,14 @@ export default function RowSeparator({ isAdmin, onInsert, currentHeight, setHeig
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
     } else if (isAdmin) {
-      onInsert();
+      insert();
     }
   };
 
   return (
     <div
       ref={containerRef}
-      className={`relative flex flex-col select-none w-full ${canResize ? "cursor-row-resize" : isAdmin ? "cursor-pointer" : ""}`}
+      className={`relative flex flex-col select-none w-full ${canResize ? "cursor-row-resize" : isAdmin ? "cursor-pointer" : ""} ${SEPARATOR_FOCUS_CLASS}`}
       style={{ height: 16 }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
