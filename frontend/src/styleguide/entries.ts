@@ -50,7 +50,7 @@ export const ENTRIES: Entry[] = [
   {
     id: "empty-state",
     title: "Empty state",
-    rule: "An empty page or panel section shows a muted decorative icon, a heading and an optional sentence, through SectionEmptyState. Card detail sub-sections use the one-line form instead.",
+    rule: "A page or card state that offers an action uses EmptyState from components/Page: a title, an optional sentence and the action. A section-level state uses SectionEmptyState: a muted decorative icon, a heading and an optional sentence. Card detail sub-sections use the one-line form instead.",
     links: [{ file: STATUS, heading: "Empty states" }],
   },
 ];

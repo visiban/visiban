@@ -1,11 +1,13 @@
 /// <reference types="node" />
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import StyleGuide from "../styleguide/StyleGuide";
 import { ENTRIES } from "../styleguide/entries";
 import { INLINE_MARKUP } from "../styleguide/inlineMarkup";
 import { forceFocus } from "../styleguide/forceFocus";
+import { buttonClasses } from "../components/Page/buttonClasses";
+import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../components/Common/menuItemFocusRing";
 
 /** Heading texts of a markdown file, fenced code blocks skipped. */
 function headings(markdown: string): string[] {
@@ -33,6 +35,19 @@ describe("style guide (#1220)", () => {
 
   it("forces focus utilities without touching the other variants", () => {
     expect(forceFocus("a focus:ring-2 hover:b disabled:c")).toBe("a ring-2 hover:b disabled:c");
+  });
+
+  it.each([
+    ["primary button", buttonClasses("primary")],
+    ["danger button", buttonClasses("danger")],
+    ["warning button", buttonClasses("warning")],
+    ["menu item", MENU_ITEM_FOCUS_RING],
+    ["destructive menu item", MENU_ITEM_FOCUS_RING_DANGER],
+  ])("safelists every forced focus class of the %s", (_name, classes) => {
+    const safelist = /safelist: \[([^\]]*)\]/.exec(readFileSync("tailwind.styleguide.config.js", "utf8"))?.[1] ?? "";
+    const forced = classes.split(" ").filter((c) => c.startsWith("focus:")).map((c) => forceFocus(c));
+    expect(forced.length).toBeGreaterThan(0);
+    for (const c of forced) expect(safelist).toContain(`"${c}"`);
   });
 
   it("renders every entry with its rule links", () => {
@@ -70,6 +85,13 @@ describe("style guide (#1220)", () => {
     expect(readFileSync("index.html", "utf8")).not.toMatch(/style-?guide/i);
     expect(readFileSync("vite.config.ts", "utf8")).not.toMatch(/style-?guide/i);
     expect(readFileSync("tailwind.config.js", "utf8")).toContain('"!./src/styleguide/**"');
-    expect(readFileSync("src/main.tsx", "utf8")).not.toMatch(/styleguide/i);
+    const sources = readdirSync("src", { recursive: true, encoding: "utf8" }).filter(
+      (f) => /\.tsx?$/.test(f) && !/^(styleguide|test)\//.test(f),
+    );
+    expect(sources).toContain("App.tsx");
+    const offenders = sources.filter((f) =>
+      /(?:\bfrom|\bimport)\s*\(?\s*["'][^"'\n]*\/styleguide(?:\/[^"'\n]*)?["']/.test(readFileSync(`src/${f}`, "utf8")),
+    );
+    expect(offenders).toEqual([]);
   });
 });

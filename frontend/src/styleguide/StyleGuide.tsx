@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { BUTTON_VARIANT_CLASSES, buttonClasses, type ButtonVariant } from "../components/Page/buttonClasses";
-import { Button } from "../components/Page/parts";
+import { Button, EmptyState } from "../components/Page/parts";
 import SingleSelectDropdown from "../components/Common/SingleSelectDropdown";
 import SelectDropdown from "../components/Common/SelectDropdown";
 import SectionEmptyState from "../components/Common/SectionEmptyState";
@@ -171,8 +171,21 @@ const InboxIcon = (
   </svg>
 );
 
-function EmptyState() {
-  return <SectionEmptyState icon={InboxIcon} heading="No webhooks yet" description="Add one to send board events to another system." />;
+function EmptyStates() {
+  return (
+    <>
+      <Row label="EmptyState (a page or card, with an action)">
+        <div className="w-full">
+          <EmptyState headingLevel="h4" icon={InboxIcon} title="No boards yet" description="Create one to start tracking work." action={<Button variant="primary">Create a board</Button>} />
+        </div>
+      </Row>
+      <Row label="SectionEmptyState (a section of a page)">
+        <div className="w-full">
+          <SectionEmptyState icon={InboxIcon} heading="No webhooks yet" description="Add one to send board events to another system." />
+        </div>
+      </Row>
+    </>
+  );
 }
 
 const EXAMPLES: Record<Entry["id"], () => ReactNode> = {
@@ -180,7 +193,7 @@ const EXAMPLES: Record<Entry["id"], () => ReactNode> = {
   "focus-rings": FocusRings,
   "dropdown-menus": Dropdowns,
   badges: Badges,
-  "empty-state": EmptyState,
+  "empty-state": EmptyStates,
 };
 
 type Theme = "light" | "dark";
