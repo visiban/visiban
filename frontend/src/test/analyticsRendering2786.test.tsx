@@ -5,6 +5,7 @@ import AnalyticsView from '../components/Board/AnalyticsView'
 import FlowRow, { MAX_SQUARES } from '../components/Board/flowMetrics/FlowRow'
 import { SWIMLANE_ROWS_PAGE } from '../components/Board/flowMetrics/AnalyticsSwimlanes'
 import { formatDate, resolveZone } from '../components/Board/flowMetrics/flowFormat'
+import { pageRegion, queryPageRegion } from './flowMetricsStubs'
 
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 vi.mock('../api/flowMetrics', async () => ({
@@ -97,9 +98,9 @@ describe('a failed Overview refetch (#2786)', () => {
     // A retry that fails the same way takes the line away and puts it back, so it is announced again.
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(alert))
+    await waitFor(() => expect(pageRegion('alert')).not.toBe(alert))
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await waitFor(() => expect(queryPageRegion('alert')).toBeNull())
   })
 
   it('fetches what sits beside the kept charts for the filters they were computed for', async () => {
@@ -130,7 +131,7 @@ describe('a failed Overview refetch (#2786)', () => {
   it('has nothing to keep on a first load: each panel fails in its own frame', async () => {
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     render(<AnalyticsView {...props} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Some panels failed to load.'))
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('Some panels failed to load.'))
     expect(screen.queryByRole('button', { name: /^Old card/ })).toBeNull()
   })
 })
@@ -181,7 +182,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     await screen.findByRole('button', { name: /^Old card/ })
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Break down by swimlane' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 
   it.each([
@@ -194,7 +195,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     await screen.findByTestId('swimlanes-finding')
     vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('network'))
     await pick(user, control, option)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The numbers below are from the last load. They do not reflect your latest filter change.'))
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('The numbers below are from the last load. They do not reflect your latest filter change.'))
   })
 
   it('keeps the table rows when only their refetch fails, with Retry', async () => {
@@ -214,12 +215,12 @@ describe('what the failure line and its controls say and do (#2786)', () => {
     // A retry keeps the rows while it runs and after it fails again.
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(toggle).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(alert))
+    await waitFor(() => expect(pageRegion('alert')).not.toBe(alert))
     expect(toggle).toBeInTheDocument()
     expect(screen.queryByText('Failed to load analytics.')).toBeNull()
     vi.mocked(getBoardAnalytics).mockResolvedValue({ ...rows, days: 30 } as never)
     await user.click(screen.getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await waitFor(() => expect(queryPageRegion('alert')).toBeNull())
   })
 
   it('dates the title row from when the numbers arrived, in both views', async () => {

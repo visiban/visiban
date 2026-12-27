@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsView from '../components/Board/AnalyticsView'
+import { pageRegion } from './flowMetricsStubs'
 
 // Each chart counts its own mounts: a filter change must refetch every panel
 // once and remount none of them, or a keyboard user loses their place and the
@@ -159,7 +160,7 @@ describe('AnalyticsView: one filter bar drives the page without remounting the c
     ] as const) {
       await choose(trigger, option)
       await waitFor(() => expect(vi.mocked(getFlowAttention)).toHaveBeenLastCalledWith(9, filters))
-      await waitFor(() => expect(screen.getByRole('status').textContent).toBe(''))
+      await waitFor(() => expect(pageRegion('status').textContent).toBe(''))
       expect(calls()).toEqual(before.map((n) => n + 1))
       // The heatmap loads only with its Table view open (#2778).
       expect(vi.mocked(getBoardAnalytics)).not.toHaveBeenCalled()

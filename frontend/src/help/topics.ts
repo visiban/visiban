@@ -18,6 +18,7 @@
  *                    analytics.known-limits   features/analytics#known-limits-on-old-boards (page footnote)
  *                    analytics.bottleneck     features/analytics-bottlenecks#bottleneck               (Bottleneck panel)
  *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics-flow-charts#flow-metrics (one per chart; analytics.flow-metrics kept)
+ *                    analytics.throughput-forecast features/analytics-flow-charts#throughput-forecast (Throughput forecast panel)
  *                    analytics.how-work-flows features/analytics-bottlenecks#how-work-flows           ("How work flows" panel heading)
  *                    analytics.work-and-wait  features/flow-metrics#work-and-wait           ("What is wait?" under Where the time goes)
  *                    analytics.blocked        features/analytics-needs-attention#why-cards-get-blocked   (Why cards get blocked)
@@ -116,6 +117,12 @@ export const HELP_TOPICS = {
     anchor: "flow-metrics",
     subject: "the flow metric charts",
     summary: "How to read cycle time, throughput, cumulative flow and WIP age.",
+  },
+  "analytics.throughput-forecast": {
+    path: "features/analytics-flow-charts/",
+    anchor: "throughput-forecast",
+    subject: "the throughput forecast",
+    summary: "How the forecast is worked out, and what 50, 85 and 95% of runs mean.",
   },
   "analytics.how-work-flows": {
     path: "features/analytics-bottlenecks/",

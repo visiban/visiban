@@ -48,7 +48,8 @@ class ParentFixture(GroupingFixture):
         return card
 
     def bad_parent_body(self, metric, parent_id):
-        resp = self.client.get(self.url(metric), {"parent_id": parent_id})
+        question = {"cards": 5} if metric == "forecast" else {}
+        resp = self.client.get(self.url(metric), {"parent_id": parent_id, **question})
         self.assertEqual(resp.status_code, 400, resp.content)
         return resp.json()
 
@@ -191,7 +192,7 @@ class ParentFilterTests(ParentFixture):
 
     def test_every_bad_parent_id_is_one_body(self):
         cases = self.bad_parent_cases()
-        for metric in ("cycle-time", "attention", "swimlanes", "overview"):
+        for metric in ("cycle-time", "attention", "swimlanes", "overview", "forecast"):
             bodies = {name: self.bad_parent_body(metric, pk) for name, pk in cases.items()}
             with self.subTest(metric=metric):
                 self.assertEqual(len({str(body) for body in bodies.values()}), 1, bodies)
