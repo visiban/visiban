@@ -520,6 +520,41 @@ describe('BoardSettingsModal — Members tab', () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
   })
 
+  it('Same for all swimlanes writes the per-swimlane flag; a refusal shows inline, not as a toast (#1456)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    const lanes = [{ id: 1, name: 'North', position: 0 }, { id: 2, name: 'South', position: 1 }]
+    const fields = [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] }, { id: 8, name: 'Region', field_type: 'text', position: 1, choices: [] }]
+    const board = { ...fakeBoard, swimlanes: lanes, swimlane_custom_field_definitions: fields } as never as typeof fakeBoard
+    const tab = (b: typeof fakeBoard) => (
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={b} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" initialSwimlaneId={2} onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>
+    )
+    const { unmount } = render(tab(board))
+    await user.click(screen.getByRole('switch', { name: 'Same for all swimlanes' }))
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ per_swimlane_field_order: true })
+    expect(await screen.findByText('Couldn’t change this setting. Try again.')).toBeInTheDocument()
+    expect(notify).not.toHaveBeenCalled()
+    unmount()
+    render(tab({ ...board, per_swimlane_field_order: true }))
+    expect(screen.getByRole('combobox', { name: 'South, Field order for' })).toBeInTheDocument()
+  })
+
+  it('Escape in the reset dialog closes only that dialog (#1456)', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const lanes = [{ id: 1, name: 'North', position: 0, custom_field_order: [7] }, { id: 2, name: 'South', position: 1 }]
+    const board = { ...fakeBoard, per_swimlane_field_order: true, swimlanes: lanes, swimlane_custom_field_definitions: [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] }] } as never as typeof fakeBoard
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={onClose} initialTab="swimlane-fields" onUpdateBoardSettings={vi.fn()} />)
+    await user.click(screen.getByRole('switch', { name: 'Same for all swimlanes' }))
+    expect(screen.getByRole('dialog', { name: 'Reset 1 swimlane to the board order?' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: /^Reset 1 swimlane/ })).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('raises no toast when a rules toggle save succeeds (#3365)', async () => {
     const user = userEvent.setup()
     const notify = vi.fn()
@@ -4748,7 +4783,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
       <BoardSettingsModal
         currentUserId={null}
         computedValues={{ definitions: [], failed: false, reload: vi.fn(), apply: vi.fn() }}
-        board={{ ...fakeBoard, health_auto_enabled: true, cards_can_have_children: true, columns: [{ id: 1, uid: 'coluid000001', name: 'To Do', position: 0, wip_limit: null } as never], swimlanes: [{ id: 1, name: 'Lane', position: 0 } as never] }}
+        board={{ ...fakeBoard, health_auto_enabled: true, cards_can_have_children: true, columns: [{ id: 1, uid: 'coluid000001', name: 'To Do', position: 0, wip_limit: null } as never], swimlanes: [{ id: 1, name: 'Lane', position: 0 } as never], per_swimlane_field_order: true, swimlane_custom_field_definitions: [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] } as never] }}
         viewPrefs={{ hiddenColumnIds: [], hiddenSwimlaneIds: [] } as never}
         onToggleHiddenColumn={vi.fn()}
         onToggleHiddenSwimlane={vi.fn()}
@@ -4785,7 +4820,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
   // per-row or per-form actions); the ones worth finding have their own entries and direct tests.
   // A radio is covered by its group's legend.
   // Exempt: names that are this fixture's board data, not settings (a column and a lane).
-  const DATA_NAMES = new Set(['to do', 'lane', 'no field sets yet', 'stale after, to do, days', 'never goes stale: to do']) // the last two are one column's row
+  const DATA_NAMES = new Set(['to do', 'lane', 'find a field', 'no field sets yet', 'stale after, to do, days', 'never goes stale: to do']) // a list's search box; the last two are one column's row
   const textOf = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   const isHeading = (el: Element) => ['H3', 'H4', 'LEGEND'].includes(el.tagName)
   // `located` pairs each index entry with the element it resolves to in this panel, resolved once

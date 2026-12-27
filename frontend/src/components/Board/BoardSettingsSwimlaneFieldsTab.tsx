@@ -5,11 +5,13 @@ import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { BoardFull, CustomFieldType, LaneTier, SwimlaneCustomFieldDefinition } from "../../types";
+import type { BoardFull, CustomFieldType, LaneTier, Swimlane, SwimlaneCustomFieldDefinition } from "../../types";
 import { BAND_MAX_COUNT, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
+import { useSwimlaneFieldOrder } from "../../hooks/useSwimlaneFieldOrder";
+import SwimlaneFieldOrderTarget from "./SwimlaneFieldOrderTarget";
 import { Toggle, ToggleField } from "../Common/Toggle";
 import HelpLink from "../Common/HelpLink";
 import {
@@ -41,6 +43,12 @@ interface Props {
   onUpdateBoardSettings?: (patch: Record<string, unknown>) => void;
   /** #2663 — Band fields this screen shows. Omitted (unknown): no "fit on this screen" line. */
   bandSlots?: number;
+  /** #1456 — writes `Board.per_swimlane_field_order` and rejects on failure. Omitted: no "Same for all swimlanes" toggle. */
+  onSetPerLaneOrder?: (perLane: boolean) => Promise<void>;
+  /** #1456 — applies a lane's saved field order to the board. */
+  onUpdateSwimlane?: (resolver: (board: BoardFull) => Swimlane) => void;
+  /** #1456 — open on this lane's order (the lane menu's "Change field order…"); ignored while the board has one order. */
+  initialSwimlaneId?: number;
 }
 
 const ROW_CHIP_NAMES_HELP =
@@ -170,7 +178,7 @@ function formFromDefinition(d: SwimlaneCustomFieldDefinition): FormState {
  * control, a *hard* type lock instead of a soft warning, and different caps.
  * A shared component would carry every one of those as a conditional.
  */
-export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onFieldsUpdated, onUpdateBoardSettings, bandSlots }: Props) {
+export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onFieldsUpdated, onUpdateBoardSettings, bandSlots, onSetPerLaneOrder, onUpdateSwimlane, initialSwimlaneId }: Props) {
   const [fields, setFields] = useState<SwimlaneCustomFieldDefinition[]>(
     () => [...board.swimlane_custom_field_definitions].sort((a, b) => a.position - b.position)
   );
@@ -196,7 +204,11 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const detailsCount = fields.filter((f) => tierOf(f) === "details").length;
   const unset = isLegacyTiers(fields);
   const q = query.trim().toLowerCase();
-  const visibleFields = q ? fields.filter((f) => f.name.toLowerCase().includes(q)) : fields;
+  // #1456: `fields` stays in board order and drives tiers, counts and the band. Only the list, its
+  // sortable context and its announcements follow the picked lane.
+  const order = useSwimlaneFieldOrder({ board, fields, initialSwimlaneId, onSetPerLaneOrder, onUpdateSwimlane });
+  const { lane, listFields } = order;
+  const visibleFields = q ? listFields.filter((f) => f.name.toLowerCase().includes(q)) : listFields;
   /** Why `tier` cannot be chosen for `def`, or null when it can (the server enforces the same rule). */
   const tierBlockedReason = (def: SwimlaneCustomFieldDefinition, tier: LaneTier): string | null => {
     if (tierOf(def) === tier) return null;
@@ -230,7 +242,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   };
   // Keeps DndContext's default keyboard reordering; adds touch press-and-hold (#1287).
   const dragSensors = useDragSensors({ keyboard: true, sortable: true });
-  const fieldDrag = useSortableFieldDrag(fields);
+  const fieldDrag = useSortableFieldDrag(listFields);
 
   // Re-sync from the parent when the board's definitions change for a reason
   // other than this component's own edits (another admin, over the WS
@@ -349,6 +361,8 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           is_admin_only: form.is_admin_only,
         });
         commit([...fields, created]);
+        const own = order.ownLanes.length;
+        if (own > 0) order.setStatus(`${created.name} was added to the end of the board order and to the ${own === 1 ? "1 swimlane with its" : `${own} swimlanes with their`} own order.`);
       } else if (editingId !== null) {
         const updated = await updateSwimlaneCustomFieldDefinition(board.id, editingId, {
           name,
@@ -404,6 +418,13 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
+    if (lane) {
+      const from = listFields.findIndex((f) => f.id === active.id);
+      const to = listFields.findIndex((f) => f.id === over.id);
+      if (from !== -1 && to !== -1) await order.saveOrder(arrayMove(listFields, from, to).map((f) => f.id));
+      return;
+    }
+    order.setStatus("");
     const oldIndex = fields.findIndex((f) => f.id === active.id);
     const newIndex = fields.findIndex((f) => f.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
@@ -449,6 +470,20 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     );
   }
 
+  const findInput = (
+    <>
+      <label htmlFor="swimlane-field-find" className="sr-only">Find a field</label>
+      <input
+        id="swimlane-field-find"
+        type="search"
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setTierError(null); }}
+        placeholder="Find a field"
+        className="w-full sm:w-44 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
+      />
+    </>
+  );
+
   return (
     <div ref={tabRef}>
       <p className="mb-2"><HelpLink topic="swimlane-fields" variant="text" /></p>
@@ -457,9 +492,9 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
           <p ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-fg focus:outline-none">Swimlane fields</p>
-          <p className="text-xs text-fg-tertiary mt-0.5">Choose where each field appears on the lane band. Drag to reorder.</p>
+          <p className="text-xs text-fg-tertiary mt-0.5">{lane ? "Drag to reorder." : "Choose where each field appears on the lane band. Drag to reorder."}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        {!lane && <div className="flex items-center gap-2 shrink-0">
           <span className={`text-xs ${fields.length >= FIELD_CAP - 2 ? "text-warning" : "text-fg-muted"}`}>
             {fields.length} of {FIELD_CAP}
           </span>
@@ -473,11 +508,13 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
               + Add field
             </button>
           )}
-        </div>
+        </div>}
       </div>
       <RowChipNamesSetting board={board} isAdmin onUpdateBoardSettings={onUpdateBoardSettings} />
+      {fields.length > 0 && <SwimlaneFieldOrderTarget order={order} editing={editingId !== null} />}
 
-      {fields.length > 0 && (
+      {lane && <div className="mb-3">{findInput}</div>}
+      {fields.length > 0 && !lane && (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start mb-3 p-3 rounded-lg border border-line bg-sunken" data-testid="swimlane-tier-summary">
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">On the band</p>
@@ -518,15 +555,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
             </div>
           </div>
           <div className="min-w-0 sm:self-end">
-            <label htmlFor="swimlane-field-find" className="sr-only">Find a field</label>
-            <input
-              id="swimlane-field-find"
-              type="search"
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setTierError(null); }}
-              placeholder="Find a field"
-              className="w-full sm:w-44 bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
-            />
+            {findInput}
           </div>
         </div>
       )}
@@ -566,10 +595,12 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
                 def={def}
                 editing={editingId === def.id}
                 // A filtered list is not the whole order, so a drag in it could not say where a field goes.
-                dragDisabled={editingId !== null || q !== ""}
-                show={<TierControl def={def} tier={tierOf(def)} blockedReason={(t) => tierBlockedReason(def, t)} onChange={(t) => void setTier(def, t)} />}
-                onEdit={() => startEdit(def)}
-                onDelete={() => setDeleteTarget(def)}
+                dragDisabled={editingId !== null || q !== "" || (lane !== null && order.saving)}
+                dragHint={editingId !== null || q !== "" ? "Clear the search to reorder fields" : undefined}
+                bandNote={lane !== null && tierOf(def) === "band"}
+                show={lane ? <span className="w-16 text-xs text-fg-secondary shrink-0">{TIER_LABEL[tierOf(def)]}</span> : <TierControl def={def} tier={tierOf(def)} blockedReason={(t) => tierBlockedReason(def, t)} onChange={(t) => void setTier(def, t)} />}
+                onEdit={lane ? undefined : () => startEdit(def)}
+                onDelete={lane ? undefined : () => setDeleteTarget(def)}
               >
                 {editingId === def.id && (
                   <FieldEditPanel
@@ -623,10 +654,10 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
         </div>
       )}
 
-      {fields.length > 0 && editingId === null && fields.length >= FIELD_CAP - 2 && fields.length < FIELD_CAP && (
+      {!lane && fields.length > 0 && editingId === null && fields.length >= FIELD_CAP - 2 && fields.length < FIELD_CAP && (
         <p className="pt-3 text-xs text-warning">{FIELD_CAP - fields.length} field{FIELD_CAP - fields.length === 1 ? "" : "s"} left on this board.</p>
       )}
-      {fields.length >= FIELD_CAP && editingId === null && (
+      {!lane && fields.length >= FIELD_CAP && editingId === null && (
         <p className="text-xs text-fg-muted mt-2">
           This board has reached its {FIELD_CAP}-field limit. Delete a field to add a new one.
         </p>
@@ -641,7 +672,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           <p className="mt-1 text-xs text-fg-muted">
             Hidden fields are left off the band and out of the details count. They are listed last in the lane details, under Hidden on band, and stay in filters and exports. Admin-only fields stay visible to admins only.
           </p>
-          <TierPreview board={board} fields={fields} tierOf={tierOf} bandSlots={bandSlots} />
+          <TierPreview lane={lane ?? board.swimlanes?.[0]} fields={fields} listFields={listFields} tierOf={tierOf} bandSlots={bandSlots} />
         </>
       )}
 
@@ -773,16 +804,20 @@ function TierControl({ def, tier, blockedReason, onChange }: {
  * fields that fit this screen (`bandSlots`) as inline `Label value` pairs, and a Details toggle. Band
  * fields that do not fit are listed first under Details, as on the lane.
  */
-function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
-  board: BoardFull; fields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
+function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_COUNT }: {
+  /** The picked lane (#1456), or the board's first. */
+  lane: Swimlane | undefined;
+  /** In board order: the band, and the Band fields that overflow it. */
+  fields: SwimlaneCustomFieldDefinition[];
+  /** In the picked lane's order: Details and Hidden. */
+  listFields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
 }) {
-  const lane = board.swimlanes?.[0];
   const values = new Map((lane?.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
   const onBand = fields.filter((f) => tierOf(f) === "band");
   // #2663: the same fit as the lane; Band fields past this screen's slots move to the front of Details.
   const band = onBand.slice(0, bandSlots);
-  const details = [...onBand.slice(band.length), ...fields.filter((f) => tierOf(f) === "details")];
-  const hidden = fields.filter((f) => tierOf(f) === "hidden");
+  const details = [...onBand.slice(band.length), ...listFields.filter((f) => tierOf(f) === "details")];
+  const hidden = listFields.filter((f) => tierOf(f) === "hidden");
   // The lane's rule: the toggle shows when something sits behind it (no default-team row in a preview).
   const showToggle = details.length + hidden.length > 0;
   return (
@@ -818,12 +853,18 @@ interface FieldRowProps {
   show?: React.ReactNode;
   editing: boolean;
   dragDisabled: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** Tooltip on a handle that is disabled. */
+  dragHint?: string;
+  /** #1456 — a Band field in a lane's order: say that moving it leaves the band as it is. */
+  bandNote?: boolean;
+  /** Omitted in a lane's order (#1456), where fields are not edited. */
+  onEdit?: () => void;
+  onDelete?: () => void;
   children?: React.ReactNode;
 }
 
-function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children }: FieldRowProps) {
+function FieldRow({ def, editing, dragDisabled, dragHint, bandNote = false, show, onEdit, onDelete, children }: FieldRowProps) {
+  const bandNoteId = useId();
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id: def.id, disabled: dragDisabled });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
 
@@ -842,9 +883,10 @@ function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children
           type="button"
           {...attributes}
           {...listeners}
+          aria-describedby={[attributes["aria-describedby"], bandNote && bandNoteId].filter(Boolean).join(" ") || undefined}
           className="w-4 inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-tertiary hover:text-fg cursor-grab opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           aria-label={`Drag to reorder ${def.name}`}
-          title={dragDisabled && !editing ? "Clear the search to reorder fields" : undefined}
+          title={dragHint}
         >
           <span aria-hidden="true">⋮⋮</span>
         </button>
@@ -859,10 +901,11 @@ function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children
         <span className="flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}>{def.name}</span>
         <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
         {show}
-        <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
+        {onEdit && onDelete && <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
           <button type="button" onClick={onEdit} className="inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}><PencilIcon className="w-3.5 h-3.5" /></button>
           <button type="button" onClick={onDelete} className="inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs text-fg-tertiary hover:text-danger focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded" title={`Delete ${def.name}`} aria-label={`Delete ${def.name}`}>✕</button>
-        </span>
+        </span>}
+        {bandNote && <p id={bandNoteId} className="basis-full text-xs text-fg-muted">Moving this changes Edit swimlane only. The band keeps the board order.</p>}
       </div>
     </div>
   );

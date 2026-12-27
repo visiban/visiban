@@ -2164,8 +2164,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
   const [webhookTakeOverReturn, setWebhookTakeOverReturn] = useState<WebhookTakeOverReturn | null>(null);
+  // #1456: the lane whose "Change field order…" (or phone "Field order") opened the Swimlane fields tab.
+  const [settingsSwimlaneId, setSettingsSwimlaneId] = useState<number | undefined>(undefined);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
+    setSettingsSwimlaneId(undefined);
     setSettingsInitialTab(undefined);
     setSettingsEntryColumnId(undefined);
     setSettingsStaleColumnId(undefined);
@@ -2179,8 +2182,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSettingsInitialTab("fields");
     setShowSettings(true);
   }, []);
-  const openSwimlaneFieldOrder = useCallback(() => {
+  const openSwimlaneFieldOrder = useCallback((laneId: number) => {
     setSettingsInitialTab("swimlane-fields");
+    setSettingsSwimlaneId(laneId);
+    setShowSettings(true);
+  }, []);
+  // "Manage swimlane fields" is about every lane, so it opens on All swimlanes.
+  const openSwimlaneFields = useCallback(() => {
+    setSettingsInitialTab("swimlane-fields");
+    setSettingsSwimlaneId(undefined);
     setShowSettings(true);
   }, []);
 
@@ -5468,7 +5478,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       />
     )}
     {showSettings && (
-      <SectionErrorBoundary section="Board settings" onDismiss={() => setShowSettings(false)}>
+      <SectionErrorBoundary section="Board settings" onDismiss={closeSettings}>
       <BoardSettingsModal
         board={board}
         // #3492: the pointer that opened Settings is gone once the switch is on; focus the checklist heading instead.
@@ -5483,6 +5493,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onFieldSetsUpdated={onFieldSetsApplied}
         onClose={closeSettings}
         initialTab={settingsInitialTab}
+        initialSwimlaneId={settingsSwimlaneId}
         initialEntryColumnId={settingsEntryColumnId}
         initialStaleColumnId={settingsStaleColumnId}
         initialSetting={settingsInitialSetting}
@@ -6546,7 +6557,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               isAdmin={isAdmin}
               allColumns={board.columns}
               onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
-              onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}
+              onManageSwimlaneFields={isAdmin ? openSwimlaneFields : undefined}
               boardColors={boardColors}
               limitFlags={board}
               members={board.members}
@@ -6798,7 +6809,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       computedValues={bandComputedValues}
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}
                       onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
-                      onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}
+                      onManageSwimlaneFields={isAdmin ? openSwimlaneFields : undefined}
                       onCardUpdated={onCardDetailUpdated}
                       overlayCells={gridOverlayState?.cells}
                       overlayLabel={gridOverlayState?.label}
