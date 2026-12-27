@@ -433,6 +433,7 @@ export const sidebar = [
           ['0036-container-base-images-ubi', '0036 Container base images and UBI'],
           ['0037-person-custom-field', '0037 A person custom field type'],
           ['0038-attention-queue-ranking', '0038 Attention queue ranking'],
+          ['0039-classes-of-service', '0039 Classes of service'],
         ]),
       },
     ],

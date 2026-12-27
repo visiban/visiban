@@ -24,6 +24,7 @@
   "time_zone": null,
   "commitment_column": null,
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": "at_risk",
   "health_status_note": "Renewal is over its limit; four renewals score below 30 and wait on an executive review.",
@@ -55,7 +56,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Adoption",
@@ -72,7 +74,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Healthy",
@@ -89,7 +92,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Expansion",
@@ -106,7 +110,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Renewal",
@@ -142,7 +147,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Churned",
@@ -159,7 +165,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     }
   ],
   "swimlanes": [

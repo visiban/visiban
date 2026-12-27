@@ -1262,7 +1262,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       if (!mountedRef.current) {
         const fieldId = patch.custom_field_values?.[0]?.field_definition;
         const name = board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? PATCH_FIELD_LABELS[Object.keys(patch)[0]];
-        toast.notify(lateSaveFailureToast(card, name ?? "Change", err)); // `card`: the saved title, not one typed here.
+        toast.notify(lateSaveFailureToast(card, name ?? "Change", err, viewerIsAdmin)); // `card`: the saved title, not one typed here.
       }
       throw err;
     } finally {
@@ -1270,10 +1270,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
+  // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
+  const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
-    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err)}`);
+    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
     setFieldSaveFailures((n) => n + 1);
   };
   const reportFieldSaveFailure = (what: string, err: unknown) => {
@@ -1404,7 +1406,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // the shared failureReason stays generic for the bulk toolbar.
   const moveFailureMessage = (err: unknown): string => {
     const reason = failureReason(err);
-    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown } } } | null)?.response?.data;
+    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown; class_name?: unknown } } } | null)?.response?.data;
     // A swimlane limit (#1150) is named as the swimlane: the column it also
     // carries is only the target cell's.
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
@@ -1416,6 +1418,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       return `Card could not be moved — "${body.column_name}" has entry requirements this card doesn't meet.`;
     }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
+      // #1103: a class limit names the class; the column itself may have room.
+      if (typeof body.class_name === "string") return `Card could not be moved — "${body.column_name}" has reached its ${body.class_name} limit.`;
       return `Card could not be moved — "${body.column_name}" has reached its limit.`;
     }
     return `Card could not be moved — ${reason}.`;
@@ -3676,7 +3680,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     sets={board.custom_field_sets ?? []}
                     values={localCard.custom_field_values}
                     canEdit={canEditContent}
-                    isAdmin={board.current_user_role === "admin"}
+                    isAdmin={viewerIsAdmin}
                     onOpenBoardSettings={onOpenBoardSettings}
                     reveal={revealFieldId}
                     onRevealed={() => setRevealFieldId(null)}
@@ -3724,6 +3728,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   disabled={!canEditContent}
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
+                                  isAdmin={viewerIsAdmin}
                                   onSave={(v) => saveCustomField(definition.id, v)}
                                   onLateFailure={(err) => reportLateCustomField(definition.id, err)}
                                 />

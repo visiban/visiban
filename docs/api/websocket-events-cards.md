@@ -171,7 +171,7 @@ and `card.updated`, which clients could not apply.*
 
 ### `override` on card placement events (since 1.3)
 
-`card.moved`, `card.created` and `card.unarchived` carry an additive top-level `override` object, present only when the placement overrode a Block WIP limit, weight limit or entry requirement (`kinds` may include `entry_requirements`). Every other payload is unchanged.
+`card.moved`, `card.created` and `card.unarchived` carry an additive top-level `override` object, present only when the placement overrode a Block WIP limit, weight limit, class limit (since 1.3) or entry requirement (`kinds` may include `entry_requirements`). Every other payload is unchanged.
 
 ```json
 { "kinds": ["wip"], "actor_basis": "assignee", "actor": { "id": 1, "username": "ada" }, "reason": "Customer deadline" }

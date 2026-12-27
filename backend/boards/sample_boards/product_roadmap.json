@@ -24,6 +24,7 @@
   "time_zone": null,
   "commitment_column": null,
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": "on_track",
   "health_status_note": "Twelve features are in build; Beta is one over its limit.",
@@ -55,7 +56,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Validated",
@@ -72,7 +74,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Scoped",
@@ -89,7 +92,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Prioritized",
@@ -106,7 +110,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "In Build",
@@ -136,7 +141,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Beta",
@@ -153,7 +159,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Launched",
@@ -170,7 +177,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Monitoring",
@@ -187,7 +195,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     }
   ],
   "swimlanes": [

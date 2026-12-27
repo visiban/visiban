@@ -1,5 +1,6 @@
-import type { Column, EntryEnforcement, Swimlane } from "../types";
+import type { ClassWipLimits, Column, EntryEnforcement, Swimlane } from "../types";
 import type { StageRemapEntry } from "../api/boards";
+import { classLimitsText } from "./classLimits";
 import { stageSubColumns } from "./stages";
 import { ENTRY_MODE_LABEL } from "./entryRequirementsEditor";
 
@@ -65,6 +66,7 @@ export const CONFIGURATION_FIELD_LABEL: Record<string, string> = {
   color: "Color",
   allow_card_creation: "Allow card creation",
   wip_limit: "WIP limit",
+  class_wip_limits: "Class limits",
   weight_limit: "Weight limit",
   never_stale: "Never goes stale",
   staleness_threshold_days: "Stale after (days)",
@@ -93,6 +95,7 @@ export function configurationValueText(field: string, value: unknown, fieldName:
   if (field === "tracks" && Array.isArray(value)) {
     return value.length ? value.map((v) => (typeof v === "number" ? fieldName(v) ?? `field ${v}` : String(v))).join(", ") : "none";
   }
+  if (field === "class_wip_limits") return classLimitsText(value as ClassWipLimits);
   if (field === "policy" && typeof value === "object") {
     const p = value as { entry?: string[]; done?: string[]; mode?: string };
     const n = (k: number, one: string) => `${k} ${one} ${k === 1 ? "criterion" : "criteria"}`;

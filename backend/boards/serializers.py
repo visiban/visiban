@@ -37,6 +37,7 @@ from groups.serializers import (
 )
 
 from .services import lane_field_tiers
+from .services.class_limits import is_class_field
 from .services.computed_values import definition_version
 from .services.staleness import MSG_ZERO_BOARD as _STALENESS_MSG_ZERO_BOARD
 from .broadcast import (
@@ -683,7 +684,22 @@ class StalenessDaysField(serializers.Field):
         return value
 
 
+@extend_schema_field({
+    "type": "object", "nullable": True, "required": ["field", "limits"],
+    "properties": {
+        "field": {"type": "integer"},
+        "limits": {"type": "object", "additionalProperties": {"type": "integer", "nullable": True}},
+    },
+})
+class ClassWipLimitsField(serializers.JSONField):
+    """``Column.class_wip_limits`` (#1103); ``ColumnSerializer`` validates it against the board."""
+
+
 class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
+    # Additive (#1103). Writable by board admins only, like every column field.
+    class_wip_limits = ClassWipLimitsField(
+        required=False, allow_null=True, help_text=field_enforcement.COLUMN_CLASS_WIP_LIMITS,
+    )
     policy = ColumnPolicyField(
         required=False, allow_null=True, help_text=field_enforcement.COLUMN_POLICY,
     )
@@ -723,7 +739,7 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "id", "uid", "name", "position", "color", "wip_limit", "weight_limit",
             "allow_card_creation", "is_done", "policy", "sub_columns", "tracks",
             "entry_enforcement", "entry_requirements",
-            "staleness_threshold_days", "never_stale", "last_sub_column_is_work",
+            "staleness_threshold_days", "never_stale", "last_sub_column_is_work", "class_wip_limits",
             "effective_staleness_threshold_days", "staleness_source",
         ]
         read_only_fields = ["uid", "entry_enforcement"]
@@ -761,6 +777,44 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
         from .services.cards import active_wip_limit
 
         return active_wip_limit(value)
+
+    def validate_class_wip_limits(self, value):
+        """The board's class field and its choices only (#1103); see ``clean_class_limits``.
+
+        With no board in the context there is no class field to match, so any
+        new limit is refused.
+        """
+        from .services.class_limits import (
+            ClassLimitsInvalid, clean_class_limits, current_class_field, same_limits,
+        )
+
+        stored = self.instance.class_wip_limits if isinstance(self.instance, Column) else None
+        if value is None or same_limits(value, stored):
+            return value  # no query for a body that echoes what it read
+        board = self.context.get("board") or (self.instance.board if isinstance(self.instance, Column) else None)
+        try:
+            return clean_class_limits(
+                value, field=current_class_field(board.pk) if board is not None else None, stored=stored,
+            )
+        except ClassLimitsInvalid as exc:
+            raise serializers.ValidationError(str(exc)) from None
+
+    def recheck_class_limits_under_lock(self):
+        """Validate the submitted class limits again under the board row lock (#1103).
+
+        A column PATCH is validated before the view takes that lock, so a class
+        renamed, removed or replaced in between would leave a limit nobody can
+        see. Every writer of the class field or its choices takes the board row
+        first. Call after the lock and before ``save()``.
+        """
+        if self.validated_data.get("class_wip_limits") is None:
+            return
+        try:
+            self.validated_data["class_wip_limits"] = self.validate_class_wip_limits(
+                self.validated_data["class_wip_limits"]
+            )
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"class_wip_limits": exc.detail})
 
     @extend_schema_field({"type": "string", "enum": ["board", "column", "never", "done"]})
     def get_staleness_source(self, obj):
@@ -836,6 +890,9 @@ class PublicColumnSerializer(ColumnSerializer):
                 # How the team's reports count time (#3493); the share view
                 # shows bare sub-column counts, so a visitor has no use for it.
                 "last_sub_column_is_work",
+                # A working limit (#1103), named by the choices of a custom
+                # field, which the share view does not define.
+                "class_wip_limits",
             )
         ]
 
@@ -2194,7 +2251,7 @@ class ChoiceRenamesField(serializers.JSONField):
     :class:`ChoiceColorsField`; the rules live in :func:`clean_choice_renames`."""
 
 
-def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
+def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension, is_class_field=False):
     """Validate a ``{old choice: new choice}`` map and return it trimmed (#3489).
 
     The server receives a whole new choice list, so it cannot tell a rename from
@@ -2210,6 +2267,9 @@ def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
     A new name that is a stored choice not itself renamed is refused: cards
     already hold it, so two choices would merge and a card could change from
     done to open. Swaps and chains rename every name they touch, so they pass.
+
+    ``is_class_field`` allows it on the board's class of service field too
+    (#1103): without a rename its cards would leave their class, and its limit.
     """
     def refuse(message):
         # A list, so the body has one shape whether validate() or the view's
@@ -2234,8 +2294,8 @@ def clean_choice_renames(renames, *, stored_choices, new_choices, is_dimension):
         return {}
     if stored_choices is None or new_choices is None:
         refuse("Choice renames need the new choice list in the same request, on an existing field.")
-    if not is_dimension:
-        refuse("Choice renames can only be used on a check.")
+    if not (is_dimension or is_class_field):
+        refuse("Choice renames can only be used on a check or the board's class of service field.")
     if any(old not in stored_choices for old in cleaned):
         refuse("This field's choices have changed. Reload and try again.")
     for new in cleaned.values():
@@ -2559,6 +2619,8 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             stored_choices=instance.choices_json if instance is not None else None,
             new_choices=attrs["choices_json"] if choices_submitted else None,
             is_dimension=attrs.get("is_dimension", instance.is_dimension if instance else False),
+            # A query, so only for a body that renames something.
+            is_class_field=bool(renames) and is_class_field(instance),
         )
         validate_number_format(attrs, instance, field_type)
         validate_choice_colors(attrs, instance, field_type)
@@ -6560,6 +6622,16 @@ SWIMLANE_ROLLUP_FIELD_HELP = (
 )
 
 
+CLASS_OF_SERVICE_FIELD_HELP = (
+    "Id of the board's dropdown card field whose choices are its classes of "
+    "service (#1103), or null for none. Each column can then limit its cards of "
+    "a class (class_wip_limits). A card's class is its value for this field in "
+    "custom_field_values; priority is separate. Changing this setting makes the "
+    "limits written for the previous field inactive, and changing it back "
+    "restores them. Deleting the field sets this to null."
+)
+
+
 class _BoardRollupFieldRelatedField(serializers.PrimaryKeyRelatedField):
     """Board-scoped lookup for ``Board.swimlane_rollup_field`` (#2275).
 
@@ -6590,6 +6662,15 @@ class _BoardRollupFieldRelatedField(serializers.PrimaryKeyRelatedField):
         if not isinstance(board, Board):
             return CustomFieldDefinition.objects.none()
         return CustomFieldDefinition.objects.filter(board=board)
+
+
+class _BoardClassFieldRelatedField(_BoardRollupFieldRelatedField):
+    """The same board-scoped lookup for ``Board.class_of_service_field`` (#1103)."""
+
+    default_error_messages = {
+        **_BoardRollupFieldRelatedField.default_error_messages,
+        "not_an_id": "class_of_service_field must be a field id or null.",
+    }
 
 
 _PARENT_NAME_MAX = 24
@@ -6820,6 +6901,10 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     swimlane_rollup_field = _BoardRollupFieldRelatedField(
         allow_null=True, required=False, help_text=SWIMLANE_ROLLUP_FIELD_HELP,
     )
+    # #1103: the same gate and lookup; the type rule is validate_class_of_service_field.
+    class_of_service_field = _BoardClassFieldRelatedField(
+        allow_null=True, required=False, help_text=CLASS_OF_SERVICE_FIELD_HELP,
+    )
 
     # #2208 part 2: where Add child creates a new child card. ID only, never a
     # nested name: board.updated carries this payload to every member of
@@ -6843,7 +6928,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended", "class_of_service_field"]
         read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -6921,6 +7006,20 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             raise serializers.ValidationError(
                 "swimlane_rollup_field must be a number field."
             )
+        return value
+
+    def validate_class_of_service_field(self, value, stored_id=None):
+        """Only a dropdown gives a card exactly one class (#1103).
+
+        The stored id is accepted unchanged after a retype, as for
+        ``swimlane_rollup_field`` above and for the same reason.
+        """
+        if stored_id is None:
+            stored_id = getattr(self.instance, "class_of_service_field_id", None)
+        if value is not None and value.pk != stored_id and (
+            value.field_type != CustomFieldDefinition.FieldType.DROPDOWN
+        ):
+            raise serializers.ValidationError("class_of_service_field must be a dropdown field.")
         return value
 
     def validate_group(self, value):
@@ -7127,21 +7226,24 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         the same 400 a request naming it afterward would get. Call after the
         board lock and before ``save()``.
         """
-        chosen = self.validated_data.get("swimlane_rollup_field")
+        self._recheck_field_choice(board, "swimlane_rollup_field", self.validate_swimlane_rollup_field)
+
+    def recheck_class_field_under_lock(self, board):
+        """The same re-read for ``class_of_service_field`` (#1103)."""
+        self._recheck_field_choice(board, "class_of_service_field", self.validate_class_of_service_field)
+
+    def _recheck_field_choice(self, board, name, validate):
+        chosen = self.validated_data.get(name)
         if chosen is None:
             return
         fresh = CustomFieldDefinition.objects.filter(pk=chosen.pk, board=board).first()
         if fresh is None:
-            message = self.fields["swimlane_rollup_field"].error_messages["does_not_exist"]
-            raise serializers.ValidationError(
-                {"swimlane_rollup_field": [message.format(pk_value=chosen.pk)]}
-            )
+            message = self.fields[name].error_messages["does_not_exist"]
+            raise serializers.ValidationError({name: [message.format(pk_value=chosen.pk)]})
         try:
-            self.validated_data["swimlane_rollup_field"] = self.validate_swimlane_rollup_field(
-                fresh, stored_id=board.swimlane_rollup_field_id
-            )
+            self.validated_data[name] = validate(fresh, stored_id=getattr(board, f"{name}_id"))
         except serializers.ValidationError as exc:
-            raise serializers.ValidationError({"swimlane_rollup_field": exc.detail})
+            raise serializers.ValidationError({name: exc.detail})
 
     @extend_schema_field(GroupBriefSerializer(allow_null=True))
     def get_group_detail(self, obj):
@@ -7553,6 +7655,9 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
     swimlane_rollup_field = serializers.PrimaryKeyRelatedField(
         read_only=True, allow_null=True, help_text=SWIMLANE_ROLLUP_FIELD_HELP,
     )
+    class_of_service_field = serializers.PrimaryKeyRelatedField(
+        read_only=True, allow_null=True, help_text=CLASS_OF_SERVICE_FIELD_HELP,
+    )
 
     # Additive (#2089): a change-feed position computed by BoardViewSet.full()
     # before it reads the board, so it is not on the instance. See get_event_cursor.
@@ -7592,6 +7697,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "card_sections",
             # Additive (#2894): read-only; written by POST /boards/{id}/weight-limits/.
             "weight_limits_suspended",
+            # Additive (#1103): the class of service field; written via PATCH /boards/{id}/.
+            "class_of_service_field",
         ]
         # `group` is read-only here: this serializer only renders /full/, and a
         # group change goes through BoardSerializer.validate_group or move-group.

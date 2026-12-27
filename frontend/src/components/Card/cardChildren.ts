@@ -139,7 +139,8 @@ export interface MoveTargetState {
 
 /**
  * What the in-sheet Move picker does with a column (#2209: the picker honors the child board's WIP mode).
- * It mirrors the move endpoint for this viewer, so a disabled row is exactly a move the server would refuse:
+ * It mirrors the move endpoint's column WIP limit for this viewer, not every refusal: a class limit is not forecast
+ * here (#3556), so an enabled row can still be refused by one. For the WIP limit:
  * advisory limits (neither flag) never block; enforced limits block every role but a board admin (and, with
  * the board's switch on, the card's assignee, who gives a reason; #1923), who move with `?force=true`;
  * a hard limit blocks every role. A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.

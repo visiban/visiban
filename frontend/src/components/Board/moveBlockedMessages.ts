@@ -62,6 +62,7 @@ export function entryRequirementCount(n: number): string {
 const SENTENCE_CODES = new Set<string>([
   "wip_limit_exceeded", "wip_hard_blocked", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded", "class_wip_hard_blocked",
 ]);
 
 /**
@@ -104,6 +105,11 @@ export function toastBody(error: MoveBlockedError, fields?: UnmetFields): string
     const s = error.wip_limit !== 1 ? "s" : "";
     return `Swimlane "${error.swimlane_name}" is at its limit of ${error.wip_limit} card${s} (${error.current_count} active).`;
   }
+  // A class limit (#1103) names the class: the column itself may have room.
+  if (error.code === "class_wip_limit_exceeded" || error.code === "class_wip_hard_blocked") {
+    const s = error.wip_limit !== 1 ? "s" : "";
+    return `"${error.column_name}" is at its ${error.class_name} limit of ${error.wip_limit} card${s} (${error.current_count} active).`;
+  }
   const proposed = error.current_weight + error.card_weight;
   if (error.code === "swimlane_weight_limit_exceeded") {
     return `Swimlane "${error.swimlane_name}" has ${error.current_weight} weight — adding this card (+${error.card_weight}) would reach ${proposed} of ${error.weight_limit}.`;
@@ -111,15 +117,24 @@ export function toastBody(error: MoveBlockedError, fields?: UnmetFields): string
   return `"${error.column_name}" has ${error.current_weight} weight — adding this card (+${error.card_weight}) would reach ${proposed} of ${error.weight_limit}.`;
 }
 
-/** Codes of the six limit refusals (column and swimlane). */
+/** Codes of the eight limit refusals (column, swimlane and class). */
 const LIMIT_REFUSAL_CODES = new Set<string>([
   "wip_limit_exceeded", "wip_hard_blocked", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded", "class_wip_hard_blocked",
 ]);
 
 /** The container a limit refusal is on: the column, or the swimlane for the three swimlane codes (#3231). */
 function limitContainer(error: LimitRefusal): string {
   return error.code.startsWith("swimlane_") ? (error as { swimlane_name: string }).swimlane_name : (error as { column_name: string }).column_name;
+}
+
+/** The next step for a class limit (#1103): only a card of that class makes room, so the class is named. */
+function classNextStep(error: ClassLimitRefusal, eligibility: OverrideEligibility | undefined, isAdmin: boolean): string | null {
+  const move = `ove a card with class "${error.class_name}" out of "${error.column_name}"`;
+  if (isHardLimit(error.code)) return `To unblock, m${move}, or ${isAdmin && !eligibility ? "raise the limit in Column settings" : "ask an admin to raise the class limit"}.`;
+  if (!eligibility) return `M${move} first, or ${isAdmin ? "raise the limit in Column settings" : "ask a board admin to raise the limit"}.`;
+  return eligibility.kind === "none" ? `M${move} first, or ask a board admin to move it anyway.` : null;
 }
 
 export const NEXT_STEP_HARD = (name: string) => `To unblock, move a card out of "${name}", or ask an admin to raise the WIP limit.`;
@@ -135,6 +150,7 @@ export const NEXT_STEP_HARD_INLINE_ADMIN = (name: string, swimlane = false) => `
  * assignee) or when `overrideHint` already names who to ask (self_assigned, other_member).
  */
 export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibility, isAdmin = false): string | null {
+  if (isClassLimit(error)) return classNextStep(error, eligibility, isAdmin);
   const name = limitContainer(error);
   const swimlane = error.code.startsWith("swimlane_");
   // `isAdmin` applies to the inline path only (no eligibility): those surfaces have no force action.
@@ -145,7 +161,7 @@ export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibi
 
 /** True for the hard WIP refusals, which no role can override. */
 export function isHardLimit(code: string): boolean {
-  return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked";
+  return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked" || code === "class_wip_hard_blocked";
 }
 
 export function toastTitle(error: MoveBlockedError): string {
@@ -160,6 +176,8 @@ export function toastTitle(error: MoveBlockedError): string {
   if (error.code === "maintenance_mode") return "The instance is temporarily read-only";
   if (error.code === "wip_hard_blocked") return "Column at capacity — no exceptions";
   if (error.code === "swimlane_wip_hard_blocked") return "Swimlane at capacity — no exceptions";
+  if (error.code === "class_wip_hard_blocked") return "Class at capacity — no exceptions";
+  if (error.code === "class_wip_limit_exceeded") return "Class limit reached";
   if (error.code === "entry_requirements_unmet") return `Can't move to ${error.column_name}`;
   return error.code === "wip_limit_exceeded" || error.code === "swimlane_wip_limit_exceeded"
     ? "WIP limit reached"
@@ -171,7 +189,7 @@ export function toastTitle(error: MoveBlockedError): string {
  *
  * Card create and restore return the move endpoint's limit bodies verbatim,
  * so they reuse this toast's own title and body copy rather than inventing a
- * second wording. Returns null for anything that is not one of the six
+ * second wording. Returns null for anything that is not one of the eight
  * limit codes, so callers keep their existing generic message for every other
  * failure. No override is offered: the inline surfaces have no force action.
  */
@@ -192,15 +210,23 @@ export function entryRefusal(err: unknown): Extract<MoveBlockedError, { code: "e
   return { ...data, unmet: Array.isArray(data.unmet) ? data.unmet : [], also: alsoSentences(data.also) };
 }
 
-/** The six limit refusal bodies (WIP soft, WIP hard, weight; column and swimlane). */
+/** The eight limit refusal bodies (WIP soft, WIP hard, weight; column and swimlane; class WIP soft and hard, #1103). */
 export type LimitRefusal = Extract<
   MoveBlockedError,
   {
     code:
       | "wip_limit_exceeded" | "wip_hard_blocked" | "weight_limit_exceeded"
-      | "swimlane_wip_limit_exceeded" | "swimlane_wip_hard_blocked" | "swimlane_weight_limit_exceeded";
+      | "swimlane_wip_limit_exceeded" | "swimlane_wip_hard_blocked" | "swimlane_weight_limit_exceeded"
+      | "class_wip_limit_exceeded" | "class_wip_hard_blocked";
   }
 >;
+
+/** A refusal by the column's limit for the card's class (#1103). */
+export type ClassLimitRefusal = Extract<MoveBlockedError, { code: "class_wip_limit_exceeded" | "class_wip_hard_blocked" }>;
+
+export function isClassLimit(refusal: LimitRefusal): refusal is ClassLimitRefusal {
+  return refusal.code === "class_wip_limit_exceeded" || refusal.code === "class_wip_hard_blocked";
+}
 
 /**
  * The typed 409 body of a column-limit refusal, or null for anything else
@@ -230,6 +256,10 @@ export function limitCounts(refusal: LimitRefusal): string {
     // The popover names the column, so the row is named here (#1150).
     const s = refusal.wip_limit !== 1 ? "s" : "";
     return `Swimlane "${refusal.swimlane_name}": limit ${refusal.wip_limit} card${s}, ${refusal.current_count} active.`;
+  }
+  if (isClassLimit(refusal)) {
+    const s = refusal.wip_limit !== 1 ? "s" : "";
+    return `${refusal.class_name} limit ${refusal.wip_limit} card${s}, ${refusal.current_count} active.`;
   }
   if (refusal.code === "weight_limit_exceeded") {
     return `Weight would reach ${refusal.current_weight + refusal.card_weight} of ${refusal.weight_limit} (this card +${refusal.card_weight}).`;

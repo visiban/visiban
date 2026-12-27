@@ -1,4 +1,5 @@
 import type { Card, Column, ColumnPolicy, ColumnPolicyMode } from "../types";
+import { classLimitReading, type ClassLimitRow } from "./classLimits";
 
 /**
  * Explicit column policies (#1101): shared rules for the header affordance,
@@ -27,6 +28,22 @@ function countPhrase(n: number, kind: "entry" | "done"): string {
 /** "3 entry criteria, 2 done criteria" — the counts in the header button's name. */
 export function policyCountSummary(policy: ColumnPolicy): string {
   return `${countPhrase(policy.entry.length, "entry")}, ${countPhrase(policy.done.length, "done")}`;
+}
+
+/**
+ * What the Policy button says after the column's name: the criteria counts, then every class limit (#1103), so a class
+ * over its limit is heard without opening the popover.
+ */
+export function policyButtonSummary(policy: ColumnPolicy | null, classRows: readonly ClassLimitRow[]): string {
+  return [
+    ...(policy ? [policyCountSummary(policy)] : []),
+    ...(classRows.length > 0 ? [`class limits: ${classRows.map((r) => `${r.name} ${classLimitReading(r)}`).join(", ")}`] : []),
+  ].join("; ");
+}
+
+/** Whether any class in the column is over its limit: the Policy button's warning mark. */
+export function anyClassOver(classRows: readonly ClassLimitRow[]): boolean {
+  return classRows.some((r) => r.state === "over");
 }
 
 export const POLICY_MODE_LABEL: Record<ColumnPolicyMode, string> = {

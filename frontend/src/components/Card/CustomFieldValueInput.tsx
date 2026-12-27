@@ -124,6 +124,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   // change while "hello w" was being typed, and cancelled its save.
   const same = (a: string, b: string) => sameStoredValue(definition.field_type, a, b);
   const [syncedValue, setSyncedValue] = useState(value);
+  const savedRef = useRef(value ?? "");
+  savedRef.current = value ?? "";
   if (value !== syncedValue) {
     const next = value ?? "";
     const hasDraft = !same(local, syncedValue ?? "") && local !== sent[sent.length - 1];
@@ -641,7 +643,13 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           label="— No value —"
           options={options}
           selected={local || null}
-          onChange={(v) => { const next = v ?? ""; setLocal(next); void send(next); }}
+          onChange={(v) => {
+            const next = v ?? "";
+            setLocal(next);
+            // A host that hands its save back gets the saved choice shown again when it is refused (#1103): the
+            // card is not in the class the trigger would otherwise still name. A newer pick is left alone.
+            void Promise.resolve(send(next)).catch(() => setLocal((cur) => (cur === next ? savedRef.current : cur)));
+          }}
           className={size === "md" ? `w-full justify-between ${dashed}` : dashed || undefined}
           escapePriority={escapePriority}
           ariaLabel={definition.name}

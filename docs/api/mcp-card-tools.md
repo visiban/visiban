@@ -131,7 +131,7 @@ Lists a board's columns, ordered by position. All board roles may call it.
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
+**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, class_wip_limits, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `class_wip_limits` (since 1.3) is `{class name: limit}`, only the [class limits](board-columns.md#class-limits-since-13) that apply now, `{}` for none; REST's `field` id is left out. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
 
 **Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)). *(1.3+)* `wip_limit` `null` or `0` means no limit; a `0` is never enforced, and a column write of `0` or less is stored as `null`.
 
@@ -225,6 +225,7 @@ With `position`, the create and the reorder are one transaction: if the call ret
 
 - A create into a full column returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded`.
 - A create into a full swimlane (when the target column counts toward its limits) returns `swimlane_wip_limit_exceeded`/`swimlane_wip_hard_blocked`/`swimlane_weight_limit_exceeded`.
+- A new card has no custom field values, so it has no class of service and never trips a [class limit](board-columns.md#class-limits-since-13).
 - When both trip, the stricter one is returned (hard before soft, the column first when equal).
 
 *Changed in 1.2: creates are checked. Changed in 1.3: swimlane limits.*
@@ -248,7 +249,7 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 - The four `*_uid` keys (*added in 1.3*) are the column and swimlane UIDs captured when the movement was written, `null` where the matching name is `null` (no "from" cell on a creation row) or where an old row predates UID capture.
 - `imported_from_username` is `null` except on a row created by a board import with history (since 1.2), where it holds the username the import file named and `moved_by` is the user who imported it.
 
-**Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card. A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).
+**Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card, or `class_wip_limit_exceeded`/`class_wip_hard_blocked` when the column is at its [class limit](board-columns.md#class-limits-since-13) for the card (since 1.3). A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).
 
 Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websocket-events-cards.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2.*
 

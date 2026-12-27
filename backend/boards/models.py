@@ -510,6 +510,20 @@ class Board(models.Model):
             "done column (#2275), or null for none."
         ),
     )
+    # Class of service (#1103, ADR 0039): the card dropdown field whose choices
+    # are this board's classes, so a column can limit each one
+    # (``Column.class_wip_limits``). null = no classes, which is every board
+    # before 1.3. The serializer accepts only a dropdown on this board. Deleting
+    # the field clears it (SET_NULL). Nullable, no default, no index, so ADD
+    # COLUMN is catalog-only, as for ``swimlane_rollup_field``.
+    class_of_service_field = models.ForeignKey(
+        "CustomFieldDefinition", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", db_index=False,
+        help_text=(
+            "Card dropdown field whose choices are this board's classes of service "
+            "(#1103), or null for none."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -968,6 +982,14 @@ class Column(models.Model):
             "Time in this column's last sub-column counts as work instead of waiting. "
             "Ignored when the column has no sub-columns."
         ),
+    )
+    # Limits per class of service (#1103): null, or ``{"field": <definition id>,
+    # "limits": {"Expedite": 1}}``. Applied only while ``field`` is the board's
+    # ``class_of_service_field``; read it through
+    # ``boards.services.class_limits.active_class_limits``, never directly.
+    class_wip_limits = models.JSONField(
+        null=True, blank=True, default=None,
+        help_text="Most cards of each class of service this column holds, or null for none.",
     )
 
     class Meta:
@@ -4246,8 +4268,8 @@ class CardOverride(models.Model):
     Append-only, like ``CardGateTransition``: one row per kind tripped, so a
     move forced past both a WIP and a weight limit writes two rows. Before
     #1923 ``?force=true`` left no audit row anywhere. ``entry_requirements``
-    and ``stage_gates`` are reserved for #1923 MR B and #1102; only ``wip``
-    and ``weight`` are written today. ``unmet`` holds ids and operators only,
+    is written since #1923 MR B and ``class_wip`` since #1103; ``stage_gates``
+    is reserved for #1102. ``unmet`` holds ids and operators only,
     never field values. ``assigned_by`` is the assignment provenance that made
     an ``assignee`` basis eligible, snapshotted because the card's value can
     change after the override.
@@ -4258,12 +4280,14 @@ class CardOverride(models.Model):
         STAGE_GATES = "stage_gates", "Stage gates"
         WIP = "wip", "WIP limit"
         WEIGHT = "weight", "Weight limit"
+        CLASS_WIP = "class_wip", "Class limit"
 
     class Trigger(models.TextChoices):
         MOVE = "move", "Move"
         CREATE = "create", "Create"
         RESTORE = "restore", "Restore"
         WEIGHT_UPDATE = "weight_update", "Weight update"
+        CLASS_UPDATE = "class_update", "Class update"
 
     class ActorBasis(models.TextChoices):
         ADMIN = "admin", "Board admin"

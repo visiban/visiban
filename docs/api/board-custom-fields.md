@@ -467,7 +467,7 @@ Update a definition. Requires board admin. *(1.3+)* Below admin is `403` before 
 > longer a choice can no longer be written again; a multi-select entry that is no longer a
 > choice may be re-written on the same card (kept alongside other edits) but not added
 > anywhere else — see [Multi-select fields](#multi-select-fields). The one exception is
-> `choice_renames` on a dimension, below.
+> `choice_renames` on a dimension or the board's class of service field, below.
 
 > **Since 1.2:** `field_type` is frozen once any card holds a value for the field, because a stale `CustomFieldValue` is never revalidated or migrated, so a change would corrupt it silently. To change it, delete and recreate the field.
 >
@@ -511,6 +511,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
 { "choices": ["Pending", "Signed off"], "choice_renames": { "Approved": "Signed off" } }
 ```
 
+- **Which fields:** a dimension, or the board's [class of service field](board-columns.md#class-limits-since-13). On the class field, each column's limit for the old name moves to the new one in the same save.
 - **Optional and write-only.** Without it, or with `{}`, no card changes. It is never in a response or an event.
 - **All entries apply at once**, so a swap (`{ "A": "B", "B": "A" }`) or a chain is safe. Names are trimmed, and an entry whose names are equal is ignored.
 - **Each card holding an old name**, archived cards included, gets the new value, a `custom_field_changed` history entry, a new `updated_at` and 1 added to its `version`. `value_changed_at` is kept: a rename is not a change of state.
@@ -527,7 +528,7 @@ A card stores its choice by name, so on a [dimension](../features/dimension-fiel
     | A name that is not a string, is blank, or contains NUL (`\u0000`) | `Choice renames must use non-empty choice names without NUL (0x00) characters.` |
     | The same old name twice after trimming | `"A" is renamed more than once.` |
     | A create, or no `choices` in the body | `Choice renames need the new choice list in the same request, on an existing field.` |
-    | The field is not a dimension after the save | `Choice renames can only be used on a check.` |
+    | The field is neither a dimension after the save nor the board's class of service field | `Choice renames can only be used on a check or the board's class of service field.` |
     | An old name that is not a stored choice, for example because another admin changed the list | `This field's choices have changed. Reload and try again.` |
     | A new name that is not in the submitted `choices` | `"X" is not in the new choice list.` |
     | Two old names with one new name | `Two choices can't be renamed to the same name.` |
@@ -552,6 +553,8 @@ How many cards hold each choice of a `"dropdown"` field. Requires board admin.
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin.
+
+*(1.3+)* Deleting the board's [class of service field](board-columns.md#class-limits-since-13) sets `class_of_service_field` to `null`, so no class limit applies afterward.
 
 *(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
 with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
@@ -684,6 +687,8 @@ switch). All three keys are additive: `schema_version` stays `2`, older importer
 them, and a file without them imports with enforcement and the switch off.
 
 **Last sub-column (since 1.3).** Each column carries [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (`true` or `false`; anything else is a `400`). It is additive: `schema_version` stays `2`, an older importer ignores it, and a file without it imports as `false` (waiting). A group export carries it too.
+
+**Class of service (since 1.3).** The top level carries [`class_of_service_field`](board-crud.md) as the field's name or `null`, and each column carries `class_wip_limits` as `{class name: limit}` or `null`, only the limits that apply. Both are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with no classes. An import restores the limits and does not enforce them. A field that is not a dropdown in the file, or a class it does not have, is skipped and counted in `import_summary.skipped.board_settings`; a limit that is not a whole number of at least 1 is a `400`.
 
 **Staleness (since 1.3).** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
 

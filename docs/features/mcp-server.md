@@ -103,11 +103,11 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 | `unblock_card` | Clear a card's manual block, with an optional resolution (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 | `set_dimension_plan` | Set a card's plan for one check (a dimension field): owner, next action, target date (*1.3*) | admin, member | `mcp:read` + `mcp:write` |
 
-**Moves follow the board's rules.** `move_card` and `create_card` are checked against the same WIP limits, weight limits and entry requirements as a move in the web app or through the REST API.
+**Moves follow the board's rules.** `move_card` and `create_card` are checked against the same WIP limits, weight limits, [class limits](board-column-limits.md#class-of-service-limits) and entry requirements as a move in the web app or through the REST API.
 
-- A WIP or weight limit applies only when the board's **Enforce WIP limits** or **Enforce weight limits** setting is on, the same as in the web app. Entry requirements follow each column's own mode.
+- A WIP, class or weight limit applies only when the board's **Enforce WIP limits** or **Enforce weight limits** setting is on, the same as in the web app. Entry requirements follow each column's own mode.
 - A tool call can't override: there is no `force`, so a limit an admin could override in the web app acts as hard, and an entry-requirements column in **Block** acts as **Hard**.
-- A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, or `entry_requirements_unmet`) and the card does not move.
+- A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, `class_wip_limit_exceeded`, `class_wip_hard_blocked`, or `entry_requirements_unmet`) and the card does not move.
 
 The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric definitions](../development/flow-metric-definitions.md)).
 

@@ -228,6 +228,7 @@ the target swimlane's, on every transport.
 - A hard WIP limit refuses every role and ignores `force`.
 - When several limits trip, the strictest one is reported (hard before block; the column first when equal; an entry-requirements refusal is reported ahead of any soft WIP or weight limit and carries them in `also`), and one `force` covers every soft limit tripped.
 - A swimlane limit applies only when the write adds to the swimlane's counted total (a move between two counted columns of one swimlane never trips it; a move into a counted column from an uncounted column of the same swimlane is checked).
+- A **class of service limit** (#1103, ADR 0039) applies as well as the column's WIP limit, never instead of it, and follows the same board flags (off, block, hard). It counts the column's active cards of the card's class, in every swimlane. Only the board's current `class_of_service_field` counts: `boards/services/class_limits.py` `active_class_limits` is the one reader, and a malformed or outdated value is no limit. It is checked when the card enters the column **and when an edit changes the card's class in place**; without the second check a card could enter as one class and be relabeled past the limit. Leaving a class, saving the same class, and a move inside the column are never refused by it. It is reported after the column and the swimlane.
 - Archived cards never count.
 - Board import is exempt by design: it restores a board as exported.
 
@@ -258,6 +259,8 @@ check.
 | REST Add child (#2208) | `boards/views/cards.py` `CardViewSet.children` (POST) | `create_card`: the same `enforce_column_limits` call as REST create |
 | REST restore | `boards/views/cards.py` `CardViewSet.unarchive` | `unarchive_card`: `enforce_column_limits(..., swimlane=card.swimlane)` under the card lock |
 | REST weight increase | `boards/views/cards.py` `CardViewSet.update` / `partial_update` | `update_card`: `enforce_column_limits(..., check_wip=False, swimlane=card.swimlane)` when `weight` goes up |
+| REST class change (#1103) | `boards/views/cards.py` `CardViewSet.update` / `partial_update` | `update_card`: the class is read under the card lock before and after the write; when it changed, one `enforce_column_limits(..., check_wip=False, check_class=True)` call, shared with a weight increase, so one `force` covers both |
+| Class limit settings (#1103) | `boards/views/boards.py` `BoardViewSet.perform_update`; `boards/services/column_config.py` `update_column_fields`; `boards/views/custom_fields.py` `perform_update` / `perform_destroy`; `boards/admin.py` | Board admin or site admin only; the class field is a dropdown on this board and every limit names one of its choices, checked again under the board lock |
 | Bulk move | `frontend/src/components/Board/BulkActionToolbar.tsx` `handleMove` | No server bulk endpoint: one REST move per card, so each is checked as above; a refusal is reported per card (`utils/moveFailure.ts` `LIMIT_CODES`) |
 | MCP | `mcp_server/tools.py` `move_card`, `create_card` | The same service calls; no tool exposes `force` |
 | Django admin card form | `boards/admin.py` `CardAdminForm.clean` | `enforce_column_limits` with `role=SITE_ADMIN, force=False` (no override in the admin) |

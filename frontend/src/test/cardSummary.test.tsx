@@ -983,6 +983,25 @@ describe('CardSummary — editable pinned fields', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not save/))
   })
 
+  it.each([
+    ['member', /^Class limit reached: .*first, or ask a board admin to raise the limit\.$/],
+    ['admin', /^Class limit reached: .*first, or raise the limit in Column settings\.$/],
+    ['site_admin', /^Class limit reached: .*first, or raise the limit in Column settings\.$/],
+  ])('words a class limit refusal for a %s (#1103)', async (role, message) => {
+    updateCard.mockRejectedValue(Object.assign(new Error('409'), {
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'class_wip_limit_exceeded', column_name: 'Proposal', class_name: 'Expedite', current_count: 1, wip_limit: 1 } },
+    }))
+    setup({
+      board: { ...editBoard, current_user_role: role } as unknown as BoardFull,
+      // A member may edit a card they created.
+      card: { ...editCard, created_by: { id: 3 } } as unknown as Card, currentUserId: 3, onCardUpdated: vi.fn(),
+    })
+    await userEvent.click(screen.getByTestId('summary-edit-11'))
+    await userEvent.click(await screen.findByRole('option', { name: 'B' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+  })
+
   it('offers no in-place edit to a viewer or on an unpinned field', () => {
     setup({ board: editBoard, card: editCard, canEdit: false })
     expect(screen.queryByTestId('summary-edit-11')).toBeNull()

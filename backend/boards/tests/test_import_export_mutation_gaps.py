@@ -1760,7 +1760,9 @@ class ExportJsonShapeTests(ExportBase):
                 # #2894, additive
                 "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
                 # #2761, additive
-                "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset",
+                "time_zone", "commitment_column", "swimlane_rollup_field",
+                "class_of_service_field",  # #1103, additive
+                "default_preset",
                 "health_status", "health_status_note", "health_review_days", "health_auto_enabled",
                 "health_off_track_cards",
                 "staleness_threshold_days",  # #2913, additive
@@ -1811,6 +1813,7 @@ class ExportJsonShapeTests(ExportBase):
                 "staleness_threshold_days",  # #2913, additive
                 "never_stale",
                 "last_sub_column_is_work",  # #3493, additive
+                "class_wip_limits",  # #1103, additive
             ],
         )
         self.assertEqual(
@@ -1831,6 +1834,7 @@ class ExportJsonShapeTests(ExportBase):
                 "staleness_threshold_days": None,
                 "never_stale": False,
                 "last_sub_column_is_work": False,
+                "class_wip_limits": None,
             },
         )
         self.assertEqual(data["columns"][1]["is_done"], True)

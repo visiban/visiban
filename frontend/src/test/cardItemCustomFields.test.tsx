@@ -416,6 +416,29 @@ describe("CardItem — pinned custom field chips (#371)", () => {
     });
   });
 
+  it("says why when the column has no room for the picked class, with no next step (#1103)", async () => {
+    vi.mocked(cardsApi.updateCard).mockRejectedValue(Object.assign(new Error("409"), {
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'class_wip_limit_exceeded', column_name: 'Proposal', class_name: 'Expedite', current_count: 1, wip_limit: 1 } },
+    }));
+    render(
+      <ToastProvider><CardItem
+        card={makeCard({ custom_field_values: [{ field_definition: 5, value: "Standard" }] })}
+        customFieldDefinitions={[makeDefinition({ field_type: "dropdown", name: "Class", choices: ["Standard", "Expedite"] })]}
+        boardId={7}
+        onCardUpdated={vi.fn()}
+      /></ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Class: Standard/ }));
+    fireEvent.click(screen.getByRole("option", { name: "Expedite" }));
+
+    await screen.findByText("Couldn't change Class to Expedite.");
+    const announced = screen.getByTestId("toast-announcer-assertive");
+    expect(announced).toHaveTextContent('Class limit reached: "Proposal" is at its Expedite limit of 1 card (1 active). Retry available.');
+    expect(announced).not.toHaveTextContent("ask a board admin");
+  });
+
   it("keeps the value and says so when the dropdown quick-edit write fails, its list long closed (#3508)", async () => {
     vi.mocked(cardsApi.updateCard).mockRejectedValue(new Error("network error"));
     const onCardUpdated = vi.fn();

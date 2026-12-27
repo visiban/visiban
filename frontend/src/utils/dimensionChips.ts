@@ -13,6 +13,8 @@ import { ownResolution } from "./choiceResolution";
  * today, so a card nobody has planned never reads as needing attention.
  */
 export const DIMENSION_PIN_CAP = 3;
+/** Most ordinary (not dimension) fields a board pins to the card face, as the server enforces. */
+export const FIELD_PIN_CAP = 2;
 
 export function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
   return checkStateOf(def, card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "");

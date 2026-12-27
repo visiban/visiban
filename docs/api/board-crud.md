@@ -119,7 +119,7 @@ Limits and exceptions:
   "default_preset": null, "health_review_days": null, "health_review_due_at": null,
   "health_auto_enabled": false, "health_off_track_cards": 3, "computed_health_status": null,
   "health_computed_at": null, "health_computed_counts": null, "health_status_origin": null,
-  "swimlane_rollup_field": null, "commitment_column_uid": null, "time_zone": null,
+  "swimlane_rollup_field": null, "class_of_service_field": null, "commitment_column_uid": null, "time_zone": null,
   "cards_can_have_children": false, "default_child_board": null, "parent_name_singular": "",
   "parent_name_plural": "",
   "card_sections": {
@@ -176,6 +176,7 @@ Get board summary. Response includes:
 | `health_computed_counts` | object / null | Read-only *(1.3+)*. `{ "open", "overdue", "stale", "blocked", "flagged" }`, summed over the board's lanes |
 | `health_status_origin` | string / null | Read-only *(1.3+)*. Where `effective_health_status` comes from: `manual`, `computed`, `inherited` or `null` |
 | `swimlane_rollup_field` | integer / null | Id of a card number field that each swimlane band sums; `null` for no rollup (default: `null`; Added in 1.3) |
+| `class_of_service_field` | integer / null | Id of the dropdown card field whose choices are the board's classes of service; `null` for none (default: `null`; Added in 1.3) |
 | `commitment_column_uid` | string / null | The board's commitment point, a column `uid` (default: `null`). Added in 1.3 |
 | `time_zone` | string / null | The time zone the board's flow metrics date their days and ISO weeks in (default: `null`, which is UTC; Added in 1.3) |
 | `cards_can_have_children` | boolean | Whether cards on this board can have child cards on another board (default `false`; Added in 1.3) |
@@ -292,6 +293,13 @@ Get board summary. Response includes:
     - Sending the board's current value back unchanged (for example in an echoing `PUT` of the `GET` body) is accepted even if the field has since been retyped away from number. Naming a different non-number field is still `400`.
     - Clients compute the total from the `/full/` card values, which every member can read. Admin-only when writing.
     - On the board payloads (list, retrieve, create, update), `/full/` (read-only there) and the `board.updated` [WebSocket event](websockets.md); not on the public share-link payload. See [Swimlane rollup](../features/swimlanes.md#swimlane-rollup).
+- **`class_of_service_field`:**
+    - Must be one of this board's dropdown [card fields](board-custom-fields.md#get-apiv1boardsidcustom-fields). Each column can then limit how many cards of a class it holds: see [Class limits](board-columns.md#class-limits-since-13).
+    - A card has no class field of its own. Its class is its value for this field in `custom_field_values`. `priority` is separate and does not change.
+    - A field of another type returns `400 Bad Request` (`class_of_service_field must be a dropdown field.`). An id that is not one of this board's fields returns the same `400` as an id that does not exist. `""`, booleans and fractions are `400` too; send `null` to clear.
+    - Not accepted with a non-null value on create (a new board has no fields yet). Deleting the field sets it to `null`. Sending the current value back unchanged is accepted even if the field has since been retyped.
+    - Naming another field makes the limits written for the previous one inactive. Naming the previous one again restores them.
+    - Admin-only when writing, and every change is recorded in `BoardSettingChange`. On the board payloads and `/full/` (read-only there) and the `board.updated` [WebSocket event](websockets.md); not on the public share-link payload.
 - **`commitment_column_uid`:**
     - The `uid` of a column of this board that is not a done column, where [cycle time and age](../features/flow-metrics.md#flow-metric-definitions) start. `null` keeps the default definitions: the first move out of the column a card was created in.
     - A done column or another board's column returns `400 Bad Request`; send `null` to clear. Not accepted with a non-null value on create (a new board has no columns yet).
@@ -460,7 +468,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
   "default_preset": null, "health_review_days": null, "health_review_due_at": null,
   "health_auto_enabled": false, "health_off_track_cards": 3, "computed_health_status": null,
   "health_computed_at": null, "health_computed_counts": null, "health_status_origin": null,
-  "swimlane_rollup_field": null, "commitment_column_uid": null, "time_zone": null,
+  "swimlane_rollup_field": null, "class_of_service_field": null, "commitment_column_uid": null, "time_zone": null,
   "cards_can_have_children": false, "default_child_board": null, "parent_name_singular": "",
   "parent_name_plural": "", "custom_field_sets": [],
   "card_sections": {
