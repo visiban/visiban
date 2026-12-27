@@ -354,6 +354,9 @@ EXEMPT = {
     ("CardActivity", "board"): _BOARD_FK,
     ("CardActivity", "card_uid"): _SNAPSHOT,
     ("CardActivity", "card_title"): _SNAPSHOT,
+    ("CardActivity", "cause_movement_id"): (
+        INSTANCE, "the id of another card's move, shown per viewer only (Rule 19, #2551); an import ignores the key"
+    ),
     ("CardBlock", "card"): _CARD_FK,
     ("CardBlock", "board"): _BOARD_FK,
     ("CardBlock", "card_uid"): _SNAPSHOT,

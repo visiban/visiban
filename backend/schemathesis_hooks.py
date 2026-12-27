@@ -666,6 +666,10 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{board_pk}/cards/{id}/attachments/{attachment_pk}/": {
         "board_pk": "board_pk", "id": "card_id", "attachment_pk": "attachment_id",
     },
+    # #2452: no extension is registered in OSS, so ext_id has no real value and a
+    # PATCH stays a 404; the real board and card still take it past the first gate.
+    "/api/v1/boards/{board_pk}/cards/{id}/extensions/": {"board_pk": "board_pk", "id": "card_id"},
+    "/api/v1/boards/{board_pk}/cards/{id}/extensions/{ext_id}/": {"board_pk": "board_pk", "id": "card_id"},
     "/api/v1/boards/{board_pk}/cards/{id}/checklist/": {"board_pk": "board_pk", "id": "card_id"},
     # #2890: links on a card.
     "/api/v1/boards/{board_pk}/cards/{id}/references/": {"board_pk": "board_pk", "id": "card_id"},

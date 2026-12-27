@@ -160,6 +160,11 @@ EXPECTED = {
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/comments/"): "annotate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/"): "annotate",
     ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/"): "annotate",
+    # #2452: OSS registers no extension, so no fixture addresses one, and the
+    # role is the extension's own. The matrix is in test_card_extension_edit_2452.py.
+    ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/extensions/{ext_id}/"): (
+        "skip:no extension is registered in OSS; see RoleMatrixTests in test_card_extension_edit_2452.py"
+    ),
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/move/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/needed/"): "mutate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/parent/"): "mutate",

@@ -1587,7 +1587,10 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
     def test_every_event_type_appears_at_least_once(self):
         seeded = set(CardActivity.objects.values_list("event_type", flat=True).distinct())
         # Derived from the model's choices, so a type added without a seed fails here.
-        self.assertEqual(sorted(set(CardActivity.EventType.values) - seeded), [])
+        # Except extension_edited (#2452): only an installed card extension emits it,
+        # and the demo has none, so a row would describe a section nobody can see.
+        unseeded = {CardActivity.EventType.EXTENSION_EDITED.value}
+        self.assertEqual(sorted(set(CardActivity.EventType.values) - seeded), sorted(unseeded))
 
     def test_dimension_plans_match_their_history(self):
         """#2703: each seeded plan is what its three history rows say it is."""

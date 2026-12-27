@@ -18,6 +18,9 @@ still releases the child. The write is narrow on purpose: it sets one
 timestamp on the link row and writes one history row that names no parent,
 board, column or person (the reader may be unable to open the parent's
 board), so the move grants the mover no read or write on the child board.
+The row keeps only the id of the parent's ``CardMovement`` (#2551), and
+``release_moves_for_viewer`` turns it into the parent's name, column and mover
+for the viewers who can open the parent, on every read.
 
 Kept in its own module so the link service (``card_links``) gains no new
 branch on every link read.
@@ -30,7 +33,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from .. import broadcast as _broadcast
 from ..models import Card, CardActivity, CardMovement, CardParentLink, Column
-from ..permissions import get_board_roles
+from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
 from .errors import CardNotFound
 
 #: A planned link row: Needed set to a later column and not yet released.
@@ -60,10 +63,10 @@ NEEDED_NOW_PARENT = "parent"
 NEEDED_NOW_CANCELLED = "cancelled"
 
 
-def _record(card_id, event_type, actor, cause, to_value):
+def _record(card_id, event_type, actor, cause, to_value, *, cause_movement_id=None):
     CardActivity.objects.create(
         card_id=card_id, event_type=event_type, actor=actor,
-        from_value=cause, to_value=to_value,
+        from_value=cause, to_value=to_value, cause_movement_id=cause_movement_id,
     )
 
 
@@ -130,7 +133,7 @@ def record_created_planned(card, actor):
     _record(card.pk, CardActivity.EventType.NEEDED_CHANGED, actor, "created", "planned")
 
 
-def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=True):
+def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=True, movement=None):
     """Release planned links touched by ``card`` changing column. Inside the move's transaction.
 
     Two cases, both conditional UPDATEs on the link row (claimed once, so a
@@ -167,6 +170,11 @@ def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=
     still in its old column. The caller holds the target column's lock, so the
     order read here is final until the move commits. Same live comparison as
     ``release_on_reorder``'s ``F("parent__column__position")``.
+
+    ``movement`` is the ``CardMovement`` this move wrote (#2551). Its id is kept
+    on the rows of children the PARENT released, so a viewer who can open the
+    parent reads which move it was. ``None`` (a Django admin column edit writes
+    no movement) records a release that names nothing to anyone.
     """
     sides = Q()
     if may_be_child:
@@ -197,7 +205,61 @@ def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=
             # No actor: the person who moved the parent may hold no role on
             # the child board, and naming them would disclose the move to a
             # reader who cannot open the parent (#2371 hidden-parent history).
-            _record(child_id, CardActivity.EventType.PLANNED_RELEASED, None, "parent_reached", _due_iso(due_date))
+            # The movement id names nothing by itself (#2551).
+            _record(
+                child_id, CardActivity.EventType.PLANNED_RELEASED, None, "parent_reached", _due_iso(due_date),
+                cause_movement_id=getattr(movement, "pk", None),
+            )
+
+
+def release_moves_for_viewer(activities, user):
+    """``{activity_id: parent_move}`` for the release rows whose parent *user* can open (#2551).
+
+    The one reader of ``CardActivity.cause_movement_id`` (Security Invariants
+    Rule 19). ``parent_move`` is the parent card's id, current title and board,
+    the column name as it was at the move, and who moved it (``None`` once that
+    account is deleted).
+
+    An activity left out of the result is one the caller must render exactly as
+    before: no id stored (an older row, a reorder, an admin edit, a pull), the
+    parent deleted or its history purged, or no role on the parent's board. The
+    cases are deliberately not told apart, so a reader who cannot open the
+    parent does not learn that there is something they are not shown.
+
+    The role is judged on the board the parent is on NOW, on every call, so
+    losing access turns the row neutral on the next read (Rules 2 and 3).
+    **Absent input fails closed** (#1075): no user, or an anonymous one, gets
+    ``{}``. Cost: nothing with no id among *activities*, else one movement query
+    plus ``get_board_roles``'s fixed two, whatever the page size.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return {}
+    cause_ids = {a.pk: a.cause_movement_id for a in activities if a.cause_movement_id is not None}
+    if not cause_ids:
+        return {}
+    from accounts.serializers import BoardUserSerializer
+
+    movements = {
+        m.pk: m
+        for m in CardMovement.objects.filter(pk__in=set(cause_ids.values()), card__isnull=False)
+        .select_related("moved_by", f"card__board__{GROUP_ANCESTOR_SELECT_RELATED}")
+        .defer("card__description")
+        .order_by()
+    }
+    roles = get_board_roles(user, {m.card.board_id: m.card.board for m in movements.values()}.values())
+    out = {}
+    for activity_id, movement_id in cause_ids.items():
+        movement = movements.get(movement_id)
+        if movement is None or roles.get(movement.card.board_id) is None:
+            continue
+        out[activity_id] = {
+            "card_id": movement.card_id,
+            "title": movement.card.title,
+            "board_id": movement.card.board_id,
+            "column_name": movement.to_column_name,
+            "moved_by": BoardUserSerializer(movement.moved_by).data if movement.moved_by else None,
+        }
+    return out
 
 
 def clear_for_deleted_column(column, *, actor, detach=False):
