@@ -107,7 +107,7 @@ What OSS does for you:
 Rules for `update()`:
 
 - **It holds the card's row lock, with no timeout.** While it runs, nobody can move, edit or comment on that card. Do database writes only: no network call, no file work, no waiting.
-- Put outbound work in `transaction.on_commit`. It then runs only if the edit is saved.
+- Put outbound work in `transaction.on_commit(..., robust=True)`. It then runs only if the edit is saved, and if it raises, the error is logged and the person's save, which is already done, does not answer with a server error.
 - Raise `ValidationError` (Django's or DRF's) to refuse a value. The person reads "This value was not accepted."; your message is not shown or logged.
 - Two people can edit one section at once. Each save carries only the fields that person changed, and the last write wins per field, so save only the keys in `values`, never the whole record.
 - Do not save the `card` you are given or bump its version.

@@ -4070,7 +4070,7 @@ class CardViewSet(viewsets.ModelViewSet):
             "role: the extension's `edit_min_role`, never below member; a member may edit only on "
             "cards they created, as for the card itself. Send only the fields that change; the last "
             "write wins per field. Records an `extension_edited` history row (who and when, no "
-            "values) and sends `card.extension_changed` to subscribers who may see the section."
+            "values) and sends `card.extension_changed` to subscribers at or above its `min_role`."
         ),
     )
     @action(

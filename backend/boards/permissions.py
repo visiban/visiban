@@ -1,3 +1,4 @@
+import inspect
 import logging
 
 from django.conf import settings
@@ -928,6 +929,10 @@ def card_detail_extension_edit_min_role(ext):
     """
     from .invites import ROLE_RANK  # invites imports this module
 
+    # getattr with a default reads a property that raises AttributeError as
+    # "not declared". Declared but unreadable must raise, not become admin.
+    if inspect.getattr_static(ext, "edit_min_role", None) is not None:
+        ext.edit_min_role  # noqa: B018
     declared = _declared_min_role(
         ext, "CARD_DETAIL_EXTENSIONS", CARD_DETAIL_EXTENSION_DEFAULT_MIN_ROLE, "edit_min_role",
     )

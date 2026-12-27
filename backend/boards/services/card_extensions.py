@@ -23,7 +23,7 @@ import re
 import unicodedata
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.renderers import JSONRenderer
 
@@ -334,6 +334,26 @@ def _clean_submitted_values(section, values):
     return changed
 
 
+def _check_deferred_constraints():
+    """Raise now for a foreign key the extension broke.
+
+    PostgreSQL checks those only at COMMIT, past the handler that turns an
+    extension's failure into a 503 and keeps its text (the ``DETAIL`` line
+    quotes stored values) out of the log. Not on SQLite, a development
+    database here, where the check scans every table.
+    """
+    if connection.vendor == "postgresql":
+        connection.check_constraints()
+
+
+def _require_editor(ext, role, has_update, own_content):
+    """``403`` unless *role* may edit *ext* and the caller may edit this card's content."""
+    if not has_update or not card_detail_extension_editable_for_role(ext, role):
+        raise NotPermitted("You can't edit this section.")
+    if not own_content():
+        raise NotPermitted("You can only edit cards you created.")
+
+
 def update_section(*, board, card_id, user, role, ext_id, values):
     """Edit one extension's record from the card (#2452). Returns the section as *user* now sees it.
 
@@ -380,18 +400,25 @@ def update_section(*, board, card_id, user, role, ext_id, values):
             raise ExtensionFailed() from None
         if section is None:
             raise CardNotFound()
-        if not has_update or not card_detail_extension_editable_for_role(ext, role):
-            raise NotPermitted("You can't edit this section.")
-        if not own_content():
-            raise NotPermitted("You can only edit cards you created.")
+        _require_editor(ext, role, has_update, own_content)
         if card.archived_at is not None:
             raise CardNotFound()
         changed = _clean_submitted_values(section, values)
         if not changed:
             return section
+        board_id, actor_id = board.pk, user.pk
+        # Broadcast only, never record_board_event: the change feed and the
+        # webhooks it feeds cannot judge an extension's min_role. Registered before the extension
+        # runs, so a raising on_commit callback of its own cannot drop the frame;
+        # a failed edit drops it with the transaction.
+        transaction.on_commit(lambda: _broadcast.broadcast_board_event(
+            board_id, _broadcast.EVT_CARD_EXTENSION_CHANGED, {"card_id": card_id},
+            actor_id=actor_id, audience_min_role=audience_min_role,
+        ))
         try:
             ext.update(card, user, role, changed)
             section = _section_of(ext, ext_id, card, user, role, own_content)
+            _check_deferred_constraints()
         except (DjangoValidationError, DRFValidationError) as exc:
             # Fixed copy: the extension's own text could carry a stored value.
             _log_failed(ext, exc, "refused an edit")
@@ -402,11 +429,4 @@ def update_section(*, board, card_id, user, role, ext_id, values):
         CardActivity.objects.create(
             card=card, event_type=CardActivity.EventType.EXTENSION_EDITED, actor=user,
         )
-        board_id, actor_id = board.pk, user.pk
-        # Broadcast only, never record_board_event: the change feed and the
-        # webhooks it feeds cannot judge an extension's min_role.
-        transaction.on_commit(lambda: _broadcast.broadcast_board_event(
-            board_id, _broadcast.EVT_CARD_EXTENSION_CHANGED, {"card_id": card_id},
-            actor_id=actor_id, audience_min_role=audience_min_role,
-        ))
     return section

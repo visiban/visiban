@@ -424,7 +424,7 @@ Field messages: "Choose one of the listed options.", "Enter a number.", "Enter a
 
 A successful change writes one [`extension_edited`](card-history.md#timeline)
 history row, which says who and when and nothing else, and sends
-[`card.extension_changed`](websocket-events-cards.md) to the people who may see the section.
+[`card.extension_changed`](websocket-events-cards.md) to subscribers at or above the extension's `min_role`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/child-board-options/`
 

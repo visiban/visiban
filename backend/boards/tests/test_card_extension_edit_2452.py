@@ -252,17 +252,19 @@ class RoleMatrixTests(EditBase):
         self.assertNothingHappened()
 
     def test_a_raising_edit_min_role_is_editable_by_nobody(self):
-        class Boom(EditExt):
-            @property
-            def edit_min_role(self):
-                raise RuntimeError(NEEDLE)
+        # AttributeError too: getattr with a default would read it as undeclared, which is admin.
+        for error in (RuntimeError, AttributeError):
+            class Boom(EditExt):
+                @property
+                def edit_min_role(self, error=error):
+                    raise error(NEEDLE)
 
-        ext = Boom()
-        self.register(ext)
-        with self.assertLogs("boards.permissions", logging.WARNING) as logs:
-            self.assertEqual(self.patch(self.owner).status_code, 403)
-        self.assertNotIn(NEEDLE, "\n".join(logs.output))
-        self.assertEqual(ext.updates, [])
+            ext = Boom()
+            self.register(ext)
+            with self.subTest(error.__name__), self.assertLogs("boards.permissions", logging.WARNING) as logs:
+                self.assertEqual(self.patch(self.owner).status_code, 403)
+                self.assertNotIn(NEEDLE, "\n".join(logs.output))
+                self.assertEqual(ext.updates, [])
 
     def test_edit_role_is_never_below_the_read_role(self):
         self.ext.min_role, self.ext.edit_min_role = "admin", "member"
@@ -418,6 +420,24 @@ class FailureTests(EditBase):
             self.assertFailedAndRolledBack(res, logs)
             del self.ext.section
             self.assertEqual(self.stored()["stage"], "Draft")
+
+    @skipUnless(connection.vendor == "postgresql", "SQLite is not checked before COMMIT")
+    def test_a_foreign_key_the_extension_broke_is_its_failure(self):
+        """PostgreSQL would report it at COMMIT, as a 500 with the values in the log."""
+        self.ext.row(self.card)
+        self.ext.after_update = lambda: BoardMembership.objects.create(
+            board_id=self.board.pk, user_id=2**31 - 5, role=Role.VIEWER)
+        with self.assertLogs(LOGGER, logging.WARNING) as logs:
+            res = self.patch()
+        self.assertFailedAndRolledBack(res, logs)
+        self.assertNotIn(str(2**31 - 5), "\n".join(logs.output))
+        self.assertEqual(self.stored()["stage"], "Draft")
+
+    def test_the_frame_is_sent_before_the_extensions_own_on_commit_work(self):
+        order = []
+        self.ext.after_update = lambda: transaction.on_commit(lambda: order.append(self.broadcast.call_count))
+        self.assertEqual(self.patch().status_code, 200)
+        self.assertEqual(order, [1])
 
     def test_a_section_that_fails_before_the_edit(self):
         self.ext.section = _raise(RuntimeError(NEEDLE))
