@@ -40,7 +40,7 @@ function Section({ entry, children }: { entry: Entry; children: ReactNode }) {
             <li key={`${l.file}#${l.heading}`}>
               <a
                 href={`${REPO_BLOB}/${l.file}#${anchor(l.heading)}`}
-                className="inline-block text-info underline rounded break-words focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:py-3"
+                className="inline-block text-info underline rounded break-words focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:py-3 [@media(pointer:coarse)]:py-3"
               >
                 frontend/{l.file} § {l.heading}
               </a>
@@ -91,8 +91,8 @@ function FocusRings() {
     <>
       <Row label="Live: Tab through these">
         {RING_VARIANTS.map((v) => <Button key={v} variant={v}>{v} ring</Button>)}
-        <button type="button" className={`px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary rounded ${MENU_ITEM_FOCUS_RING}`}>menu item ring</button>
-        <button type="button" className={`px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 text-sm text-danger rounded ${MENU_ITEM_FOCUS_RING_DANGER}`}>destructive menu item ring</button>
+        <button type="button" className={`px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-fg-secondary rounded ${MENU_ITEM_FOCUS_RING}`}>menu item ring</button>
+        <button type="button" className={`px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-danger rounded ${MENU_ITEM_FOCUS_RING_DANGER}`}>destructive menu item ring</button>
       </Row>
       <Row label="Forced, for screenshots (not focusable)">
         {RING_VARIANTS.map((v) => (
@@ -127,7 +127,7 @@ function Dropdowns() {
       <Row label="SelectDropdown (a value, with a disabled option)">
         <SelectDropdown value={role} onChange={setRole} options={roles} size="sm" ariaLabel="Role" />
       </Row>
-      <Row label="Disabled, with its reason">
+      <Row label="Disabled: the reason is in its tooltip and accessible name, “Only admins can change roles”">
         <SelectDropdown value="member" onChange={setRole} options={roles} size="sm" ariaLabel="Role (disabled)" disabled disabledReason="Only admins can change roles" />
       </Row>
     </>
@@ -204,9 +204,18 @@ export default function StyleGuide() {
           <h1 className="text-xl font-semibold">Visiban style guide</h1>
           <div role="group" aria-label="Theme" className="flex gap-2">
             {(["light", "dark"] as const).map((t) => (
-              <Button key={t} variant={theme === t ? "primary" : "secondary"} aria-pressed={theme === t} onClick={() => choose(t)}>
+              // A selected state, not a Primary button: Primary is for a page's one main action.
+              <button
+                key={t}
+                type="button"
+                aria-pressed={theme === t}
+                onClick={() => choose(t)}
+                className={`h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 px-3 rounded border border-line-strong text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                  theme === t ? "bg-primary-emphasis/20 text-info" : "text-fg-secondary hover:bg-surface-hover"
+                }`}
+              >
                 {t === "light" ? "Light" : "Dark"}
-              </Button>
+              </button>
             ))}
           </div>
         </header>

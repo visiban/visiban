@@ -29,13 +29,13 @@ export const ENTRIES: Entry[] = [
   {
     id: "focus-rings",
     title: "Focus rings",
-    rule: "Use focus:ring-2 in the primary, danger or warning color. Never focus-visible: on a button, dropdown trigger or tab.",
+    rule: "Use focus:ring-2: the primary color by default, danger for destructive actions, warning for amber confirms. focus-visible: is allowed only where drag-and-drop moves focus, such as a card mid-drag.",
     links: [{ file: INDEX, heading: "Focus ring consistency" }],
   },
   {
     id: "dropdown-menus",
     title: "Dropdown menus",
-    rule: "Bordered trigger, raised panel, engraved separators between items. A disabled dropdown says why.",
+    rule: "Bordered trigger, bordered surface panel with a shadow, engraved separators between items. A disabled dropdown says why.",
     links: [
       { file: INDEX, heading: "Dropdown menus" },
       { file: MENUS, heading: "Common dropdown primitives" },
@@ -50,7 +50,7 @@ export const ENTRIES: Entry[] = [
   {
     id: "empty-state",
     title: "Empty state",
-    rule: "An empty section shows a muted decorative icon, a heading and an optional sentence, through SectionEmptyState.",
+    rule: "An empty page or panel section shows a muted decorative icon, a heading and an optional sentence, through SectionEmptyState. Card detail sub-sections use the one-line form instead.",
     links: [{ file: STATUS, heading: "Empty states" }],
   },
 ];
