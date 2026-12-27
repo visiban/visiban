@@ -104,6 +104,18 @@ for (const { width, height } of SIZES) {
       })
     }
 
+    // The worst case: the demo's extra note, a notch's side insets and the home indicator, with the composer open.
+    // The 55% holds at rest and outside the demo; here it is lower until the box closes (the floors are measured).
+    test('shared demo, notch insets and the composer open: the body keeps its measured floor', async ({ page }) => {
+      const dialog = await openCard(page, { demo: true, insets: true, comments: 1 })
+      await dialog.getByTestId('card-landscape-comment').click()
+      await expect.poll(() => composerFocused(page)).toBe(true)
+      await expect(dialog.getByTestId('comment-composer-pinned')).toBeInViewport({ ratio: 1 })
+      const open = await shares(dialog)
+      console.log(`#3561 body share ${width}x${height} demo + insets + composer open: ${open.body.toFixed(3)}`)
+      expect(open.body).toBeGreaterThanOrEqual(width === 932 ? 0.55 : 0.5)
+    })
+
     test('every fixed or sticky control is 44px and uncovered, with a long title, a long column and three-digit counts', async ({ page }) => {
       const dialog = await openCard(page, { title: 'Andean Mining Corp safety monitoring rollout for every remote site in the region', column: 'Waiting for the customer to sign the statement of work', children: true, comments: 123 })
       await expect(dialog.getByRole('tab', { name: /^Comments and history/ })).toContainText('345')
@@ -235,6 +247,31 @@ test.describe('landscape phone behavior (#3561)', () => {
     await expect(dialog).toHaveAttribute('data-sheet-mode', 'fullscreen')
     await expect.poll(() => composerFocused(page)).toBe(true)
     await expect(dialog.getByTestId('comment-composer-pinned')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('with the on-screen keyboard taking half the height a focused description stays on screen, clear of the section chips', async ({ page }) => {
+    const dialog = await openCard(page)
+    const box = dialog.locator('[data-paste-target="description"]')
+    await box.scrollIntoViewIfNeeded()
+    await box.getByText(/./).last().click()
+    const description = box.locator('[contenteditable="true"]')
+    await expect(description).toBeVisible()
+    await description.click()
+    await page.setViewportSize({ width: 844, height: 200 })
+    await expect(dialog).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    await page.keyboard.type('typing ')
+    await expect(description).toBeFocused()
+    const caret = await page.evaluate(() => {
+      const r = window.getSelection()?.getRangeAt(0)
+      const rect = r && (r.getClientRects()[0] ?? (r.startContainer as Element).getBoundingClientRect?.())
+      return rect ? { top: rect.top, bottom: rect.bottom } : null
+    })
+    const chips = dialog.getByTestId('card-section-chips')
+    const chipsBottom = (await chips.count()) ? (await chips.boundingBox())!.y + (await chips.boundingBox())!.height : 0
+    expect(caret, 'a caret exists').not.toBeNull()
+    console.log(`#3561 description caret ${caret!.top.toFixed(0)}-${caret!.bottom.toFixed(0)}, chips end ${chipsBottom.toFixed(0)}, viewport 200`)
+    expect(caret!.top).toBeGreaterThanOrEqual(chipsBottom)
+    expect(caret!.bottom).toBeLessThanOrEqual(200)
   })
 
   test('rotating keeps the card, the tab, the comment and description drafts, and the title edit', async ({ page }) => {

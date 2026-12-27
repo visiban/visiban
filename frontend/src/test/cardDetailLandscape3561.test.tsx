@@ -1,3 +1,4 @@
+import type React from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
@@ -5,7 +6,7 @@ import CardDetail from '../components/Card/CardDetail'
 import CardSummary from '../components/Card/CardSummary'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
-import { addCardComment, getCardComments, updateCard } from '../api/cards'
+import { addCardComment, getCardComments, updateCard, uploadCardAttachment } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
 
 // #3561: the opened card on a phone in landscape, in the real CardDetail. Sizes and overlaps are measured in
@@ -13,6 +14,13 @@ import { flagsWrapper } from './instanceFlagsWrapper'
 const view = vi.hoisted(() => ({ phone: false, landscape: false }))
 vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => view.phone, useIsStackedRail: () => false }))
 vi.mock('../hooks/usePhoneLandscape', () => ({ usePhoneLandscape: () => view.landscape }))
+// The real composer, with its latest props kept: the uploading and discard states need a driver the DOM does not offer.
+const composerProps = vi.hoisted(() => ({ latest: null as null | Record<string, unknown> }))
+vi.mock('../components/Card/CardCommentComposer', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../components/Card/CardCommentComposer')>()
+  const Real = real.default as unknown as (p: Record<string, unknown>) => React.ReactElement
+  return { default: (p: Record<string, unknown>) => { composerProps.latest = p; return <Real {...p} /> } }
+})
 vi.mock('../api/cards', () => ({
   // Time per stage (#2905): the Progress section reads the card's movements on mount.
   getCardMovements: vi.fn().mockResolvedValue([]),
@@ -252,20 +260,48 @@ describe('landscape phone card: the composer is shown while in use (#3561)', () 
     expect(hidden()).toBe(false)
   })
 
-  it('a refused post keeps it shown with its error', async () => {
+  it('a refused post keeps it shown with its error, even once the draft text is gone', async () => {
     vi.mocked(addCardComment).mockRejectedValueOnce(new Error('down'))
     await renderCard()
     await userEvent.click(commentButton())
     await userEvent.keyboard('hello')
     await userEvent.click(within(composerBox()).getByRole('button', { name: 'Post' }))
     await flush()
+    expect(within(composerBox()).getByText('Could not post comment.')).toBeInTheDocument()
+    // Empty body: only the error can keep the box open now.
+    act(() => (composerProps.latest!.onChange as (v: string) => void)(''))
+    await flush()
+    expect(composerProps.latest!.value).toBe('')
     await pressOutside()
     expect(hidden()).toBe(false)
-    expect(within(composerBox()).getByText('Could not post comment.')).toBeInTheDocument()
   })
-})
 
-describe('landscape phone card: rotation (#3561)', () => {
+  it('an upload in progress keeps an empty box shown', async () => {
+    await renderCard()
+    expect(hidden()).toBe(true)
+    act(() => (composerProps.latest!.onBusyChange as (b: boolean) => void)(true))
+    expect(editable().textContent).toBe('')
+    expect(hidden()).toBe(false)
+    act(() => (composerProps.latest!.onBusyChange as (b: boolean) => void)(false))
+    expect(hidden()).toBe(true)
+  })
+
+  it('an open discard question keeps an empty box shown', async () => {
+    vi.mocked(uploadCardAttachment).mockResolvedValueOnce({ id: 21, source: 'comment', title: 'a', filename: 'a.png' } as never)
+    await renderCard({ currentUser: { ...user, uploads_enabled: true } })
+    await act(async () => { await (composerProps.latest!.onUploadImage as (f: File) => Promise<unknown>)(new File(['x'], 'a.png', { type: 'image/png' })) })
+    // A draft with a stored image, then emptied: Keep editing / Discard is asked, over an empty body.
+    act(() => (composerProps.latest!.onChange as (v: string) => void)('See'))
+    act(() => (composerProps.latest!.onChange as (v: string) => void)(''))
+    await flush()
+    expect(screen.getByText(/Discard the draft and its 1 image/)).toBeInTheDocument()
+    expect(composerProps.latest!.value).toBe('')
+    // Focus leaves the box (the question's own button may hold it), then a press outside: only the question keeps it.
+    act(() => screen.getByRole('button', { name: 'Close' }).focus())
+    await pressOutside()
+    expect(hidden()).toBe(false)
+  })
+
   it('keeps the comment draft and the same description and composer elements', async () => {
     goPortrait()
     const { rotate } = await renderCard()
