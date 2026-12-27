@@ -135,7 +135,7 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 | 3 | **Property Management** | property |
 | 4 | **Construction** | project |
 | 5 | **Sales Territory** | account |
-| 6 | **Sales Territory (Overlay)** | account; parent board of Customer Implementation |
+| 6 | **Sales Territory (Overlay)** | account; parent board of Deal Support |
 | 7 | **Content Moderation** | content queue |
 | 8 | **Logistics Exceptions** | shipment |
 | 9 | **Infrastructure & DevOps** | system |
@@ -146,15 +146,17 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 | 14 | **Software Development** | squad |
 | 15 | **Legal & Compliance** | practice area |
 | 16 | **Team Board** | team or workstream |
-| 17 | **Sales Pipeline** | region; parent board of Project Delivery |
+| 17 | **Sales Pipeline** | region; parent board of Deal Desk |
 | 18 | **Customer Support** | customer account |
 | 19 | **Customer Success** | segment |
 | 20 | **Project Delivery** | project |
 | 21 | **Content Production** | channel |
 | 22 | **Hiring & Recruiting** | department |
+| 23 | **Deal Support** | kind of help; child board of Sales Territory (Overlay) |
+| 24 | **Deal Desk** | kind of review; child board of Sales Pipeline |
 
 - **Stable URLs:** the reset restarts the id sequences and creates the boards in this order, so each board's `/boards/<id>` stays the same and Sales Territory (Overlay) stays at `/boards/6`. A new board goes last.
-- **Board structure:** every board except Simple Kanban shows sub-columns, a check, field sets and a health status, in its own vocabulary.
+- **Board structure:** every board except Simple Kanban, Deal Support and Deal Desk shows sub-columns, a check, field sets and a health status, in its own vocabulary. Deal Support and Deal Desk each have four plain columns, a WIP limit and a health status.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
@@ -164,7 +166,7 @@ The flag also seeds an "Acme Co" group tree (four subgroups that hold the showca
 
 The [import gallery's samples](../getting-started/sample-boards.md) are exported from the demo boards; the separate sample generator (`boards/seed_data/`) is gone. The exporter seeds the boards the way `--demo-site` does, dated from the fixed anchor `2026-03-15`, exports each one through the real board exporter and writes it as a sample (JSON, CSV, manifest entry and the generated docs tables).
 
-- **All 22 samples** come from the demo site's board list, `BOARDS` in `boards/management/commands/_demo_site_data.py`. Each definition carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`). The `title` must be the board's name; the export fails if it is not.
+- **All 24 samples** come from the demo site's board list, `BOARDS` in `boards/management/commands/_demo_site_data.py`. Each definition carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`). The `title` must be the board's name; the export fails if it is not.
 - **An `id` never changes.** It is the file name and part of the API, so the Team Board sample keeps the id `simple_kanban`, and the one-lane Simple Kanban board has `simple_kanban_one_lane`.
 - **One seed for both.** `--demo-site` and the exporter call the same helper, so a sample carries everything its board shows. The exceptions are listed in [What differs from the demo](../getting-started/sample-boards.md#what-differs-from-the-demo).
 

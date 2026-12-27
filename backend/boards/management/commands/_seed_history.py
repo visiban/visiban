@@ -118,7 +118,8 @@ def history_window(card):
     return start, max(start, end)
 
 
-def write_activity_trail(card, *, actors, earlier_assignee=None, earlier_assigned_by=None):
+def write_activity_trail(card, *, actors, earlier_assignee=None, earlier_assigned_by=None,
+                         assigned_on_leaving=None):
     """Write the activity a person would have left editing ``card`` into its current state.
 
     Call once the card is complete: moved, labeled, commented and with its
@@ -134,6 +135,9 @@ def write_activity_trail(card, *, actors, earlier_assignee=None, earlier_assigne
     ``earlier_assigned_by``, before it passed to its current assignee (or was
     unassigned). It backs an "assigned" notification sent to that person:
     the API only ever notifies the new assignee.
+
+    ``assigned_on_leaving``: a column whose cards have nobody on them. The first
+    assignment is dated at the card's first move out of it, not early in its life.
     """
     actors = list(actors)
     start, end = history_window(card)
@@ -151,15 +155,30 @@ def write_activity_trail(card, *, actors, earlier_assignee=None, earlier_assigne
         )))
 
     ET = CardActivity.EventType
+    assigned_at = start + span * 0.05
+    reassigned_at = start + span * 0.5
+    if assigned_on_leaving is not None:
+        picked_up = card.movements.filter(
+            movement_type=CardMovement.MovementType.MOVE, from_column=assigned_on_leaving,
+        ).order_by("moved_at").values_list("moved_at", flat=True).first()
+        if picked_up is not None:
+            assigned_at = picked_up
+            reassigned_at = max(reassigned_at, picked_up + datetime.timedelta(seconds=1))
     current = card.assignee.username if card.assignee_id else "Unassigned"
     if earlier_assignee is not None:
-        rows.append((start + span * 0.05, CardActivity(
+        rows.append((assigned_at, CardActivity(
             card=card, event_type=ET.ASSIGNEE_CHANGE, from_value="Unassigned",
             to_value=earlier_assignee.username, actor=earlier_assigned_by,
         )))
-        add(0.5, ET.ASSIGNEE_CHANGE, earlier_assignee.username, current, 0)
+        rows.append((reassigned_at, CardActivity(
+            card=card, event_type=ET.ASSIGNEE_CHANGE, from_value=earlier_assignee.username,
+            to_value=current, actor=actors[seed % len(actors)],
+        )))
     elif card.assignee_id:
-        add(0.05, ET.ASSIGNEE_CHANGE, "Unassigned", current, 0)
+        rows.append((assigned_at, CardActivity(
+            card=card, event_type=ET.ASSIGNEE_CHANGE, from_value="Unassigned",
+            to_value=current, actor=actors[seed % len(actors)],
+        )))
     labels = sorted(card.labels.values_list("name", flat=True))
     if labels:
         add(0.08, ET.LABEL_CHANGE, "", f"+{', '.join(labels)}", 1)

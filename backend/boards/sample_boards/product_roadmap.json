@@ -947,12 +947,12 @@
     },
     {
       "title": "Push notification preferences",
-      "description": "Analytics initiative. The PRD carries the problem statement; this card tracks delivery.",
+      "description": "Let people choose which events send a push to their phone.",
       "next_action": "",
       "column": "Validated",
-      "swimlane": "Analytics",
+      "swimlane": "Collaboration",
       "priority": "low",
-      "assignee": "demo3",
+      "assignee": "demo2",
       "labels": [],
       "due_date": "2026-02-15",
       "weight": 4,
@@ -963,7 +963,7 @@
       "custom_field_values": {
         "RICE score": "46.6",
         "Target quarter": "2027",
-        "Platforms": "[\"Web\"]",
+        "Platforms": "[\"iOS\",\"Android\"]",
         "Customer requests": "10",
         "PRD": "https://docs.example.com/prd/1003",
         "Enterprise only": "false"
@@ -981,7 +981,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "Design spec complete. Moving to implementation.",
+          "body": "Interviews: people want a push for their own cards and nothing else.",
           "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -990,20 +990,20 @@
       ],
       "checklist": [
         {
+          "text": "Validate with user interviews",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
           "text": "Estimate effort",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Collect feedback from beta users",
+          "text": "Write design spec",
           "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Monitor post-launch metrics",
-          "is_checked": true,
           "assignee": null,
           "due_date": null
         }
@@ -1013,7 +1013,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Analytics",
+          "to_swimlane": "Collaboration",
           "moved_by": "demo3",
           "moved_at": "2026-02-28T00:00:00+00:00",
           "notes": "Card created",
@@ -1027,8 +1027,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Analytics",
-          "to_swimlane": "Analytics",
+          "from_swimlane": "Collaboration",
+          "to_swimlane": "Collaboration",
           "moved_by": "demo1",
           "moved_at": "2026-03-04T00:00:00+00:00",
           "notes": "",
@@ -1044,7 +1044,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo3",
+          "to_value": "demo2",
           "actor": "demo2",
           "created_at": "2026-02-28T04:48:00+00:00",
           "imported_from_username": null,
@@ -1088,8 +1088,8 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Estimate effort",
-          "actor": "demo3",
+          "to_value": "Validate with user interviews",
+          "actor": "demo2",
           "created_at": "2026-02-28T17:16:48+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -1099,8 +1099,8 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Collect feedback from beta users",
-          "actor": "demo3",
+          "to_value": "Estimate effort",
+          "actor": "demo2",
           "created_at": "2026-02-28T21:07:12+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -1110,8 +1110,8 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Monitor post-launch metrics",
-          "actor": "demo3",
+          "to_value": "Write design spec",
+          "actor": "demo2",
           "created_at": "2026-03-01T00:57:36+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -1121,7 +1121,7 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Estimate effort",
+          "to_value": "Validate with user interviews",
           "actor": "demo2",
           "created_at": "2026-03-01T14:24:00+00:00",
           "imported_from_username": null,
@@ -1132,9 +1132,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Monitor post-launch metrics",
-          "actor": "demo1",
-          "created_at": "2026-03-02T22:24:00+00:00",
+          "to_value": "Estimate effort",
+          "actor": "demo3",
+          "created_at": "2026-03-02T06:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1590,26 +1590,25 @@
     },
     {
       "title": "Offline-first card editing",
-      "description": "",
+      "description": "Edit cards on the phone without a connection; changes are sent when it is back.",
       "next_action": "",
       "column": "In Build",
       "swimlane": "Mobile App",
       "priority": "medium",
       "assignee": "demo2",
       "labels": [
-        "Compliance",
         "Core"
       ],
       "due_date": "2026-04-21",
       "weight": 2,
       "position": 0,
-      "created_at": "2026-03-02T00:00:00+00:00",
+      "created_at": "2026-02-27T00:00:00+00:00",
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
         "RICE score": "30.8",
         "Target quarter": "Q3 2026",
-        "Platforms": "[\"Web\"]",
+        "Platforms": "[\"iOS\",\"Android\"]",
         "Customer requests": "107",
         "Beta start": "2026-04-10",
         "PRD": "https://docs.example.com/prd/1000",
@@ -1624,7 +1623,7 @@
         "Beta start": null,
         "PRD": null,
         "Enterprise only": null,
-        "Design review": "2026-03-14T12:00:00+00:00"
+        "Design review": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": {
@@ -1635,8 +1634,8 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Launched successfully. Monitoring adoption metrics.",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "body": "The offline queue is in review. Conflict handling comes after it.",
+          "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
@@ -1657,7 +1656,7 @@
         },
         {
           "text": "Collect feedback from beta users",
-          "is_checked": true,
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -1669,7 +1668,7 @@
           "from_swimlane": null,
           "to_swimlane": "Mobile App",
           "moved_by": "demo3",
-          "moved_at": "2026-03-02T00:00:00+00:00",
+          "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "Card created",
           "movement_type": "move",
           "imported_from_username": null,
@@ -1684,7 +1683,7 @@
           "from_swimlane": "Mobile App",
           "to_swimlane": "Mobile App",
           "moved_by": "demo1",
-          "moved_at": "2026-03-05T00:00:00+00:00",
+          "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -1699,7 +1698,7 @@
           "from_swimlane": "Mobile App",
           "to_swimlane": "Mobile App",
           "moved_by": "demo1",
-          "moved_at": "2026-03-08T00:00:00+00:00",
+          "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -1714,7 +1713,7 @@
           "from_swimlane": "Mobile App",
           "to_swimlane": "Mobile App",
           "moved_by": "demo1",
-          "moved_at": "2026-03-11T00:00:00+00:00",
+          "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -1729,7 +1728,7 @@
           "from_swimlane": "Mobile App",
           "to_swimlane": "Mobile App",
           "moved_by": "demo1",
-          "moved_at": "2026-03-14T00:00:00+00:00",
+          "moved_at": "2026-03-11T00:00:00+00:00",
           "notes": "",
           "movement_type": "move",
           "imported_from_username": null,
@@ -1745,7 +1744,7 @@
           "from_value": "Unassigned",
           "to_value": "demo2",
           "actor": "demo3",
-          "created_at": "2026-03-02T14:24:00+00:00",
+          "created_at": "2026-02-27T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1754,9 +1753,9 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Compliance, Core",
+          "to_value": "+Core",
           "actor": "demo1",
-          "created_at": "2026-03-02T23:02:24+00:00",
+          "created_at": "2026-02-27T23:02:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1767,7 +1766,7 @@
           "from_value": "1",
           "to_value": "2",
           "actor": "demo1",
-          "created_at": "2026-03-03T10:33:36+00:00",
+          "created_at": "2026-02-28T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1778,7 +1777,7 @@
           "from_value": "",
           "to_value": "2026-04-21",
           "actor": "demo3",
-          "created_at": "2026-03-03T19:12:00+00:00",
+          "created_at": "2026-02-28T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1789,7 +1788,7 @@
           "from_value": "",
           "to_value": "Build prototype",
           "actor": "demo2",
-          "created_at": "2026-03-04T03:50:24+00:00",
+          "created_at": "2026-03-01T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1800,7 +1799,7 @@
           "from_value": "",
           "to_value": "Estimate effort",
           "actor": "demo2",
-          "created_at": "2026-03-04T15:21:36+00:00",
+          "created_at": "2026-03-01T15:21:36+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1811,7 +1810,7 @@
           "from_value": "",
           "to_value": "Collect feedback from beta users",
           "actor": "demo2",
-          "created_at": "2026-03-05T02:52:48+00:00",
+          "created_at": "2026-03-02T02:52:48+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1822,7 +1821,7 @@
           "from_value": "",
           "to_value": "Build prototype",
           "actor": "demo3",
-          "created_at": "2026-03-06T19:12:00+00:00",
+          "created_at": "2026-03-03T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1833,18 +1832,7 @@
           "from_value": "",
           "to_value": "Estimate effort",
           "actor": "demo1",
-          "created_at": "2026-03-08T19:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Collect feedback from beta users",
-          "actor": "demo2",
-          "created_at": "2026-03-10T19:12:00+00:00",
+          "created_at": "2026-03-05T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1855,7 +1843,7 @@
           "from_value": "",
           "to_value": "",
           "actor": "demo1",
-          "created_at": "2026-03-14T00:00:00+00:00",
+          "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1866,7 +1854,7 @@
           "from_value": "",
           "to_value": "Approved",
           "actor": "demo2",
-          "created_at": "2026-03-14T12:00:00+00:00",
+          "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Design review",
           "assigned_by": null,
@@ -3542,14 +3530,14 @@
     },
     {
       "title": "Tablet split-view for board and card detail",
-      "description": "Roadmap item for Admin & Settings. Update the RICE score when reach or effort estimates change.",
+      "description": "Show the board and one open card side by side on a tablet.",
       "next_action": "",
       "column": "Beta",
-      "swimlane": "Admin & Settings",
+      "swimlane": "Mobile App",
       "priority": "urgent",
-      "assignee": "demo3",
+      "assignee": "demo2",
       "labels": [
-        "Compliance"
+        "UX"
       ],
       "due_date": "2026-03-05",
       "weight": 4,
@@ -3560,9 +3548,9 @@
       "custom_field_values": {
         "RICE score": "9.2",
         "Target quarter": "Q2 2026",
-        "Platforms": "[\"iOS\"]",
+        "Platforms": "[\"iOS\",\"Android\"]",
         "Customer requests": "113",
-        "Beta start": "2026-07-19",
+        "Beta start": "2026-03-09",
         "PRD": "https://docs.example.com/prd/1008",
         "Enterprise only": "false",
         "Design review": "Approved"
@@ -3592,19 +3580,19 @@
       "checklist": [
         {
           "text": "Create technical RFC",
-          "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Write migration plan",
-          "is_checked": false,
+          "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
           "text": "Write design spec",
           "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Collect feedback from beta users",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -3614,7 +3602,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Admin & Settings",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo3",
           "moved_at": "2026-02-21T00:00:00+00:00",
           "notes": "Card created",
@@ -3628,8 +3616,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Admin & Settings",
-          "to_swimlane": "Admin & Settings",
+          "from_swimlane": "Mobile App",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo1",
           "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "",
@@ -3643,8 +3631,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Admin & Settings",
-          "to_swimlane": "Admin & Settings",
+          "from_swimlane": "Mobile App",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo1",
           "moved_at": "2026-03-01T00:00:00+00:00",
           "notes": "",
@@ -3658,8 +3646,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Admin & Settings",
-          "to_swimlane": "Admin & Settings",
+          "from_swimlane": "Mobile App",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo1",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -3673,8 +3661,8 @@
         {
           "from_column": "Prioritized",
           "to_column": "In Build",
-          "from_swimlane": "Admin & Settings",
-          "to_swimlane": "Admin & Settings",
+          "from_swimlane": "Mobile App",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo1",
           "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
@@ -3688,8 +3676,8 @@
         {
           "from_column": "In Build",
           "to_column": "Beta",
-          "from_swimlane": "Admin & Settings",
-          "to_swimlane": "Admin & Settings",
+          "from_swimlane": "Mobile App",
+          "to_swimlane": "Mobile App",
           "moved_by": "demo1",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -3705,7 +3693,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo3",
+          "to_value": "demo2",
           "actor": "demo3",
           "created_at": "2026-02-22T00:00:00+00:00",
           "imported_from_username": null,
@@ -3716,7 +3704,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Compliance",
+          "to_value": "+UX",
           "actor": "demo1",
           "created_at": "2026-02-22T14:24:00+00:00",
           "imported_from_username": null,
@@ -3761,7 +3749,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Create technical RFC",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-02-24T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3771,8 +3759,8 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write migration plan",
-          "actor": "demo3",
+          "to_value": "Write design spec",
+          "actor": "demo2",
           "created_at": "2026-02-25T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3782,8 +3770,8 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write design spec",
-          "actor": "demo3",
+          "to_value": "Collect feedback from beta users",
+          "actor": "demo2",
           "created_at": "2026-02-26T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -3793,9 +3781,20 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
+          "to_value": "Create technical RFC",
+          "actor": "demo3",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
           "to_value": "Write design spec",
-          "actor": "demo2",
-          "created_at": "2026-03-07T16:00:00+00:00",
+          "actor": "demo1",
+          "created_at": "2026-03-04T08:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -3805,7 +3804,7 @@
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Approved",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Design review",
@@ -6631,10 +6630,10 @@
     },
     {
       "title": "Webhook retry dashboard with manual replay",
-      "description": "Roadmap item for Core Platform. Update the RICE score when reach or effort estimates change.",
+      "description": "See failed webhook deliveries, retry them automatically and send one again by hand.",
       "next_action": "",
       "column": "In Build",
-      "swimlane": "Core Platform",
+      "swimlane": "Integrations",
       "priority": "medium",
       "assignee": "demo1",
       "labels": [],
@@ -6647,7 +6646,7 @@
       "custom_field_values": {
         "RICE score": "3.5",
         "Target quarter": "Q2 2026",
-        "Platforms": "[\"iOS\",\"API\",\"Self-hosted\"]",
+        "Platforms": "[\"Web\",\"API\",\"Self-hosted\"]",
         "Customer requests": "88",
         "Beta start": "2026-05-03",
         "PRD": "https://docs.example.com/prd/1031",
@@ -6682,25 +6681,25 @@
       ],
       "checklist": [
         {
-          "text": "Write migration plan",
+          "text": "Validate with user interviews",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Update public changelog",
+          "text": "Write design spec",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
           "text": "Collect feedback from beta users",
-          "is_checked": true,
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Validate with user interviews",
+          "text": "Update public changelog",
           "is_checked": false,
           "assignee": null,
           "due_date": null
@@ -6711,7 +6710,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Core Platform",
+          "to_swimlane": "Integrations",
           "moved_by": "demo3",
           "moved_at": "2026-02-16T00:00:00+00:00",
           "notes": "Card created",
@@ -6725,8 +6724,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Integrations",
+          "to_swimlane": "Integrations",
           "moved_by": "demo1",
           "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "",
@@ -6740,8 +6739,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Integrations",
+          "to_swimlane": "Integrations",
           "moved_by": "demo1",
           "moved_at": "2026-02-22T00:00:00+00:00",
           "notes": "",
@@ -6755,8 +6754,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Integrations",
+          "to_swimlane": "Integrations",
           "moved_by": "demo1",
           "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "",
@@ -6770,8 +6769,8 @@
         {
           "from_column": "Prioritized",
           "to_column": "In Build",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Integrations",
+          "to_swimlane": "Integrations",
           "moved_by": "demo1",
           "moved_at": "2026-02-28T00:00:00+00:00",
           "notes": "",
@@ -6820,7 +6819,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write migration plan",
+          "to_value": "Validate with user interviews",
           "actor": "demo1",
           "created_at": "2026-02-18T03:50:24+00:00",
           "imported_from_username": null,
@@ -6831,7 +6830,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update public changelog",
+          "to_value": "Write design spec",
           "actor": "demo1",
           "created_at": "2026-02-18T12:28:48+00:00",
           "imported_from_username": null,
@@ -6853,7 +6852,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Validate with user interviews",
+          "to_value": "Update public changelog",
           "actor": "demo1",
           "created_at": "2026-02-19T05:45:36+00:00",
           "imported_from_username": null,
@@ -6864,7 +6863,7 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Write migration plan",
+          "to_value": "Validate with user interviews",
           "actor": "demo2",
           "created_at": "2026-02-20T19:12:00+00:00",
           "imported_from_username": null,
@@ -6875,20 +6874,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Update public changelog",
+          "to_value": "Write design spec",
           "actor": "demo3",
           "created_at": "2026-02-22T07:12:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Collect feedback from beta users",
-          "actor": "demo1",
-          "created_at": "2026-02-23T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -10438,14 +10426,13 @@
     },
     {
       "title": "Analytics API -- public endpoints",
-      "description": "Roadmap item for Search & Discovery. Update the RICE score when reach or effort estimates change.",
+      "description": "Public endpoints for cycle time, throughput and the board summary.",
       "next_action": "",
       "column": "Beta",
-      "swimlane": "Search & Discovery",
+      "swimlane": "Analytics",
       "priority": "medium",
-      "assignee": null,
+      "assignee": "demo3",
       "labels": [
-        "AI / ML",
         "Platform"
       ],
       "due_date": "2026-04-17",
@@ -10457,8 +10444,8 @@
       "custom_field_values": {
         "RICE score": "13.7",
         "Target quarter": "Q4 2026",
-        "Platforms": "[\"Android\",\"API\"]",
-        "Beta start": "2026-08-09",
+        "Platforms": "[\"API\"]",
+        "Beta start": "2026-03-06",
         "Enterprise only": "true",
         "Design review": "Not needed"
       },
@@ -10479,7 +10466,7 @@
       "comments": [
         {
           "author": "demo3",
-          "body": "Design spec complete. Moving to implementation.",
+          "body": "Beta customers ask for a typed client and more examples.",
           "created_at": "2026-03-03T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -10495,12 +10482,18 @@
         },
         {
           "text": "Build prototype",
-          "is_checked": false,
+          "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Write migration plan",
+          "text": "Collect feedback from beta users",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Update public changelog",
           "is_checked": false,
           "assignee": null,
           "due_date": null
@@ -10510,12 +10503,6 @@
           "is_checked": false,
           "assignee": null,
           "due_date": null
-        },
-        {
-          "text": "Update public changelog",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
         }
       ],
       "movements": [
@@ -10523,7 +10510,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Search & Discovery",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-02-11T00:00:00+00:00",
           "notes": "Card created",
@@ -10537,8 +10524,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Analytics",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-02-15T00:00:00+00:00",
           "notes": "",
@@ -10552,8 +10539,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Analytics",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "",
@@ -10567,8 +10554,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Analytics",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "",
@@ -10582,8 +10569,8 @@
         {
           "from_column": "Prioritized",
           "to_column": "In Build",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Analytics",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -10607,8 +10594,8 @@
         {
           "from_column": "In Build",
           "to_column": "Beta",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Analytics",
+          "to_swimlane": "Analytics",
           "moved_by": "demo3",
           "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
@@ -10622,9 +10609,20 @@
       ],
       "activities": [
         {
+          "event_type": "assignee_change",
+          "from_value": "Unassigned",
+          "to_value": "demo3",
+          "actor": "demo2",
+          "created_at": "2026-02-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+AI / ML, Platform",
+          "to_value": "+Platform",
           "actor": "demo3",
           "created_at": "2026-02-12T14:24:00+00:00",
           "imported_from_username": null,
@@ -10679,7 +10677,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write migration plan",
+          "to_value": "Collect feedback from beta users",
           "actor": "demo3",
           "created_at": "2026-02-15T13:26:24+00:00",
           "imported_from_username": null,
@@ -10690,7 +10688,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Monitor post-launch metrics",
+          "to_value": "Update public changelog",
           "actor": "demo3",
           "created_at": "2026-02-16T00:57:36+00:00",
           "imported_from_username": null,
@@ -10701,7 +10699,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update public changelog",
+          "to_value": "Monitor post-launch metrics",
           "actor": "demo3",
           "created_at": "2026-02-16T12:28:48+00:00",
           "imported_from_username": null,
@@ -10723,9 +10721,20 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Update public changelog",
+          "to_value": "Build prototype",
           "actor": "demo3",
-          "created_at": "2026-02-27T00:00:00+00:00",
+          "created_at": "2026-02-21T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Collect feedback from beta users",
+          "actor": "demo1",
+          "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -15045,10 +15054,10 @@
     },
     {
       "title": "Role-based API key scoping",
-      "description": "",
+      "description": "Give an API key only the access its job needs.",
       "next_action": "",
       "column": "In Build",
-      "swimlane": "Automation",
+      "swimlane": "Compliance & Security",
       "priority": "high",
       "assignee": "demo1",
       "labels": [
@@ -15083,15 +15092,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "One edge case found in beta -- patching before GA.",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo2",
-          "body": "Feature usage is 30% above forecast. Great reception.",
+          "body": "Scopes agreed: read, write and admin, set per key.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -15104,7 +15105,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Automation",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "Card created",
@@ -15118,8 +15119,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Automation",
-          "to_swimlane": "Automation",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo2",
           "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "",
@@ -15133,8 +15134,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Automation",
-          "to_swimlane": "Automation",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo2",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -15148,8 +15149,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Automation",
-          "to_swimlane": "Automation",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo2",
           "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
@@ -15163,8 +15164,8 @@
         {
           "from_column": "Prioritized",
           "to_column": "In Build",
-          "from_swimlane": "Automation",
-          "to_swimlane": "Automation",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo2",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "",
@@ -15205,17 +15206,6 @@
           "to_value": "high",
           "actor": "demo1",
           "created_at": "2026-02-20T14:24:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo2",
-          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -16310,14 +16300,14 @@
     },
     {
       "title": "Content Security Policy headers",
-      "description": "",
+      "description": "Tell the browser which scripts and styles the web app may load.",
       "next_action": "",
       "column": "Prioritized",
-      "swimlane": "Core Platform",
+      "swimlane": "Compliance & Security",
       "priority": "medium",
       "assignee": "demo1",
       "labels": [
-        "Core"
+        "Compliance"
       ],
       "due_date": "2026-03-27",
       "weight": 7,
@@ -16328,7 +16318,7 @@
       "custom_field_values": {
         "RICE score": "4.6",
         "Target quarter": "Q2 2026",
-        "Platforms": "[\"Android\",\"Self-hosted\"]",
+        "Platforms": "[\"Web\",\"Self-hosted\"]",
         "Customer requests": "104",
         "Enterprise only": "false"
       },
@@ -16344,15 +16334,7 @@
       "comments": [
         {
           "author": "demo2",
-          "body": "User interviews confirmed strong demand for this.",
-          "created_at": "2026-03-09T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo2",
-          "body": "Feature usage is 30% above forecast. Great reception.",
+          "body": "Two customers asked for this in their security reviews.",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -16361,14 +16343,14 @@
       ],
       "checklist": [
         {
-          "text": "Run beta test",
-          "is_checked": false,
+          "text": "Estimate effort",
+          "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Validate with user interviews",
-          "is_checked": true,
+          "text": "Create technical RFC",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -16378,7 +16360,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Core Platform",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "Card created",
@@ -16392,8 +16374,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo1",
           "moved_at": "2026-02-28T00:00:00+00:00",
           "notes": "",
@@ -16407,8 +16389,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo1",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -16422,8 +16404,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Core Platform",
-          "to_swimlane": "Core Platform",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo1",
           "moved_at": "2026-03-10T00:00:00+00:00",
           "notes": "",
@@ -16450,7 +16432,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Core",
+          "to_value": "+Compliance",
           "actor": "demo1",
           "created_at": "2026-02-24T04:48:00+00:00",
           "imported_from_username": null,
@@ -16483,7 +16465,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Run beta test",
+          "to_value": "Estimate effort",
           "actor": "demo1",
           "created_at": "2026-02-25T16:48:00+00:00",
           "imported_from_username": null,
@@ -16494,7 +16476,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Validate with user interviews",
+          "to_value": "Create technical RFC",
           "actor": "demo1",
           "created_at": "2026-02-26T14:24:00+00:00",
           "imported_from_username": null,
@@ -16505,20 +16487,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Validate with user interviews",
-          "actor": "demo1",
-          "created_at": "2026-03-04T18:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo2",
-          "created_at": "2026-03-09T00:00:00+00:00",
+          "to_value": "Estimate effort",
+          "actor": "demo3",
+          "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -16836,10 +16807,10 @@
     },
     {
       "title": "SOC 2 Type II -- audit logging",
-      "description": "Search & Discovery initiative. The PRD carries the problem statement; this card tracks delivery.",
+      "description": "A complete audit log of sign-ins, permission changes and exports, which the SOC 2 auditor samples.",
       "next_action": "",
       "column": "Beta",
-      "swimlane": "Search & Discovery",
+      "swimlane": "Compliance & Security",
       "priority": "medium",
       "assignee": null,
       "labels": [
@@ -16885,7 +16856,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Search & Discovery",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "Card created",
@@ -16899,8 +16870,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -16914,8 +16885,8 @@
         {
           "from_column": "Validated",
           "to_column": "Scoped",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "",
@@ -16929,8 +16900,8 @@
         {
           "from_column": "Scoped",
           "to_column": "Prioritized",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -16944,8 +16915,8 @@
         {
           "from_column": "Prioritized",
           "to_column": "In Build",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "",
@@ -16959,8 +16930,8 @@
         {
           "from_column": "In Build",
           "to_column": "Beta",
-          "from_swimlane": "Search & Discovery",
-          "to_swimlane": "Search & Discovery",
+          "from_swimlane": "Compliance & Security",
+          "to_swimlane": "Compliance & Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-11T00:00:00+00:00",
           "notes": "",
@@ -26839,14 +26810,14 @@
     },
     {
       "title": "Saved filter views per board",
-      "description": "",
+      "description": "Name a filter and open it again with one click.",
       "next_action": "",
       "column": "Prioritized",
       "swimlane": "Search & Discovery",
       "priority": "medium",
       "assignee": null,
       "labels": [
-        "Platform"
+        "UX"
       ],
       "due_date": "2026-04-10",
       "weight": 8,
@@ -26857,7 +26828,7 @@
       "custom_field_values": {
         "RICE score": "18.8",
         "Target quarter": "Q3 2026",
-        "Platforms": "[\"iOS\"]",
+        "Platforms": "[\"Web\"]",
         "Customer requests": "82",
         "Beta start": "2026-05-15",
         "PRD": "https://docs.example.com/prd/1109",
@@ -26961,7 +26932,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Platform",
+          "to_value": "+UX",
           "actor": "demo3",
           "created_at": "2026-02-20T23:02:24+00:00",
           "imported_from_username": null,
@@ -27239,14 +27210,14 @@
     },
     {
       "title": "Keyboard-driven command palette for navigation",
-      "description": "Collaboration initiative. The PRD carries the problem statement; this card tracks delivery.",
+      "description": "Jump to any board, card or setting from the keyboard.",
       "next_action": "",
       "column": "Validated",
-      "swimlane": "Collaboration",
+      "swimlane": "Core Platform",
       "priority": "medium",
-      "assignee": "demo2",
+      "assignee": "demo1",
       "labels": [
-        "Core"
+        "UX"
       ],
       "due_date": "2026-03-05",
       "weight": 2,
@@ -27257,7 +27228,7 @@
       "custom_field_values": {
         "RICE score": "26.0",
         "Target quarter": "Q3 2026",
-        "Platforms": "[\"iOS\",\"Self-hosted\"]",
+        "Platforms": "[\"Web\"]",
         "Beta start": "2026-05-04",
         "Enterprise only": "false"
       },
@@ -27273,15 +27244,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Launched successfully. Monitoring adoption metrics.",
-          "created_at": "2026-03-06T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Design spec complete. Moving to implementation.",
+          "body": "In interviews, people tried a shortcut before they looked for a menu.",
           "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -27294,7 +27257,7 @@
           "from_column": null,
           "to_column": "Idea",
           "from_swimlane": null,
-          "to_swimlane": "Collaboration",
+          "to_swimlane": "Core Platform",
           "moved_by": "demo3",
           "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "Card created",
@@ -27308,8 +27271,8 @@
         {
           "from_column": "Idea",
           "to_column": "Validated",
-          "from_swimlane": "Collaboration",
-          "to_swimlane": "Collaboration",
+          "from_swimlane": "Core Platform",
+          "to_swimlane": "Core Platform",
           "moved_by": "demo3",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "",
@@ -27325,7 +27288,7 @@
         {
           "event_type": "assignee_change",
           "from_value": "Unassigned",
-          "to_value": "demo2",
+          "to_value": "demo1",
           "actor": "demo1",
           "created_at": "2026-03-02T06:00:00+00:00",
           "imported_from_username": null,
@@ -27336,7 +27299,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Core",
+          "to_value": "+UX",
           "actor": "demo2",
           "created_at": "2026-03-02T09:36:00+00:00",
           "imported_from_username": null,
@@ -27361,17 +27324,6 @@
           "to_value": "2026-03-05",
           "actor": "demo1",
           "created_at": "2026-03-02T18:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,

@@ -519,7 +519,7 @@ List the sample boards in gallery order.
     "order": 2,
     "schema_version": 2,
     "date_anchor": "2026-03-15",
-    "child_sample_id": "customer_implementation"
+    "child_sample_id": "deal_support"
   }
 ]
 ```
