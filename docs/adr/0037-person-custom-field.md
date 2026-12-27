@@ -16,7 +16,7 @@ All of this was read from the code; nothing was run.
 
 - **One type enum for both owners.** `SwimlaneCustomFieldDefinition.FieldType` is `CustomFieldDefinition.FieldType`, in `backend/boards/models.py`.
 - **One text column holds every value.** `CustomFieldValue.value` and `SwimlaneCustomFieldValue.value` are text, and a row exists only when there is a value. `_normalize_custom_field_value` in `backend/boards/serializers.py` validates by type.
-- **One writer.** `boards/services/custom_fields.py` diffs old and new, fires the `custom_field_value_changed` and `swimlane_custom_field_value_changed` signals, and writes `CUSTOM_FIELD_CHANGED` card activity rows with the raw old and new strings.
+- **One edit path.** `boards/services/custom_fields.py` diffs old and new, fires the `custom_field_value_changed` and `swimlane_custom_field_value_changed` signals, and writes `CUSTOM_FIELD_CHANGED` card activity rows with the raw old and new strings. Import writes value rows directly, without the signals.
 - **Thin read shape.** A card value is `{field_definition, value}` (`CustomFieldValueSerializer`).
 - **Removal leaves references in place.** A card keeps its assignee when the person loses access; `boards/services/reassignment.py` derives the flag on read and stores nothing. A swimlane default team is different: removing a person from the board prunes it (`boards/services/swimlane_team.py`).
 - **Admin-only swimlane fields.** `SwimlaneCustomFieldDefinition.is_admin_only` defaults to true, and values never reach other roles.
@@ -40,15 +40,15 @@ Store the user's id as a decimal string in the existing `value` column. No new c
 
 ### WebSocket payload
 
-No new event and no change to existing keys. `card.updated` and `swimlane.updated` carry the id string as the value. Names are not embedded, so a rename never leaves stale names in payloads.
+No new event and no change to existing keys. `card.updated` and `swimlane.updated` carry the id string as the value, except admin-only swimlane values, which `swimlane.updated` omits, as today. Names are not embedded, so a rename never leaves stale names in payloads.
 
-The client resolves ids against the board's `members`. That list doesn't say whether an account is deactivated, so add an `is_active` boolean to each member entry (additive). Deactivation sends no board event today, so open boards update on their next load.
+The client resolves ids against the board's `members`. That list doesn't say whether an account is deactivated, so add an `is_active` boolean to each member entry (additive). Deactivation sends no member event today, so open boards update on their next load.
 
 **Yes, but:** an older client shows the raw value as #1392 asks, which is a number, not a name.
 
 ### Notifications
 
-None in the first version: setting or changing a person field notifies nobody. The change still appears in card history.
+None in the first version: setting or changing a person field notifies nobody. A card field change still appears in card history; swimlane values have no history.
 
 A later, opt-in notification would be its own issue. It must never tell a non-admin that they were named in an admin-only swimlane field.
 
@@ -56,7 +56,7 @@ A later, opt-in notification would be its own issue. It must never tell a non-ad
 
 Filtering stays in the browser, like other custom fields. The operators are **is any of**, **is none of**, **is empty** and **is not empty**, plus a **Me** choice.
 
-- **Store "Me" as a token,** not an id, so a saved filter or shared link means the viewer. An older client must drop an operator or token it doesn't know rather than match everything.
+- **Store "Me" as a token,** not an id, so a saved filter or shared link means the viewer. Keep the legacy key empty, so an older client sees an inactive filter, never a wrong one.
 - **Card fields** are one filter row each and follow the [#1309](https://gitlab.com/visiban/visiban/-/issues/1309) And/Or join like any other.
 - **"My accounts"** is a lane filter on a swimlane person field equal to Me. It hides lanes and stays separate from the card join.
 
@@ -64,7 +64,7 @@ Filtering stays in the browser, like other custom fields. The operators are **is
 
 ### Admin-only swimlane fields
 
-The flag applies unchanged, including its default of true. Values, history and feed rows stay with board admins, and the filter isn't offered to anyone else.
+The flag applies unchanged, including its default of true. Values stay with board admins, events and feed rows omit them as today, and the filter isn't offered to anyone else.
 
 **Yes, but:** an AE who isn't a board admin can't use "my accounts" on a default field. The field form should say so when the type is `person`, and the admin decides whether to share it.
 
@@ -84,7 +84,7 @@ Files carry the **username**, never the id, because ids differ between instances
 - A viewer is accepted. An unchanged value for a former member is accepted.
 - Removing and re-adding a member, deactivating them and deleting the account: the value stays and reads "Former member", then the name again where access returns.
 - Retyping a field to or from `person` never turns arbitrary text into a user reference.
-- Broadcasts for both owners, the added `is_active`, and admin-only redaction in events, the change feed, webhooks and history.
+- Broadcasts for both owners, the added `is_active`, and admin-only redaction in events, the change feed and webhooks.
 - No email or other personal data in any payload or export, and no custom values on public share pages.
 - Filters: each operator, Me for two different viewers, both joins, saved filters and shared links, and an unknown token.
 - Export and import round trips: matched, unmatched, outside the visible pool, and a file from an earlier release.

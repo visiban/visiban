@@ -126,7 +126,7 @@ errors below.
 
 ### URL fields
 
-A `"url"` field stores a web address, on card and swimlane fields. The value is the stored string.
+A `"url"` field stores a web address, on card and swimlane fields. Like every type it is text-backed: the value is the stored string.
 
 - **Validated on write** like a card's
   [external ref](cards.md#external-ref-since-12) URL: it must be an absolute
@@ -504,7 +504,7 @@ Update a definition. Requires board admin. *(1.3+)* Below admin is `403` before 
 
 > **Added in 1.3**
 
-A card stores its choice by name, so a [dimension](../features/dimension-fields.md#rename-a-choice) card left on an old name reads as open. Send `choice_renames`, `{old name: new name}`, with the new `choices` to update those cards in the same save:
+A card stores its choice by name, so on a [dimension](../features/dimension-fields.md#rename-a-choice) a card left on an old name reads as open. Send `choice_renames`, `{old name: new name}`, with the new `choices` to update those cards in the same save:
 
 ```json
 { "choices": ["Pending", "Signed off"], "choice_renames": { "Approved": "Signed off" } }
