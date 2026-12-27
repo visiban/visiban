@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD, COLUMN_TODO, SWIMLANE, USER } from './fixtures/board'
+import { BOARD_FULL, CARD, COLUMN_DONE, COLUMN_TODO, SWIMLANE, USER } from './fixtures/board'
 
 // #1358 — the opt-in "Needs attention" line under the board toolbar.
 
@@ -27,7 +27,7 @@ const attention = {
   items_total: 7, sampled: true,
 }
 
-async function open(page: Page, { on = true, theme = 'light', respond = (n: number) => { void n; return { status: 200, body: attention as unknown } } } = {}) {
+async function open(page: Page, { on = true, theme = 'light', cards: drawn = cards, respond = (n: number) => { void n; return { status: 200, body: attention as unknown } } } = {}) {
   let requests = 0
   await page.addInitScript(([id, isOn, t]) => {
     localStorage.setItem('user:prefs:theme', t as string)
@@ -37,7 +37,7 @@ async function open(page: Page, { on = true, theme = 'light', respond = (n: numb
   // The account carries the theme too, or its sync puts 'system' back over the stored one.
   await routeAuth(page)
   await page.route(/\/api\/v1\/auth\/(user|me)\/$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...USER, theme }) }))
-  await routeBoard(page, board as unknown as typeof BOARD_FULL)
+  await routeBoard(page, { ...board, cards: drawn } as unknown as typeof BOARD_FULL)
   await page.route(/\/metrics\/attention\//, (route) => {
     requests += 1
     const { status, body } = respond(requests)
@@ -116,6 +116,21 @@ for (const [width, shown] of [[1280, 3], [768, 2], [390, 0], [320, 0]] as const)
         await expect(page.getByTestId('attention-panel')).toBeVisible()
         expect(await scan('[data-testid="attention-panel"]')).toEqual([])
       })
+    }
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`dimmed rows of cards that have left pass axe, ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 844 })
+    // The first card finished and the second is gone since the list was made.
+    await open(page, { theme, cards: cards.filter((c) => c.id !== 2).map((c) => (c.id === 1 ? { ...c, column: COLUMN_DONE.id } : c)) })
+    await expect(page.getByTestId('attention-item').nth(0)).toContainText('Now in Done')
+    await expect(page.getByTestId('attention-item').nth(1)).toContainText('No longer on the board')
+    await page.getByTestId('attention-all').click()
+    await expect(page.getByTestId('attention-panel')).toBeVisible()
+    for (const include of ['[data-testid="attention-strip"]', '[data-testid="attention-panel"]']) {
+      expect((await new AxeBuilder({ page }).withRules(['color-contrast']).include(include).analyze()).violations.flatMap((v) => v.nodes.map((n) => n.html))).toEqual([])
     }
   })
 }

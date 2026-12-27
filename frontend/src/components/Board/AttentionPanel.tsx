@@ -31,7 +31,7 @@ export function AttentionPanelBody({ rows, phone = false, status, onSelect }: Bo
                 onClick={() => onSelect(row)}
                 data-testid="attention-row"
                 className={`w-full min-h-11 flex flex-col items-start gap-0.5 rounded-md border border-line bg-sunken px-3 py-2 text-left transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                  row.departed ? "opacity-60" : ""
+                  row.departed ? "opacity-75" : ""
                 } ${row.gone ? "cursor-default" : "hover:border-line-emphasis"}`}
               >
                 <span className="max-w-full text-sm font-medium text-fg truncate" title={row.title}>{row.title}</span>
@@ -71,7 +71,7 @@ export function AttentionPanelFooter({ shown, total, waitingExcluded, periodDays
       <button
         type="button"
         onClick={onOpenAnalytics}
-        className={`text-info underline hover:no-underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${phone ? "min-h-11" : "[@media(pointer:coarse)]:min-h-11"}`}
+        className={`text-info underline hover:no-underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${phone ? "min-h-11" : "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11"}`}
       >
         Open in Analytics
       </button>

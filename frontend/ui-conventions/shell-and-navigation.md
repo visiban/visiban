@@ -199,14 +199,14 @@ One line under the toolbar says that this viewer's board differs from the shared
 
 `AttentionStrip` is the last child of the board toolbar `<nav>`: Board tab, Cards mode, off until turned on in View. It is a labeled `role="group"`, never a landmark, a toolbar control or a drawer tab. It adds nothing to "Your view", because it changes no card on the board.
 
-- **One height in every state.** 40px, 44px with a coarse pointer, and one 44px button in a phone row. Loading, empty, failed and out of date all fit that line, so turning it on moves the board once and nothing it says moves it again.
-- **How many items:** three from 1024px, two from 768px, one from 600px, and none on a phone, where the button opens the list. The reason keeps at least 35% of an item; "+1 more reason" shows from 1024px. The item's `title` has the card's name and every reason.
+- **One height in every state.** 40px, 44px with a coarse pointer or below `sm`, and one 44px button in a phone row. Loading, empty, failed and out of date all fit that line, so turning it on moves the board once and nothing it says moves it again.
+- **How many items:** three from 1024px, two from 768px, one from 600px, and none on a phone, where the button opens the list. The title keeps at least 30% of an item and the reason 35%; "+1 more reason" shows from 1280px. The item's `title` has the card's name and every reason.
 - **The list floats** over the grid (`z-50`, 420px, `min(30rem, visible height)`) and never pushes it. On a phone it is a sheet from `PhoneSheetHeader`. At most 25 rows, with "Showing 25 of N." for the rest.
-- **The server ranks.** Items keep the order of `metrics/attention`; never sort, filter or add to them on the client ([ADR 0037](../../docs/adr/0037-attention-queue-ranking.md)). A card that has left keeps its place at `opacity-60` with "Now in Done" or "No longer on the board" until the next answer.
+- **The server ranks.** Items keep the order of `metrics/attention`; never sort, filter or add to them on the client ([ADR 0037](../../docs/adr/0037-attention-queue-ranking.md)). A card that has left keeps its place at `opacity-75` (60 fails text contrast in light) with "Now in Done" or "No longer on the board" until the next answer.
 - **What may send a request** is `useAttentionQueue`'s closed list: shown, or its tab visible again, with no attempt in 15 minutes; Update; Retry. A card event, a reconnect or a render never does: they show "Cards changed" and **Update**. An automatic refresh waits while the pointer or focus is on it.
 - **Words, not only color:** `text-danger` for blocked and past the 85th percentile, `text-warning` for stalled, always beside the reason in words, on resting surfaces only.
 - **Focus:** opening a card first focuses the control it was opened from, so the card gives focus back there. Update is `aria-disabled` while it runs, because a disabled button drops focus.
-- **One live region:** the answer to a press, and once when the list goes out of date. The rows are not live.
+- **One live region:** the answer to a press, and once when the list goes out of date. On a phone it is inside the sheet while that is open, because a modal hides the rest of the page. The rows are not live.
 
 ## Avatar chips
 

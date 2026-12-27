@@ -87,7 +87,7 @@ describe('AttentionStrip (#1358)', () => {
     await screen.findAllByTestId('attention-item')
     update({ cards: [card(1, { column: 2 }), card(2), card(4), card(9, { blocked_at: '2026-01-01T00:00:00Z' })] })
     expect(items().map((el) => el.textContent)).toEqual(['Card 3 No longer on the board', 'Card 1 Now in Done', 'Card 2 In progress 21 days, longer than most finished cards'])
-    expect(items()[0]).toHaveClass('opacity-60')
+    expect(items()[0]).toHaveClass('opacity-75')
     expect(items()[0]).toHaveAttribute('aria-disabled', 'true')
     expect(items()[1]).not.toHaveAttribute('aria-disabled')
     expect(strip()).toHaveTextContent('Cards changed')
@@ -120,6 +120,9 @@ describe('AttentionStrip (#1358)', () => {
     expect(items()).toHaveLength(3)
     expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus()
     expect(live()).toHaveTextContent("Couldn't update.")
+    // The list says it too, not only offers Retry.
+    await user.click(all())
+    expect(within(screen.getByRole('dialog')).getByText(/^Couldn't update\. Showing/)).toBeInTheDocument()
   })
 
   it('lists every card with all its reasons, where it is and the figures behind them', async () => {
@@ -242,7 +245,10 @@ describe('AttentionStrip (#1358)', () => {
       const sheet = screen.getByRole('dialog', { name: 'Needs attention' })
       expect(sheet).toHaveAttribute('aria-modal', 'true')
       expect(within(sheet).getAllByTestId('attention-row')).toHaveLength(4)
-      expect(within(sheet).getByRole('button', { name: 'Update' })).toBeInTheDocument()
+      // The one live region is inside the modal sheet while it is open, where a screen reader can hear it.
+      expect(sheet).toContainElement(live())
+      await user.click(within(sheet).getByRole('button', { name: 'Update' }))
+      await waitFor(() => expect(live()).toHaveTextContent('4 cards need attention'))
       await user.click(within(sheet).getByRole('button', { name: 'Close' }))
       expect(all()).toHaveFocus()
       await user.click(all())

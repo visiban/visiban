@@ -156,6 +156,20 @@ describe('useAttentionQueue (#1358)', () => {
     expect(again.result.current).toMatchObject({ data: answer('a'), errorKind: null, loading: null })
   })
 
+  it('counts a canceled press as an attempt, so coming back at once does not ask again', async () => {
+    const { result, unmount } = mount()
+    await settle()
+    later(ATTENTION_FRESH_MS + 5 * 60_000)
+    get.mockRejectedValueOnce(refusal(503, 'analytics_busy'))
+    act(() => result.current.refresh())
+    await settle()
+    unmount()
+    await settle()
+    mount()
+    await settle()
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the last answer when an update fails', async () => {
     const { result } = mount()
     await settle()

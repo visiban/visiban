@@ -20,8 +20,8 @@ const PANEL_WIDTH = 420;
 const STRIP_ITEMS = 3;
 const ITEM_WIDTH_CLASS = ["", "max-md:hidden", "max-lg:hidden"];
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:focus:ring-inset";
-const ACTION_CLASS = `shrink-0 h-7 px-2 text-xs rounded border border-line-strong text-fg hover:bg-surface-hover [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 aria-disabled:opacity-60 aria-disabled:cursor-default ${FOCUS_RING}`;
-const PHONE_ACTION_CLASS = `min-h-11 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-60 aria-disabled:cursor-default ${FOCUS_RING}`;
+const ACTION_CLASS = `shrink-0 h-7 max-sm:h-11 max-sm:min-w-11 px-2 text-xs font-medium rounded border border-line-strong text-fg hover:bg-surface-hover [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 aria-disabled:opacity-60 aria-disabled:cursor-default ${FOCUS_RING}`;
+const PHONE_ACTION_CLASS = `min-h-11 px-3 text-sm font-medium rounded border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-60 aria-disabled:cursor-default ${FOCUS_RING}`;
 const FOCUSABLE = "button:not([disabled])";
 
 interface Props extends AttentionBoard {
@@ -190,11 +190,12 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           data-testid="attention-all"
-          className={`w-full h-11 px-2 truncate rounded border border-line-strong text-sm text-fg hover:bg-surface-hover ${FOCUS_RING}`}
+          className={`w-full h-11 px-2 truncate rounded border border-line-strong text-sm font-medium text-fg hover:bg-surface-hover ${FOCUS_RING}`}
         >
           {label}
         </button>
-        {liveRegion}
+        {/* A modal sheet hides the page from a screen reader, so the region is inside it while it is open. */}
+        {!open && liveRegion}
         {open && createPortal(
           <>
             <div aria-hidden="true" data-testid="attention-scrim" className={PHONE_SHEET_SCRIM} onClick={closeToTrigger} />
@@ -212,6 +213,7 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
                 )}
               />
               {footer}
+              {liveRegion}
             </div>
           </>,
           document.body,
@@ -226,7 +228,7 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
       role="group"
       aria-label="Needs attention"
       data-testid="attention-strip"
-      className="flex items-center gap-2 px-3 h-10 box-content [@media(pointer:coarse)]:h-11 overflow-hidden bg-surface border-t border-line"
+      className="flex items-center gap-2 px-3 h-10 max-sm:h-11 box-content [@media(pointer:coarse)]:h-11 overflow-hidden bg-surface border-t border-line"
       {...holdProps}
     >
       <span className="shrink-0 text-xs font-semibold text-fg">
@@ -246,14 +248,14 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
                   title={[row.title, ...(row.departed ? [row.departed] : row.reasons.map((r) => r.text))].join("\n")}
                   onClick={(e) => select(row, e.currentTarget)}
                   data-testid="attention-item"
-                  className={`w-full h-7 flex items-center gap-1.5 px-2 rounded-md border border-line bg-sunken text-left [@media(pointer:coarse)]:h-11 ${FOCUS_RING} ${row.departed ? "opacity-60" : ""} ${row.gone ? "cursor-default" : "hover:border-line-emphasis"}`}
+                  className={`w-full h-7 max-sm:h-11 flex items-center gap-1.5 px-2 rounded-md border border-line bg-sunken text-left [@media(pointer:coarse)]:h-11 ${FOCUS_RING} ${row.departed ? "opacity-75" : ""} ${row.gone ? "cursor-default" : "hover:border-line-emphasis"}`}
                 >
-                  <span className="min-w-0 max-w-[55%] truncate text-xs font-medium text-fg">{row.title}</span>
+                  <span className="min-w-[30%] max-w-[55%] truncate text-xs font-medium text-fg">{row.title}</span>
                   {/* The space is for the accessible name: the two spans are only visually apart. */}
                   {" "}
-                  {/* The reason keeps a third of the item, so a long title cannot squeeze out why the card is here. */}
+                  {/* Title and reason each keep a floor, so neither can squeeze out which card this is or why it is here. */}
                   <span className={`min-w-[35%] flex-1 truncate text-xs ${row.departed || !first ? "text-fg-secondary" : ATTENTION_TONE[first.tone]}`}>{reason}</span>
-                  {more && <> <span className="shrink-0 max-lg:hidden text-xs text-fg-secondary">{more}</span></>}
+                  {more && <> <span className="shrink-0 max-xl:hidden text-xs text-fg-secondary">{more}</span></>}
                 </button>
               </li>
             );
@@ -296,7 +298,7 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
             <h2 id={`${panelId}-title`} className="text-sm font-semibold text-fg">Needs attention</h2>
             {actionButton(ACTION_CLASS)}
           </div>
-          <AttentionPanelBody rows={rows} onSelect={(row) => select(row)} status={total === 0 && <p className="text-xs text-fg-secondary">{status}</p>} />
+          <AttentionPanelBody rows={rows} onSelect={(row) => select(row)} status={status && <p className="text-xs text-fg-secondary break-words">{status}</p>} />
           {footer}
         </div>,
         document.body,

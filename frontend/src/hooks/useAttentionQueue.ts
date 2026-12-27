@@ -85,8 +85,9 @@ async function load(key: string, boardId: number, fingerprint: string, by: "auto
     const data = await (by === "user" ? withAnalyticsBusyRetry(request, undefined, signal) : request());
     write(key, { data, fetchedAt: Date.now(), fingerprint, attemptedAt: read(key).attemptedAt, errorKind: null, loading: null });
   } catch (error) {
-    // Canceled because its strip went away: as if it had not been pressed.
-    if (signal?.aborted) { write(key, before); return; }
+    // Canceled because its strip went away: what was shown stays, but the attempt still counts, so coming
+    // straight back does not ask again.
+    if (signal?.aborted) { write(key, { ...before, attemptedAt: read(key).attemptedAt }); return; }
     write(key, { ...read(key), errorKind: analyticsErrorKind(error), loading: null });
   }
 }

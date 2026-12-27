@@ -32,6 +32,8 @@
 - **A blocked card that was never started can miss the top three.** It has no age, so it comes after every listed card in progress. It is still in the full list, unless more than 25 cards come before it.
 - The line can be up to 15 minutes old, or older while its tab stays open and nobody presses **Update**. It says when the board's cards have changed since. It does not notice time passing, so a card that becomes stale while the board is open is added at the next request.
 
+- **Leaving a board does not cancel its automatic request.** It finishes and is kept for the return. Opening several boards within a few seconds can therefore use the viewer's two analytics slots, and a later board then says Analytics is busy and offers **Retry**.
+
 ## Rejected
 
 - **Blocked cards first.** It would fix the first consequence, but it is a second order: the same cards would run differently on the board and in Analytics.
