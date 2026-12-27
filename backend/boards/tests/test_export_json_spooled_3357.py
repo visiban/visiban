@@ -332,7 +332,9 @@ class PeakMemoryTests(_Fixture):
         kinds = (Card, CardComment, CardMovement, CardBlock, CardAttachment, CardExternalRef, SwimlaneCustomFieldValue)
 
         def alive():
-            return collections.Counter(type(obj).__name__ for obj in gc.get_objects() if isinstance(obj, kinds))
+            # ``type(obj) in kinds``, not ``isinstance``: isinstance reads ``__class__`` through a dead
+            # ``weakref.proxy`` that another test left tracked, and raises ReferenceError.
+            return collections.Counter(type(obj).__name__ for obj in gc.get_objects() if type(obj) in kinds)
 
         # Once first: what the export prefetches on the board itself stays on it.
         ie._write_json_export(self.board, "admin", io.BytesIO())
