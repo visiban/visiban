@@ -37,7 +37,7 @@ from ..card_signals import blocked_q, overdue_q, signal_today
 from .. import broadcast as _broadcast
 from .. import inline_images
 from ..services.swimlane_team import default_assignee_id
-from ..services import card_extensions, card_links
+from ..services import card_extensions, card_links, planned_children
 from ..services import cards as card_services
 from ..services import storage_budget
 from ..services import timeline as timeline_service
@@ -62,7 +62,8 @@ from ..serializers import (
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
     CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
     CardRelationCreateSerializer, CardRelationSerializer,
-    CardExtensionSectionListSerializer, CardStageHistorySerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
+    CardExtensionSectionListSerializer,
+    CardExtensionUpdateResultSerializer, CardExtensionUpdateSerializer, CardStageHistorySerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
     ParentCandidateSerializer,
     CardChildrenReadSerializer, ChildBoardOptionsSerializer,
     CARD_CHILDREN_ROLLUP_CONTEXT_KEY,
@@ -2194,7 +2195,7 @@ class CardViewSet(viewsets.ModelViewSet):
         )
 
         # --- Build the page's entries, back in the merged order ---
-        entries = timeline_service.build_entries(page_movements, page_gates, page_activities)
+        entries = timeline_service.build_entries(page_movements, page_gates, page_activities, request.user)
         page = [entries[key] for key in page_rank if key in entries]
 
         # --- Build next/previous URLs ---
@@ -3624,7 +3625,6 @@ class CardViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="needed")
     def needed(self, request, board_pk=None, pk=None):
         """Set this child's Needed: Now (null) or a later parent column (#2371)."""
-        from ..services import planned_children
 
         board, role = self._board_and_role()
         # IDOR gate: the card in the URL must be on the board resolved above.
@@ -3868,6 +3868,51 @@ class CardViewSet(viewsets.ModelViewSet):
         # do not trigger a second query.
         card.board = board
         return Response({"sections": card_extensions.sections_for_card(card, request.user, role)})
+
+    @extend_schema(
+        # Both serializers are schema-only; the service validates the body.
+        request=CardExtensionUpdateSerializer,
+        responses={
+            200: CardExtensionUpdateResultSerializer,
+            400: OpenApiResponse(description=(
+                "`{\"values\": [...]}` for a body that is not an object of 1 to 30 values or a "
+                "value the extension refused; `{\"values\": {\"<key>\": [...]}}` per field."
+            )),
+            403: OpenApiResponse(description="You may read this section but not edit it on this card."),
+            404: OpenApiResponse(description=(
+                "No access to this board, no such card on it, the card is archived, or no such "
+                "extension section for you (one body for an unknown and a hidden one)."
+            )),
+            503: OpenApiResponse(description=(
+                "The extension failed; nothing was saved. `{\"detail\", \"code\": \"extension_failed\"}`."
+            )),
+        },
+        description=(
+            "Edit one card-detail extension section (#2452, since 1.3, experimental). Minimum "
+            "role: the extension's `edit_min_role`, never below member; a member may edit only on "
+            "cards they created, as for the card itself. Send only the fields that change; the last "
+            "write wins per field. Records an `extension_edited` history row (who and when, no "
+            "values) and sends `card.extension_changed` to subscribers at or above its `min_role`."
+        ),
+    )
+    @action(
+        detail=True, methods=["patch"], url_path=r"extensions/(?P<ext_id>[^/.]+)", url_name="extension",
+    )
+    def update_extension(self, request, board_pk=None, pk=None, ext_id=None):
+        """Edit one extension's section on this card (#2452). See ``card_extensions.update_section``."""
+        board, role = get_board_for_user(board_pk, request.user, slim=True)
+        card = get_object_or_404(Card.objects.only("pk"), pk=pk, board=board)
+        data = request.data
+        try:
+            section = card_extensions.update_section(
+                board=board, card_id=card.pk, user=request.user, role=role, ext_id=ext_id,
+                # Not require_json_object: a wrong body is judged after the
+                # 404 and 403 checks, so it cannot probe for an extension.
+                values=data.get("values") if isinstance(data, dict) else None,
+            )
+        except CardServiceError as exc:
+            return Response(exc.body(), status=exc.status)
+        return Response({"section": section})
 
     @extend_schema(
         operation_id="api_v1_boards_cards_parent_candidates_list",

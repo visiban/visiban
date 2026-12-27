@@ -3584,7 +3584,7 @@ class BoardAnalyticsMixin:
                 return _invalid_query_param("cursor is not valid. Start again without it.")
 
         entries, next_cursor = timeline_service.board_timeline_page(
-            board, timeline_service.BoardTimelineFilters(groups=groups, **ids, **instants), limit, cursor,
+            board, timeline_service.BoardTimelineFilters(groups=groups, **ids, **instants), limit, request.user, cursor,
         )
         return Response({
             "results": BoardTimelineEntrySerializer(entries, many=True).data,

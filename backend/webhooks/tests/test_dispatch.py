@@ -410,10 +410,12 @@ class SubscribableTypesTests(TestCase):
         import re
 
         from boards.broadcast import BOARD_CHANNEL_EVENTS
-        from boards.permissions import ADMIN_ONLY_EVENTS, PER_USER_EVENTS
+        from boards.permissions import ADMIN_ONLY_EVENTS, PER_USER_EVENTS, ROLE_GATED_EVENTS
         from webhooks.models import SUBSCRIBABLE_EVENT_TYPES
 
-        expected = BOARD_CHANNEL_EVENTS - PER_USER_EVENTS - ADMIN_ONLY_EVENTS - {"ping", "board.deleted"}
+        expected = BOARD_CHANNEL_EVENTS - PER_USER_EVENTS - ADMIN_ONLY_EVENTS - ROLE_GATED_EVENTS - {
+            "ping", "board.deleted",
+        }
         self.assertEqual(set(SUBSCRIBABLE_EVENT_TYPES), expected)
         self.assertEqual(list(SUBSCRIBABLE_EVENT_TYPES), sorted(expected))
         # Every offered prefix is one docs/api/events.md § Event coverage lists.
@@ -424,7 +426,7 @@ class SubscribableTypesTests(TestCase):
         self.assertEqual(offered - documented, set())
         for group in ("custom_field", "swimlane_custom_field", "card", "column", "swimlane", "label", "member", "board"):
             self.assertIn(group, offered)
-        for hidden in ("board.star_changed", "saved_filter.created", "saved_filter.deleted", "share_link.updated", "ping", "board.deleted"):
+        for hidden in ("board.star_changed", "saved_filter.created", "saved_filter.deleted", "share_link.updated", "card.extension_changed", "ping", "board.deleted"):
             self.assertNotIn(hidden, SUBSCRIBABLE_EVENT_TYPES)
 
 

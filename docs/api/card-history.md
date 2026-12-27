@@ -134,6 +134,8 @@ Since 1.3 it also includes [link and file changes](card-content.md#link-and-file
 | `block_category_changed` | The old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized (since 1.3) |
 | `block_until_changed` | The old and new waiting date in `from_value` / `to_value` (ISO dates, `""` for none) and the reason in `item_text` (since 1.3) |
 
+Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) is listed as `extension_edited`. `from_value` and `to_value` are `""`: it says who and when, and names no extension, field or value.
+
 | Field | Type | Notes |
 |---|---|---|
 | `id` | integer | |
@@ -214,7 +216,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3*. `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` and `comment_deleted` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, and `extension_edited` |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted`, and since 1.3 `checklist_item_assigned`, `checklist_item_due_changed` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked`, `children_removed_board_deleted`, `parent_removed_board_deleted`, `planned_released`, `needed_changed`, `relation_added` and `relation_removed` |
@@ -222,6 +224,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 Limits and exceptions:
 
 - **`comment`:** neither `comment_edited` nor `comment_deleted` stores the comment text: `from_value` and `to_value` are `""`.
+- **`extension_edited`** (*since 1.3*): a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) was edited. It carries only the actor and the time: `from_value` and `to_value` are `""`, and nothing names the extension, the field or the value, because not everyone who reads the history may see the section.
 
 A `relation_added` or `relation_removed` entry (*since 1.3*) is written on **both** cards of the [relation](card-relations.md#relations-since-12).
 
@@ -232,7 +235,24 @@ A `planned_released` entry has `from_value` `parent_reached` (the parent reached
 
 A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` and `to_value` `planned` or `now`. `column_deleted` has no actor; it is also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach.
 
-Neither entry names the parent, its board, its column or the person who moved the parent.
+Neither entry's stored values name the parent, its board, its column or the person who moved the parent.
+
+<a id="planned-released-parent-move"></a>
+A `planned_released` entry's `data` also carries `parent_move` (*added in 1.3*), worked out for the caller on every read:
+
+```json
+"parent_move": {
+  "card_id": 12,
+  "title": "Hooli: pilot rollout",
+  "board_id": 3,
+  "column_name": "Proposal",
+  "moved_by": { "id": 7, "username": "maya", "display_name": "Maya R.", "avatar_url": "" }
+}
+```
+
+- It is an object only when the caller can open the board the parent is on now. `title` is the parent's current title; `column_name` is the column's name when the parent moved. `moved_by` is `null` once that account is deleted.
+- Otherwise it is `null`: the caller cannot open the parent, the child was pulled early, a column reorder or a Django admin edit released it, the parent or its history was deleted, or the entry predates the field. The reasons are not told apart, and a client should not guess that a parent is hidden.
+- Only the timeline carries it. `activities/`, MCP, exports, webhooks and WebSocket events do not.
 
 An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
 

@@ -140,9 +140,18 @@ export const getFlowBlocked = (boardId: number, filters: FlowFilters) =>
     .get<FlowBlocked>(`/api/v1/boards/${boardId}/metrics/blocked/`, { params: flowParams(filters) })
     .then((r) => r.data);
 
-export const getFlowAttention = (boardId: number, filters: FlowFilters) =>
+/** `limit` caps `items` in the server's order (#1358); `items_total` then says how many there are in all. */
+export const getFlowAttention = (
+  boardId: number,
+  filters: FlowFilters,
+  limit?: number,
+  { signal }: RequestOptions = {},
+) =>
   client
-    .get<FlowAttention>(`/api/v1/boards/${boardId}/metrics/attention/`, { params: flowParams(filters) })
+    .get<FlowAttention>(`/api/v1/boards/${boardId}/metrics/attention/`, {
+      params: { ...flowParams(filters), ...(limit !== undefined && { limit }) },
+      ...(signal && { signal }),
+    })
     .then((r) => r.data);
 
 /**

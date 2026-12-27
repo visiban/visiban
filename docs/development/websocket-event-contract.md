@@ -64,6 +64,7 @@ audit-log action name that happens to share the `<subject>.<verb>` shape.
 
     - `PER_USER_EVENTS`: one user's own state (stars, saved filters), sent only to the user in `data.user_id`.
     - `ADMIN_ONLY_EVENTS` (since 1.3): admin-only state, sent only to board `admin` and `site_admin` recipients. `share_link.updated` is the first such event.
+    - `ROLE_GATED_EVENTS` (since 1.3, #2452): sent only to subscribers at or above the `audience_min_role` the emitter passes to `broadcast_board_event`, and to nobody when it is absent. Broadcast only: neither the change feed nor webhooks can judge that role, so never pass such an event to `record_board_event`. `card.extension_changed` is the first.
 
     The consumer and the change-feed view both read these sets, so adding a name to one covers both surfaces. Keep an admin-only payload's keys out of `ADMIN_ONLY_BOARD_FIELDS`, because those keys are stripped from every payload. See [security invariants Rule 8](security-invariants-reads.md#rule-8-per-recipient-event-fields-are-gated-on-every-broadcast-and-replay-surface).
 

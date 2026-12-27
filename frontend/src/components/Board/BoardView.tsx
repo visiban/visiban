@@ -116,6 +116,7 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
+import AttentionStrip from "./AttentionStrip";
 import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, movedModes, viewMovedText } from "./movedHereText";
 import RelationsView from "./RelationsView";
@@ -196,8 +197,8 @@ import type { BandComputedValues } from "./SwimlaneValues";
 /** sessionStorage: the "values now count shown cards" line has been said this session (#1851). */
 const VALUES_FILTER_NOTE_KEY = "visiban:swimlane-values-filter-note";
 const VALUES_FILTER_NOTE = "Swimlane values now count shown cards only, marked \u201cof shown\u201d.";
-/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone. */
-const VALUES_EVENT_RE = /^(card|swimlane|column|label|custom_field|computed_value)\./;
+/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone, a card extension's edit (#2452) included. */
+const VALUES_EVENT_RE = /^(?!card\.extension_changed$)(card|swimlane|column|label|custom_field|computed_value)\./;
 import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
@@ -206,6 +207,7 @@ import { ACTIVITY_FEED_LIMIT, boardOrderActivityEntry, boardOrderEntryId, create
 import { useCardSearch } from "../../hooks/useCardSearch";
 import { todayInTimezone } from "../../utils/date";
 import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
+import { useAttentionStripPref } from "../../hooks/useAttentionStripPref";
 import { useBoardPreset } from "../../hooks/useBoardPreset";
 import { formatPresetDifference, getBoardPreset, listBoardPresets, presetSummary } from "../../boardPresets/registry";
 import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/activePresetStore";
@@ -935,6 +937,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #1147 — which grid overlay is shading the cells. Board-scoped, per-user, and
   // `none` by default, so an un-configured board is byte-for-byte the pre-#1147 one.
   const [gridOverlayLocal, setGridOverlayId, clearGridOverlayId] = useGridOverlayPref(board.id);
+  const [attentionOn, setAttentionOn] = useAttentionStripPref(board.id);
   // #1146 — board presets. Density and overlay are resolved here, once: a
   // `?preset=` link, then this user's own choices, then the board's default
   // preset, then the board itself. With no board default and no link this is
@@ -1410,6 +1413,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { tick: relationsTick, bump: bumpRelations } = useThrottledTick(CHILDREN_VIEW_REFETCH_MS, () => relationsModeRef.current);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
+    if (event.event === "card.extension_changed") {
+      // An id-only ping (#2452): nothing on the board changed. With that card open its sections are read
+      // again over REST, where the server decides what this viewer may see.
+      const cardId = (d as { card_id?: unknown }).card_id;
+      if (typeof cardId === "number" && selectedCardIdRef.current === cardId) setExtensionRefreshTick((t) => t + 1);
+      return;
+    }
     // The matrix is server-computed, so it also re-reads on what changes its cells (#2830): lane not-applicable
     // marks (`swimlane.updated`), choice resolutions (`custom_field.updated`), entry requirements (`column.updated`).
     if ((event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") && matrixModeRef.current) bumpMatrix();
@@ -1892,6 +1902,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     noteSocketReconnect();
     // #3366: the open card's comments, checklist and attachments missed the frames too.
     setCardDetailRefreshTick((t) => t + 1);
+    // `card.extension_changed` is never replayed (#2452).
+    setExtensionRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     bumpRelations();
@@ -1936,9 +1948,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // without the whole panel remounting (#1310).
   const [cardDetailRefreshTick, setCardDetailRefreshTick] = useState(0);
   // #3366: a resumed tab re-reads the open card as it does the board (same throttle).
-  useVisibilityResync(useCallback(() => setCardDetailRefreshTick((t) => t + 1), []));
+  useVisibilityResync(useCallback(() => { setCardDetailRefreshTick((t) => t + 1); setExtensionRefreshTick((t) => t + 1); }, []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
+  // Bumped by a `card.extension_changed` ping for the open card, so only its extension sections and history re-read (#2452).
+  const [extensionRefreshTick, setExtensionRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,
   // before selectedCard exists) can consult it without joining the callback's
   // dependency array — the same forward-reference pattern focusedSwimlaneIdRef
@@ -3573,6 +3587,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       toolbarNavRef.current?.querySelector<HTMLElement>('[data-testid="board-toolbar"] [aria-current="page"]')?.focus({ preventScroll: true });
     });
   };
+  const focusCurrentTabSoonRef = useRef(focusCurrentTabSoon);
+  focusCurrentTabSoonRef.current = focusCurrentTabSoon;
+  /** #1358 — the strip unmounts with the Board tab, so focus goes to the Analytics tab. Stable: the strip is memoized. */
+  const openAnalyticsFromStrip = useCallback(() => { setViewRef.current("analytics"); focusCurrentTabSoonRef.current(); }, []);
   // The menu never outlives the collapsed state it belongs to.
   useEffect(() => { if (!chromeCollapsed) setBoardMenuOpen(false); }, [chromeCollapsed]);
   const expandChromeRef = useRef(chromeCollapse.expand);
@@ -5722,7 +5740,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
-      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
         <div data-testid="board-toolbar" className={`min-h-10 min-[600px]:min-h-12 min-[600px]:[@media(pointer:coarse)]:min-h-14 min-[600px]:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-[599px]:px-4 max-[599px]:gap-x-1 ${tabControls ? "" : "max-[599px]:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
@@ -5859,6 +5877,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         closeEditorOnEnter={closeEditorOnEnter}
         refreshSignal={cardDetailRefreshTick}
         childrenRefreshSignal={childrenRefreshTick}
+        extensionRefreshSignal={extensionRefreshTick}
         blockFormRequest={blockFormRequest}
         tabRequest={tabRequest}
         backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
@@ -5971,6 +5990,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
     </>
   );
+  // #1358 — the "Needs attention" strip: the Board tab in Cards mode only, and off until turned on in View.
+  const attentionOffered = view === "board" && cardsShown;
   const viewControl = (
     <>
               <span ref={presetPickerRef} className="contents">
@@ -6097,6 +6118,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onChange={handleGridOverlayChange}
                     />
                   }
+                  attention={attentionOffered ? { checked: attentionOn, onChange: setAttentionOn } : undefined}
                   allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
                   allColumnsExpanded={allColumnsExpanded}
                   columnCount={board.columns.length}
@@ -6289,6 +6311,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 nowrap row it squeezed in beside the controls and pushed give-way steps that never came back (#3123). */}
             <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-3 pb-1.5 empty:hidden" />
           </>
+        )}
+        {attentionOffered && attentionOn && (
+          <AttentionStrip
+            boardId={board.id} userId={currentUser?.id ?? null} phone={isPhone}
+            cards={board.cards} columns={board.columns} swimlanes={board.swimlanes}
+            onOpenCard={handleCardClick} onOpenAnalytics={openAnalyticsFromStrip}
+          />
         )}
       </nav>
 
@@ -7256,6 +7285,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             closeEditorOnEnter={closeEditorOnEnter}
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
+            extensionRefreshSignal={extensionRefreshTick}
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}

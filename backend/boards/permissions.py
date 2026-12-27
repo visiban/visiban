@@ -1,3 +1,4 @@
+import inspect
 import logging
 
 from django.conf import settings
@@ -8,6 +9,7 @@ from .broadcast import (
     EVT_BOARD_CREATED,
     EVT_BOARD_STAR_CHANGED,
     EVT_BOARD_UPDATED,
+    EVT_CARD_EXTENSION_CHANGED,
     EVT_CARD_PARENT_CHANGED,
     EVT_MEMBER_ADDED,
     EVT_MEMBER_UPDATED,
@@ -306,6 +308,30 @@ def audience_gate(event_type, data, audience_board_id):
         isinstance(audience_board_id, int) and not isinstance(audience_board_id, bool) and audience_board_id > 0
     )
     return True, (audience_board_id if valid else None)
+
+
+# Board frames that reach a subscriber only by role, judged against the
+# ``audience_min_role`` published beside the envelope (#2452). Unlike
+# ADMIN_ONLY_EVENTS the role is per frame: an extension declares its own
+# ``min_role``. Broadcast only: the change feed and webhooks cannot judge it, so
+# no row is written and ``webhooks.models`` does not offer these types.
+ROLE_GATED_EVENTS = frozenset({EVT_CARD_EXTENSION_CHANGED})
+
+
+def role_audience_visible(event_type, audience_min_role, role):
+    """True if a frame gated by ``audience_min_role`` may reach a subscriber holding *role* (#2452).
+
+    A frame outside ``ROLE_GATED_EVENTS`` that names no audience is not gated.
+    Every other case fails closed (#1075): a gated event with the audience
+    absent or not a role on the ladder, and an absent or unknown *role*, are
+    dropped, never forwarded.
+    """
+    from .invites import ROLE_RANK  # invites imports this module
+
+    if audience_min_role is None and event_type not in ROLE_GATED_EVENTS:
+        return True
+    needed = ROLE_RANK.get(audience_min_role) if isinstance(audience_min_role, str) else None
+    return needed is not None and ROLE_RANK.get(role, 0) >= needed
 
 
 # Event types whose payload is built by a serializer running in the ACTING
@@ -767,8 +793,8 @@ def can_modify_others_content(board, role, user):
 ANALYTICS_PANEL_DEFAULT_MIN_ROLE = BoardMembership.Role.ADMIN
 
 
-def _declared_min_role(obj, label, default):
-    """The ``min_role`` *obj* declared, or *default* when absent/invalid (#1826, #2212).
+def _declared_min_role(obj, label, default, attr="min_role"):
+    """The role *obj* declared as *attr*, or *default* when absent/invalid (#1826, #2212, #2452).
 
     Shared by ANALYTICS_EXTENSIONS and CARD_DETAIL_EXTENSIONS so both registries
     fail closed the same way (Security Invariants Rule 12). *label* names the
@@ -776,16 +802,17 @@ def _declared_min_role(obj, label, default):
     """
     from .invites import ROLE_RANK  # invites imports this module
 
-    declared = getattr(obj, "min_role", None)
+    declared = getattr(obj, attr, None)
     if declared is None:
         return default
     if isinstance(declared, str) and declared in ROLE_RANK:
         return declared
     logger.warning(
-        "%s callable %s.%s has an invalid min_role (%s); treated as %s",
+        "%s callable %s.%s has an invalid %s (%s); treated as %s",
         label,
         getattr(obj, "__module__", "?"),
         getattr(obj, "__qualname__", type(obj).__name__),
+        attr,
         type(declared).__name__,
         default,
     )
@@ -888,6 +915,54 @@ def card_detail_extensions_for_role(role):
     return _registered_for_role(
         hooks.CARD_DETAIL_EXTENSIONS, "CARD_DETAIL_EXTENSIONS", card_detail_extension_min_role, role,
     )
+
+
+def card_detail_extension_edit_min_role(ext):
+    """The minimum board role that may edit *ext*'s section (#2452).
+
+    ``edit_min_role`` absent, ``None`` or invalid means admin (fail closed). A
+    role below member is raised to member and logged: viewers and
+    collaborators edit no card content anywhere else. The answer is never below
+    the extension's own ``min_role``, so nobody can edit a section they may not
+    read. Raises whatever a broken attribute raises;
+    :func:`card_detail_extension_editable_for_role` turns that into "nobody".
+    """
+    from .invites import ROLE_RANK  # invites imports this module
+
+    # getattr with a default reads a property that raises AttributeError as
+    # "not declared". Declared but unreadable must raise, not become admin.
+    if inspect.getattr_static(ext, "edit_min_role", None) is not None:
+        ext.edit_min_role  # noqa: B018
+    declared = _declared_min_role(
+        ext, "CARD_DETAIL_EXTENSIONS", CARD_DETAIL_EXTENSION_DEFAULT_MIN_ROLE, "edit_min_role",
+    )
+    if ROLE_RANK[declared] < ROLE_RANK[BoardMembership.Role.MEMBER]:
+        logger.warning(
+            "CARD_DETAIL_EXTENSIONS callable %s.%s declares an edit_min_role below member; treated as member",
+            type(ext).__module__, type(ext).__qualname__,
+        )
+        declared = BoardMembership.Role.MEMBER
+    return max(declared, card_detail_extension_min_role(ext), key=ROLE_RANK.__getitem__)
+
+
+def card_detail_extension_editable_for_role(ext, role):
+    """Whether a caller with board *role* may edit *ext*'s section (#2452, Rule 12).
+
+    The role half only: ``services.card_extensions`` adds the own-content rule
+    every card edit has. An absent or unknown *role*, or an ``edit_min_role``
+    that cannot be read, is ``False`` (#1075).
+    """
+    from .invites import ROLE_RANK  # invites imports this module
+
+    try:
+        needed = card_detail_extension_edit_min_role(ext)
+    except Exception as exc:
+        logger.warning(
+            "CARD_DETAIL_EXTENSIONS callable %s.%s is not editable: edit_min_role unreadable (%s)",
+            type(ext).__module__, type(ext).__qualname__, type(exc).__name__,
+        )
+        return False
+    return ROLE_RANK.get(role, 0) >= ROLE_RANK[needed]
 
 
 def _subject_board(obj):

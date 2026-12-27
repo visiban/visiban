@@ -92,6 +92,8 @@ NOT_CARRIED_EVENT_TYPES = LINK_EVENT_TYPES | frozenset({
     CardActivity.EventType.REFERENCE_CHANGED,
     CardActivity.EventType.PARENT_REMOVED_BOARD_DELETED,
     CardActivity.EventType.CHILDREN_REMOVED_BOARD_DELETED,
+    # #2452: a card extension's record is on no export, so the row would describe nothing.
+    CardActivity.EventType.EXTENSION_EDITED,
 })
 _PERSONA_RE = re.compile(r"\b(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
 _MENTION_RE = re.compile(r"@(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")

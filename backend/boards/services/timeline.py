@@ -24,6 +24,7 @@ from django.db.models import F, Q
 from accounts.serializers import BoardUserSerializer
 from ..models import CardActivity, CardBlock, CardGateTransition, CardMovement
 from ..serializers import CardGateTransitionSerializer
+from . import planned_children
 from .entry_requirements import warn_record_items
 
 # Maps ``event_types`` group names to CardActivity event types. "move" and
@@ -47,6 +48,8 @@ ACTIVITY_GROUPS = {
         # Since 1.3 (#2703): dimension plan edits.
         "dimension_owner_changed", "dimension_next_action_changed",
         "dimension_target_date_changed",
+        # Since 1.3 (#2452): a card extension's record was edited.
+        "extension_edited",
     ],
     "checklist": [
         "checklist_item_added", "checklist_item_checked",
@@ -105,12 +108,13 @@ def _block_duration(activity, spans):
     return max(0, int((match[1] - match[0]).total_seconds()))
 
 
-def build_entries(movements, gates, activities):
+def build_entries(movements, gates, activities, viewer):
     """Return ``{(kind, id): entry}`` for loaded rows, in CardTimelineEntry shape.
 
     Callers select_related the actors (``moved_by``; ``actor``; ``actor`` and
-    ``assigned_by``). At most one query runs here, for block durations, and
-    only when an ``unblocked`` row is present.
+    ``assigned_by``). Queries run here only for block durations, when an
+    ``unblocked`` row is present, and for the parent moves of planned releases
+    (#2551), which are filtered to what ``viewer`` may open.
     """
     entries = {}
 
@@ -176,6 +180,10 @@ def build_entries(movements, gates, activities):
         ):
             block_spans[card_id].append((blocked_at, unblocked_at))
 
+    # The parent moves behind the planned releases (#2551), for the parents this
+    # viewer can open; no query when there are none.
+    parent_moves = planned_children.release_moves_for_viewer(activities, viewer)
+
     for a in activities:
         data = {
             "event_type": a.event_type,
@@ -204,6 +212,9 @@ def build_entries(movements, gates, activities):
             # null when no closed block matches (e.g. an imported entry
             # whose block history was not imported).
             data["block_duration_seconds"] = _block_duration(a, block_spans[a.card_id])
+        if a.event_type == CardActivity.EventType.PLANNED_RELEASED:
+            # Additive key (#2551): null unless the viewer can open the parent.
+            data["parent_move"] = parent_moves.get(a.pk)
         entries["activity", a.id] = {
             "id": a.id,
             "kind": "activity",
@@ -323,7 +334,7 @@ def _entry_card(row):
     }
 
 
-def board_timeline_page(board, filters, limit, cursor=None):
+def board_timeline_page(board, filters, limit, viewer, cursor=None):
     """Return ``(entries, next_cursor)``: one page of ``board``'s merged feed.
 
     The caller has already checked access to ``board``; every query here is
@@ -387,7 +398,7 @@ def board_timeline_page(board, filters, limit, cursor=None):
                     live_archived_at=F("card__archived_at"),
                 )
             )
-    entries = build_entries(rows["move"], rows["gate"], rows["activity"])
+    entries = build_entries(rows["move"], rows["gate"], rows["activity"], viewer)
     for kind, kind_rows in rows.items():
         for row in kind_rows:
             entries[kind, row.pk]["card"] = _entry_card(row)
