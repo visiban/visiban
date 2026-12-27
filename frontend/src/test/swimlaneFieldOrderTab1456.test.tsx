@@ -254,6 +254,17 @@ describe('Field order for (#1456)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('a Show change that fails while a lane is picked is reported on the way back', async () => {
+    const d = deferred<unknown>()
+    api.updateSwimlaneCustomFieldDefinition.mockReturnValueOnce(d.promise)
+    open(board([ACME, NORTHWIND]))
+    await userEvent.click(within(screen.getByTestId('swimlane-tier-3')).getByRole('radio', { name: 'Hidden' }))
+    pickOption(picker(), 'Acme Corp')
+    await act(async () => { d.reject(new Error('500')) })
+    pickOption(picker(), /^All swimlanes/)
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't change where this field shows.")
+  })
+
   it('the first drop gives the lane its own order, saved at once, and leaves the board order', async () => {
     const d = deferred<unknown>()
     api.patchSwimlane.mockReturnValueOnce(d.promise)

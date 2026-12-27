@@ -209,7 +209,8 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const order = useSwimlaneFieldOrder({ board, fields, initialSwimlaneId, onSetPerLaneOrder, onUpdateSwimlane });
   const { lane, listFields } = order;
   // A Show error is hidden in a lane view; drop it so it is not announced again on the way back.
-  useEffect(() => { setTierError(null); }, [lane?.id]);
+  const inLane = lane !== null;
+  useEffect(() => { if (inLane) setTierError(null); }, [inLane]);
   const visibleFields = q ? listFields.filter((f) => f.name.toLowerCase().includes(q)) : listFields;
   /** Why `tier` cannot be chosen for `def`, or null when it can (the server enforces the same rule). */
   const tierBlockedReason = (def: SwimlaneCustomFieldDefinition, tier: LaneTier): string | null => {
