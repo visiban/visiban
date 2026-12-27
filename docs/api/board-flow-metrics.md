@@ -745,13 +745,20 @@ With `by_date`, `question` is `how_many`, `finish_dates` and `cards` are `null`,
 
 | Field | Meaning |
 |---|---|
+| `definition` | The metric definition, as text |
+| `question` | `when` for `cards`, `how_many` for `by_date` |
 | `as_of` | Today in the board's time zone. The runs start the day after. |
+| `cards` | The requested count, `null` for `how_many` |
+| `by_date` | The requested date, `null` for `when` |
 | `history` | `ok`, `limited` (cards finished on fewer than 20 different days) or `insufficient` (below `minimum`) |
-| `sample` | The past days the runs draw from: how many, the cards finished on them, and the days with at least one. The dates are `null` when there is no whole day yet. |
-| `finish_dates` | The date by which that share of runs had finished `cards` cards. A `null` date is more than `horizon_days` away. |
-| `card_counts` | That share of runs finished **at least** this many cards by `by_date` |
-| `histogram` | At most 20 bins of one width, `start` and `end` inclusive: days after `as_of` for `when`, cards for `how_many` |
+| `sample` | The past days the runs draw from: how many, the cards finished on them, and the days with at least one. `first_day` and `last_day` are `null`, and the counts `0`, when there is no whole day of history. |
+| `minimum` | The history a result needs: at least `days` sampled days and `finish_days` days with a finished card |
+| `finish_dates` | The date by which that share of runs had finished `cards` cards. A `null` date is more than `horizon_days` away. The whole field is `null` for `how_many`, and with `insufficient`. |
+| `card_counts` | That share of runs finished **at least** this many cards by `by_date`. `null` for `when`, and with `insufficient`. |
+| `histogram` | At most 20 bins of one width, `start` and `end` inclusive: days after `as_of` for `when`, cards for `how_many`. Each bin has `start`, `end` and `runs`. |
+| `runs` | Simulated runs, `0` with `insufficient` |
 | `runs_beyond_horizon` | Runs that had not finished `cards` cards after `horizon_days`. They are in no bin. |
+| `horizon_days` | The furthest day a run is followed to |
 
 **Yes, but:**
 

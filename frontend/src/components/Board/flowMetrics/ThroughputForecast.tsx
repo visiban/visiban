@@ -119,7 +119,7 @@ function ThroughputForecast({ boardId, filters, swimlanes, labels, parentTitle, 
     if (error !== null) return;
     submit(question === "when" ? { cards: Number(cards) } : { byDate });
     // On touch, Enter would leave the keyboard over the answer.
-    if (window.matchMedia?.("(pointer: coarse)")?.matches && document.activeElement instanceof HTMLInputElement) submitRef.current?.focus();
+    if (window.matchMedia?.("(pointer: coarse)")?.matches && document.activeElement?.id === field.id) submitRef.current?.focus();
   };
 
   // Bring the answer into view only for a reader still at the form; never move focus to it.
@@ -228,6 +228,7 @@ function ThroughputForecast({ boardId, filters, swimlanes, labels, parentTitle, 
                   enterKeyHint="go"
                   value={cards}
                   onValueChange={(value) => { if (value !== cards) edited(setCards)(value); }}
+                  onPasteError={setFieldError}
                   className={`${FIELD_INPUT} w-28`}
                 />
               ) : (

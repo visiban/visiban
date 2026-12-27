@@ -144,12 +144,14 @@ describe('the histogram\'s words (#1100)', () => {
     expect(binLabel({ start: '2026-12-30', end: '2026-12-30' }, '2026-12-26')).toBe('Dec 30')
     expect(binLabel({ start: 8, end: 9 }, '2026-12-26')).toBe('8–9')
     expect(binLabel({ start: 9, end: 9 }, '2026-12-26')).toBe('9')
+    expect(binLabel({ start: 1200, end: 1249 }, '2026-12-26')).toBe('1,200–1,249')
+    expect(binLabel({ start: 1200, end: 1200 }, '2026-12-26')).toBe('1,200')
   })
 })
 
 describe('checking the question (#1100)', () => {
   it('takes a whole number from 1 to 10,000', () => {
-    expect(['1', '10000', ' 12 '].map(cardsError)).toEqual([null, null, null])
+    for (const raw of ['1', '10000', ' 12 ']) expect(cardsError(raw), raw).toBeNull()
     expect(cardsError('  ')).toBe('Enter a number of cards.')
     for (const raw of ['0', '10001', '-3', '1.5', 'x']) expect(cardsError(raw), raw).toBe('Enter a whole number from 1 to 10,000.')
   })

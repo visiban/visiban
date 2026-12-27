@@ -487,6 +487,7 @@ class AnalyticsGateViewTests(FlowFixture):
             with analytics_slot(_user(10_000), board_id=1, endpoint="test"):
                 self.assertEqual(self.client.get(self.url("metrics/overview/?days=0")).status_code, 400)
                 self.assertEqual(self.client.get(self.url("analytics/?days=abc")).status_code, 400)
+                self.assertEqual(self.client.get(self.url("metrics/forecast/?cards=0")).status_code, 400)
 
     def test_slot_is_released_when_the_load_raises(self):
         with mock.patch.object(flow_metrics, "load_range_flow", side_effect=RuntimeError("boom")):

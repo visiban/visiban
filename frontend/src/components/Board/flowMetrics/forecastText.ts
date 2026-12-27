@@ -162,7 +162,7 @@ export const noSpreadText = ({ cards, horizon_days: horizon }: FlowForecast) =>
 
 /** A bin in the table: `Jan 12 – Jan 15`, or `8–9` cards. */
 export function binLabel({ start, end }: { start: string | number; end: string | number }, asOf: string): string {
-  if (typeof start === "number" || typeof end === "number") return start === end ? String(start) : `${start}–${end}`;
+  if (typeof start === "number" || typeof end === "number") return start === end ? number(Number(start)) : `${number(Number(start))}–${number(Number(end))}`;
   return start === end ? formatForecastDay(end, asOf) : `${formatDay(start)} – ${formatForecastDay(end, asOf)}`;
 }
 

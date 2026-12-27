@@ -3358,24 +3358,27 @@ def _history_first_day(flow, flow_range):
     and its first day often holds the whole setup, so the history starts on the
     day after the earliest card.
 
-    WHY the ``exists()`` first: ``load_range_flow`` leaves out archived cards
-    that did nothing in the range, so the earliest *loaded* card can be younger
-    than the scope, and real quiet days would be trimmed away. With no card
-    created before the window, every card of the scope is loaded.
+    WHY the ``exists()``: ``load_range_flow`` leaves out archived cards that
+    did nothing in the range, so the earliest *loaded* card can be younger than
+    the scope, and real quiet days would be trimmed away. With no card created
+    before the window, every card of the scope is loaded. A loaded card that is
+    already older settles it without the query, which is the usual case.
     """
     first_day = flow_range.first_day
-    opened_before = _base_cards(flow.board, flow.swimlane_id, flow.label_id, flow.parent_id).filter(
-        created_at__lt=flow_range.midnight(first_day),
-    )
-    if opened_before.exists():
-        return first_day
+    window_start = flow_range.midnight(first_day)
     # An imported card's history can be older than its row, so its own dates count too.
     moments = [
         moment for card in flow.cards for moment in (card.lead_start, card.completion_at, card.created_at) if moment
     ]
-    if not moments:
+    earliest = min(moments, default=None)
+    if earliest is not None and earliest < window_start:
+        return first_day
+    scope = _base_cards(flow.board, flow.swimlane_id, flow.label_id, flow.parent_id)
+    if scope.filter(created_at__lt=window_start).exists():
+        return first_day
+    if earliest is None:
         return None
-    return max(first_day, flow_range.local_date(min(moments)) + datetime.timedelta(days=1))
+    return flow_range.local_date(earliest) + datetime.timedelta(days=1)
 
 
 @_section

@@ -261,9 +261,11 @@ class ForecastEndpointTests(EndpointFixture):
 
     def test_the_serializer_refuses_to_run_without_its_clock(self):
         # Absent input (#1075): no fallback to a second clock read.
-        serializer = ForecastQuerySerializer(data={"by_date": "2026-07-16"}, context={"board": self.board, "user": self.user})
-        with self.assertRaises(KeyError):
-            serializer.is_valid()
+        for data in ({"by_date": "2026-07-16"}, {"cards": "5"}):
+            with self.subTest(data=data):
+                serializer = ForecastQuerySerializer(data=data, context={"board": self.board, "user": self.user})
+                with self.assertRaises(KeyError):
+                    serializer.is_valid()
 
     def test_access(self):
         self.seed([1])
@@ -275,6 +277,9 @@ class ForecastEndpointTests(EndpointFixture):
                 client = APIClient()
                 client.force_authenticate(user)
                 self.assertEqual(client.get(self.url("forecast"), {"cards": 5}).status_code, expected)
+                # Membership is settled before the question is read.
+                bad = client.get(self.url("forecast"), {"cards": 0}).status_code
+                self.assertEqual(bad, 400 if expected == 200 else 404)
         self.assertIn(APIClient().get(self.url("forecast"), {"cards": 5}).status_code, (401, 403))
 
     def test_filters_from_another_board_are_refused(self):

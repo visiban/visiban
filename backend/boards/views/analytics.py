@@ -785,11 +785,12 @@ class ForecastQuerySerializer(FlowMetricsQuerySerializer):
     by_date = serializers.DateField(required=False)
 
     def validate(self, attrs):
+        now = self.context["now"]  # Read first, so its absence raises for either question.
         attrs = super().validate(attrs)
         if ("cards" in attrs) == ("by_date" in attrs):
             raise serializers.ValidationError("Send exactly one of cards and by_date.")
         if "by_date" in attrs:
-            today = self.context["now"].astimezone(flow_metrics.zone_of(self.context["board"])).date()
+            today = now.astimezone(flow_metrics.zone_of(self.context["board"])).date()
             if not 1 <= (attrs["by_date"] - today).days <= forecast.HORIZON_DAYS:
                 raise serializers.ValidationError(
                     {"by_date": f"Must be from tomorrow to {forecast.HORIZON_DAYS} days from today."},

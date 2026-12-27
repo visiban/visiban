@@ -145,6 +145,19 @@ describe('checking the input (#1100)', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
+  it('says why a paste was refused, and typing clears it', async () => {
+    const user = userEvent.setup()
+    render(<ThroughputForecast {...props} />)
+    const input = screen.getByLabelText('Number of cards')
+    await user.click(input)
+    await user.paste('1,5')
+    expect(alerts()).toHaveLength(1)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveValue('10')
+    await user.type(input, '2')
+    expect(alerts()).toEqual([])
+  })
+
   it('explains a bad date', async () => {
     const user = userEvent.setup()
     render(<ThroughputForecast {...props} />)
@@ -226,6 +239,20 @@ describe('waiting (#1100)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
     expect(ask).toHaveBeenCalledTimes(1)
     expect(within(screen.getByTestId('forecast-result')).getByText(/^The page's filters or numbers changed\./)).toBeInTheDocument()
+  })
+
+  it('gives long card ranges room on the axis', async () => {
+    const user = userEvent.setup()
+    const histogram = Array.from({ length: 20 }, (_, i) => ({ start: 1000 + 50 * i, end: 1049 + 50 * i, runs: 250 }))
+    ask.mockResolvedValueOnce(howManyForecast({ histogram, card_counts: { p50: 1500, p85: 1150, p95: 1050 } }))
+    render(<ThroughputForecast {...props} />)
+    await user.click(screen.getByRole('radio', { name: 'How many by a date?' }))
+    await user.click(submitButton('Show card counts'))
+    const spread = await screen.findByTestId('forecast-spread')
+    const at = Array.from(spread.querySelectorAll('text')).filter((el) => /^1,\d{3}–/.test(el.textContent ?? '')).map((el) => Number(el.getAttribute('x')))
+    expect(at.length).toBeGreaterThan(1)
+    // Eleven 12px characters are about 77px wide.
+    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(77)
   })
 
   it('moves focus off the field on touch, so the keyboard closes', async () => {

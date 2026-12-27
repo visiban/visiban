@@ -10,8 +10,9 @@ const LINE: Record<(typeof SHARES)[number], { dash?: string; width: number }> = 
   85: { width: 2.5 },
   95: { dash: LINE_DASH.dotted, width: 1.5 },
 };
-/** The room one x-axis label needs, and one percentile label. */
+/** The least room one x-axis label needs (a date), the width of one 12px character, and the room of a percentile label. */
 const TICK_ROOM = 56;
+const CHARACTER = 7;
 const LABEL_GAP = 32;
 const EDGE = 16;
 
@@ -38,11 +39,10 @@ export default function ForecastHistogram({ data, labelledBy }: { data: FlowFore
       margin={{ top: 24 }}
       xTicks={({ x0, x1 }) => {
         const x = xScale(x0, x1);
-        const stride = Math.max(1, Math.ceil(bins.length / Math.max(1, Math.floor((x1 - x0) / TICK_ROOM))));
-        return bins.flatMap((bin, index) => (index % stride === 0 ? [{
-          at: x((bin.start + bin.end + 1) / 2),
-          label: data.question === "when" ? formatDay(shiftDay(data.as_of, bin.start)) : binLabel(bin, data.as_of),
-        }] : []));
+        const labels = bins.map((bin) => (data.question === "when" ? formatDay(shiftDay(data.as_of, bin.start)) : binLabel(bin, data.as_of)));
+        const room = Math.max(TICK_ROOM, Math.max(...labels.map((label) => label.length)) * CHARACTER + EDGE);
+        const stride = Math.max(1, Math.ceil(bins.length / Math.max(1, Math.floor((x1 - x0) / room))));
+        return bins.flatMap((bin, index) => (index % stride === 0 ? [{ at: x((bin.start + bin.end + 1) / 2), label: labels[index] }] : []));
       }}
       yTicks={({ y0, y1 }) => {
         const y = linearScale([0, top], [y1, y0]);
