@@ -59,6 +59,8 @@ A column with a policy shows a **Policy** button next to its name, at rest, not 
 
 Click it to see the entry criteria, the definition of done, and the mode (**Advisory** or **Confirm on entry**). Press Escape or click elsewhere to close it. On a touch screen the Policy button is in the column's ⋮ menu: choose **Column policy**.
 
+A column with [class of service limits](board-column-limits.md#class-of-service-limits) has the **Policy** button too, even with no written policy. The popover then lists each class with its count and limit. Unlike the written policy, those limits are enforced when the board enforces WIP limits.
+
 When you open a card, its column's **Definition of done** is listed in the **Progress** section of the *Card* tab (expand it; it starts collapsed) for reference. It never stops you moving the card on.
 
 ## Moving cards into a column with a policy

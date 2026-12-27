@@ -4,6 +4,7 @@ import type { CriterionDraft } from "../components/Board/ColumnPolicyEditor";
 import { policyFromDraft } from "../utils/columnPolicy";
 import { savedColumnStaleness } from "../utils/stalenessSettings";
 import { activeWipLimit } from "../utils/wipLimit";
+import { classLimitDraft, classLimitsFromDraft, type ClassLimitDraft } from "../utils/classLimits";
 
 /** The sections of Column settings saved by its one footer Save (#3115). Sub-columns, tracks and exceptions join the
  *  same save from the Stage panel (#3116); "stage" here is only the column's own field shown in that section. */
@@ -12,7 +13,7 @@ export const DRAFT_SECTIONS: DraftSection[] = ["general", "limits", "entering", 
 
 export interface ColumnDraftSections {
   general: { name: string; color: string; allowCardCreation: boolean };
-  limits: { wipLimit: string; weightLimit: string; staleDays: string; neverStale: boolean };
+  limits: { wipLimit: string; weightLimit: string; staleDays: string; neverStale: boolean; classLimits: ClassLimitDraft };
   /** Guidance (the policy's entry criteria and its show-or-confirm mode). Not enforced. */
   entering: { entry: CriterionDraft[]; mode: ColumnPolicyMode };
   /** Count as completed plus the policy's Definition of done. */
@@ -55,6 +56,7 @@ export function sectionsFromColumn(column: Column): ColumnDraftSections {
       weightLimit: column.weight_limit?.toString() ?? "",
       staleDays: stale.days,
       neverStale: stale.never,
+      classLimits: classLimitDraft(column.class_wip_limits),
     },
     entering: { entry: toDrafts(column.policy?.entry), mode: column.policy?.mode ?? "advisory" },
     completion: { isDone: column.is_done, done: toDrafts(column.policy?.done) },
@@ -77,6 +79,7 @@ export function changedFields(section: DraftSection, draft: ColumnDraftSections,
     if (draft.limits.wipLimit !== base.limits.wipLimit) out.push("wipLimit");
     if (draft.limits.weightLimit !== base.limits.weightLimit) out.push("weightLimit");
     if (draft.limits.staleDays.trim() !== base.limits.staleDays || draft.limits.neverStale !== base.limits.neverStale) out.push("stale");
+    if (JSON.stringify(classLimitsFromDraft(draft.limits.classLimits)) !== JSON.stringify(classLimitsFromDraft(base.limits.classLimits))) out.push("classLimits");
   } else if (section === "entering") {
     if (!sameList(draft.entering.entry, base.entering.entry)) out.push("entry");
     if (draft.entering.mode !== base.entering.mode) out.push("mode");

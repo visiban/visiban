@@ -84,9 +84,9 @@ describe("rename offer in the card-field editor (#3489)", () => {
     count.mockResolvedValue(usage([12, 3]));
   });
 
-  const open = async (def = field()) => {
+  const open = async (def = field(), over: Partial<BoardFull> = {}) => {
     const user = userEvent.setup();
-    const board = { id: 1, columns: [], swimlanes: [], cards: [], custom_field_definitions: [def] } as unknown as BoardFull;
+    const board = { id: 1, columns: [], swimlanes: [], cards: [], custom_field_definitions: [def], ...over } as unknown as BoardFull;
     render(<BoardSettingsFieldsTab board={board} isAdmin onFieldsUpdated={vi.fn()} />);
     await user.click(screen.getByTitle("Edit Approval"));
     const rename = async (from: string, to: string) => {
@@ -100,6 +100,27 @@ describe("rename offer in the card-field editor (#3489)", () => {
     };
     return { user, rename, save };
   };
+
+  it("offers the same on the class of service field, in its own words (#1103)", async () => {
+    const def = field({ is_dimension: false, choice_resolutions: {} });
+    const { user, rename, save } = await open(def, { class_of_service_field: 7 });
+    expect(screen.getByText("A renamed class keeps its column limits. Removing a class removes its limits.")).toBeInTheDocument();
+    await rename("Approved", "Signed off");
+    await user.click(await screen.findByRole("checkbox", { name: "Update these cards to the new name" }));
+    expect(screen.getByText(/will be in no class, and the class's column limits will be removed/)).toBeInTheDocument();
+    await user.click(checkbox()!);
+    await save();
+    expect(sentBody()).toMatchObject({ choices: ["Pending", "Signed off", "Waived"], choice_renames: { Approved: "Signed off" } });
+    expect(sentBody()).not.toHaveProperty("choice_resolutions");
+  });
+
+  it("offers nothing on an ordinary dropdown", async () => {
+    const { rename, save } = await open(field({ is_dimension: false, choice_resolutions: {} }));
+    await rename("Approved", "Signed off");
+    await save();
+    expect(count).not.toHaveBeenCalled();
+    expect(sentBody()).not.toHaveProperty("choice_renames");
+  });
 
   it("shows the count for the renamed choice and sends the map by default", async () => {
     const { rename, save } = await open();

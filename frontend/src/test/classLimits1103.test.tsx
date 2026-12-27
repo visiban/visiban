@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  activeClassLimits, cardClass, classFieldOf, classLimitDraft, classLimitReading, classLimitRows, classLimitsFromDraft,
+  activeClassLimits, cardClass, classFieldOf, classLimitDraft, classLimitReading, classLimitRows, classLimitsFromDraft, classLimitsText,
+  classLimitText, editClassLimit,
 } from '../utils/classLimits'
 import { placementVerdict, trippedLimitLabel, trippedLimitSentence, type LimitFlags } from '../utils/placementLimits'
 import { computeDropForecast, forecastChipLabel, forecastFullLabel, forecastKey } from '../utils/dropForecast'
@@ -12,6 +13,7 @@ import {
 import { failureReason, isLimitFailure, moveBlockedFromError } from '../utils/moveFailure'
 import { fieldSaveFailureReason } from '../utils/fieldSaveFailure'
 import { activityLabel } from '../utils/cardTimelineLabels'
+import { configurationValueText } from '../utils/columnSettings'
 import CustomFieldEditRow from '../components/Card/CustomFieldEditRow'
 import type { BoardFull, Card, Column, CustomFieldDefinition, Swimlane } from '../types'
 
@@ -64,11 +66,27 @@ describe('which class limits apply (#1103)', () => {
     expect(classLimitRows(limited({ Expedite: 1 }), null, [])).toEqual([])
   })
   it('round-trips a draft; blank and 0 mean no limit', () => {
-    expect(classLimitDraft({ field: CLASS_FIELD, limits: { Expedite: 1 } })).toEqual({ Expedite: '1' })
-    expect(classLimitDraft(null)).toEqual({})
-    expect(classLimitsFromDraft(CLASS_FIELD, { Expedite: '2', Standard: '', 'Fixed date': '0' })).toEqual({ field: CLASS_FIELD, limits: { Expedite: 2 } })
-    expect(classLimitsFromDraft(CLASS_FIELD, { Expedite: '' })).toBeNull()
-    expect(classLimitsFromDraft(null, { Expedite: '2' })).toBeNull()
+    const draft = (text: Record<string, string>, f: number | null = CLASS_FIELD) => ({ field: f, text })
+    expect(classLimitDraft({ field: CLASS_FIELD, limits: { Expedite: 1 } })).toEqual(draft({ Expedite: '1' }))
+    expect(classLimitDraft(null)).toEqual(draft({}, null))
+    expect(classLimitsFromDraft(draft({ Expedite: '2', Standard: '', 'Fixed date': '0' }))).toEqual({ field: CLASS_FIELD, limits: { Expedite: 2 } })
+    expect(classLimitsFromDraft(draft({ Expedite: '' }))).toBeNull()
+    expect(classLimitsFromDraft(draft({ Expedite: '2' }, null))).toBeNull()
+    // Order of typing never makes a draft look changed.
+    expect(JSON.stringify(classLimitsFromDraft(draft({ Standard: '3', Expedite: '1' })))).toBe(JSON.stringify(classLimitsFromDraft(draft({ Expedite: '1', Standard: '3' }))))
+  })
+  it('keeps limits written for another field until a number is really typed over them', () => {
+    const base = classLimitDraft({ field: 8, limits: { Gold: 2 } })
+    expect(classLimitText(base, CLASS_FIELD, 'Gold')).toBe('')
+    const typed = editClassLimit(base, base, CLASS_FIELD, 'Expedite', '1')
+    expect(classLimitsFromDraft(typed)).toEqual({ field: CLASS_FIELD, limits: { Expedite: 1 } })
+    expect(classLimitText(typed, CLASS_FIELD, 'Expedite')).toBe('1')
+    expect(editClassLimit(typed, base, CLASS_FIELD, 'Expedite', '')).toBe(base)
+  })
+  it('lists limits as text', () => {
+    expect(classLimitsText({ field: CLASS_FIELD, limits: { Expedite: 1, Standard: 3 } })).toBe('Expedite 1, Standard 3')
+    expect(classLimitsText(null)).toBe('none')
+    expect(configurationValueText('class_wip_limits', { field: CLASS_FIELD, limits: { Expedite: 1 } })).toBe('Expedite 1')
   })
 })
 

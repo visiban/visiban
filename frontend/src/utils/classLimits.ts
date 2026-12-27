@@ -14,6 +14,15 @@ export interface ClassBoard {
   custom_field_definitions?: CustomFieldDefinition[];
 }
 
+/** What "Create a Class field" adds (#1103). Red and amber stay reserved for system signals (#2046). */
+export const CLASS_FIELD_NAME = "Class";
+export const CLASS_FIELD_TEMPLATE = {
+  name: CLASS_FIELD_NAME,
+  field_type: "dropdown" as const,
+  choices: ["Expedite", "Fixed date", "Standard"],
+  choice_colors: { Expedite: "violet", "Fixed date": "blue", Standard: "slate" },
+};
+
 const NO_LIMITS: ReadonlyMap<string, number> = new Map();
 
 /** `class name -> limit` for the limits of `column` that apply now. Empty for a missing, inert or malformed value. */
@@ -73,19 +82,46 @@ export function classLimitReading(row: ClassLimitRow): string {
   return `${row.count}/${row.limit}${row.state === "at" ? " · At limit" : ""}`;
 }
 
-/** Column settings' inputs, one per choice: the text typed for each class that has a limit. */
-export type ClassLimitDraft = Record<string, string>;
+/** Column settings' draft: the text typed per class, and the field those classes belong to. */
+export interface ClassLimitDraft {
+  field: number | null;
+  text: Readonly<Record<string, string>>;
+}
 
 /** The draft for a stored value, whichever field it was written for: an inert value stays itself until edited. */
 export function classLimitDraft(stored: ClassWipLimits | null | undefined): ClassLimitDraft {
-  return Object.fromEntries(Object.entries(stored?.limits ?? {}).filter(([, n]) => n > 0).map(([name, n]) => [name, String(n)]));
+  if (!stored?.limits) return { field: null, text: {} };
+  return { field: stored.field, text: Object.fromEntries(Object.entries(stored.limits).filter(([, n]) => n > 0).map(([name, n]) => [name, String(n)])) };
 }
 
-/** The value to save for a draft: blank and 0 mean no limit (#3245), and no limits at all is null, as the server stores it. */
-export function classLimitsFromDraft(field: number | null | undefined, draft: ClassLimitDraft): ClassWipLimits | null {
-  if (field == null) return null;
-  const limits = Object.fromEntries(
-    Object.entries(draft).map(([name, text]) => [name, parseInt(text)] as const).filter(([, n]) => n > 0),
-  );
-  return Object.keys(limits).length > 0 ? { field, limits } : null;
+/** What the input for class `name` shows: nothing while the draft holds another field's limits. */
+export function classLimitText(draft: ClassLimitDraft, field: number, name: string): string {
+  return draft.field === field ? new Map(Object.entries(draft.text)).get(name) ?? "" : "";
 }
+
+/**
+ * The draft after typing `text` for class `name`. Limits written for another field are replaced on the first number
+ * typed and come back when it is cleared again (`base`), so a stray keystroke never deletes them.
+ */
+export function editClassLimit(draft: ClassLimitDraft, base: ClassLimitDraft, field: number, name: string, text: string): ClassLimitDraft {
+  const next = { field, text: { ...(draft.field === field ? draft.text : {}), [name]: text } };
+  return base.field !== field && classLimitsFromDraft(next) === null ? base : next;
+}
+
+/** The value to save for a draft: blank and 0 mean no limit (#3245), and no limits at all is null, as the server
+ *  stores it. Names are sorted, so two drafts with the same limits compare equal as JSON. */
+export function classLimitsFromDraft(draft: ClassLimitDraft): ClassWipLimits | null {
+  if (draft.field === null) return null;
+  const limits = Object.entries(draft.text).map(([name, text]) => [name, parseInt(text)] as const)
+    .filter(([, n]) => n > 0).sort(([a], [b]) => (a < b ? -1 : 1));
+  return limits.length > 0 ? { field: draft.field, limits: Object.fromEntries(limits) } : null;
+}
+
+/** "Expedite 1, Fixed date 2", or "none". For Column details and the "changed elsewhere" message. */
+export function classLimitsText(value: ClassWipLimits | null | undefined): string {
+  const entries = Object.entries(value?.limits ?? {});
+  return entries.length > 0 ? entries.map(([name, n]) => `${name} ${n}`).join(", ") : "none";
+}
+
+/** Said wherever class limits are listed on a board that does not enforce WIP limits. */
+export const CLASS_LIMITS_SHOWN_ONLY = "Shown only. WIP limits are not enforced on this board.";

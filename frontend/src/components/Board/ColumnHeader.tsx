@@ -12,7 +12,8 @@ import { entryRequirementsSummary } from "../../utils/columnSettings";
 import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettingsDialog";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
-import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
+import { anyClassOver, columnPolicy, policyButtonSummary } from "../../utils/columnPolicy";
+import { classFieldOf, classLimitRows } from "../../utils/classLimits";
 import { updateColumn } from "../../api/boards";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -73,6 +74,10 @@ interface Props {
   width?: number;
   onToggleCollapse: () => void;
   hardWipEnforced?: boolean;
+  /** #1103: the board enforces WIP limits (block or hard); off, class limits say they are only shown. */
+  wipEnforced?: boolean;
+  /** #1103: `Board.class_of_service_field`; its limits join the Policy button and popover. */
+  classOfServiceField?: number | null;
   /** Expanded header ignores it (its count line always shows "n / limit", #2270); the collapsed strip shows a calm "=" cue at the limit (#972). */
   showWipAtLimit?: boolean;
   /**
@@ -112,7 +117,7 @@ interface Props {
   tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, wipEnforced = false, classOfServiceField, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -125,7 +130,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // What the policy popover returns focus to: the Policy button (fine) or the kebab trigger (coarse).
   const policyAnchorRef = useRef<HTMLButtonElement | null>(null);
   const policy = columnPolicy(column);
-  const hasPolicy = policy !== null;
+  // #1103: a column with class limits and no written policy still has a Policy button, for everyone.
+  const classRows = useMemo(
+    () => classLimitRows(column, classFieldOf({ class_of_service_field: classOfServiceField, custom_field_definitions: customFieldDefinitions }), cards),
+    [column, classOfServiceField, customFieldDefinitions, cards],
+  );
+  const classOver = anyClassOver(classRows);
+  const hasPolicy = policy !== null || classRows.length > 0;
+  const policySummary = policyButtonSummary(policy, classRows);
   // A policy removed over the socket closes the popover for good: left set,
   // the stale anchor would reopen it (and take focus) the moment a policy is
   // added again. Adjusted during render, so no stale frame is committed.
@@ -395,7 +407,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       const head: OverflowItem[] = [
         ...(hasPolicy ? [{
           id: "policy",
-          label: "Column policy",
+          label: classOver ? "Column policy (class over limit)" : "Column policy",
           onSelect: () => {
             // OverflowMenu focuses its trigger before onSelect (#1775); the popover anchors to and returns focus to it.
             const trigger = coarseKebabRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? null;
@@ -409,7 +421,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       return [...head, { ...first, separatorBefore: true }, ...rest];
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
-    [column.id, column.name, onRequestDelete, hasPolicy, onAddColumnAt, columnIndex, coarse, isAdmin, !!onMoveColumn, canMoveLeft, canMoveRight],
+    [column.id, column.name, onRequestDelete, hasPolicy, classOver, onAddColumnAt, columnIndex, coarse, isAdmin, !!onMoveColumn, canMoveLeft, canMoveRight],
   );
 
   // #2931 — the start-gate glyph button, after the name in the expanded header and in the status-glyph
@@ -598,7 +610,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 triggerClassName="w-11 h-11 flex items-center justify-center gap-0.5 rounded text-fg-secondary hover:text-fg aria-expanded:text-info-on-tint aria-expanded:bg-info/10 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
                 triggerIcon={
                   <>
-                    {hasPolicy && (
+                    {hasPolicy && classOver && <WarningIcon size={12} className="text-warning-on-tint" />}
+                    {hasPolicy && !classOver && (
                       <svg aria-hidden="true" className="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                         <rect x="3" y="2.5" width="10" height="12" rx="1.5" />
                         <path d="M6 2.5V1.75h4v.75M5.75 7h4.5M5.75 9.5h4.5M5.75 12h2.5" />
@@ -633,8 +646,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             <svg aria-hidden="true" width="7" height="8" viewBox="0 0 7 8" fill="currentColor"><path d="M7 0 0 4l7 4z" /></svg>
           </button>
           )}
-          {coarse && policy && (
-            <span id={policyDescId} className="sr-only">{`Column policy: ${policyCountSummary(policy)}`}</span>
+          {coarse && hasPolicy && (
+            <span id={policyDescId} className="sr-only">{`Column policy: ${policySummary}`}</span>
           )}
           <span
             className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
@@ -767,11 +780,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               a policy, a recorded exception to hover-reveal (frontend/CLAUDE.md
               § Column headers): the policy is information for every reader,
               not an action. Icon only below lg, same accessible name. */}
-          {policy && !coarse && (
+          {hasPolicy && !coarse && (
             <button
               ref={policyTriggerRef}
               type="button"
-              aria-label={`Column policy for ${column.name}: ${policyCountSummary(policy)}`}
+              aria-label={`Column policy for ${column.name}: ${policySummary}`}
               aria-haspopup="dialog"
               aria-expanded={policyRect !== null}
               title="Column policy"
@@ -791,6 +804,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 <path d="M6 2.5V1.75h4v.75M5.75 7h4.5M5.75 9.5h4.5M5.75 12h2.5" />
               </svg>
               <span className="hidden lg:inline">Policy</span>
+              {classOver && <span data-testid="column-class-over" className="inline-flex shrink-0 text-warning-on-tint"><WarningIcon size={12} /></span>}
             </button>
           )}
           {/* Column overflow kebab — discoverable surface for Rename, Edit settings,
@@ -905,10 +919,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         })()}
       </div>
 
-      {policy && policyRect && (
+      {hasPolicy && policyRect && (
         <ColumnPolicyPopover
           columnName={column.name}
           policy={policy}
+          classRows={classRows}
+          classLimitsEnforced={wipEnforced}
           anchorRect={policyRect}
           triggerRef={policyAnchorRef}
           onDismiss={closePolicy}
@@ -916,6 +932,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           // Policy button first: the modal's focus trap restores to its opener
           // on close, and a removed opener would leave focus on the body.
           onEdit={isAdmin ? () => { policyAnchorRef.current?.focus(); setEditTab("entering"); } : undefined}
+          onEditLimits={isAdmin ? () => { policyAnchorRef.current?.focus(); setEditTab("limits"); } : undefined}
         />
       )}
 

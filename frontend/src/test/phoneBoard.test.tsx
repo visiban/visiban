@@ -194,6 +194,30 @@ describe('PhoneBoard (#2277)', () => {
   })
 })
 
+describe('PhoneBoard class limits (#1103)', () => {
+  const field = { id: 7, name: 'Class', field_type: 'dropdown', choices: ['Expedite'] } as unknown as CustomFieldDefinition
+  const withClass = (n: number) => ({
+    columns: [col(1, 'Prospect', { class_wip_limits: { field: 7, limits: { Expedite: 1 } } }), col(2, 'Qualified')],
+    cards: Array.from({ length: n }, (_, i) => card(i + 1, 1, 1, { custom_field_values: [{ field_definition: 7, value: 'Expedite' }] })),
+    customFieldDefinitions: [field],
+    limitFlags: { enforce_wip_limits: true, enforce_wip_hard: false, enforce_weight_limits: false, class_of_service_field: 7 },
+  })
+  it('gives a column with only class limits a Policy button, marked when a class is over', async () => {
+    setup(withClass(2))
+    const btn = screen.getByRole('button', { name: 'Column policy for Prospect: class limits: Expedite Over WIP · 2/1' })
+    expect(within(btn).getByTestId('column-class-over')).toBeInTheDocument()
+    await userEvent.setup().click(btn)
+    expect(screen.getByRole('dialog', { name: 'Policy Prospect' })).toBeInTheDocument()
+  })
+  it('has no mark at the limit and no button without a class field', () => {
+    setup(withClass(1))
+    expect(screen.queryByTestId('column-class-over')).toBeNull()
+    cleanup()
+    setup({ ...withClass(2), limitFlags: undefined })
+    expect(screen.queryByTestId('phone-column-policy')).toBeNull()
+  })
+})
+
 describe('PhoneBoard editing controls (#2277)', () => {
   const edit = () => ({
     isAdmin: true,

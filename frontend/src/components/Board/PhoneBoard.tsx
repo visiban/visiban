@@ -26,7 +26,8 @@ import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { STATUS_LABEL, cardBoardStatus } from "../../constants/laneStatus";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
-import { columnPolicy, policyCountSummary } from "../../utils/columnPolicy";
+import { anyClassOver, columnPolicy, policyButtonSummary } from "../../utils/columnPolicy";
+import { classFieldOf, classLimitRows } from "../../utils/classLimits";
 import HealthStatusControl from "../Common/HealthStatusControl";
 import type { HealthStatus } from "../../constants/healthStatus";
 import { laneHealthAuto, laneHealthDetail, laneHealthFields } from "../../utils/healthStatus";
@@ -38,7 +39,7 @@ import type { ColumnStaleCount } from "../../utils/columnStaleCount";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
-import { BlockedIcon } from "../Common/StatusIcons";
+import { BlockedIcon, WarningIcon } from "../Common/StatusIcons";
 import { activeWipLimit } from "../../utils/wipLimit";
 
 interface Props {
@@ -409,8 +410,11 @@ export default function PhoneBoard({
   // #2952: "Clock starts here" only on the commitment column, and only while a point is set.
   const clockHere = commitmentColumnId !== null && column.id === commitmentColumnId && commitmentInProgress !== null;
   const policy = columnPolicy(column);
+  // #1103: class limits alone also give the column a Policy button, as in ColumnHeader.
+  const classRows = classLimitRows(column, classFieldOf({ class_of_service_field: limitFlags?.class_of_service_field, custom_field_definitions: customFieldDefinitions }), columnCards);
+  const hasPolicy = policy !== null || classRows.length > 0;
   // A policy removed over the socket closes the popover (as in ColumnHeader).
-  if (!policy && policyRect !== null) setPolicyRect(null);
+  if (!hasPolicy && policyRect !== null) setPolicyRect(null);
   const visibleColumnIds = ordered.map((c) => c.id);
   const allColumnIds = [...(allColumns ?? columns)].sort((a, b) => a.position - b.position).map((c) => c.id);
   const columnIdx = visibleColumnIds.indexOf(column.id);
@@ -625,18 +629,19 @@ export default function PhoneBoard({
             />
           )}
           {/* The policy is information for every reader (ColumnHeader, #1101), so it is never admin-gated. */}
-          {policy && (
+          {hasPolicy && (
             <button
               ref={policyTriggerRef}
               type="button"
               data-testid="phone-column-policy"
-              aria-label={`Column policy for ${column.name}: ${policyCountSummary(policy)}`}
+              aria-label={`Column policy for ${column.name}: ${policyButtonSummary(policy, classRows)}`}
               aria-haspopup="dialog"
               aria-expanded={policyRect !== null}
               onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setPolicyRect((prev) => (prev ? null : rect)); }}
               className={ACTION_BTN}
             >
               Policy
+              {anyClassOver(classRows) && <span data-testid="column-class-over" className="ml-1.5 inline-flex shrink-0 text-warning-on-tint"><WarningIcon size={12} /></span>}
             </button>
           )}
           {isAdmin && (
@@ -975,15 +980,18 @@ export default function PhoneBoard({
           userTimezone={userTimezone}
         />
       )}
-      {policy && policyRect && (
+      {hasPolicy && policyRect && (
         <ColumnPolicyPopover
           columnName={column.name}
           policy={policy}
+          classRows={classRows}
+          classLimitsEnforced={!!limitFlags && (limitFlags.enforce_wip_limits || limitFlags.enforce_wip_hard)}
           anchorRect={policyRect}
           triggerRef={policyTriggerRef}
           onDismiss={closePolicy}
           // Focus moves to the Policy button first so the modal's focus trap restores to it (ColumnHeader).
           onEdit={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("entering"); } : undefined}
+          onEditLimits={isAdmin ? () => { policyTriggerRef.current?.focus(); setPolicyRect(null); setEditTab("limits"); } : undefined}
         />
       )}
       {!isAdmin && detailsOpen && (

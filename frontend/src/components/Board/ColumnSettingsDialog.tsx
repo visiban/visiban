@@ -22,6 +22,7 @@ import { stageErrorMessage } from "../../utils/stageSettings";
 import type { StageRemap } from "../../hooks/useBoard";
 import { draftPolicy, nextCriterionKey, useColumnDraft, type ColumnDraftSections, type DraftSection } from "../../hooks/useColumnDraft";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
+import { activeClassLimits, CLASS_LIMITS_SHOWN_ONLY, classFieldOf, classLimitsFromDraft, classLimitsText, classLimitText, editClassLimit } from "../../utils/classLimits";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { activeWipLimit } from "../../utils/wipLimit";
@@ -91,7 +92,7 @@ function plural(n: number, one: string, many = `${one}s`) {
 /** Which sections a configuration field belongs to, for the "Not saved" marks after a 409 (#3116). */
 const FIELD_SECTIONS: Record<string, ColumnSettingsSection[]> = {
   name: ["general"], color: ["general"], allow_card_creation: ["general"],
-  wip_limit: ["limits"], weight_limit: ["limits"], never_stale: ["limits"], staleness_threshold_days: ["limits"],
+  wip_limit: ["limits"], class_wip_limits: ["limits"], weight_limit: ["limits"], never_stale: ["limits"], staleness_threshold_days: ["limits"],
   is_done: ["completion"], policy: ["entering", "completion"], last_sub_column_is_work: ["stage"],
 };
 
@@ -104,6 +105,7 @@ function columnFields(d: ColumnDraftSections): Partial<Column> {
     // 0 is no limit (#3245): saved as null, as the server stores it.
     wip_limit: activeWipLimit(parseInt(d.limits.wipLimit)),
     weight_limit: d.limits.weightLimit ? parseInt(d.limits.weightLimit) : null,
+    class_wip_limits: classLimitsFromDraft(d.limits.classLimits),
     never_stale: d.limits.neverStale,
     staleness_threshold_days: parseStaleDays(d.limits.staleDays, true).days,
     is_done: d.completion.isDone,
@@ -130,6 +132,9 @@ type ConflictMap = ColumnConfigurationConflict["conflicts"];
 export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClose, initialSection, readOnly = false, boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, cards, boardStaleDays, requirementsSummary: requirementsProp, onOpenBoardRules }: Props) {
   const isPhone = useIsPhoneViewport();
   const boardCtx = useOptionalBoardContext()?.board;
+  // #1103: class limits are offered only while the board names a class of service field.
+  const classField = classFieldOf(boardCtx);
+  const classLimitsEnforced = !!boardCtx && (boardCtx.enforce_wip_limits || boardCtx.enforce_wip_hard);
   // Absent, the summary is derived from the board context the way the column header derives its entry line.
   const requirementsSummary = useMemo(() => {
     if (requirementsProp !== undefined) return requirementsProp;
@@ -564,6 +569,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
         <>
         <dl className="flex flex-col gap-2">
           {readOnlyRow("WIP limit", activeWipLimit(column.wip_limit)?.toString() ?? "None")}
+          {classField && readOnlyRow("Class limits", activeClassLimits(column, classField.id).size > 0 ? classLimitsText(column.class_wip_limits) : "None")}
           {readOnlyRow("Weight limit", column.weight_limit?.toString() ?? "None")}
           {readOnlyRow("Stale after", readOnlyStale)}
         </dl>
@@ -588,6 +594,32 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
               <input id={`${uid}-weight`} value={limits.weightLimit} onChange={(e) => edit("limits", { weightLimit: e.target.value.replace(/\D/g, "") })} placeholder="None" className={INPUT} />
             </div>
           </div>
+          {classField && (
+            <fieldset aria-describedby={`${uid}-class-help`} data-testid="column-settings-class-limits" className="min-w-0">
+              <legend className="text-xs text-fg-tertiary mb-1 break-words">Class limits</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {classField.choices.map((name, i) => (
+                  <div key={name} className="min-w-0 flex flex-col justify-end">
+                    <label htmlFor={`${uid}-class-${i}`} className="text-xs text-fg-tertiary mb-1 block break-words">{name}</label>
+                    <input
+                      id={`${uid}-class-${i}`}
+                      inputMode="numeric"
+                      // Nine digits stay under the server's largest limit.
+                      maxLength={9}
+                      value={classLimitText(limits.classLimits, classField.id, name)}
+                      onChange={(e) => edit("limits", { classLimits: editClassLimit(limits.classLimits, base.limits.classLimits, classField.id, name, e.target.value.replace(/\D/g, "")) })}
+                      placeholder="None"
+                      className={INPUT}
+                    />
+                  </div>
+                ))}
+              </div>
+              <p id={`${uid}-class-help`} className="mt-1 text-xs text-fg-muted">
+                The most cards of each class this column holds, over all swimlanes. These apply as well as the WIP limit.
+                {!classLimitsEnforced && ` ${CLASS_LIMITS_SHOWN_ONLY}`}
+              </p>
+            </fieldset>
+          )}
           <ColumnStalenessField
             idPrefix={uid}
             inputRef={staleInputRef}

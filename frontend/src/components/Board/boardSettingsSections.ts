@@ -85,6 +85,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "rules", label: "Enforce weight limits", keywords: "weight limit points", target: "Enforce weight limits" },
   { section: "rules", label: "Show at-limit WIP indicator", keywords: "wip indicator at limit", target: "Show at-limit WIP indicator" },
   { section: "rules", label: "Limit enforcement", keywords: "wip weight limits enforce block", target: "Limit enforcement" },
+  { section: "rules", label: "Class of service", keywords: "class expedite fixed date standard wip limit dropdown", target: "Class of service" },
   { section: "rules", label: "Swimlane rollup", keywords: "lane rollup total number field", target: "Swimlane rollup" },
   { section: "rules", label: "Stale card threshold", keywords: "stale aging days old", target: "Stale card threshold" },
   { section: "rules", label: "Stale threshold by column", keywords: "column stale after never goes stale per column", target: "By column" },
