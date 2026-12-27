@@ -330,6 +330,8 @@ describe('landscape phone card: the composer is shown while in use (#3561)', () 
     const { rotate } = await renderCard()
     await userEvent.click(editable())
     await userEvent.keyboard('Half')
+    // The editor commits typed text asynchronously: let it settle so the draft is read once, not mid-update.
+    await flush()
     const box = editable()
     const draft = box.textContent!
     expect(draft).not.toBe('')
