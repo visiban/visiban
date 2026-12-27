@@ -202,6 +202,21 @@ class ColumnLimitTests(_SettingsCase):
         self.assertEqual((resp.status_code, list(resp.json())), (400, ["class_wip_limits"]))
         self.assertEqual(self.stored(), self.of(Expedite=1))
 
+    def test_a_class_removed_after_validation_is_a_400_on_create(self):
+        real = ColumnSerializer.recheck_class_limits_under_lock
+
+        def remove_first(serializer):
+            CustomFieldDefinition.objects.filter(pk=self.field.pk).update(choices_json=["Standard"])
+            return real(serializer)
+
+        with patch.object(ColumnSerializer, "recheck_class_limits_under_lock", remove_first):
+            resp = self.client_for(self.admin).post(
+                f"/api/v1/boards/{self.board.pk}/columns/",
+                {"name": "Late", "class_wip_limits": self.of(Expedite=6)}, format="json",
+            )
+        self.assertEqual((resp.status_code, list(resp.json())), (400, ["class_wip_limits"]))
+        self.assertFalse(Column.objects.filter(board=self.board, name="Late").exists())
+
     def test_the_configuration_save_writes_them_and_detects_a_conflict(self):
         client, url = self.client_for(self.admin), self.column_url("configuration/")
         body = {

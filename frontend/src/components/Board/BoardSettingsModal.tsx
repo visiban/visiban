@@ -489,6 +489,16 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // #1103: one step from no dropdown to a working class field. The field is kept if the setting then fails to save:
   // it is an ordinary card field, listed in the select for a second try.
   const [creatingClassField, setCreatingClassField] = useState(false);
+  // The select is disabled while this runs, which drops keyboard focus to <body>; hand it back afterwards,
+  // unless the user has moved on to something else.
+  const classFieldSelectRef = useRef<HTMLButtonElement | null>(null);
+  const wasCreatingClassField = useRef(false);
+  useEffect(() => {
+    if (!creatingClassField && wasCreatingClassField.current && document.activeElement === document.body) {
+      classFieldSelectRef.current?.focus();
+    }
+    wasCreatingClassField.current = creatingClassField;
+  }, [creatingClassField]);
   const createClassField = async () => {
     if (creatingClassField) return;
     setCreatingClassField(true);
@@ -2161,6 +2171,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     </div>
                     <SelectDropdown
                       id="class-of-service-field-select"
+                      buttonRef={classFieldSelectRef}
                       ariaDescribedBy="class-of-service-field-help"
                       value={classField ? String(classField.id) : "none"}
                       onChange={(v) => {

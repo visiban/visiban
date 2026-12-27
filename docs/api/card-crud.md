@@ -351,7 +351,7 @@ Any other field a `PUT` leaves out keeps its current value; it is not reset. Pre
 >
 > **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](card-moves.md#wip-weight-limit-enforcement)) when the column's total would exceed the limit. A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override with the optional `?force=true` query parameter.
 >
-> Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2.*
+> Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit, except a class change, above. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2.*
 
 #### Custom field values (since 1.2)
 

@@ -2548,6 +2548,31 @@ describe('BoardSettingsModal — Class of service field (#1103)', () => {
     expect(onFieldsUpdated).not.toHaveBeenCalled()
   })
 
+  // jsdom keeps focus on a button that becomes disabled, so the drop to <body> a browser makes is done by hand
+  // here; the real one is covered in e2e/class-limits-1103.spec.ts.
+  it.each([
+    ['hands focus back to the select', false],
+    ['leaves focus where the user moved it', true],
+  ])('after creating the Class field %s', async (_name, movedOn) => {
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(createCustomFieldDefinition).mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+    const { user } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    const select = screen.getByRole('combobox', { name: /creating the Class field/ })
+    const elsewhere = screen.getByRole('tab', { name: /^Rules & limits/ })
+    act(() => {
+      if (movedOn) elsewhere.focus()
+      else {
+        select.removeAttribute('disabled')
+        select.blur()
+        select.setAttribute('disabled', '')
+      }
+    })
+    expect(document.activeElement).toBe(movedOn ? elsewhere : document.body)
+    await act(async () => fail(new Error('offline')))
+    await waitFor(() => expect(movedOn ? elsewhere : screen.getByRole('combobox', { name: 'Class of service' })).toHaveFocus())
+  })
+
   it('says why no limit applies when the field was retyped', async () => {
     await openRules({ ...withFields, class_of_service_field: 2 })
     expect(screen.getByRole('combobox', { name: 'Class of service' })).toHaveTextContent('None')

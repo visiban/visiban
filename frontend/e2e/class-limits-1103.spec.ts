@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { openToolbarAction, routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
 // Classes of service (#1103): a column's limit for one class, from setting it to being refused by it. jsdom lays
@@ -115,6 +115,38 @@ test.describe('class limits at 1280px (#1103)', () => {
     await expect(trigger).toBeVisible()
     await expectNoOverflow(page, '[data-testid="field-limit-reason"]')
   })
+})
+
+test('creating the Class field keeps keyboard focus on the select', async ({ page }) => {
+  await routeAuth(page)
+  await routeBoard(page, { ...BOARD, custom_field_definitions: [], class_of_service_field: null } as unknown as typeof BOARD_FULL)
+  // Held, so the busy (disabled) state is painted before the request answers.
+  let release = () => {}
+  const held = new Promise<void>((done) => { release = done })
+  await page.route(`**/api/v1/boards/${BOARD.id}/custom-fields/**`, async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, contentType: 'application/json', body: JSON.stringify(FIELD) })
+  })
+  await page.route(`**/api/v1/boards/${BOARD.id}/`, (route) => route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BOARD, class_of_service_field: FIELD.id }) })
+    : route.fallback())
+  await page.goto(`/boards/${BOARD.id}`)
+  await openToolbarAction(page, 'Settings')
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  await dialog.getByRole('tab', { name: 'Rules & limits' }).click()
+  const select = dialog.locator('#class-of-service-field-select')
+  // Scrolled first, and the scroll's events let through: a scroll outside an open menu closes it.
+  await select.scrollIntoViewIfNeeded()
+  await select.focus()
+  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())) }))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('option', { name: /Create a Class field/ })).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(select).toBeDisabled()
+  release()
+  await expect(select).toBeEnabled()
+  await expect(select).toBeFocused()
 })
 
 for (const width of [390, 320]) {
