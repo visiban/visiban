@@ -47,6 +47,22 @@ class AccountsConfig(AppConfig):
             dispatch_uid="accounts.clear_pending_connect_on_logout",
         )
 
+        # A provider signup waiting on the Welcome step ends with any sign-in or
+        # sign-out on that browser (#1318).
+        from .social_signup import (
+            clear_pending_social_signup_on_login,
+            clear_pending_social_signup_on_logout,
+        )
+
+        user_logged_in.connect(
+            clear_pending_social_signup_on_login,
+            dispatch_uid="accounts.clear_pending_social_signup_on_login",
+        )
+        user_logged_out.connect(
+            clear_pending_social_signup_on_logout,
+            dispatch_uid="accounts.clear_pending_social_signup_on_logout",
+        )
+
         # A provider connected to an account without a usable password is
         # announced to its primary address (#1710).
         from allauth.socialaccount.signals import social_account_added

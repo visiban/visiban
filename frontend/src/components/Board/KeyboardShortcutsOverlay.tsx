@@ -26,6 +26,8 @@ interface Props {
   hasChildrenMode?: boolean;
   /** The board offers the Matrix layout (#3288; the same signal as BoardView's `matrixAvailable`): lists the Matrix section. Absent means no. */
   hasMatrix?: boolean;
+  /** The board offers Relations view (#1387): lists its section. Absent means no. */
+  hasRelations?: boolean;
 }
 
 interface ShortcutRow {
@@ -44,7 +46,7 @@ interface ShortcutSection {
   /** A qualifier that applies to the whole section, shown under its table. */
   note?: string;
   /** Listed only where the board offers this mode or tab (#3288). */
-  requires?: "children" | "matrix";
+  requires?: "children" | "matrix" | "relations";
 }
 
 // The global keys (#2473): bound by the shell on every signed-in page, so they
@@ -64,9 +66,10 @@ const globalShortcutSection = (): ShortcutSection => ({
 // is read next to the place it applies to. Imperative-tone descriptions start with
 // a verb so each row reads as a command. docs/features/keyboard-shortcuts.md carries
 // the same groups; change both together.
-function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix }: { showLens: boolean; canOpenSettings: boolean; canExport: boolean; canSwitchShowAs: boolean; hasChildrenMode: boolean; hasMatrix: boolean }): ShortcutSection[] {
+function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix, hasRelations }: { showLens: boolean; canOpenSettings: boolean; canExport: boolean; canSwitchShowAs: boolean; hasChildrenMode: boolean; hasMatrix: boolean; hasRelations: boolean }): ShortcutSection[] {
   const shiftEnter = formatShortcut({ shift: true, key: "Enter" });
   const modEnter = formatShortcut({ mod: true, key: "Enter" });
+  const otherViews = [...(hasChildrenMode ? ["Children view"] : []), ...(hasMatrix ? ["Matrix view"] : []), ...(hasRelations ? ["Relations view"] : [])];
   const sections: ShortcutSection[] = [
     {
       heading: "Board views",
@@ -77,7 +80,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "A", description: "Switch to Analytics view" },
         ...(showLens ? [{ key: "L", description: "Switch to Lens view" }] : []),
         // M does nothing on a board that offers only Cards (#3285), so the row is hidden then.
-        ...(canSwitchShowAs && (hasChildrenMode || hasMatrix) ? [{ key: "M", description: `Switch Show as (${["Cards", ...(hasChildrenMode ? ["Children"] : []), ...(hasMatrix ? ["Matrix"] : [])].join(", ")})` }] : []),
+        ...(canSwitchShowAs && (hasChildrenMode || hasMatrix || hasRelations) ? [{ key: "M", description: `Switch Show as (${["Cards", ...(hasChildrenMode ? ["Children"] : []), ...(hasMatrix ? ["Matrix"] : []), ...(hasRelations ? ["Relations"] : [])].join(", ")})` }] : []),
       ],
     },
     {
@@ -118,7 +121,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: modEnter, description: "In the override reason box, submit the reason" },
         { key: modEnter, description: "In the bulk-add checklist box, add the items" },
       ],
-      note: `Arrows, Home, End and V act on a focused card on the board, not on phones${hasChildrenMode && hasMatrix ? ", in Children view or Matrix view" : hasChildrenMode ? " or in Children view" : hasMatrix ? " or in Matrix view" : ""}. While a card has focus, the arrows go from card to card instead of scrolling the board. A screen reader in browse mode keeps these keys; switch to focus mode.`,
+      note: `Arrows, Home, End and V act on a focused card on the board, not on phones${otherViews.length > 1 ? `, in ${otherViews.slice(0, -1).join(", ")} or ${otherViews[otherViews.length - 1]}` : otherViews.length === 1 ? ` or in ${otherViews[0]}` : ""}. While a card has focus, the arrows go from card to card instead of scrolling the board. A screen reader in browse mode keeps these keys; switch to focus mode.`,
     },
     {
       heading: "Filters",
@@ -202,6 +205,16 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
       ],
     },
     {
+      heading: "Relations view",
+      requires: "relations",
+      rows: [
+        { key: "↑ ↓ ← →", description: "Move between cards on the map" },
+        { key: "Home / End", description: "First or last card on the map" },
+        { key: "Enter / Space", description: "Open the focused card" },
+      ],
+      note: "E, C, F, /, J and K do nothing in Relations view.",
+    },
+    {
       heading: "History view",
       rows: [
         { key: "↑ / ↓", description: "Move between history rows" },
@@ -232,14 +245,14 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
       ],
     },
   ];
-  // #3288: Children and Matrix sections appear only where the board offers that mode or tab.
-  return sections.filter((sec) => sec.requires === undefined || (sec.requires === "children" ? hasChildrenMode : hasMatrix));
+  // #3288: Children, Matrix and Relations sections appear only where the board offers that mode or tab.
+  return sections.filter((sec) => sec.requires === undefined || { children: hasChildrenMode, matrix: hasMatrix, relations: hasRelations }[sec.requires]);
 }
 
 const headingId = (heading: string) => `shortcuts-${heading.toLowerCase().replace(/ /g, "-")}`;
 
-export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false, canSwitchShowAs = false, hasChildrenMode = false, hasMatrix = false }: Props) {
-  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix }) : [])];
+export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false, canSwitchShowAs = false, hasChildrenMode = false, hasMatrix = false, hasRelations = false }: Props) {
+  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix, hasRelations }) : [])];
   const listRef = useRef<HTMLDivElement>(null);
   const { moreBelow, onScroll } = useOverflowFade(listRef, [onBoard, showLens]);
   // An overflowing list takes focus so arrows and Page Down scroll it (#1455). This effect

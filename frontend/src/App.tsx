@@ -41,11 +41,14 @@ import MaintenanceNotice from "./components/Common/MaintenanceNotice";
 import DemoModeBar from "./components/Common/DemoModeBar";
 import DemoWriteBlockedToast from "./components/Board/DemoWriteBlockedToast";
 import Dashboard from "./pages/Dashboard";
-import { rememberSignedOutPath, safeReturnPath } from "./utils/signInReturn";
+import { WELCOME_PATH, rememberSignedOutPath, safeReturnPath } from "./utils/signInReturn";
 import { isValidJoinToken } from "./api/joinToken";
 import JoinPage from "./pages/JoinPage";
 import ShareBoardPage from "./pages/ShareBoardPage";
 import ConfirmEmailPage from "./pages/ConfirmEmailPage";
+import WelcomePage from "./pages/WelcomePage";
+import SignupWelcomeToast from "./components/Auth/SignupWelcomeToast";
+import { isSignupReturn } from "./utils/signupWelcome";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import NeedsReassignmentPage from "./pages/NeedsReassignmentPage";
@@ -129,7 +132,8 @@ export default function App() {
       // #3341: an OAuth/OIDC sign-in lands on the root; go back to the link opened signed out.
       const stored = safeReturnPath(sessionStorage.getItem("returnTo"));
       sessionStorage.removeItem("returnTo");
-      if (stored && !stored.startsWith("/join/") && pathnameRef.current === "/") {
+      // /welcome (#1318) is the same return with one more step in it.
+      if (stored && !stored.startsWith("/join/") && (pathnameRef.current === "/" || pathnameRef.current === WELCOME_PATH)) {
         oauthJoinFired.current = true;
         void navigate(stored, { replace: true });
       }
@@ -158,10 +162,16 @@ export default function App() {
   // clear returnTo, so this must not write it back.
   const location = useLocation();
   pathnameRef.current = location.pathname;
+  // `?signed_up=1` on the URL this page was loaded with (#1318). Read on the first render: the
+  // redirects to a remembered link, an invite or the default board drop the query before the
+  // session has loaded far enough to show a toast.
+  const [signupReturn, setSignupReturn] = useState(() => isSignupReturn(location.search));
   const hasBeenSignedInRef = useRef(false);
   useEffect(() => {
     if (user) hasBeenSignedInRef.current = true;
     else if (!authLoading && !hasBeenSignedInRef.current) rememberSignedOutPath(location);
+    // Nobody is signed in, so this is not a sign-up's return: whoever signs in next is not new here.
+    if (!user && !authLoading) setSignupReturn(false);
   }, [authLoading, user, location]);
 
   const handleLogin = (loggedInUser: User) => {
@@ -249,11 +259,16 @@ export default function App() {
         onDismissed={() => updateUser({ ...user, pending_connect_provider: null, pending_connect_identity: null })}
       />
     )}
+    {/* Before the routes, so its URL cleanup runs before any redirect a page makes on mount. */}
+    {signupReturn && user && !forcedChangePending && <SignupWelcomeToast user={user} />}
     <Routes>
       {/* Public — accessible regardless of auth */}
       <Route path="/join/:token" element={<Titled title="Join"><JoinPage user={user} onLogin={handleLogin} /></Titled>} />
       <Route path="/share/:token" element={<ShareBoardPage />} />
       <Route path="/confirm-email/:key" element={<Titled title="Confirm email"><ConfirmEmailPage isAuthenticated={!!user} /></Titled>} />
+      {/* updateUser, not handleLogin: the OAuth-return effect above then takes the person to the link or
+          invite they started from, overriding this redirect home (#1318). */}
+      <Route path={WELCOME_PATH} element={user ? <Navigate to="/" replace /> : <Titled title="Welcome"><WelcomePage onLogin={updateUser} /></Titled>} />
       <Route path="/forgot-password" element={<Titled title="Forgot password"><ForgotPasswordPage /></Titled>} />
       <Route path="/reset-password/:uid/:token" element={<Titled title="Reset password"><ResetPasswordPage /></Titled>} />
 

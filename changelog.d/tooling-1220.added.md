@@ -1,0 +1,1 @@
+- A living style guide for contributors: `npm run dev:style-guide` renders the buttons, focus rings, dropdown menus, badges and empty state with the rule behind each. It is not part of the app build. (#1220)
