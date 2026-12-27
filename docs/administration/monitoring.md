@@ -55,7 +55,7 @@ kubectl logs -n visiban -l app.kubernetes.io/component=postgresql --tail=100
 kubectl logs -n visiban -l app.kubernetes.io/component=valkey --tail=100
 ```
 
-With more than one backend replica, `deploy/...` shows one pod only. Use `-l app.kubernetes.io/component=backend --all-containers --prefix` to read them all.
+With more than one replica, `deploy/...` shows one pod only. Use `-l 'app.kubernetes.io/component in (backend,analytics)' --all-containers --prefix` to read every backend and analytics pod.
 
 `deploy/visiban-analytics` serves the Analytics and Summary views. Both `migrate` containers run the same command, so the migration output may be in either log. The webhook dispatcher, when enabled, is `deploy/visiban-webhook-dispatcher`, and each scheduled job runs as its own CronJob pod.
 

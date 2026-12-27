@@ -285,7 +285,7 @@ Used only when [operational metrics](monitoring.md#operational-metrics) are on. 
 2. Set `METRICS_TOKEN` in `.env`, then run `docker compose -f docker-compose.prod.yml up -d`. A `restart` does not re-read `.env`.
 3. Give Prometheus the new token. Scrapes fail with `401` until you do.
 
-**Helm:** change `metrics.token` and run `helm upgrade`: the pods restart, and a `PodMonitor` reads the new value. With `metrics.existingSecret`, update that Secret, then run `kubectl rollout restart deploy/visiban-backend -n visiban`.
+**Helm:** change `metrics.token` and run `helm upgrade`: the pods restart, and a `PodMonitor` reads the new value. With `metrics.existingSecret`, update that Secret, then run `kubectl rollout restart deploy/visiban-backend -n visiban`. While `backend.analyticsProcess.enabled` is on (the default), restart `deploy/visiban-analytics` too: it accepts the old token until then.
 
 ---
 
