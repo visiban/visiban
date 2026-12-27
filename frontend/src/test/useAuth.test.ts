@@ -320,3 +320,26 @@ describe('useAuth — session store unavailable is not a sign-out (#2143)', () =
     expect(sessionRetryDelayMs({})).toBe(SESSION_RETRY_DEFAULT_MS)
   })
 })
+
+describe('useAuth — the Welcome step keeps the pending invite (#1318)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.setItem('pendingJoinToken', 'vbng_token')
+    sessionStorage.setItem('returnTo', '/boards/5')
+    mockGetCurrentUser.mockRejectedValue(new Error('401'))
+  })
+  afterEach(() => {
+    sessionStorage.clear()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it.each([['/welcome', 'vbng_token', '/boards/5'], ['/', null, null]])('a 401 on %s', async (path, token, returnTo) => {
+    window.history.replaceState(null, '', path)
+    const { result } = renderHook(() => useAuth())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => { window.dispatchEvent(new Event('auth:sessionExpired')) })
+    expect(sessionStorage.getItem('pendingJoinToken')).toBe(token)
+    expect(sessionStorage.getItem('returnTo')).toBe(returnTo)
+    expect(result.current.user).toBeNull()
+  })
+})

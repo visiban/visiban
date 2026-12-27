@@ -1215,6 +1215,24 @@ export interface CardRelation {
 }
 
 /**
+ * One row of `GET /boards/{id}/relations/` (#1387): the stored row, so for
+ * `blocks`, `from_card` blocks `to_card`. For `relates_to` the order means nothing.
+ */
+export interface BoardRelation {
+  id: number;
+  relation_type: CardRelationType;
+  from_card: number;
+  to_card: number;
+}
+
+/** `GET /boards/{id}/relations/` (#1387). `total` also counts the rows past the server's limit. */
+export interface BoardRelations {
+  results: BoardRelation[];
+  total: number;
+  truncated: boolean;
+}
+
+/**
  * Machine-checkable `code` slugs on a 400 from the relations endpoint. The
  * frontend maps these to copy rather than string-matching `detail`.
  */
@@ -4478,4 +4496,21 @@ export interface GroupMoveResult {
 export interface ClassWipLimits {
   field: number;
   limits: Record<string, number>;
+}
+
+/** `GET /api/v1/auth/social-signup/` (#1318): what the provider sent, to prefill the Welcome page. Mirrors `PendingSocialSignupSerializer`. */
+export interface PendingSocialSignup {
+  signup_id: string;
+  provider: string;
+  name: string;
+  username: string;
+  /** The address the provider sent without verifying it, or "". */
+  email: string;
+  email_verification: "none" | "optional" | "mandatory";
+}
+
+/** `POST /api/v1/auth/social-signup/` (#1318). Mirrors `SocialSignupResultSerializer`. */
+export interface SocialSignupResult {
+  /** `verify_email`: nobody is signed in until the address is confirmed. */
+  status: "signed_in" | "verify_email";
 }

@@ -659,3 +659,42 @@ export function useTallestBandVar(el: HTMLElement | null, active: boolean, layou
  * Falls back to 100% (no cap) before the variable is published.
  */
 export const BAND_MAX_WIDTH = `calc(var(${BOARD_VIEW_WIDTH_VAR}, 100%) - ${BOARD_GRID_GUTTER * 2}px)`;
+
+/** Where an insert click landed (viewport px), for the inline name field (#749). */
+export interface InsertSpot {
+  /** The separator that was clicked: the field follows it and focus returns to it. */
+  anchor: HTMLElement;
+  x: number;
+  y: number;
+}
+
+/**
+ * A separator that took focus back from the inline name field (#749). The attribute is set
+ * by `focusInsertSeparator` only, so separators stay out of the tab order; it draws the ring
+ * and the "+" without a hover.
+ */
+export const SEPARATOR_FOCUS_CLASS =
+  "focus:outline-none data-[insert-focus]:after:ring-2 data-[insert-focus]:after:ring-inset data-[insert-focus]:after:ring-primary-emphasis data-[insert-focus]:after:content-['+'] data-[insert-focus]:after:absolute data-[insert-focus]:after:inset-0 data-[insert-focus]:after:z-[2] data-[insert-focus]:after:flex data-[insert-focus]:after:items-center data-[insert-focus]:after:justify-center data-[insert-focus]:after:text-info data-[insert-focus]:after:text-[10px] data-[insert-focus]:after:font-bold data-[insert-focus]:after:pointer-events-none";
+
+/** Focus the clicked separator's "+": it is a button until it loses focus, and Enter or Space reopens the field. */
+export function focusInsertSeparator(el: HTMLElement, label: string, reopen: () => void) {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.blur();
+    reopen();
+  };
+  const onBlur = () => {
+    ["tabindex", "role", "aria-label", "data-insert-focus"].forEach((a) => el.removeAttribute(a));
+    el.removeEventListener("keydown", onKey);
+    el.removeEventListener("blur", onBlur);
+  };
+  el.setAttribute("tabindex", "-1");
+  el.setAttribute("role", "button");
+  el.setAttribute("aria-label", label);
+  el.setAttribute("data-insert-focus", "");
+  el.addEventListener("keydown", onKey);
+  el.addEventListener("blur", onBlur);
+  el.focus();
+}

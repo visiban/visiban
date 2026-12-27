@@ -52,8 +52,9 @@ application = ProtocolTypeRouter(
         # extension point above is deliberately untouched, since enterprise
         # registers against its current shape.
         #
-        # ClientDisconnectSignal wraps only the Django app (#2846): it lets a
-        # running sync view see that its client has gone.
+        # ClientDisconnectSignal lets a running sync view see that its client has
+        # gone (#2846). mount_mcp_server() wraps the MCP app in one of its own,
+        # without that signal (#3447).
         #
         # metrics.wrap_http is outermost so that it sees /mcp too.
         "http": metrics.wrap_http(

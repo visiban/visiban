@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within, renderHook, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within, renderHook, waitFor } from '@testing-library/react'
 import BoardViewMenu from '../components/Board/BoardViewMenu'
 import KeyboardShortcutsOverlay from '../components/Board/KeyboardShortcutsOverlay'
 import * as cardsApi from '../api/cards'
@@ -44,6 +44,10 @@ describe('child-board hint helpers', () => {
     expect(nextShowMode(['cards', 'matrix'], 'cards')).toBe('matrix')
     expect(nextShowMode(['cards', 'children'], 'children')).toBe('cards')
     expect(nextShowMode(['cards'], 'cards')).toBeNull()
+    // #1387: Relations comes last, then Cards again.
+    const four: BoardShowMode[] = [...all, 'relations']
+    expect(nextShowMode(four, 'matrix')).toBe('relations')
+    expect(nextShowMode(four, 'relations')).toBe('cards')
   })
 })
 
@@ -101,6 +105,39 @@ describe('BoardViewMenu — Show as and the trigger hint', () => {
     expect(within(group).getByText('Also from any lane: "Children 12 in progress". Visiban remembers your choice for each board.')).toBeInTheDocument()
     fireEvent.click(within(group).getByRole('button', { name: 'Matrix' }))
     expect(onChange).toHaveBeenCalledWith('matrix')
+  })
+
+  it.each<[BoardShowMode[]]>([[['cards', 'matrix']], [['cards', 'children', 'matrix']]])('keeps the one-row control for %j (#1387)', (modes) => {
+    renderMenu({ showAs: { modes, current: 'cards', onChange: () => {} } })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    const buttons = within(screen.getByRole('group', { name: 'Show as' })).getAllByRole('button')
+    expect(buttons[0].parentElement!.className).toBe('flex border border-line-strong rounded overflow-hidden')
+    expect(buttons[0].className).toBe('flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm px-2 py-1.5 transition  bg-primary text-on-primary font-medium focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis')
+    for (const b of buttons.slice(1)) expect(b.className).toBe('flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm px-[1rem] py-1.5 transition border-l border-line-strong text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis')
+  })
+
+  it('puts four views in a 2×2 grid with full labels (#1387)', () => {
+    const { onChange } = renderMenu()
+    cleanup()
+    renderMenu({ showAs: { modes: ['cards', 'children', 'matrix', 'relations'], current: 'relations', onChange } })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    const group = screen.getByRole('group', { name: 'Show as' })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cards', 'Children', 'Matrix', 'Relations'])
+    expect(buttons[0].parentElement).toHaveClass('grid', 'grid-cols-2')
+    expect(buttons.map((b) => [b.classList.contains('border-l'), b.classList.contains('border-t')])).toEqual([[false, false], [true, false], [false, true], [true, true]])
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'true'])
+    expect(within(group).getAllByTestId('active-mark')).toHaveLength(1)
+    expect(within(group).getByTestId('show-as-definitions')).toHaveTextContent('RelationsWhich cards block or relate to each other.')
+    fireEvent.click(buttons[0])
+    expect(onChange).toHaveBeenCalledWith('cards')
+  })
+
+  it('holds only Show as for a view with no options of its own (#1387)', () => {
+    renderMenu({ showAsOnly: true })
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getByRole('group', { name: 'Show as' })).toBeInTheDocument()
+    expect(screen.queryByText('Preset')).toBeNull()
   })
 
   it('omits Show as when not passed (one mode, or not the Board tab)', () => {

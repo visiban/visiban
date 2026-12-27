@@ -13,7 +13,7 @@ A fifth, `git_lens`, adds one model but is off by default (see [Issue Board Lens
 
 **Why it matters:** `CardMovement` is the audit trail, and it is append-only. See [Key design decisions](#key-design-decisions).
 
-**Go deeper:** [Core entities](#core-entities) is the field-by-field tree; [Entity details](#entity-details) explains the non-obvious ones.
+[Core entities](#core-entities) is the field-by-field tree; [Entity details](#entity-details) explains the non-obvious ones.
 
 ## Core entities
 

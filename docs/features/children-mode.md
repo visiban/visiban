@@ -10,7 +10,7 @@ Children view shows child cards across the whole board.
 
 On a board where cards can have children, you enter Children view in one of these ways:
 
-- From **View › Show as** (the first section of the View menu: **Cards**, **Children**, and **Matrix** when the board offers it).
+- From **View › Show as** (the first section of the View menu: **Cards**, **Children**, and **Matrix** and **Relations** when the board offers them).
 - With <kbd>M</kbd>, which cycles the views from anywhere on the board.
 - From a lane band's **Children** action (below).
 

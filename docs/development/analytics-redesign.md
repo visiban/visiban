@@ -162,8 +162,8 @@ Color follows [Chart colors](#chart-colors). Shape and position still carry ever
 One list that replaces the stalled-cards table.
 
 - **Membership:** a card is listed once if it is blocked now, has been in its column longer than that column's stalled threshold, or is older than the 85th percentile.
-- **Order:** oldest first.
-- Membership and order come from one backend service, so the attention queue (#1358) can reuse it.
+- **Order:** cards in progress first, oldest first, then the rest by days without movement, longest first.
+- Membership and order come from one backend service, which the board's attention strip (#1358) reuses ([ADR 0038](../adr/0038-attention-queue-ranking.md)).
 - **Row:** card title, then column, swimlane and the reason; age in days on the right. Selecting a row opens the card.
 - **Age color:** `text-danger` when the card is past the 85th percentile, `text-warning` otherwise. Every card on this list is already flagged, so there is no neutral tier.
 - Shows five rows. "All N cards" expands the list in place, 25 per page, like the stalled table today.
