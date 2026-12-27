@@ -14,16 +14,16 @@ export interface BoardEndSpaceInput {
   scrollTop: number;
   /** The space as it is now. */
   currentSpace: number;
+  /** `contentHeight` at the previous measurement. */
+  previousContentHeight: number;
 }
 
-export function boardEndSpace({ viewHeight, headerHeight, contentHeight, lastLaneTop, scrollTop, currentSpace }: BoardEndSpaceInput): number {
+export function boardEndSpace({ viewHeight, headerHeight, contentHeight, lastLaneTop, scrollTop, currentSpace, previousContentHeight }: BoardEndSpaceInput): number {
   if (lastLaneTop === null || !(viewHeight > 0) || !(headerHeight > 0) || !(contentHeight > 0)) return 0;
-  // A board that fits on screen must not start scrolling. One that is already scrolled keeps what holds it in
-  // place (never more than it has): the collapsing tabs row makes the view taller, and taking the space away
-  // then would move the board to the top, bring the row back, and loop.
-  if (contentHeight <= viewHeight + 0.5) {
-    if (!(scrollTop > 0)) return 0;
-    return Math.max(0, Math.min(currentSpace, Math.ceil(scrollTop + viewHeight - contentHeight)));
-  }
+  // A board that fits on screen gets none, so it does not start scrolling. The exception is a scrolled board whose
+  // view alone grew: the tabs row folding does that, and taking the space away then would move the board to the
+  // top, bring the row back, and loop. Content that got shorter (lanes collapsed or hidden) is not that case.
+  const viewOnlyGrew = scrollTop > 0 && currentSpace > 0 && Math.abs(contentHeight - previousContentHeight) <= 1;
+  if (contentHeight <= viewHeight + 0.5 && !viewOnlyGrew) return 0;
   return Math.max(0, Math.ceil(viewHeight - headerHeight - (contentHeight - lastLaneTop)));
 }

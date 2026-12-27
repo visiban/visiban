@@ -78,6 +78,17 @@ test.describe('Room under the last lane (#3554)', () => {
     expect(fits.content).toBeLessThanOrEqual(fits.view)
   })
 
+  test('collapsing every lane from the end leaves no space and no scroll', async ({ page }) => {
+    // Tall enough that the collapsed board fits, the collapsed-lanes strip included.
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await openBoard(page)
+    await scrollToEnd(page)
+    await page.getByRole('button', { name: 'Lanes', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: /^Collapse all/ }).click()
+    await expect.poll(async () => (await metrics(page)).top).toBe(0)
+    expect(await spaceHeight(page)).toBe(0)
+  })
+
   test('a last lane taller than the view gets no space and its bottom is reachable', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 600 })
     await openBoard(page, LANES, cardsFor((li) => (li === 5 ? 12 : 1)))
@@ -123,8 +134,11 @@ test.describe('Room under the last lane (#3554)', () => {
     const settled = samples.slice(samples.length / 2)
     expect(new Set(settled).size).toBe(1)
     expect((await metrics(page)).top).toBeGreaterThan(120)
+    // With the row folded the last lane still reaches the headers.
+    await scrollToEnd(page)
+    await expect.poll(() => bandGap(page, LAST)).toBeLessThanOrEqual(3)
     // Back at the top the row returns and nothing loops.
-    await page.mouse.wheel(0, -600)
+    await page.mouse.wheel(0, -3000)
     await expect.poll(async () => (await metrics(page)).view).toBe(before.view)
     expect((await metrics(page)).top).toBe(0)
   })

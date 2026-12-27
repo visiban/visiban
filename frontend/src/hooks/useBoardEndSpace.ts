@@ -13,7 +13,8 @@ export function useBoardEndSpace(scrollEl: HTMLElement | null): (el: HTMLDivElem
     const grid = spacer?.parentElement;
     if (!scrollEl || !spacer || !grid) return;
     let space = 0;
-    // True while the board fits and the space only holds the scroll position: then scrolling up releases it.
+    let previousContentHeight = 0;
+    // True while the board fits and the space is only kept because it is scrolled: then reaching the top releases it.
     let holding = false;
     const update = () => {
       const lanes = grid.querySelectorAll<HTMLElement>(":scope > [data-lane-row]");
@@ -28,7 +29,9 @@ export function useBoardEndSpace(scrollEl: HTMLElement | null): (el: HTMLDivElem
         lastLaneTop: last ? last.getBoundingClientRect().top - origin : null,
         scrollTop: scrollEl.scrollTop,
         currentSpace: space,
+        previousContentHeight,
       });
+      previousContentHeight = contentHeight;
       holding = next > 0 && contentHeight <= scrollEl.clientHeight + 0.5;
       if (next === space) return;
       space = next;

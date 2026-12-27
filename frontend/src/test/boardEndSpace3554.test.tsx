@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBoardEndSpace } from "../hooks/useBoardEndSpace";
 import { boardEndSpace, type BoardEndSpaceInput } from "../utils/boardEndSpace";
 
-const OVERFLOWS: BoardEndSpaceInput = { viewHeight: 600, headerHeight: 36, contentHeight: 1000, lastLaneTop: 900, scrollTop: 0, currentSpace: 0 };
+const OVERFLOWS: BoardEndSpaceInput = { viewHeight: 600, headerHeight: 36, contentHeight: 1000, lastLaneTop: 900, scrollTop: 0, currentSpace: 0, previousContentHeight: 1000 };
 
 describe("boardEndSpace (#3554)", () => {
   it("fills what is left under the last lane so it can reach the headers", () => {
@@ -24,11 +24,17 @@ describe("boardEndSpace (#3554)", () => {
   ])("is 0 with %s", (_, over) => {
     expect(boardEndSpace({ ...OVERFLOWS, ...over, currentSpace: 400 })).toBe(0);
   });
-  it("keeps a scrolled board in place when the view grows until the board fits", () => {
-    const fits = { ...OVERFLOWS, viewHeight: 1040, currentSpace: 464 };
-    expect(boardEndSpace({ ...fits, scrollTop: 130 })).toBe(170);
-    expect(boardEndSpace({ ...fits, scrollTop: 600 })).toBe(464);
-    expect(boardEndSpace({ ...fits, scrollTop: 0, currentSpace: 170 })).toBe(0);
+  // The tabs row folding: same content, a view that now holds it all.
+  const folded = { ...OVERFLOWS, viewHeight: 1040, currentSpace: 464, scrollTop: 130 };
+  it("keeps the last lane reachable when only the view grew and the board is scrolled", () => {
+    expect(boardEndSpace(folded)).toBe(1040 - 36 - 100);
+  });
+  it.each([
+    ["the content got shorter", { previousContentHeight: 1400 }],
+    ["the board is at the top", { scrollTop: 0 }],
+    ["there was no space", { currentSpace: 0 }],
+  ])("adds nothing to a board that fits when %s", (_, over) => {
+    expect(boardEndSpace({ ...folded, ...over })).toBe(0);
   });
 });
 
@@ -81,13 +87,13 @@ describe("useBoardEndSpace (#3554)", () => {
     expect(observed.size).toBe(0);
   });
 
-  it("follows the view height, holds a scrolled board that now fits, and releases it on the way up", () => {
+  it("follows the view height, keeps the space on a scrolled board that now fits, and releases it at the top", () => {
     const { scroller, space, resize } = setup();
     resize(700);
     expect(space.style.height).toBe("564px");
     scroller.scrollTop = 130;
     resize(1040);
-    expect(space.style.height).toBe("170px");
+    expect(space.style.height).toBe("904px");
     scroller.scrollTop = 0;
     act(() => { scroller.dispatchEvent(new Event("scroll")); });
     expect(space.style.height).toBe("0px");
