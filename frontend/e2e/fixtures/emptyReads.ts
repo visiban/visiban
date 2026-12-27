@@ -46,6 +46,8 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   [api('boards/\\d+/needs-reassignment/'), { board: 0, count: 0, cards: [] }],
   // My view (#2705), read beside the board on every board page: none saved.
   [api('boards/\\d+/lane-view/'), { view: null, board_order_change: null }],
+  // Board settings → Display, for admins: how many members use one.
+  [api('boards/\\d+/lane-order-summary/'), { last_changed_by: null, last_changed_at: null, member_count: 1, own_order_count: 0 }],
   // Swimlane values (#1851): BoardView always reads the definitions. With none, it never reads
   // `computed-values/results/`, so that read has no default: a spec that defines values mocks both.
   [api('boards/\\d+/computed-values/'), []],

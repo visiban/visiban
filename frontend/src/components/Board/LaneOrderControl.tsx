@@ -28,7 +28,9 @@ import {
   type LaneSortOption,
 } from "../../utils/laneSort";
 import { CheckIcon } from "../Common/StatusIcons";
+import { boardOrderChangedText } from "../../utils/laneView";
 import { BAND_MAX_WIDTH } from "./boardGrid";
+import CompareLaneOrderDialog from "./CompareLaneOrderDialog";
 
 /** Up to this many fields show as a plain list; more collapse to a searchable picker. */
 export const LANE_SORT_PLAIN_LIST_MAX = 8;
@@ -47,7 +49,7 @@ interface Props {
   /** Every lane in board order. */
   lanes: readonly Swimlane[];
   isAdmin: boolean;
-  /** Persists a new board order (the same manual save a drag makes, #2701). Phones only: it backs Move up / Move down (#2702). */
+  /** Saves a new order the way a drag does: the board order (#2701), or My order while My view is on (#2705). Phones only: it backs Move up / Move down (#2702). */
   onReorderLanes?: (orderedIds: number[]) => void;
   /** Board member count, for "Moving a lane changes it for all N members." */
   memberCount?: number;
@@ -119,7 +121,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   // "reorder" swaps the sheet body for the Move up / Move down list (#2702); never leaves a stale mode behind.
   const [mode, setMode] = useState<"sort" | "reorder">("sort");
   const [lastMoved, setLastMoved] = useState<number | null>(null);
-  const [undoOrder, setUndoOrder] = useState<number[] | null>(null);
+  const [undoMove, setUndoMove] = useState<{ run: () => void } | null>(null);
   // React re-inserts a moved row's <li>, which drops focus to <body>; the pressed button is refocused after the new order renders.
   const pendingFocus = useRef<{ laneId: number; dir: "up" | "down" } | null>(null);
   // Phones show one status line; the rest open from "N more" (#2702).
@@ -129,6 +131,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const lineSeq = useRef(new Map<string, number>());
   const lineSeqCounter = useRef(0);
   const popoverId = `lane-order-${useId().replace(/:/g, "")}`;
+  // What the phone Reorder lanes list moves: the lanes as shown in My view (#2705), else the board order.
+  const listLanes = mine ? live?.displayed ?? state.ordered : lanes;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const pinnedCount = sort?.pins.length ?? 0;
   // #2700 — with "Keep sorted" off the control carries the time the order was frozen.
@@ -136,7 +140,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const summary = `${mine ? myViewSummary(sort, options, pinnedCount) : laneSortSummary(sort, options, pinnedCount)}${frozenTime ? ` · ${frozenTime}` : ""}`;
   const rule = sort ? laneSortRuleText(sort, options, pinnedCount) : "";
 
-  const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoOrder(null); if (refocus) triggerRef.current?.focus(); };
+  const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoMove(null); if (refocus) triggerRef.current?.focus(); };
   const swipe = useSwipeDownDismiss(() => close(true));
   // Inside the Lanes menu (tier 25) the order popover is a tier above, so Escape closes it first (#3124).
   useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef, menu ? 26 : 25);
@@ -177,10 +181,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
     if (!p || mode !== "reorder") return;
     const btn = panelRef.current?.querySelector<HTMLElement>(`li[data-lane-id="${p.laneId}"] [data-move="${p.dir}"]`);
     if (btn) { btn.focus(); pendingFocus.current = null; }
-  }, [lanes, mode]);
+  }, [listLanes, mode]);
 
-  const canReorder = isAdmin && !!onReorderLanes && !mine;
-  const reorderBlocked = !!sort;
+  // Under My view (#2705) every member reorders, sorted or not: the move makes the lanes on screen their own order.
+  const canReorder = (isAdmin || !!mine) && !!onReorderLanes;
+  const reorderBlocked = !!sort && !mine;
   // #2699 — admins only, only while a sort is on, never in the phone reorder list.
   const canSave = isAdmin && !!sort && !mine && !!onSaveAsBoardOrder && mode !== "reorder";
   // The save dialog is modal, so the Lanes menu (#3124) closes under it and this trigger goes `hidden` with the menu:
@@ -191,24 +196,28 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   ) : null;
   const startReorder = () => {
     if (reorderBlocked) return;
-    setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
+    setMode("reorder"); setLastMoved(null); setUndoMove(null); };
   const move = (index: number, delta: -1 | 1) => {
     const target = index + delta;
-    if (!onReorderLanes || target < 0 || target >= lanes.length) return;
-    const ids = lanes.map((l) => l.id);
+    if (!onReorderLanes || target < 0 || target >= listLanes.length) return;
+    const before = listLanes.map((l) => l.id);
+    const ids = [...before];
     const [moved] = ids.splice(index, 1);
     ids.splice(target, 0, moved);
-    setUndoOrder(lanes.map((l) => l.id));
+    // My view is put back whole: the move may have replaced a sort.
+    const was = mine ? myView?.saved : undefined;
+    setUndoMove({ run: was ? () => myView?.restore(was) : () => onReorderLanes(before) });
     setLastMoved(moved);
     pendingFocus.current = { laneId: moved, dir: delta < 0 ? "up" : "down" };
     onReorderLanes(ids);
-    announce(`${lanes[index].name} moved ${delta < 0 ? "up" : "down"}. Now ${ordinal(target + 1)} of ${lanes.length} lanes.`);
+    // My view's move is announced where it is saved (useLaneReorder), with "The board order did not change."
+    if (!mine) announce(`${lanes[index].name} moved ${delta < 0 ? "up" : "down"}. Now ${ordinal(target + 1)} of ${lanes.length} lanes.`);
   };
   const undo = () => {
-    if (!undoOrder || !onReorderLanes) return;
+    if (!undoMove) return;
     pendingFocus.current = null;
-    onReorderLanes(undoOrder);
-    setUndoOrder(null);
+    undoMove.run();
+    setUndoMove(null);
     setLastMoved(null);
     announce("Last move undone.");
   };
@@ -253,6 +262,12 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   });
   const myViewAction = (run?: () => void) => (e: ReactMouseEvent<HTMLButtonElement>) => { pressedMyView.current = e.currentTarget; run?.(); };
 
+  // #2705 — "Compare with board order", also where "See the new board order" lands. The button that opened it can be
+  // gone by the time it closes; focus then goes to the Lanes control.
+  const [comparing, setComparing] = useState(false);
+  const orderChange = mine ? myView?.boardOrderChange ?? null : null;
+  useEffect(() => { if (!mine) setComparing(false); }, [mine]);
+
   let noticeText: string | null = null;
   let noticeChoose = false;
   let noticeDismiss = false;
@@ -271,7 +286,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   // the popover say it), so a status line shows only when there is something to say. #2711 — a sort that is
   // on is said by "Your view" (`viewLine`), not by a sentence of its own.
   const showBeside = !toolbar && !sort && !mine;
-  const active = [showBeside ? "beside" : null, mine ? "myview" : null, viewLine ? "view" : null, noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k), loadFailed ? "myview-load" : null, unsaved ? "myview-save" : null].filter((k): k is string => !!k);
+  const active = [showBeside ? "beside" : null, mine ? "myview" : null, viewLine ? "view" : null, noticeText ? "notice" : null, filterNotice ? "filter" : null, orderChange ? "myview-order" : null, ...liveLines.map(([k]) => k), loadFailed ? "myview-load" : null, unsaved ? "myview-save" : null].filter((k): k is string => !!k);
   // Newest first, not a fixed priority: a line gets a sequence number the render it becomes active (#2702 owner decision).
   for (const k of Array.from(lineSeq.current.keys())) if (!active.includes(k)) lineSeq.current.delete(k);
   for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
@@ -345,10 +360,18 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
       {mine && (
         <div data-status-line="myview" className={`flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary ${lineCls("myview")}`}>
           <span className="min-w-0">{ONLY_YOU}</span>
+          <button type="button" aria-haspopup="dialog" className={linkButton} onClick={() => setComparing(true)}>Compare with board order</button>
           <button type="button" aria-label="Reset to board order" className={linkButton} onClick={myViewAction(myView?.reset)}>
             <span className="max-[599px]:hidden">Reset to board order</span>
             <span aria-hidden="true" className="min-[600px]:hidden">Reset</span>
           </button>
+        </div>
+      )}
+      {orderChange && (
+        <div role="status" data-status-line="myview-order" className={`flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary ${lineCls("myview-order", "max-[599px]:sr-only")}`}>
+          <span className="min-w-0">{boardOrderChangedText(orderChange.changed_by)}</span>
+          <button type="button" aria-haspopup="dialog" className={`${linkButton} ${lineCls("myview-order")}`} onClick={() => { reachableTrigger(triggerRef.current)?.focus(); setComparing(true); myView?.boardOrderSeen(); }}>See the new board order</button>
+          <button type="button" className={`${linkButton} ${lineCls("myview-order")}`} onClick={myViewAction(myView?.boardOrderSeen)}>Dismiss</button>
         </div>
       )}
       {viewLine && (
@@ -413,6 +436,14 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
       <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
     </button>
   ) : null;
+  const announcers = (
+    <>
+      {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}
+      {live && <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-live-lane-announcer>{live.announcement}</div>}
+      {/* Always mounted so "sorted" / "cleared" / pin / move results are announced reliably. Opening the status panel announces nothing. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
+    </>
+  );
   const hasStatus = !!(viewLine || filterNotice || noticeText || liveLines.length > 0 || mine || loadFailed || unsaved);
 
   return (
@@ -437,11 +468,21 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           {otherLines}
         </>
       )}
-      {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}
-      {live && <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-live-lane-announcer>{live.announcement}</div>}
       {!toolbar && moreButton}
-      {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. Opening the status panel announces nothing. */}
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
+      {/* Not inside the closed Lanes menu: that is `hidden`, where a live region says nothing (#2705). Not in
+          `statusHost` either, which takes no room only while it is empty. */}
+      {menu ? createPortal(announcers, document.body) : announcers}
+      {/* Outside this element: the closed Lanes menu around it is `hidden`, and so would the dialog be. */}
+      {comparing && mine && createPortal(
+        <CompareLaneOrderDialog
+          mine={live?.displayed ?? state.ordered}
+          board={lanes}
+          onReset={() => { setComparing(false); myView?.reset(); }}
+          onClose={() => setComparing(false)}
+          restoreFocusTo={() => reachableTrigger(triggerRef.current)}
+        />,
+        document.body,
+      )}
       {open && <div aria-hidden="true" data-lane-order-scrim className="min-[600px]:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}
       {open && (
         <div
@@ -481,7 +522,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
             </p>
           )}
           {mode === "reorder" ? (
-            <ReorderList lanes={lanes} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoOrder(null); }} />
+            <ReorderList lanes={listLanes} mine={!!mine} help={mine && !toolbar ? MINE_HELP : null} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoMove(null); }} />
           ) : (<>
           {!(mine && toolbar) && <p className="text-xs text-fg-secondary">
             {mine
@@ -557,7 +598,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           </div>
           <div className={`flex items-center justify-between gap-2 border-t border-line pt-2 max-[599px]:p-3 max-[599px]:bg-surface max-[599px]:shrink-0 ${canSave ? "max-[599px]:flex-col max-[599px]:items-stretch" : ""}`}>
             {mode === "reorder"
-              ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-[599px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
+              ? <button type="button" aria-disabled={!undoMove || undefined} className={`${buttonClasses("quiet")} max-[599px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
               : mine ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">{unsaved ? NOT_SAVED : "Saved to My view automatically."}</span>
               : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-[599px]:hidden" />}
             <div className="flex items-center gap-2 max-[599px]:flex-col max-[599px]:items-stretch">
@@ -622,8 +663,12 @@ function MyViewFailure({ line, text, count, className, onRetry }: { line: string
 }
 
 /** The phone alternative to dragging a lane: one Move up and one Move down button per lane (#2702). */
-function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
+function ReorderList({ lanes, mine, help, memberCount, lastMoved, onMove, onBack }: {
   lanes: readonly Swimlane[];
+  /** The lanes are in My view's order, and moving one changes only that (#2705). */
+  mine: boolean;
+  /** My view's helper sentence, where the popover does not show it above. */
+  help: string | null;
   memberCount?: number;
   lastMoved: number | null;
   onMove: (index: number, delta: -1 | 1) => void;
@@ -637,8 +682,8 @@ function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
       <button type="button" data-reorder-back className={`${buttonClasses("quiet")} max-[599px]:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
       <span id={`${uid}-first`} className="sr-only">Already first</span>
       <span id={`${uid}-last`} className="sr-only">Already last</span>
-      <p className="text-xs text-fg-secondary">{`This is the board order. Moving a lane changes it for ${who}.`}</p>
-      <ul className="flex flex-col gap-1" aria-label="Lanes in board order">
+      {(!mine || help) && <p className="text-xs text-fg-secondary">{mine ? help : `This is the board order. Moving a lane changes it for ${who}.`}</p>}
+      <ul className="flex flex-col gap-1" aria-label={mine ? "Lanes in your view" : "Lanes in board order"}>
         {lanes.map((l, i) => {
           const first = i === 0;
           const last = i === lanes.length - 1;

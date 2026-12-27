@@ -70,6 +70,17 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(result.current.tags.size).toBe(0)
   })
 
+  it('turning the sort off applies an order with the very ids the frozen one was waiting for (#2705)', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.setKeepSorted(false) })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
+    expect(names(result.current.displayed)).toEqual(names(BEFORE))
+    // Dragged there by hand: the same ids, now with no sort.
+    rerender({ ordered: [...AFTER], sortOn: false })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    expect(result.current.notice).toBeNull()
+  })
+
   it('the own save\'s echo arriving before the POST resolves applies at once, unannounced', () => {
     // Undo was just clicked (input in the last 2 seconds), and the frame lands first: it is not
     // marked remote, so it is not held and does not say "Lanes re-sorted" about the viewer's own Undo.

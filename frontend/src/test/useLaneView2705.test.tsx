@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { LaneView, LaneViewState } from '../types'
-import { deleteLaneView, getLaneView, saveLaneView } from '../api/boards'
+import { deleteLaneView, getLaneView, markLaneViewSeen, saveLaneView } from '../api/boards'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { LaneViewProvider } from '../contexts/LaneViewContext'
 import { useLaneViewContext } from '../contexts/useLaneViewContext'
@@ -11,13 +11,14 @@ import { laneViewBody, lanesInMyOrder, withUsableSort } from '../utils/laneView'
 
 // #2705 — loading and saving My view: the wait before the first paint, the serial queue, and reset with Undo.
 
-vi.mock('../api/boards', () => ({ getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn() }))
+vi.mock('../api/boards', () => ({ getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn(), markLaneViewSeen: vi.fn() }))
 const toast = vi.hoisted(() => ({ notify: vi.fn(), dismiss: vi.fn() }))
 vi.mock('../contexts/useToast', () => ({ useToast: () => toast }))
 vi.mock('../contexts/BoardContext', () => ({ useBoardContext: () => ({ board: null }) }))
 const get = vi.mocked(getLaneView)
 const put = vi.mocked(saveLaneView)
 const del = vi.mocked(deleteLaneView)
+const seen = vi.mocked(markLaneViewSeen)
 
 const manual = (lane_ids: number[]): LaneView => ({ is_active: true, kind: 'manual', sort: null, lane_ids })
 const answer = (view: LaneView | null): LaneViewState => ({ view, board_order_change: null })
@@ -37,7 +38,7 @@ async function loaded(view: LaneView | null) {
   return hook
 }
 
-beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks() })
+beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks(); seen.mockResolvedValue(undefined) })
 afterEach(() => { vi.useRealTimers() })
 
 describe('useLaneView load', () => {
@@ -96,6 +97,96 @@ describe('useLaneView load', () => {
     await flush()
     expect(result.current).toBeNull()
     expect(get).not.toHaveBeenCalled()
+  })
+})
+
+describe('useLaneView what was looked at', () => {
+  const change = { changed_by: 'Dana Okafor' }
+  const started = async (view: LaneView | null = manual([1, 2])) => {
+    get.mockResolvedValueOnce({ view, board_order_change: change })
+    const id = nextBoard++
+    const hook = renderHook(() => useLaneView(id, true, true))
+    await flush()
+    return hook.result
+  }
+
+  it('keeps the board order change from the load and from a save, until it was looked at', async () => {
+    const result = await started()
+    expect(result.current?.boardOrderChange).toEqual(change)
+    put.mockResolvedValueOnce({ view: manual([2, 1]), board_order_change: change })
+    act(() => { result.current!.write(manual([2, 1])) })
+    await flush()
+    expect(result.current?.boardOrderChange).toEqual(change)
+    act(() => { result.current!.boardOrderSeen() })
+    act(() => { result.current!.boardOrderSeen() })
+    await flush()
+    expect(result.current?.boardOrderChange).toBeNull()
+    expect(seen.mock.calls.map((c) => c[1])).toEqual([{ board_order: true }])
+  })
+
+  it('a save under way when it is dismissed does not bring the notice back', async () => {
+    const result = await started()
+    const d = deferred<LaneViewState>()
+    put.mockReturnValueOnce(d.promise)
+    act(() => { result.current!.write(manual([2, 1])) })
+    act(() => { result.current!.boardOrderSeen() })
+    await flush()
+    expect(seen).not.toHaveBeenCalled()
+    d.resolve({ view: manual([2, 1]), board_order_change: change })
+    await flush()
+    expect(result.current?.boardOrderChange).toBeNull()
+    expect(seen).toHaveBeenCalledTimes(1)
+  })
+
+  it('going back to the board order, or a reset, clears it; a live change shows only while My view is on', async () => {
+    const result = await started()
+    put.mockResolvedValue(answer({ ...manual([1, 2]), is_active: false }))
+    act(() => { result.current!.write({ ...manual([1, 2]), is_active: false }) })
+    expect(result.current?.boardOrderChange).toBeNull()
+    await flush()
+    act(() => { result.current!.noteBoardOrderChange('Dana Okafor') })
+    expect(result.current?.boardOrderChange).toBeNull()
+
+    const again = await started()
+    act(() => { again.current!.noteBoardOrderChange(null) })
+    expect(again.current?.boardOrderChange).toEqual({ changed_by: null })
+    act(() => { void again.current!.reset() })
+    expect(again.current?.boardOrderChange).toBeNull()
+  })
+
+  it('takes in lanes added since, marks them new unless the user added them, and tells the server after a save under way', async () => {
+    const result = await started()
+    const d = deferred<LaneViewState>()
+    put.mockReturnValueOnce(d.promise)
+    act(() => { result.current!.write(manual([2, 1])) })
+    act(() => { result.current!.noticeLanes([3, 4]) })
+    expect(result.current?.view?.lane_ids).toEqual([2, 1, 3, 4])
+    expect([...result.current!.newLanes]).toEqual([3, 4])
+    // The frame about the user's own lane can come before the answer that says it is theirs.
+    act(() => { result.current!.ownLane(4) })
+    act(() => { result.current!.ownLane(5) })
+    act(() => { result.current!.noticeLanes([5]) })
+    expect([...result.current!.newLanes]).toEqual([3])
+    d.resolve(answer(manual([2, 1])))
+    await flush()
+    // The save's answer does not know them yet, so it must not drop them.
+    expect(result.current?.view?.lane_ids).toEqual([2, 1, 3, 4, 5])
+    expect(seen.mock.calls.map((c) => c[1])).toEqual([{ lanes: [3, 4, 5] }])
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing when telling the server fails, and has no lanes to take in without a view', async () => {
+    seen.mockRejectedValue(new Error('500'))
+    const result = await started()
+    act(() => { result.current!.noticeLanes([3]) })
+    await flush()
+    expect(result.current).toMatchObject({ saveFailures: 0, status: 'ready' })
+    expect(toast.notify).not.toHaveBeenCalled()
+    seen.mockClear()
+    const none = await started(null)
+    act(() => { none.current!.noticeLanes([3]) })
+    await flush()
+    expect(seen).not.toHaveBeenCalled()
   })
 })
 

@@ -425,6 +425,14 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, quietBoardOrder = fa
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
 
+  // The viewer turned the sort off while its order was frozen or held. The new order can have the very ids that were
+  // waiting (a lane dragged there in My view, #2705), and then the effect above does not run.
+  useEffect(() => {
+    if (sortOn || applied > handled.current || reloads.current > 0) return;
+    if (!sameIds(displayedIdsRef.current, targetRef.current)) applyOrder(targetRef.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the sort goes on or off
+  }, [sortOn]);
+
   // The viewer's own write, confirmed after its echo was already held (#3486). Only a held order moves: with
   // "Keep sorted" off there is no hold, and a write that changed no order must not thaw the frozen one.
   const [ownNoted, setOwnNoted] = useState(0);

@@ -530,6 +530,18 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(onSwimlanesReordered).toHaveBeenCalledWith([2, 1, 3])
   })
 
+  it('with My view on every role moves lanes, in the order shown, and a lane someone else added says so (#2705)', async () => {
+    const user = userEvent.setup()
+    const onSwimlanesReordered = vi.fn()
+    setup({ isAdmin: false, onSwimlanesReordered, allSwimlanes: [lane(1, 'North'), lane(3, 'Gone'), lane(2, 'APAC')], ownLaneOrder: [1, 2, 3], newLaneIds: new Set([2]) })
+    await user.click(screen.getByRole('button', { name: 'Lane actions for APAC' }))
+    await user.click(screen.getByRole('button', { name: 'Move swimlane APAC earlier' }))
+    expect(onSwimlanesReordered).toHaveBeenCalledWith([2, 1, 3])
+    expect(screen.queryByRole('button', { name: /Edit swimlane/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('New lane')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /lane APAC, new lane, \d+ here/ })).toBeInTheDocument()
+  })
+
   it('keeps admin controls behind Column actions and Lane actions at rest, and the toggles expose state (#2384)', async () => {
     const user = userEvent.setup()
     setup({ ...edit(), onEditFieldOrder: vi.fn(), onColumnsReordered: vi.fn(), onSwimlanesReordered: vi.fn() })

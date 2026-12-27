@@ -1,4 +1,6 @@
 import { LaneTierDetails } from "./LaneFieldGrid";
+import { LaneLiveTag } from "./LaneOrderControl";
+import { NEW_LANE_TAG } from "../../utils/laneView";
 import { FirstMeetTip } from "./FirstMeetMessage";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { inProgressChip } from "../../utils/childrenMode";
@@ -119,6 +121,10 @@ interface Props {
   /** The drag handlers' reorder paths (useBoard.reorderColumns; the manual lane save, #2701), admins only. */
   onColumnsReordered?: (orderedIds: number[]) => void;
   onSwimlanesReordered?: (orderedIds: number[]) => void;
+  /** My view (#2705) is on: every lane id in the order shown. Move earlier / Move later then work for every role, in that order. */
+  ownLaneOrder?: readonly number[];
+  /** Lanes someone else added since My order was made (#2705), tagged "New lane". */
+  newLaneIds?: ReadonlySet<number>;
   /** board.enforce_wip_hard: the over-limit line carries the hard-limit glyph, as the grid header does. */
   hardWipEnforced?: boolean;
   /** board.health_auto_enabled (#2245): a computed lane health shows as a pill too. */
@@ -306,7 +312,7 @@ export default function PhoneBoard({
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
-  onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
+  onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, ownLaneOrder, newLaneIds, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, computedValues = null, hideRowChipFieldNames = false,
   onCurrentColumn, showSubColumns = true, commitmentColumnId = null, commitmentInProgress = null, onOpenCommitmentSetting, onOpenStalenessSetting, onOpenEntryRequirements, onShowStale,
 }: Props) {
@@ -423,8 +429,8 @@ export default function PhoneBoard({
     onColumnsReordered?.(next);
   };
   const visibleLaneIds = swimlanes.map((l) => l.id);
-  const allLaneIds = (allSwimlanes ?? swimlanes).map((l) => l.id);
-  const canReorderLanes = isAdmin && onSwimlanesReordered !== undefined && swimlanes.length > 1;
+  const allLaneIds = ownLaneOrder ?? (allSwimlanes ?? swimlanes).map((l) => l.id);
+  const canReorderLanes = (isAdmin || !!ownLaneOrder) && onSwimlanesReordered !== undefined && swimlanes.length > 1;
   const moveLane = (laneId: number, dir: -1 | 1) => {
     const next = stepOrder(allLaneIds, visibleLaneIds, laneId, dir);
     if (next) onSwimlanesReordered?.(next);
@@ -737,7 +743,7 @@ export default function PhoneBoard({
           // the controls that push cards down, but Add card is an editor action and the reference shows no per-lane
           // controls. Revisit if the owner wants them behind Lane actions. A reader with nothing to manage and no Focus gets no toggle.
           const showFocus = !!onFocusLane && swimlanes.length > 1;
-          const hasLaneMenu = isAdmin || showFocus;
+          const hasLaneMenu = isAdmin || showFocus || canReorderLanes;
           const laneActionsOpen = openLaneActions.has(lane.id);
           const hasActions = canAdd || hasLaneMenu || !!childrenAction || lanePillVisible(lane, healthAutoEnabled);
           const renderField = ({ def, value }: LaneBandField) => (
@@ -756,13 +762,14 @@ export default function PhoneBoard({
                 <button
                   type="button"
                   aria-expanded={!collapsed}
-                  aria-label={`${collapsed ? "Expand" : "Collapse"} lane ${lane.name}, ${laneCards.length} here`}
+                  aria-label={`${collapsed ? "Expand" : "Collapse"} lane ${lane.name}${newLaneIds?.has(lane.id) ? ", new lane" : ""}, ${laneCards.length} here`}
                   onClick={() => onToggleSwimlane(lane.id)}
                   className={`flex items-center gap-2 min-h-11 w-full text-left rounded px-3 ${hasSecondLine ? "pt-2.5 pb-1" : "py-2.5"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                 >
                   <svg aria-hidden="true" className={`w-4 h-4 shrink-0 text-fg-secondary transition-transform ${collapsed ? "-rotate-90" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
                   <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm color-dot" style={{ backgroundColor: lane.color }} />
                   <span className="text-[17px] font-semibold text-fg min-w-0 break-words">{lane.name}</span>{" "}
+                  {newLaneIds?.has(lane.id) && <LaneLiveTag text={NEW_LANE_TAG} />}
                   {/* The space above keeps "Backlog" and "3 here" separate words for the name check (#2467). */}
                   <span className="ml-auto text-xs font-semibold text-fg whitespace-nowrap">{laneCards.length} here</span>
                 </button>

@@ -47,6 +47,7 @@ import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSetting
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
+import BoardSettingsLaneOrderSection from "./BoardSettingsLaneOrderSection";
 import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
 import BoardColumnRulesLock from "./BoardColumnRulesLock";
 import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
@@ -3031,6 +3032,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       </div>
                     </section>
                   )}
+
+                  {isAdmin && board.swimlanes.length > 0 && <BoardSettingsLaneOrderSection boardId={board.id} />}
 
                 </>
               )}

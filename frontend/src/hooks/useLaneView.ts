@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { deleteLaneView, getLaneView, saveLaneView } from "../api/boards";
+import { deleteLaneView, getLaneView, markLaneViewSeen, saveLaneView } from "../api/boards";
 import { useToast } from "../contexts/useToast";
-import type { LaneView, LaneViewWrite } from "../types";
+import type { BoardOrderChange, LaneView, LaneViewSeen, LaneViewWrite } from "../types";
 import { laneViewBody } from "../utils/laneView";
 
 /** How long the board's skeleton waits for My view once the board itself is there (#2705). */
 export const LANE_VIEW_WAIT_MS = 2000;
-const TOAST_KEY = "my-view";
+/** Every My view toast shares it: the next change to the view replaces or removes the one before. */
+export const MY_VIEW_TOAST_KEY = "my-view";
 
 interface Snapshot {
   status: "loading" | "ready" | "failed";
@@ -16,6 +17,10 @@ interface Snapshot {
   loadFailures: number;
   /** Failed saves since the last one that worked; 0 means everything is saved. */
   saveFailures: number;
+  /** Someone else changed the board order since this user last looked at it; null once they have. */
+  boardOrderChange: BoardOrderChange | null;
+  /** Lanes someone else added that joined the end of My order during this visit ("New lane"). */
+  newLanes: ReadonlySet<number>;
 }
 
 type ClearResult = "cleared" | "failed" | "superseded";
@@ -48,7 +53,11 @@ function localView(body: LaneViewWrite, prev: LaneView | null): LaneView | null 
  * that arrives late. It is a class rather than hook state so that the queue drains after the board is left.
  */
 class LaneViewStore {
-  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, saveFailures: 0 };
+  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, saveFailures: 0, boardOrderChange: null, newLanes: new Set() };
+  /** Lanes this user added during the visit: never "new" to them. */
+  private readonly ownLanes = new Set<number>();
+  /** What to tell the server was looked at, once no change to the view is waiting. */
+  private seen: LaneViewSeen | null = null;
   private listeners = new Set<() => void>();
   private loadSeq = 0;
   private queued: Op | null = null;
@@ -68,10 +77,10 @@ class LaneViewStore {
     const seq = ++this.loadSeq;
     try {
       await writing.get(this.boardId);
-      const { view } = await getLaneView(this.boardId);
+      const { view, board_order_change } = await getLaneView(this.boardId);
       // An answer without the key is not "no view": taking it for one would let the next change overwrite the record.
       if (view === undefined) throw new Error("not a lane view");
-      if (seq === this.loadSeq) this.set({ status: "ready", view });
+      if (seq === this.loadSeq) this.set({ status: "ready", view, boardOrderChange: board_order_change ?? null });
     } catch {
       if (seq === this.loadSeq) this.fail();
     }
@@ -87,18 +96,51 @@ class LaneViewStore {
   write = (body: LaneViewWrite) => {
     // Until the record has loaded, a write would replace one nobody has seen.
     if (this.snap.status !== "ready") return;
-    this.set({ view: localView(body, this.snap.view) });
+    // Going back to the board order is looking at it.
+    this.set({ view: localView(body, this.snap.view), ...(body.is_active ? null : { boardOrderChange: null }) });
     this.enqueue({ kind: "put", body });
   };
   clear = () => new Promise<ClearResult>((done) => {
     const before = this.snap;
-    this.set({ view: null, saveFailures: 0 });
+    this.set({ view: null, saveFailures: 0, boardOrderChange: null });
     this.enqueue({ kind: "delete", before, done });
   });
+
+  /** Lanes added since My order was made. They join its end, and stay marked as new until the board is left. */
+  noticeLanes = (added: number[]) => {
+    const { view, newLanes } = this.snap;
+    const ids = view ? added.filter((id) => !view.lane_ids.includes(id)) : [];
+    if (!view || ids.length === 0) return;
+    this.set({
+      view: { ...view, lane_ids: [...view.lane_ids, ...ids] },
+      newLanes: new Set([...newLanes, ...ids.filter((id) => !this.ownLanes.has(id))]),
+    });
+    this.markSeen({ lanes: ids });
+  };
+  /** The board can hear of the user's own new lane over the socket first, so it may be marked already. */
+  ownLane = (id: number) => {
+    this.ownLanes.add(id);
+    if (this.snap.newLanes.has(id)) this.set({ newLanes: new Set([...this.snap.newLanes].filter((n) => n !== id)) });
+  };
+  noteBoardOrderChange = (changedBy: string | null) => {
+    if (this.snap.view?.is_active) this.set({ boardOrderChange: { changed_by: changedBy } });
+  };
+  boardOrderSeen = () => {
+    if (!this.snap.boardOrderChange) return;
+    this.set({ boardOrderChange: null });
+    this.markSeen({ board_order: true });
+  };
+  private markSeen(seen: LaneViewSeen) {
+    this.seen = { ...this.seen, ...seen, ...(seen.lanes && { lanes: [...(this.seen?.lanes ?? []), ...seen.lanes] }) };
+    this.run();
+  }
 
   private enqueue(op: Op) {
     if (this.queued?.kind === "delete") this.queued.done("superseded");
     this.queued = op;
+    this.run();
+  }
+  private run() {
     if (this.busy) return;
     this.busy = true;
     const run = this.drain().finally(() => {
@@ -109,22 +151,39 @@ class LaneViewStore {
   }
   private take() { const op = this.queued; this.queued = null; return op; }
   private async drain() {
-    for (let op = this.take(); op; op = this.take()) await this.send(op);
+    for (;;) {
+      const op = this.take();
+      if (op) { await this.send(op); continue; }
+      const { seen } = this;
+      if (!seen) return;
+      this.seen = null;
+      // Nothing on screen depends on it: if it fails, the notice or the tag is there again next visit.
+      await markLaneViewSeen(this.boardId, seen).catch(() => undefined);
+    }
   }
   private async send(op: Op) {
-    let saved: LaneView | null = null;
+    let saved: Pick<Snapshot, "view" | "boardOrderChange"> | null = null;
     let ok = true;
     try {
-      if (op.kind === "put") saved = (await saveLaneView(this.boardId, op.body)).view;
+      if (op.kind === "put") {
+        const { view, board_order_change } = await saveLaneView(this.boardId, op.body);
+        saved = { view, boardOrderChange: board_order_change ?? null };
+      }
       else await deleteLaneView(this.boardId);
     } catch {
       ok = false;
     }
     // A newer change is waiting: what is on screen is that one, and its own answer decides.
     if (this.queued) { if (op.kind === "delete") op.done("superseded"); return; }
-    if (op.kind === "put") this.set(ok ? { view: saved, saveFailures: 0 } : { saveFailures: this.snap.saveFailures + 1 });
+    if (op.kind === "put") {
+      if (!saved) { this.set({ saveFailures: this.snap.saveFailures + 1 }); return; }
+      // The server has not heard yet that the change was looked at, or which lanes joined the end meanwhile.
+      if (this.seen?.board_order) saved.boardOrderChange = null;
+      if (this.seen?.lanes && saved.view) saved.view = { ...saved.view, lane_ids: [...new Set([...saved.view.lane_ids, ...this.seen.lanes])] };
+      this.set({ ...saved, saveFailures: 0 });
+    }
     else {
-      if (!ok) this.set({ view: op.before.view, saveFailures: op.before.saveFailures });
+      if (!ok) this.set({ view: op.before.view, saveFailures: op.before.saveFailures, boardOrderChange: op.before.boardOrderChange });
       op.done(ok ? "cleared" : "failed");
     }
   }
@@ -138,6 +197,13 @@ export interface LaneViewApi extends Snapshot {
   /** Deletes the record, with a toast that offers Undo. */
   reset: () => Promise<void>;
   retryLoad: () => void;
+  noticeLanes: (ids: number[]) => void;
+  /** This user just added the lane, so it is not new to them. */
+  ownLane: (id: number) => void;
+  /** A teammate's new board order arrived; null when unnamed. */
+  noteBoardOrderChange: (changedBy: string | null) => void;
+  /** The user dismissed the notice or looked at the board order. */
+  boardOrderSeen: () => void;
 }
 
 /** The signed-in user's My view of one board (#2705). `enabled: false` neither reads nor offers it. */
@@ -158,18 +224,18 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
   const shown = useRef<LaneViewStore | null>(null);
   useEffect(() => {
     shown.current = store;
-    return () => { shown.current = null; dismiss(TOAST_KEY); };
+    return () => { shown.current = null; dismiss(MY_VIEW_TOAST_KEY); };
   }, [store, dismiss]);
-  const write = useCallback((body: LaneViewWrite) => { dismiss(TOAST_KEY); store.write(body); }, [store, dismiss]);
+  const write = useCallback((body: LaneViewWrite) => { dismiss(MY_VIEW_TOAST_KEY); store.write(body); }, [store, dismiss]);
   const reset = useCallback(async () => {
     const { view } = store.getSnapshot();
     if (!view) return;
     const result = await store.clear();
     if (shown.current !== store || result === "superseded") return;
     notify(result === "failed"
-      ? { key: TOAST_KEY, variant: "danger", title: "Failed to reset your view. Please try again." }
+      ? { key: MY_VIEW_TOAST_KEY, variant: "danger", title: "Failed to reset your view. Please try again." }
       : {
-        key: TOAST_KEY,
+        key: MY_VIEW_TOAST_KEY,
         variant: "success",
         title: "You're back on the board order. Your view was cleared.",
         action: { label: "Undo", onAction: () => write(laneViewBody(view)), undo: true },
@@ -177,7 +243,7 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
   }, [store, notify, write]);
 
   return useMemo(
-    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load() } : null),
+    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load(), noticeLanes: store.noticeLanes, ownLane: store.ownLane, noteBoardOrderChange: store.noteBoardOrderChange, boardOrderSeen: store.boardOrderSeen } : null),
     [enabled, snap, waiting, write, reset, store],
   );
 }

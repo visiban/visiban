@@ -60,6 +60,10 @@ interface Props {
    */
   reorder?: {
     sorted: boolean;
+    /** My view is on (#2705): every role gets the handle, and a move saves only their own order. */
+    own?: boolean;
+    /** <kbd>P</kbd> pins on this handle: a sort is on. */
+    pinKey?: boolean;
     picked: boolean;
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
     onPress: (anchor: HTMLElement) => void;
@@ -464,13 +468,14 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     window.addEventListener("mouseup", onUp);
   };
 
+  const canReorder = isAdmin || !!reorder?.own;
   const {
     setNodeRef,
     listeners,
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: `swim:${swimlane.id}`, disabled: !isAdmin || !!reorder?.sorted });
+  } = useSortable({ id: `swim:${swimlane.id}`, disabled: !canReorder || !!reorder?.sorted });
 
   const color = swimlane.color || "";
 
@@ -542,7 +547,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           // that control's own gesture, never "open Edit Swimlane".
           onDoubleClick={isAdmin ? (e) => { if (!(e.target as HTMLElement).closest("button, input, a, [role=button]")) setEditing(true); } : undefined}
         >
-          {isAdmin && (
+          {canReorder && (
             // #2701 — the first control in the band, always visible (no hover reveal): 32px, 44px on touch.
             // dnd-kit's attributes are left off: the button is its own name and role, and its keys are ours.
             <button
@@ -551,7 +556,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               data-lane-handle={swimlane.id}
               aria-label={`Reorder ${swimlane.name}`}
               aria-pressed={reorder?.picked ? true : undefined}
-              aria-keyshortcuts={reorder?.sorted ? "P" : "Alt+ArrowUp Alt+ArrowDown Space"}
+              aria-keyshortcuts={reorder?.sorted ? "P" : `Alt+ArrowUp Alt+ArrowDown Space${reorder?.pinKey ? " P" : ""}`}
               title={reorder?.sorted ? "Lanes are sorted. Press for options" : "Drag to reorder"}
               onKeyDown={reorder?.onKeyDown}
               onBlur={reorder?.onBlur}

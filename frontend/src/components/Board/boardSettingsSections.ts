@@ -79,6 +79,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "display", label: "Board default preset", keywords: "preset layout default", target: "Board default preset" },
   { section: "display", label: "Columns", keywords: "hide show column visibility", target: "Columns" },
   { section: "display", label: "Swimlanes", keywords: "hide show lane visibility", target: "Swimlanes" },
+  { section: "display", label: "Lane order", keywords: "swimlane board order my view personal who changed last", target: "Lane order" },
   { section: "rules", label: "Enforce WIP limits", keywords: "wip work in progress limit block", target: "Enforce WIP limits" },
   { section: "rules", label: "Hard mode (no admin override)", keywords: "wip strict override", target: "Hard mode (no admin override)" },
   { section: "rules", label: "Let a card's assignee move it anyway", keywords: "assignee override wip weight limit bypass", target: "Let a card's assignee move it anyway" },

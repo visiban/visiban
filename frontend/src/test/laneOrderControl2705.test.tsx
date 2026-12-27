@@ -12,7 +12,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 
 // #2705 — "Who sees this order": what My view shows, saves and says in the Lane order popover.
 
-vi.mock('../api/boards', () => ({ getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn() }))
+vi.mock('../api/boards', () => ({ getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn(), markLaneViewSeen: vi.fn(async () => undefined) }))
 const get = vi.mocked(getLaneView)
 const put = vi.mocked(saveLaneView)
 const del = vi.mocked(deleteLaneView)
@@ -104,9 +104,9 @@ describe('Who sees this order (#2705)', () => {
     expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])
     expect(trigger()).toHaveAccessibleName('Lanes: My view, sorted by Priority, Critical to Low. Lanes with no value last. Change lane order')
     expect(trigger()).toHaveTextContent('Lanes: My view · Priority ↓')
-    // Not the shared order, so neither of the two things an admin does to it is offered.
+    // Not the shared order, so it cannot be saved as one. Reordering is for this member's own order, sorted or not.
     expect(dialog.queryByRole('button', { name: 'Save as board order…' })).toBeNull()
-    expect(dialog.queryByRole('button', { name: 'Reorder lanes' })).toBeNull()
+    expect(dialog.getByRole('button', { name: 'Reorder lanes' })).not.toHaveAttribute('aria-disabled')
     await user.click(dialog.getByRole('radio', { name: 'Low → Critical' }))
     expect(search()).toBe('')
     await waitFor(() => expect(bodies().at(-1)).toMatchObject({ is_active: true, kind: 'sort', sort: { key: 'f:7', reverse: true } }))

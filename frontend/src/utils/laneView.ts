@@ -37,3 +37,24 @@ export function lanesInMyOrder(lanes: readonly Swimlane[], ids: readonly number[
   const at = new Map(ids.map((id, i) => [id, i]));
   return [...lanes].sort((a, b) => (at.get(a.id) ?? ids.length) - (at.get(b.id) ?? ids.length));
 }
+
+/** The tag on a lane someone else added since My order was made. It lasts until the next visit. */
+export const NEW_LANE_TAG = "New lane";
+
+export interface LaneOrderComparisonRow {
+  place: number;
+  mine: Swimlane;
+  /** The lane the board order has at this place. */
+  board: Swimlane;
+  /** Where the board order has `mine`: positive when My view draws it higher. */
+  higherBy: number;
+}
+
+/** My view beside the board order, place by place. Both lists hold every lane of the board. */
+export function compareLaneOrders(mine: readonly Swimlane[], board: readonly Swimlane[]): LaneOrderComparisonRow[] {
+  const at = new Map(board.map((l, i) => [l.id, i]));
+  return mine.flatMap((lane, i) => (at.has(lane.id) && board[i] ? [{ place: i + 1, mine: lane, board: board[i], higherBy: at.get(lane.id)! - i }] : []));
+}
+
+export const boardOrderChangedText = (changedBy: string | null): string =>
+  changedBy ? `${changedBy} changed the board order. Your view is unchanged.` : "The board order was changed.";

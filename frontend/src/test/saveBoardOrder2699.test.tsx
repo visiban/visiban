@@ -8,6 +8,7 @@ import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { useSaveBoardOrder, BOARD_ORDER_UNDO_MS } from '../components/Board/useSaveBoardOrder'
 import { useLaneSort } from '../hooks/useLaneSort'
 import client from '../api/client'
+import type { LaneViewApi } from '../hooks/useLaneView'
 import type { ToastInput } from '../utils/toastQueue'
 import { boardOrderFilterLabels } from '../components/Board/filterChips'
 import { boardOrderAudience, boardOrderActivityText, boardOrderHeading, boardOrderPreview, recordedSortField, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
@@ -25,7 +26,7 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames, url, laneFieldDefs = [priority] }: {
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames, url, laneFieldDefs = [priority], personal = null }: {
   isAdmin: boolean; laneFieldDefs?: SwimlaneCustomFieldDefinition[]; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
   /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
   restoreFrom?: number[]; start?: Swimlane[]
@@ -33,6 +34,7 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
   frames?: { apply?: (lanes: Swimlane[]) => void }
   /** Reads the board URL and adds a param to it, as a filter applied after a save would. */
   url?: { params?: URLSearchParams; add?: (key: string, value: string) => void }
+  personal?: LaneViewApi | null
 }) {
   const [lanes, setLanes] = useState<Swimlane[]>(start)
   if (frames) frames.apply = setLanes
@@ -41,7 +43,7 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
     url.params = searchParams
     url.add = (key, value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set(key, value); return next })
   }
-  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams, personal })
   const save = useSaveBoardOrder({
     boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 14, hiddenLaneIds: hidden, cardFilterLabels, cardFilterRecord,
     applySwimlaneOrder: setLanes, notify,
@@ -132,6 +134,32 @@ describe('Save as board order (#2699)', () => {
     // The router applies the restored sort in a transition, which can commit after the lane order.
     expect(await screen.findByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeInTheDocument()
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Board order restored.' }))
+  })
+
+  it('Undo after My view was turned on restores the board order only, never the sort into My view (#2705)', async () => {
+    const notify = vi.fn<(t: ToastInput) => number>(() => 1)
+    vi.spyOn(client, 'post')
+      .mockResolvedValueOnce({ data: lanesInOrder([2, 1, 3]) })
+      .mockResolvedValueOnce({ data: lanesInOrder([1, 2, 3]) })
+    const write = vi.fn()
+    const api = (on: boolean) => ({
+      status: 'ready', view: on ? { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 2, 1] } : null, loadFailures: 0, saveFailures: 0,
+      boardOrderChange: null, newLanes: new Set(), waiting: false, write, reset: vi.fn(), retryLoad: vi.fn(), noticeLanes: vi.fn(), ownLane: vi.fn(),
+      noteBoardOrderChange: vi.fn(), boardOrderSeen: vi.fn(),
+    }) as LaneViewApi
+    const url: { params?: URLSearchParams } = {}
+    const tree = (on: boolean) => <MemoryRouter initialEntries={[SORTED]}><Harness isAdmin notify={notify} url={url} personal={api(on)} /></MemoryRouter>
+    const user = userEvent.setup()
+    const { rerender } = render(tree(false))
+    await user.click(within(await openDialog(user)).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(url.params?.has('lsort')).toBe(false))
+    rerender(tree(true))
+    expect(screen.getByRole('button', { name: 'Lanes: My view, my order. Change lane order' })).toBeInTheDocument()
+    await act(async () => { await notify.mock.calls[0][0].action!.onAction() })
+    expect(boardOrder()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Board order restored.' }))
+    expect(write).not.toHaveBeenCalled()
+    expect(url.params?.has('lsort')).toBe(false)
   })
 
   it('Undo keeps what was added to the URL after the save', async () => {

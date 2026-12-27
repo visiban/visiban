@@ -1,9 +1,9 @@
-import { test, expect, type Browser, type Page } from './fixtures/test'
-import { routeAuth, routeBoard } from './helpers'
+import { test, expect, type Browser, type Locator, type Page, type WebSocketRoute } from './fixtures/test'
+import { openToolbarAction, routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, SWIMLANE } from './fixtures/board'
 
 // #2705 — My view, a personal swimlane order: the "Who sees this order" switch, saving as it changes, reset with
-// Undo, and both failures. `server` stands in for the caller's one record, so a reload and a second browser
+// Undo, both failures, reordering by drag, keys and touch, the comparison and the order-changed notice. `server` stands in for the caller's one record, so a reload and a second browser
 // context read back what the page really saved.
 const PRIORITY = {
   id: 7, uid: 'slf0000007x', name: 'Priority', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0,
@@ -19,16 +19,26 @@ const LANES = [lane(1, 'Acme', 'Low'), lane(2, 'Globex', null), lane(3, 'Initech
 const BOARD = { ...BOARD_FULL, swimlanes: LANES, swimlane_custom_field_definitions: [PRIORITY] }
 
 interface View { is_active: boolean; kind: 'sort' | 'manual'; sort: Record<string, unknown> | null; lane_ids: number[] }
-interface Server { view: View | null; puts: View[]; deletes: number; fail: { get?: boolean; put?: boolean; delete?: boolean }; reorders: number }
-const newServer = (view: View | null = null): Server => ({ view, puts: [], deletes: 0, fail: {}, reorders: 0 })
+interface Server { view: View | null; puts: View[]; deletes: number; fail: { get?: boolean; put?: boolean; delete?: boolean }; reorders: number[][]; change: { changed_by: string | null } | null; seen: unknown[] }
+const newServer = (view: View | null = null): Server => ({ view, puts: [], deletes: 0, fail: {}, reorders: [], change: null, seen: [] })
 const MINE: View = { is_active: true, kind: 'manual', sort: null, lane_ids: [2, 3, 1] }
 
-async function openBoard(page: Page, server: Server, query = '') {
+interface Opts { query?: string; role?: 'admin' | 'viewer'; lanes?: typeof LANES; onSocket?: (ws: WebSocketRoute) => void }
+async function openBoard(page: Page, server: Server, { query = '', role = 'admin', lanes = LANES, onSocket }: Opts = {}) {
   await routeAuth(page)
-  await routeBoard(page, BOARD as unknown as typeof BOARD_FULL)
+  await routeBoard(page, { ...BOARD, swimlanes: lanes, current_user_role: role } as unknown as typeof BOARD_FULL)
+  // After routeBoard: the last route registered for a URL wins.
+  if (onSocket) await page.routeWebSocket(`**/ws/boards/${BOARD.id}/`, (ws) => { onSocket(ws); ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+  await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/seen/`, async (route) => {
+    const body = route.request().postDataJSON() as { lanes?: number[]; board_order?: boolean }
+    server.seen.push(body)
+    if (server.view && body.lanes) server.view = { ...server.view, lane_ids: [...server.view.lane_ids, ...body.lanes] }
+    if (body.board_order) server.change = null
+    await route.fulfill({ status: 204 })
+  })
   await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/`, async (route) => {
     const method = route.request().method()
-    const state = () => ({ json: { view: server.view, board_order_change: null } })
+    const state = () => ({ json: { view: server.view, board_order_change: server.view?.is_active ? server.change : null } })
     if (method === 'GET') return route.fulfill(server.fail.get ? { status: 500, json: {} } : state())
     if (method === 'DELETE') {
       if (server.fail.delete) return route.fulfill({ status: 500, json: {} })
@@ -43,8 +53,9 @@ async function openBoard(page: Page, server: Server, query = '') {
     return route.fulfill(state())
   })
   await page.route(`**/api/v1/boards/${BOARD.id}/swimlanes/reorder/`, async (route) => {
-    server.reorders += 1
-    await route.fulfill({ status: 500, json: {} })
+    const { order } = route.request().postDataJSON() as { order: number[] }
+    server.reorders.push(order)
+    await route.fulfill({ json: order.map((id, position) => ({ ...lanes.find((l) => l.id === id)!, position })) })
   })
   await page.goto(`/boards/${BOARD.id}${query}`)
 }
@@ -118,7 +129,7 @@ test('a sort made just for me is saved as it changes, and is there after a reloa
   await expect(trigger(other.page)).toHaveText('Lanes: My view · Priority ↓')
   await other.close()
 
-  expect(server.reorders).toBe(0)
+  expect(server.reorders).toEqual([])
   await expectNothingStored(page)
 })
 
@@ -205,7 +216,7 @@ test('a view that does not load says so, shows the board order, and Try again br
 test('a change that is not saved stays on screen with a warning, is stored nowhere, and Try again saves it', async ({ page }) => {
   const server = newServer()
   server.fail.put = true
-  await openBoard(page, server, '?lsort=f%3A7')
+  await openBoard(page, server, { query: '?lsort=f%3A7' })
   await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
   const popover = await openPopover(page)
   await popover.getByRole('button', { name: 'Just for me' }).click()
@@ -250,6 +261,144 @@ test('under Board order nothing is saved: a sort is in the URL, as before', asyn
   expect(server.puts).toEqual([])
 })
 
+const handle = (page: Page, name: string) => page.getByRole('button', { name: `Reorder ${name}` })
+const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
+const center = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+const SORTED: View = { is_active: true, kind: 'sort', lane_ids: [], sort: { key: 'f:7', reverse: false, then_by: null, empty_first: false, pins: [], label: 'Priority', then_by_label: null } }
+
+test('a viewer drags a lane of a sorted view into an order of their own, and Undo brings the sort back', async ({ page }) => {
+  const server = newServer(SORTED)
+  await openBoard(page, server, { role: 'viewer' })
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  const from = await center(handle(page, 'Globex'))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y - 40, { steps: 5 })
+  await expect(page.getByTestId('lane-old-slot')).toContainText('Was 3rd')
+  const to = await center(handle(page, 'Initech'))
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await expect(page.getByTestId('lane-drop-label')).toHaveText('Drop here: 1st of 3')
+  await page.mouse.up()
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect.poll(() => server.view).toMatchObject({ is_active: true, kind: 'manual', lane_ids: [2, 3, 1], sort: { key: 'f:7' } })
+  await expect(trigger(page)).toHaveText('Lanes: My view · My order')
+  const moved = 'Globex moved to 1st of 3 lanes in your view. The board order did not change.'
+  await expect(said(page, moved)).not.toHaveCount(0)
+  const toast = page.getByTestId('toast-region')
+  await expect(toast.getByText(moved)).toBeVisible()
+  await shoot(page, 'my-order-moved')
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  await expect.poll(() => server.view?.kind).toBe('sort')
+  expect(server.reorders).toEqual([])
+  await expectNothingStored(page)
+})
+
+test('a viewer moves lanes with the keyboard, and gets no handle under the board order', async ({ page }) => {
+  const server = newServer(SORTED)
+  await openBoard(page, server, { role: 'viewer' })
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  await handle(page, 'Initech').focus()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => laneOrder(page)).toEqual(['1', '3', '2'])
+  await expect(handle(page, 'Initech')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  expect(server.puts).toEqual([])
+  await page.keyboard.press('Alt+Shift+ArrowDown')
+  await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
+  await expect(handle(page, 'Initech')).toBeFocused()
+  await expect.poll(() => server.view?.lane_ids).toEqual([1, 2, 3])
+  await page.reload()
+  await expect(trigger(page)).toHaveText('Lanes: My view · My order')
+
+  const popover = await openPopover(page)
+  await popover.getByRole('button', { name: 'Board order', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Reorder (Acme|Globex|Initech)$/ })).toHaveCount(0)
+  expect(server.reorders).toEqual([])
+})
+
+test("an admin's drag changes only their view while My view is on, and the board order once it is off", async ({ page }) => {
+  const server = newServer(MINE)
+  await openBoard(page, server)
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await handle(page, 'Acme').focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect.poll(() => server.view?.lane_ids).toEqual([2, 1, 3])
+  expect(server.reorders).toEqual([])
+  const popover = await openPopover(page)
+  await popover.getByRole('button', { name: 'Board order', exact: true }).click()
+  await popover.getByRole('button', { name: 'Done' }).click()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
+  await handle(page, 'Initech').focus()
+  await page.keyboard.press('Alt+ArrowUp')
+  await expect.poll(() => server.reorders).toEqual([[1, 3, 2]])
+  await expect(page.getByTestId('toast-region').getByText('Lane order changed for 1 member.')).toBeVisible()
+  // My view is off, and still what it was.
+  expect(server.view).toMatchObject({ is_active: false, lane_ids: [2, 1, 3] })
+})
+
+test('a lane added while away joins the end of My order with a tag that lasts until the next visit', async ({ page }) => {
+  const server = newServer(MINE)
+  const lanes = [...LANES, lane(4, 'Umbrella', null)]
+  await openBoard(page, server, { lanes })
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1', '4'])
+  const tag = page.getByTestId('swimlane-band').filter({ hasText: 'Umbrella' }).getByText('New lane', { exact: true })
+  await expect(tag).toBeVisible()
+  await expect(page.getByText('New lane', { exact: true })).toHaveCount(1)
+  await shoot(page, 'new-lane')
+  await expect.poll(() => server.seen).toEqual([{ lanes: [4] }])
+  await page.reload()
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1', '4'])
+  await expect(page.getByText('New lane', { exact: true })).toHaveCount(0)
+})
+
+test("a teammate's new board order leaves My view alone, says so, and Compare shows both", async ({ page }) => {
+  const server = newServer(MINE)
+  let socket: WebSocketRoute | null = null
+  await openBoard(page, server, { role: 'viewer', onSocket: (ws) => { socket = ws } })
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect.poll(() => socket !== null, { timeout: 15_000 }).toBe(true)
+  const swimlanes = [LANES[2], LANES[0], LANES[1]].map((l, position) => ({ ...l, position }))
+  socket!.send(JSON.stringify({ event: 'swimlane.reordered', data: { swimlanes, board_order: { reason: 'manual', actor_id: 99, actor_name: 'Dana Okafor' } } }))
+  const notice = line(page, 'myview-order')
+  await expect(notice).toContainText('Dana Okafor changed the board order. Your view is unchanged.')
+  expect(await laneOrder(page)).toEqual(['2', '3', '1'])
+  await shoot(page, 'order-changed')
+  await notice.getByRole('button', { name: 'See the new board order' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Your view and the board order' })
+  await expect(dialog.getByRole('row')).toHaveText([/#.*My view.*Board order.*For you/, /1.*Globex.*Initech.*2 higher/, /2.*Initech.*Acme.*1 lower/, /3.*Acme.*Globex.*1 lower/])
+  await expect(notice).toHaveCount(0)
+  await expect.poll(() => server.seen).toEqual([{ board_order: true }])
+  await shoot(page, 'compare')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger(page)).toBeFocused()
+
+  await line(page, 'myview').getByRole('button', { name: 'Compare with board order' }).click()
+  await dialog.getByRole('button', { name: 'Reset to board order' }).click()
+  await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+  await expect(page.getByText("You're back on the board order. Your view was cleared.").first()).toBeVisible()
+  await expect(trigger(page)).toBeFocused()
+  expect(server.view).toBeNull()
+})
+
+test('Board settings tells an admin who changed the board order and how many members use their own', async ({ page }) => {
+  await page.route(`**/api/v1/boards/${BOARD.id}/lane-order-summary/`, (route) => route.fulfill({ json: { last_changed_by: 'Dana Okafor', last_changed_at: '2026-11-24T12:00:00Z', member_count: 14, own_order_count: 3 } }))
+  await openBoard(page, newServer())
+  await openToolbarAction(page, 'Settings')
+  const settings = page.getByRole('dialog', { name: /settings/i })
+  await settings.getByRole('tab', { name: 'Display' }).click()
+  const section = page.locator('[data-lane-order-summary]')
+  await section.scrollIntoViewIfNeeded()
+  await expect(section).toContainText('Last changed by Dana Okafor, Nov 24, 2026')
+  await expect(section).toContainText('3 of 14 members use their own lane order')
+  await expect(section.getByRole('button')).toHaveCount(0)
+  await shoot(page, 'settings')
+})
+
 for (const width of [390, 320]) {
   test.describe(`on a ${width}px phone`, () => {
     test.use({ viewport: { width, height: 740 }, hasTouch: true })
@@ -289,6 +438,47 @@ for (const width of [390, 320]) {
       await reset.tap()
       await expect.poll(() => phoneLanes(page)).toEqual([expect.stringContaining('Acme'), expect.stringContaining('Globex'), expect.stringContaining('Initech')])
       expect(server.view).toBeNull()
+    })
+
+    test('a viewer reorders without dragging, and the comparison fits', async ({ page }) => {
+      const server = newServer(SORTED)
+      await openBoard(page, server, { role: 'viewer', lanes: [LANES[0], { ...LANES[1], name: 'Globex International Manufacturing and Logistics' }, LANES[2]] })
+      await expect(page.getByTestId('phone-lane')).toHaveCount(3, { timeout: 15_000 })
+      await trigger(page).tap()
+      await page.getByRole('button', { name: /^Sort lanes by: / }).tap()
+      const sheet = page.getByRole('dialog', { name: 'Lane order' })
+      await sheet.getByRole('button', { name: 'Reorder lanes' }).tap()
+      const up = sheet.getByRole('button', { name: 'Move Globex International Manufacturing and Logistics up' })
+      const box = (await up.boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      await up.tap()
+      await expect.poll(() => server.view).toMatchObject({ kind: 'manual', lane_ids: [3, 2, 1] })
+      await expect(sheet.getByText(/This is the board order/)).toHaveCount(0)
+      expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      await shoot(page, `phone-${width}-reorder`)
+      await sheet.getByRole('button', { name: 'Undo' }).tap()
+      await expect.poll(() => server.view?.kind).toBe('sort')
+      await up.tap()
+      await expect.poll(() => server.view?.kind).toBe('manual')
+      await sheet.getByRole('button', { name: 'Done' }).tap()
+      await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Close' }).tap()
+
+      await page.getByRole('button', { name: 'Lane actions for Initech' }).tap()
+      await page.getByRole('button', { name: 'Move swimlane Initech later' }).tap()
+      await expect.poll(() => server.view?.lane_ids).toEqual([2, 3, 1])
+
+      const compare = line(page, 'myview').getByRole('button', { name: 'Compare with board order' })
+      expect((await compare.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await compare.tap()
+      const dialog = page.getByRole('dialog', { name: 'Your view and the board order' })
+      await expect(dialog.getByRole('row')).toHaveCount(4)
+      const cells = await dialog.locator('th, td').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))
+      expect(cells).toEqual([])
+      const d = (await dialog.boundingBox())!
+      expect(d.x).toBeGreaterThanOrEqual(0)
+      expect(d.x + d.width).toBeLessThanOrEqual(width)
+      await shoot(page, `phone-${width}-compare`)
+      expect(server.reorders).toEqual([])
     })
   })
 }

@@ -42,12 +42,19 @@ interface Args {
   personal?: LaneViewApi | null;
 }
 
+const NONE: ReadonlySet<number> = new Set();
+
 /** What the Lanes control needs to offer My view (#2705). `shown` is the lane ids on screen, top to bottom. */
-export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "saveFailures" | "retryLoad"> {
+export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "saveFailures" | "retryLoad" | "boardOrderChange" | "boardOrderSeen"> {
   /** Turns My view on: the saved one if there is one, else what is on screen. */
   justForMe: (shown: number[]) => void;
   /** Back to the order made by hand; with none yet, it starts as what is on screen. */
   myOrder: (shown: number[]) => void;
+  /** Saves an order made by hand, sorted or not before it. The board order is not touched. */
+  reorder: (laneIds: number[]) => void;
+  /** The whole record as it is, for `restore` to put back (Undo of a move, which may have replaced a sort). */
+  saved: LaneViewWrite;
+  restore: (body: LaneViewWrite) => void;
   retrySave: () => void;
   reset: () => void;
 }
@@ -61,6 +68,8 @@ export interface LaneSortState {
   mine: LaneView["kind"] | null;
   /** Null where My view is not offered. */
   myView: MyViewControls | null;
+  /** Lanes tagged "New lane": someone else added them since My order was made. Empty unless My order is on. */
+  newLaneIds: ReadonlySet<number>;
   options: LaneSortOption[];
   /** Option keys no lane has a value for ("No values yet"). */
   emptyKeys: ReadonlySet<string>;
@@ -185,8 +194,22 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
         : sort ? { ...saved, kind: "sort", sort: laneSortToView(sort) }
         : { ...saved, lane_ids: shown }),
       myOrder: (shown) => show({ ...saved, kind: "manual", lane_ids: saved.lane_ids.length ? saved.lane_ids : shown }),
+      reorder: (laneIds) => show({ ...saved, kind: "manual", lane_ids: laneIds }),
+      saved,
+      restore: show,
+      boardOrderChange: personal.boardOrderChange,
+      boardOrderSeen: personal.boardOrderSeen,
     };
   }, [personal, saveView, fromUrl, writeSort, sort]);
+
+  // A lane My order does not list was added since. The view takes it in, or it would be "new" at every visit.
+  const noticeLanes = personal?.noticeLanes;
+  useEffect(() => {
+    if (mine !== "manual" || !view?.lane_ids.length) return;
+    const listed = new Set(view.lane_ids);
+    const added = swimlanes.filter((l) => !listed.has(l.id)).map((l) => l.id);
+    if (added.length > 0) noticeLanes?.(added);
+  }, [mine, view, swimlanes, noticeLanes]);
 
   const emptyKeys = useMemo(() => {
     const out = new Set<string>();
@@ -213,6 +236,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     urlSort: viewSort ? null : sort,
     mine,
     myView,
+    newLaneIds: (mine === "manual" && personal?.newLanes) || NONE,
     options,
     emptyKeys,
     ordered,

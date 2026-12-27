@@ -26,7 +26,7 @@ function Harness({ sorted = false, mine = null, pins = [], notify, announce, tog
     announce, togglePin, setSort, mine,
   } as unknown as LaneSortState
   const r = useLaneReorder({
-    boardId: 9, swimlanes: lanes, visibleIds: lanes.map((l) => l.id), laneSort, memberCount: 14,
+    boardId: 9, swimlanes: lanes, visibleIds: lanes.map((l) => l.id), shownIds: lanes.map((l) => l.id), previewOrder: vi.fn(), laneSort, memberCount: 14,
     applySwimlaneOrder: (next) => setLanes(next), notify: notify as never, now,
   })
   return (
@@ -79,11 +79,12 @@ describe('useLaneReorder keyboard (#2701)', () => {
     save.mockImplementation(async (_b, ids) => byIds(ids))
   })
 
-  it('never writes the board order while My order is on screen (#2705)', () => {
+  it('never writes the board order while My view is on, even with no view to save to (#2705)', () => {
     render(<Harness mine="manual" listOrder={[2, 1, 3, 4, 5]} notify={notify} announce={announce} />)
     fireEvent.keyDown(handle('Partner API'), { key: 'ArrowUp', altKey: true })
     fireEvent.keyDown(handle('Partner API'), { key: ' ' })
     fireEvent.keyDown(handle('Partner API'), { key: 'ArrowUp' })
+    fireEvent.keyDown(handle('Partner API'), { key: ' ' })
     fireEvent.click(screen.getByRole('button', { name: 'List move' }))
     expect(save).not.toHaveBeenCalled()
     expect(order()).toEqual(LANES.map((l) => l.name))

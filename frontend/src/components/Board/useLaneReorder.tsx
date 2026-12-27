@@ -5,7 +5,8 @@ import type { ToastApi } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import type { LaneSortState } from "../../hooks/useLaneSort";
-import type { Swimlane } from "../../types";
+import { MY_VIEW_TOAST_KEY } from "../../hooks/useLaneView";
+import type { LaneViewWrite, Swimlane } from "../../types";
 import { ordinal } from "../../utils/laneSort";
 import { boardOrderAudience, boardOrderConflict, undoConflictTitle } from "../../utils/boardOrder";
 import { BOARD_ORDER_UNDO_MS } from "./useSaveBoardOrder";
@@ -60,6 +61,10 @@ interface Args {
   swimlanes: readonly Swimlane[];
   /** The lanes on screen, top to bottom. */
   visibleIds: readonly number[];
+  /** Every lane in the order shown, hidden ones included: what a move in My view (#2705) starts from. */
+  shownIds: readonly number[];
+  /** Draws lanes in an order that is not saved: a My view lane picked up with Space. Null puts them back. */
+  previewOrder: (ids: number[] | null) => void;
   laneSort: LaneSortState;
   memberCount: number;
   /** Applies a lane list to board state (the socket handler's updater). */
@@ -81,11 +86,20 @@ interface Args {
  * While a sort is on, the order on screen is not the board order, so nothing
  * moves: pressing the handle opens a prompt offering the two things the person
  * could mean (pin the lane, or turn the sort off and reorder).
+ *
+ * With My view on (#2705) none of that applies, for any role: a move starts from the lanes as shown,
+ * sorted or not, makes them "My order" and saves only that. The board order is never written, so
+ * every write below is behind `mine`.
  */
-export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, memberCount, applySwimlaneOrder, notify, now = Date.now }: Args) {
-  const { sort, announce } = laneSort;
-  // My order (#2705) is on screen, not the board order: a move made there must never be saved for everyone.
-  const mineByHand = laneSort.mine === "manual";
+export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previewOrder, laneSort, memberCount, applySwimlaneOrder, notify, now = Date.now }: Args) {
+  const { announce } = laneSort;
+  const mine = !!laneSort.mine;
+  // A sort that stops lanes from moving. My view's own sort does not: a move replaces it.
+  const sort = mine ? null : laneSort.sort;
+  const myViewRef = useRef(laneSort.myView);
+  myViewRef.current = laneSort.myView;
+  const shownRef = useRef(shownIds);
+  shownRef.current = shownIds;
   const lanesRef = useRef(swimlanes);
   lanesRef.current = swimlanes;
   const visibleRef = useRef(visibleIds);
@@ -107,6 +121,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   }, []);
   const place = (ids: readonly number[], laneId: number) => `${ordinal(ids.indexOf(laneId) + 1)}`;
   const nameOf = (laneId: number) => lanesRef.current.find((l) => l.id === laneId)?.name ?? "The lane";
+  /** The order a move starts from: the lanes as shown in My view, else the board order. */
+  const currentOrder = useCallback(() => (mine ? [...shownRef.current] : lanesRef.current.map((l) => l.id)), [mine]);
 
   // Saves run one at a time, so each one's expected order is the order the previous one wrote.
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -136,8 +152,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   }, [boardId, applySwimlaneOrder, notify]);
 
   /** Shows `after` at once, then saves it as the board order. `before` is the board order it replaces. */
-  const commit = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean) => {
-    if (mineByHand) return;
+  const commitBoard = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean) => {
     if (keepFocus) focusLane.current = laneId;
     applySwimlaneOrder(byIds(after));
     const t = now();
@@ -173,22 +188,66 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
         });
       }
     });
-  }, [boardId, applySwimlaneOrder, byIds, notify, memberCount, undoRun, now, mineByHand]);
+  }, [boardId, applySwimlaneOrder, byIds, notify, memberCount, undoRun, now]);
+
+  // My view's runs. `before` is the whole record, because the first move may have replaced a sort.
+  const myRun = useRef<{ before: LaneViewWrite; after: string; at: number } | null>(null);
+  /** Saves `after` as My order and says so. A failed save has its own line, with Try again. */
+  const commitMine = useCallback((laneId: number, after: number[], keepFocus: boolean) => {
+    const view = myViewRef.current;
+    if (!view) return;
+    if (keepFocus) focusLane.current = laneId;
+    const t = now();
+    const { saved } = view;
+    const last = myRun.current;
+    // Still the same run only if the view is what the last move left: a sort picked in between starts a new one.
+    const goesOn = last && t - last.at <= BOARD_ORDER_UNDO_MS && saved.kind === "manual" && saved.lane_ids.join() === last.after;
+    const before = goesOn ? last.before : saved;
+    myRun.current = { before, after: after.join(), at: t };
+    view.reorder(after);
+    // Placed among the lanes on screen, as the drop line says it. A list can also move a lane that a filter hides.
+    const visible = new Set(visibleRef.current);
+    const among = visible.has(laneId) ? after.filter((id) => visible.has(id)) : after;
+    const title = `${nameOf(laneId)} moved to ${place(among, laneId)} of ${among.length} lanes in your view. The board order did not change.`;
+    announce(title);
+    notify({
+      key: MY_VIEW_TOAST_KEY,
+      variant: "success",
+      title,
+      durationMs: BOARD_ORDER_UNDO_MS,
+      announce: false,
+      action: {
+        label: "Undo",
+        undo: true,
+        onAction: () => { myRun.current = null; myViewRef.current?.restore(before); announce("Last move undone."); },
+      },
+    });
+  }, [now, notify, announce]);
+
+  const commit = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean) => {
+    if (mine) commitMine(laneId, after, keepFocus);
+    else commitBoard(laneId, before, after, keepFocus);
+  }, [mine, commitMine, commitBoard]);
 
   // ---- Keyboard pick-up (Space, arrows, Space / Escape) ----
-  const [picked, setPicked] = useState<{ laneId: number; start: number[] } | null>(null);
+  const [picked, setPicked] = useState<{ laneId: number; start: number[]; mine: boolean } | null>(null);
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
+  /** Every lane back where it was before the pick-up. Nothing was saved. */
+  const putBack = useCallback((p: { start: number[]; mine: boolean }) => {
+    if (p.mine) previewOrder(null);
+    else applySwimlaneOrder(byIds(p.start));
+  }, [previewOrder, applySwimlaneOrder, byIds]);
   const cancelPickup = useCallback((refocus: boolean) => {
     const p = pickedRef.current;
     if (!p) return false;
     if (refocus) focusLane.current = p.laneId;
-    applySwimlaneOrder(byIds(p.start));
+    putBack(p);
     pickedRef.current = null;
     setPicked(null);
     announce(`Move canceled. ${nameOf(p.laneId)} is back in ${place(p.start, p.laneId)} place.`);
     return true;
-  }, [applySwimlaneOrder, byIds, announce]);
+  }, [putBack, announce]);
   useEscapeStack(() => {
     if (!cancelPickup(true)) return false;
   }, LANE_PICKUP_ESCAPE_PRIORITY);
@@ -210,13 +269,14 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       cancelPickup(false);
     }, 0);
   }, [cancelPickup]);
-  // A sort turned on mid pick-up puts the lane back: the screen order is no longer the board order.
+  // A sort, or My view, turned on or off mid pick-up puts the lane back: it was moving in another order.
   useEffect(() => {
-    if (sort && pickedRef.current) {
-      applySwimlaneOrder(byIds(pickedRef.current.start));
+    const p = pickedRef.current;
+    if (p && (sort || p.mine !== mine)) {
+      putBack(p);
       setPicked(null);
     }
-  }, [sort, applySwimlaneOrder, byIds]);
+  }, [sort, mine, putBack]);
 
   // ---- The "Lanes are sorted" prompt ----
   const [prompt, setPrompt] = useState<{ lane: Swimlane; anchor: HTMLElement; rect: { top: number; bottom: number; left: number } } | null>(null);
@@ -266,8 +326,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
     const up = e.key === "ArrowUp";
     const down = e.key === "ArrowDown";
     if (e.ctrlKey || e.metaKey) return;
-    if (mineByHand && (e.altKey || e.key === " ")) { e.preventDefault(); return; }
-    const order = lanesRef.current.map((l) => l.id);
+    const order = currentOrder();
     const vis = visibleRef.current;
     if ((up || down) && !e.altKey && !e.shiftKey) {
       e.preventDefault();
@@ -276,7 +335,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
         const next = movedOrder(order, vis, lane.id, up ? "up" : "down");
         if (!next) { announce(`${lane.name} is already ${up ? "first" : "last"}.`); return; }
         focusLane.current = lane.id;
-        applySwimlaneOrder(byIds(next));
+        if (mine) previewOrder(next);
+        else applySwimlaneOrder(byIds(next));
         announce(`${lane.name} moved ${up ? "up" : "down"}. Now ${place(next, lane.id)} of ${next.length} lanes.`);
         return;
       }
@@ -294,7 +354,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       const next = movedOrder(order, vis, lane.id, move);
       if (!next) { announce(`${lane.name} is already ${up ? "first" : "last"}.`); return; }
       commit(lane.id, order, next, true);
-      announce(`${lane.name} moved ${up ? "up" : "down"}. Now ${place(next, lane.id)} of ${next.length} lanes.`);
+      // My view says its own sentence: where the lane is, and that nobody else's lanes moved.
+      if (!mine) announce(`${lane.name} moved ${up ? "up" : "down"}. Now ${place(next, lane.id)} of ${next.length} lanes.`);
       return;
     }
     if (e.altKey || e.shiftKey) return;
@@ -303,37 +364,39 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       if (sort) { openPrompt(lane, e.currentTarget); return; }
       const p = pickedRef.current;
       if (!p) {
-        setPicked({ laneId: lane.id, start: order });
+        setPicked({ laneId: lane.id, start: order, mine });
         announce(`${lane.name} picked up. Use the arrow keys to move, Space to drop, Escape to cancel.`);
         return;
       }
       if (p.laneId !== lane.id) return;
       setPicked(null);
-      if (p.start.join() !== order.join()) commit(lane.id, p.start, order, true);
-      announce(`${lane.name} dropped. Now ${place(order, lane.id)} of ${order.length} lanes.`);
+      if (mine) previewOrder(null);
+      const moved = p.start.join() !== order.join();
+      if (moved) commit(lane.id, p.start, order, true);
+      if (!mine || !moved) announce(`${lane.name} dropped. Now ${place(order, lane.id)} of ${order.length} lanes.`);
       return;
     }
-    if ((e.key === "p" || e.key === "P") && sort) {
+    if ((e.key === "p" || e.key === "P") && laneSort.sort) {
       e.preventDefault();
       laneSort.togglePin(lane);
     }
-  }, [sort, announce, applySwimlaneOrder, byIds, commit, openPrompt, laneSort, mineByHand]);
+  }, [sort, mine, announce, applySwimlaneOrder, previewOrder, currentOrder, byIds, commit, openPrompt, laneSort]);
 
   /** A drop from a pointer drag: the same save, toast and Undo as the keyboard. */
   const commitDrag = useCallback((laneId: number, after: number[]) => {
-    commit(laneId, lanesRef.current.map((l) => l.id), after, false);
-  }, [commit]);
+    commit(laneId, currentOrder(), after, false);
+  }, [commit, currentOrder]);
 
   /**
    * A new order from a list control: the Lane order popover's Reorder mode and phone Move earlier /
    * later (#2701). The same save, Activity entry, expected order, 409 handling and Undo as a drag.
    */
   const commitOrder = useCallback((after: number[]) => {
-    const before = lanesRef.current.map((l) => l.id);
+    const before = currentOrder();
     const laneId = movedLaneId(before, after);
     if (laneId == null) return;
     commit(laneId, before, after, false);
-  }, [commit]);
+  }, [commit, currentOrder]);
 
   const field = sort ? laneSort.options.find((o) => o.key === sort.key)?.label ?? "a field" : "";
   let promptNode: ReactNode = null;
