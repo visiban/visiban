@@ -131,7 +131,7 @@ Lists a board's columns, ordered by position. All board roles may call it.
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
+**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, last_sub_column_is_work, class_wip_limits, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards. `sub_columns` (since 1.3) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index). [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (since 1.3) is `true` when time in the last of them counts as work, not waiting. `class_wip_limits` (since 1.3) is `{class name: limit}`, only the [class limits](board-columns.md#class-limits-since-13) that apply now, `{}` for none; REST's `field` id is left out. `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
 
 **Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)). *(1.3+)* `wip_limit` `null` or `0` means no limit; a `0` is never enforced, and a column write of `0` or less is stored as `null`.
 
@@ -225,6 +225,7 @@ With `position`, the create and the reorder are one transaction: if the call ret
 
 - A create into a full column returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded`.
 - A create into a full swimlane (when the target column counts toward its limits) returns `swimlane_wip_limit_exceeded`/`swimlane_wip_hard_blocked`/`swimlane_weight_limit_exceeded`.
+- A new card has no custom field values, so it has no class of service and never trips a [class limit](board-columns.md#class-limits-since-13).
 - When both trip, the stricter one is returned (hard before soft, the column first when equal).
 
 *Changed in 1.2: creates are checked. Changed in 1.3: swimlane limits.*

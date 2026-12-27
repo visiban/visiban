@@ -340,9 +340,10 @@ The readers that do query `CardParentLink` directly, each allowed only for the r
     - The caller must have checked the export gate of every board it passes in. The number never goes into an exported file (ADR 0020).
     - Tests: `boards/tests/test_export_links_left_out_3512.py`.
 
+**Class of service settings on a share link (#1103).** `PublicColumnSerializer` excludes `class_wip_limits` by name, and `PublicBoardSerializer` lists its own fields and does not list `class_of_service_field`: a visitor sees no class limit and not which field is the class. MCP `list_columns` serves the limits that apply, to the board roles REST serves them to. Tests: `boards/tests/test_class_limits_settings_1103.py::ReadSurfaceTests`.
+
 **Cross-board card links: child-board column rules (#3218).**
 
-- **Class of service settings on a share link (#1103).** `PublicColumnSerializer` excludes `class_wip_limits` by name, and `PublicBoardSerializer` lists its own fields and does not list `class_of_service_field`: a visitor sees no class limit and not which field is the class. MCP `list_columns` serves the limits that apply, to the board roles REST serves them to. Tests: `boards/tests/test_class_limits_settings_1103.py::ReadSurfaceTests`.
 - The visible branch of the children read and of Children mode (`children_view._page_rows`) also carries each child-board column's `entry_requirements` and `effective_staleness_threshold_days` and the board's `entry_requirement_fields` (uid and name of the fields those requirements name).
 - They are built by `card_links.child_column_rules` only after the child-board role resolves: no more than that role reads on the child board's own `/full/`.
 - The count-only branch carries none of it (`test_children_rules_line_3218.py`).

@@ -28,7 +28,8 @@ _EXPORT_KEYS = [
     # #2894
     "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
     # #2761
-    "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset", "health_status",
+    "time_zone", "commitment_column", "swimlane_rollup_field", "class_of_service_field",
+    "default_preset", "health_status",
     "health_status_note", "health_review_days", "health_auto_enabled", "health_off_track_cards",
     "staleness_threshold_days", "stale_warning_pct",  # #2913
     # #2973, additive

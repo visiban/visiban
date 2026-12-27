@@ -357,6 +357,7 @@ Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip
 | `weight_limit_exceeded` | The target column is at its weight limit (`move_card`, and `create_card` since 1.2). |
 | `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` | The target swimlane is at its own WIP limit (`move_card`, `create_card`) |
 | `swimlane_weight_limit_exceeded` | The target swimlane is at its own weight limit |
+| `class_wip_limit_exceeded` / `class_wip_hard_blocked` | The target column is at its limit for the card's class of service (`move_card`) |
 | `version_conflict` | The card or its target cell changed under you |
 
 ## Resources

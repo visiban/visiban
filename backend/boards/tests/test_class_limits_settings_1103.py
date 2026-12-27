@@ -1,6 +1,8 @@
 """Class of service settings (#1103, ADR 0039): who may write them, what is accepted, and what keeps
 the limits true when the field's choices change, the field is replaced, or it is deleted."""
 
+import io
+import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -312,8 +314,6 @@ class AdminTests(_SettingsCase):
         return form
 
     def test_the_column_form_applies_the_api_rule(self):
-        import json
-
         self.assertIn("class_wip_limits", self.column_form(json.dumps(self.of(Nope=1))).errors)
         self.assertIn("class_wip_limits", self.column_form('["x"]').errors)
         form = self.column_form(json.dumps(self.of(Expedite=2, Standard=0)))
@@ -344,3 +344,74 @@ class AuditTextTests(_SettingsCase):
         self.assertTrue(all(len(value) <= 100 for row in rows for value in row))
         self.assertNotEqual(rows[1][0], rows[1][1])
         self.assertEqual(Card.objects.filter(board=self.board).count(), 1)
+
+
+class ExportImportTests(_SettingsCase):
+    def export(self):
+        resp = self.client_for(self.admin).get(f"/api/v1/boards/{self.board.pk}/export/?format=json")
+        self.assertEqual(resp.status_code, 200)
+        return json.loads(b"".join(resp.streaming_content) if resp.streaming else resp.content)
+
+    def import_(self, data):
+        file = io.BytesIO(json.dumps(data).encode())
+        file.name = "board.json"
+        return self.client_for(self.admin).post("/api/v1/boards/import/", {"file": file}, format="multipart")
+
+    def imported(self, resp):
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.exclude(pk=self.board.pk).order_by("-pk").first()
+        return board, {c.name: c.class_wip_limits for c in board.columns.all()}
+
+    def skipped(self, resp):
+        return resp.json()["import_summary"]["skipped"]["board_settings"]
+
+    def test_the_setting_and_an_over_limit_column_round_trip(self):
+        self.card("Over", "Expedite", column=self.proposal)
+        data = self.export()
+        self.assertEqual(data["class_of_service_field"], "Class")
+        self.assertEqual({c["name"]: c["class_wip_limits"] for c in data["columns"]}, {
+            "Backlog": None, "Proposal": {"Expedite": 1},
+        })
+        resp = self.import_(data)
+        board, limits = self.imported(resp)
+        self.assertEqual((board.class_of_service_field.name, board.class_of_service_field.board_id), ("Class", board.pk))
+        self.assertEqual(limits, {
+            "Backlog": None, "Proposal": {"field": board.class_of_service_field_id, "limits": {"Expedite": 1}},
+        })
+        self.assertEqual((board.cards.count(), self.skipped(resp)), (2, 0))
+
+    def test_an_inert_limit_is_not_exported(self):
+        self.patch_board(self.tier.pk)
+        self.assertEqual({c["class_wip_limits"] for c in self.export()["columns"]}, {None})
+
+    def test_an_unknown_field_or_class_is_skipped_and_counted(self):
+        data = self.export()
+        data["columns"][1]["class_wip_limits"] = {"Expedite": 1, "Nope": 2}
+        for name, limits, skipped in (("Class", {"Expedite": 1}, 1), ("Nope", None, 3), ("Notes", None, 3), (None, None, 2)):
+            with self.subTest(name=name):
+                resp = self.import_({**data, "name": f"Copy {name}", "class_of_service_field": name})
+                board, stored = self.imported(resp)
+                self.assertEqual((stored["Proposal"] or {}).get("limits"), limits)
+                self.assertEqual(self.skipped(resp), skipped)
+
+    def test_a_file_from_before_1_3_imports_with_no_classes(self):
+        data = self.export()
+        del data["class_of_service_field"]
+        for column in data["columns"]:
+            del column["class_wip_limits"]
+        board, limits = self.imported(self.import_(data))
+        self.assertIsNone(board.class_of_service_field_id)
+        self.assertEqual(set(limits.values()), {None})
+
+    def test_a_malformed_value_is_a_400_and_creates_nothing(self):
+        data, before = self.export(), Board.objects.count()
+        many = {f"c{i}": 1 for i in range(101)}
+        for value in ([], "x", {"Expedite": 0}, {"Expedite": None}, {"Expedite": True}, {"Expedite": "1"}, {"Expedite": 2**31}, many):
+            with self.subTest(value=str(value)[:40]):
+                data["columns"][1]["class_wip_limits"] = value
+                resp = self.import_(data)
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn("class_wip_limits", resp.content.decode())
+        data["columns"][1]["class_wip_limits"] = None
+        self.assertEqual(self.import_({**data, "class_of_service_field": 5}).status_code, 400)
+        self.assertEqual(Board.objects.count(), before)

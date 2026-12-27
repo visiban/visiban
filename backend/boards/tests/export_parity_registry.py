@@ -122,6 +122,7 @@ EXPORTED = {
         "cards_can_have_children": "cards_can_have_children", "card_sections": "card_sections",
         "parent_name_singular": "parent_name_singular", "parent_name_plural": "parent_name_plural",
         "default_preset": "default_preset", "swimlane_rollup_field": "swimlane_rollup_field",
+        "class_of_service_field": "class_of_service_field",  # #1103
     },
     "Column": {
         "name": "name", "position": "position", "color": "color", "wip_limit": "wip_limit",
@@ -129,6 +130,7 @@ EXPORTED = {
         "is_done": "is_done", "policy": "policy", "entry_enforcement": "entry_enforcement",
         "staleness_threshold_days": "staleness_threshold_days", "never_stale": "never_stale",  # #2913
         "last_sub_column_is_work": "last_sub_column_is_work",  # #3493
+        "class_wip_limits": "class_wip_limits",  # #1103
     },
     "SubColumn": {"name": "sub_columns"},
     "StageTrack": {"field_definition": "tracks"},

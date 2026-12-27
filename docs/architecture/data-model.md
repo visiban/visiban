@@ -124,7 +124,7 @@ Board
  ├── default_preset (str, nullable — classic | default; null = no board default; presets are code-defined, #1146; 1.3+)
  ├── BoardMembership → User  (role: admin | member | collaborator | viewer)
  ├── BoardFavorite → User  (unique per user+board)
- ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy)
+ ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy, class_wip_limits)
  ├── Swimlane  (uid, position, color, is_collapsed)
  ├── Label  (uid, name, color)
  ├── CustomFieldDefinition  (uid, name, field_type, choices_json, show_on_card, is_required, is_dimension + choice_resolutions 1.3+ — max 30/board)
