@@ -27,6 +27,7 @@ import { buildCardStatusLine, buildPlannedStatusLine, type CardStatusKind } from
 import { classifyCardUrgency } from "../../utils/cardUrgency";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CardPeekPopover from "./CardPeekPopover";
+import { CARD_ACTIVITY_EVENT, type CardActivityRequest } from "../../utils/cardActivityRequest";
 import HoverEscape from "./HoverEscape";
 import { CardFaceClockContext } from "./cardFaceClock";
 import { sameJson } from "../../utils/sameJson";
@@ -241,6 +242,10 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "C
 // swallows the click the browser sends after the release.
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_CLICK_GUARD_MS = 700;
+
+const isTypingTarget = (t: EventTarget | null) =>
+  t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable="true"]');
+
 // #2920: the drag a touch long-press starts ends in a re-render that remounts the card (dnd-kit drop; observed in Chromium
 // touch emulation), which would throw away the peek the release just opened. The release records the card here and
 // the remounted instance reopens the peek. Module-level because component state is exactly what is lost.
@@ -520,6 +525,13 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     // would unmount that entry before the key reaches it, and the page-level handler would navigate.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && hoverContentRef.current) return;
+      // #761: Shift+A (plain A is the Analytics view) with the summary up opens this card's activity.
+      // Never while typing: the pointer may rest on a card while a field elsewhere has focus.
+      if (peekVisible && e.shiftKey && (e.key === "A" || e.key === "a") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !isTypingTarget(e.target) && card.uid) {
+        e.preventDefault();
+        const detail: CardActivityRequest = { uid: card.uid, title: card.title };
+        window.dispatchEvent(new CustomEvent(CARD_ACTIVITY_EVENT, { detail }));
+      }
       if (!quickEditOpen && !MODIFIER_KEYS.has(e.key)) endHover();
     };
     window.addEventListener("pointermove", onPointerMove, true);
@@ -534,7 +546,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("blur", endHover);
     };
-  }, [hoverLive, quickEditOpen, endHover]);
+  }, [hoverLive, peekVisible, quickEditOpen, endHover, card.uid, card.title]);
 
   // When dragging starts, clear the timer and hide peek immediately.
   // Using useEffect so we never call setState during render.
