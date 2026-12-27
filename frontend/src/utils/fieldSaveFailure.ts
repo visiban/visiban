@@ -23,12 +23,16 @@ function serverReason(data: unknown): string | null {
 /** Someone else changed the same field while its save was on its way, so the save was not repeated over it (#3509). */
 export class ChangedElsewhereError extends Error {}
 
+/** The card extension section being edited is not there for this viewer any more (#2452): removed, hidden, or its card is. */
+export class SectionGoneError extends Error {}
+
 /**
  * Why a card field save failed, as a sentence for the card sheet's alert (#3364). Offline, a 403 or a
  * 429 used to flip the value back with no word; the server's own reason is shown when it gave one.
  */
 export function fieldSaveFailureReason(err: unknown, thing: "card" | "swimlane" = "card"): string {
   if (err instanceof ChangedElsewhereError) return "Someone else changed it at the same time.";
+  if (err instanceof SectionGoneError) return "This section is no longer available on this card.";
   if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
   // A 404's "Not found." and a server error's body say nothing a person can act on.
   if (err.response.status === 404) {

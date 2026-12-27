@@ -37,14 +37,24 @@ export default function CardExtensionEditRow({ field, onSave: saveValue, onLateF
   const onSave = useLateFailure(saveValue, onLateFailure);
   const [reason, setReason] = useState<string | null>(null);
   const reasonId = useId();
-  const rowRef = useRef<HTMLDivElement>(null);
+  const newestCommit = useRef(0);
+  // The reason is about what was entered: once the field holds another value it no longer applies.
+  const [reasonFor, setReasonFor] = useState(field.value);
+  if (field.value !== reasonFor) {
+    setReasonFor(field.value);
+    setReason(null);
+  }
 
-  // Someone else's change, or this one, can take the row away while it has focus: keep focus in the card.
+  const rowRef = useRef<HTMLDivElement>(null);
+  // React's focus events also bubble from the choice menu, which is portaled out of the row.
+  const focused = useRef<Element | null>(null);
+  // Someone else's change, or this one, can take the row away while it has focus: keep focus in the card. Not when
+  // the card itself is closing and has already sent focus back to where it came from.
   useLayoutEffect(() => {
     const row = rowRef.current;
     return () => {
       const active = document.activeElement;
-      if (active instanceof HTMLElement && row?.contains(active)) focusEnclosingDialog(active);
+      if (row && focused.current && (active === focused.current || active === document.body)) focusEnclosingDialog(row);
     };
   }, []);
 
@@ -56,15 +66,23 @@ export default function CardExtensionEditRow({ field, onSave: saveValue, onLateF
   };
 
   const commit = (text: string) => {
-    setReason(null);
+    const mine = ++newestCommit.current;
+    // Saves of one field go out in turn, so an earlier one can fail after a later one was sent.
+    const say = (text: string | null) => { if (mine === newestCommit.current) setReason(text); };
+    say(null);
     void runSave(onSave(toWire(field, text)).catch((err: unknown) => {
-      setReason(fieldSaveFailureReason(err));
+      say(fieldSaveFailureReason(err));
       throw err;
     }));
   };
 
   return (
-    <div ref={rowRef} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 max-sm:grid-cols-1 max-sm:gap-y-0.5">
+    <div
+      ref={rowRef}
+      onFocus={(e) => { focused.current = e.target; }}
+      onBlur={() => { focused.current = null; }}
+      className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 max-sm:grid-cols-1 max-sm:gap-y-0.5"
+    >
       <dt className="text-xs font-semibold uppercase tracking-wide text-fg-muted sm:pt-2 break-words">{field.label}</dt>
       <dd className="min-w-0">
         <CustomFieldValueInput

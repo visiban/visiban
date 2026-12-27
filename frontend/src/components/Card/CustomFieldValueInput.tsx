@@ -614,7 +614,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               onClick={() => { setLocal(""); void send(""); }}
               // Leaving the field from Clear saves the picked date, as leaving the input does.
               onBlur={(e) => { if (!stayingInField(e)) commitDateDraft(); }}
-              className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+              className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
               title="Clear date"
               aria-label="Clear date"
             >

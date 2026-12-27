@@ -189,8 +189,8 @@ import type { BandComputedValues } from "./SwimlaneValues";
 /** sessionStorage: the "values now count shown cards" line has been said this session (#1851). */
 const VALUES_FILTER_NOTE_KEY = "visiban:swimlane-values-filter-note";
 const VALUES_FILTER_NOTE = "Swimlane values now count shown cards only, marked \u201cof shown\u201d.";
-/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone. */
-const VALUES_EVENT_RE = /^(card|swimlane|column|label|custom_field|computed_value)\./;
+/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone, a card extension's edit (#2452) included. */
+const VALUES_EVENT_RE = /^(?!card\.extension_changed$)(card|swimlane|column|label|custom_field|computed_value)\./;
 import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
@@ -1907,7 +1907,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useVisibilityResync(useCallback(() => { setCardDetailRefreshTick((t) => t + 1); setExtensionRefreshTick((t) => t + 1); }, []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
-  // Bumped by a `card.extension_changed` ping for the open card, so only its extension sections re-read (#2452).
+  // Bumped by a `card.extension_changed` ping for the open card, so only its extension sections and history re-read (#2452).
   const [extensionRefreshTick, setExtensionRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,
   // before selectedCard exists) can consult it without joining the callback's

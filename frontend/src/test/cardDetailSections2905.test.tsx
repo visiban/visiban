@@ -7,7 +7,7 @@ import { ToastContext } from '../contexts/useToast'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { ALL_SECTIONS_ON } from '../components/Board/cardSections'
-import { getChecklist, getCardExtensions, getCardRelations, updateCardExtension } from '../api/cards'
+import { getChecklist, getCardExtensions, getCardRelations, getCardTimeline, updateCardExtension } from '../api/cards'
 
 // #2905 W2: the empty sections' add actions (the phone bar's Add list; the "Add to this card" row
 // itself is #3305's), "Hidden on this board" and extension `group` placement, rendered in the
@@ -287,6 +287,19 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     await pick('Signed')
     await act(async () => {})
     expect(alert).not.toBeInTheDocument()
+  })
+
+  // The edit wrote a history row and bumped nothing on the card, so this signal has to bring the row in.
+  it('re-reads the history with the sections when an extension was edited (#2452)', async () => {
+    const props = { card, board, currentUser: user as never, onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn() }
+    const { rerender } = render(<CardDetail {...props} extensionRefreshSignal={0} />)
+    await act(async () => {})
+    const before = vi.mocked(getCardTimeline).mock.calls.length
+    const checklistReads = vi.mocked(getChecklist).mock.calls.length
+    rerender(<CardDetail {...props} extensionRefreshSignal={1} />)
+    await act(async () => {})
+    expect(getCardTimeline).toHaveBeenCalledTimes(before + 1)
+    expect(getChecklist).toHaveBeenCalledTimes(checklistReads)
   })
 
   it('reports a save that fails after the card was closed in a notification that names the card', async () => {

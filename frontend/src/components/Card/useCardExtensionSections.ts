@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { isAxiosError } from "axios";
 import { getCardExtensions, updateCardExtension } from "../../api/cards";
 import type { CardExtensionSection } from "../../types";
-import { ChangedElsewhereError } from "../../utils/fieldSaveFailure";
+import { SectionGoneError } from "../../utils/fieldSaveFailure";
 import { parseCardExtensionResult, parseCardExtensionSections } from "./parseCardExtensionSections";
 
 export interface CardExtensionSectionsState {
@@ -27,7 +27,7 @@ interface Session {
   saving: number;
   /** Two saves were in flight at once, so neither answer is known to hold the other's value. */
   overlapped: boolean;
-  /** Read again once no save is in flight. */
+  /** Read again once no save and no read is in flight. */
   readAgain: boolean;
 }
 
@@ -39,7 +39,8 @@ interface Session {
  * stays until the answer arrives, and stays if the read fails.
  *
  * A read that overlaps a save may hold the value from before it, and would wind the field back. So a save drops
- * the read in flight, and reads asked for during a save wait until every save has settled.
+ * the read in flight, and reads asked for during a save wait until every save has settled. Reads asked for during
+ * a read become one more after it, so a burst of edits by others is never a burst of requests.
  */
 export function useCardExtensionSections(boardId: number, cardId: number, refreshSignal = 0): CardExtensionSectionsState {
   const [sections, setSections] = useState<CardExtensionSection[]>([]);
@@ -48,10 +49,11 @@ export function useCardExtensionSections(boardId: number, cardId: number, refres
   const session = useRef<Session | null>(null);
 
   /** Never rejects. `now`: the new sections are on screen when it resolves. */
-  const read = useCallback((s: Session, now = false): Promise<void> => {
+  const read = useCallback(function read(s: Session, now = false): Promise<void> {
     const mine = ++s.read;
     s.reading = true;
     const current = () => session.current === s && s.read === mine;
+    const next = () => { if (s.readAgain && s.saving === 0) { s.readAgain = false; void read(s); } };
     return getCardExtensions(boardId, cardId).then(
       (payload) => {
         if (!current()) return;
@@ -59,6 +61,7 @@ export function useCardExtensionSections(boardId: number, cardId: number, refres
         s.loaded = true;
         const show = () => { setFailed(false); setSections(parseCardExtensionSections(payload)); };
         if (now) flushSync(show); else show();
+        next();
       },
       () => {
         if (!current()) return;
@@ -66,6 +69,7 @@ export function useCardExtensionSections(boardId: number, cardId: number, refres
         if (!s.loaded) setFailed(true);
         // No payload or error text: it may carry extension content.
         console.warn("Card extension sections: fetch failed.");
+        next();
       },
     );
   }, [boardId, cardId]);
@@ -86,7 +90,7 @@ export function useCardExtensionSections(boardId: number, cardId: number, refres
     lastSignal.current = refreshSignal;
     const s = session.current;
     if (!s) return;
-    if (s.saving > 0) s.readAgain = true;
+    if (s.saving > 0 || s.reading) s.readAgain = true;
     else void read(s);
   }, [refreshSignal, read]);
 
@@ -117,7 +121,7 @@ export function useCardExtensionSections(boardId: number, cardId: number, refres
       // went with it hands its failure to the card's alert (`useLateFailure`) instead of losing it.
       if (status === 403 || status === 404) await settle(true, true);
       else void settle(false);
-      throw status === 404 ? new ChangedElsewhereError() : err;
+      throw status === 404 ? new SectionGoneError() : err;
     }
     const section = parseCardExtensionResult(payload, extId);
     if (s && session.current === s && section !== undefined && !s.overlapped) {

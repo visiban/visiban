@@ -220,7 +220,7 @@ interface Props {
   refreshSignal?: number;
   /** Bumped by BoardView on a `card.children_changed` ping for this card: re-reads the Children tab only (#2209). */
   childrenRefreshSignal?: number;
-  /** Bumped by BoardView on a `card.extension_changed` ping for this card, and on a reconnect: re-reads the extension sections only (#2452). */
+  /** Bumped by BoardView on a `card.extension_changed` ping for this card, and on a reconnect: re-reads the extension sections and the history, which gained a row (#2452). */
   extensionRefreshSignal?: number;
   /**
    * Opens the block (or unblock) form with its field focused, as requested by
@@ -963,7 +963,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [board.id, card.id, card.version, refreshSignal, historyReload]);
+  }, [board.id, card.id, card.version, refreshSignal, extensionRefreshSignal, historyReload]);
 
   // Dismiss confirm overlay before closing the panel so Escape has two stages:
   // first press dismisses the confirm, second press closes the panel.
@@ -4363,7 +4363,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   userDateFormat={userDateFormat}
                   user={currentUser}
                   initialPage={historyPage}
-                  refreshSignal={refreshSignal}
+                  refreshSignal={refreshSignal + extensionRefreshSignal}
                   onFirstPage={(page) => { if (page.counts) setHistoryCounts(page.counts); }}
                   focusFirstEntry={focusFirstHistoryEntry}
                   onFirstEntryFocused={clearHistoryFocusRequest}

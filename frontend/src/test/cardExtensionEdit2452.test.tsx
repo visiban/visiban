@@ -185,6 +185,38 @@ describe("saving a field (#2452)", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps focus in the card when the section goes while its choice menu is open", async () => {
+    get.mockResolvedValueOnce({ sections: [deal([stage()])] }).mockResolvedValueOnce({ sections: [] });
+    const { rerender } = render(<Host />);
+    await screen.findByRole("region", { name: "Deal" });
+    fireEvent.click(screen.getByRole("button", { name: /, Stage$/ }));
+    const option = await screen.findByRole("menuitem", { name: "Signed" });
+    act(() => option.focus());
+    expect(screen.getByRole("dialog")).not.toContainElement(option);
+    rerender(<Host signal={1} />);
+    await waitFor(() => expect(screen.queryByRole("region")).toBeNull());
+    expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("shows no reason from a save a later one replaced, or once the field holds another value", async () => {
+    get.mockResolvedValueOnce({ sections: [deal([stage()])] }).mockResolvedValueOnce({ sections: [deal([stage({ value: "Signed" })])] })
+      .mockResolvedValue({ sections: [deal([stage()])] });
+    const first = deferred<unknown>();
+    patch.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ section: deal([stage({ value: "Signed" })]) });
+    const { rerender } = render(<Host />);
+    await screen.findByRole("region", { name: "Deal" });
+    await pick("Draft");
+    await pick("Signed");
+    await act(async () => { first.reject(refused(400, { values: ["This value was not accepted."] })); });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    patch.mockRejectedValueOnce(refused(400, { values: ["This value was not accepted."] }));
+    await pick("Draft");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This value was not accepted.");
+    rerender(<Host signal={1} />);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("reads again after an answer it cannot use", async () => {
     get.mockResolvedValueOnce({ sections: [deal([stage()])] }).mockResolvedValueOnce({ sections: [deal([stage({ value: "Signed" })])] });
     patch.mockResolvedValueOnce({ section: "?" });
@@ -198,7 +230,7 @@ describe("saving a field (#2452)", () => {
   // The right to edit, or the section, is gone: what is left is shown, and the failure is not lost with the row.
   it.each([
     [403, "a section that became read-only", { sections: [deal([stage({ editable: undefined })])] }, "You can't edit this section."],
-    [404, "a section that is gone", { sections: [] }, "Someone else changed it at the same time."],
+    [404, "a section that is gone", { sections: [] }, "This section is no longer available on this card."],
   ])("a %i reads again and hands over the failure of %s", async (status, _n, after, reason) => {
     get.mockResolvedValueOnce({ sections: [deal([stage()])] }).mockResolvedValueOnce(after);
     patch.mockRejectedValueOnce(refused(status, { detail: status === 403 ? "You can't edit this section." : "No Card matches the given query." }));
@@ -245,14 +277,16 @@ describe("reading again (#2452)", () => {
     expect(screen.queryByText("failed")).toBeNull();
   });
 
-  it("only the newest read counts", async () => {
-    const [a, b] = [deferred<unknown>(), deferred<unknown>()];
-    get.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+  it.each(["answers", "fails"])("signals during a read become one more read after it %s", async (how) => {
+    const first = deferred<unknown>();
+    get.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ sections: [deal([notes({ editable: undefined, value: "newest" })])] });
     const { rerender } = render(<Host />);
-    rerender(<Host signal={1} />);
-    await act(async () => { b.resolve({ sections: [deal([notes({ editable: undefined, value: "newest" })])] }); });
-    await act(async () => { a.resolve({ sections: [deal([notes({ editable: undefined, value: "oldest" })])] }); });
-    expect(screen.getByText("newest")).toBeInTheDocument();
+    for (const signal of [1, 2, 3]) rerender(<Host signal={signal} />);
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(async () => { if (how === "fails") first.reject(new Error("x")); else first.resolve({ sections: [deal([notes({ value: "oldest" })])] }); });
+    expect(await screen.findByText("newest")).toBeInTheDocument();
+    expect(screen.queryByText("failed")).toBeNull();
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it("drops a read that started before a save, and reads again once the save settled", async () => {

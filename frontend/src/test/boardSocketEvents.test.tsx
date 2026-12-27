@@ -85,6 +85,17 @@ vi.mock('../components/Board/Lens/LensToolbar', () => ({ default: () => <div /> 
 vi.mock('../components/Board/DimensionMatrixView', () => ({
   default: ({ refreshKey }: { refreshKey?: number }) => <div data-testid="matrix-stub" data-refresh-key={refreshKey} />,
 }))
+const { refreshValues } = vi.hoisted(() => ({ refreshValues: vi.fn() }))
+vi.mock('../hooks/useComputedValueResults', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../hooks/useComputedValueResults')>()
+  return {
+    ...original,
+    useComputedValueResults: (...args: Parameters<typeof original.useComputedValueResults>) => {
+      const results = original.useComputedValueResults(...args)
+      return { ...results, refresh: () => { refreshValues(); results.refresh() } }
+    },
+  }
+})
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/ColumnHeader', () => ({
@@ -1388,10 +1399,13 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
     expect(detail()).toHaveAttribute('data-extension-refresh-signal', '1')
     expect(detail()).toHaveAttribute('data-refresh-signal', '0')
     expect(detail()).toHaveAttribute('data-children-refresh-signal', '0')
+    // Nothing on the board changed, so the swimlane values are not re-read either.
+    expect(refreshValues).not.toHaveBeenCalled()
     // A change to the card's own fields does not re-read them.
     await act(async () => { getOnEvent.dispatch({ event: 'card.updated', data: card as unknown as Record<string, unknown> }) })
     expect(detail()).toHaveAttribute('data-refresh-signal', '1')
     expect(detail()).toHaveAttribute('data-extension-refresh-signal', '1')
+    expect(refreshValues).toHaveBeenCalled()
     // The frame is never replayed, so a reconnect re-reads them.
     await act(async () => { getOnEvent.reconnect() })
     expect(detail()).toHaveAttribute('data-extension-refresh-signal', '2')
