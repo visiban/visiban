@@ -34,4 +34,11 @@ describe('Activity drawer card filter (#761)', () => {
     fireEvent.click(screen.getByRole('button', { name: '1h' }))
     expect(screen.getByText('No activity for this card in the last hour')).toBeInTheDocument()
   })
+
+  it('does not call the card quiet when the capped feed may have dropped its rows', () => {
+    render(<BoardActivityDrawer feed={feed} truncated onClose={vi.fn()} onOpenHistory={vi.fn()} now={() => NOW} cardFilter={{ uid: 'zzz', title: 'Quiet', onRemove: vi.fn() }} />)
+    expect(screen.getByText('Not in the 100 most recent activities. See Full history.')).toBeInTheDocument()
+    expect(screen.getByTestId('activity-feed-truncated')).toBeInTheDocument()
+    expect(screen.queryByText(/No activity for this card/)).not.toBeInTheDocument()
+  })
 })

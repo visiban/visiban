@@ -437,7 +437,10 @@ export default function BoardActivityDrawer({
             <p className="text-fg-tertiary text-center py-8 text-xs">Loading activity…</p>
           ) : historyStatus === "ready" ? (
             cardFilter && inWindow.length === 0 ? (
-              <p className="text-fg-muted italic text-center py-8 text-xs">No activity for this card in the last {WINDOW_WORDS[shownWindow]}</p>
+              // A capped feed cannot prove the card was quiet: its rows may be among the dropped ones.
+              <p className="text-fg-muted italic text-center py-8 text-xs">
+                {windowTruncated ? `Not in the ${ACTIVITY_FEED_LIMIT} most recent activities. See Full history.` : `No activity for this card in the last ${WINDOW_WORDS[shownWindow]}`}
+              </p>
             ) : feed.length === 0 ? (
               <p className="text-fg-muted italic text-center py-8 text-xs">No activity yet</p>
             ) : inWindow.length === 0 ? (
@@ -499,7 +502,7 @@ export default function BoardActivityDrawer({
         {filtered.length > 0 && historyStatus === "loading" && !showHistoryError && (
           <p className="text-fg-tertiary text-xs py-2.5">Loading earlier activity…</p>
         )}
-        {windowTruncated && filtered.length > 0 && (
+        {windowTruncated && (
           <p data-testid="activity-feed-truncated" className="text-xs text-fg-muted py-2.5 border-t border-line">
             Showing the {ACTIVITY_FEED_LIMIT} most recent activities. Older ones are in Full history.
           </p>

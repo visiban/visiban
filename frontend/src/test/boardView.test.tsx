@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { getPageActions } from '../utils/pageActions'
 import BoardView from '../components/Board/BoardView'
+import { CARD_ACTIVITY_EVENT } from '../utils/cardActivityRequest'
 import { registerComposerDraftGuard, registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -1419,6 +1420,37 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
       fireEvent.keyDown(document, { key: 'a' })
       expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    })
+
+    it('leaves an "a" keydown that a card summary already took (Caps Lock Shift+A, #761)', () => {
+      render(<BoardView {...defaultProps()} />)
+      const taken = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })
+      taken.preventDefault()
+      act(() => { document.dispatchEvent(taken) })
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+    })
+
+    it('card activity filters live moves and creations to that card, until the drawer closes (#761)', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => {
+        for (const uid of ['carduid00001', 'carduid00002']) {
+          capturedSocketEvent?.({ event: 'card.moved', data: { card: { id: 1, uid, title: `Moved ${uid}` }, movement: { id: Number(uid.slice(-1)), from_column_name: 'To Do', to_column_name: 'Done' } } })
+          capturedSocketEvent?.({ event: 'card.created', data: { id: 2, uid, title: `Made ${uid}`, column: 10, swimlane: 20, position: 0 } })
+        }
+      })
+      act(() => { window.dispatchEvent(new CustomEvent(CARD_ACTIVITY_EVENT, { detail: { uid: 'carduid00001', title: 'First card' } })) })
+      const drawer = within(screen.getByTestId('activity-drawer'))
+      expect(drawer.getByTestId('activity-card-filter')).toHaveTextContent('Card: First card')
+      expect(drawer.getByText('Moved carduid00001')).toBeInTheDocument()
+      expect(drawer.getByText('Made carduid00001')).toBeInTheDocument()
+      expect(drawer.queryByText(/carduid00002/)).not.toBeInTheDocument()
+
+      fireEvent.click(drawer.getByRole('button', { name: 'Close activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
+      const reopened = within(screen.getByTestId('activity-drawer'))
+      expect(reopened.queryByTestId('activity-card-filter')).not.toBeInTheDocument()
+      expect(reopened.getByText('Moved carduid00002')).toBeInTheDocument()
     })
 
     it('Y toggles the Archived tab of the Activity drawer', () => {

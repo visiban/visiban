@@ -47,4 +47,4 @@ The drawer is a live summary, not the audit trail. For the full history with no 
 
 ## One card's activity <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a computer with a mouse, rest the pointer on a card until its summary opens, then press <kbd>Shift</kbd>+<kbd>A</kbd>. The drawer opens on **Recent**, showing only that card for the last 7 days, with a **Card:** label naming it. Remove the label to see the whole board again. Closing the drawer also removes it. **Full history** still lists every move.
+On a computer with a mouse, rest the pointer on a card until its summary opens, then press <kbd>Shift</kbd>+<kbd>A</kbd>. The drawer opens on **Recent**, showing only that card, with a **Card:** label naming it. It covers the last 7 days, unless you have already picked a **Window** in the drawer, which then applies. Remove the label to see the whole board again. Closing the drawer also removes it. On a busy board, the drawer may say "Not in the 100 most recent activities. See Full history." **Full history** still lists every move.
