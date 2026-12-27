@@ -36,7 +36,7 @@ function getFiltersBoardId(): number | null {
   return filtersBoardId;
 }
 
-/** The board ⌘K may offer "Open Advanced filters" on; `null` where no Filters panel is drawn. */
+/** The board ⌘K may offer its filter commands on; `null` where no Filters panel is drawn. */
 export function useAdvancedFiltersBoardId(): number | null {
   return useSyncExternalStore(subscribe, getFiltersBoardId, getFiltersBoardId);
 }
