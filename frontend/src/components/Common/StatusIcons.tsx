@@ -58,6 +58,16 @@ export function BlockedFilledIcon(props: IconProps) {
   );
 }
 
+/** Cards that block each other in a circle (#1387, Relations view). Neutral, never danger or warning, and always beside the word "Loop". */
+export function LoopIcon(props: IconProps) {
+  return (
+    <Svg {...props} name="loop">
+      <path d="M13 8a5 5 0 1 1-1.5-3.55" />
+      <path d="M13 2.25v3h-3" />
+    </Svg>
+  );
+}
+
 /** A warning: a triangle with an exclamation mark (replacing `⚠`). */
 export function WarningIcon(props: IconProps) {
   return (
