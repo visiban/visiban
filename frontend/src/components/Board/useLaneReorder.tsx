@@ -84,6 +84,8 @@ interface Args {
  */
 export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, memberCount, applySwimlaneOrder, notify, now = Date.now }: Args) {
   const { sort, announce } = laneSort;
+  // My order (#2705) is on screen, not the board order: a move made there must never be saved for everyone.
+  const mineByHand = laneSort.mine === "manual";
   const lanesRef = useRef(swimlanes);
   lanesRef.current = swimlanes;
   const visibleRef = useRef(visibleIds);
@@ -135,6 +137,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
 
   /** Shows `after` at once, then saves it as the board order. `before` is the board order it replaces. */
   const commit = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean) => {
+    if (mineByHand) return;
     if (keepFocus) focusLane.current = laneId;
     applySwimlaneOrder(byIds(after));
     const t = now();
@@ -170,7 +173,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
         });
       }
     });
-  }, [boardId, applySwimlaneOrder, byIds, notify, memberCount, undoRun, now]);
+  }, [boardId, applySwimlaneOrder, byIds, notify, memberCount, undoRun, now, mineByHand]);
 
   // ---- Keyboard pick-up (Space, arrows, Space / Escape) ----
   const [picked, setPicked] = useState<{ laneId: number; start: number[] } | null>(null);
@@ -263,6 +266,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
     const up = e.key === "ArrowUp";
     const down = e.key === "ArrowDown";
     if (e.ctrlKey || e.metaKey) return;
+    if (mineByHand && (e.altKey || e.key === " ")) { e.preventDefault(); return; }
     const order = lanesRef.current.map((l) => l.id);
     const vis = visibleRef.current;
     if ((up || down) && !e.altKey && !e.shiftKey) {
@@ -313,7 +317,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       e.preventDefault();
       laneSort.togglePin(lane);
     }
-  }, [sort, announce, applySwimlaneOrder, byIds, commit, openPrompt, laneSort]);
+  }, [sort, announce, applySwimlaneOrder, byIds, commit, openPrompt, laneSort, mineByHand]);
 
   /** A drop from a pointer drag: the same save, toast and Undo as the keyboard. */
   const commitDrag = useCallback((laneId: number, after: number[]) => {

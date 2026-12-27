@@ -125,7 +125,7 @@ import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
-import { laneOrderToolbarLabel, laneSortBandMeter, laneSortBandValue, laneSortSummary, parseLaneSortParams, serverLaneSortValues, wholeLaneSortKeys, writeLaneSortParams, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
+import { laneOrderToolbarLabel, myViewAccessibleName, myViewSummary, laneSortBandMeter, laneSortBandValue, laneSortSummary, parseLaneSortParams, serverLaneSortValues, wholeLaneSortKeys, writeLaneSortParams, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
@@ -215,6 +215,7 @@ import { parseShowChips, writeShowChips, showChipCardIds, showChipCounts, type S
 import { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
 import LanesMenu from "./LanesMenu";
+import { useLaneViewContext } from "../../contexts/useLaneViewContext";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import ModalWrapper from "../shared/ModalWrapper";
 import StaleWhyDialog from "../Card/StaleWhyDialog";
@@ -3936,8 +3937,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [bandValueDefinitions, valueResults.results],
   );
   const laneSortWholeLane = useMemo(() => wholeLaneSortKeys(bandValueDefinitions), [bandValueDefinitions]);
-  // #2698 — the per-viewer lane sort (URL state only; never a write).
+  // #2698 — the per-viewer lane order: the URL's sort, then My view (#2705), then the board order. Preview as… (#3202)
+  // shows the board as someone else, so the admin's own My view is off in it.
+  const laneView = useLaneViewContext();
   const laneSort = useLaneSort({
+    personal: previewing ? null : laneView,
     swimlanes: board.swimlanes,
     laneFieldDefs: board.swimlane_custom_field_definitions,
     cardFieldDefs: board.custom_field_definitions,
@@ -3958,6 +3962,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const liveLanes = useLiveLaneOrder({
     ordered: laneSort.ordered,
     sortOn: !!laneSort.sort,
+    quietBoardOrder: !!laneSort.mine,
     boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
     valuesReadAt: valueResults.readAt,
     dataKey: laneDataKey,
@@ -4090,17 +4095,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     notify: notifyToast,
   });
   pickedLaneRef.current = laneReorder.pickedLaneId;
+  // The lanes on screen are not in board order (a sort, or My view, #2705), so a drag here must not write it.
+  const notBoardOrder = !!laneSort.sort || !!laneSort.mine;
   // Where the dragged lane would land (#2885). Null (no line) with no lane drag, no over, the lane
   // itself under the pointer, or a lane sort on (a sorted board never writes positions).
   const laneDrop = useMemo(
-    () => (activeSwimlane && !laneSort.sort ? laneDropTarget(`swim:${activeSwimlane.id}`, overLaneId, renderedLanes) : null),
-    [activeSwimlane, overLaneId, renderedLanes, laneSort.sort],
+    () => (activeSwimlane && !notBoardOrder ? laneDropTarget(`swim:${activeSwimlane.id}`, overLaneId, renderedLanes) : null),
+    [activeSwimlane, overLaneId, renderedLanes, notBoardOrder],
   );
   const laneDragCue = useMemo(() => {
-    if (!activeSwimlane || laneSort.sort) return undefined;
+    if (!activeSwimlane || notBoardOrder) return undefined;
     const at = renderedLanes.findIndex((l) => l.id === activeSwimlane.id);
     return at === -1 ? undefined : { was: `Was ${laneOrdinal(at + 1)}` };
-  }, [activeSwimlane, renderedLanes, laneSort.sort]);
+  }, [activeSwimlane, renderedLanes, notBoardOrder]);
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -4119,7 +4126,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   });
   // #2711 — "Opened from a link" is decided by the visit's first render and dropped at the first change of the view.
   const [linked] = useState(() => linkedView(searchParams, location));
-  const viewSignature = JSON.stringify([laneSort.sort, filters, showChips, staleColumnId]);
+  const viewSignature = JSON.stringify([laneSort.urlSort, filters, showChips, staleColumnId]);
   const [firstViewSignature] = useState(viewSignature);
   const [viewChanged, setViewChanged] = useState(false);
   if (!viewChanged && viewSignature !== firstViewSignature) setViewChanged(true);
@@ -4936,7 +4943,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // Lane drag (#2885): say the slot as the line shows it, only when the ordinal changes.
       const over = e.over ? String(e.over.id) : null;
       setOverLaneId(over);
-      const target = laneSort.sort ? null : laneDropTarget(String(e.active.id), over, renderedLanes);
+      const target = notBoardOrder ? null : laneDropTarget(String(e.active.id), over, renderedLanes);
       if (!target) {
         laneDropOrdinalRef.current = null;
       } else if (laneDropOrdinalRef.current !== target.ordinal) {
@@ -5049,7 +5056,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (activeId === mappedOverId) return;
       // #2698 — while a lane sort is on the screen order is not the board
       // order, so a lane drag never writes positions (prompt: #2701).
-      if (laneSort.sort) return;
+      if (notBoardOrder) return;
       // The same helper as the drop line: it maps a cell to its lane, so a cell under the pointer
       // commits to the lane the line showed (the old read used the unmapped id).
       const target = laneDropTarget(activeId, overId, renderedLanes);
@@ -5296,9 +5303,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // sort and filters; Matrix draws no quick filters, so they (and the stale chip) hide nothing there.
   const yourViewShown = view === "board" && !childrenMode;
   const staleColumnName = matrixMode ? null : staleColumn?.name ?? null;
-  const viewFrozenAt = laneSort.sort ? liveLanes.frozenAt : null;
+  const viewFrozenAt = laneSort.urlSort ? liveLanes.frozenAt : null;
   const yourView = useMemo(() => (yourViewShown ? describeBoardView({
-    sort: laneSort.sort,
+    sort: laneSort.urlSort,
     sortOptions: laneSort.options,
     frozenTime: viewFrozenAt ? formatFrozenTime(viewFrozenAt) : null,
     filters: effectiveFilters,
@@ -5307,7 +5314,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     staleColumnName,
     phoneCount: isPhone ? filterResultCount : null,
     linked: viewChanged ? undefined : linked,
-  }) : null), [yourViewShown, laneSort.sort, laneSort.options, viewFrozenAt, effectiveFilters, appliedFilter, matrixMode, showChips, staleColumnName, isPhone, filterResultCount, viewChanged, linked]);
+  }) : null), [yourViewShown, laneSort.urlSort, laneSort.options, viewFrozenAt, effectiveFilters, appliedFilter, matrixMode, showChips, staleColumnName, isPhone, filterResultCount, viewChanged, linked]);
   const pressedClear = useRef<{ button: HTMLButtonElement; target: "lanes" | "filters" } | null>(null);
   const clearYourView = (button: HTMLButtonElement) => {
     if (!yourView) return;
@@ -5996,13 +6003,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3124 — the Lanes menu: one home for the lane controls. Shown on the Board tab of a board with columns and lanes
   // in Cards and Matrix modes (Children mode has its own lane picker in View).
   const lanesMenuShown = view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 0;
-  const lanesMenuLabel = laneSort.sort
+  const myViewShown = laneOrderShown && !!laneSort.mine;
+  const lanesMenuLabel = myViewShown ? myViewSummary(laneSort.sort, laneSort.options, laneSort.sort?.pins.length ?? 0) : laneSort.sort
     ? laneOrderToolbarLabel(laneSortSummary(laneSort.sort, laneSort.options, laneSort.sort.pins.length), true)
     : "Lanes";
   const lanesMenu = (
     <LanesMenu
       label={lanesMenuLabel}
-      sortActive={!!laneSort.sort}
+      accessibleName={myViewShown ? myViewAccessibleName(laneSort.sort, laneSort.options, laneSort.sort?.pins.length ?? 0) : undefined}
+      mine={myViewShown}
+      sortActive={!!laneSort.sort || myViewShown}
       phone={isPhone}
       laneCount={board.swimlanes.length}
       cardCount={showChipCountsValue.all}
@@ -6571,7 +6581,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onColumnsReordered={(ids) => { void onColumnsReordered(ids); }}
               // #2701 — a manual lane move: Activity entry, expected order and 409 handling, as a drag.
               // Not under a sort, as a drag: one place in the sorted view is not one place in the board order.
-              onSwimlanesReordered={laneSort.sort ? undefined : laneReorder.commitOrder}
+              onSwimlanesReordered={notBoardOrder ? undefined : laneReorder.commitOrder}
               hardWipEnforced={board.enforce_wip_hard}
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
