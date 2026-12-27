@@ -13,6 +13,7 @@ again:
 * the generic demo board: a lane median in every lane.
 """
 
+import dataclasses
 import io
 import os
 import json
@@ -20,12 +21,13 @@ import math
 from unittest import mock
 
 import pytest
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.management.commands import seed_demo_data as seed_module
+from boards.management.commands import _analytics_plan as planner
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
 from boards.models import Board, Card, SubColumn
 from boards.tests.test_sample_boards import MANIFEST, SAMPLE_DIR
@@ -86,6 +88,30 @@ class FloorAssertions:
             print("REPORT", board.name, lanes, verdicts, trends, blocked, finished,
                   [r["status"] for r in rows], [(r["trend"] or {}).get("direction") for r in rows],
                   [r["blocked_share"] for r in rows], sorted(gated_stage_waits(client, board)))
+
+
+class ReworkColumnPlanTests(SimpleTestCase):
+    """A column a card enters only when it is sent back (#3529)."""
+
+    def test_most_cards_skip_the_column_and_nothing_else_about_them_changes(self):
+        plain = planner.plan("Deal Desk", 4, 3)
+        for before, after in zip(plain, planner.plan("Deal Desk", 4, 3, rework_step=2), strict=True):
+            through = before.seq % planner.REWORK_EVERY == 0
+            self.assertEqual(after.arrivals, [a for a in before.arrivals if through or a[0] != 2])
+            self.assertEqual(
+                dataclasses.replace(after, arrivals=None, block=None), dataclasses.replace(before, arrivals=None, block=None),
+            )
+            if before.block:
+                self.assertEqual((after.block.start, after.block.end), (before.block.start, before.block.end))
+                # The block began in the column the card was in at the time.
+                self.assertGreaterEqual(after.arrivals[after.block.step][1], after.block.start)
+                self.assertLess(after.arrivals[after.block.step + 1][1], after.block.start)
+        self.assertTrue(any(card.block and card.seq % planner.REWORK_EVERY for card in plain))
+
+    def test_a_column_that_cannot_be_skipped_is_refused(self):
+        for step, gated in ((0, None), (3, None), (2, 2)):
+            with self.subTest(step=step), self.assertRaises(ValueError):
+                planner.plan("Deal Desk", 4, 3, rework_step=step, gated_step=gated, gate_count=1)
 
 
 @pytest.mark.slow

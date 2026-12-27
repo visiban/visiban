@@ -89,6 +89,8 @@ interface Props {
   appliedFilter?: AppliedSavedFilter | null;
   /** #2696 — the bar asks the panel to open: on one field's editor (a chip) or on Active ("+N more"). */
   request?: FilterPanelRequest | null;
+  /** Called once the request is taken, so the owner can drop it (#3537). */
+  onRequestHandled?: () => void;
 }
 
 /** #2696 — a bar chip or "+N more" opening the panel; a new `seq` is a new request. */
@@ -168,7 +170,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0, advancedOpenSaved, onAdvancedOpenChange, onAdvancedChoice,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, onRequestHandled, laneCardFilterActive = false, ignoredLaneRuleCount = 0, advancedOpenSaved, onAdvancedOpenChange, onAdvancedChoice,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -724,6 +726,7 @@ export default function FilterPanel({
   useEffect(() => {
     if (!request || request.seq === handledRequest.current) return;
     handledRequest.current = request.seq;
+    onRequestHandled?.();
     returnFocusRef.current = request.returnTo;
     if (request.rowId === "lanes" && request.target === "editor") {
       // The Lanes row hands off to its popover, as selecting that row does.

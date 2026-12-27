@@ -1132,7 +1132,20 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Research account background",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Walk their privacy officer through the HIPAA safeguards",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1213,6 +1226,39 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Research account background",
+          "actor": "demo3",
+          "created_at": "2026-03-02T10:33:36+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Walk their privacy officer through the HIPAA safeguards",
+          "actor": "demo3",
+          "created_at": "2026-03-02T22:04:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Research account background",
+          "actor": "demo3",
+          "created_at": "2026-03-04T04:48:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1263,7 +1309,26 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Agree the migration plan",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Map procurement process",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Send the final offer",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1396,6 +1461,61 @@
           "to_value": "2026-02-28",
           "actor": "demo1",
           "created_at": "2026-02-13T18:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Agree the migration plan",
+          "actor": "demo3",
+          "created_at": "2026-02-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Map procurement process",
+          "actor": "demo3",
+          "created_at": "2026-02-15T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send the final offer",
+          "actor": "demo3",
+          "created_at": "2026-02-16T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Agree the migration plan",
+          "actor": "demo1",
+          "created_at": "2026-02-20T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Map procurement process",
+          "actor": "demo2",
+          "created_at": "2026-02-24T04:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -1813,7 +1933,26 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Host an executive briefing",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Present ROI analysis",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Collect the signed order form",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1950,6 +2089,72 @@
           "to_value": "2",
           "actor": "demo2",
           "created_at": "2026-02-15T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Host an executive briefing",
+          "actor": "demo1",
+          "created_at": "2026-02-17T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Present ROI analysis",
+          "actor": "demo1",
+          "created_at": "2026-02-18T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Collect the signed order form",
+          "actor": "demo1",
+          "created_at": "2026-02-19T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Host an executive briefing",
+          "actor": "demo1",
+          "created_at": "2026-02-24T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Present ROI analysis",
+          "actor": "demo2",
+          "created_at": "2026-03-01T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Collect the signed order form",
+          "actor": "demo3",
+          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -2652,7 +2857,20 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Send the competitor comparison",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Invite our executive sponsor to the closing call",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -2796,6 +3014,39 @@
           "to_value": "2026-02-17",
           "actor": "demo2",
           "created_at": "2026-02-24T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send the competitor comparison",
+          "actor": "demo1",
+          "created_at": "2026-02-24T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Invite our executive sponsor to the closing call",
+          "actor": "demo1",
+          "created_at": "2026-02-25T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Send the competitor comparison",
+          "actor": "demo2",
+          "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -3285,10 +3536,10 @@
     },
     {
       "title": "Nordic Finance Group -- SOC 2 Compliance Package",
-      "description": "Opportunity in the EMEA territory. Keep the forecast category and close date current before Monday's pipeline call.",
+      "description": "Opportunity in the Nordics territory. Keep the forecast category and close date current before Monday's pipeline call.",
       "next_action": "",
       "column": "Demo",
-      "swimlane": "EMEA",
+      "swimlane": "Nordics",
       "priority": "low",
       "assignee": "demo1",
       "labels": [
@@ -3337,13 +3588,26 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Walk their auditors through our SOC 2 report",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "EMEA",
+          "to_swimlane": "Nordics",
           "moved_by": "demo3",
           "moved_at": "2026-02-08T00:00:00+00:00",
           "notes": "Card created",
@@ -3357,8 +3621,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "EMEA",
-          "to_swimlane": "EMEA",
+          "from_swimlane": "Nordics",
+          "to_swimlane": "Nordics",
           "moved_by": "demo3",
           "moved_at": "2026-02-11T00:00:00+00:00",
           "notes": "",
@@ -3372,8 +3636,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "EMEA",
-          "to_swimlane": "EMEA",
+          "from_swimlane": "Nordics",
+          "to_swimlane": "Nordics",
           "moved_by": "demo3",
           "moved_at": "2026-02-14T00:00:00+00:00",
           "notes": "",
@@ -3387,8 +3651,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "EMEA",
-          "to_swimlane": "EMEA",
+          "from_swimlane": "Nordics",
+          "to_swimlane": "Nordics",
           "moved_by": "demo3",
           "moved_at": "2026-02-17T00:00:00+00:00",
           "notes": "",
@@ -3451,6 +3715,39 @@
           "to_value": "2026-03-18",
           "actor": "demo2",
           "created_at": "2026-02-09T08:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Walk their auditors through our SOC 2 report",
+          "actor": "demo1",
+          "created_at": "2026-02-09T14:52:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-02-10T03:50:24+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo3",
+          "created_at": "2026-02-13T20:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4126,7 +4423,20 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Book onboarding sessions",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -4248,6 +4558,39 @@
           "to_value": "4",
           "actor": "demo1",
           "created_at": "2026-02-23T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-02-24T14:24:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Book onboarding sessions",
+          "actor": "demo1",
+          "created_at": "2026-02-25T19:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo3",
+          "created_at": "2026-03-01T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4662,12 +5005,12 @@
     },
     {
       "title": "Iberian Software -- Platform Migration 200 Users",
-      "description": "UK & Ireland deal. Track buyer steps in the checklist; log every customer touch as a comment.",
+      "description": "EMEA deal. Track buyer steps in the checklist; log every customer touch as a comment.",
       "next_action": "",
       "column": "Proposal Sent",
-      "swimlane": "UK & Ireland",
+      "swimlane": "EMEA",
       "priority": "medium",
-      "assignee": null,
+      "assignee": "demo1",
       "labels": [
         "Strategic"
       ],
@@ -4742,7 +5085,7 @@
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "UK & Ireland",
+          "to_swimlane": "EMEA",
           "moved_by": "demo3",
           "moved_at": "2026-02-14T00:00:00+00:00",
           "notes": "Card created",
@@ -4756,8 +5099,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "UK & Ireland",
-          "to_swimlane": "UK & Ireland",
+          "from_swimlane": "EMEA",
+          "to_swimlane": "EMEA",
           "moved_by": "demo3",
           "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
@@ -4771,8 +5114,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "UK & Ireland",
-          "to_swimlane": "UK & Ireland",
+          "from_swimlane": "EMEA",
+          "to_swimlane": "EMEA",
           "moved_by": "demo3",
           "moved_at": "2026-02-26T00:00:00+00:00",
           "notes": "",
@@ -4786,8 +5129,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "UK & Ireland",
-          "to_swimlane": "UK & Ireland",
+          "from_swimlane": "EMEA",
+          "to_swimlane": "EMEA",
           "moved_by": "demo3",
           "moved_at": "2026-03-04T00:00:00+00:00",
           "notes": "",
@@ -4801,8 +5144,8 @@
         {
           "from_column": "Demo",
           "to_column": "Proposal Sent",
-          "from_swimlane": "UK & Ireland",
-          "to_swimlane": "UK & Ireland",
+          "from_swimlane": "EMEA",
+          "to_swimlane": "EMEA",
           "moved_by": "demo3",
           "moved_at": "2026-03-10T00:00:00+00:00",
           "notes": "",
@@ -4815,6 +5158,17 @@
         }
       ],
       "activities": [
+        {
+          "event_type": "assignee_change",
+          "from_value": "Unassigned",
+          "to_value": "demo1",
+          "actor": "demo3",
+          "created_at": "2026-02-15T04:48:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
         {
           "event_type": "label_change",
           "from_value": "",
@@ -4852,7 +5206,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Update CRM record",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-18T07:40:48+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4863,7 +5217,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Present ROI analysis",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-18T21:30:14.400000+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4874,7 +5228,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Map procurement process",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-19T11:19:40.800000+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4885,7 +5239,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Legal review of terms",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-20T01:09:07.200000+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4896,7 +5250,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Send follow-up email",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-20T14:58:33.600000+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4962,7 +5316,7 @@
           "sub_column": "Under evaluation",
           "reason": "",
           "cause": "move",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "movement_index": null
@@ -4975,7 +5329,7 @@
           "sub_column": "Revisions requested",
           "reason": "",
           "cause": "move",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-03-10T00:00:00+00:00",
           "imported_from_username": null,
           "movement_index": null
@@ -4989,7 +5343,7 @@
       "description": "",
       "next_action": "",
       "column": "Demo",
-      "swimlane": "Middle East",
+      "swimlane": "UK & Ireland",
       "priority": "high",
       "assignee": "demo1",
       "labels": [
@@ -5021,13 +5375,32 @@
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Build a claims processing demo",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Identify decision maker",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Send follow-up email",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "Middle East",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo3",
           "moved_at": "2026-02-26T00:00:00+00:00",
           "notes": "Card created",
@@ -5041,8 +5414,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "Middle East",
-          "to_swimlane": "Middle East",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo3",
           "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
@@ -5056,8 +5429,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "Middle East",
-          "to_swimlane": "Middle East",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo3",
           "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "",
@@ -5071,8 +5444,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "Middle East",
-          "to_swimlane": "Middle East",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo3",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -5135,6 +5508,61 @@
           "to_value": "2026-02-28",
           "actor": "demo1",
           "created_at": "2026-02-28T06:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Build a claims processing demo",
+          "actor": "demo1",
+          "created_at": "2026-02-28T16:48:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo1",
+          "created_at": "2026-03-01T07:12:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Send follow-up email",
+          "actor": "demo1",
+          "created_at": "2026-03-01T21:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Build a claims processing demo",
+          "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Identify decision maker",
+          "actor": "demo2",
+          "created_at": "2026-03-06T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -9663,7 +10091,7 @@
       "column": "Negotiation",
       "swimlane": "Middle East",
       "priority": "high",
-      "assignee": null,
+      "assignee": "demo1",
       "labels": [
         "Strategic"
       ],
@@ -9789,6 +10217,17 @@
       ],
       "activities": [
         {
+          "event_type": "assignee_change",
+          "from_value": "Unassigned",
+          "to_value": "demo1",
+          "actor": "demo2",
+          "created_at": "2026-02-17T18:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "label_change",
           "from_value": "",
           "to_value": "+Strategic",
@@ -9825,7 +10264,7 @@
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "In progress",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-03-09T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Security questionnaire",
@@ -10881,7 +11320,7 @@
       "description": "",
       "next_action": "",
       "column": "Negotiation",
-      "swimlane": "LATAM",
+      "swimlane": "UK & Ireland",
       "priority": "medium",
       "assignee": "demo2",
       "labels": [
@@ -10916,16 +11355,16 @@
       "external_ref": null,
       "comments": [
         {
-          "author": "demo1",
-          "body": "Budget confirmed for this quarter. Moving to next stage.",
-          "created_at": "2026-03-10T00:00:00+00:00",
+          "author": "demo2",
+          "body": "Legal review flagged one clause -- minor, will resolve this week.",
+          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
           "body_format": "plain"
         },
         {
-          "author": "demo2",
-          "body": "Legal review flagged one clause -- minor, will resolve this week.",
+          "author": "demo1",
+          "body": "Budget confirmed for this quarter. Moving to next stage.",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -10938,7 +11377,7 @@
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "LATAM",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo3",
           "moved_at": "2026-02-14T00:00:00+00:00",
           "notes": "Card created",
@@ -10952,8 +11391,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "LATAM",
-          "to_swimlane": "LATAM",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo1",
           "moved_at": "2026-02-19T00:00:00+00:00",
           "notes": "",
@@ -10967,8 +11406,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "LATAM",
-          "to_swimlane": "LATAM",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo1",
           "moved_at": "2026-02-24T00:00:00+00:00",
           "notes": "",
@@ -10982,8 +11421,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "LATAM",
-          "to_swimlane": "LATAM",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo1",
           "moved_at": "2026-03-01T00:00:00+00:00",
           "notes": "",
@@ -10997,8 +11436,8 @@
         {
           "from_column": "Demo",
           "to_column": "Proposal Sent",
-          "from_swimlane": "LATAM",
-          "to_swimlane": "LATAM",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo1",
           "moved_at": "2026-03-06T00:00:00+00:00",
           "notes": "",
@@ -11012,8 +11451,8 @@
         {
           "from_column": "Proposal Sent",
           "to_column": "Negotiation",
-          "from_swimlane": "LATAM",
-          "to_swimlane": "LATAM",
+          "from_swimlane": "UK & Ireland",
+          "to_swimlane": "UK & Ireland",
           "moved_by": "demo1",
           "moved_at": "2026-03-11T00:00:00+00:00",
           "notes": "",
@@ -11063,8 +11502,8 @@
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-10T00:00:00+00:00",
+          "actor": "demo2",
+          "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -11074,7 +11513,7 @@
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
-          "actor": "demo2",
+          "actor": "demo1",
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -12092,7 +12531,7 @@
       "description": "",
       "next_action": "",
       "column": "Proposal Sent",
-      "swimlane": "APAC",
+      "swimlane": "ANZ",
       "priority": "medium",
       "assignee": "demo1",
       "labels": [
@@ -12141,13 +12580,26 @@
           "body_format": "plain"
         }
       ],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Draft commercial proposal",
+          "is_checked": true,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Line up a safety reference customer",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "APAC",
+          "to_swimlane": "ANZ",
           "moved_by": "demo3",
           "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "Card created",
@@ -12161,8 +12613,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "APAC",
-          "to_swimlane": "APAC",
+          "from_swimlane": "ANZ",
+          "to_swimlane": "ANZ",
           "moved_by": "demo3",
           "moved_at": "2026-03-01T00:00:00+00:00",
           "notes": "",
@@ -12176,8 +12628,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "APAC",
-          "to_swimlane": "APAC",
+          "from_swimlane": "ANZ",
+          "to_swimlane": "ANZ",
           "moved_by": "demo3",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "",
@@ -12191,8 +12643,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "APAC",
-          "to_swimlane": "APAC",
+          "from_swimlane": "ANZ",
+          "to_swimlane": "ANZ",
           "moved_by": "demo3",
           "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
@@ -12206,8 +12658,8 @@
         {
           "from_column": "Demo",
           "to_column": "Proposal Sent",
-          "from_swimlane": "APAC",
-          "to_swimlane": "APAC",
+          "from_swimlane": "ANZ",
+          "to_swimlane": "ANZ",
           "moved_by": "demo3",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -12259,6 +12711,39 @@
           "to_value": "2026-02-15",
           "actor": "demo3",
           "created_at": "2026-02-27T09:36:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Draft commercial proposal",
+          "actor": "demo1",
+          "created_at": "2026-02-27T21:07:12+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Line up a safety reference customer",
+          "actor": "demo1",
+          "created_at": "2026-02-28T20:09:36+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_checked",
+          "from_value": "",
+          "to_value": "Draft commercial proposal",
+          "actor": "demo3",
+          "created_at": "2026-03-03T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -14269,7 +14754,7 @@
       "attachments": []
     },
     {
-      "title": "Qatar Airways Cargo -- Logistics Board Deal",
+      "title": "Dunmore Air Cargo -- Logistics Board Deal",
       "description": "Opportunity in the EMEA territory. Keep the forecast category and close date current before Monday's pipeline call.",
       "next_action": "",
       "column": "Demo",
@@ -14381,7 +14866,7 @@
           "event_type": "assignee_change",
           "from_value": "Unassigned",
           "to_value": "demo1",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-02T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14392,7 +14877,7 @@
           "event_type": "label_change",
           "from_value": "",
           "to_value": "+Upsell",
-          "actor": "demo1",
+          "actor": "demo3",
           "created_at": "2026-03-02T17:16:48+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14403,7 +14888,7 @@
           "event_type": "priority_change",
           "from_value": "medium",
           "to_value": "low",
-          "actor": "demo2",
+          "actor": "demo1",
           "created_at": "2026-03-02T21:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14414,7 +14899,7 @@
           "event_type": "weight_change",
           "from_value": "1",
           "to_value": "2",
-          "actor": "demo1",
+          "actor": "demo3",
           "created_at": "2026-03-03T01:55:12+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -14425,7 +14910,7 @@
           "event_type": "due_date_change",
           "from_value": "",
           "to_value": "2026-03-21",
-          "actor": "demo3",
+          "actor": "demo2",
           "created_at": "2026-03-03T08:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -15362,9 +15847,9 @@
       "description": "",
       "next_action": "",
       "column": "Negotiation",
-      "swimlane": "ANZ",
+      "swimlane": "Middle East",
       "priority": "high",
-      "assignee": null,
+      "assignee": "demo1",
       "labels": [
         "Renewal",
         "SMB"
@@ -15427,7 +15912,7 @@
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "ANZ",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-01-27T00:00:00+00:00",
           "notes": "Card created",
@@ -15441,8 +15926,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "ANZ",
-          "to_swimlane": "ANZ",
+          "from_swimlane": "Middle East",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-02-01T00:00:00+00:00",
           "notes": "",
@@ -15456,8 +15941,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "ANZ",
-          "to_swimlane": "ANZ",
+          "from_swimlane": "Middle East",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-02-06T00:00:00+00:00",
           "notes": "",
@@ -15471,8 +15956,8 @@
         {
           "from_column": "Discovery",
           "to_column": "Demo",
-          "from_swimlane": "ANZ",
-          "to_swimlane": "ANZ",
+          "from_swimlane": "Middle East",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-02-11T00:00:00+00:00",
           "notes": "",
@@ -15486,8 +15971,8 @@
         {
           "from_column": "Demo",
           "to_column": "Proposal Sent",
-          "from_swimlane": "ANZ",
-          "to_swimlane": "ANZ",
+          "from_swimlane": "Middle East",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-02-16T00:00:00+00:00",
           "notes": "",
@@ -15501,8 +15986,8 @@
         {
           "from_column": "Proposal Sent",
           "to_column": "Negotiation",
-          "from_swimlane": "ANZ",
-          "to_swimlane": "ANZ",
+          "from_swimlane": "Middle East",
+          "to_swimlane": "Middle East",
           "moved_by": "demo3",
           "moved_at": "2026-02-21T00:00:00+00:00",
           "notes": "",
@@ -15515,6 +16000,17 @@
         }
       ],
       "activities": [
+        {
+          "event_type": "assignee_change",
+          "from_value": "Unassigned",
+          "to_value": "demo1",
+          "actor": "demo3",
+          "created_at": "2026-01-28T06:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
         {
           "event_type": "label_change",
           "from_value": "",
@@ -15552,7 +16048,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Draft commercial proposal",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-01-31T12:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -15563,7 +16059,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Present ROI analysis",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-01T06:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -15574,7 +16070,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Map procurement process",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-02T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -15585,7 +16081,7 @@
           "event_type": "checklist_item_added",
           "from_value": "",
           "to_value": "Research account background",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-02-02T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -15618,7 +16114,7 @@
           "event_type": "custom_field_changed",
           "from_value": "",
           "to_value": "Not required",
-          "actor": "demo3",
+          "actor": "demo1",
           "created_at": "2026-03-04T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Security questionnaire",
@@ -23200,10 +23696,10 @@
     },
     {
       "title": "Frankfurt Finance -- Compliance Workflow Deal",
-      "description": "Opportunity in the Southeast Asia territory. Keep the forecast category and close date current before Monday's pipeline call.",
+      "description": "Opportunity in the DACH territory. Keep the forecast category and close date current before Monday's pipeline call.",
       "next_action": "",
       "column": "Discovery",
-      "swimlane": "Southeast Asia",
+      "swimlane": "DACH",
       "priority": "low",
       "assignee": "demo1",
       "labels": [
@@ -23257,7 +23753,7 @@
           "from_column": null,
           "to_column": "Prospect",
           "from_swimlane": null,
-          "to_swimlane": "Southeast Asia",
+          "to_swimlane": "DACH",
           "moved_by": "demo3",
           "moved_at": "2026-03-01T00:00:00+00:00",
           "notes": "Card created",
@@ -23271,8 +23767,8 @@
         {
           "from_column": "Prospect",
           "to_column": "Qualified",
-          "from_swimlane": "Southeast Asia",
-          "to_swimlane": "Southeast Asia",
+          "from_swimlane": "DACH",
+          "to_swimlane": "DACH",
           "moved_by": "demo2",
           "moved_at": "2026-03-06T00:00:00+00:00",
           "notes": "",
@@ -23286,8 +23782,8 @@
         {
           "from_column": "Qualified",
           "to_column": "Discovery",
-          "from_swimlane": "Southeast Asia",
-          "to_swimlane": "Southeast Asia",
+          "from_swimlane": "DACH",
+          "to_swimlane": "DACH",
           "moved_by": "demo2",
           "moved_at": "2026-03-11T00:00:00+00:00",
           "notes": "",

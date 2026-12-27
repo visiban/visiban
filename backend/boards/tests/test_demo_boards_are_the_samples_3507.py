@@ -37,6 +37,9 @@ SPECS = {spec["name"]: spec for spec in BOARDS}
 #: The one board that stays plain on purpose (owner decision on #3507).
 PLAIN = "Simple Kanban"
 
+#: Four plain columns, a WIP limit and a health status, and nothing else of the 1.3 structure (#3529).
+FOUR_COLUMNS = (connected.DEAL_SUPPORT, connected.DEAL_DESK)
+
 #: Ids are a public API contract: the import endpoint takes them.
 FIRST_TWELVE_IDS = (
     "software_development", "sales_overlay", "simple_kanban", "sales_pipeline", "product_roadmap", "customer_support",
@@ -108,7 +111,7 @@ class OneListOfBoardsTests(SimpleTestCase):
         names = [spec["name"] for spec in BOARDS]
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(sorted(e["title"] for e in MANIFEST), sorted(names))
-        self.assertEqual(len(MANIFEST), 22)
+        self.assertEqual(len(MANIFEST), 24)
         for entry in MANIFEST:
             self.assertEqual(ID_BY_NAME[entry["title"]], entry["id"])
 
@@ -117,12 +120,12 @@ class OneListOfBoardsTests(SimpleTestCase):
 
         for sample_id in FIRST_TWELVE_IDS:
             self.assertIsNotNone(sample_boards.get_entry(sample_id), sample_id)
-        self.assertEqual([e["order"] for e in MANIFEST], list(range(1, 23)))
+        self.assertEqual([e["order"] for e in MANIFEST], list(range(1, 25)))
         self.assertEqual({e["id"] for e in MANIFEST[:12]}, set(FIRST_TWELVE_IDS))
 
 
 class StructureOnEverySampleTests(SimpleTestCase):
-    """Every sample but Simple Kanban shows the 1.3 structure, and it agrees with the cards."""
+    """Every sample but Simple Kanban, Deal Support and Deal Desk shows the 1.3 structure, and it agrees with the cards."""
 
     def test_sub_columns_a_check_field_sets_and_health(self):
         for name in SPECS:
@@ -132,6 +135,9 @@ class StructureOnEverySampleTests(SimpleTestCase):
                 checks = [t for c in data["columns"] for t in c["tracks"]]
                 if name == PLAIN:
                     self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], None))
+                    continue
+                if name in FOUR_COLUMNS:
+                    self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], "at_risk"))
                     continue
                 self.assertTrue(split)
                 self.assertTrue(all(2 <= len(c["sub_columns"]) <= 4 for c in split))
@@ -505,11 +511,11 @@ class StructureOnEverySampleTests(SimpleTestCase):
 class LinkedCardsAgreeTests(SimpleTestCase):
     """A child card's progress makes sense under its parent (#3507)."""
 
-    #: The parent's stage at which its children's work goes on.
-    UNDER_WAY = {
-        connected.OVERLAY: "Won", connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build",
-        connected.PIPELINE: "Closed Won",
-    }
+    #: The boards whose cards are deals; their child cards are the help a deal asks for (#3529).
+    SALES = (connected.OVERLAY, connected.PIPELINE)
+
+    #: The parent's stage at which its children's work goes on. A deal has none: it needs help at any open stage.
+    UNDER_WAY = {connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build"}
 
     def test_every_pair(self):
         data = {name: _sample(name) for name in set(connected.DEFAULT_CHILD_BOARDS) | set(connected.DEFAULT_CHILD_BOARDS.values())}
@@ -522,26 +528,273 @@ class LinkedCardsAgreeTests(SimpleTestCase):
 
         for parent_board, parent_title, child_board, child_title, needed, state in connected.LINKS:
             parent, child = card[parent_board, parent_title], card[child_board, child_title]
-            at, under_way = order[parent_board].index(parent["column"]), order[parent_board].index(self.UNDER_WAY[parent_board])
+            at = order[parent_board].index(parent["column"])
+            under_way = order[parent_board].index(self.UNDER_WAY[parent_board]) if parent_board in self.UNDER_WAY else None
             started = [m["moved_at"] for m in child["movements"][1:] if m["movement_type"] == "move"]
             untouched = order[child_board].index(child["column"]) == 0
             with self.subTest(parent=parent_title, child=child_title):
+                if parent_board in self.SALES:
+                    # Nobody asks for help on a deal that does not exist yet.
+                    self.assertGreater(child["created_at"], parent["created_at"])
                 if state in ("planned", "relinked"):
                     self.assertTrue(untouched)
                     self.assertLess(at, order[parent_board].index(needed))
                 elif state == "released":
                     self.assertGreaterEqual(at, order[parent_board].index(needed))
                     self.assertGreater(min(started, default="9"), reached(parent, needed))
-                elif parent_board in (connected.OVERLAY, connected.PIPELINE):
-                    # Delivery work starts after the deal is won.
-                    self.assertEqual(at, under_way)
-                    self.assertGreater(min(started, default="9"), reached(parent, parent["column"]))
+                elif parent_board in self.SALES:
+                    # Help starts while the deal is open, so what a won deal needed was done before it closed (#3529).
+                    if parent["column"] in done[parent_board]:
+                        self.assertEqual(parent["column"], {"Sales Pipeline": "Closed Won"}.get(parent_board, "Won"))
+                        self.assertIn(child["column"], done[child_board])
+                        self.assertLess(max(started), reached(parent, parent["column"]))
+                    elif order[parent_board][at + 1] in done[parent_board]:
+                        # About to close: what it still needs is picked up, or planned for after the close.
+                        self.assertFalse(untouched)
+                    elif at == 0:
+                        self.assertNotIn(child["column"], done[child_board])
                 elif parent["column"] in done[parent_board]:
                     self.assertIn(child["column"], done[child_board])
+                    self.assertLessEqual(max(started), reached(parent, parent["column"]))
                 elif at < under_way:
                     self.assertLessEqual(order[child_board].index(child["column"]), 1)
                 elif at > under_way or _sub_column(data[parent_board], parent) == "Rollout":
                     self.assertFalse(untouched)
+
+    def test_open_deals_have_help_in_several_stages_some_of_it_blocked_or_planned(self):
+        for board in self.SALES:
+            data, child_data = _sample(board), _sample(connected.DEFAULT_CHILD_BOARDS[board])
+            child = {c["title"]: c for c in _active(child_data)}
+            done = {c["name"] for c in data["columns"] if c["is_done"]}
+            stage = {c["title"]: c["column"] for c in _active(data)}
+            rows = [row for row in connected.LINKS if row[0] == board and stage[row[1]] not in done]
+            with self.subTest(board):
+                self.assertGreaterEqual(len({stage[row[1]] for row in rows}), 3)
+                self.assertTrue(any(child[row[3]]["blocked_at"] for row in rows))
+                self.assertTrue(any(row[5] == "planned" for row in rows))
+                self.assertEqual({c["name"] for c in child_data["columns"]}, {child[row[3]]["column"] for row in rows})
+        self.assertEqual(collections.Counter(row[5] for row in connected.LINKS if row[5] in ("relinked", "released")),
+                         {"relinked": 1, "released": 1})
+
+    #: Child board: its columns, then its lanes (#3529).
+    SHAPE = {
+        connected.DEAL_SUPPORT: (
+            ["Requested", "Assigned", "In progress", "Done"],
+            ["Solutions engineering", "Overlay specialists", "Legal and deal desk", "Services", "Executive sponsors"],
+        ),
+        connected.DEAL_DESK: (
+            ["Submitted", "In review", "Needs changes", "Approved"], ["Pricing", "Contract terms", "Security review"],
+        ),
+        connected.DEVELOPMENT: (
+            ["Backlog", "Ready", "In Progress", "In Review", "Testing", "Done"],
+            ["Web App", "Mobile", "API", "Platform", "Infrastructure", "Quality", "Security", "Developer Docs"],
+        ),
+        connected.SOFTWARE: (["Backlog", "In Progress", "Review", "Rollout", "Done"], ["Web app", "API", "Infrastructure"]),
+    }
+
+    def test_the_child_boards_have_the_columns_and_lanes_of_the_design(self):
+        self.assertEqual(set(self.SHAPE), set(connected.DEFAULT_CHILD_BOARDS.values()))
+        for name, (columns, lanes) in self.SHAPE.items():
+            with self.subTest(name):
+                data = _sample(name)
+                self.assertEqual([c["name"] for c in data["columns"]], columns)
+                self.assertEqual([c["name"] for c in data["columns"] if c["is_done"]], columns[-1:])
+                self.assertEqual([s["name"] for s in data["swimlanes"]], lanes)
+
+    #: The two boards whose lanes were wrong: (parent lane, child lane) of every linked pair, by child (#3529).
+    LANES = {
+        "Webhook retry with exponential backoff": ("Integrations", "API"),
+        "Manual replay of failed webhook deliveries": ("Integrations", "API"),
+        "Offline queue for card edits on flaky connections": ("Mobile App", "Mobile"),
+        "Enforce API key scopes on every endpoint": ("Compliance & Security", "API"),
+        "Typed client SDK for the analytics endpoints": ("Analytics", "Platform"),
+        "Add curl examples to the analytics endpoint pages": ("Analytics", "Developer Docs"),
+        "Tablet split view remembers its divider position": ("Mobile App", "Mobile"),
+        "Audit log writer shared by every service": ("Compliance & Security", "Platform"),
+        "Collect audit log evidence for the SOC 2 auditor": ("Compliance & Security", "Security"),
+        "Store saved filter views per board in the API": ("Search & Discovery", "API"),
+        "Add CSP headers to the web app": ("Compliance & Security", "Security"),
+        "Push notification for cards assigned to me": ("Collaboration", "Mobile"),
+        "Keyboard shortcut that opens the command palette": ("Core Platform", "Web App"),
+        "Upgrade PostgreSQL 15 to 16": ("Reliability", "Infrastructure"),
+        "Automated database backups to S3": ("Reliability", "Infrastructure"),
+        "Add health check for the load balancer": ("Reliability", "API"),
+        "Cache board summary: swimlane settings": ("Performance", "API"),
+        "Profile slow query: board header": ("Performance", "API"),
+        "Reduce frontend bundle below 200 KB gzipped": ("Performance", "Web app"),
+        "Write the on-call runbook": ("Reliability", "Infrastructure"),
+        "Set up preview environments for merge requests": ("Reliability", "Infrastructure"),
+        "Tighten validation: attachments": ("Security", "API"),
+        "Add audit log entry: board header": ("Security", "API"),
+    }
+
+    def test_linked_cards_sit_in_the_lane_of_the_team_that_does_the_work(self):
+        lane = {(name, c["title"]): c["swimlane"] for name in SPECS for c in _active(_sample(name))}
+        found = {
+            child: (lane[parent_board, parent], lane[child_board, child])
+            for parent_board, parent, child_board, child, *_rest in connected.LINKS if parent_board not in self.SALES
+        }
+        self.assertEqual(found, self.LANES)
+
+    #: The lane of every child of a deal: the kind of help, or of paperwork, it asks for (#3529).
+    SALES_LANES = {
+        "Walk Harborview's architects through the core ledger design": "Overlay specialists",
+        "Line up a tier-one bank reference for Harborview's deputy CIO": "Executive sponsors",
+        "Answer Harborview's core ledger security questionnaire": "Solutions engineering",
+        "Draft Harborview's core ledger contract terms": "Legal and deal desk",
+        "Assign an overlay AE to Bluefin's claims automation deal": "Overlay specialists",
+        "Prepare Bluefin's claims proof of concept readout": "Solutions engineering",
+        "Approve a three-year ramp for Evergreen's clinical platform": "Legal and deal desk",
+        "Scope services for Evergreen's four new hospitals": "Services",
+        "Settle final terms with Evergreen's procurement team": "Legal and deal desk",
+        "Assign an overlay AE and SA to Keystone's warehouse evaluation": "Overlay specialists",
+        "Write a competitive brief for Keystone's warehouse evaluation": "Solutions engineering",
+        "Turn Granite Peak's data residency redlines": "Legal and deal desk",
+        "Agree two-region terms with Granite Peak's infrastructure team": "Overlay specialists",
+        "Get our CRO on a call with Keystone's VP Operations": "Executive sponsors",
+        "Draft Keystone's base platform renewal proposal": "Legal and deal desk",
+        "Find an underwriting reference customer for Bluefin": "Executive sponsors",
+        "Brief our VP for Bluefin's underwriting alignment call": "Executive sponsors",
+        "Run Altair's fab yield architecture workshop": "Overlay specialists",
+        "Check our state cooperative listing for Orion's fare platform": "Overlay specialists",
+        "Connect Copperline's third NOC to the proof of value": "Solutions engineering",
+        "Prepare Copperline's NOC readout for their SVP": "Solutions engineering",
+        "Draft Copperline's NOC consolidation proposal": "Legal and deal desk",
+        "Draft slides for Orion's public board meeting": "Solutions engineering",
+        "Clear Orion's board meeting slides for public release": "Legal and deal desk",
+        "Answer Halcyon's data residency question for the safety data lake": "Overlay specialists",
+        "Book a security specialist for Copperline's 5G core assessment": "Overlay specialists",
+        "Name a delivery lead for Halcyon's compliance reporting": "Services",
+        "Demo the dashboards to Evergreen's population health team": "Solutions engineering",
+        "Compile Harborview's branch analytics usage review": "Services",
+        "Run the load test for Summit Retail's store inventory sync": "Solutions engineering",
+        "Explain the sepsis model's false positives to Evergreen's clinicians": "Overlay specialists",
+        "Quote the overlay engagement for Keystone's cross-dock pilot": "Legal and deal desk",
+        "Approve a 200-store discount for Atlas Retail Group": "Pricing",
+        "Agree one contract for all Atlas Retail Group stores": "Contract terms",
+        "Approve a volume discount for Brightwave Systems": "Pricing",
+        "Answer Brightwave Systems' security questionnaire": "Security review",
+        "Answer Summit Financial's security questionnaire": "Security review",
+        "Agree multi-year terms with Summit Financial": "Contract terms",
+        "Settle the flagged contract clause with Avon Insurance": "Contract terms",
+        "Answer Avon Insurance's security questionnaire": "Security review",
+        "Approve a multi-year discount for Jeddah Retail": "Pricing",
+        "Answer Cirrus Cloud's security questionnaire": "Security review",
+        "Approve a prepayment discount for Cirrus Cloud": "Pricing",
+        "Answer Coral Coast Health's security questionnaire": "Security review",
+        "Agree a data residency clause with Coral Coast Health": "Contract terms",
+        "Approve a 200-user discount for Iberian Software": "Pricing",
+        "Review Iberian Software's license terms": "Contract terms",
+        "Approve a competitive discount for Outback Mining": "Pricing",
+        "Review the liability cap Outback Mining asked for": "Contract terms",
+        "Draft Acme Corp's annual license contract": "Contract terms",
+        "Approve a three-year discount for Celtic Insurance": "Pricing",
+        "Answer Celtic Insurance's security questionnaire": "Security review",
+        "Approve a package discount for Nordic Finance Group": "Pricing",
+        "Review Frankfurt Finance's data processing agreement": "Contract terms",
+        "Review Vanguard Logistics' renewal and expansion terms": "Contract terms",
+        "Approve a renewal discount for Vanguard Logistics": "Pricing",
+    }
+
+    def test_a_deals_child_cards_sit_in_the_lane_of_the_help_they_ask_for(self):
+        lane = {(name, c["title"]): c["swimlane"] for name in SPECS for c in _active(_sample(name))}
+        found = {
+            child: lane[child_board, child]
+            for parent_board, _parent, child_board, child, *_rest in connected.LINKS if parent_board in self.SALES
+        }
+        self.assertEqual(found, self.SALES_LANES)
+
+    #: The territory of every pipeline deal that waits for paperwork (#3529).
+    DEAL_LANES = {
+        "Atlas Retail Group -- 200-Store Operations Deal": "Japan & Korea",
+        "Brightwave Systems -- 300-Seat Migration from Jira": "EMEA",
+        "Summit Financial -- Compliance Workflow Package": "UK & Ireland",
+        "Avon Insurance -- Claims Processing Board": "UK & Ireland",
+        "Jeddah Retail -- 200-Store Operations License": "Middle East",
+        "Cirrus Cloud -- DevOps Pipeline Board License": "Southeast Asia",
+        "Coral Coast Health -- Patient Journey Board": "Middle East",
+        "Iberian Software -- Platform Migration 200 Users": "EMEA",
+        "Outback Mining -- Safety Incident Board": "ANZ",
+        "Acme Corp -- Annual Platform License": "North America",
+        "Celtic Insurance -- Claims Processing Board": "UK & Ireland",
+        "Nordic Finance Group -- SOC 2 Compliance Package": "Nordics",
+        "Frankfurt Finance -- Compliance Workflow Deal": "DACH",
+        "Vanguard Logistics -- 150-Seat Renewal + Expansion": "DACH",
+    }
+
+    def test_a_deal_that_waits_for_paperwork_sits_in_its_own_territory(self):
+        data = _sample(connected.PIPELINE)
+        parents = {row[1] for row in connected.LINKS if row[0] == connected.PIPELINE}
+        deals = {c["title"]: c for c in _active(data) if c["title"] in parents}
+        self.assertEqual({title: c["swimlane"] for title, c in deals.items()}, self.DEAL_LANES)
+        lanes = {s["name"] for s in data["swimlanes"]}
+        for title, card in deals.items():
+            with self.subTest(title):
+                # A description that names a territory names the card's own.
+                self.assertLessEqual({lane for lane in lanes if lane in card["description"]}, {card["swimlane"]})
+
+    def test_a_parent_waits_on_somebody_else(self):
+        """The one child its parent's own assignee holds is paperwork that was sent back to the rep (#3529)."""
+        cards = {(name, c["title"]): c for name in SPECS for c in _active(_sample(name))}
+        for parent_board, parent_title, child_board, child_title, *_rest in connected.LINKS:
+            parent, child = cards[parent_board, parent_title], cards[child_board, child_title]
+            with self.subTest(parent=parent_title, child=child_title):
+                if (child_board, child["column"]) == (connected.DEAL_DESK, "Needs changes"):
+                    self.assertIsNotNone(child["assignee"])
+                    self.assertEqual(child["assignee"], parent["assignee"])
+                elif child["assignee"]:
+                    self.assertNotEqual(child["assignee"], parent["assignee"])
+
+    #: (parent board, parent, how its comment starts, child): the comment that raises the need for a child.
+    RAISED_BY = (
+        (connected.OVERLAY, "Core ledger modernization", "Deputy CIO wants a reference", "Line up a tier-one bank reference for Harborview's deputy CIO"),
+        (connected.OVERLAY, "Claims automation proof of concept", "Requesting an OAE", "Assign an overlay AE to Bluefin's claims automation deal"),
+        (connected.OVERLAY, "Warehouse automation competitive eval", "No overlay AE or SA", "Assign an overlay AE and SA to Keystone's warehouse evaluation"),
+        (connected.OVERLAY, "Underwriting workflow expansion", "Underwriting leadership wants a reference", "Find an underwriting reference customer for Bluefin"),
+        (connected.OVERLAY, "Pharmacovigilance data lake", "Compliance flagged", "Answer Halcyon's data residency question for the safety data lake"),
+        (connected.PIPELINE, "Avon Insurance -- Claims Processing Board", "Legal review flagged", "Settle the flagged contract clause with Avon Insurance"),
+        (connected.PIPELINE, "Frankfurt Finance -- Compliance Workflow Deal", "Legal review flagged", "Review Frankfurt Finance's data processing agreement"),
+        (connected.OVERLAY, "Contract renewal at risk", "Asked our CRO", "Get our CRO on a call with Keystone's VP Operations"),
+        (connected.OVERLAY, "Store inventory integration", "Load test scheduled", "Run the load test for Summit Retail's store inventory sync"),
+    )
+    #: The same, for the comment that reports a child as done.
+    REPORTED_BY = (
+        (connected.OVERLAY, "Pharmacovigilance data lake", "Residency response accepted", "Answer Halcyon's data residency question for the safety data lake"),
+        (connected.OVERLAY, "NOC consolidation observability", "Firewall change landed", "Connect Copperline's third NOC to the proof of value"),
+        (connected.OVERLAY, "Clinical data platform expansion", "Services scoping done", "Scope services for Evergreen's four new hospitals"),
+    )
+
+    def test_a_deals_comments_and_its_childrens_dates_tell_one_story(self):
+        cards = {(name, c["title"]): c for name in SPECS for c in _active(_sample(name))}
+
+        def written(board, parent, start):
+            return next(c["created_at"] for c in cards[board, parent]["comments"] if c["body"].startswith(start))
+
+        for board, parent, start, child in self.RAISED_BY:
+            with self.subTest(child=child, comment=start):
+                self.assertLessEqual(written(board, parent, start), cards[connected.DEFAULT_CHILD_BOARDS[board], child]["created_at"])
+        for board, parent, start, child in self.REPORTED_BY:
+            with self.subTest(child=child, comment=start):
+                done = cards[connected.DEFAULT_CHILD_BOARDS[board], child]["movements"][-1]["moved_at"]
+                self.assertGreaterEqual(written(board, parent, start), done)
+        # The firewall change let the last NOC in, so it was not connected while the deal still said two of three.
+        self.assertLess(
+            written(connected.OVERLAY, "NOC consolidation observability", "Proof of value is live on two of three"),
+            cards[connected.DEAL_SUPPORT, "Connect Copperline's third NOC to the proof of value"]["movements"][-1]["moved_at"],
+        )
+
+    def test_what_is_rolling_out_is_in_the_current_release(self):
+        rollout = [c for c in _active(_sample(connected.SOFTWARE)) if c["column"] == "Rollout"]
+        self.assertTrue(rollout)
+        self.assertEqual({c["custom_field_values"].get("Target release") for c in rollout}, {"1.4"})
+
+    def test_a_child_is_in_rollout_under_an_initiative_that_has_not_shipped(self):
+        program, team = _sample(connected.PROGRAM_BOARD_NAME), _sample(connected.SOFTWARE)
+        stage = {c["title"]: c["column"] for c in _active(program)}
+        column = {c["title"]: c["column"] for c in _active(team)}
+        parents = [row[1] for row in connected.LINKS if row[2] == connected.SOFTWARE and column[row[3]] == "Rollout"]
+        self.assertTrue(parents)
+        self.assertNotIn("Shipped", {stage[p] for p in parents})
 
     def test_an_initiative_or_feature_under_way_has_a_child_under_way(self):
         for board in (connected.PROGRAM_BOARD_NAME, connected.ROADMAP):
@@ -552,6 +805,159 @@ class LinkedCardsAgreeTests(SimpleTestCase):
                 children = [row[3] for row in connected.LINKS if row[:2] == (board, card["title"]) and row[5] is None]
                 if children and card["column"] == self.UNDER_WAY[board]:
                     self.assertTrue(any(column[t] != first for t in children), card["title"])
+
+
+class _SalesChildBoardTests:
+    """What Deal Support and Deal Desk have in common: every card is for one deal and says whose (#3529)."""
+
+    BOARD = PARENT = ""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.data = _sample(cls.BOARD)
+        cls.cards = {c["title"]: c for c in _active(cls.data)}
+
+    def _customer(self, deal):
+        raise NotImplementedError
+
+    def test_every_card_belongs_to_one_deal_and_names_its_customer(self):
+        rows = {row[3]: row for row in connected.LINKS if row[2] == self.BOARD}
+        self.assertEqual(len(rows), sum(row[2] == self.BOARD for row in connected.LINKS))
+        self.assertEqual(set(rows), set(self.cards))
+        self.assertEqual({c["swimlane"] for c in self.cards.values()}, {s["name"] for s in self.data["swimlanes"]})
+        for title, card in self.cards.items():
+            with self.subTest(title):
+                self.assertEqual(rows[title][0], self.PARENT)
+                customer = self._customer(rows[title][1])
+                self.assertEqual(card["custom_field_values"]["Customer"], customer)
+                self.assertIn(customer.split()[0], title)
+                self.assertTrue(card["description"])
+
+    def test_an_open_block_started_in_the_column_the_card_is_in(self):
+        blocked = [c for c in self.cards.values() if c["blocked_at"]]
+        self.assertTrue(blocked)
+        for card in blocked:
+            with self.subTest(card["title"]):
+                self.assertGreater(card["blocked_at"], card["movements"][-1]["moved_at"])
+
+    def _in(self, column):
+        return [c for c in self.cards.values() if c["column"] == column]
+
+    def _limit(self, column):
+        return next(c["wip_limit"] for c in self.data["columns"] if c["name"] == column)
+
+
+class DealSupportTests(_SalesChildBoardTests, SimpleTestCase):
+    """The child board of the overlay: who has my request? (#3529)"""
+
+    BOARD, PARENT = connected.DEAL_SUPPORT, connected.OVERLAY
+
+    def _customer(self, deal):
+        return next(c["swimlane"] for c in _active(_sample(connected.OVERLAY)) if c["title"] == deal)
+
+    def test_a_request_has_an_assignee_exactly_when_somebody_picked_it_up(self):
+        for card in self.cards.values():
+            with self.subTest(card["title"]):
+                self.assertEqual(card["assignee"] is None, card["column"] == "Requested")
+
+    def test_nobody_is_assigned_before_the_request_leaves_requested(self):
+        """Archived cards too: their history is written by a second generator (#3529)."""
+        archived = set()
+        for card in self.data["cards"]:
+            assigned = [a["created_at"] for a in card["activities"] if a["event_type"] == "assignee_change"]
+            if not assigned:
+                continue
+            left = [m["moved_at"] for m in card["movements"] if m["from_column"] == "Requested"]
+            with self.subTest(card["title"]):
+                self.assertTrue(left)
+                self.assertGreaterEqual(min(assigned), min(left))
+            archived.add(bool(card["archived_at"]))
+        self.assertEqual(archived, {True, False})
+
+    def test_an_unfilled_overlay_role_is_a_request_nobody_has(self):
+        """The overlay's own coverage gaps: a deal that says it has no AE or SA has its request in Requested."""
+        for title in (
+            "Assign an overlay AE to Bluefin's claims automation deal",
+            "Assign an overlay AE and SA to Keystone's warehouse evaluation",
+        ):
+            self.assertEqual((self.cards[title]["column"], self.cards[title]["swimlane"]), ("Requested", "Overlay specialists"))
+
+    def test_waiting_on_a_customer_is_the_blocked_flag_with_a_reason(self):
+        blocked = [c for c in self.cards.values() if c["blocked_at"]]
+        self.assertEqual(len(blocked), 2)
+        self.assertTrue(all(c["blocked_reason"] and c["column"] == "In progress" for c in blocked))
+
+    def test_its_health_note_states_facts(self):
+        self.assertEqual(
+            self.data["health_status_note"],
+            "In progress is two over its limit, two requests for an overlay specialist have waited more than a week, "
+            "and two wait on the customer.",
+        )
+        self.assertEqual(len(self._in("In progress")), self._limit("In progress") + 2)
+        anchor = sample_export.SAMPLE_DATE_ANCHOR
+        waiting = [
+            c for c in self._in("Requested") if c["swimlane"] == "Overlay specialists"
+            and (anchor - datetime.datetime.fromisoformat(c["created_at"])).days >= 7
+        ]
+        self.assertEqual(len(waiting), 2)
+
+
+class DealDeskTests(_SalesChildBoardTests, SimpleTestCase):
+    """The child board of the pipeline: who is holding the paperwork? (#3529)"""
+
+    BOARD, PARENT = connected.DEAL_DESK, connected.PIPELINE
+
+    def _customer(self, deal):
+        return deal.split(" -- ")[0]
+
+    def test_every_card_that_needs_changes_says_what_to_change(self):
+        cards = self._in("Needs changes")
+        self.assertTrue(cards)
+        for card in cards:
+            with self.subTest(card["title"]):
+                self.assertTrue(any(c["body"].startswith("Sent back: ") for c in card["comments"]))
+
+    def test_an_approved_request_was_sent_back_only_if_its_comment_says_why(self):
+        sent_back = 0
+        for card in self._in("Approved"):
+            with self.subTest(card["title"]):
+                stay = [m["moved_at"] for m in card["movements"] if "Needs changes" in (m["from_column"], m["to_column"])]
+                written = [c["created_at"] for c in card["comments"] if c["body"].startswith("Sent back: ")]
+                self.assertEqual(len(stay), 2 * len(written))
+                if written:
+                    sent_back += 1
+                    self.assertTrue(stay[0] <= written[0] < stay[1])
+        self.assertEqual(sent_back, len(SPECS[self.BOARD]["rework"]["cards"]))
+
+    def test_most_finished_requests_were_approved_the_first_time(self):
+        finished = [c for c in self.data["cards"] if c["archived_at"]]
+        sent_back = [c for c in finished if any(m["to_column"] == "Needs changes" for m in c["movements"])]
+        self.assertGreater(len(sent_back), 0)
+        self.assertLess(len(sent_back), len(finished) / 2)
+
+    def test_somebody_is_reviewing_what_is_in_review(self):
+        self.assertTrue(all(c["assignee"] for c in self.cards.values() if c["column"] != "Submitted"))
+
+    def test_questionnaires_agree_with_the_deals_own_check(self):
+        """An approved questionnaire was returned to the buyer; one under way is In progress on the deal."""
+        deals = {c["title"]: c["custom_field_values"].get("Security questionnaire") for c in _active(_sample(connected.PIPELINE))}
+        expected = {"Approved": "Returned", "Submitted": None}
+        rows = [row for row in connected.LINKS if row[2] == self.BOARD and "questionnaire" in row[3]]
+        self.assertTrue(rows)
+        for row in rows:
+            with self.subTest(row[3]):
+                self.assertEqual(self.cards[row[3]]["swimlane"], "Security review")
+                self.assertEqual(deals[row[1]], expected.get(self.cards[row[3]]["column"], "In progress"))
+
+    def test_its_health_note_states_facts(self):
+        self.assertEqual(
+            self.data["health_status_note"],
+            "In review is one over its limit, four requests are back with the rep for changes, and one waits on a customer's counsel.",
+        )
+        self.assertEqual(len(self._in("In review")), self._limit("In review") + 1)
+        self.assertEqual(len(self._in("Needs changes")), 4)
+        self.assertEqual(["counsel" in c["blocked_reason"] for c in self.cards.values() if c["blocked_at"]], [True])
 
 
 class FieldValuesArePlausibleTests(SimpleTestCase):
@@ -845,6 +1251,12 @@ class ConnectedPairsAreSkippedCleanlyTests(TestCase):
             CardParentLink.objects.count(), sum(1 for row in connected.LINKS if row[0] == connected.ROADMAP),
         )
         self.assertEqual(Board.objects.get(name=connected.ROADMAP).default_child_board.name, connected.DEVELOPMENT)
+
+    def test_the_pipeline_and_its_deal_desk_are_linked_without_the_overlay(self):
+        self._seed(connected.PIPELINE, connected.DEAL_DESK)
+        rows = {row[3] for row in connected.LINKS if row[0] == connected.PIPELINE}
+        self.assertEqual(set(CardParentLink.objects.values_list("child__title", flat=True)), rows)
+        self.assertEqual(Board.objects.get(name=connected.PIPELINE).default_child_board.name, connected.DEAL_DESK)
 
     def test_a_parent_without_its_child_board_gets_no_link_and_no_children_setting(self):
         self._seed(connected.PIPELINE)

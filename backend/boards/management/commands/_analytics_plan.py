@@ -109,8 +109,19 @@ def _hours(days):
     return round(days * 24) / 24
 
 
+#: On a board with a rework column, one finished card in this many was sent back.
+REWORK_EVERY = 4
+
+
+def _skip_step(card, step):
+    """Take ``step`` out of the card's walk: the column before it keeps the time."""
+    card.arrivals = [arrival for arrival in card.arrivals if arrival[0] != step]
+    if card.block:
+        card.block.step = max(i for i, (_, at) in enumerate(card.arrivals[:-1]) if at >= card.block.start)
+
+
 def plan(key, path_len, lane_count, *, gated_step=None, gate_count=0,
-         recent=RECENT_PER_LANE, older=OLDER_PER_LANE):
+         recent=RECENT_PER_LANE, older=OLDER_PER_LANE, rework_step=None):
     """Plan the finished cards for one board.
 
     ``path_len`` is the number of columns a card walks, from the first column
@@ -118,11 +129,16 @@ def plan(key, path_len, lane_count, *, gated_step=None, gate_count=0,
     of a stage split into sub-columns and ``gate_count`` its number of gates
     (sub-columns minus one): each card passing through it passes every gate,
     the last one well before it leaves, so the time in the last sub-column
-    (#1102 "wait") is a real share of the stage. Returns a list of
+    (#1102 "wait") is a real share of the stage. ``rework_step`` is the path
+    index of a column a card enters only when it is sent back (#3529): one card
+    in ``REWORK_EVERY`` walks through it and the rest skip it. It draws no random
+    numbers, so a plan without it is unchanged. Returns a list of
     ``PlannedCard``, lane by lane, oldest first.
     """
     if path_len < 2:
         raise ValueError("a finished card needs at least a first and a done column")
+    if rework_step is not None and (rework_step == gated_step or not 0 < rework_step < path_len - 1):
+        raise ValueError("a rework column lies between the first and the done column and has no gates")
     cards = []
     for lane in range(lane_count):
         name, start_mult, end_mult, blocked = LANE_PROFILES[lane % len(LANE_PROFILES)]
@@ -148,6 +164,8 @@ def plan(key, path_len, lane_count, *, gated_step=None, gate_count=0,
                 cycle = max(0.5, BASE_CYCLE_DAYS * mult * rng.uniform(0.75, 1.3))
                 cards.append(_plan_card(rng, lane, seq, name, done, cycle, path_len,
                                         gated_step, gate_count, blocked))
+                if rework_step is not None and seq % REWORK_EVERY:
+                    _skip_step(cards[-1], rework_step)
     return cards
 
 

@@ -55,7 +55,8 @@ _POINTS = {
     "Profile slow query": (3, 5, 3), "Add audit log entry": (2, 3, 2), "Update dependency": (1, 2, 1),
 }
 _RELEASES = {
-    "Backlog": ("1.5", "Later", "1.5", "Later", "1.4"), "In Progress": ("1.4", "1.5"), "Review": ("1.4", "1.4", "1.5"), "Done": ("1.4",),
+    "Backlog": ("1.5", "Later", "1.5", "Later", "1.4"), "In Progress": ("1.4", "1.5"), "Review": ("1.4", "1.4", "1.5"),
+    "Done": ("1.4",),
 }
 
 
@@ -195,7 +196,7 @@ VALUES = {
     "Software Team": _software, "Property Management": _property, "Construction": _construction,
     "Sales Territory": _territory, "Content Moderation": _moderation, "Logistics Exceptions": _logistics,
 }
-#: The connected boards have hand-written cards only; their values need the due date and labels too.
+#: Customer Implementation and Platform Program have hand-written cards only; their values need the due date and labels too.
 CONNECTED_VALUES = {"Customer Implementation": _implementation, "Platform Program": _program}
 
 
@@ -203,7 +204,6 @@ PLACES = {
     # By what the card's own checklist and comments say is done.
     "Software Team": {"Review": {
         "Add keyboard shortcut to create a card": 1, "Paginate movement history": 0, "Audit endpoints for IDOR": 0,
-        "Reduce frontend bundle below 200 KB gzipped": 0,
     }},
     "Property Management": {"In Progress": {
         "Kitchen sink leaking under cabinet": 1, "Turnover: repaint and deep clean": 0,

@@ -9,7 +9,7 @@ This page is the build spec for the redesigned Board view. It records the design
 
 **Status:** Shipped in 1.3, except where a section says "decided, not built" or names an open issue. The work was tracked in #2259 and its child issues #2269 to #2279, then #2763, #2926, #2927 and the board header and toolbar reorganization (#3121: #3122 to #3126 shipped; #3127 open), all labeled `board-redesign`. Where this page and `frontend/ui-conventions/shell-and-navigation.md` disagree on the board chrome, the conventions file and the code win; report the drift.
 
-**Watch out:** Every card, name and number in the screenshots is sample data (`board-redesign/sample-board.json`). Probability, weighted value, the lane fields "Team size" and "Forecast", and the track states are invented for the sample.
+**Watch out:** Every card, name and number in the screenshots is sample data (`board-redesign/sample-board.json`). Probability, weighted value, the lane fields "Team size" and "Forecast", and the track states are invented for the sample. One EMEA deal in Demo was later renamed to "Dunmore Air Cargo" in the sample data and artboards; the reference PNGs still show its earlier name.
 
 ## What wins when sources disagree
 

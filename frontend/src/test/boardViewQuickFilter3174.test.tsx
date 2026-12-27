@@ -10,7 +10,8 @@ import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Column, User } from '../types'
 import { updateQuietDefaultsPrefs } from '../api/auth'
-import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
+import { getLensConnection } from '../api/gitLens'
+import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useAdvancedFiltersBoardId, useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 
@@ -93,13 +94,27 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
     <div data-testid={`swim-${swimlane.id}`} data-filtered={filteredCardIds ? [...filteredCardIds].sort((x, y) => x - y).join(',') : 'none'} />
   ),
 }))
-// FilterPanel double: exposes the open request BoardView sends it (the "Matching any" chip's path).
-vi.mock('../components/Board/FilterPanel', async (orig) => ({
-  ...(await orig<typeof import('../components/Board/FilterPanel')>()),
-  default: ({ request }: { request: { target: string; rowId: string } | null }) => (
-    <div data-testid="filter-panel" data-request={request ? `${request.target}:${request.rowId}` : ''} />
-  ),
+// FilterPanel double: exposes the open request BoardView sends it (the "Matching any" chip's path). A test that
+// needs the real panel (#3537, the request is dropped once served) sets `panel.real`.
+const panel = vi.hoisted(() => ({ real: false }))
+vi.mock('../components/Board/FilterPanel', async (orig) => {
+  const actual = await orig<typeof import('../components/Board/FilterPanel')>()
+  const Real = actual.default
+  return {
+    ...actual,
+    default: (props: React.ComponentProps<typeof Real>) => panel.real ? <Real {...props} /> : (
+      <div data-testid="filter-panel" data-request={props.request ? `${props.request.target}:${props.request.rowId}` : ''} />
+    ),
+  }
+})
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({
+  useIsPhoneViewport: () => phone.on,
+  useIsStackedRail: () => false,
 }))
+vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn().mockResolvedValue(null) }))
+vi.mock('../components/Board/Lens/LensView', () => ({ default: () => <div data-testid="lens-view" /> }))
+vi.mock('../components/Board/Lens/LensToolbar', () => ({ default: () => null }))
 vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-mode-stub" /> }))
 vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
 vi.mock('../api/auth', async (orig) => ({
@@ -373,6 +388,10 @@ function SwitchProbe() {
   return <output data-testid="switch-probe">{snapshot ? `${snapshot.boardId}:${snapshot.checked ? 'on' : 'off'}:${snapshot.locked ? 'locked' : 'free'}` : 'none'}</output>
 }
 const probe = () => screen.getByTestId('switch-probe').textContent
+function FiltersProbe() {
+  return <output data-testid="filters-probe">{useAdvancedFiltersBoardId() ?? 'none'}</output>
+}
+const filtersOffer = () => screen.getByTestId('filters-probe').textContent
 
 function renderAs(role: 'admin' | 'member', overrides: Partial<BoardFull> = {}, onUserUpdated = vi.fn()) {
   const board = makeBoard({
@@ -382,7 +401,7 @@ function renderAs(role: 'admin' | 'member', overrides: Partial<BoardFull> = {}, 
   })
   mockBoardContextValue = defaultContext({ board })
   const currentUser = role === 'admin' ? fakeUser : memberUser
-  return { onUserUpdated, ...render(<><SwitchProbe /><BoardView currentUser={currentUser} onUserUpdated={onUserUpdated} /></>) }
+  return { onUserUpdated, ...render(<><SwitchProbe /><FiltersProbe /><BoardView currentUser={currentUser} onUserUpdated={onUserUpdated} /></>) }
 }
 
 describe('BoardView — ⌘K bridge (#3174)', () => {
@@ -463,5 +482,110 @@ describe('BoardView — ⌘K bridge (#3174)', () => {
     act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
     expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
     expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+  })
+
+  it.each([
+    ['Summary', 'view=summary', 'summary-view'],
+    ['Analytics', 'view=analytics', 'analytics-view'],
+    ['Children', 'show=children', 'children-mode-stub'],
+  ])('%s draws no Filters panel: not offered, the event is ignored, nothing opens later (#3537)', async (_name, search, stub) => {
+    renderAs('member', { cards_can_have_children: true })
+    expect(filtersOffer()).toBe('1')
+    act(() => navigateTo(search))
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(filtersOffer()).toBe('none')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    act(() => navigateTo(''))
+    expect(await screen.findByTestId('filter-panel')).toHaveAttribute('data-request', '')
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
+  })
+
+  it('Matrix mode draws the Filters panel: offered, and the event opens it (#3537)', async () => {
+    renderAs('member', { custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
+    act(() => navigateTo('layout=matrix'))
+    expect(await screen.findByTestId('matrix-stub')).toBeInTheDocument()
+    expect(filtersOffer()).toBe('1')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+  })
+
+  it('a served request is not replayed to the panel after leaving the Board tab (#3537)', async () => {
+    renderAs('member')
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('data-request', 'join:join')
+    act(() => navigateTo('view=summary'))
+    expect(await screen.findByTestId('summary-view')).toBeInTheDocument()
+    act(() => navigateTo(''))
+    expect(await screen.findByTestId('filter-panel')).toHaveAttribute('data-request', '')
+  })
+
+  it('a served request does not reopen the panel when the window crosses 600px, and the next one still opens it (#3537)', async () => {
+    panel.real = true
+    try {
+      const user = userEvent.setup()
+      mockBoardContextValue = defaultContext({ board: makeBoard({ columns: COLUMNS, cards: CARDS, current_user_role: 'member' }) })
+      const view = render(<BoardView currentUser={memberUser} />)
+      const ask = () => act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+      const sheet = () => screen.queryByRole('dialog', { name: 'Filters' })
+      ask()
+      expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(sheet()).toBeNull()
+      // Focus still goes back to the Filters button after the request is dropped.
+      expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus()
+      phone.on = true
+      view.rerender(<BoardView currentUser={memberUser} />)
+      expect(sheet()).toBeNull()
+      phone.on = false
+      view.rerender(<BoardView currentUser={memberUser} />)
+      expect(sheet()).toBeNull()
+      ask()
+      expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+    } finally {
+      panel.real = false
+      phone.on = false
+    }
+  })
+
+  it.each([
+    ['Summary', 'view=summary', 'summary-view', '/'],
+    ['Summary', 'view=summary', 'summary-view', 'f'],
+    ['Analytics', 'view=analytics', 'analytics-view', '/'],
+    ['Analytics', 'view=analytics', 'analytics-view', 'f'],
+    ['History', 'view=history', 'movement-history-view', '/'],
+    ['History', 'view=history', 'movement-history-view', 'f'],
+    ['Children mode', 'show=children', 'children-mode-stub', '/'],
+    ['Children mode', 'show=children', 'children-mode-stub', 'f'],
+  ])('%s: `%s` %s %s is left alone and no filter bar is open on return (#3537)', async (_name, search, stub, key) => {
+    renderAs('member', { cards_can_have_children: true })
+    act(() => navigateTo(search))
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(fireEvent.keyDown(document.body, { key })).toBe(true)
+    act(() => navigateTo(''))
+    expect(await screen.findByTestId('filter-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
+  })
+
+  // The Lens row is Lens's own state: `f` toggles it there (boardView.test), and neither key reaches the board's bar.
+  it.each([['/', true], ['f', false]])('Lens: `%s` does not open the board filter bar (#3537)', async (key, leftAlone) => {
+    vi.mocked(getLensConnection).mockResolvedValueOnce({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: COLUMNS, cards: CARDS }) })
+    render(<BoardView currentUser={{ ...memberUser, git_lens_enabled: true }} />)
+    // With a lens configured and no ?view=, the board lands on Lens.
+    expect(await screen.findByTestId('lens-view')).toBeInTheDocument()
+    expect(fireEvent.keyDown(document.body, { key })).toBe(leftAlone)
+    act(() => navigateTo('view=board'))
+    expect(await screen.findByTestId('filter-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
+  })
+
+  it.each([['Cards', ''], ['Matrix', 'layout=matrix']])('%s mode: `/` and `f` still work the filter bar (#3537)', async (_name, search) => {
+    renderAs('member', { custom_field_definitions: [{ id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }] as never })
+    act(() => navigateTo(search))
+    expect(fireEvent.keyDown(document.body, { key: '/' })).toBe(false)
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    expect(fireEvent.keyDown(document.body, { key: 'f' })).toBe(false)
+    await waitFor(() => expect(screen.queryByTestId('filter-bar')).toBeNull())
   })
 })
