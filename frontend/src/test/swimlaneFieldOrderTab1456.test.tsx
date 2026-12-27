@@ -250,6 +250,8 @@ describe('Field order for (#1456)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change where this field shows.")
     pickOption(picker(), 'Acme Corp')
     expect(screen.queryByRole('alert')).toBeNull()
+    pickOption(picker(), /^All swimlanes/)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('the first drop gives the lane its own order, saved at once, and leaves the board order', async () => {

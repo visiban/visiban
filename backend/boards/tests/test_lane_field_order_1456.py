@@ -138,6 +138,13 @@ class LaneWriteTests(_Base):
         self.assertIn(self._patch([self.c.pk], client=self._client()).status_code, (401, 403))
         self.assertIsNone(self._stored())
 
+    def test_a_site_admin_with_access_to_all_content_sets_the_order(self):
+        user = _make_user("lfo_site_admin")
+        user.is_site_admin = user.can_access_all_content = True
+        user.save(update_fields=["is_site_admin", "can_access_all_content"])
+        self.assertEqual(self._patch([self.c.pk], client=self._client(user)).status_code, 200)
+        self.assertEqual(self._stored(), [self.c.pk])
+
     def test_put_and_create_take_the_same_roles(self):
         clients = [(self._client(_make_user("lfo_out2")), (404, 404))]
         for role, put, post in (("viewer", 403, 403), ("collaborator", 403, 403), ("member", 403, 403), ("admin", 200, 201)):
