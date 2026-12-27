@@ -32,6 +32,7 @@ import { UNAPPLIED_NOTE, useAnalyticsOverviewData } from "./useAnalyticsOverview
 import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
 import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
+import ThroughputForecast from "./ThroughputForecast";
 import { useFlowDrill } from "./useFlowDrill";
 import type { DrillLink } from "./analyticsUrlState";
 import { periodKey } from "./analyticsUrlState";
@@ -156,15 +157,17 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
  * keeps the previous answers on screen, dimmed, until the new ones are in.
  */
 export default function AnalyticsOverview({
-  boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
+  boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels: labelsProp, columns: columnsProp = [], currentUserRole = null,
   onOpenCard: onOpenCardProp, onEditThresholds, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone, commitmentColumnName,
   parents = { status: "loading" }, onParentRejected, drillLink = null, onDrillLinkChange, onCopyDrillLink,
   refreshToken = 0, onLoadingChange,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
+  const labels = useSameContent(labelsProp);
   const columns = useSameContent(columnsProp);
   const onOpenCard = useStableCallback(onOpenCardProp);
   const onGoToBoard = useStableCallback(onGoToBoardProp);
+  const rejectParent = useStableCallback(onParentRejected);
   const [ownBreakdown, setOwnBreakdown] = useState<Breakdown>(NO_BREAKDOWN);
   const breakdown = breakdownProp ?? ownBreakdown;
   // Which group is isolated (its index in the response's groups); changing the breakdown clears it.
@@ -529,7 +532,7 @@ export default function AnalyticsOverview({
               </RegionSlot>
             </div>
           </AnalyticsQuestion>
-          <AnalyticsQuestion id="fast" title="How fast does work move?" hint="How long finished work took and how much finishes each week.">
+          <AnalyticsQuestion id="fast" title="How fast does work move?" hint="How long finished work took, how much finishes each week, and what that pace means for what comes next.">
             <ChartRow>
               <RegionSlot busy={busy}>
                 {throughput
@@ -547,6 +550,18 @@ export default function AnalyticsOverview({
                 <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} activeParentId={shownFilters.parentId ?? null} isolated={isolated} />
               </RegionSlot>
             )}
+            {/* Not in a RegionSlot: a filter change clears the forecast instead of dimming it (#1100). */}
+            <ThroughputForecast
+              boardId={boardId}
+              filters={dataFilters}
+              swimlanes={swimlanes}
+              labels={labels}
+              parentTitle={parents.status === "ready" ? parents.data.parents.find((p) => p.id === dataFilters.parentId)?.title : undefined}
+              timeZone={zone}
+              refreshToken={refreshToken}
+              paused={loading || heatmap.loading}
+              onParentRejected={rejectParent}
+            />
           </AnalyticsQuestion>
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
             <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>

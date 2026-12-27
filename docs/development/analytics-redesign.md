@@ -52,7 +52,7 @@ Overview, top to bottom:
 | 3 | Filter bar | full | #2257 |
 | 4 | Group legend (only when a breakdown is on) | full | #458 |
 | 5 | **What is happening?** Bottleneck panel and four headline tiles | 2 : 3 | #2257 |
-| 6 | **How fast does work move?** Throughput and Cycle time | 1 : 1 | #2457 |
+| 6 | **How fast does work move?** Throughput and Cycle time, then Throughput forecast (full width, #1100) | 1 : 1 | #2457 |
 | 7 | **Where is work stuck?** How work flows with Where the time goes, then Cumulative flow and WIP age | full, then 1 : 1 | #2457 |
 | 8 | **Why is it stuck?** Why cards get blocked and Needs attention | 1 : 1 | #2457 |
 | 9 | Footnote on days, time zone and current-value filters | full | #2257 |

@@ -49,6 +49,7 @@ type StateName =
   | 'analytics breakdown'
   | 'analytics drill drawer'
   | 'analytics swimlanes'
+  | 'analytics forecast'
   | 'summary with widgets'
   | 'summary with series panel'
 
@@ -670,6 +671,14 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
       await openAnalytics(page, { query: '&a_tab=swimlanes' })
       await expect(page.getByTestId('swimlane-row').first()).toBeVisible()
       await scan(page, 'analytics swimlanes')
+    })
+
+    test('analytics forecast', async ({ page }) => {
+      await openAnalytics(page)
+      const panel = page.getByTestId('throughput-forecast')
+      await panel.getByRole('button', { name: 'Show dates' }).click()
+      await expect(panel.getByTestId('forecast-spread')).toBeVisible()
+      await scan(page, 'analytics forecast')
     })
   })
 

@@ -5,7 +5,7 @@ vi.mock('../api/client', () => ({ default: { get: vi.fn() } }))
 import { OVERVIEW_LIST_LIMIT } from '../api/analyticsLimits'
 import client from '../api/client'
 import {
-  getFlowAttention, getFlowBlocked, getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell,
+  getFlowAttention, getFlowBlocked, getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell, getFlowForecast,
   getFlowOverview, getFlowSwimlanes, getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
 
@@ -52,6 +52,17 @@ describe('flow metrics API', () => {
     await call(3, filters, undefined)
     expect(get).toHaveBeenLastCalledWith(`/api/v1/boards/3/metrics/${metric}/`, {
       params: { days: 30, swimlane_id: 5 },
+    })
+  })
+
+  it('asks the forecast one question, without the block option it ignores (#1100)', async () => {
+    const filters = { days: 30, swimlaneId: 5, labelId: null, parentId: 7, excludeExternalBlocks: true }
+    const { signal } = new AbortController()
+    await expect(getFlowForecast(3, filters, { cards: 12 }, { signal })).resolves.toEqual({ ok: true })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/forecast/', { params: { days: 30, swimlane_id: 5, parent_id: 7, cards: 12 }, signal })
+    await getFlowForecast(3, { days: 14, swimlaneId: null, labelId: null, fromDate: '2026-06-01', toDate: '2026-06-14' }, { byDate: '2027-01-23' })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/forecast/', {
+      params: { from_date: '2026-06-01', to_date: '2026-06-14', by_date: '2027-01-23' }, signal: undefined,
     })
   })
 
