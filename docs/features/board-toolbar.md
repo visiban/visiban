@@ -46,7 +46,7 @@ Under the header, the phone toolbar is:
 1. <span class="vb-version" title="Added in 1.3">1.3+</span> **Show column rules** (everyone but board admins, who always see the rules). It appears only once a column has its own stale threshold, "never stale" or entry requirements (your saved choice is kept while hidden). It shows on and locked while **Always show column rules** is on, and on a phone is also the first item in **Board actions** ⋮ on the Board tab (it is not listed on Summary or Analytics, or in Children or Matrix view, where no column rules are drawn; your choice is kept).
 2. **Show as** (**Cards**, **Children** or **Matrix**, only when the board offers more than one; <kbd>M</kbd> cycles them), with a line saying what Children view shows. When filters are on, it also says which ones a view won't apply ("Won't apply: priority, quick filters."); they are still on when you return to Cards view.
 3. **Preset**, card density and card layout (Expanded or Compact), the last two each with a line saying what it changes.
-4. **Overlay** (the select reads its current value, "None" by default).
+4. **Overlay** (the select reads its current value, "None" by default), then <span class="vb-version" title="Added in 1.3">1.3+</span> **Show what needs attention** (Cards view only, off by default), which adds [a line of cards to act on](analytics-needs-attention.md#on-the-board) under the toolbar.
 5. **Hide all** / **Show all** for columns, a **Show sub-columns** checkbox (only with a column that has sub-columns) and **Show archived cards**.
 6. An **On the card** line naming the fields pinned to the card face, with a **Change** link to Board settings on Card fields (board admins only).
 

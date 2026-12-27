@@ -40,6 +40,29 @@ A card appears once; cards in progress come first, by age, then the rest by days
     - Both re-arrange the cards already listed, on this list only: they do not change which cards are listed or the order other views use. On a capped list they arrange the cards shown, not the full set, and the "Showing 300 of N cards" line appears even before the list is expanded.
     - Each change goes back to the first page. The choice resets when you leave the page.
 
+<a id="on-the-board"></a>
+
+## Needs attention on the board
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+The board can show the top of this list in one line under its toolbar. It is off by default. To turn it on, open **View** and check **Show what needs attention**. The choice is yours alone, for this board in this browser. The line shows on the **Board** tab in Cards view.
+
+- **The line** shows the first cards with the main reason for each, for example "Blocked 3d: waiting on legal". It shows three cards on a wide window and fewer on a narrow one.
+- **All N** opens the full list over the board: each card's column, swimlane, owner and every reason. It lists up to 25 cards and says how many there are in all. **Open in Analytics** goes to the Analytics tab.
+- **On a phone** the line is one button, for example "Needs attention · 7", that opens the same list.
+- **Select a card** to open it. If the board is showing the card, it scrolls into view first. Your filters and collapsed lanes do not change.
+
+**Which cards:** the same rule and order as the list above, for the last 90 days. It ignores the board's filters and any filters you set in Analytics.
+
+**How fresh it is:**
+
+- The list does not change by itself while you work. When cards are added, removed, moved, blocked or unblocked, the line says "Cards changed". Press **Update** to get the new list.
+- A card that is finished or removed keeps its place, dimmed, until the next update.
+- The list also refreshes when you open the board or come back to its browser tab, if it is more than 15 minutes old.
+
+**Not the same as Home:** **Needs attention** on [Home](navigation.md) lists boards and groups to look at, with counts. This one lists the cards of one board.
+
 ## Why cards get blocked
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
