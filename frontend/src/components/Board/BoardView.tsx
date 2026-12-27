@@ -115,6 +115,7 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
+import AttentionStrip from "./AttentionStrip";
 import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, movedModes, viewMovedText } from "./movedHereText";
 import RelationsView from "./RelationsView";
@@ -205,6 +206,7 @@ import { ACTIVITY_FEED_LIMIT, boardOrderActivityEntry, boardOrderEntryId, create
 import { useCardSearch } from "../../hooks/useCardSearch";
 import { todayInTimezone } from "../../utils/date";
 import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
+import { useAttentionStripPref } from "../../hooks/useAttentionStripPref";
 import { useBoardPreset } from "../../hooks/useBoardPreset";
 import { formatPresetDifference, getBoardPreset, listBoardPresets, presetSummary } from "../../boardPresets/registry";
 import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/activePresetStore";
@@ -934,6 +936,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #1147 — which grid overlay is shading the cells. Board-scoped, per-user, and
   // `none` by default, so an un-configured board is byte-for-byte the pre-#1147 one.
   const [gridOverlayLocal, setGridOverlayId, clearGridOverlayId] = useGridOverlayPref(board.id);
+  const [attentionOn, setAttentionOn] = useAttentionStripPref(board.id);
   // #1146 — board presets. Density and overlay are resolved here, once: a
   // `?preset=` link, then this user's own choices, then the board's default
   // preset, then the board itself. With no board default and no link this is
@@ -3563,6 +3566,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       toolbarNavRef.current?.querySelector<HTMLElement>('[data-testid="board-toolbar"] [aria-current="page"]')?.focus({ preventScroll: true });
     });
   };
+  const focusCurrentTabSoonRef = useRef(focusCurrentTabSoon);
+  focusCurrentTabSoonRef.current = focusCurrentTabSoon;
+  /** #1358 — the strip unmounts with the Board tab, so focus goes to the Analytics tab. Stable: the strip is memoized. */
+  const openAnalyticsFromStrip = useCallback(() => { setViewRef.current("analytics"); focusCurrentTabSoonRef.current(); }, []);
   // The menu never outlives the collapsed state it belongs to.
   useEffect(() => { if (!chromeCollapsed) setBoardMenuOpen(false); }, [chromeCollapsed]);
   const expandChromeRef = useRef(chromeCollapse.expand);
@@ -5712,7 +5719,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
-      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
         <div data-testid="board-toolbar" className={`min-h-10 min-[600px]:min-h-12 min-[600px]:[@media(pointer:coarse)]:min-h-14 min-[600px]:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-[599px]:px-4 max-[599px]:gap-x-1 ${tabControls ? "" : "max-[599px]:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
@@ -5956,6 +5963,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
     </>
   );
+  // #1358 — the "Needs attention" strip: the Board tab in Cards mode only, and off until turned on in View.
+  const attentionOffered = view === "board" && cardsShown;
   const viewControl = (
     <>
               <span ref={presetPickerRef} className="contents">
@@ -6082,6 +6091,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onChange={handleGridOverlayChange}
                     />
                   }
+                  attention={attentionOffered ? { checked: attentionOn, onChange: setAttentionOn } : undefined}
                   allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
                   allColumnsExpanded={allColumnsExpanded}
                   columnCount={board.columns.length}
@@ -6274,6 +6284,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 nowrap row it squeezed in beside the controls and pushed give-way steps that never came back (#3123). */}
             <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-3 pb-1.5 empty:hidden" />
           </>
+        )}
+        {attentionOffered && attentionOn && (
+          <AttentionStrip
+            boardId={board.id} userId={currentUser?.id ?? null} phone={isPhone}
+            cards={board.cards} columns={board.columns} swimlanes={board.swimlanes}
+            onOpenCard={handleCardClick} onOpenAnalytics={openAnalyticsFromStrip}
+          />
         )}
       </nav>
 

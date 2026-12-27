@@ -5,6 +5,7 @@ import { laneChoices } from "../../../utils/laneFilter";
 import { memo, useId, useState, type ReactNode } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { staleAttentionReason } from "../../../utils/staleness";
+import { waitingExcludedText } from "../../../utils/attentionReasons";
 import { PanelPlaceholder } from "./FlowChartPanels";
 import { dayUnit, formatDays, formatNumber, isTinyDays } from "./flowFormat";
 import type { Result } from "./useAnalyticsOverviewData";
@@ -261,7 +262,7 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
       {/* #3436: cards waiting until a date (#1842) are left out on purpose; say how many, in neutral text. */}
       {waitingExcluded > 0 && (
         <p className="text-xs text-fg-tertiary" data-testid="attention-waiting-excluded">
-          {waitingExcluded === 1 ? "1 waiting card not shown" : `${formatNumber(waitingExcluded)} waiting cards not shown`}. Waiting cards return to this list on their date.
+          {waitingExcludedText(waitingExcluded)}
         </p>
       )}
       <p className="text-xs text-fg-tertiary">One list for blocked, stalled and long-running cards, {sort === "newest" ? "newest first" : sort === "oldest" ? "oldest first" : "in progress first, oldest first"}{group === "none" ? "" : `, grouped by ${group}`}.</p>

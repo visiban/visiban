@@ -205,6 +205,19 @@ One line under the toolbar says that this viewer's board differs from the shared
 - **Focus.** Clear unmounts its own button: focus goes to the Lanes trigger when the sort was the only reason, else to Filters. Undo moves no focus.
 - **Links.** "Opened from a link" is read once, on the first render: a view param in the URL and `location.key === "default"`. A board link opened while signed out counts too, but only after a password sign-in by a user with no default board, which keeps the URL and its key (`app.test.tsx`). With a default board, `handleLogin` (`App.tsx`) goes to that board, and an OAuth sign-in returns to `LOGIN_REDIRECT_URL`: the link is lost (existing behavior, #3341). It drops at the first change. An always-mounted `sr-only` status (`LinkedViewAnnouncer`) says it once; the line itself is not a live region.
 
+## Needs attention strip (#1358)
+
+`AttentionStrip` is the last child of the board toolbar `<nav>`: Board tab, Cards mode, off until turned on in View. It is a labeled `role="group"`, never a landmark, a toolbar control or a drawer tab. It adds nothing to "Your view", because it changes no card on the board.
+
+- **One height in every state.** 40px, 44px with a coarse pointer or below `sm`, and one 44px button in a phone row. Loading, empty, failed and out of date all fit that line, so turning it on moves the board once and nothing it says moves it again.
+- **How many items:** three from 1024px, two from 768px, one from 600px, and none on a phone, where the button opens the list. The title keeps at least 30% of an item and the reason 35%; "+1 more reason" shows from 1280px. The item's `title` has the card's name and every reason.
+- **The list floats** over the grid (`z-50`, 420px, `min(30rem, visible height)`) and never pushes it. On a phone it is a sheet from `PhoneSheetHeader`. At most 25 rows, with "Showing 25 of N." for the rest.
+- **The server ranks.** Items keep the order of `metrics/attention`; never sort, filter or add to them on the client ([ADR 0038](../../docs/adr/0038-attention-queue-ranking.md)). A card that has left keeps its place at `opacity-75` (60 fails text contrast in light) with "Now in Done" or "No longer on the board" until the next answer.
+- **What may send a request** is `useAttentionQueue`'s closed list: shown, or its tab visible again, with no attempt in 15 minutes; Update; Retry. A card event, a reconnect or a render never does: they show "Cards changed" and **Update**. An automatic refresh waits while the pointer or focus is on it, and an answer that arrives then is shown when they leave.
+- **Words, not only color:** `text-danger` for blocked and past the 85th percentile, `text-warning` for stalled, always beside the reason in words, on resting surfaces only.
+- **Focus:** opening a card first focuses the control it was opened from, so the card gives focus back there. Update is `aria-disabled` while it runs, because a disabled button drops focus.
+- **One live region:** the answer to a press, and once when the list goes out of date. On a phone it is inside the sheet while that is open, because a modal hides the rest of the page. The rows are not live.
+
 ## Avatar chips
 
 - Shape: `rounded-full flex items-center justify-center flex-shrink-0`

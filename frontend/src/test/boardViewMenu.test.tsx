@@ -105,6 +105,26 @@ describe('BoardViewMenu', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('offers the Needs attention strip after Overlay, only where it can show (#1358)', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    setup({ attention: { checked: false, onChange } })
+    await user.click(trigger())
+    const box = panel().getByRole('checkbox', { name: 'Show what needs attention' })
+    expect(box).not.toBeChecked()
+    expect(box).toHaveAccessibleDescription('A line under the toolbar. Only you see it.')
+    expect(panel().getByText('Overlay picker').compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(box)
+    expect(onChange).toHaveBeenCalledWith(true)
+  })
+
+  it('has no Needs attention switch when it is not passed (#1358)', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    expect(panel().queryByTestId('view-menu-attention')).not.toBeInTheDocument()
+  })
+
   it('is closed at rest and exposes aria-expanded on its button', async () => {
     setup()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
