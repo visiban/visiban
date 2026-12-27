@@ -160,6 +160,8 @@ def clear_login_lockout(request, user) -> None:
 PENDING_INVITE_SESSION_KEY = "pending_invite_token"
 
 
+SIGNUP_CLOSED_DETAIL = "Registration is closed."
+
 # InviteTokenError.code -> the ``auth_error`` the SPA understands.
 _INVITE_ERROR_CODES = {
     "invite_missing": "invite_required",
@@ -169,6 +171,39 @@ _INVITE_ERROR_CODES = {
     # An emailed site, group or board invite bound to another address (#1678, #1703).
     "invite_recipient_mismatch": "invite_recipient_mismatch",
 }
+
+
+class SignupRefused(Exception):
+    """A provider signup that may not create an account.
+
+    ``code`` is the ``auth_error`` the SPA understands; ``detail`` is a sentence
+    for an API response. A callback turns it into a redirect
+    (``SocialRegistrationAdapter.save_user``), an API view into a ``403``.
+    """
+
+    def __init__(self, code: str, detail: str):
+        self.code = code
+        self.detail = detail
+        super().__init__(detail)
+
+    @classmethod
+    def from_invite_error(cls, exc: InviteTokenError):
+        return cls(_INVITE_ERROR_CODES.get(exc.code, "invite_invalid"), exc.detail)
+
+
+def answer_signup_for_address_in_use(request, email: str) -> None:
+    """Run allauth's login flow for a signup that creates no account (#1877).
+
+    The same flow a new registration goes through under mandatory
+    verification. It sends the address allauth's "account already exists" mail
+    in place of the confirmation mail, under the same verification-mail rate
+    limit. Nothing is saved, no signup signal is sent and nobody is signed in.
+    Only for ``validators.answers_in_use_address_as_new()`` instances.
+    """
+    from allauth.account.internal.flows.login import perform_login
+    from allauth.account.models import Login
+
+    perform_login(request, Login(user=None, email=email, signup=True))
 
 
 def _validate_signup_token(raw_token: str):
@@ -841,7 +876,24 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         return f"{frontend_url}/settings?{urlencode(params)}"
 
     def save_user(self, request, sociallogin, form=None):
+        """Create the account, answering a refusal with a redirect.
+
+        allauth calls this from the provider callback. ``create_account`` holds
+        the rules; here a refusal becomes ``ImmediateHttpResponse`` (a redirect
+        to the SPA with ``auth_error``), so the user sees a normal
+        signup-refused page instead of a 500.
+        """
+        try:
+            return self.create_account(request, sociallogin, form)
+        except SignupRefused as exc:
+            error_code = exc.code
+        self._redirect_with_error(request, error_code)
+
+    def create_account(self, request, sociallogin, form=None):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
+
+        Raises ``SignupRefused`` when the instance's registration mode or the
+        invite does not admit the account; nothing is created then.
 
         Design choice: redemption is made atomic with user creation rather than
         consuming the token at gate time. ``is_open_for_signup`` runs before
@@ -854,21 +906,22 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         rolled back, so a losing signup never leaves an account behind. This
         mirrors the REST registration path (``InviteRegisterView``).
 
-        The failure is raised as ``ImmediateHttpResponse`` (redirect to the SPA
-        with ``auth_error``) outside the atomic block, so the user sees a
-        normal signup-refused page instead of a 500.
+        The transaction covers every registration mode, because the user, its
+        provider identity and its address are separate rows: when the unique
+        ``SocialAccount`` (provider, uid) row already exists, the
+        ``IntegrityError`` must take the new user with it. That error, and any
+        other, propagates with the pending invite token still in the session.
         """
         mode = get_registration_mode()
         if mode == SiteSetting.RegistrationMode.CLOSED:
             # An admin may have closed signups between the gate and here;
             # refuse with the code the gate uses. The pending token stays put.
-            self._redirect_with_error(request, "signup_closed")
+            raise SignupRefused("signup_closed", SIGNUP_CLOSED_DETAIL)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
-            return super().save_user(request, sociallogin, form)
+            with transaction.atomic():
+                return super().save_user(request, sociallogin, form)
 
-        # Popped even on failure: a refused token must not be retried.
-        raw_token = request.session.pop(PENDING_INVITE_SESSION_KEY, "")
-        error_code = None
+        raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
                 user = super().save_user(request, sociallogin, form)
@@ -878,13 +931,14 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                     raise InviteTokenError("invite_missing", "An invite link is required to register.")
                 self._redeem_invite(raw_token, user)
         except InviteTokenError as exc:
+            # A refused token must not be retried.
+            request.session.pop(PENDING_INVITE_SESSION_KEY, None)
             logger.warning(
                 "OAuth signup refused at invite redemption (code=%s); account rolled back.",
                 exc.code,
             )
-            error_code = _INVITE_ERROR_CODES.get(exc.code, "invite_invalid")
-        if error_code:
-            self._redirect_with_error(request, error_code)
+            raise SignupRefused.from_invite_error(exc) from exc
+        request.session.pop(PENDING_INVITE_SESSION_KEY, None)
         return user
 
     @staticmethod
