@@ -3,7 +3,13 @@
  * do while it is shown, the remembered choice, and when it reads again. The harness is boardViewMatrixOffer3285's.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { OPEN_ADVANCED_FILTERS_EVENT } from '../utils/columnRulesSwitchStore'
 
+const advancedFiltersBoard = vi.hoisted(() => ({ current: 0 as number | null }))
+vi.mock('../utils/columnRulesSwitchStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/columnRulesSwitchStore')>()),
+  publishAdvancedFiltersBoard: (id: number | null) => { advancedFiltersBoard.current = id },
+}))
 const mockDismiss = vi.hoisted(() => vi.fn())
 const mockPrefs = vi.hoisted(() => vi.fn())
 vi.mock('../api/auth', async (importOriginal) => ({
@@ -494,6 +500,16 @@ describe('BoardView and Relations view (#1387)', () => {
     setBoard({ id: 2, cards: [BLOCKED] })
     view.rerender(<BoardView currentUser={fakeUser} />)
     expect(screen.getByTestId('relations-stub')).toHaveAttribute('data-loaded-for', '2')
+  })
+
+  it('draws no Filters panel, so the palette offers no Open Advanced filters and the event is ignored (#3537)', () => {
+    mockSearchParams = new URLSearchParams('layout=relations')
+    setBoard({ cards: [BLOCKED] })
+    show()
+    expect(shown()).toBe(true)
+    expect(advancedFiltersBoard.current).toBeNull()
+    act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
   })
 
   it('opens a card, and goes back to Cards', async () => {
