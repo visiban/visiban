@@ -5845,7 +5845,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
-  // View › Show as (#3125): Cards / Children / Matrix left the toolbar for the View menu's first section; it is
+  // View › Show as (#3125): Cards / Children / Matrix (and since #1387 Relations) left the toolbar for the View menu's first section; it is
   // offered only where the board has more than one mode, and only on the Board tab. M cycles it from anywhere.
   const showAsModes = view === "board" && boardLayouts.length > 1 ? boardLayouts : null;
   showAsRef.current = showAsModes ? { modes: showAsModes, current: currentLayout, set: setShowMode } : null;
@@ -6133,7 +6133,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           portaled into the board header, and the Board tab's toolbar is the one measured row below. Nothing folds by
           viewport and the page never scrolls sideways. On a phone the status is drawn only when not healthy. */}
       {/* Phone (#3126): equal-width tabs, then labeled Filters, Lanes and View (each a bottom sheet), the quick filters and the counts caption; Live, Activity and Board actions are in the two-line header. */}
-      {/* Show as (Cards / Children / Matrix) lives in View (#3125), on a phone too (the View sheet, #3126). */}
+      {/* Show as (Cards / Children / Matrix / Relations) lives in View (#3125), on a phone too (the View sheet, #3126). */}
       {/* #975: the tour's first step spotlights this whole row. */}
       <nav ref={toolbarNavRef} aria-label="Board toolbar" data-tour-step="toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* The connection status's one live region (#2927): outside the reveal, so it is never aria-hidden or inert. */}

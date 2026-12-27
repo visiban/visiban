@@ -92,7 +92,7 @@ In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd>
 | <kbd>H</kbd> | Open **Full history** (the full movement table; also in the Activity drawer footer and the **⋮** menu) |
 | <kbd>A</kbd> | Switch to **Analytics** view |
 | <kbd>L</kbd> | Switch to the [Issue Board Lens](issue-board-lens.md) view (only when a lens is configured on the board) |
-| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any view the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
+| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, Relations, skipping any view the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
@@ -127,7 +127,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
     - It is the same jump as **Go to lane** in the toolbar's **Lanes** menu ([Go to a lane](swimlanes.md#go-to-a-lane)), which shows `J` `K` beside it.
     - The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale".
     - They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, and leave a collapsed lane collapsed.
-    - They do nothing in Children view, in Matrix view or on a board with one lane.
+    - They do nothing in Children view, in Matrix view, in Relations view or on a board with one lane.
     - Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
 - **`/` and `F`** work on the Board tab in Cards and Matrix views. They do nothing on Summary, History, Analytics or in Children view.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
@@ -171,7 +171,7 @@ Every control that gives way keeps its button, its accessible name and its toolt
     - With cards selected, it moves the selection, like <kbd>Shift+F10</kbd>.
     - If your role can't move the card, the menu opens on **Move to…** with the reason.
     - After you move one card from its menu, focus follows it to its new column (after moving a selection, focus stays where it was).
-- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children view or in Matrix view (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
+- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children view, or in Matrix view or Relations view (which have their own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
 
 ## Card sheet
 
@@ -248,7 +248,7 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 
 ## Card Children tab
 
-The in-app overlay lists this section, **Children view** and **Matrix view** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [check](dimension-fields.md). Its note on the arrow keys names only the views the board offers.
+The in-app overlay lists this section, **Children view**, **Matrix view** and **Relations view** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [check](dimension-fields.md), Relations where a card is [blocked by another](card-relations.md#relations-view). Its note on the arrow keys names only the views the board offers.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -289,6 +289,20 @@ The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kb
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last cell in the row; with <kbd>Ctrl</kbd> or <kbd>⌘</kbd>, in the whole grid |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Move ten rows; <kbd>Page Down</kbd> on the last row loads more |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the cell's [detail panel](swimlanes.md#dimension-matrix) |
+
+<a id="relations"></a>
+
+## Relations view
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Move between cards on the map |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First or last card on the map |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card |
+
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Relations view, which has no lanes or filter bar.
 
 ## History view
 
