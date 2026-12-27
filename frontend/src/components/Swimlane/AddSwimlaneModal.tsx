@@ -18,10 +18,12 @@ interface Props {
   positionText?: string | null;
   /** Focus target when the control that opened the dialog is gone at close (#3336). */
   restoreFocusTo?: () => HTMLElement | null;
+  /** The name already typed in the inline field (#749, "More options…"). */
+  initialName?: string;
 }
 
-export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors, positionText, restoreFocusTo }: Props) {
-  const [name, setName] = useState("");
+export default function AddSwimlaneModal({ boardId, onAdded, onClose, boardColors, positionText, restoreFocusTo, initialName = "" }: Props) {
+  const [name, setName] = useState(initialName);
   const [email, setEmail] = useState("");
   const [color, setColor] = useState(PALETTE_COLORS[0]);
   const [saving, setSaving] = useState(false);
