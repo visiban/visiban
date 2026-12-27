@@ -181,6 +181,7 @@ import { isBoardTabDeemphasized, LENS_ONLY_BOARD_TOOLTIP } from "./lensTabState"
 import { lensFilterActiveCount } from "./Lens/lensDims";
 import { FilterIcon } from "./toolbarIcons";
 import { useBoardPan } from "../../hooks/useBoardPan";
+import { useBoardEndSpace } from "../../hooks/useBoardEndSpace";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
@@ -2559,6 +2560,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const searchRef = useRef<HTMLInputElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
+  const boardEndSpaceRef = useBoardEndSpace(scrollEl);
 
   // Back on the parent board from "‹ parent" (#2740): put the scroll back where Open board left it, then strip
   // the param so a reload or a shared link never re-applies it (the same rule as `from_parent`).
@@ -7032,6 +7034,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
             </div>
           )}
+          {/* #3554 — room to scroll the last lane up under the column headers. Must stay the grid's last child. */}
+          <div ref={boardEndSpaceRef} aria-hidden="true" data-testid="board-end-space" />
           </div>
           )}{/* end grid wrapper */}
         </div>{/* end board-scroll */}
