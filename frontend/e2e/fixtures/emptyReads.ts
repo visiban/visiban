@@ -35,6 +35,7 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   [api('boards/samples/'), []],
   // A board's sub-reads.
   [api('boards/\\d+/parent-boards/'), { results: [] }],
+  [api('boards/\\d+/relations/'), { results: [], total: 0, truncated: false }],
   [api('boards/\\d+/invite-links/'), []],
   [api('boards/\\d+/columns/'), []],
   [api('boards/\\d+/movements/'), { results: [], count: 0, offset: 0, page_size: 50 }],

@@ -1211,6 +1211,24 @@ export interface CardRelation {
 }
 
 /**
+ * One row of `GET /boards/{id}/relations/` (#1387): the stored row, so for
+ * `blocks`, `from_card` blocks `to_card`. For `relates_to` the order means nothing.
+ */
+export interface BoardRelation {
+  id: number;
+  relation_type: CardRelationType;
+  from_card: number;
+  to_card: number;
+}
+
+/** `GET /boards/{id}/relations/` (#1387). `total` also counts the rows past the server's limit. */
+export interface BoardRelations {
+  results: BoardRelation[];
+  total: number;
+  truncated: boolean;
+}
+
+/**
  * Machine-checkable `code` slugs on a 400 from the relations endpoint. The
  * frontend maps these to copy rather than string-matching `detail`.
  */
