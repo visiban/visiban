@@ -505,4 +505,4 @@ The merged figure is 5725 killed plus 3 timeouts, over 5816 scored mutants (90 m
 
 The survivors are classified in [Third round](mutation-testing.md#third-round-2026-12-27-survivors-of-the-weekly-run-3283).
 
-**Not measured.** #3447 changed `import_export.py` after `0ad5dcc0b` (the checks that stop an export once the client has gone). Its mutants have no verdict, and its suite, `test_client_disconnect_3447.py`, is not in the target's list.
+**Not measured.** #3447 changed `import_export.py` after `0ad5dcc0b` (the checks that stop an export once the client has gone). Its mutants have no verdict, and its suite, `test_client_disconnect_3447.py`, was not in the target's list for that run; it has since been added.
