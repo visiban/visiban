@@ -24,6 +24,8 @@ interface Props {
   onReopen: () => void;
   /** "More options…": hand the typed name to the full dialog. */
   onMoreOptions: (name: string) => void;
+  /** Set while a name is typed, so another "+" does not replace the field and lose it. */
+  draftRef?: React.MutableRefObject<HTMLInputElement | null>;
   /** Focus target when the separator is gone. */
   fallbackFocus?: () => HTMLElement | null;
 }
@@ -40,7 +42,7 @@ const linkClass =
  * the rest stay in the dialog behind "More options…". Portaled and `fixed`, so it adds no
  * layout and the board's scroll box cannot clip it.
  */
-export default function InlineAddField({ kind, boardId, spot, positionText, note, onColumnAdded, onSwimlaneAdded, onClose, onReopen, onMoreOptions, fallbackFocus }: Props) {
+export default function InlineAddField({ kind, boardId, spot, positionText, note, onColumnAdded, onSwimlaneAdded, onClose, onReopen, onMoreOptions, draftRef, fallbackFocus }: Props) {
   const noun = kind === "column" ? "column" : "swimlane";
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -61,6 +63,15 @@ export default function InlineAddField({ kind, boardId, spot, positionText, note
     offset.current = { dx: spot.x - r.left, dy: spot.y - r.top };
   }
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!draftRef) return;
+    draftRef.current = name.trim() ? inputRef.current : null;
+    return () => { draftRef.current = null; };
+  }, [name, draftRef]);
+  // The grid can go away under the field (a view switch): close, or it would come back with no anchor.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => () => { if (!spot.anchor.isConnected) closeRef.current(); }, [spot]);
   const place = useCallback(() => {
     const { anchor } = spot;
     if (!anchor.isConnected) return;
@@ -77,6 +88,8 @@ export default function InlineAddField({ kind, boardId, spot, positionText, note
   }, [spot]);
   // Every render: an error or the note changes the height.
   useLayoutEffect(place);
+  // Another user's change removed the separator: an empty field has nothing left to point at.
+  useEffect(() => { if (!spot.anchor.isConnected && !name.trim() && !savingRef.current) closeRef.current(); });
   useEffect(() => {
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);

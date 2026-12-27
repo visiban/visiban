@@ -1147,11 +1147,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setShowAddColumn(true);
   }, [placeNewColumn]);
   // #749: the separators' "+" opens a name field at that spot instead of the dialog.
+  // The inline field's input while it holds a name: another "+" returns to it instead of dropping the text.
+  const inlineDraftRef = useRef<HTMLInputElement | null>(null);
   const openInlineColumn = (index: number, spot: InsertSpot) => {
+    if (inlineDraftRef.current) { inlineDraftRef.current.focus(); return; }
+    setShowAddColumn(false);
+    setShowAddSwimlane(false);
     placeNewColumn(index);
     setInlineAdd({ kind: "column", index, spot });
   };
   const openInlineSwimlane = (boardIndex: number | null, spot: InsertSpot) => {
+    if (inlineDraftRef.current) { inlineDraftRef.current.focus(); return; }
+    setShowAddColumn(false);
+    setShowAddSwimlane(false);
     setInsertSwimlanePosition(boardIndex);
     setInlineAdd({ kind: "swimlane", index: boardIndex ?? -1, spot });
   };
@@ -2138,6 +2146,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The name "More options…" carries from the inline field into the dialog (#749).
   const [addDialogName, setAddDialogName] = useState("");
   const [showAddSwimlane, setShowAddSwimlane] = useState(false);
+  // A dialog opened by another route takes over: it sets the same position state the field would use.
+  if (inlineAdd && (showAddColumn || showAddSwimlane)) setInlineAdd(null);
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -3091,7 +3101,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         setViewRef.current("history");
         return;
-      } else if (e.key === "a") {
+      } else if (e.key === "a" && !e.defaultPrevented) {
+        // defaultPrevented: a card summary took Shift+A, which reads as "a" with Caps Lock on (#761).
         e.preventDefault();
         setViewRef.current("analytics");
         return;
@@ -6631,7 +6642,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors} data-track-weights={gridTrackWeights}>
           {isAdmin && inlineAdd && (
             <InlineAddField
-              key={`${inlineAdd.kind}-${inlineAdd.index}`}
+              key={`${inlineAdd.kind}-${inlineAdd.index}-${inlineAdd.spot.x}-${inlineAdd.spot.y}`}
+              draftRef={inlineDraftRef}
               kind={inlineAdd.kind}
               boardId={board.id}
               spot={inlineAdd.spot}

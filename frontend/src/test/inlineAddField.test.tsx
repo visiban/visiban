@@ -140,3 +140,27 @@ describe('InlineAddField (#749)', () => {
     expect(props.onClose).toHaveBeenCalled()
   })
 })
+
+describe('InlineAddField draft and anchor (#749)', () => {
+  it('exposes its input only while a name is typed', () => {
+    const draftRef = { current: null as HTMLInputElement | null }
+    const { input, unmount } = setup({ draftRef })
+    expect(draftRef.current).toBeNull()
+    fireEvent.change(input, { target: { value: 'x' } })
+    expect(draftRef.current).toBe(input)
+    unmount()
+    expect(draftRef.current).toBeNull()
+  })
+
+  it('closes when it unmounts with its separator, or is empty once the separator is gone', () => {
+    const first = setup()
+    anchor.remove()
+    first.unmount()
+    expect(first.props.onClose).toHaveBeenCalled()
+    anchor = document.body.appendChild(document.createElement('div'))
+    const second = setup()
+    anchor.remove()
+    second.rerender(<InlineAddField {...second.props} note="changed" />)
+    expect(second.props.onClose).toHaveBeenCalled()
+  })
+})

@@ -674,7 +674,7 @@ export interface InsertSpot {
  * and the "+" without a hover.
  */
 export const SEPARATOR_FOCUS_CLASS =
-  "focus:outline-none data-[insert-focus]:ring-2 data-[insert-focus]:ring-inset data-[insert-focus]:ring-primary-emphasis data-[insert-focus]:after:content-['+'] data-[insert-focus]:after:absolute data-[insert-focus]:after:inset-0 data-[insert-focus]:after:z-[2] data-[insert-focus]:after:flex data-[insert-focus]:after:items-center data-[insert-focus]:after:justify-center data-[insert-focus]:after:text-info data-[insert-focus]:after:text-[10px] data-[insert-focus]:after:font-bold data-[insert-focus]:after:pointer-events-none";
+  "focus:outline-none data-[insert-focus]:after:ring-2 data-[insert-focus]:after:ring-inset data-[insert-focus]:after:ring-primary-emphasis data-[insert-focus]:after:content-['+'] data-[insert-focus]:after:absolute data-[insert-focus]:after:inset-0 data-[insert-focus]:after:z-[2] data-[insert-focus]:after:flex data-[insert-focus]:after:items-center data-[insert-focus]:after:justify-center data-[insert-focus]:after:text-info data-[insert-focus]:after:text-[10px] data-[insert-focus]:after:font-bold data-[insert-focus]:after:pointer-events-none";
 
 /** Focus the clicked separator's "+": it is a button until it loses focus, and Enter or Space reopens the field. */
 export function focusInsertSeparator(el: HTMLElement, label: string, reopen: () => void) {

@@ -67,6 +67,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
       // template (#2300), 16px at the outer edges and 8px between columns.
       className={`relative flex items-stretch select-none ${setWidth ? "cursor-col-resize" : "cursor-pointer"} ${SEPARATOR_FOCUS_CLASS}`}
       data-testid="column-separator"
+      title={isAdmin && persistPlus ? "Add a column here" : undefined}
       onMouseEnter={() => onSepHoverChange(sepIndex)}
       onMouseLeave={() => onSepHoverChange(null)}
       onMouseDown={handleMouseDown}
