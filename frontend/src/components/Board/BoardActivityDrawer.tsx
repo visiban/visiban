@@ -384,7 +384,7 @@ export default function BoardActivityDrawer({
       {cardFilter && (
         <div className="px-4 pt-2.5">
           <span data-testid="activity-card-filter" className="inline-flex max-w-full items-center gap-1 rounded border border-info/40 bg-info/10 pl-2 text-xs text-info-on-tint">
-            <span className="truncate" title={cardFilter.title}>Card: {cardFilter.title}</span>
+            <span className="min-w-0 break-words py-0.5">Card: {cardFilter.title}</span>
             <button
               type="button"
               onClick={() => {
