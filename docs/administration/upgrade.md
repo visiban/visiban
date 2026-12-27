@@ -325,7 +325,7 @@ The PostgreSQL StatefulSet is always `<release>-postgresql`. The user and databa
 
 With an external database (`postgresql.enabled=false`), run the same `dropdb`, `createdb` and `psql` commands from a host that can reach it, using `psql -h <host> -U <user>` and the `externalDatabase` values.
 
-In both cases the rolled-back backend pods run the `migrate` init container against the restored database, which finds nothing to apply.
+In both cases the rolled-back pods (backend, and analytics on 1.3) run the `migrate` init container against the restored database, which finds nothing to apply.
 
 ---
 

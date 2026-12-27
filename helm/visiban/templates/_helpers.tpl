@@ -227,7 +227,7 @@ hold the token.
 {{/*
 Key/value body of the chart-managed runtime Secret.
 
-Also checksummed into the backend Deployment's pod template annotations, so a
+Also checksummed into the backend and analytics pod template annotations, so a
 rotation of ANY value here forces a rollout — which is what makes the rotation
 reach both the running app and the `migrate` init container. There was a second,
 hook-managed copy of this Secret until #1117; it existed only so a pre-upgrade

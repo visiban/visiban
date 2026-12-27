@@ -361,7 +361,7 @@
           }
         },
         "migrate": {
-      "description": "Timeouts for the `migrate` init container on the backend Deployment (#1117). It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas cannot migrate at the same time. Both waits are bounded so a stuck deploy reports a named timeout instead of hanging.",
+      "description": "Timeouts for the `migrate` init container on the backend and analytics Deployments (#1117). It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas cannot migrate at the same time. Both waits are bounded so a stuck deploy reports a named timeout instead of hanging.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -396,7 +396,7 @@
           "type": "object"
         },
         "securityContext": {
-          "description": "Pod- and container-level securityContext for the backend Deployment (#1210). Passed through with toYaml, like resources above -- the chart is not the authority on the PodSecurityContext/SecurityContext schema.",
+          "description": "Pod- and container-level securityContext for the backend and analytics Deployments (#1210). Passed through with toYaml, like resources above -- the chart is not the authority on the PodSecurityContext/SecurityContext schema.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

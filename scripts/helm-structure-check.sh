@@ -3104,6 +3104,36 @@ check_analytics_process() {
       bad=1
     fi
   done
+  # Two or more analytics pods get the backend's availability rules: a
+  # PodDisruptionBudget and preferred anti-affinity, both on the analytics pods.
+  local many pdb anti
+  many="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backendReplicaCount=3 2>&1)" || {
+    fail "backendReplicaCount=3 does not render: $many"; many=""; bad=1; }
+  if [ -n "$many" ]; then
+    pdb="$(yq -N 'select(.kind == "PodDisruptionBudget" and (.metadata.name | test("-analytics$"))) | .spec.selector.matchLabels."app.kubernetes.io/component" + " " + (.spec.minAvailable | tostring)' <<< "$many" | sed '/^$/d')"
+    if [ "$pdb" != "analytics 1" ]; then
+      fail "with 3 replicas a PodDisruptionBudget (minAvailable 1) must select the analytics pods (got '${pdb}')"
+      bad=1
+    fi
+    anti="$(analytics_dep "$many" | yq -N '.spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[].podAffinityTerm.labelSelector.matchLabels."app.kubernetes.io/component"' | sed '/^$/d')"
+    if [ "$anti" != "analytics" ]; then
+      fail "with 3 replicas the analytics pods must prefer anti-affinity against each other (got '${anti}')"
+      bad=1
+    fi
+  fi
+  # A long release or override name must not push the Service name past the
+  # 63-character limit, and nginx must still name that same Service.
+  local long svc host
+  long="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set fullnameOverride="$(printf 'a%.0s' {1..55})" 2>&1)" || {
+    fail "a 55-character fullnameOverride does not render: $long"; long=""; bad=1; }
+  if [ -n "$long" ]; then
+    svc="$(yq -N 'select(.kind == "Service" and .spec.selector."app.kubernetes.io/component" == "analytics") | .metadata.name' <<< "$long" | sed '/^$/d')"
+    host="$(analytics_location "$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' <<< "$long")" | grep -oE 'proxy_pass[[:space:]]+http://[^:;]+' | sed 's|.*http://||')"
+    if [ -z "$svc" ] || [ "${#svc}" -gt 63 ] || [ "$host" != "$svc" ]; then
+      fail "the analytics Service name must be at most 63 characters and be the nginx analytics host (service='${svc}' host='${host}')"
+      bad=1
+    fi
+  fi
   # The nginx ConfigMap is mounted with subPath, which a running pod never
   # re-reads, so the frontend pod template must carry a checksum of it that
   # changes with the opt-out; otherwise the proxy keeps routing to a removed Service.
@@ -3133,7 +3163,7 @@ check_analytics_process() {
       bad=1
     fi
   fi
-  [ "$bad" -eq 0 ] && pass "analytics Deployment (TCP readiness, liveness, no media), Service, nginx location (2s connect timeout, no fallback) and frontend-only NetworkPolicy render by default; none with enabled=false; replicas follow the backend; the nginx checksum follows the opt-out"
+  [ "$bad" -eq 0 ] && pass "analytics Deployment (TCP readiness, liveness, no media), Service, nginx location (2s connect timeout, no fallback) and frontend-only NetworkPolicy render by default; none with enabled=false; replicas follow the backend, with a disruption budget and anti-affinity above one; long names stay within 63 characters; the nginx checksum follows the opt-out"
 }
 
 # ---------------------------------------------------------------------------
@@ -3498,6 +3528,12 @@ selftest_define_fixtures() {
     "analytics_process|24 frontend nginx checksum annotation removed|templates/frontend-deployment.yaml|/checksum\/nginx-config:/d"
     # 24: the opt-out stops removing the Service.
     "analytics_process|24 Service ignores the opt-out|templates/analytics-service.yaml|s/{{- if include \"visiban.analyticsEnabled\" . }}/{{- if true }}/"
+    # 24: a long release name pushes the Service name past 63 characters.
+    "analytics_process|24 analytics name truncation removed|templates/_helpers.tpl|s/trunc 53 /trunc 63 /"
+    # 24: several analytics pods lose their disruption budget.
+    "analytics_process|24 analytics PodDisruptionBudget never renders|templates/pdb.yaml|s/include \"visiban.analytics.replicas\" . | int) 1)/include \"visiban.analytics.replicas\" . | int) 99)/"
+    # 24: several analytics pods may all land on one node.
+    "analytics_process|24 analytics anti-affinity removed|templates/analytics-deployment.yaml|s/^        podAntiAffinity:$/        x-podAntiAffinity:/"
     # 25 (#1467): each promise of the metrics section, broken one at a time.
     "metrics|25 metrics token guard removed|templates/_validate.tpl|s/{{- if not (regexMatch .*metrics.token.*/{{- if false }}/"
     "metrics|25 metrics existingSecret guard removed|templates/_validate.tpl|/metrics.enabled is true and secret.existingSecret is set/d"

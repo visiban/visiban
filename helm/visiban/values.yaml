@@ -403,8 +403,8 @@ backend:
       cpu: 500m
       memory: 1Gi
 
-  # Pod- and container-level securityContext for the backend Deployment: its
-  # migrate/collectstatic/bootstrap init containers and the app container.
+  # Pod- and container-level securityContext for the backend and analytics
+  # Deployments: their init containers and app containers.
   # Matches the hardening in templates/valkey.yaml (#1200) and
   # _helpers.tpl's demoSeedPodSpec (#1180) — see #1210. Passed straight
   # through with toYaml (open, like backend.resources above), so an operator

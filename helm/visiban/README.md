@@ -304,7 +304,7 @@ so `helm upgrade` on an existing release changes nothing.
   `demo.reset.enabled=false` it is rendered empty, so the login page stops
   promising a reset. A failed reset keeps its Job for `kubectl logs` and is never
   a readiness signal. The reset is containment, not a control.
-- **Egress.** A NetworkPolicy limits the backend, seed/reset and scheduled-job
+- **Egress.** A NetworkPolicy limits the backend, analytics, seed/reset and scheduled-job
   pods to DNS and the release's own PostgreSQL and Valkey. Demo mode therefore
   requires `networkPolicy.enabled=true` and the bundled datastores.
 - **`helm test`** adds a probe that goes through the frontend Service: the

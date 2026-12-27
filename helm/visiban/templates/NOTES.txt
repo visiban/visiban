@@ -19,8 +19,9 @@ Visiban has been deployed!
    (Adding `localhost` to allowedHosts also needs
    backend.settings.allowUnsafeHosts=true, #1360.)
 
-3. Database migrations run automatically, in the backend pod's `migrate` init
-   container, before the application container starts. Follow them with:
+3. Database migrations run automatically, in the `migrate` init container of
+   each backend and analytics pod, before the application container starts.
+   Follow the backend's with:
      kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "visiban.fullname" . }}-backend -c migrate
    Concurrent replicas are serialized on a PostgreSQL advisory lock, so
    backendReplicaCount > 1 is safe.

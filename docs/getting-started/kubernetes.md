@@ -128,7 +128,7 @@ That single command is all a fresh install needs, including the bundled PostgreS
 
 **How it works:** three init containers run in order inside each backend pod, before the application containers start. By default since 1.3 a second Deployment, `visiban-analytics`, serves the board analytics routes on port 8001 (set `backend.analyticsProcess.enabled: false` to leave it out; see [Analytics process](../administration/configuration-network.md#analytics-process)):
 
-1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
+1. **migrate** applies database migrations (`python manage.py migrate_with_lock`). Inspect it with `kubectl logs -n visiban deploy/visiban-backend -c migrate`. The analytics pods run `migrate` and `collectstatic` too, so also check `deploy/visiban-analytics`: either Deployment can be the one holding the migration lock.
 
     It waits for the database to accept connections, then takes a PostgreSQL advisory lock so concurrent replicas migrate one at a time. A replica that loses the race waits for the winner instead of starting against a half-migrated schema.
 2. **collectstatic** bundles Django static assets (`python manage.py collectstatic --noinput`, for WhiteNoise).
@@ -222,7 +222,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.analyticsProcess.enabled` | `true` | Runs the `<fullname>-analytics` Deployment and Service (port 8001) for the board analytics routes; `false` leaves them out (added in 1.3; see [Analytics process](../administration/configuration-network.md#analytics-process)) |
 | `backend.analyticsProcess.resources` | requests `50m` / `192Mi`, limits `500m` / `1Gi` | CPU and memory for each analytics pod (added in 1.3; see [Sizing](../administration/sizing.md#the-analytics-process)) |
 | `backend.analyticsProcess.replicaCount` | unset (follows the backend) | Analytics pods; unset follows `backendReplicaCount`, or `backendAutoscaling.minReplicas` with autoscaling on (added in 1.3) |
-| `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
+| `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend and analytics pods; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
 | `backend.preStopSleepSeconds` | unset (no hook) | Sleeps in a preStop hook so the pod leaves the Service endpoints before daphne gets SIGTERM; counts against the grace period (added in 1.3) |
 | `backend.startupProbe.enabled` | `false` | Adds a startupProbe on `/api/health/liveness/` so a slow start is not killed by the liveness probe; `periodSeconds` (`5`) times `failureThreshold` (`30`) is the allowed start time (added in 1.3) |
 | `backend.oauth.oidc.serverUrl` | `""` | OIDC issuer URL (e.g. `https://sso.example.com/realms/my-realm`) — set all three OIDC fields to enable |
@@ -435,7 +435,7 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version "$CHART_VERS
 
 **Pass both values files on each upgrade.** Leave one out and its settings fall back to the chart defaults. `--reuse-values` starts from the previous release's stored values, which lack keys a newer chart added, so it cannot move you off the 1.1 chart. Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the 1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:` values block must be translated to `valkey:`.
 
-**How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated.
+**How it works:** Each new backend and analytics pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated.
 
 The [Upgrade guide](../administration/upgrade.md) has each release's notes and the rollback procedures. For more than one backend replica, follow the [Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
 
@@ -446,7 +446,7 @@ The [Upgrade guide](../administration/upgrade.md) has each release's notes and t
 
 **Rotating `secret.djangoSecretKey` in flight.** A new `secret.djangoSecretKey` passed to `helm upgrade` takes effect in that same upgrade. Steps for each secret are in [Rotating secrets](../administration/secret-rotation.md).
 
-The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container.
+The backend and analytics pod templates carry a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods. That's what puts the new key in front of both the application and the `migrate` init container.
 
 ## Bundled Valkey
 

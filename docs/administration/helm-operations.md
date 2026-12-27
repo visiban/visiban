@@ -237,7 +237,7 @@ Each of them runs:
 
 The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/etc/valkey`, which are already `emptyDir`/`ConfigMap` mounts.
 
-**What you can override:** The bundled Valkey's hardening (chart 0.5.0) is fixed. You can override the backend Deployment's, the bundled PostgreSQL StatefulSet's (chart 0.6.0), and the frontend Deployment's (chart 0.7.0):
+**What you can override:** The bundled Valkey's hardening (chart 0.5.0) is fixed. You can override the backend and analytics Deployments' (one setting for both), the bundled PostgreSQL StatefulSet's (chart 0.6.0), and the frontend Deployment's (chart 0.7.0):
 
 | Key | Default | Purpose |
 |---|---|---|
@@ -406,7 +406,7 @@ On Ubuntu 26.04, a fresh install can stay unready for good. AppArmor denies sign
 **What you see:**
 
 - The PostgreSQL pod restarts in a loop, because its liveness probe keeps killing it.
-- The backend pod stays in `Init:0/3`.
+- The backend pod stays in `Init:0/3` (analytics pods in `Init:0/2`).
 - The PostgreSQL log shows these lines:
 
 ```text
@@ -484,7 +484,7 @@ The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `
 
 No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install.
 
-Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each.
+Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers: analytics ran beside the backend then) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each.
 
 All of them came back, the Valkey pod finished shutting down in under a second, and the kernel log showed no `operation="signal"` denials. The webhook dispatcher was not deployed on that release, so it was not checked.
 
@@ -561,11 +561,12 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    NS=visiban
    RELEASE=visiban
    BACKEND=visiban-backend   # the backend Deployment (kubectl -n "$NS" get deploy)
+   ANALYTICS=visiban-analytics   # the analytics Deployment, if enabled
    DISPATCHER=visiban-webhook-dispatcher   # the webhook dispatcher Deployment, if enabled
    kubectl -n "$NS" delete hpa "$BACKEND" --ignore-not-found
    kubectl -n "$NS" scale deployment/"$BACKEND" --replicas=0
    # The analytics Deployment (1.3+); NotFound is fine
-   kubectl -n "$NS" scale deployment/visiban-analytics --replicas=0
+   kubectl -n "$NS" scale deployment/"$ANALYTICS" --replicas=0
    # NotFound is fine if you don't run the dispatcher
    kubectl -n "$NS" scale deployment/"$DISPATCHER" --replicas=0
    for cj in $(kubectl -n "$NS" get cronjob -o name); do

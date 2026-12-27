@@ -416,8 +416,8 @@ Public demo mode env (#1180). Renders NOTHING unless demo.enabled, so the
 default render is byte-identical to a chart without demo mode.
 
 Included by visiban.backendEnv, so every container that imports Django settings
-gets it: the backend's migrate/collectstatic/bootstrap init containers and app
-container, the scheduled-job pods, and the demo seed and reset pods. That is
+gets it: the backend's and analytics' init and app containers, the
+scheduled-job pods, and the demo seed and reset pods. That is
 deliberate — DEMO_MODE is what arms the write fence, and a pod that serves or
 seeds the demo without it is the #3932 shape in TruePPM (a chart that rendered
 demo mode and set the variable nowhere).

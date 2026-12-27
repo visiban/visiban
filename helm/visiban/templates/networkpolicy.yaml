@@ -18,7 +18,7 @@ exhausted, while rendering, linting and installing clean on kindnetd throughout.
 
 #1117 removed that Job: migrations now run as the `migrate` init container of the
 backend pod, which carries the backend pod's labels, so `backend` already covers
-them. Adding `migrate` back would select nothing.
+them (and `analytics` covers the analytics pod's). Adding `migrate` back would select nothing.
 
 `scheduler` is the pods of the scheduled-job CronJobs (templates/cronjobs.yaml,
 #1157): they run management commands that read and write PostgreSQL. Listed
@@ -156,7 +156,7 @@ spec:
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 ---
-# Allow the backend pod (app container and its migrate init container) → PostgreSQL
+# Allow the backend and analytics pods (app and migrate init containers) → PostgreSQL
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -186,7 +186,7 @@ spec:
 {{- end }}
 {{- if include "visiban.valkeyEnabled" . }}
 ---
-# Allow the backend pod (app container and its migrate init container) → Valkey
+# Allow the backend and analytics pods (app and migrate init containers) → Valkey
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -229,8 +229,8 @@ could otherwise reach through the app: the lens's outbound fetch (#1086), mail,
 and any call site someone adds later. Same deny-by-default shape as the write
 fence, one layer down the stack.
 
-It selects the backend pod (and so its migrate, collectstatic and bootstrap
-init containers), the scheduled-job pods and the demo seed/reset pods: the
+It selects the backend and analytics pods (and so their init containers), the
+scheduled-job pods and the demo seed/reset pods: the
 same visiban.datastoreClients list the ingress allow-lists above use.
 
 Only a claim if the CNI enforces NetworkPolicy. scripts/helm-netpol-drill.sh

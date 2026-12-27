@@ -110,7 +110,7 @@ The [Kubernetes (Helm) guide](../getting-started/kubernetes.md) has every step a
 
 <a id="init-containers"></a>
 
-- **Init containers:** each backend pod runs `migrate`, `collectstatic`, and `bootstrap` before it serves; see [Install](../getting-started/kubernetes.md#3-install).
+- **Init containers:** each backend pod runs `migrate`, `collectstatic`, and `bootstrap` before it serves, and each analytics pod runs the first two; see [Install](../getting-started/kubernetes.md#3-install).
 
 <a id="media-persistence"></a>
 

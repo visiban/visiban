@@ -10,7 +10,7 @@ This page covers [what it serves](#what-it-serves), [sizing](#size-it), [health 
 
 ## What it serves
 
-It runs the same image and settings as the main process and answers the whole API. Only routing differs: the bundled nginx (Compose) and the chart's nginx (Helm) send these routes to it, under `/api/v1/boards/<id>/`:
+It runs the same image and settings as the main process, but [only the routes listed here are supported on it](configuration-network.md#analytics-process). Only routing differs: the bundled nginx (Compose) and the chart's nginx (Helm) send these routes to it, under `/api/v1/boards/<id>/`:
 
 - `summary/` and `analytics/`
 - the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`
@@ -30,7 +30,7 @@ It runs the same image and settings as the main process and answers the whole AP
 Only figures stated elsewhere in these docs are used here. Where nothing was measured, this page says so.
 
 - **Helm defaults:** `requests: 50m / 192Mi`, `limits: 500m / 1Gi` for each analytics pod, on top of each backend pod's `100m / 256Mi` and `500m / 1Gi`. One of each requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Check namespace quotas before you upgrade.
-- **Helm replicas:** `backend.analyticsProcess.replicaCount` is unset by default, which follows `backendReplicaCount` (or `backendAutoscaling.minReplicas` when autoscaling is on). The analytics Deployment has no autoscaler of its own.
+- **Helm replicas:** `backend.analyticsProcess.replicaCount` is unset by default, which follows `backendReplicaCount` (or `backendAutoscaling.minReplicas` when autoscaling is on). The analytics Deployment has no autoscaler of its own yet ([#3553](https://gitlab.com/visiban/visiban/-/issues/3553)).
 - **Compose:** plan host memory for two idle baselines (about 115 MB each) plus the Analytics peaks, which now land in `backend-analytics`.
 - **Measured peaks:** apply these to `backend.analyticsProcess.resources.limits.memory`. The tiers and the evidence are in [Sizing](sizing.md#backend-memory-and-cpu-sizing).
     - One Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB.

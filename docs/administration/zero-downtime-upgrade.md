@@ -109,7 +109,7 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 The chart version sets both image tags. Pass the same values files you [installed with](../getting-started/kubernetes.md#2-create-a-secrets-file).
 
-Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a separate Helm hook Job. Each new pod the rolling update creates — one per replica, in sequence — runs three init containers in order before its `backend` container starts: `migrate`, `collectstatic`, then `bootstrap`.
+Migrations run as a **`migrate` init container on the backend and analytics `Deployments` themselves** (`visiban-backend` and, since 1.3, `visiban-analytics`) — not a separate Helm hook Job. Each new backend pod the rolling update creates — one per replica, in sequence — runs three init containers in order before its `backend` container starts: `migrate`, `collectstatic`, then `bootstrap`. Each analytics pod runs `migrate` and `collectstatic`.
 
 If you're coming from a chart version old enough to have used a `pre-install`/`pre-upgrade` migration hook Job, see [Upgrade to 1.2: Helm, Compose and operator steps](upgrade/1.2-deployment.md).
 
@@ -129,11 +129,11 @@ The schema each `migrate` run leaves behind is safe for both old and new backend
 ### Step 2 — Watch the rollout's migrate init containers
 
 ```bash
-kubectl get pods -n visiban -l app.kubernetes.io/component=backend
+kubectl get pods -n visiban -l 'app.kubernetes.io/component in (backend,analytics)'   # visiban-backend and visiban-analytics
 kubectl logs -n visiban <new-pod-name> -c migrate
 ```
 
-A pod stuck at `Init:0/3` (or showing the `migrate` container as `Running` well past the time a
+A pod stuck at `Init:0/3` (analytics: `Init:0/2`; or showing the `migrate` container as `Running` well past the time a
 normal migration takes) is either still waiting out `connectTimeout` for the database, or
 waiting on `lockTimeout` for another replica's migration — the log line tells you which
 (`migrate_with_lock: another replica is migrating — waiting for it to finish` vs. still
@@ -279,7 +279,7 @@ helm history visiban --namespace visiban
 helm rollback visiban <previous-revision> --namespace visiban
 ```
 
-`helm rollback` recreates backend pods on the previous image, so their `migrate` init containers run `manage.py migrate_with_lock` again, a no-op since the schema is already where the failed upgrade left it. That is safe because both versions can read that schema. `helm rollback` cannot revert a schema change, only the Deployment/ConfigMap/Secret objects.
+`helm rollback` recreates the backend pods (and, between 1.3 releases, the analytics pods) on the previous image, so their `migrate` init containers run `manage.py migrate_with_lock` again, a no-op since the schema is already where the failed upgrade left it. That is safe because both versions can read that schema. `helm rollback` cannot revert a schema change, only the Deployment/ConfigMap/Secret objects.
 
 ---
 
@@ -345,8 +345,8 @@ Run migrations as a dedicated pre-deploy step before scaling up any application 
     !!! tip "The Helm chart already handles this"
         If you deploy with the bundled chart you do not need any of the above.
 
-        Each backend pod runs `python manage.py migrate_with_lock` as an init
-        container, which serializes concurrent replicas on a PostgreSQL advisory
+        Each backend and analytics pod runs `python manage.py migrate_with_lock` as an
+        init container, which serializes concurrent replicas on a PostgreSQL advisory
         lock: exactly one replica applies migrations, the others wait for it and
         then start. The lock is session-scoped, so a pod killed mid-migration
         releases it instead of blocking the next deploy.
