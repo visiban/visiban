@@ -51,6 +51,9 @@ export const ENTRIES: Entry[] = [
     id: "empty-state",
     title: "Empty state",
     rule: "A page or card state that offers an action uses EmptyState from components/Page: a title, an optional sentence and the action. A section-level state uses SectionEmptyState: a muted decorative icon, a heading and an optional sentence. Card detail sub-sections use the one-line form instead.",
-    links: [{ file: STATUS, heading: "Empty states" }],
+    links: [
+      { file: STATUS, heading: "Empty states" },
+      { file: "ui-conventions/shell-and-navigation.md", heading: "Shared page layouts and parts (#2475)" },
+    ],
   },
 ];
