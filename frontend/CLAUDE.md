@@ -259,7 +259,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — The destructive action sits far left. → `frontend/ui-conventions/card-detail.md`
 - **Card detail key-facts row and section counts (#1916)** — Header row 3 of the sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
 - **Checklist item trailing controls (#445)** — Assignee and due controls are always visible, never hover-revealed. → `frontend/ui-conventions/card-detail.md`
-- **Card-detail extension sections and parent-item naming (#2212)** — Extension sections render plain text only. → `frontend/ui-conventions/card-detail.md`
+- **Card-detail extension sections and parent-item naming (#2212)** — Plain text, except `editable` fields (autosave). → `frontend/ui-conventions/card-detail.md`
 - **One child board per parent, never split (#2208, #2206)** — A parent's children all live on one board; no UI path may split them. → `frontend/ui-conventions/card-detail.md`
 - **Child progress footer — segment key (#2210)** — A parent card's child progress footer: one segment per child, with its key. → `frontend/ui-conventions/card-detail.md`
 - **Phone bottom-sheet selects and inactive-date helpers (#2549, #2552)** — Opt in with `SelectDropdown phoneSheet`. → `frontend/ui-conventions/card-detail.md`

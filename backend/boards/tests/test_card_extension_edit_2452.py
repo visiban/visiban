@@ -25,7 +25,7 @@ from accounts.tests.ws_helpers import bound_scope
 from boards import hooks
 from boards.broadcast import EVT_CARD_EXTENSION_CHANGED, broadcast_board_event
 from boards.consumers import BoardConsumer, _now
-from boards.models import BoardEvent, BoardMembership, CardActivity
+from boards.models import BoardEvent, BoardMembership, Card, CardActivity
 from boards.permissions import (
     card_detail_extension_edit_min_role,
     card_detail_extension_editable_for_role,
@@ -233,10 +233,14 @@ class RoleMatrixTests(EditBase):
                     self.assertEqual(self._status(user, card), 200 if name in allowed else 403)
 
     def test_a_collaborators_or_viewers_own_card_does_not_help(self):
-        card = _make_card(
-            self.col, self.lane, title="Mine", position=2, created_by=self.users[Role.VIEWER],
-        )
-        self.assertEqual(self._status(self.users[Role.VIEWER], card), 403)
+        # Declaring the low role outright must not help either: it is raised to member.
+        for position, role in enumerate((Role.VIEWER, Role.COLLABORATOR), start=2):
+            self.ext.edit_min_role = role.value
+            card = _make_card(
+                self.col, self.lane, title=f"Mine {role}", position=position, created_by=self.users[role],
+            )
+            with self.subTest(role.value):
+                self.assertEqual(self._status(self.users[role], card), 403)
 
     def test_outsider_and_anonymous(self):
         self.assertEqual(self.patch(_make_user()).status_code, 404)
@@ -332,6 +336,19 @@ class NotFoundTests(EditBase):
                 card_extensions.update_section(**{**good, **absent})
         self.assertEqual(self.ext.updates, [])
         self.assertIsNotNone(card_extensions.update_section(**good))
+
+
+class MovedCardTests(EditBase):
+    def test_a_card_moved_to_another_board_before_the_lock_is_not_edited(self):
+        other = _make_board(self.owner)
+        Card.objects.filter(pk=self.card.pk).update(board=other)
+        with self.assertRaises(card_extensions.CardNotFound):
+            card_extensions.update_section(
+                board=self.board, card_id=self.card.pk, user=self.owner, role="admin",
+                ext_id="deal", values={"stage": "Signed"},
+            )
+        self.assertEqual(self.ext.updates, [])
+        self.assertEqual(self.history().count(), 0)
 
 
 class ValueTests(EditBase):

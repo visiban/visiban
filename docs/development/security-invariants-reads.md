@@ -481,7 +481,7 @@ Coverage:
 
 - `edit_min_role` missing, `None` or invalid means `admin`; below member is raised to member; it is never below `min_role`; one that raises means nobody.
 - The history row names no extension, field or value. `section()` may narrow by user and an extension may be uninstalled, so OSS cannot tell later who was allowed to see it. An extension that needs an audit trail keeps its own.
-- An extension's own exception text never reaches a response or a log, a validation error's included.
+- Exception text from an extension's `section()` or `update()` never reaches a response or a log, a validation error's included. An extension's own failing `on_commit` callback is logged.
 - There is no MCP edit tool.
 
 Card sections are never on MCP, export, the public share, the card payload or `/full/`.

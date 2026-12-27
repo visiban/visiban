@@ -109,8 +109,9 @@ ANALYTICS_EXTENSIONS: list = []
 #             Raise ValidationError to refuse; its text is never shown.
 # update() runs inside the card's row lock and transaction, with no timeout: do
 # database writes only, no network I/O, and put outbound work in
-# transaction.on_commit. If it or the section() call after it raises, everything
-# rolls back. OSS checks the role, own-content rule and values before the call.
+# transaction.on_commit(..., robust=True): a plain callback that raises gives the
+# person a 500 although the edit is saved. If update() or the section() call after
+# it raises, everything rolls back. OSS checks the role, own-content rule and values before the call.
 # OSS filters by the caller's resolved board role BEFORE calling section(): an
 # extension above the caller's role is never invoked. At most 10 extensions are
 # called per card. A section that fails validation is dropped whole (never

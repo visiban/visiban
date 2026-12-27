@@ -1409,6 +1409,9 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
     // The frame is never replayed, so a reconnect re-reads them.
     await act(async () => { getOnEvent.reconnect() })
     expect(detail()).toHaveAttribute('data-extension-refresh-signal', '2')
+    // Nor is it queued for a tab that was hidden, so showing the tab again re-reads them.
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(detail()).toHaveAttribute('data-extension-refresh-signal', '3')
   })
 
   describe('first-read loading ids (#2210)', () => {

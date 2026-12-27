@@ -311,8 +311,9 @@ describe("reading again (#2452)", () => {
   // Each answer may lack the other save's value, so neither is shown; one read after both settles it.
   it("two overlapping saves never wind each other back", async () => {
     vi.useFakeTimers();
-    get.mockResolvedValueOnce({ sections: [deal([notes(), amount()])] })
-      .mockResolvedValueOnce({ sections: [deal([notes({ value: "new" }), amount({ value: 13 })])] });
+    // The last read is held open: once it lands it would hide a stale answer.
+    const last = deferred<unknown>();
+    get.mockResolvedValueOnce({ sections: [deal([notes(), amount()])] }).mockReturnValueOnce(last.promise);
     const [a, b] = [deferred<unknown>(), deferred<unknown>()];
     patch.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
     render(<Host />);
@@ -326,6 +327,8 @@ describe("reading again (#2452)", () => {
     expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("new");
     expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue("13");
     expect(get).toHaveBeenCalledTimes(2);
+    await act(async () => { last.resolve({ sections: [deal([notes({ value: "new" }), amount({ value: 13 })])] }); });
+    expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue("13");
   });
 
   it("keeps a draft when somebody else changes the field, and offers theirs", async () => {
