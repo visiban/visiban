@@ -5,6 +5,7 @@ No database: helpers are called directly, with unsaved model instances.
 
 import hashlib
 import io
+import json
 from types import SimpleNamespace
 from unittest import mock
 
@@ -456,3 +457,119 @@ class ExportShapeTests(SimpleTestCase):
     def test_members_that_were_not_asked_for_are_none_skipped(self):
         plan = SimpleNamespace(options={}, data={})
         self.assertEqual(ie._json_import_members(plan), ([], 0))
+
+
+class ExportFileSizeTests(SimpleTestCase):
+    """The buffer sizes of the spooled JSON export (#3357)."""
+
+    def test_sizes(self):
+        self.assertEqual(ie._EXPORT_SPOOL_MEMORY_BYTES, 1_048_576)
+        self.assertEqual(ie._EXPORT_SEND_BYTES, 65_536)
+        self.assertEqual(ie._JSON_EXPORT_WRITE_CHARS, 65_536)
+
+
+class EstimateThrottleOutageTests(SimpleTestCase):
+    def test_a_cache_outage_is_logged_by_name_and_lets_the_estimate_through(self):
+        outage = ie.CACHE_OUTAGE_ERRORS[0]("down")
+        request = SimpleNamespace(query_params={"format": "zip", "estimate": "true"})
+        with (
+            mock.patch.object(ie.UserRateThrottle, "allow_request", side_effect=outage),
+            mock.patch.object(ie, "log_cache_outage") as log,
+        ):
+            self.assertIs(ie.BoardExportThrottle().allow_request(request, None), True)
+        log.assert_called_once_with("the board export estimate throttle", outage)
+
+
+class ReleaseExportCardTests(SimpleTestCase):
+    def test_every_cycle_back_to_the_card_is_cut(self):
+        attachment = SimpleNamespace(file="field file", kept=1)
+        parked = ie._PARKED_SWIMLANE_CUSTOM_FIELD_VALUES
+        swimlane = SimpleNamespace(kept=1, **{parked: ["rows"]})
+        card = SimpleNamespace(
+            _state=SimpleNamespace(fields_cache={"swimlane": swimlane}),
+            kept=1,
+        )
+        setattr(card, ie._export_attr("attachments"), [attachment])
+        setattr(card, ie._export_attr("comments"), ["row"])
+        ie._release_export_card(card)
+        self.assertEqual(vars(attachment), {"kept": 1})
+        self.assertEqual(vars(swimlane), {"kept": 1})
+        self.assertEqual(set(vars(card)), {"_state", "kept"})
+        self.assertEqual(card._state.fields_cache, {})
+
+
+class JsonExportResponseTests(SimpleTestCase):
+    def _respond(self, data, request=None):
+        spool = io.BytesIO()
+        spool.write(data)
+        request = SimpleNamespace(_request=request)
+        return spool, ie._json_file_response(request, SimpleNamespace(pk=7), spool)
+
+    def test_a_file_of_exactly_the_memory_limit_is_sent_whole(self):
+        with mock.patch.object(ie, "_EXPORT_SPOOL_MEMORY_BYTES", 4):
+            spool, response = self._respond(b"abcd")
+        self.assertFalse(response.streaming)
+        self.assertEqual(response.content, b"abcd")
+        self.assertTrue(spool.closed)
+
+    def test_a_larger_file_is_streamed_with_its_length_and_type(self):
+        with mock.patch.object(ie, "_EXPORT_SPOOL_MEMORY_BYTES", 4):
+            spool, response = self._respond(b"abcde")
+        self.assertTrue(response.streaming)
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertEqual(response["Content-Length"], "5")
+        self.assertEqual(b"".join(response.streaming_content), b"abcde")
+        self.assertFalse(spool.closed)
+
+    def test_under_asgi_the_stream_is_named_for_the_log(self):
+        async def body():
+            yield b""
+
+        asgi = mock.Mock(spec=ie.ASGIRequest)
+        with (
+            mock.patch.object(ie, "_EXPORT_SPOOL_MEMORY_BYTES", 4),
+            mock.patch.object(ie, "_stream_under_asgi", return_value=body()) as stream,
+        ):
+            _, response = self._respond(b"abcde", request=asgi)
+        chunks, board_pk, what = stream.call_args.args
+        self.assertEqual((board_pk, what), (7, "JSON export"))
+        self.assertEqual(next(chunks), b"abcde")
+        self.assertTrue(response.is_async)
+
+    def test_the_response_is_swapped_for_an_empty_one_only_once_the_client_left(self):
+        signal = mock.Mock()
+        for gone, left in ((None, False), (False, False), (True, True)):
+            with self.subTest(gone=gone):
+                signal.is_set.return_value = gone
+                found = None if gone is None else signal
+                spool, response = io.BytesIO(), object()
+                with mock.patch.object(ie, "disconnect_signal", return_value=found):
+                    result = ie._unless_client_left(response, spool)
+                self.assertEqual(result is not response, left)
+                self.assertEqual(spool.closed, left)
+
+
+class JsonExportWritingTests(SimpleTestCase):
+    def test_nested_values_are_indented_to_their_depth(self):
+        document = {"object": {"a": [1]}, "items": [{"b": 2}], "none": []}
+        self.assertEqual(
+            "".join(ie._json_export_text(document.items())),
+            json.dumps(document, indent=2, ensure_ascii=False),
+        )
+
+    def test_text_is_written_once_it_reaches_the_write_size(self):
+        out = mock.Mock()
+        with (
+            mock.patch.object(ie, "_JSON_EXPORT_WRITE_CHARS", 4),
+            mock.patch.object(ie, "_json_export_sections", return_value=[]),
+            mock.patch.object(
+                ie,
+                "_json_export_text",
+                return_value=["abc", "d", "e", "fgh", "i", "j", "k"],
+            ),
+        ):
+            ie._write_json_export(None, "admin", out)
+        self.assertEqual(
+            [c.args[0] for c in out.write.call_args_list],
+            [b"abcd", b"efgh", b"ijk"],
+        )
