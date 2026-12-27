@@ -415,6 +415,12 @@ COMPONENT_MAP = {
     "PublicColumn": "PublicColumn",
     "PublicSwimlane": "PublicSwimlane",
     "SavedFilter": "SavedFilter",
+    # My view, a user's own lane order (#2705).
+    "LaneView": "LaneView",
+    "LaneViewSort": "LaneViewSort",
+    "LaneViewState": "LaneViewState",
+    "BoardOrderChange": "BoardOrderChange",
+    "LaneOrderSummary": "LaneOrderSummary",
     "ShareBoardResponse": "ShareActionResponse",
     "SiteConfig": "SiteConfig",
     "SiteEmailSettingsResponse": "SiteEmailSettings",
