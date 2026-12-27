@@ -21,6 +21,7 @@ import io
 from django.test import TestCase
 from drf_spectacular.generators import SchemaGenerator
 
+from boards.services import timeline as timeline_service
 from boards.views.card_query import CardQueryFilter
 from boards.views.cards import CardFilter, CardViewSet
 from visiban.pagination import CardQueryCursorPagination
@@ -32,6 +33,7 @@ _ADMIN_USERS = "/api/v1/admin/users/"
 _TIMELINE = "/api/v1/boards/{board_pk}/cards/{id}/timeline/"
 _ARCHIVED = "/api/v1/boards/{board_pk}/cards/archived/"
 _MOVEMENTS = "/api/v1/boards/{id}/movements/"
+_BOARD_TIMELINE = "/api/v1/boards/{id}/timeline/"
 
 _INT64 = {"type": "integer", "format": "int64"}
 _DATE = {"type": "string", "format": "date"}
@@ -207,6 +209,22 @@ class QueryParameterSchemaTests(TestCase):
             "offset": _OFFSET,
         })
         self.assertIs(self._query_params(_MOVEMENTS)["exclude_type"]["explode"], False)
+
+    def test_board_timeline_declares_every_filter_and_its_cursor(self):
+        """#446: the enum is the list the view validates against."""
+        self._assert_schemas(_BOARD_TIMELINE, {
+            "event_types": {
+                "type": "array",
+                "items": {"type": "string", "enum": timeline_service.BOARD_EVENT_GROUPS},
+            },
+            "actor_id": _INT64,
+            "swimlane_id": _INT64,
+            "since": _DATE,
+            "until": _DATE,
+            "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+            "cursor": {"type": "string"},
+        })
+        self.assertIs(self._query_params(_BOARD_TIMELINE)["event_types"]["explode"], False)
 
     # --- the bug class -----------------------------------------------------
 

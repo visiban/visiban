@@ -1,6 +1,6 @@
 # Card history and timeline
 
-Read what happened to a card: its movements, time in each column, activity, and merged timeline.
+Read what happened to a card: its movements, time in each column, activity, and merged timeline. Since 1.3, read the same timeline for a [whole board](#board-timeline).
 
 ## History
 
@@ -400,3 +400,90 @@ Limits and exceptions:
 | `400 Bad Request` | `offset` is above `2^62` — `{"detail": "offset must not exceed ...", "code": "invalid_query_param"}` |
 | `404 Not Found` | Requesting user has no access to the board |
 | `404 Not Found` | Card does not exist or does not belong to this board |
+
+<a id="board-timeline"></a>
+## Board timeline
+
+### `GET /api/v1/boards/{id}/timeline/`
+*Added in 1.3*. The [card timeline](#timeline) for every card on a board: moves, field changes, comments, checklist, file and link changes, blocks and gate transitions in one list, newest first. **Minimum role: any board member (viewer and above).**
+
+It covers the board's whole recorded history, not only changes made since the upgrade.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `event_types` | string | _(all)_ | Comma-separated groups. An entry in any of them is included |
+| `actor_id` | integer | _(all)_ | Only entries made by this user |
+| `swimlane_id` | integer | _(all)_ | Only entries of cards that are in this swimlane **now** |
+| `since` | date | _(none)_ | First day to include, `YYYY-MM-DD` |
+| `until` | date | _(none)_ | Last day to include, `YYYY-MM-DD` |
+| `limit` | integer | `50` | Entries per page, 1 to 200 |
+| `cursor` | string | _(none)_ | The previous page's `next_cursor` |
+
+**Yes, but:**
+
+- **`event_types`:** takes the card timeline's [groups](#timeline), with the same meanings, plus two smaller ones:
+    - `archive`: the archive and restore entries of `move`.
+    - `block`: `blocked`, `unblocked`, `block_category_changed` and `block_until_changed`, from `field`.
+    - Groups add up, so `move,archive` is the same as `move`.
+- **`swimlane_id`:** the filter follows the card, not the entry: a card's older entries move with it to its new swimlane. Deleted cards are in no swimlane, so this filter leaves them out.
+- **`since`, `until`:** days in the board's `time_zone` (UTC when it is `null`).
+- **`limit`:** unlike the card timeline, a value outside 1 to 200 is a `400`, not clamped.
+
+**Response**
+
+```json
+{
+  "results": [
+    {
+      "id": 204,
+      "kind": "activity",
+      "ts": "2026-04-09T10:05:00Z",
+      "actor": {
+        "id": 7,
+        "username": "alice",
+        "display_name": "Alice Smith",
+        "avatar_url": null
+      },
+      "event_type": "priority_change",
+      "data": {
+        "event_type": "priority_change",
+        "from_value": "medium",
+        "to_value": "high"
+      },
+      "imported_from_username": null,
+      "card": {
+        "id": 42,
+        "uid": "k3j9x2m1q8w4",
+        "title": "Checkout redesign",
+        "archived": false,
+        "deleted": false
+      }
+    }
+  ],
+  "next_cursor": "MTc3NTcyOTEwMDAwMDAwMC4yLjIwNA"
+}
+```
+
+Each entry is the card timeline's entry, unchanged, plus `card`:
+
+| Field | Type | Notes |
+|---|---|---|
+| `card.id` | integer \| `null` | `null` once the card is deleted |
+| `card.uid` | string | Kept after the card is deleted |
+| `card.title` | string | The current title, or the last recorded one of a deleted card |
+| `card.archived` | boolean | `true` while the card is archived |
+| `card.deleted` | boolean | `true` when the card was permanently deleted |
+
+**Paging.** Pass `next_cursor` as `cursor`, with the same filters, until it is `null`. There is no total count. The cursor is opaque: do not build or store one.
+
+**Limits and exceptions:**
+
+- **Deleted cards:** their moves stay listed. Their other entries do not.
+- **Comments:** an entry says that a comment was added, edited or deleted, never its text.
+- **Not a sync feed:** a change that commits late can appear above a page you already read. To follow a board's changes, use the [change feed](events.md).
+- **Membership changes** are not included.
+- **New kinds:** skip an entry whose `kind` or `event_type` you do not know.
+
+**Errors:** `400` with `code: "invalid_query_param"` for a bad parameter, including a `cursor` this endpoint did not return. `404` for a board you cannot open.

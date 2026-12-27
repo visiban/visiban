@@ -8092,6 +8092,26 @@ class CardTimelineEntrySerializer(serializers.Serializer):
     imported_from_username = serializers.CharField(allow_null=True, required=False)
 
 
+class BoardTimelineCardSerializer(serializers.Serializer):
+    """The card a board timeline entry is about (#446).
+
+    ``deleted`` entries carry the uid and title recorded with the row; ``id``
+    is then null, since nothing can be opened.
+    """
+
+    id = serializers.IntegerField(allow_null=True)
+    uid = serializers.CharField(allow_blank=True)
+    title = serializers.CharField(allow_blank=True)
+    archived = serializers.BooleanField()
+    deleted = serializers.BooleanField()
+
+
+class BoardTimelineEntrySerializer(CardTimelineEntrySerializer):
+    """One entry of ``GET /boards/{id}/timeline/`` (#446): a card timeline entry plus its card."""
+
+    card = BoardTimelineCardSerializer()
+
+
 class CardStageSegmentSerializer(serializers.Serializer):
     """One stay of a card in one stage and one swimlane (#1388); see ``services.stage_history``."""
 

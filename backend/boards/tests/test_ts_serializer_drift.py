@@ -50,6 +50,7 @@ from boards.serializers import (
     CardStageSegmentSerializer,
     CardSerializer,
     CardTimelineEntrySerializer,
+    BoardTimelineCardSerializer,
     ColumnSerializer,
     CustomFieldDefinitionSerializer,
     CustomFieldValueSerializer,
@@ -145,6 +146,9 @@ _DRIFT_PAIRS: list[tuple[type, str, set[str]]] = [
     (BoardPreviewLogSerializer, "BoardPreviewLogEntry", set()),
     # Unified card timeline (movements + activities) entry envelope.
     (CardTimelineEntrySerializer, "CardTimelineEntry", set()),
+    # Board timeline (#446): the entry extends the one above, which this parser
+    # does not resolve; scripts/check-serializer-ts-parity.py covers it.
+    (BoardTimelineCardSerializer, "BoardTimelineCard", set()),
     # User-scoped saved filter presets on a board.
     (SavedFilterSerializer, "SavedFilter", set()),
     # UserSerializer (/full/ nested contexts and profile forms) and

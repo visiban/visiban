@@ -2156,6 +2156,21 @@ export interface CardTimelineEntry {
   imported_from_username: string | null;
 }
 
+/** The card a board timeline entry is about (#446); `id` is null once the card is deleted. */
+export interface BoardTimelineCard {
+  id: number | null;
+  uid: string;
+  /** The current title, or the one recorded with the row once the card is deleted. */
+  title: string;
+  archived: boolean;
+  deleted: boolean;
+}
+
+/** One entry of `GET /boards/{id}/timeline/` (#446). Skip a `kind` you do not know. */
+export interface BoardTimelineEntry extends CardTimelineEntry {
+  card: BoardTimelineCard;
+}
+
 export interface CardComment {
   id: number;
   author: BoardUser | null;

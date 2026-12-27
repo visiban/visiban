@@ -165,6 +165,7 @@ Besides the standard offset envelope (`{count, offset, page_size, results}`) and
 |---|---|---|
 | Change feed, `GET /boards/{id}/events/` | `{results, next_cursor: int \| null}` (plus deprecated `next`) | The cursor is the exclusive event `id`, so it is an integer rather than an opaque string. |
 | Cross-board `GET /cards/` | `{results, next_cursor: string \| null}` | The cursor is an opaque string the server may re-encode, so clients must not parse it. |
+| Board timeline (1.3), `GET /boards/{id}/timeline/` | `{results, next_cursor: string \| null}` | The same contract as `/cards/`: an opaque string, sent back as `cursor`. |
 | Card timeline (1.1) | `limit`/`offset` with `next` / `previous` as URL strings | A limit/offset shape, not a cursor. |
 
 **Yes, but:**

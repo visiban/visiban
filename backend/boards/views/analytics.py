@@ -24,10 +24,11 @@ from rest_framework import serializers, status
 from accounts.serializers import BoardUserSerializer
 
 from ..models import Board, BoardExportLog, BoardMembership, Card, CardMovement, CardRelation
-from ..serializers import CardMovementSerializer
+from ..serializers import BoardTimelineEntrySerializer, CardMovementSerializer
 from .. import hooks
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, analytics_extensions_for_role, get_board_roles
 from ..services import flow_grouping, flow_metrics, forecast
+from ..services import timeline as timeline_service
 from ..services.analytics_admission import analytics_slot, check_deadline
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 from visiban.request_shape import MAX_DB_INT, OFFSET_QUERY_PARAMETER, parse_offset, query_text
@@ -438,6 +439,19 @@ _MOVEMENTS_400 = OpenApiResponse(
         "`moved_after` or `moved_before` is not an ISO date, `swimlane_id`, `to_column_id`, "
         "`moved_by_id` or `parent_id` is not an integer, `exclude_type` contains a NUL (0x00) character, or "
         "`offset` is above 2^62 (`code: invalid_query_param`)."
+    ),
+    response=_BAD_QUERY_PARAM_SERIALIZER,
+)
+
+# Board timeline page size (#446).
+_TIMELINE_DEFAULT_LIMIT = 50
+_TIMELINE_MAX_LIMIT = 200
+
+_TIMELINE_400 = OpenApiResponse(
+    description=(
+        "`since` or `until` is not an ISO date, `actor_id`, `swimlane_id` or `limit` is not an integer, "
+        "`limit` is outside 1 to 200, `event_types` names an unknown group, or `cursor` is not a "
+        "`next_cursor` this endpoint returned (`code: invalid_query_param`)."
     ),
     response=_BAD_QUERY_PARAM_SERIALIZER,
 )
@@ -3438,6 +3452,143 @@ class BoardAnalyticsMixin:
             flow_range = _flow_range(params, now, board)
             sample = flow_metrics.daily_finishes(_load_range_flow(board, params, now, flow_range), flow_range)
             return _rendered(self, request, _forecast_payload(params, sample, flow_range.local_date(now)))
+
+    @extend_schema(
+        summary="Board activity: moves, field changes and gate transitions of every card",
+        description=(
+            "*Since 1.3.* The card timeline's entries for the whole board, newest first, each with the "
+            "`card` it is about. Any board role may read it.\n\n"
+            "Page with `cursor`: pass the previous answer's `next_cursor` until it is null. There is no "
+            "total count. This is a history view, not a sync feed: a change that commits late can appear "
+            "above a page already read. To follow changes, use `GET /boards/{id}/events/`.\n\n"
+            "A deleted card's moves stay listed (`card.deleted` true, `card.id` null); its other entries "
+            "do not. Clients that do not know a `kind` or `event_type` should skip the entry."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="event_types",
+                type={"type": "array", "items": {
+                    "type": "string", "enum": timeline_service.BOARD_EVENT_GROUPS,
+                }},
+                location=OpenApiParameter.QUERY, required=False, style="form", explode=False,
+                description=(
+                    "Comma-separated groups; an entry in any of them is included. Omit for every entry. "
+                    "The card timeline's groups, plus `archive` (the archive and restore part of `move`) "
+                    "and `block` (the manual block part of `field`)."
+                ),
+            ),
+            OpenApiParameter(
+                name="actor_id", type=OpenApiTypes.INT64,
+                location=OpenApiParameter.QUERY, required=False,
+                description="Only entries made by this user.",
+            ),
+            OpenApiParameter(
+                name="swimlane_id", type=OpenApiTypes.INT64,
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Only entries of cards **now** in this swimlane, wherever they were at the time. "
+                    "Deleted cards are in none."
+                ),
+            ),
+            OpenApiParameter(
+                name="since", type=OpenApiTypes.DATE,
+                location=OpenApiParameter.QUERY, required=False,
+                description="First day to include (`YYYY-MM-DD`), in the board's `time_zone` (UTC when null).",
+            ),
+            OpenApiParameter(
+                name="until", type=OpenApiTypes.DATE,
+                location=OpenApiParameter.QUERY, required=False,
+                description="Last day to include (`YYYY-MM-DD`), in the board's `time_zone` (UTC when null).",
+            ),
+            OpenApiParameter(
+                name="limit",
+                type={
+                    "type": "integer", "minimum": 1, "maximum": _TIMELINE_MAX_LIMIT,
+                    "default": _TIMELINE_DEFAULT_LIMIT,
+                },
+                location=OpenApiParameter.QUERY, required=False,
+                description="Entries per page.",
+            ),
+            OpenApiParameter(
+                name="cursor", type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY, required=False,
+                description="The previous page's `next_cursor`. Send the same filters with it.",
+            ),
+        ],
+        responses={
+            200: inline_serializer(
+                name="BoardTimelinePage",
+                fields={
+                    "results": BoardTimelineEntrySerializer(many=True),
+                    "next_cursor": serializers.CharField(allow_null=True),
+                },
+            ),
+            400: _TIMELINE_400,
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="timeline")
+    def timeline(self, request, pk=None):
+        """The board's merged history feed (#446); see ``services/timeline.py``.
+
+        Read by every board role, as ``movements/`` and each card's timeline
+        are, so it adds no exposure beyond reading those card by card.
+        """
+        board, _role = get_board_for_user(pk, request.user)
+        params = request.query_params
+
+        groups = frozenset(g.strip() for g in params.get("event_types", "").split(",") if g.strip())
+        unknown = groups.difference(timeline_service.BOARD_EVENT_GROUPS)
+        if unknown:
+            return _invalid_query_param(
+                f"Invalid event_types: {', '.join(sorted(unknown))}. "
+                f"Valid groups: {', '.join(sorted(timeline_service.BOARD_EVENT_GROUPS))}."
+            )
+
+        ids = {}
+        for param in ("actor_id", "swimlane_id"):
+            raw = params.get(param)
+            ids[param] = _parse_id(raw) if raw else None
+            if raw and ids[param] is None:
+                return _invalid_query_param(f"{param} must be an integer.")
+
+        # Inclusive days in the board's zone, as ``movements`` reads them (#2788).
+        zone = _movement_day_zone(board)
+        instants = {}
+        for param, extra_days in (("since", 0), ("until", 1)):
+            raw = params.get(param)
+            day = _parse_iso_date(raw) if raw else None
+            if raw and day is None:
+                return _invalid_query_param(f"{param} must be a valid ISO date.")
+            try:
+                instants[param] = (
+                    _local_day_start(day + datetime.timedelta(days=extra_days), zone) if day else None
+                )
+            except OverflowError:
+                # The day after date.max: no upper bound, which matches every row.
+                instants[param] = None
+
+        limit = _TIMELINE_DEFAULT_LIMIT
+        if params.get("limit"):
+            limit = _parse_id(params["limit"])
+            if limit is None:
+                return _invalid_query_param("limit must be an integer.")
+            if not 1 <= limit <= _TIMELINE_MAX_LIMIT:
+                return _invalid_query_param(f"limit must be between 1 and {_TIMELINE_MAX_LIMIT}.")
+
+        cursor = None
+        if params.get("cursor"):
+            try:
+                cursor = timeline_service.decode_cursor(params["cursor"])
+            except timeline_service.InvalidCursor:
+                return _invalid_query_param("cursor is not valid. Start again without it.")
+
+        entries, next_cursor = timeline_service.board_timeline_page(
+            board, timeline_service.BoardTimelineFilters(groups=groups, **ids, **instants), limit, cursor,
+        )
+        return Response({
+            "results": BoardTimelineEntrySerializer(entries, many=True).data,
+            "next_cursor": next_cursor,
+        })
 
     @extend_schema(
         summary="List board-level movement history with filtering and offset pagination",
