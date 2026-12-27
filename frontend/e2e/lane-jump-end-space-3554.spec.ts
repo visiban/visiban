@@ -114,14 +114,15 @@ test.describe('Room under the last lane (#3554)', () => {
       return el.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop
     })
     const chrome = 800 - (await metrics(page)).view
-    await page.setViewportSize({ width: 1440, height: Math.round(chrome + content) - 10 })
-    // The view is now 10px short of the content, so the space is all but a full view.
+    await page.setViewportSize({ width: 1440, height: Math.round(chrome + content) - 2 })
+    // The view is now about 2px short of the content, so the space is all but a full view.
     await expect.poll(async () => { const m = await metrics(page); return m.content - m.view }).toBeGreaterThan(200)
     const before = await metrics(page)
     await scroller(page).hover()
     await page.mouse.wheel(0, 200)
-    // The tabs row folds, so the view grows past the content; the board must stay where the user put it.
-    await expect.poll(async () => (await metrics(page)).view).toBeGreaterThan(before.view)
+    // The tabs row folds and gives back only a few pixels, but enough for the view to hold all the content:
+    // the case where the board stops overflowing. It must stay where the user put it.
+    await expect.poll(async () => (await metrics(page)).view).toBeGreaterThan(content)
     const samples = await scroller(page).evaluate(async (el) => {
       const seen: string[] = []
       const end = performance.now() + 800
