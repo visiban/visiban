@@ -3454,6 +3454,7 @@ class BoardAnalyticsMixin:
             return _rendered(self, request, _forecast_payload(params, sample, flow_range.local_date(now)))
 
     @extend_schema(
+        operation_id="api_v1_boards_timeline_list",
         summary="Board activity: moves, field changes and gate transitions of every card",
         description=(
             "*Since 1.3.* The card timeline's entries for the whole board, newest first, each with the "
