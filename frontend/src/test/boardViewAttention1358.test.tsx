@@ -139,6 +139,9 @@ vi.mock('../components/Board/MovementHistoryView', () => ({
   default: () => <div data-testid="movement-history-view" />,
 }))
 
+vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
+vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-stub" /> }))
+
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
@@ -239,6 +242,8 @@ function defaultContext(overrides: Partial<BoardContextType> = {}): BoardContext
 
 vi.mock('../api/flowMetrics', () => ({ getFlowAttention: vi.fn() }))
 
+const DIM = { id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 } as unknown as BoardFull['custom_field_definitions'][number]
+
 const listed = { id: 5, uid: 'carduid00005', title: 'Renew the contract', column: 10, swimlane: 20, blocker_count: 0, blocked_at: null, archived_at: null, custom_field_values: [], labels: [], assignee: null, priority: 'medium', position: 0 } as unknown as Card
 const answer = {
   definition: 'd', stalled_threshold_days: 7, cycle_time_percentiles: { p50: null, p85: null, p95: null }, items_total: 1, cards: [],
@@ -265,6 +270,23 @@ describe('BoardView — Needs attention strip (#1358)', () => {
     expect(screen.getByRole('navigation', { name: 'Board toolbar' })).toContainElement(strip())
     expect(await screen.findByTestId('attention-item')).toHaveTextContent('Renew the contract 9 days in To Do, stale after 7 days')
     expect(localStorage.getItem('board:1:attention-strip')).toBe('on')
+  })
+
+  it.each([
+    ['layout=matrix', 'matrix-stub'],
+    ['show=children', 'children-stub'],
+  ])('offers no strip and sends nothing in ?%s', async (query, stub) => {
+    localStorage.setItem('board:1:attention-strip', 'on')
+    mockSearchParams = new URLSearchParams(query)
+    mockBoardContextValue = defaultContext({
+      board: makeBoard({ cards: [listed], custom_field_definitions: [DIM], cards_can_have_children: true }),
+    })
+    render(<BoardView currentUser={fakeUser} />)
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(strip()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-menu-trigger'))
+    expect(screen.queryByRole('checkbox', { name: 'Show what needs attention' })).not.toBeInTheDocument()
+    expect(getFlowAttention).not.toHaveBeenCalled()
   })
 
   it('opens a card, and goes to Analytics, where it is not shown', async () => {

@@ -1,4 +1,4 @@
-# ADR 0037: The attention queue uses the server's order and asks rarely
+# ADR 0038: The attention queue uses the server's order and asks rarely
 
 | | |
 |---|---|
@@ -12,12 +12,13 @@
 
 1. **One rule, on the server.** Which cards are listed, and the reasons for each, come from `needs_attention` in `flow_metrics`, through `GET /api/v1/boards/{id}/metrics/attention/`. The definitions are in [Flow metric definitions](../development/flow-metric-definitions.md#column-flow-starts-blocked-range-and-needs-attention-2260), from [ADR 0014](0014-flow-metric-definitions.md). The board asks for the last 90 days and 25 cards.
 2. **The order is the same everywhere.** Cards with an age (cards in progress) come first, oldest first. Then the rest, longest unmoved first. Then by card id.
+   The issue asked for a configurable percentile; that is superseded by the shared rule's fixed 85th percentile.
 3. **Clients never re-rank.** The board shows the items as they came. It does not sort, drop or add any. The Analytics list has its own Sort and Group controls, which only rearrange the cards the server returned.
 4. **The board asks rarely.** It sends a request only when:
     - the line appears, or its hidden browser tab becomes visible, and nothing was asked in the last 15 minutes, or
     - the viewer presses **Update** or **Retry**.
 
-    Card changes and reconnects send nothing. They show "Cards changed" with **Update**. A failed request counts as asked, and an automatic one is not retried.
+    Card changes and reconnects send nothing. They show "Cards changed" with **Update**. A failed request counts as asked, and an automatic one is not retried. An automatic answer that arrives while the viewer is on the list is shown when they leave it.
 5. **Off by default.** Each viewer turns the line on in the View menu, per board. The choice is stored in the browser (`board:{id}:attention-strip`).
 6. **Not in board presets yet.** Whether a preset can turn the line on is left to #2047.
 

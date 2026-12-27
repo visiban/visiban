@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 /**
  * Whether this browser shows the "Needs attention" strip on a board (#1358). Per board and per
  * browser, like the grid overlay (`useGridOverlayPref`); no key means off. Not part of a board
- * preset yet (ADR 0037).
+ * preset yet (ADR 0038).
  */
 function storageKey(boardId: number): string {
   return `board:${boardId}:attention-strip`;

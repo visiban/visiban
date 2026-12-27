@@ -6,7 +6,7 @@ import { isCardBlocked } from "../utils/blockedState";
 import { isWaiting, waitingToday } from "../utils/cardWaiting";
 
 /**
- * The board's "Needs attention" answer (#1358, ADR 0037).
+ * The board's "Needs attention" answer (#1358, ADR 0038).
  *
  * `metrics/attention` loads the board's history and holds one of the few analytics slots the server
  * has, so what may send a request is a short, closed list: the strip appearing, or a hidden tab
@@ -32,12 +32,16 @@ interface Entry {
   /** Set when the last request failed. */
   errorKind: AnalyticsErrorKind | null;
   loading: "auto" | "user" | null;
+  /** An automatic answer that arrived while the viewer was on the list, waiting for them to leave it. */
+  held: Pick<Entry, "data" | "fetchedAt" | "fingerprint"> | null;
 }
 
-const EMPTY: Entry = { data: null, fetchedAt: null, fingerprint: null, attemptedAt: null, errorKind: null, loading: null };
+const EMPTY: Entry = { data: null, fetchedAt: null, fingerprint: null, attemptedAt: null, errorKind: null, loading: null, held: null };
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
+// The mounted strip's `isBusy`, so an answer is checked against whoever is looking when it arrives.
+const viewers = new Map<string, () => boolean>();
 
 const read = (key: string): Entry => entries.get(key) ?? EMPTY;
 function write(key: string, entry: Entry): void {
@@ -75,7 +79,8 @@ export function cardsFingerprint(cards: readonly Card[]): string {
 }
 
 async function load(key: string, boardId: number, fingerprint: string, by: "auto" | "user", signal?: AbortSignal): Promise<void> {
-  const before = read(key);
+  // A new request replaces an answer still being held.
+  const before: Entry = { ...read(key), held: null };
   // One request per board and user at a time, whoever asks.
   if (before.loading !== null) return;
   write(key, { ...before, attemptedAt: Date.now(), loading: by });
@@ -85,7 +90,13 @@ async function load(key: string, boardId: number, fingerprint: string, by: "auto
   try {
     // Only a press waits out a busy server and asks again; an automatic load takes its refusal.
     const data = await (by === "user" ? withAnalyticsBusyRetry(request, undefined, signal) : request());
-    write(key, { data, fetchedAt: Date.now(), fingerprint, attemptedAt: read(key).attemptedAt, errorKind: null, loading: null });
+    const answer = { data, fetchedAt: Date.now(), fingerprint };
+    // The viewer may have moved onto the list while this ran: its rows must not change under them.
+    if (by === "auto" && read(key).data?.items.length && viewers.get(key)?.()) {
+      write(key, { ...read(key), loading: null, held: answer });
+      return;
+    }
+    write(key, { ...read(key), ...answer, errorKind: null, loading: null });
   } catch (error) {
     // Canceled because its strip went away: what was shown stays, but the attempt still counts, so coming
     // straight back does not ask again.
@@ -103,7 +114,7 @@ export interface AttentionQueue {
   outOfDate: boolean;
   /** Update or Retry was pressed. */
   refresh: () => void;
-  /** The pointer or focus left the strip: run an automatic refresh that was waiting for it. */
+  /** The pointer or focus left the strip: show a held answer, or run a refresh that was waiting. */
   release: () => void;
 }
 
@@ -134,14 +145,18 @@ export function useAttentionQueue(
 
   useEffect(() => {
     waiting.current = false;
+    viewers.set(key, () => latest.current.isBusy());
     autoLoad();
     document.addEventListener("visibilitychange", autoLoad);
     return () => {
       document.removeEventListener("visibilitychange", autoLoad);
       // Also drops the wait before a busy retry, so a strip that is gone never takes a slot.
       pressed.current?.abort();
+      viewers.delete(key);
+      // A held answer belongs to this viewing: another board or user never applies it later.
+      if (read(key).held) write(key, { ...read(key), held: null });
     };
-  }, [autoLoad]);
+  }, [key, autoLoad]);
 
   const refresh = useCallback(() => {
     if (read(key).loading !== null) return;
@@ -150,7 +165,12 @@ export function useAttentionQueue(
     void load(key, boardId, latest.current.fingerprint, "user", pressed.current.signal);
   }, [key, boardId]);
 
-  const release = useCallback(() => { if (waiting.current) autoLoad(); }, [autoLoad]);
+  const release = useCallback(() => {
+    const { held } = read(key);
+    // Still busy: the pointer left but focus stayed, or the other way around.
+    if (held && !latest.current.isBusy()) write(key, { ...read(key), ...held, errorKind: null, held: null });
+    if (waiting.current) autoLoad();
+  }, [key, autoLoad]);
 
   return {
     data: entry.data,

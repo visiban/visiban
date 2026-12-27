@@ -46,6 +46,8 @@ describe('useAttentionQueue (#1358)', () => {
   it('sends nothing for 100 card changes: it only marks the answer out of date', async () => {
     const { result, rerender } = mount()
     await settle()
+    // Old enough that a mount or a visible tab would ask: card changes still must not.
+    later(ATTENTION_FRESH_MS + 1)
     for (let i = 0; i < 100; i++) rerender({ boardId: 1, userId: 5, cards: [card(1, { column: 2 + i }), card(2)] })
     await settle()
     expect(get).toHaveBeenCalledTimes(1)
@@ -114,6 +116,78 @@ describe('useAttentionQueue (#1358)', () => {
     busy = false
     await act(async () => { result.current.release(); result.current.release() })
     expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  describe('an answer in flight when the viewer moves onto the list', () => {
+    const rows = (tag: string) => ({ ...answer(tag), items: [{ card_uid: 'u1' }] }) as unknown as FlowAttention
+    let deliver: (value: FlowAttention) => void
+    const pending = () => get.mockReturnValueOnce(new Promise<FlowAttention>((resolve) => { deliver = resolve }) as never)
+    const arrive = (tag: string) => act(async () => { deliver(rows(tag)) })
+    const autoInFlight = async () => {
+      get.mockResolvedValueOnce(rows('a'))
+      const hook = mount()
+      await settle()
+      later(ATTENTION_FRESH_MS + 1)
+      pending()
+      await show('visible')
+      busy = true
+      return hook
+    }
+    const leave = (release: () => void) => { busy = false; act(release) }
+
+    it('is held until they leave', async () => {
+      const { result } = await autoInFlight()
+      await arrive('b')
+      expect(result.current).toMatchObject({ data: rows('a'), loading: null })
+      // The pointer left but focus stayed.
+      act(() => result.current.release())
+      expect(result.current.data).toEqual(rows('a'))
+      leave(result.current.release)
+      expect(result.current.data).toEqual(rows('b'))
+      expect(get).toHaveBeenCalledTimes(2)
+    })
+
+    it('is held for a strip mounted again while it ran', async () => {
+      const first = await autoInFlight()
+      first.unmount()
+      const { result } = mount()
+      await arrive('b')
+      expect(result.current.data).toEqual(rows('a'))
+      leave(result.current.release)
+      expect(result.current.data).toEqual(rows('b'))
+    })
+
+    it('is shown at once when there are no rows to move', async () => {
+      pending()
+      const { result } = mount()
+      busy = true
+      await arrive('b')
+      expect(result.current.data).toEqual(rows('b'))
+    })
+
+    it('gives way to Update, which applies at once', async () => {
+      const { result } = await autoInFlight()
+      await arrive('b')
+      get.mockResolvedValueOnce(rows('c'))
+      await act(async () => { result.current.refresh() })
+      expect(result.current.data).toEqual(rows('c'))
+      leave(result.current.release)
+      expect(result.current.data).toEqual(rows('c'))
+    })
+
+    it.each([
+      ['board', { boardId: 2, userId: 5 }],
+      ['user', { boardId: 1, userId: 6 }],
+    ])('is dropped when the %s changes', async (_, other) => {
+      const { result, rerender } = await autoInFlight()
+      await arrive('b')
+      busy = false
+      rerender({ ...other, cards: [card(1), card(2)] })
+      await settle()
+      rerender({ boardId: 1, userId: 5, cards: [card(1), card(2)] })
+      act(() => result.current.release())
+      expect(result.current.data).toEqual(rows('a'))
+    })
   })
 
   it('does not retry an automatic load the server refuses as busy, and remembers the refusal', async () => {

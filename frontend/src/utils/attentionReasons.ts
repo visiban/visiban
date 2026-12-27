@@ -6,7 +6,7 @@ import { staleAttentionReason } from "./staleness";
 
 /**
  * Copy for the board's "Needs attention" strip and list (#1358). The server decides which cards are
- * listed, why, and in what order (ADR 0037); this only words its reasons, in the order it sent them.
+ * listed, why, and in what order (ADR 0038); this only words its reasons, in the order it sent them.
  */
 export interface AttentionReason {
   text: string;
