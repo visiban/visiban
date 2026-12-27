@@ -78,6 +78,29 @@ test.describe('Room under the last lane (#3554)', () => {
     expect(fits.content).toBeLessThanOrEqual(fits.view)
   })
 
+  test('content that grows on a scrolled board that now fits does not move it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openBoard(page)
+    await scrollToEnd(page)
+    await expect.poll(() => bandGap(page, LAST)).toBeLessThanOrEqual(3)
+    const top = (await metrics(page)).top
+    // Tall enough that the content fits; the space is kept because the board is scrolled.
+    await page.setViewportSize({ width: 1440, height: 2106 })
+    await expect.poll(async () => (await metrics(page)).view).toBeGreaterThan(1500)
+    await expect.poll(() => spaceHeight(page)).toBeGreaterThan(1000)
+    expect((await metrics(page)).top).toBe(top)
+    // Lane 1 gets a little taller, as when another user adds to it.
+    await page.locator('[data-board-scroll] [data-lane-row="1"]').evaluate(async (el: HTMLElement) => {
+      el.style.paddingBottom = '6px'
+      // Two frames: the ResizeObserver has run by then.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    })
+    // Not back to the top. Scroll anchoring may add the growth, so the last band is what has not moved.
+    expect((await metrics(page)).top).toBeGreaterThanOrEqual(top)
+    expect(await bandGap(page, LAST)).toBeLessThanOrEqual(3)
+    expect(await spaceHeight(page)).toBeGreaterThan(1000)
+  })
+
   test('collapsing every lane from the end leaves no space and no scroll', async ({ page }) => {
     // Tall enough that the collapsed board fits, the collapsed-lanes strip included.
     await page.setViewportSize({ width: 1440, height: 1000 })

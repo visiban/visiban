@@ -29,6 +29,9 @@ describe("boardEndSpace (#3554)", () => {
   it("keeps the last lane reachable when only the view grew and the board is scrolled", () => {
     expect(boardEndSpace(folded)).toBe(1040 - 36 - 100);
   });
+  it("keeps the space when the content of a scrolled board grew", () => {
+    expect(boardEndSpace({ ...folded, previousContentHeight: 900 })).toBe(1040 - 36 - 100);
+  });
   it.each([
     ["the content got shorter", { previousContentHeight: 1400 }],
     ["the board is at the top", { scrollTop: 0 }],
