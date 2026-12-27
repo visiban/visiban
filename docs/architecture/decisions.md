@@ -163,3 +163,7 @@ This page used to hold every architecture decision in one running log. Since #13
 ## Container base images
 
 [ADR 0036](../adr/0036-container-base-images-ubi.md) (Proposed)
+
+## Personal swimlane order
+
+[ADR 0038](../adr/0038-my-view-own-record.md)

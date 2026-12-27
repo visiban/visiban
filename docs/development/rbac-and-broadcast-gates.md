@@ -89,7 +89,7 @@ table.
 Current entries:
 
 - **`PUBLIC_BY_DESIGN`:** the two container health probes and the public share link.
-- **`VIEWER_PERMITTED_WRITES`:** board and group starring and the two saved-filter actions, all per-user state.
+- **`VIEWER_PERMITTED_WRITES`:** board and group starring, the two saved-filter actions and the two My view actions (#2705), all per-user state.
 - **`AGENT_REVIEWED`:** the invite-link join flows, where the capability token is the authorization and no role ladder applies; site-admin lens usage telemetry; and board creation, the two board imports and the group import (#2972). The first three write only to a board they create and gate group placement on group admin; the group import writes only to the group and boards it creates.
 
 **`AGENT_REVIEWED_GUARDS`** records a call chain for an `AGENT_REVIEWED` entry
@@ -123,7 +123,7 @@ The limits:
 
 Current entries:
 
-- **`NO_BROADCAST_BY_DESIGN`:** invite-link creation, which has no event type because a group-channel frame reaches every subscriber and the payload carries the raw token.
+- **`NO_BROADCAST_BY_DESIGN`:** invite-link creation, which has no event type because a group-channel frame reaches every subscriber and the payload carries the raw token; and the two My view actions (#2705), which write a row only its owner reads.
 - **`LOOP_FANOUT_BY_DESIGN`:** loops that iterate channels or distinct rows, each frame carrying that row's own payload: admin bulk delete, the blocked-peer fan-out, relation changes, the post-commit membership eviction, the invite-link and share-link revocations, and the column-delete swimlane prune (one `swimlane.updated` per swimlane whose counted columns lost the column, #1150).
 - **`AGENT_REVIEWED`:** `import_board`, whose dispatch through a local variable the call graph can't follow (reviewed by hand, not by an agent run), and `import_group` (#2972), whose call into the bundle importer is a lazy import in the method (reviewed by the `broadcast-check` agent). `AGENT_REVIEWED_GUARDS` in this script (same link format and walker as the rbac script's) re-checks that the handler still references `_import_json` and `_import_csv` and that each still reaches `transaction.on_commit` (the JSON importer through `_finish_json_board`, which the group import shares), so deleting the deferral fails the run.
 

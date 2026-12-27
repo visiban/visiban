@@ -377,6 +377,14 @@ VIEWER_PERMITTED_WRITES: dict[str, str] = {
         "not group content. The handler requires group membership and no higher "
         "role, because the row written is the caller's own."
     ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view [delete,put]": (
+        "My view (#2705) is the caller's own lane order (BoardLaneView, keyed on "
+        "request.user in every query). A viewer saving or deleting theirs changes "
+        "nothing another user can read, and never Swimlane.position."
+    ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view_seen [post]": (
+        "Same per-user row as lane_view: it records what the caller has looked at."
+    ),
     "backend/boards/views/boards.py::BoardViewSet::@action saved_filter_delete [delete]": (
         "Same per-user state as saved_filters. The queryset is scoped to "
         "request.user, so another user's preset is a 404 rather than a 403."

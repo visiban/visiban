@@ -17,6 +17,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Linked boards:** [parent and child cards](card-relations.md) across boards, `POST .../cards/{id}/children/`, `default_child_board`, and `GET /api/v1/boards/{id}/children-view/`.
 - **Across boards:** [`GET /api/v1/cards/mine/`](card-query.md), your open checks at `/api/v1/cards/dimension-plans/mine/`, and the needs-reassignment queue at `/api/v1/needs-reassignment/`.
 - **Flow metrics:** [`metrics/*` endpoints](board-flow-metrics.md) on a board, the [dimension matrix](board-dimension-matrix.md), and [computed values](board-computed-values.md).
+- **My view:** [`/api/v1/boards/{id}/lane-view/`](board-lane-view.md), your own swimlane order on a board, and `lane-order-summary/` for board admins.
 - **Comments:** authors can edit their own, and a comment can hold links and images (see [Card content](card-content.md)).
 - **Integrations:** [outbound webhooks](webhooks.md) with secret rotation, and Python and TypeScript change-feed clients (experimental).
 - **Import and export:** [group export and import](group-export-import.md), ZIP export with files, and [sample boards](board-crud.md) that import with their child board.
