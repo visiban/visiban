@@ -4,7 +4,7 @@ Comments keep the discussion on the card, and typing `@` brings a board member i
 
 You need the Collaborator role or higher. Viewers can read comments.
 
-1. Click the card to open it. The comment box stays at the bottom of the panel. Pressing **R** jumps to it.
+1. Click the card to open it. The comment box stays at the bottom of the panel (on a phone held sideways it appears when you tap **Comment**). Pressing **R** jumps to it.
 2. Type your comment. To mention someone, type `@`, then pick their name from the list.
 3. Click **Post** or press **Enter**.
 

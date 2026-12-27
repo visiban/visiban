@@ -3353,7 +3353,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     <div className="shrink-0 max-w-[40%] pl-4 py-1">{breadcrumb}</div>
                     <div className="flex-1 min-w-0">{keyFactsRow}</div>
                   </div>
-                  <div className="px-4 pb-1 empty:hidden">{placeLines}{moveRefusedLine}{reorderButtons}</div>
+                  <div className="px-4 pb-1 empty:hidden">{placeLines}{moveRefusedLine}</div>
                 </div>
               )}
 

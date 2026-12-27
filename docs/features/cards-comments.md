@@ -4,9 +4,9 @@ Write notes, mention people and put links and images in text.
 
 Part of [Cards](cards.md).
 
-**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both.
+**Adding a note:** type in the comment box pinned at the bottom of the **Card** tab (a phone held sideways hides it until you tap **Comment**, and on **Comments and history** it sits at the end of the thread) and press <kbd>Enter</kbd> or **Post**, or press <kbd>R</kbd> to jump to it. The **Comments and history** tab has the same box and shares one draft; posting from either clears both.
 
-After posting, the line above the box reads "Posted · You, just now" with a link to all comments. On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
+After posting, the line above the box reads "Posted · You, just now" with a link to all comments (not shown on a phone held sideways). On a phone, while the keyboard is up, the section chips step aside, as do key facts that are fixed under the title.
 
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 

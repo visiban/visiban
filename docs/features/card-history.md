@@ -18,7 +18,7 @@ Some entries say more:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists comments, then history, with the comment box pinned at the bottom. Its entry count ("Comments and history 23") shows once loaded.
+- The card panel has two tabs, **Card** and **Comments and history**, plus **Children** on a card that can have child cards. **Comments and history** lists comments, then history, with the comment box pinned at the bottom (at the end of the thread on a phone held sideways). Its entry count ("Comments and history 23") shows once loaded.
 - The panel reopens on your last tab until you reload. A link such as `?card=42&tab=comments` opens a tab: `card`, `comments` or `children` (the earlier 1.3 spellings `details` and `history` still work).
 - **Card** ends with a **Last activity** line; click it for the newest entry.
 - **Previous** and **Next** in the header, or <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd>, [step through the visible cards](keyboard-shortcuts.md#card-sheet).

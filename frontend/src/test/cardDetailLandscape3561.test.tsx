@@ -133,6 +133,29 @@ describe('landscape phone card: structure (#3561)', () => {
     expect(document.querySelector('[data-move-popover]')).not.toBeNull()
   })
 
+  it('shows the move-refused sentence in the place block, and never the reorder buttons', async () => {
+    const other = { id: 2, username: 'abrown', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '', display_name: 'Alex Brown', is_site_admin: false, must_change_password: false, must_change_username: false }
+    const refused = { ...withRole('member'), owner: { ...board.owner, id: 9 }, members: [{ id: 1, user, role: 'member', is_moderator: false, joined_at: '' }, { id: 2, user: other, role: 'member', is_moderator: false, joined_at: '' }] } as unknown as BoardFull
+    await renderCard({ board: refused, card: { ...card, assignee: other, created_by: { ...card.created_by, id: 3 } } })
+    const place = within(screen.getByRole('tabpanel')).getByTestId('card-landscape-place')
+    expect(within(place).getByTestId('card-move-refused')).toHaveTextContent('Assigned to Alex Brown. Ask Alex Brown or a board admin to move it.')
+    expect(screen.queryByTestId('card-detail-reorder')).not.toBeInTheDocument()
+  })
+
+  it('observes the body and every child of it, so a late first child is not the only one measured', async () => {
+    const observed: Element[] = []
+    vi.stubGlobal('ResizeObserver', class { observe(el: Element) { observed.push(el) } unobserve() {} disconnect() {} })
+    try {
+      await renderCard()
+      const body = screen.getByTestId('card-landscape-place').closest('[class*="overflow-y"]') as HTMLElement
+      expect(body.children.length).toBeGreaterThan(1)
+      expect(observed).toContain(body)
+      for (const child of Array.from(body.children)) expect(observed).toContain(child)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('ends the body with Archive and Delete on all three tabs, and shows key facts only on the Card tab', async () => {
     await renderCard({ card: { ...card, child_count: 2 } })
     for (const name of [/^Card$/, /^Children/, /^Comments and history/]) {
