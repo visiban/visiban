@@ -236,6 +236,47 @@ class RegistrationSerializer(RegisterSerializer):
         answer_signup_for_address_in_use(request, self.cleaned_data["email"])
 
 
+class SocialSignupSerializer(serializers.Serializer):
+    """What the Welcome step submits (#1318)."""
+
+    # Format only. The provider, its account id and the address's verified
+    # state come from the session, so there is no field for them (DRF ignores
+    # unknown ones). Whether the username and email are free is checked by the
+    # view, after the registration mode and the invite.
+    signup_id = serializers.CharField(help_text="The `signup_id` from the GET response.")
+    name = serializers.CharField(max_length=150, help_text="Saved as the account's display name.")
+    username = serializers.CharField(max_length=150, validators=[UsernameFormatValidator()])
+    email = serializers.EmailField(max_length=254, help_text="Always saved unverified.")
+
+
+class PendingSocialSignupSerializer(serializers.Serializer):
+    """The caller's own pending provider signup, to prefill the Welcome step (#1318)."""
+
+    signup_id = serializers.CharField(help_text="Send it back with the form.")
+    provider = serializers.CharField()
+    name = serializers.CharField(allow_blank=True)
+    username = serializers.CharField(help_text="A suggestion that is free right now.")
+    email = serializers.CharField(
+        allow_blank=True,
+        help_text="The address the provider sent but did not verify, or an empty string.",
+    )
+    email_verification = serializers.ChoiceField(choices=["none", "optional", "mandatory"])
+
+
+class SocialSignupResultSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=["signed_in", "verify_email"],
+        help_text="`verify_email`: nobody is signed in until the address is confirmed.",
+    )
+
+
+class SocialSignupRefusalSerializer(serializers.Serializer):
+    """``403`` and ``410`` bodies of the Welcome step (#1318)."""
+
+    code = serializers.CharField(required=False, help_text="Absent when the CSRF check failed.")
+    detail = serializers.CharField()
+
+
 class LoginSerializer(DjRestAuthLoginSerializer):
     """Authenticate through allauth's adapter instead of bare Django auth (#1199).
 

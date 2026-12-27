@@ -8,11 +8,13 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpResponseRedirect
+from django.middleware.csrf import get_token
 from django.views import View
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.utils.dateparse import parse_datetime
+from allauth.account import app_settings as allauth_account_settings
 from allauth.account.adapter import get_adapter
 from allauth.account.app_settings import EMAIL_VERIFICATION, EmailVerificationMethod
 from allauth.account.views import EmailView as AllauthEmailView
@@ -28,11 +30,13 @@ from dj_rest_auth.views import PasswordChangeView as DjRestAuthPasswordChangeVie
 from dj_rest_auth.views import UserDetailsView as DjRestAuthUserDetailsView
 from dj_rest_auth.serializers import TokenSerializer as DjRestAuthTokenSerializer
 from rest_framework import serializers as drf_serializers
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
+from visiban.authorization import principal_is_active
 from visiban.demo import demo_reset_schedule
 from visiban.import_limits import native_import_max_bytes
 from visiban.permissions import (
@@ -63,20 +67,27 @@ from .invite_utils import InviteTokenError
 from . import credentials, password_attempts
 from .credentials import finalize_password_change
 from .validators import (
+    REGISTRATION_EMAIL_IN_USE_MESSAGE,
     USERNAME_TAKEN_MESSAGE,
+    answers_in_use_address_as_new,
     is_username_taken,
     is_valid_username_format,
+    registration_email_in_use,
     username_collides_with_email,
 )
 from .serializers import (
     ConnectedAccountSerializer,
     CurrentUserSerializer,
+    PendingSocialSignupSerializer,
     PersonalAccessTokenCreateResponseSerializer,
     PersonalAccessTokenCreateSerializer,
     PersonalAccessTokenPolicySerializer,
     PersonalAccessTokenSerializer,
     pat_expiry_policy_error,
     PublicUserSerializer,
+    SocialSignupRefusalSerializer,
+    SocialSignupResultSerializer,
+    SocialSignupSerializer,
     UserSerializer,
 )
 from .ws_auth import credential_for_request, issue_ws_ticket
@@ -1974,6 +1985,228 @@ class InviteRegisterView(RegisterView):
         return user
 
 
+@method_decorator(never_cache, name="dispatch")
+class SocialSignupView(APIView):
+    """The Welcome step of a first sign-in with a provider (#1318).
+
+    Public, because nobody has an account yet: what it acts on is the attempt
+    stashed in the caller's own session by the provider callback
+    (``accounts.social_signup``), and it answers ``410`` without one. The
+    provider, its account id and the "not verified" state come only from there.
+
+    ``authentication_classes`` is empty, so a request is always anonymous and
+    DRF would skip its CSRF check. Every write therefore calls it explicitly:
+    a cross-site POST could otherwise finish a visitor's pending signup with
+    an address the attacker picked, and sign the visitor in to it.
+
+    Every rule the callback applied is applied again on submit, since the
+    registration mode, the invite and the taken names may have changed.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get_throttles(self):
+        # The submit shares registration's budget: both create an account from
+        # an anonymous request and both answer for a typed address.
+        if self.request.method == "POST":
+            return [RegisterAnonThrottle()]
+        return super().get_throttles()
+
+    @staticmethod
+    def _enforce_csrf(request):
+        SessionAuthentication().enforce_csrf(request)
+
+    @staticmethod
+    def _expired(request, *, used=False):
+        if used:
+            # Another request finished this signup, and its login replaced the
+            # session row. Saving this copy would raise SessionInterrupted
+            # (an HTML 400), so it is left alone.
+            request.session.modified = False
+        return Response(
+            {"code": "signup_expired", "detail": "This sign-up has expired. Start again."},
+            status=status.HTTP_410_GONE,
+        )
+
+    def _refuse(self, request, pending, response):
+        """*response*, unless the refusal is only because a parallel submit won.
+
+        The loser of a double submit sees its own username, address or invite
+        taken by the winner; "taken" would send the person to fix a form whose
+        account already exists.
+        """
+        if pending.identity_is_linked():
+            return self._expired(request, used=True)
+        return response
+
+    def _refuse_signup(self, request, pending, exc):
+        from .social_signup import clear_pending_social_signup
+
+        clear_pending_social_signup(request)
+        return self._refuse(
+            request, pending, Response({"code": exc.code, "detail": exc.detail}, status=status.HTTP_403_FORBIDDEN)
+        )
+
+    def _invalid(self, request, pending, errors):
+        return self._refuse(request, pending, Response(errors, status=status.HTTP_400_BAD_REQUEST))
+
+    @extend_schema(
+        responses={
+            200: PendingSocialSignupSerializer,
+            410: OpenApiResponse(SocialSignupRefusalSerializer, description="No pending sign-up, or it expired."),
+        },
+    )
+    def get(self, request):
+        from .social_signup import load_pending_social_signup, suggested_name, suggested_username
+
+        # The page may be the first thing this browser loads from the site, so
+        # make sure it has the CSRF cookie its submit needs.
+        get_token(request._request)
+        pending = load_pending_social_signup(request)
+        if pending is None:
+            return self._expired(request)
+        if pending.identity_is_linked():
+            return self._expired(request, used=True)
+        return Response(
+            PendingSocialSignupSerializer({
+                "signup_id": pending.signup_id,
+                "provider": pending.provider,
+                "name": suggested_name(pending),
+                "username": suggested_username(pending),
+                "email": pending.email,
+                "email_verification": EmailVerificationMethod(allauth_account_settings.EMAIL_VERIFICATION).value,
+            }).data
+        )
+
+    @extend_schema(
+        request=None,
+        responses={204: OpenApiResponse(description="Dropped, or nothing was pending. No body.")},
+    )
+    def delete(self, request):
+        from .social_signup import clear_pending_social_signup
+
+        self._enforce_csrf(request)
+        clear_pending_social_signup(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        request=SocialSignupSerializer,
+        responses={
+            201: SocialSignupResultSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "Field-keyed errors. An invite sent to another address adds "
+                    "`code: invite_recipient_mismatch`."
+                )
+            ),
+            403: OpenApiResponse(
+                SocialSignupRefusalSerializer,
+                description="Registration is closed, or the invite no longer admits an account.",
+            ),
+            410: OpenApiResponse(
+                SocialSignupRefusalSerializer,
+                description="No pending sign-up, or it expired, was replaced, or was already used.",
+            ),
+        },
+    )
+    def post(self, request):
+        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
+        from allauth.socialaccount.internal.flows.signup import complete_social_signup
+
+        from visiban.invite_recipient import MISMATCH_CODE, REGISTRATION_MISMATCH_DETAIL, signup_address_admits
+
+        from .adapter import SignupRefused, account_mail_deferred_to_commit
+        from .social_signup import clear_pending_social_signup, load_pending_social_signup
+
+        self._enforce_csrf(request)
+        body = request.data if isinstance(request.data, dict) else {}
+        pending = load_pending_social_signup(request)
+        if pending is None or not pending.matches(body.get("signup_id")):
+            return self._expired(request)
+        if pending.identity_is_linked():
+            return self._expired(request, used=True)
+
+        form = SocialSignupSerializer(data=body)
+        if not form.is_valid():
+            return self._invalid(request, pending, form.errors)
+        email = form.validated_data["email"]
+
+        social_adapter = get_social_adapter()
+        try:
+            invite = social_adapter.require_signup_open(request._request)
+        except SignupRefused as exc:
+            return self._refuse_signup(request, pending, exc)
+        if invite is not None and not signup_address_admits(invite, email):
+            # The invite is still good, so keep it and the pending signup: the
+            # person can correct the address (as in InviteRegisterView).
+            return self._invalid(
+                request, pending, {"email": [REGISTRATION_MISMATCH_DETAIL], "code": MISMATCH_CODE}
+            )
+        try:
+            username = get_adapter().clean_username(form.validated_data["username"])
+        except ValidationError as exc:
+            return self._invalid(request, pending, {"username": exc.messages})
+
+        if registration_email_in_use(email):
+            return self._address_in_use(request, pending, email)
+
+        sociallogin = pending.sociallogin
+        sociallogin.user.display_name = form.validated_data["name"]
+        sociallogin.user.username = username
+        sociallogin.user.email = email
+        try:
+            social_adapter.create_account(request._request, sociallogin)
+        except SignupRefused as exc:
+            return self._refuse_signup(request, pending, exc)
+        except IntegrityError:
+            # Lost a race on a unique row: this identity (answered 410 by
+            # _refuse) or the username.
+            return self._invalid(request, pending, {"username": [USERNAME_TAKEN_MESSAGE]})
+
+        clear_pending_social_signup(request)
+        # Outside create_account's transaction: signing in writes the session,
+        # and a rolled-back account must never have one. The account exists by
+        # now, so a mail failure is logged, not raised.
+        with account_mail_deferred_to_commit():
+            complete_social_signup(request._request, sociallogin)
+        signed_in = request._request.user.is_authenticated
+        return self._created("signed_in" if signed_in else "verify_email")
+
+    @staticmethod
+    def _created(result):
+        return Response(SocialSignupResultSerializer({"status": result}).data, status=status.HTTP_201_CREATED)
+
+    def _address_in_use(self, request, pending, email):
+        """Answer a taken address exactly as REST registration does (#1877)."""
+        from .adapter import SocialRegistrationAdapter, account_mail_deferred_to_commit, answer_signup_for_address_in_use
+        from .social_connect import clear_pending_connect, find_accounts_for_email, stash_pending_connect
+        from .social_signup import clear_pending_social_signup
+
+        if answers_in_use_address_as_new():
+            # Same answer as a new account; the address's owner is told by
+            # mail. No account, so an invite stays unused.
+            clear_pending_social_signup(request)
+            with account_mail_deferred_to_commit():
+                answer_signup_for_address_in_use(request._request, email)
+            return self._created("verify_email")
+
+        # Whoever signs in to that account next is offered to connect this
+        # provider, as after a collision at the callback (#1314). The answer
+        # is the same whether or not any match is active.
+        active = [user.pk for user in find_accounts_for_email(email) if principal_is_active(user)]
+        if active:
+            sociallogin = pending.sociallogin
+            stash_pending_connect(
+                request, pending.provider, active,
+                identity=SocialRegistrationAdapter._provider_identity(sociallogin, pending.email),
+                uid=str(sociallogin.account.uid),
+            )
+        else:
+            clear_pending_connect(request)
+        return self._invalid(request, pending, {"email": [REGISTRATION_EMAIL_IN_USE_MESSAGE]})
+
+
 class EmailConfirmRedirectView(APIView):
     """Safety-net for browsers that hit the backend confirm-email URL directly.
 
@@ -2130,17 +2363,18 @@ class SocialSignupRedirectView(APIView):
       1. The OAuth-provided email collides with an existing account
          (``process_auto_signup_email`` -> ``assess_unique_email`` is
          False).
-      2. The provider returned no email at all (e.g. GitHub with a private
-         email) while ``ACCOUNT_SIGNUP_FIELDS`` requires ``email*``.
+      2. The provider returned no email at all while
+         ``ACCOUNT_SIGNUP_FIELDS`` requires ``email*``.
 
     Since #1314, case 1 is normally pre-empted upstream:
     ``SocialRegistrationAdapter.pre_social_login`` runs before
     ``process_auto_signup_email`` and redirects a collision with an active
     account to ``account_exists`` / ``account_exists_provider`` (and one with
-    only deactivated accounts to ``oauth_failed``). This view stays as the
-    defense-in-depth safety net for case 2, for any collision the adapter's
-    lookup does not catch, and for direct or stale-session navigation to
-    this URL — do not delete it as dead code.
+    only deactivated accounts to ``oauth_failed``). Since #1318, case 2 is too:
+    ``SocialRegistrationAdapter.is_auto_signup_allowed`` sends it to the SPA's
+    Welcome step. This view stays as the defense-in-depth safety net for any
+    collision the adapter's lookup does not catch, and for direct or
+    stale-session navigation to this URL — do not delete it as dead code.
 
     Registered ahead of ``include("allauth.urls")`` in visiban/urls.py, same
     override technique as EmailConfirmRedirectView, so this view wins the

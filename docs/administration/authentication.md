@@ -85,6 +85,38 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 
 [OAuth Setup](../getting-started/oauth.md) is the one place for provider setup: client registration, environment variables, and callback URLs. This section covers how accounts behave once a provider is on.
 
+### First sign-in with a provider
+
+> **Changed in 1.3**
+
+What happens the first time someone signs in with a provider depends on whether the provider says it verified their email address:
+
+- **Verified:** the account is created and signed in straight away. If the provider's username is taken, Visiban picks a free one.
+- **Not verified, or no address sent:** a **Welcome** page asks the person to check their name, username and email address before the account is created.
+
+| Provider | Welcome page |
+|---|---|
+| Google | Only when Google reports the address as unverified |
+| GitHub | Only when the primary address is unverified, or GitHub shares none |
+| GitLab | Always: GitLab sign-ins never report a verified address to Visiban |
+| Generic OIDC | Unless the provider sends `email_verified` as the boolean `true` |
+
+To let your OIDC users skip the page, have the provider send `email_verified: true`. A missing claim, or the text `"true"`, does not count.
+
+An address entered on the Welcome page is saved as unverified. What follows is set by `EMAIL_VERIFICATION`:
+
+- **`none`:** the person is signed in, and no email is sent.
+- **`optional`** (default): the person is signed in and receives a confirmation link.
+- **`mandatory`:** the person can sign in only after opening the link.
+    - Without working email the account stays locked until an admin marks its address verified, as with password sign-up.
+    - A sign-in before that returns to the login page, which asks them to confirm the address.
+
+**Yes, but:**
+
+- People who already have an account are not asked anything.
+- An invited person sees the Welcome page too, when their address is not verified. The invite stays valid until the account is created.
+- The page holds the sign-up for 10 minutes. After that, or after anyone signs in or out on that browser, the person starts again.
+
 ### Connected accounts and email collisions
 
 > **Added in 1.2**

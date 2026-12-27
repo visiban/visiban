@@ -46,6 +46,31 @@ def idp_email_is_verified(address) -> bool:
     return getattr(address, "verified", False) is True
 
 
+def provider_address(sociallogin):
+    """The provider's address a signup is judged on, or None when it sent none.
+
+    The address the IdP calls primary, else the first verified one, else the
+    first listed. GitHub returns every address on the account in API order, so
+    blindly taking [0] could run the collision check, and the "verified" gate,
+    against a secondary, unverified address.
+    """
+    addresses = list(sociallogin.email_addresses or [])
+    return (
+        next((a for a in addresses if getattr(a, "primary", False)), None)
+        or next((a for a in addresses if idp_email_is_verified(a)), None)
+        or (addresses[0] if addresses else None)
+    )
+
+
+def auth_error_url(error_code: str, **params) -> str:
+    """The SPA's login page with an ``auth_error`` code; ``params`` are URL-encoded."""
+    from urllib.parse import urlencode
+
+    frontend_url = getattr(django_settings, "LOGIN_REDIRECT_URL", "/")
+    separator = "&" if "?" in frontend_url else "?"
+    return f"{frontend_url}{separator}{urlencode({'auth_error': error_code, **params})}"
+
+
 def account_lockout_cache_seed(site_domain: str, user) -> str:
     """The per-account ``login_failed`` key seed for ``user`` (#1206).
 
@@ -480,6 +505,16 @@ class RegistrationAdapter(DefaultAccountAdapter):
             return False
         return super().can_delete_email(email_address)
 
+    def respond_email_verification_sent(self, request, user):
+        """Send a sign-in that must confirm its address first back to the SPA (#1318).
+
+        Under ``EMAIL_VERIFICATION=mandatory`` allauth ends such a sign-in by
+        redirecting to ``account_email_verification_sent``, a placeholder route
+        with no page behind it. A provider user who comes back before
+        confirming would be stranded there.
+        """
+        return HttpResponseRedirect(auth_error_url("email_unverified"))
+
     def get_email_confirmation_url(self, request, emailconfirmation):
         """Build the email-confirmation link pointing at the frontend SPA.
 
@@ -538,43 +573,76 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         return session
 
     def is_open_for_signup(self, request, sociallogin):
-        mode = get_registration_mode()
+        """Refuse with a redirect, never by returning False.
 
-        if mode == SiteSetting.RegistrationMode.OPEN:
+        False makes allauth raise ``SignupClosedException``, which renders
+        allauth's own stock "account/signup_closed" template in-process: a
+        dead-end in an SPA (#1323), the same class as #1321's
+        ``socialaccount_signup`` case.
+        """
+        try:
+            self.require_signup_open(request)
+        except SignupRefused as exc:
+            error_code = exc.code
+        else:
             return True
+        self._redirect_with_error(request, error_code)
+        return False  # pragma: no cover — _redirect_with_error raises
 
+    @staticmethod
+    def require_signup_open(request):
+        """The registration-mode gate, before any account is created.
+
+        Raises ``SignupRefused`` when the mode or the session's pending invite
+        does not admit a new account. Returns the invite in INVITE_ONLY mode
+        and None in OPEN mode, where no invite is needed. The invite is not
+        consumed: ``create_account`` validates it again under its row lock.
+        """
+        mode = get_registration_mode()
+        if mode == SiteSetting.RegistrationMode.OPEN:
+            return None
         if mode == SiteSetting.RegistrationMode.CLOSED:
-            # Redirect to the frontend instead of returning False directly:
-            # returning False makes allauth raise SignupClosedException,
-            # which renders allauth's own stock "account/signup_closed"
-            # template in-process rather than redirecting to the frontend —
-            # a UX dead-end (not a duplicate-account risk, since that
-            # template has no form) of the same class as #1321's
-            # socialaccount_signup case. Fixed for #1323, using the same
-            # pattern as the INVITE_ONLY failure branch below.
-            self._redirect_with_error(request, "signup_closed")
-            return False  # pragma: no cover — _redirect_with_error raises
+            raise SignupRefused("signup_closed", SIGNUP_CLOSED_DETAIL)
 
         # INVITE_ONLY — check for a pending invite token in the session.
         raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         if not raw_token:
-            # No token — redirect to frontend with an error instead of rendering
-            # allauth's signup_closed template (which is meaningless for an SPA).
-            self._redirect_with_error(request, "invite_required")
-            return False  # pragma: no cover — _redirect_with_error raises
-
+            raise SignupRefused("invite_required", "An invite link is required to register.")
         # Validate the token inside a transaction so select_for_update works.
         try:
             with transaction.atomic():
-                _validate_signup_token(raw_token)
+                return _validate_signup_token(raw_token)
         except InviteTokenError as exc:
-            # Token is invalid/expired — clean up the session and redirect
-            # with a specific error code.
+            # A token that is invalid or expired is dropped, not retried.
             request.session.pop(PENDING_INVITE_SESSION_KEY, None)
-            self._redirect_with_error(request, _INVITE_ERROR_CODES.get(exc.code, "invite_invalid"))
-            return False  # pragma: no cover — _redirect_with_error raises
+            raise SignupRefused.from_invite_error(exc) from exc
 
-        return True
+    def is_auto_signup_allowed(self, request, sociallogin):
+        """Create the account now only if the provider proved the address (#1318).
+
+        allauth asks after ``pre_social_login`` (existing identity, email
+        collision) and ``is_open_for_signup`` (mode, invite). An address the
+        provider did not verify, or did not send, belongs on the Welcome step,
+        where the person can see and correct it before it becomes the
+        account's email. The same rule for every provider, and an invite does
+        not skip it: it says who may sign up, not that the address is theirs.
+
+        An ``email_verified`` that is not a boolean ``True`` does not count,
+        and on the silent path every address's flag is reduced to that strict
+        reading before allauth saves it.
+        """
+        from .social_signup import stash_social_signup
+
+        address = provider_address(sociallogin)
+        email = getattr(address, "email", "") or ""
+        if not email or not idp_email_is_verified(address):
+            stash_social_signup(request, sociallogin, email)
+            raise ImmediateHttpResponse(
+                HttpResponseRedirect(f"{django_settings.FRONTEND_URL.rstrip('/')}/welcome")
+            )
+        for candidate in sociallogin.email_addresses:
+            candidate.verified = idp_email_is_verified(candidate)
+        return super().is_auto_signup_allowed(request, sociallogin)
 
     def pre_social_login(self, request, sociallogin):
         """Route an OAuth callback before allauth decides login vs. signup (#1314).
@@ -606,6 +674,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         from allauth.socialaccount.providers.base import AuthProcess
 
         from .social_connect import REAUTH_STATE_KEY, get_pending_connect_data, clear_pending_connect
+        from .social_signup import clear_pending_social_signup
+
+        # A new callback, whatever its process or outcome, ends an earlier
+        # attempt still waiting on the Welcome step.
+        clear_pending_social_signup(request)
 
         process = sociallogin.state.get("process")
         provider = sociallogin.account.provider
@@ -735,7 +808,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         outcomes, in the order they are decided:
 
         - No account matches, or the IdP sent no email: return, and let allauth
-          carry on (signup, or #1321's no-email fallback).
+          carry on to signup (``is_auto_signup_allowed`` decides whether the
+          Welcome step comes first).
         - Every match is deactivated: generic ``oauth_failed``. Naming the
           state of an account nobody can use would reveal it, and offering to
           connect to it would be pointless.
@@ -755,17 +829,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         """
         from .social_connect import find_accounts_for_email, stash_pending_connect
 
-        # Pick the address the IdP calls primary, else the first verified one,
-        # else the first listed. GitHub returns every address on the account
-        # in API order (allauth does not sort them), so blindly taking [0]
-        # could run the collision check — and the "verified" gate for
-        # account_exists_provider — against a secondary, unverified address.
-        addresses = list(sociallogin.email_addresses or [])
-        first = (
-            next((a for a in addresses if getattr(a, "primary", False)), None)
-            or next((a for a in addresses if idp_email_is_verified(a)), None)
-            or (addresses[0] if addresses else None)
-        )
+        first = provider_address(sociallogin)
         email = getattr(first, "email", "") or ""
         if not email:
             return
@@ -828,13 +892,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         and returns the redirect directly, bypassing the signup_closed template.
         Extra ``params`` (``provider``, ``via``) are appended URL-encoded.
         """
-        from urllib.parse import urlencode
-
-        frontend_url = getattr(django_settings, "LOGIN_REDIRECT_URL", "/")
-        separator = "&" if "?" in frontend_url else "?"
-        query = urlencode({"auth_error": error_code, **params})
-        redirect_url = f"{frontend_url}{separator}{query}"
-        raise ImmediateHttpResponse(HttpResponseRedirect(redirect_url))
+        raise ImmediateHttpResponse(HttpResponseRedirect(auth_error_url(error_code, **params)))
 
     @staticmethod
     def _require_recent_authentication(request, sociallogin):
@@ -882,11 +940,19 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         the rules; here a refusal becomes ``ImmediateHttpResponse`` (a redirect
         to the SPA with ``auth_error``), so the user sees a normal
         signup-refused page instead of a 500.
+
+        Nobody saw a form on this path, so the browser lands on
+        ``/?signed_up=1`` and the SPA says which username the account got,
+        unless the login URL asked for another destination.
         """
         try:
-            return self.create_account(request, sociallogin, form)
+            user = self.create_account(request, sociallogin, form)
         except SignupRefused as exc:
             error_code = exc.code
+        else:
+            if not sociallogin.state.get("next"):
+                sociallogin.state["next"] = f"{django_settings.FRONTEND_URL.rstrip('/')}/?signed_up=1"
+            return user
         self._redirect_with_error(request, error_code)
 
     def create_account(self, request, sociallogin, form=None):
