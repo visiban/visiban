@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { PHONE_LANDSCAPE_QUERY } from "../../hooks/usePhoneLandscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
@@ -33,8 +34,8 @@ function stepTarget(step: TourStep): HTMLElement | null {
   if (step.selector === CARD_SELECTOR) return cardTarget();
   const el = visibleTarget(step.selector);
   // #3561: on a phone in landscape the comment box ends the scrolling body instead of sticking to its foot, so bring
-  // it on screen before it is measured. A no-op where it is already visible; jsdom has no scrollIntoView.
-  if (el && step.selector === COMPOSER_SELECTOR && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  // it on screen before it is measured. Only there: elsewhere the box is pinned. jsdom has no scrollIntoView.
+  if (el && step.selector === COMPOSER_SELECTOR && window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   return el;
 }
 

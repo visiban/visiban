@@ -36,7 +36,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - **Set weight** opens a hint (what weight means, and how much of the column's limit is used, for example "17 of 20 used") with a **Suggested 3** button that uses the weight most cards on the board carry. It is saved only when you press it; **Choose weight** jumps to the Weight field.
 - **Clicking a fact** jumps to its field: the panel switches to the **Card** tab if needed, scrolls the field to the top, and focuses it (or the section, when you can't edit it). Viewers can use every fact except the column.
 - **The column** is the **Review ▾** button (named "Move card: in Review") for people who can move the card, and plain text for others.
-- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel shows the facts as 48 px rows instead (see Card panel on a phone below).
+- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel, held upright, shows the facts as 48 px rows instead (see Card panel on a phone below).
 
 **Card panel on a phone** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** the full-screen card panel is laid out for a thumb.
 

@@ -39,6 +39,8 @@ interface Props {
   discardImageCount?: number;
   onDiscardDraft?: () => void;
   onKeepEditing?: () => void;
+  /** An inline image is uploading (true) or none is: the sheet keeps the box on screen meanwhile (#3561). */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * renders it on the Card tab (pinned) and on Comments and history, both over the same `value`, so
  * text typed in one shows in the other and a post clears both.
  */
-export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, phoneSheet = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing }: Props) {
+export default function CardCommentComposer({ value, onChange, onSubmit, members, attachments, onUploadImage, onUploadFiles, removedImageIds, error, demoMode, demoReason, idSuffix, buttonLabel = "Comment", className = "", compact = false, phoneSheet = false, tourStep, discardImageCount, onDiscardDraft, onKeepEditing, onBusyChange }: Props) {
   const reasonId = `card-comment-demo-reason-${idSuffix}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const confirming = discardImageCount !== undefined;
@@ -64,6 +66,8 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // #3297: a Post while an inline image is still uploading would post without it and drop the
   // image into the next draft, so it waits and says why.
   const [uploading, setUploading] = useState(0);
+  const busy = uploading > 0;
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   const [waitNotice, setWaitNotice] = useState<null | "wait" | "ready">(null);
   // The phone sheet's quiet demo note (#3530), once a tap on Post has asked why it is off.
   const [demoRevealed, setDemoRevealed] = useState(false);

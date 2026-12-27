@@ -215,6 +215,19 @@ test.describe('landscape phone behavior (#3561)', () => {
     await expect.poll(height).toBeGreaterThanOrEqual(44)
   })
 
+  test('with the empty comment box open at the end of the card, one tap on Delete card reaches Delete card', async ({ page }) => {
+    const dialog = await openCard(page)
+    const body = dialog.getByRole('tabpanel')
+    await dialog.getByTestId('card-landscape-comment').click()
+    await expect.poll(() => composerFocused(page)).toBe(true)
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    const b = (await dialog.getByRole('button', { name: 'Delete card' }).boundingBox())!
+    // Raw taps at a point: a locator would wait and re-aim if the button moved.
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    await expect(page.getByRole('dialog').filter({ hasText: /delete/i }).last()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(Delete|Cancel)$/ }).first()).toBeVisible()
+  })
+
   test('with the on-screen keyboard taking half the height the layout holds and the composer stays on screen', async ({ page }) => {
     const dialog = await openCard(page)
     await dialog.getByTestId('card-landscape-comment').click()

@@ -98,6 +98,8 @@ const composerBox = () => screen.getByTestId('card-tab-composer')
 const editable = () => composerBox().querySelector('[contenteditable="true"]') as HTMLElement
 const hidden = () => composerBox().classList.contains('sr-only')
 const commentButton = () => screen.getByTestId('card-landscape-comment')
+const nextTask = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+const pressOutside = async () => { const el = screen.getByText('Assignee'); fireEvent.pointerDown(el); fireEvent.click(el); await nextTask() }
 
 describe('landscape phone card: structure (#3561)', () => {
   it('is full screen with the title before the actions, and nothing of the docked or portrait layouts', async () => {
@@ -204,16 +206,49 @@ describe('landscape phone card: the composer is shown while in use (#3561)', () 
     act(() => editable().focus())
     fireEvent.pointerDown(editable())
     expect(hidden()).toBe(false)
-    fireEvent.pointerDown(screen.getByText('Assignee'))
+    await pressOutside()
     expect(hidden()).toBe(true)
     expect(composerBox().contains(document.activeElement)).toBe(false)
+  })
+
+  it('waits for the end of an outside press, so the layout never shifts under it; a swipe ends it too', async () => {
+    await renderCard()
+    act(() => editable().focus())
+    const close = screen.getByRole('button', { name: 'Close' })
+    fireEvent.pointerDown(close)
+    act(() => close.focus())
+    expect(hidden()).toBe(false)
+    fireEvent(close, new Event('pointercancel', { bubbles: true }))
+    await nextTask()
+    expect(hidden()).toBe(true)
+  })
+
+  it('pressing Comment while the empty box is open keeps it open', async () => {
+    await renderCard()
+    act(() => editable().focus())
+    fireEvent.pointerDown(commentButton())
+    fireEvent.click(commentButton())
+    await nextTask()
+    expect(hidden()).toBe(false)
+    expect(editable()).toHaveFocus()
   })
 
   it('a draft keeps it shown after an outside press', async () => {
     await renderCard()
     await userEvent.click(commentButton())
     await userEvent.keyboard('hello')
-    fireEvent.pointerDown(screen.getByText('Assignee'))
+    await pressOutside()
+    expect(hidden()).toBe(false)
+  })
+
+  it('deleting the draft to start again, after an outside press, does not hide the box being typed in', async () => {
+    await renderCard()
+    await userEvent.click(commentButton())
+    await userEvent.keyboard('h')
+    await pressOutside()
+    expect(composerBox().contains(document.activeElement)).toBe(true)
+    await userEvent.keyboard('{Backspace}')
+    await flush()
     expect(hidden()).toBe(false)
   })
 
@@ -224,7 +259,7 @@ describe('landscape phone card: the composer is shown while in use (#3561)', () 
     await userEvent.keyboard('hello')
     await userEvent.click(within(composerBox()).getByRole('button', { name: 'Post' }))
     await flush()
-    fireEvent.pointerDown(screen.getByText('Assignee'))
+    await pressOutside()
     expect(hidden()).toBe(false)
     expect(within(composerBox()).getByText('Could not post comment.')).toBeInTheDocument()
   })

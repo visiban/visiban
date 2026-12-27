@@ -1,3 +1,4 @@
+import { PHONE_LANDSCAPE_QUERY } from '../hooks/usePhoneLandscape'
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
@@ -359,18 +360,25 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
   }
 
-  it('scrolls the comment box into view before pointing at it (#3561)', async () => {
-    const scrolled: ScrollIntoViewOptions[] = []
-    member({
-      onOpenTourCard: vi.fn((_id: number) => {
-        openSheet().querySelector<HTMLElement>('[data-tour-step="comment-composer"]')!.scrollIntoView = (o) => { scrolled.push(o as ScrollIntoViewOptions) }
-        return true
-      }),
-    })
-    await toCardStep()
-    fireEvent.click(screen.getByText('Open card'))
-    await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
-    expect(scrolled[0]).toEqual({ block: 'nearest' })
+  it.each([[true, 1], [false, 0]])('scrolls the comment box into view first on a phone in landscape only (#3561): %s', async (landscape, atLeast) => {
+    const mm = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: landscape && q === PHONE_LANDSCAPE_QUERY, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const scrolled = vi.fn()
+    try {
+      member({
+        onOpenTourCard: vi.fn((_id: number) => {
+          openSheet().querySelector<HTMLElement>('[data-tour-step="comment-composer"]')!.scrollIntoView = scrolled
+          return true
+        }),
+      })
+      await toCardStep()
+      fireEvent.click(screen.getByText('Open card'))
+      await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
+      if (atLeast) expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+      else expect(scrolled).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = mm
+    }
   })
 
   it('on a phone the move clause names Move to… only, with no drag (#3231)', async () => {

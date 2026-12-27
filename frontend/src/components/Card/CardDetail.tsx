@@ -447,7 +447,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [commentError, setCommentError] = useState<string | null>(null);
   // #3561: the Card tab's composer is in use, on a phone in landscape (`composerShown`).
   const [composerOpen, setComposerOpen] = useState(false);
+  const [composerUploading, setComposerUploading] = useState(false);
   const tabComposerRef = useRef<HTMLDivElement>(null);
+  const pressOutsideComposer = useRef(false);
+  const openedComposerByPress = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dueDateRef = useRef<HTMLInputElement>(null);
   // #3363: what the due-date input holds until blur or Enter saves it; null when it shows the card's date.
@@ -885,11 +888,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   useLayoutEffect(() => {
     updateBodyShadows();
     const scroller = bodyScrollRef.current;
-    const content = scroller?.firstElementChild;
-    if (!scroller || !content || typeof ResizeObserver === "undefined") return;
+    if (!scroller?.firstElementChild || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => updateBodyShadows());
     ro.observe(scroller);
-    ro.observe(content);
+    // Every child: the tab's content is not always the first (a failed comments read leads it in landscape, #3561).
+    for (const child of scroller.children) ro.observe(child);
     return () => ro.disconnect();
   }, [tab]);
   useEffect(() => {
@@ -2445,7 +2448,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const box = find();
     if (box) {
       // #3561: in landscape the box is `sr-only` until used; show it first, so focus lands on a box that is on screen.
-      if (phoneLandscape && tab === "details") flushSync(() => setComposerOpen(true));
+      if (phoneLandscape && tab === "details") {
+        openedComposerByPress.current = pressOutsideComposer.current;
+        flushSync(() => setComposerOpen(true));
+      }
       box.focus();
       return;
     }
@@ -2707,19 +2713,38 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setComposerDiscard(null);
   };
   // Landscape phone (#3561): the Card tab's composer takes no height until it is used. It stays mounted (`sr-only`),
-  // so R and Tab reach it and focus reveals it; a draft, an error or an open question keeps it on screen.
-  const composerShown = !phoneLandscape || composerOpen || commentBody.trim() !== "" || !!commentError || !!composerDiscard;
+  // so R and Tab reach it and focus reveals it; a draft, an error, an upload or an open question keeps it on screen.
+  const composerShown = !phoneLandscape || composerOpen || commentBody.trim() !== "" || !!commentError || !!composerDiscard || composerUploading;
+  // Hiding the box makes the body taller and can shift it under the finger, so an outside press hides it only once the
+  // press is over: after its click, or when it turns into a swipe. Hiding on the press sent the tap to another control.
   useEffect(() => {
     if (!phoneLandscape || !composerOpen) return;
-    const onDown = (e: PointerEvent) => {
-      const box = tabComposerRef.current;
-      if (!(e.target instanceof Node) || box?.contains(e.target)) return;
-      setComposerOpen(false);
-      // A swipe or a tap on plain text moves no focus: without this the keyboard would type into a hidden box.
-      if (commentBody.trim() === "" && document.activeElement instanceof HTMLElement && box?.contains(document.activeElement)) document.activeElement.blur();
+    const box = () => tabComposerRef.current;
+    const onDown = (e: PointerEvent) => { pressOutsideComposer.current = e.target instanceof Node && !box()?.contains(e.target); };
+    const onEnd = () => {
+      if (!pressOutsideComposer.current) return;
+      // Next task, so the pressed control's own click handler runs first.
+      setTimeout(() => {
+        pressOutsideComposer.current = false;
+        const active = document.activeElement;
+        // The press opened the box itself (the Comment button).
+        if (openedComposerByPress.current) { openedComposerByPress.current = false; return; }
+        const focused = active instanceof HTMLElement && box()?.contains(active);
+        // Still typing: closing now would hide the focused box the moment its text is deleted to start again.
+        if (focused && commentBody.trim() !== "") return;
+        setComposerOpen(false);
+        // A swipe or a tap on plain text moves no focus: without this the keyboard would type into a hidden box.
+        if (focused) active.blur();
+      }, 0);
     };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("click", onEnd, true);
+    window.addEventListener("pointercancel", onEnd, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("click", onEnd, true);
+      window.removeEventListener("pointercancel", onEnd, true);
+    };
   }, [phoneLandscape, composerOpen, commentBody]);
   const composerDiscardProps = composerDiscard
     ? { discardImageCount: composerImageIds().length, onDiscardDraft: discardComposerDraft, onKeepEditing: keepComposerDraft }
@@ -4498,8 +4523,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           {bodyShadows.above && (
             <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-top" />
           )}
-          {/* Not on Comments: the pinned composer sits at the bottom edge and the fade would cover it. */}
-          {bodyShadows.below && !(tab === "comments" && canComment) && (
+          {/* Not on Comments: the pinned composer sits at the bottom edge and the fade would cover it. In landscape it is not pinned (#3561). */}
+          {bodyShadows.below && !(tab === "comments" && canComment && !phoneLandscape) && (
             <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-bottom" />
           )}
         </div>
@@ -4514,7 +4539,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             ref={tabComposerRef}
             onFocus={phoneLandscape ? () => setComposerOpen(true) : undefined}
             // iOS sends a blur with no relatedTarget when Post or Attach is tapped: only a move to another element closes it.
-            onBlur={phoneLandscape ? (e) => { if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setComposerOpen(false); } : undefined}
+            onBlur={phoneLandscape ? (e) => { if (!pressOutsideComposer.current && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setComposerOpen(false); } : undefined}
             className={!composerShown ? "sr-only" : `shrink-0 border-t border-line bg-surface px-5 ${phoneLandscape ? "pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : `pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`}`}
             data-testid="card-tab-composer"
           >
@@ -4540,6 +4565,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             )}
             <CardCommentComposer
               idSuffix="pinned"
+              onBusyChange={setComposerUploading}
               compact
               phoneSheet={phoneSheet || phoneLandscape}
               value={commentBody}
