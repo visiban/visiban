@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getBoardTimeline } from "../../api/boards";
 import type { BoardFull, BoardTimelineEntry, BoardUser, CardGateTransition, CardMovement, User } from "../../types";
 import { userDisplayName } from "../../types";
@@ -70,6 +70,52 @@ function EntryText({ entry, dateFormat }: { entry: BoardTimelineEntry; dateForma
   );
 }
 
+interface RowProps {
+  entry: BoardTimelineEntry;
+  /** The card is on the loaded board, so its title opens it. */
+  openable: boolean;
+  user?: User | null;
+  onOpen: (key: string, cardId: number) => void;
+}
+
+/** Memoized: every live board update re-renders the page, and Load more can put hundreds of rows on it. */
+const TimelineRow = memo(function TimelineRow({ entry, openable, user, onOpen }: RowProps) {
+  const key = entryKey(entry);
+  const { card } = entry;
+  const cardId = card.id;
+  const imported = importedNote(entry.imported_from_username);
+  return (
+    <li data-entry={key} data-testid="timeline-entry" className="px-4 py-2 border-b border-line-subtle break-words focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis">
+      {cardId !== null && openable ? (
+        // The touch height borrows the row's own padding, so these rows stay close to the others.
+        <button
+          type="button"
+          onClick={() => onOpen(key, cardId)}
+          className={`inline-flex items-center max-w-full ${TOUCH} max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 max-sm:-my-2 [@media(pointer:coarse)]:-my-2 text-left text-sm font-medium text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        >
+          <span className="min-w-0 break-words underline decoration-fg-muted underline-offset-2">{card.title}</span>
+        </button>
+      ) : (
+        <p className="text-sm font-medium text-fg">
+          {card.title}
+          {(card.deleted || card.archived) && (
+            <span className="ml-2 text-xs font-normal text-fg-tertiary border border-line-strong rounded px-1.5 whitespace-nowrap">
+              {card.deleted ? "Deleted" : "Archived"}
+            </span>
+          )}
+        </p>
+      )}
+      <p className="text-xs text-fg-secondary"><EntryText entry={entry} dateFormat={user?.date_format} /></p>
+      <p className="text-xs text-fg-muted">
+        {entry.actor ? userDisplayName(entry.actor) : "Unknown"}
+        {" · "}
+        <time dateTime={entry.ts}>{formatDateTimeUser(entry.ts, user)}</time>
+        {imported && ` · ${imported}`}
+      </p>
+    </li>
+  );
+});
+
 interface Props {
   board: BoardFull;
   currentUser?: User | null;
@@ -89,7 +135,8 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
   const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
   const [retrying, setRetrying] = useState(false);
   const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
-  const [refresh, setRefresh] = useState<"idle" | "loading" | "error">("idle");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [seenActors, setSeenActors] = useState<Map<number, BoardUser>>(() => new Map());
   const viewRef = useRef<HTMLDivElement>(null);
@@ -126,36 +173,41 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
   useEffect(() => {
     setStatus("loading");
     setRetrying(false);
-    setRefresh("idle");
+    setRefreshing(false);
+    setRefreshFailed(false);
     setAnnouncement("");
     loadFirst(filters, (ok) => setStatus(ok ? "ready" : "error"));
     const gen = generation;
     return () => { gen.current++; };
   }, [filters, loadFirst]);
 
-  const retry = () => {
+  // `leaving`: the pressed control goes away once this works, so its focus moves to the view.
+  const retry = (leaving: boolean) => {
     if (retrying) return;
     setRetrying(true);
     loadFirst(filters, (ok) => {
       setRetrying(false);
       setStatus(ok ? "ready" : "error");
-      if (ok) viewRef.current?.focus();
+      if (ok && leaving) viewRef.current?.focus();
     });
   };
 
-  const runRefresh = () => {
-    if (refresh === "loading" || status === "loading") return;
-    if (status === "error") return retry();
-    setRefresh("loading");
+  const runRefresh = (leaving: boolean) => {
+    if (refreshing || status === "loading") return;
+    if (status === "error") return retry(false);
+    setRefreshing(true);
     setAnnouncement("");
     loadFirst(filters, (ok) => {
-      setRefresh(ok ? "idle" : "error");
-      if (ok) setAnnouncement("Activity refreshed");
+      setRefreshing(false);
+      setRefreshFailed(!ok);
+      if (!ok) return;
+      setAnnouncement("Activity refreshed");
+      if (leaving) viewRef.current?.focus();
     });
   };
 
   const loadMore = () => {
-    if (more === "loading" || refresh === "loading" || cursor === null) return;
+    if (more === "loading" || refreshing || cursor === null) return;
     const mine = generation.current;
     setMore("loading");
     setAnnouncement("");
@@ -182,6 +234,8 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
     if (key === null) return;
     focusEntryRef.current = null;
     const row = listRef.current?.querySelector<HTMLElement>(`[data-entry="${key}"]`);
+    // Focusable only for this: a tabindex on every row would ring any row that is clicked.
+    row?.setAttribute("tabindex", "-1");
     (row ?? viewRef.current)?.focus();
   }, [entries]);
 
@@ -206,41 +260,13 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
   ];
   const openable = new Set(board.cards.map((c) => c.id));
 
-  const row = (e: BoardTimelineEntry) => {
-    const key = entryKey(e);
-    const { card } = e;
-    const cardId = card.id;
-    const imported = importedNote(e.imported_from_username);
-    return (
-      <li key={key} data-entry={key} data-testid="timeline-entry" tabIndex={-1} className="px-4 py-2 border-b border-line-subtle break-words focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis">
-        {cardId !== null && openable.has(cardId) ? (
-          <button
-            type="button"
-            onClick={() => { openedRef.current = key; onOpenCard(cardId); }}
-            className={`inline-flex items-center max-w-full ${TOUCH} text-left text-sm font-medium text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-          >
-            <span className="min-w-0 break-words underline decoration-fg-muted underline-offset-2">{card.title}</span>
-          </button>
-        ) : (
-          <p className="text-sm font-medium text-fg">
-            {card.title}
-            {(card.deleted || card.archived) && (
-              <span className="ml-2 text-xs font-normal text-fg-tertiary border border-line-strong rounded px-1.5 whitespace-nowrap">
-                {card.deleted ? "Deleted" : "Archived"}
-              </span>
-            )}
-          </p>
-        )}
-        <p className="text-xs text-fg-secondary"><EntryText entry={e} dateFormat={currentUser?.date_format} /></p>
-        <p className="text-xs text-fg-muted">
-          {e.actor ? userDisplayName(e.actor) : "Unknown"}
-          {" · "}
-          <time dateTime={e.ts}>{formatDateTimeUser(e.ts, currentUser)}</time>
-          {imported && ` · ${imported}`}
-        </p>
-      </li>
-    );
-  };
+  // Stable, so memoized rows hold; the latest `onOpenCard` is read when a title is pressed.
+  const onOpenCardRef = useRef(onOpenCard);
+  useEffect(() => { onOpenCardRef.current = onOpenCard; });
+  const openEntry = useCallback((key: string, cardId: number) => {
+    openedRef.current = key;
+    onOpenCardRef.current(cardId);
+  }, []);
 
   return (
     <div ref={viewRef} tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden focus:outline-none" data-testid="board-timeline-view">
@@ -286,11 +312,18 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
             Clear filters
           </button>
         )}
-        <button type="button" onClick={runRefresh} aria-disabled={refresh === "loading" || status === "loading"} className={`ml-auto ${SMALL_BUTTON}`}>
-          {refresh === "loading" ? "Refreshing…" : "Refresh"}
+        <button type="button" onClick={() => runRefresh(false)} aria-disabled={refreshing || status === "loading"} className={`ml-auto ${SMALL_BUTTON}`}>
+          {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
       <p role="status" className="sr-only">{announcement}</p>
+      {/* Above the scroller, so it shows however far down the list is; it stays while Retry runs, so focus does too. */}
+      {status === "ready" && refreshFailed && (
+        <div className="flex items-center justify-center gap-2 px-4 py-2 border-b border-line-subtle shrink-0">
+          <p role="alert" className="text-xs text-danger">Couldn't refresh.</p>
+          <button type="button" onClick={() => runRefresh(true)} aria-disabled={refreshing} className={SMALL_BUTTON}>Retry</button>
+        </div>
+      )}
 
       {status === "loading" ? (
         <div className="flex items-center justify-center flex-1 py-16">
@@ -302,7 +335,7 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
           <button
             type="button"
             aria-disabled={retrying}
-            onClick={retry}
+            onClick={() => retry(true)}
             className={`px-3 py-1.5 ${TOUCH} text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40`}
           >
             Retry
@@ -310,23 +343,21 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
         </div>
       ) : (
         <div className="flex-1 relative overflow-y-auto">
-          {refresh === "error" && (
-            <div className="flex items-center justify-center gap-2 px-4 py-2 border-b border-line-subtle">
-              <p role="alert" className="text-xs text-danger">Couldn't refresh.</p>
-              <button type="button" onClick={runRefresh} className={SMALL_BUTTON}>Retry</button>
-            </div>
-          )}
           {entries.length === 0 && cursor === null ? (
             <p className="py-16 px-4 text-center text-sm text-fg-tertiary">
               {hasFilters(filters) ? "No activity matches the current filters." : "No activity recorded yet."}
             </p>
           ) : (
-            <ol ref={listRef} aria-label="Board activity">{entries.map((e) => row(e))}</ol>
+            <ol ref={listRef} aria-label="Board activity">
+              {entries.map((e) => (
+                <TimelineRow key={entryKey(e)} entry={e} openable={e.card.id !== null && openable.has(e.card.id)} user={currentUser} onOpen={openEntry} />
+              ))}
+            </ol>
           )}
           {cursor !== null && (
             <div className="flex items-center justify-center gap-2 px-4 py-3">
               {more === "error" && <p role="alert" className="text-xs text-danger">Couldn't load more.</p>}
-              <button ref={moreRef} type="button" onClick={loadMore} aria-disabled={more === "loading" || refresh === "loading"} className={SMALL_BUTTON}>
+              <button ref={moreRef} type="button" onClick={loadMore} aria-disabled={more === "loading" || refreshing} className={SMALL_BUTTON}>
                 {more === "loading" ? "Loading…" : more === "error" ? "Retry" : "Load more"}
               </button>
             </div>

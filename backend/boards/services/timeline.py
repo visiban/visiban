@@ -163,10 +163,14 @@ def build_entries(movements, gates, activities):
 
     # Closed blocks of the cards with an unblocked entry (#1149), one query.
     block_spans = defaultdict(list)
-    unblocked_cards = {a.card_id for a in activities if a.event_type == CardActivity.EventType.UNBLOCKED}
-    if unblocked_cards:
+    unblocked = [a for a in activities if a.event_type == CardActivity.EventType.UNBLOCKED]
+    if unblocked:
         for card_id, blocked_at, unblocked_at in (
-            CardBlock.objects.filter(card_id__in=unblocked_cards, unblocked_at__isnull=False)
+            # A block closed after the newest of them matches none (this also drops open blocks).
+            CardBlock.objects.filter(
+                card_id__in={a.card_id for a in unblocked},
+                unblocked_at__lte=max(a.created_at for a in unblocked),
+            )
             .order_by("unblocked_at")
             .values_list("card_id", "blocked_at", "unblocked_at")
         ):
@@ -335,12 +339,13 @@ def board_timeline_page(board, filters, limit, cursor=None):
     export gate (#1796).
     """
     groups = filters.groups or frozenset(EVENT_GROUPS)
-    # Filtering on the card's own board also drops deleted cards' rows, and
-    # keeps a card's title off a board it is no longer on.
+    # Filtering on the card's own board also drops deleted cards' rows. For all
+    # three sources it keeps a card's current title off a board it is not on:
+    # nothing in the app leaves such a row, but a script could.
     live_card = Q(card__board=board)
     sources = {}
     if "move" in groups or "archive" in groups:
-        scope = _on_board(CardMovement, board)
+        scope = _on_board(CardMovement, board).filter(live_card | Q(card__isnull=True))
         wanted = scope if "move" in groups else scope.filter(movement_type__in=ARCHIVE_MOVEMENT_TYPES)
         sources["move"] = (scope.select_related("moved_by"), wanted, "moved_at", "moved_by_id")
     if "gate" in groups:

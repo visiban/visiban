@@ -3533,7 +3533,7 @@ class BoardAnalyticsMixin:
         Read by every board role, as ``movements/`` and each card's timeline
         are, so it adds no exposure beyond reading those card by card.
         """
-        board, _role = get_board_for_user(pk, request.user)
+        board, _role = get_board_for_user(pk, request.user, slim=True)
         params = request.query_params
 
         groups = frozenset(g.strip() for g in params.get("event_types", "").split(",") if g.strip())

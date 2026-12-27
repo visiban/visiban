@@ -215,7 +215,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `gate` | *Added in 1.3*. `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` and `comment_deleted` |
 | `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` |
-| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
+| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted`, and since 1.3 `checklist_item_assigned`, `checklist_item_due_changed` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked`, `children_removed_board_deleted`, `parent_removed_board_deleted`, `planned_released`, `needed_changed`, `relation_added` and `relation_removed` |
 
@@ -472,7 +472,7 @@ Each entry is the card timeline's entry, unchanged, plus `card`:
 |---|---|---|
 | `card.id` | integer \| `null` | `null` once the card is deleted |
 | `card.uid` | string | Kept after the card is deleted |
-| `card.title` | string | The current title, or the last recorded one of a deleted card |
+| `card.title` | string | The current title. For a deleted card, the title recorded with that entry, so two entries can differ |
 | `card.archived` | boolean | `true` while the card is archived |
 | `card.deleted` | boolean | `true` when the card was permanently deleted |
 

@@ -15,13 +15,14 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import User
+from accounts.models import PersonalAccessToken, User
 from boards.models import (
     Board, BoardMembership, Card, CardActivity, CardBlock, CardGateTransition, CardMovement, CardParentLink,
     Column, Swimlane,
 )
 from boards.services import timeline as service
 from boards.tests.test_stages import _StageBase
+from groups.models import Group, GroupMembership
 
 T0 = datetime.datetime(2026, 5, 10, 12, 0, tzinfo=datetime.timezone.utc)
 
@@ -279,9 +280,47 @@ class AccessTests(_BoardTimelineBase):
 
     def test_non_member_404_and_anonymous_refused(self):
         self.movement()
-        stranger = User.objects.create_user(username="stranger446", password="pw")
-        self.assertEqual(self._client(stranger).get(self.url).status_code, 404)
+        stranger = self._client(User.objects.create_user(username="stranger446", password="pw"))
+        refused = stranger.get(self.url)
+        missing = stranger.get("/api/v1/boards/999999999/timeline/")
+        self.assertEqual((refused.status_code, missing.status_code), (404, 404))
+        # Refused before the parameters are read, and never told apart from a board that is not there.
+        self.assertEqual(refused.json(), missing.json())
+        self.assertEqual(stranger.get(self.url, {"cursor": "nope"}).status_code, 404)
         self.assertIn(self._client(None).get(self.url).status_code, (401, 403))
+
+    def test_a_role_from_the_boards_group_reads_it(self):
+        group = Group.objects.create(name="G446", owner=self.user)
+        Board.objects.filter(pk=self.board.pk).update(group=group)
+        member = User.objects.create_user(username="group446", password="pw")
+        self.assertEqual(self._client(member).get(self.url).status_code, 404)
+        GroupMembership.objects.create(group=group, user=member, role=GroupMembership.Role.VIEWER)
+        self.movement()
+        self.assertEqual(len(self.get(client=self._client(member))["results"]), 1)
+
+    def test_the_shared_account_and_token_gates_apply(self):
+        pending = User.objects.create_user(username="pending446", password="pw")
+        pending.must_change_password = True
+        pending.save(update_fields=["must_change_password"])
+        BoardMembership.objects.create(board=self.board, user=pending, role="admin")
+        self.assertEqual(self._client(pending).get(self.url).status_code, 403)
+        for scopes, status in ((["read"], 200), ([], 403)):
+            _, raw = PersonalAccessToken.generate(self.user, "t", scopes=scopes)
+            client = APIClient()
+            client.credentials(HTTP_AUTHORIZATION=f"Token {raw}")
+            self.assertEqual(client.get(self.url).status_code, status, scopes)
+
+    def test_read_only(self):
+        for method in ("post", "put", "patch", "delete"):
+            self.assertEqual(getattr(self.client, method)(self.url).status_code, 405, method)
+
+    def test_a_move_row_left_behind_by_a_card_now_on_another_board_is_hidden(self):
+        """Nothing in the app leaves one; a script that re-homes a card could."""
+        row = self.movement()
+        board = Board.objects.create(name="Elsewhere", owner=self.user)
+        Card.objects.filter(pk=self.card.pk).update(board=board, title="Secret")
+        self.assertTrue(CardMovement.objects.filter(pk=row[1], board=self.board).exists())
+        self.assertEqual(self.keys(), [])
 
     def test_other_boards_rows_never_appear(self):
         board = Board.objects.create(name="Elsewhere", owner=self.user)

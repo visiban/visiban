@@ -159,7 +159,7 @@ Ids follow insertion order, not commit order, but a page never reaches past an e
 
 ### Pagination shapes
 
-Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has three cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it:
+Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has four cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it:
 
 | Endpoint | Shape | Why it stays |
 |---|---|---|

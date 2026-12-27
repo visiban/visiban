@@ -226,10 +226,20 @@ describe('states and paging', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(timeline).toHaveBeenCalledTimes(2)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toHaveAttribute('aria-disabled', 'false'))
-    // Refresh retries too.
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('list', { name: 'Board activity' })).toBeInTheDocument()
     expect(screen.getByTestId('board-timeline-view')).toHaveFocus()
+  })
+
+  it('Refresh retries a failed first load and keeps its own focus', async () => {
+    timeline.mockRejectedValueOnce(new Error('x'))
+    view()
+    await screen.findByRole('alert')
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    refresh.focus()
+    fireEvent.click(refresh)
+    expect(await screen.findByRole('list', { name: 'Board activity' })).toBeInTheDocument()
+    expect(refresh).toHaveFocus()
   })
 
   it('loads more without repeating a row, keeps the rows on failure, and moves focus off the last button', async () => {
@@ -250,6 +260,8 @@ describe('states and paging', () => {
     expect(lastParams()).toEqual({ cursor: 'CUR' })
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
     expect(rows()[1]).toHaveFocus()
+    // Only that row is focusable: a click on another must not ring it.
+    expect(rows()[0]).not.toHaveAttribute('tabindex')
     expect(screen.getByRole('status')).toHaveTextContent('1 more entry loaded')
   })
 
@@ -263,9 +275,15 @@ describe('states and paging', () => {
     expect(rows()).toHaveLength(1)
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh.")
     expect(rows()).toHaveLength(1)
+    // The message sits outside the scroller, and Retry keeps its place and focus while it runs.
+    expect(screen.getByRole('list').parentElement).not.toContainElement(screen.getByRole('alert'))
     timeline.mockResolvedValueOnce(page([entry(), entry()]))
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    retry.focus()
+    fireEvent.click(retry)
+    expect(retry).toHaveFocus()
     await waitFor(() => expect(rows()).toHaveLength(2))
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTestId('board-timeline-view')).toHaveFocus()
   })
 })
