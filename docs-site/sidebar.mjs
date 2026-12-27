@@ -450,6 +450,7 @@ export const sidebar = [
         ['ci-pipeline', 'CI/CD Pipeline'],
         ['schema-validation-ci', 'Schema Validation and Fuzzing in CI'],
         ['a11y-axe', 'Accessibility Scans (axe-core)'],
+        ['style-guide', 'Style guide'],
         ['database-migrations', 'Database Migrations'],
         ['security-invariants', 'Security Invariants'],
         ['security-invariants-accounts', 'Invariants: Sign-in and Tokens'],

@@ -52,6 +52,9 @@ type StateName =
   | 'analytics forecast'
   | 'summary with widgets'
   | 'summary with series panel'
+  | 'welcome page'
+  | 'welcome page, field errors'
+  | 'welcome page, check your email'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -462,6 +465,40 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 10_000 })
     await scan(page, 'settings page')
   })
+
+  // #1318: the Welcome step of a first provider sign-in, light and dark: the form, its field errors (with the
+  // "Sign in to that account" action under one) and the check-your-email card.
+  for (const theme of ['light', 'dark'] as const) {
+    test(`welcome page (${theme})`, async ({ page }) => {
+      await routeAuth(page)
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await page.route('**/api/v1/auth/user/', (route) => route.fulfill({ status: 401 }))
+      const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+      let submits = 0
+      await page.route('**/api/v1/auth/social-signup/', (route) => {
+        if (route.request().method() === 'GET') {
+          return route.fulfill(json(200, {
+            signup_id: 's', provider: 'gitlab', name: 'Maya Reyes', username: 'maya', email: 'maya@example.com', email_verification: 'mandatory',
+          }))
+        }
+        submits += 1
+        return route.fulfill(submits === 1
+          ? json(400, { username: ['A user with that username already exists.'], email: ['User is already registered with this e-mail address.'] })
+          : json(201, { status: 'verify_email' }))
+      })
+      await page.goto('/welcome')
+      const create = page.getByRole('button', { name: 'Create account' })
+      await expect(create).toBeVisible({ timeout: 10_000 })
+      expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
+      await scan(page, 'welcome page')
+      await create.click()
+      await expect(page.getByRole('button', { name: 'Sign in to that account' })).toBeVisible()
+      await scan(page, 'welcome page, field errors')
+      await create.click()
+      await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+      await scan(page, 'welcome page, check your email')
+    })
+  }
 
   // The app's group tree is the nav drawer's nested Groups list; there is no /groups index route.
   test('group tree', async ({ page }) => {

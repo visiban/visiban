@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  // src/styleguide is the contributor style guide (#1220): its classes must not reach the app CSS.
+  content: ["./index.html", "./src/**/*.{ts,tsx}", "!./src/styleguide/**"],
   darkMode: "class",
   theme: {
     extend: {

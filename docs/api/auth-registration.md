@@ -201,6 +201,7 @@ What happens:
 - No account is created and the invite stays unused.
 - Matching ignores case and surrounding spaces.
 - For OAuth sign-up, the provider's address must match; otherwise the account is rolled back and the browser is redirected with `auth_error=invite_recipient_mismatch`.
+    - *(1.3+)* when the provider did not verify the address, the person can correct it first (see [Finish a provider sign-up](#finish-a-provider-sign-up)).
 - The new account still follows the normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
 - Shareable invite links and emailed invites sent before upgrading to this version are not bound to an address.
 
@@ -250,6 +251,97 @@ Limits and exceptions:
     - Use a different invite link or contact the link's creator.
     - The same status with `invite_invalid` is possible if a group or board invite is lost to a concurrent redemption (unreachable while the invite row lock is held); the account is rolled back either way.
 - **`429`:** the throttle exists to slow invite-token guessing and mass account creation. It counts anonymous requests, successful or not; a request made while authenticated is not counted.
+
+### Finish a provider sign-up
+
+> **Added in 1.3**
+
+When someone signs in with a provider for the first time and the provider did not verify their email address, or sent none, no account is created yet. The browser is sent to the web app's `/welcome` page, which uses these three calls. They act on the sign-up held in the caller's session cookie for 10 minutes.
+
+Like every `/api/v1/` endpoint, they follow the 1.0+ compatibility rules: fields are only added, never removed or renamed.
+
+**Permission:** None — public endpoint. Without a pending sign-up in the session, `GET` and `POST` answer `410`.
+
+**CSRF:** `POST` and `DELETE` require the `X-CSRFToken` header. `GET` sets the `csrftoken` cookie.
+
+No response may be cached (`Cache-Control: no-store`).
+
+#### `GET /api/v1/auth/social-signup/`
+
+Returns what the provider reported, to prefill the form.
+
+**Response** `200 OK`
+
+```json
+{
+  "signup_id": "Zk3v0yq1wq2m...",
+  "provider": "gitlab",
+  "name": "Maya Reyes",
+  "username": "maya",
+  "email": "maya@example.com",
+  "email_verification": "optional"
+}
+```
+
+| Field | Description |
+|---|---|
+| `signup_id` | Identifies this attempt. Send it back in the `POST`. |
+| `provider` | The provider's id, as in `GET /api/v1/auth/providers/`. |
+| `name` | The name the provider sent, or `""`. |
+| `username` | A suggestion that is free at the time of the request. |
+| `email` | The address the provider sent without verifying it, or `""`. |
+| `email_verification` | The instance's setting: `none`, `optional` or `mandatory`. |
+
+#### `POST /api/v1/auth/social-signup/`
+
+Creates the account.
+
+**Request body**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `signup_id` | string | Yes | From the `GET`. |
+| `name` | string | Yes | Up to 150 characters. Saved as `display_name`. |
+| `username` | string | Yes | Up to 150 characters: letters, numbers, and `@` `.` `+` `-` `_`. Not another account's username or an active account's email. |
+| `email` | string | Yes | A valid email address, up to 254 characters. Always saved as unverified, even if unchanged. |
+
+Other fields are ignored. The provider and its account id come from the session.
+
+**Response** `201 Created`
+
+| Body | Meaning |
+|---|---|
+| `{"status": "signed_in"}` | The account exists and this session is signed in. With `optional`, a confirmation email is sent. |
+| `{"status": "verify_email"}` | Only with `mandatory`: nobody is signed in until the address is confirmed. |
+
+**Errors**, in the order they are checked
+
+| Status | Body | Reason |
+|---|---|---|
+| `429 Too Many Requests` | `{"detail": "..."}` | The `register` throttle (10 requests per minute per IP address), shared with `POST /api/v1/auth/registration/`. |
+| `403 Forbidden` | `{"detail": "CSRF Failed: ..."}` | The CSRF token is missing or wrong. |
+| `410 Gone` | `{"code": "signup_expired", "detail": "..."}` | No pending sign-up, or it expired, was replaced by a newer one, or was already used. Also when `signup_id` is missing or does not match. |
+| `400 Bad Request` | Errors keyed by field | A field is missing or malformed. |
+| `403 Forbidden` | `{"code": "signup_closed", "detail": "..."}` | Registration is closed. |
+| `403 Forbidden` | `{"code": "invite_...", "detail": "..."}` | Invite-only mode, and the invite is missing or no longer valid. The codes are those of [auth error redirects](auth-login.md#auth-error-redirects). |
+| `400 Bad Request` | `{"email": ["..."], "code": "invite_recipient_mismatch"}` | The invite was sent to another address. |
+| `400 Bad Request` | `{"username": ["..."]}` | The username is taken. |
+| `400 Bad Request` | `{"email": ["User is already registered with this e-mail address."]}` | The address is in use, with `optional` or `none`. |
+
+**Yes, but:**
+
+- **After a `400`:** the pending sign-up and the invite are kept, so the same `signup_id` can be sent again.
+- **After a `403` with a `code`:** the pending sign-up is dropped.
+- **An address in use with `mandatory`:** the answer is `201` with `verify_email`, as for a new account. No account is created, the address receives the "account already exists" email, and the invite stays unused. This matches [registration](#an-address-that-is-already-in-use).
+- **An address in use with `optional` or `none`:** signing in to that account within 10 minutes offers to connect the provider (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
+- **Two submits at once:** one creates the account and the other gets `410`.
+- **Email delivery:** if the email can't be sent, the failure is logged and the answer is still `201`.
+
+#### `DELETE /api/v1/auth/social-signup/`
+
+Drops the pending sign-up.
+
+**Response** `204 No Content`, whether or not one was pending.
 
 ### `POST /api/v1/auth/registration/verify-email/`
 

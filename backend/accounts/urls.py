@@ -6,7 +6,7 @@ from .views import (
     ProviderReauthStartView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
-    SiteConfigView, UserSearchView, WSTicketView,
+    SiteConfigView, SocialSignupView, UserSearchView, WSTicketView,
 )
 from .admin_views import (
     AdminActionLogView, AdminLegacyTokenListView, AdminLegacyTokenRevokeView, AdminSettingsView, AdminUsersView, AdminUserDetailView,
@@ -24,6 +24,8 @@ urlpatterns = [
     path("auth/site-config/", SiteConfigView.as_view()),
     path("auth/change-password/", ChangePasswordView.as_view()),
     path("auth/choose-username/", ChooseUsernameView.as_view()),
+    # #1318: the Welcome step of a first sign-in with a provider.
+    path("auth/social-signup/", SocialSignupView.as_view()),
     path("auth/me/", CurrentUserView.as_view()),
     # #1293: withdraw / resend a pending email change (EMAIL_VERIFICATION=mandatory).
     path("auth/me/pending-email/", PendingEmailView.as_view()),
