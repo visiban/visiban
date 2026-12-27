@@ -14,8 +14,34 @@ vi.mock('../api/auth', async (importOriginal) => ({
 vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
 const relationsProps = vi.hoisted(() => ({ current: null as null | import('react').ComponentProps<typeof import('../components/Board/RelationsView').default> }))
 vi.mock('../components/Board/RelationsView', () => ({
-  default: (props: NonNullable<typeof relationsProps.current>) => { relationsProps.current = props; return <div data-testid="relations-stub">{props.ignoredNote}</div> },
+  default: function RelationsStub(props: NonNullable<typeof relationsProps.current>) {
+    relationsProps.current = props
+    // Stands for the view's own loaded relations: it survives a re-render, and only a remount drops it.
+    const [loadedFor] = React.useState(props.board.id)
+    return <div data-testid="relations-stub" data-loaded-for={loadedFor}>{props.ignoredNote}</div>
+  },
 }))
+// The Lens tab, reduced to whether its own filter row is open.
+vi.mock('../api/gitLens', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/gitLens')>()),
+  getLensConnection: vi.fn(async () => ({ id: 1 })),
+}))
+vi.mock('../components/Board/Lens/LensView', () => ({
+  default: (props: { showFilters: boolean }) => <div data-testid="lens-stub" data-filters={String(props.showFilters)} />,
+}))
+vi.mock('../components/Board/Lens/LensToolbar', () => ({ default: () => null }))
+vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-stub" /> }))
+const replay = vi.hoisted(() => ({ resync: () => {} }))
+vi.mock('../hooks/useFirstOpenReplay', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useFirstOpenReplay')>()
+  return {
+    ...actual,
+    useFirstOpenReplay: (opts: Parameters<typeof actual.useFirstOpenReplay>[0]) => {
+      replay.resync = opts.resync
+      return actual.useFirstOpenReplay(opts)
+    },
+  }
+})
 import React from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -432,6 +458,44 @@ describe('BoardView and Relations view (#1387)', () => {
     expect(mockSetSearchParams.mock.calls.length).toBe(before)
   })
 
+  it.each([
+    // No ?view=: a board with a Lens connection lands on the Lens once it loads (#1063).
+    ['Relations', 'layout=relations', {}],
+    ['Children', 'show=children', { cards_can_have_children: true }],
+  ])('F opens the Lens filters while %s is the board view', async (_name, query, over) => {
+    mockSearchParams = new URLSearchParams(query)
+    setBoard({ cards: [BLOCKED], ...over })
+    render(<BoardView currentUser={{ ...fakeUser, git_lens_enabled: true }} />)
+    expect(await screen.findByTestId('lens-stub')).toHaveAttribute('data-filters', 'false')
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(screen.getByTestId('lens-stub')).toHaveAttribute('data-filters', 'true')
+  })
+
+  it('Escape leaves the lane focus in the link alone', () => {
+    mockSearchParams = new URLSearchParams('layout=relations&focus=20')
+    setBoard({ cards: [BLOCKED] })
+    show()
+    const before = mockSetSearchParams.mock.calls.length
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(mockSetSearchParams.mock.calls.length).toBe(before)
+  })
+
+  it('shows no "Moved here" note where Show as holds only Cards and Relations', () => {
+    setBoard({ cards: [BLOCKED] })
+    render(<BoardView currentUser={{ ...fakeUser, dismissed_notices: ['upgrade_line', 'upgrade_line_admin', 'moved_board_actions'] } as User} />)
+    expect(screen.queryByTestId('moved-here-moved_view')).toBeNull()
+  })
+
+  it('does not keep the previous board\'s relations after switching boards', () => {
+    mockSearchParams = new URLSearchParams('layout=relations')
+    setBoard({ cards: [BLOCKED] })
+    const view = show()
+    expect(screen.getByTestId('relations-stub')).toHaveAttribute('data-loaded-for', '1')
+    setBoard({ id: 2, cards: [BLOCKED] })
+    view.rerender(<BoardView currentUser={fakeUser} />)
+    expect(screen.getByTestId('relations-stub')).toHaveAttribute('data-loaded-for', '2')
+  })
+
   it('opens a card, and goes back to Cards', async () => {
     mockSearchParams = new URLSearchParams('layout=relations')
     setBoard({ cards: [BLOCKED] })
@@ -486,6 +550,12 @@ describe('BoardView and Relations view (#1387)', () => {
 
     it('after a reconnect', async () => {
       act(() => socket.onReconnected())
+      await wait(3000)
+      expect(tick()).toBe(1)
+    })
+
+    it('after a first-open replay falls back to a re-read', async () => {
+      act(() => replay.resync())
       await wait(3000)
       expect(tick()).toBe(1)
     })

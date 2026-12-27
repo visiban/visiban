@@ -3107,8 +3107,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         showAs.set(next);
         return;
-      } else if ((childrenModeRef.current || relationsModeRef.current) && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
+      } else if ((childrenModeRef.current || relationsModeRef.current) && !(e.key === "f" && viewRef.current === "lens") && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
         // Children and Relations view never honor the grid's collapse state or the filter bar (#2370 fix A8, A9).
+        // The Lens tab has its own filter row, so `f` reaches it while either is the board's view (#1387).
         return;
       } else if (e.key === "e") {
         // `e` collapses/expands everything — mirrors the SplitButton primary
@@ -4196,9 +4197,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   columnRulesDrawnRef.current = columnRulesDrawn;
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
-  // #3537: the Filters panel is drawn on the Board tab in Cards and Matrix modes (not Children mode). Elsewhere the
+  // #3537: the Filters panel is drawn on the Board tab in Cards and Matrix modes (not Children or Relations). Elsewhere the
   // palette does not offer "Open Advanced filters" and the event is ignored.
-  const filterPanelDrawn = view === "board" && !childrenMode;
+  const filterPanelDrawn = view === "board" && !ownView;
   const filterPanelDrawnRef = useRef(filterPanelDrawn);
   filterPanelDrawnRef.current = filterPanelDrawn;
   useEffect(() => {
