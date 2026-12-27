@@ -125,6 +125,7 @@ def _links_export(boards, card_indexes, user):
             continue
         ids = list(cards)
         for start in range(0, len(ids), _LINK_READ_CHUNK):
+            single._stop_if_client_left()
             chunk = ids[start:start + _LINK_READ_CHUNK]
             planned = {}
             parents = card_links.parents_for_viewer(chunk, user, known_boards=boards, planned=planned)

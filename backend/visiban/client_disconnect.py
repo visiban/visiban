@@ -26,7 +26,7 @@ Both HTTP apps are wrapped: Django in ``visiban.asgi`` and the MCP server in
 ``mcp_server.asgi_mount.mount_mcp_server``. MCP takes ``signal=False``: its
 requests finish on their own in the same way, but have no signal. The Streamable
 HTTP transport (MCP spec rev 2025-03-26) says a dropped connection is not to be
-read as a cancelled call, so an MCP tool keeps its other limits and does not
+read as a canceled call, so an MCP tool keeps its other limits and does not
 stop early.
 """
 import asyncio
@@ -118,7 +118,7 @@ class ClientDisconnectSignal:
     """ASGI middleware: set the request's event when its client disconnects.
 
     A request the server cancels after that is left to finish on its own. One
-    cancelled while its client is still there (a server shutdown) is cancelled
+    canceled while its client is still there (a server shutdown) is canceled
     and waited for, as it would be without this wrapper.
 
     With ``signal=False`` the app is not told: ``disconnect_signal()`` is
@@ -141,7 +141,8 @@ class ClientDisconnectSignal:
                 await asyncio.shield(request)
             except asyncio.CancelledError:
                 if request.done():
-                    raise
+                    # Canceled just as the app ended: its result or error stands.
+                    return request.result()
                 if not messages.client_has_left():
                     request.cancel()
                     await request

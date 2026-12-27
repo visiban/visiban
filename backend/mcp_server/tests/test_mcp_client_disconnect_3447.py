@@ -1,7 +1,7 @@
 """What an ``/mcp`` request does after its client has gone (#3447).
 
 Driven through ``mount_mcp_server`` the way the server drives it: messages
-arrive on a queue, and the request's task is cancelled some time after
+arrive on a queue, and the request's task is canceled some time after
 ``http.disconnect``. Authentication and the tool are replaced, so no database is
 needed. ``boards/tests/test_client_disconnect_3447.py`` covers the wrapper itself.
 """

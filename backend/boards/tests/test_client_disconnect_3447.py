@@ -23,10 +23,11 @@ from django.http import HttpResponse
 from django.test import SimpleTestCase, override_settings
 from django.urls import path
 
-from boards.models import BoardExportLog
+from boards.models import BoardExportLog, CardActivity
 from boards.tests.test_analytics_disconnect_2846 import _receivers, _Request
 from boards.tests.test_export_json_spooled_3357 import _SpoolRecorder
 from boards.tests.test_export_relations_history_2413 import _Fixture
+from boards.views import group_bundle as gb
 from boards.views import import_export as ie
 from groups.models import Group, GroupMembership
 from visiban import client_disconnect
@@ -115,7 +116,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
         # The receivers ran once, after the view.
         self.assertEqual(finished, [[loop]])
 
-    def _cancelled(self, app, *messages, release=None):
+    def _canceled(self, app, *messages, release=None):
         """Cancel a request to ``app`` once it runs, with ``messages`` delivered.
 
         ``release`` is set after the server has let go of the request.
@@ -135,7 +136,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             try:
                 await served
             except asyncio.CancelledError:
-                outcome = "cancelled"
+                outcome = "canceled"
             else:
                 outcome = "returned"
             waiting = len(client_disconnect._finishing)
@@ -146,20 +147,20 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
 
         return asyncio.run(run())
 
-    def test_a_request_whose_client_is_still_there_is_cancelled_and_waited_for(self):
+    def test_a_request_whose_client_is_still_there_is_canceled_and_waited_for(self):
         seen = []
 
         async def app(scope, receive, send):
             try:
                 await receive()
             except asyncio.CancelledError:
-                seen.append("cancelled")
+                seen.append("canceled")
                 await asyncio.sleep(0.05)
                 seen.append("cleaned up")
                 raise
 
-        self.assertEqual(self._cancelled(app), ("cancelled", 0))
-        self.assertEqual(seen, ["cancelled", "cleaned up"])
+        self.assertEqual(self._canceled(app), ("canceled", 0))
+        self.assertEqual(seen, ["canceled", "cleaned up"])
 
     def test_an_app_that_absorbs_that_cancellation_returns(self):
         async def app(scope, receive, send):
@@ -168,7 +169,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             except asyncio.CancelledError:
                 return
 
-        self.assertEqual(self._cancelled(app), ("returned", 0))
+        self.assertEqual(self._canceled(app), ("returned", 0))
 
     def test_an_error_after_the_server_let_go_is_logged(self):
         let_go = asyncio.Event()
@@ -179,7 +180,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             raise RuntimeError("late")
 
         with self.assertLogs(client_disconnect.logger, "ERROR") as logs:
-            self.assertEqual(self._cancelled(app, GONE, release=let_go), ("cancelled", 1))
+            self.assertEqual(self._canceled(app, GONE, release=let_go), ("canceled", 1))
         self.assertEqual(str(logs.records[0].exc_info[1]), "late")
 
     def test_a_disconnect_the_app_has_not_read_yet_counts(self):
@@ -192,7 +193,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             read.append(event.is_set())
             read.extend([await receive(), await receive()])
 
-        self.assertEqual(self._cancelled(app, BODY, GONE, release=let_go), ("cancelled", 1))
+        self.assertEqual(self._canceled(app, BODY, GONE, release=let_go), ("canceled", 1))
         # The app still gets both messages, in order.
         self.assertEqual(read, [True, BODY, GONE])
 
@@ -206,7 +207,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
                 read.append(await receive())
                 raise
 
-        self.assertEqual(self._cancelled(app, BODY), ("cancelled", 0))
+        self.assertEqual(self._canceled(app, BODY), ("canceled", 0))
         self.assertEqual(read, [BODY])
 
     def test_a_message_the_app_is_waiting_for_is_left_to_it(self):
@@ -217,7 +218,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             await asyncio.sleep(0)
             queue.put_nowait(GONE)
             before = messages.client_has_left()
-            return before, await waiting, messages.client_has_left()
+            return before, await asyncio.wait_for(waiting, PROMPT_SECONDS), messages.client_has_left()
 
         self.assertEqual(asyncio.run(run()), (False, GONE, True))
 
@@ -229,6 +230,33 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             with self.subTest(error), self.assertRaises(error):
                 asyncio.run(ClientDisconnectSignal(app)({"type": "http"}, None, None))
             self.assertEqual(client_disconnect._finishing, set())
+
+    def test_a_cancellation_just_after_the_app_ended_leaves_its_outcome(self):
+        for error in (RuntimeError("late"), None):
+            async def run():
+                asked = []
+
+                async def app(scope, receive, send):
+                    # Queued ahead of the task's own callbacks, so it lands
+                    # one turn after the app ends.
+                    asyncio.get_running_loop().call_soon(lambda: asked.append(served.cancel()))
+                    if error:
+                        raise error
+                    return "result"
+
+                served = asyncio.ensure_future(ClientDisconnectSignal(app)({"type": "http"}, None, None))
+                try:
+                    return await served
+                finally:
+                    self.assertEqual(asked, [True])
+
+            with self.subTest(error=error):
+                if error:
+                    with self.assertRaisesMessage(RuntimeError, "late"):
+                        asyncio.run(run())
+                else:
+                    self.assertEqual(asyncio.run(run()), "result")
+                self.assertEqual(client_disconnect._finishing, set())
 
     def test_an_error_does_not_keep_the_request_alive(self):
         class Held:
@@ -318,6 +346,77 @@ class AbandonedExportTests(_Fixture):
             event.set()
             with self.assertNumQueries(0), self.assertRaises(ie._ExportAbandoned):
                 next(rows)
+
+    def _three_deleted_cards(self):
+        """Two more beside the fixture's one; returns the rows each card has."""
+        for i in range(2):
+            self._deleted_card(f"Gone {i}", minutes=200 + 30 * i)
+        # Enough of one type that a chunk of two cards' rows is still a full page.
+        history = CardActivity.objects.filter(board=self.board, card__isnull=True)
+        for row in {a.card_uid: a for a in history}.values():
+            CardActivity.objects.bulk_create(
+                CardActivity(
+                    board=self.board, card_uid=row.card_uid, card_title=row.card_title,
+                    actor=row.actor, event_type=row.event_type,
+                )
+                for _ in range(5)
+            )
+        counts = [rows.count() for rows, _ in ie._deleted_history_reads(self.board)]
+        per_card = sum(counts) // 3
+        self.assertEqual(sum(counts), 3 * per_card, counts)
+        self.assertGreaterEqual(max(counts), 2 * per_card, counts)
+        return per_card
+
+    def test_the_deleted_card_history_stops_at_the_next_group(self):
+        per_card = self._three_deleted_cards()
+        # A group of one card, and a group of two with one card left over.
+        for size, sent in ((1, 1), (2 * per_card, 2)):
+            event = threading.Event()
+            with self.subTest(size=size), mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", size), \
+                    mock.patch.object(ie, "disconnect_signal", return_value=event):
+                entries = ie._deleted_card_history_export(self.board)
+                next(entries)
+                event.set()
+                for _ in range(sent - 1):
+                    next(entries)
+                with self.assertNumQueries(0), self.assertRaises(ie._ExportAbandoned):
+                    next(entries)
+
+    def test_the_deleted_card_history_is_not_read_for_a_client_that_has_gone(self):
+        event = threading.Event()
+        event.set()
+        with mock.patch.object(ie, "disconnect_signal", return_value=event), \
+                self.assertNumQueries(0), self.assertRaises(ie._ExportAbandoned):
+            next(ie._deleted_card_history_export(self.board))
+
+    def test_the_deleted_card_history_with_no_signal_runs_to_its_end(self):
+        per_card = self._three_deleted_cards()
+        for event in (None, threading.Event()):
+            for size in (1, 2 * per_card, 500):
+                with self.subTest(event=event, size=size), mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", size), \
+                        mock.patch.object(ie, "disconnect_signal", return_value=event):
+                    self.assertEqual(len(list(ie._deleted_card_history_export(self.board))), 3)
+
+    def test_the_group_export_links_stop_at_the_next_batch(self):
+        index = {pk: i for i, pk in enumerate(self.board.cards.values_list("pk", flat=True))}
+        self.assertGreater(len(index), 2)
+        for gone, calls in ((True, 1), (False, len(index))):
+            event = threading.Event()
+
+            def read(*args, **kwargs):
+                if gone:
+                    event.set()
+                return {}
+
+            with self.subTest(gone=gone), mock.patch.object(gb, "_LINK_READ_CHUNK", 1), \
+                    mock.patch.object(ie, "disconnect_signal", return_value=event), \
+                    mock.patch.object(gb.card_links, "parents_for_viewer", side_effect=read) as parents:
+                if gone:
+                    with self.assertRaises(ie._ExportAbandoned):
+                        gb._links_export([self.board], [index], self.owner)
+                else:
+                    self.assertEqual(gb._links_export([self.board], [index], self.owner), [])
+                self.assertEqual(parents.call_count, calls)
 
     def test_a_stream_whose_client_left_ends_without_an_error_log(self):
         def abandoned():

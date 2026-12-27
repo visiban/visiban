@@ -595,6 +595,7 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     each card once (an import would otherwise restore it twice, live and
     deleted).
     """
+    _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
     reads = [(rows.order_by(at, "id"), at) for rows, at in _deleted_history_reads(board)]
     pages = [list(rows[:size]) for rows, _ in reads]
@@ -617,9 +618,11 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
         group.append(row_ids.pop(uid))
         held += sum(map(len, group[-1]))
         if held >= size:
+            _stop_if_client_left()
             yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
             group, held = [], 0
     if group:
+        _stop_if_client_left()
         yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
 
 
