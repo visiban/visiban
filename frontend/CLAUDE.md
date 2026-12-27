@@ -180,7 +180,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Groups browser: tree rows and list-plus-panel (#3029)** — Row controls: tab-skipped pointer shortcuts with keyboard twins and inset rings; context rows `opacity-75`; panel stacks full width below `lg`. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Sidebar and tab navigation** — Page sidebar section buttons carry the focus ring and `aria-current` on the active item. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Top chrome — two-row composition** — Keep the two-row chrome skeleton and its landmarks on every route; features land inside the rows. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Board navigation bar** — the board header row (Live, Activity, Board actions, #3122) and the measured toolbar row (give-way, #3123; tabs fold into `● Board ▾`, #2927): controls, menus and order. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Board navigation bar** — the header row (Live, Activity, Board actions) and the measured toolbar row (give-way, tabs fold): controls, menus and order. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Document titles (#3382)** — `useDocumentTitle` on every route; private names once loaded. → `frontend/ui-conventions/shell-and-navigation.md`
 - **One-time "Moved here" notes (#3127)** — `NoticeKey`s from `useFirstMeetMessage` (one per visit), attached to its trigger, `role="status"`, never takes focus, names only the person's own menu items. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Avatar chips** — Avatar chip shape, size and deterministic per-user palette color. → `frontend/ui-conventions/shell-and-navigation.md`
@@ -188,17 +188,18 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Connection status indicator** — `ConnectionStatus` is the only component that surfaces WebSocket state. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Ancestor breadcrumbs** — Use the shared breadcrumb markup whenever showing a full ancestor chain. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Version display** — No version badge in the Navbar; the version string shows only in Settings → About. → `frontend/ui-conventions/shell-and-navigation.md`
-- **App shell: header, drawer and board switcher (#2473)** — No persistent sidebar or rail: an on-demand drawer plus the header board switcher. → `frontend/ui-conventions/shell-and-navigation.md`
+- **App shell: header, drawer and board switcher (#2473)** — No persistent sidebar or rail: a drawer plus the header board switcher. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Downstream boards in the drawer and switcher (#2643)** — Count toggle, dashed cross-reference rows, five then Show all, current-board flow sections, quiet Retry. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Vertical scrollers are positioned (#3455)** — `overflow-y` scrollers are positioned. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Global search entry (Row 1)** — The Row 1 search button is the only visible command palette trigger. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Command palette ownership (#869)** — `GlobalCommandPalette` mounts at exactly two shell-level points. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Keyboard shortcuts — noise budget and registry (#868)** — Shortcut wiring lives in three places, under a noise budget and one registry. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Board search scope toggle** — The filter bar search scope toggle is URL-persisted via `?scope=all`. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Your view (#2711)** — One line under the board toolbar names every reason this viewer's board differs from the shared one, with one Clear; a new view setting adds a reason to `describeBoardView`, not a new notice. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Your view (#2711)** — One line names every reason this view differs from the shared board; a new view setting adds a reason to `describeBoardView`, not a notice. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Needs attention strip (#1358)** — One height in every state; the list floats; the server ranks; few triggers fetch. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Filter panel shell (#2691)** — Pinned header/footer, body scrolls, 520px; one name, "filter bar", for switch, chevron and tooltips; focus trapped. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Hosted demo surfaces (#1179)** — Hosted demo surfaces: read `demo_mode` from site config and show refused writes up front. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Phone toolbar sheets (#3124, #3126)** — Phone sheets use sticky PhoneSheetHeader/PHONE_SHEET_* parts, named by aria-labelledby; DOM order = Tab order; no `display: contents` on landmarks; section labels use SECTION_LABEL. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Phone toolbar sheets (#3124, #3126)** — Build from PhoneSheetHeader/PHONE_SHEET_*, named by aria-labelledby; DOM order = Tab order; labels use SECTION_LABEL. → `frontend/ui-conventions/shell-and-navigation.md`
 
 ### Board grid, columns and swimlanes — `frontend/ui-conventions/board-grid.md`
 

@@ -52,6 +52,8 @@ const ALLOWED: Record<string, number> = {
   // Another control or surface gives the full text, on activation or elsewhere on screen.
   'components/Admin/EmailSettingsSection.tsx': 1, // saved SMTP values, also in the form fields
   'components/Admin/UsersBulkBar.tsx': 1, // result/refusal slot clamps to two lines by the bulk-operations rule (cards.md); the Users table row and the run summary carry the detail
+  'components/Board/AttentionPanel.tsx': 2, // opens the card
+  'components/Board/AttentionStrip.tsx': 2, // an item opens the card, and "All N" lists it with every reason on its own line; the state line's longest message is cut only near 600px, and Analytics shows it in full
   'components/Board/BoardSettingsFieldsTab.tsx': 1, // field set chip; Field sets lists the name in full
   'components/Board/BoardSettingsModal.tsx': 1, // share URL, copy button
   'components/Board/BoardView.tsx': 1, // column drag ghost
@@ -177,6 +179,7 @@ function clippedWithoutTitle(): Record<string, number> {
 // drag text; a monospace token the user copies with its own button or `select-all`; a one-line preview of text
 // shown in full next to it.
 const UNTITLED_ALLOWED: Record<string, number> = {
+  'components/Board/AttentionStrip.tsx': 3, // the item's title and reason, both in full in the button's own `title` and in the list; the phone button is app copy (#1358)
   'components/Board/BoardCell.tsx': 1, // aria-hidden hint
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
   'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
