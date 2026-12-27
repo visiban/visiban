@@ -383,7 +383,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
       localWrite.current = false;
       const detail = axios.isAxiosError(err) ? (err.response?.data as { detail?: unknown } | undefined)?.detail : undefined;
       // A limit refusal carries a code and no `detail`, so it is worded from the body.
-      setMoveError(limitBlockedMessage(err) ?? (typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`));
+      setMoveError(limitBlockedMessage(err, undefined, true, childBoard.role === "admin" || childBoard.role === "site_admin") ?? (typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`));
     }
   };
 

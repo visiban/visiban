@@ -6,7 +6,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.admin.sites import AdminSite
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -542,3 +542,69 @@ class ConcurrentPlacementTests(_ClassBoard, TransactionTestCase):
         other = self.card("Second", "Standard", column=self.proposal, lane=self.beta)
         self.race(lambda: self.relabel(other, "Expedite"))
         self.assertEqual(self.value(other), "Standard")
+
+
+@skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")
+class ChoiceRenameColumnLockOrderTests(_ClassBoard, TransactionTestCase):
+    """A choice rename locks the limited columns in pk order, as a move does (#1103)."""
+
+    def setUp(self):
+        self.build()
+
+    def test_a_rename_and_a_move_on_a_reordered_board_both_succeed(self):
+        from boards.tests.lock_wait import assert_blocked_on_lock
+
+        # Board order differs from pk order: Proposal, Third, Backlog.
+        third = Column.objects.create(board=self.board, name="Third", position=5)
+        Column.objects.filter(pk=self.backlog.pk).update(position=9)
+        Column.objects.filter(board=self.board).update(
+            class_wip_limits={"field": self.field.pk, "limits": {"Expedite": 5}},
+        )
+        # In a lane with no renamed card, or the card locks serialize the two.
+        mover = self.card("Mover", "Standard", lane=self.beta)
+        choices = ["Urgent" if name == "Expedite" else name for name in CHOICES]
+
+        def rename():
+            return self.client_for(self.admin).patch(
+                f"/api/v1/boards/{self.board.pk}/custom-fields/{self.field.pk}/",
+                {"choices": choices, "choice_renames": {"Expedite": "Urgent"}}, format="json",
+            )
+
+        held, release = threading.Event(), threading.Event()
+        results, errors = {}, []
+
+        def hold():
+            try:
+                with transaction.atomic():
+                    list(Column.objects.select_for_update(no_key=True).filter(pk=third.pk))
+                    held.set()
+                    release.wait(HOLD_TIMEOUT)
+            finally:
+                connections.close_all()  # release this thread's PostgreSQL connection
+
+        def worker(name, fn):
+            try:
+                results[name] = fn()
+            except BaseException as exc:  # noqa: BLE001 - surfaced after join
+                errors.append(exc)
+            finally:
+                connections.close_all()  # release this thread's PostgreSQL connection
+
+        with patch("boards.broadcast.broadcast_board_event"):
+            threads = [threading.Thread(target=hold)]
+            threads[0].start()
+            try:
+                self.assertTrue(held.wait(HOLD_TIMEOUT), "the blocker never took its column")
+                for name, fn in (("rename", rename), ("move", lambda: self.move(mover, lane=self.beta))):
+                    thread = threading.Thread(target=worker, args=(name, fn), name=name)
+                    thread.start()
+                    threads.append(thread)
+                    assert_blocked_on_lock(self, thread, f"the {name} did not wait on a column lock")
+            finally:
+                release.set()
+                for thread in threads:
+                    thread.join(30)
+        self.assertFalse(any(thread.is_alive() for thread in threads), "a request hung")
+        self.assertEqual(errors, [], "a request raised (a deadlock surfaces here)")
+        self.assertEqual({name: resp.status_code for name, resp in results.items()}, {"rename": 200, "move": 200})
+

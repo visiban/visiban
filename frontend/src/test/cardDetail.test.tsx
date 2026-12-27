@@ -4678,6 +4678,37 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
     })
   })
 
+  const classRefusal = () => Object.assign(new Error('409'), {
+    isAxiosError: true,
+    response: { status: 409, data: { code: 'class_wip_limit_exceeded', column_name: 'Proposal', class_name: 'Expedite', current_count: 1, wip_limit: 1 } },
+  })
+  const releaseSet = { id: 1, uid: 'fsuid0000001', name: 'Release', description: null, position: 0, default_size: 'expanded' as const, scope: 'all' as const, swimlanes: [], field_ids: [500], created_at: '' }
+  it.each([
+    ['member', 'flat list', /first, or ask a board admin to raise the limit\.$/],
+    ['admin', 'flat list', /first, or raise the limit in Column settings\.$/],
+    ['member', 'field set', /first, or ask a board admin to raise the limit\.$/],
+    ['admin', 'field set', /first, or raise the limit in Column settings\.$/],
+  ] as const)('words a class limit refusal for a %s in the %s (#1103)', async (role, layout, nextStep) => {
+    mockUpdateCard.mockRejectedValue(classRefusal())
+    const props = defaultProps()
+    props.board = makeBoard({
+      current_user_role: role,
+      custom_field_definitions: [statusField],
+      custom_field_sets: layout === 'field set' ? [releaseSet] : undefined,
+    })
+    props.card = makeCard({ custom_field_values: [{ field_definition: 500, value: 'Red' }] })
+    render(<CardDetail {...props} currentUser={fakeUser} />)
+
+    const section = screen.queryByRole('button', { name: /^Custom fields/ })
+    if (section?.getAttribute('aria-expanded') === 'false') await userEvent.click(section)
+    await userEvent.click(screen.getByRole('button', { name: 'Red, Status' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Green' }))
+
+    const reason = await screen.findByTestId('field-limit-reason')
+    expect(reason).toHaveTextContent(/^Class limit reached/)
+    expect(reason).toHaveTextContent(nextStep)
+  })
+
   it('does not render the custom fields section when the board has no definitions', () => {
     render(<CardDetail {...defaultProps()} />)
     expect(screen.queryByText('Custom fields')).not.toBeInTheDocument()

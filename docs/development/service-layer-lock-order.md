@@ -39,7 +39,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
     - Turning the switch off locks the board row and then the same definition row.
     - Turning it on locks the board row, then every card with a hidden plan for the field (`services.custom_fields.lock_field_cards`, one pk-ordered statement, `FOR NO KEY UPDATE`), then the definition row (#3488). Cards after the definition could deadlock with a dimension plan write.
     - A save with `choice_renames` takes the same order; the cards are those holding an old choice name (#3489).
-    - A save that changes the choices of a field with class limits (#1103) then locks the board's columns that hold limits (`services.class_limits.sync_limits_to_choices`), in one statement: board -> cards -> definition -> columns. The stage and entry requirement saves lock a column before a definition, and cannot deadlock with it because all of them take the board row first.
+    - A save that changes the choices of a field with class limits (#1103) then locks the board's columns that hold limits (`services.class_limits.sync_limits_to_choices`), in one pk-ordered statement: board -> cards -> definition -> columns. The pk order is rule 2's: a card move and a column reorder lock columns without taking the board row first, so a save that locked them in board order deadlocked with a move on a reordered board. The stage and entry requirement saves lock a column before a definition, and cannot deadlock with it because all of them take the board row first.
     - The entry requirement save locks its fields in pk order too (board -> column -> fields).
     - A dimension plan write locks card -> field.
 

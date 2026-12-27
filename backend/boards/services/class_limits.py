@@ -165,13 +165,17 @@ def sync_limits_to_choices(*, definition, renames, actor):
     Call in the definition save's transaction, after the save: the board row,
     the cards and the definition row are locked by then, and the column rows
     are locked here, so the order stays board -> cards -> definition -> column.
+    The columns are locked in pk order, not board order: a card move and a
+    column reorder lock them by pk without the board row first, so any other
+    order deadlocks against them on a reordered board.
     """
     from .setting_changes import column_class_limits_value
 
+    locked = list(Column.objects.select_for_update(no_key=True).filter(
+        board_id=definition.board_id, class_wip_limits__isnull=False,
+    ).order_by("pk"))
     columns = [
-        c for c in Column.objects.select_for_update(no_key=True).filter(
-            board_id=definition.board_id, class_wip_limits__isnull=False,
-        ).order_by("position", "pk")
+        c for c in sorted(locked, key=lambda c: (c.position, c.pk))
         if isinstance(c.class_wip_limits, dict) and c.class_wip_limits.get("field") == definition.pk
     ]
     choices = _choices(definition)

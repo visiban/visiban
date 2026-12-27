@@ -258,15 +258,20 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toHaveFocus())
   })
 
-  it('words a class limit refusal, whose body has no detail (#1103)', async () => {
+  it.each([
+    ['member', /first, or ask a board admin to raise the limit\.$/],
+    ['admin', /first, or raise the limit in Column settings\.$/],
+    ['site_admin', /first, or raise the limit in Column settings\.$/],
+  ])('words a class limit refusal, whose body has no detail, for a %s (#1103)', async (role, nextStep) => {
     const data = { code: 'class_wip_limit_exceeded', column_name: 'To do', class_name: 'Expedite', current_count: 1, wip_limit: 1 }
     vi.mocked(moveCard).mockRejectedValue(Object.assign(new Error('x'), { isAxiosError: true, response: { status: 409, data } }))
-    renderTab(state({ data: read(kids) }))
+    renderTab(state({ data: read(kids, role) }))
     await userEvent.click(screen.getByRole('button', { name: 'Move Contract' }))
     await userEvent.click(screen.getByRole('radio', { name: 'To do' }))
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
     const dialog = screen.getByRole('dialog', { name: 'Move Contract' })
     await waitFor(() => expect(within(dialog).getByText(/^Class limit reached: "To do" is at its Expedite limit of 1 card/)).toBeInTheDocument())
+    expect(within(dialog).getByText(/^Class limit reached/)).toHaveTextContent(nextStep)
     expect(within(dialog).queryByText(/Couldn't move/)).not.toBeInTheDocument()
   })
 
