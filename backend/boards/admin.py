@@ -825,17 +825,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         # was_done: the form has already written the new values onto obj.
         from types import SimpleNamespace
 
-        from .services.setting_changes import column_policy_value
+        from .services.setting_changes import column_class_limits_value, column_policy_value
 
         # Entry requirement mode (``entry_enforcement``) is a form field here.
         old_requirements = setting_changes.column_requirements_value(obj) if change else None
-        stored_policy, stored_last_is_work = (
-            Column.objects.filter(pk=obj.pk).values_list("policy", "last_sub_column_is_work").first()
+        stored_policy, stored_last_is_work, stored_class_limits = (
+            Column.objects.filter(pk=obj.pk)
+            .values_list("policy", "last_sub_column_is_work", "class_wip_limits").first()
             if change else None
-        ) or (None, False)
+        ) or (None, False, None)
         settings_before = {
             "is_done": was_done, "policy": column_policy_value(SimpleNamespace(policy=stored_policy)),
             "last_sub_column_is_work": stored_last_is_work,
+            "class_wip_limits": column_class_limits_value(SimpleNamespace(class_wip_limits=stored_class_limits)),
         }
         rollup_before = column_rollup_state(obj.board)
         old_board = (
