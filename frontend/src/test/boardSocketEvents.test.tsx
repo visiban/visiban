@@ -99,8 +99,8 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
 }))
 vi.mock('../components/Card/CardItem', () => ({ default: () => <div /> }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ refreshSignal, childrenRefreshSignal }: { refreshSignal?: number; childrenRefreshSignal?: number }) => (
-    <div data-testid="card-detail" data-refresh-signal={refreshSignal ?? 0} data-children-refresh-signal={childrenRefreshSignal ?? 0} />
+  default: ({ refreshSignal, childrenRefreshSignal, extensionRefreshSignal }: { refreshSignal?: number; childrenRefreshSignal?: number; extensionRefreshSignal?: number }) => (
+    <div data-testid="card-detail" data-refresh-signal={refreshSignal ?? 0} data-children-refresh-signal={childrenRefreshSignal ?? 0} data-extension-refresh-signal={extensionRefreshSignal ?? 0} />
   ),
 }))
 const settingsDeleteHooks: { deleting?: () => void; failed?: () => void } = {}
@@ -1372,6 +1372,29 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
     // The ping does not refetch comments, checklist or attachments.
     expect(detail()).toHaveAttribute('data-refresh-signal', '0')
     spy.mockRestore()
+  })
+
+  it('card.extension_changed re-reads the open card\'s extension sections only, and only for that card (#2452)', async () => {
+    const card = makeCard({ id: 7, uid: 'crd007' })
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards: [card] }) })
+    render(<BoardView />)
+    await act(async () => {})
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 7 } })) })
+    const detail = () => screen.getByTestId('card-detail')
+    await act(async () => { getOnEvent.dispatch({ event: 'card.extension_changed', data: { card_id: 8 } }) })
+    await act(async () => { getOnEvent.dispatch({ event: 'card.extension_changed', data: {} }) })
+    expect(detail()).toHaveAttribute('data-extension-refresh-signal', '0')
+    await act(async () => { getOnEvent.dispatch({ event: 'card.extension_changed', data: { card_id: 7 } }) })
+    expect(detail()).toHaveAttribute('data-extension-refresh-signal', '1')
+    expect(detail()).toHaveAttribute('data-refresh-signal', '0')
+    expect(detail()).toHaveAttribute('data-children-refresh-signal', '0')
+    // A change to the card's own fields does not re-read them.
+    await act(async () => { getOnEvent.dispatch({ event: 'card.updated', data: card as unknown as Record<string, unknown> }) })
+    expect(detail()).toHaveAttribute('data-refresh-signal', '1')
+    expect(detail()).toHaveAttribute('data-extension-refresh-signal', '1')
+    // The frame is never replayed, so a reconnect re-reads them.
+    await act(async () => { getOnEvent.reconnect() })
+    expect(detail()).toHaveAttribute('data-extension-refresh-signal', '2')
   })
 
   describe('first-read loading ids (#2210)', () => {

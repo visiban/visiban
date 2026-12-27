@@ -1,5 +1,5 @@
 import client from "./client";
-import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage } from "../types";
+import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage, CardExtensionSection, CardExtensionSectionList, CardExtensionUpdate, CardExtensionUpdateResult } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 import { cardOrder, landed, saveInOrder, sendOutliving } from "./saveOrder";
 import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
@@ -305,7 +305,7 @@ export const deleteCardRelation = (boardId: number, cardId: number, relationId: 
 export const getCard = (boardId: number, cardId: number) =>
   client.get<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`).then((r) => r.data);
 
-/** Card-detail extension sections (#2212, experimental, read-only). Unvalidated: parse before rendering. */
+/** Card-detail extension sections (#2212, experimental). Unvalidated: parse before rendering. */
 export const getCardExtensions = (boardId: number, cardId: number): Promise<unknown> =>
   client.get(`/api/v1/boards/${boardId}/cards/${cardId}/extensions/`).then((r) => r.data);
 
@@ -510,3 +510,33 @@ export const setNeeded = (boardId: number, cardId: number, neededAtColumn: numbe
   client.post<{ needed_at_column: number | null; planned: boolean; planned_released_at: string | null }>(
     `/api/v1/boards/${boardId}/cards/${cardId}/needed/`, { needed_at_column: neededAtColumn },
   ).then((r) => r.data);
+
+/**
+ * Edit one card-detail extension section (#2452, experimental): only the fields that change, `null` clears one.
+ * The answer is a `CardExtensionUpdateResult`, unvalidated: parse before rendering.
+ *
+ * Two saves of the same field go out in turn, so the last one wins (#3509). A section has no version, so one that
+ * could not wait reads the section again, and is sent again only when an earlier save of ours is what is stored.
+ */
+export const updateCardExtension = (boardId: number, cardId: number, extId: string, body: CardExtensionUpdate): Promise<unknown> => {
+  const keys = Object.keys(body.values);
+  const held = (section: CardExtensionSection | null | undefined) => JSON.stringify(keys.map((key) => section?.fields.find((f) => f.key === key)?.value ?? null));
+  const answered = (reply: unknown) => held((reply as CardExtensionUpdateResult | null)?.section);
+  return saveInOrder<unknown>(
+    keys.map((key) => `${cardId}:extension:${extId}:${key}`),
+    patchInOrder<unknown>(`/api/v1/boards/${boardId}/cards/${cardId}/extensions/${extId}/`, body),
+    async (saved, _, overtaken, again, superseded) => {
+      const theirs = (await landed<unknown>(overtaken)).map((reply) => answered(reply));
+      if (theirs.length === 0) return saved;
+      const sections = ((await getCardExtensions(boardId, cardId)) as CardExtensionSectionList | null)?.sections;
+      const now = sections?.find((s) => s.id === extId);
+      if (!now || held(now) === answered(saved)) return saved;
+      if (!theirs.includes(held(now))) {
+        // A later save of ours may be what is stored: it has its own check.
+        if (superseded()) return saved;
+        throw new ChangedElsewhereError();
+      }
+      return again();
+    },
+  );
+};

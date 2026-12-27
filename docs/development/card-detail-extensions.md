@@ -137,6 +137,11 @@ validates every section on the server and again in the browser:
 Field rows deliberately match the card's custom-field rows (same label
 and value styling), so an extension section reads as part of the tab.
 
+A field the person may edit shows the matching custom-field control instead of
+text: a text box, a number box, a date picker, or a dropdown for `choice`. It holds
+`value`, so its `display` text is not shown to them; put a unit or currency in the `label`.
+Each control saves itself. There is no Save button.
+
 ## Where sections appear
 
 Only `GET /api/v1/boards/{b}/cards/{c}/extensions/` (and the response to the
@@ -144,4 +149,6 @@ Only `GET /api/v1/boards/{b}/cards/{c}/extensions/` (and the response to the
 card is opened, whichever tab it opens on, so also when the reader never looks
 at the Card tab. Never on the card payload, `/full/`, the card list, MCP, exports,
 the public share link or WebSocket frames. The `card.extension_changed` frame
-names the card only, and reaches only people at or above your `min_role`.
+names the card only, and reaches only people at or above your `min_role`. An open
+card reads its sections again on that frame, after the connection comes back, and when
+the browser tab is shown again; what is on screen stays until the answer arrives.

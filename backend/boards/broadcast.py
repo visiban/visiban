@@ -278,11 +278,6 @@ INTENTIONALLY_UNHANDLED_BOARD_EVENTS: dict[str, str] = {
         "group channel (where it does drive the boards list) and to put the row "
         "in the change feed; BoardView has nothing to do with it."
     ),
-    # Temporary (#2452): the web app's extension editing, later on this same
-    # branch, handles this frame in BoardView and deletes this entry.
-    EVT_CARD_EXTENSION_CHANGED: (
-        "#2452's backend half: the BoardView handler lands with the web editing UI."
-    ),
 }
 
 

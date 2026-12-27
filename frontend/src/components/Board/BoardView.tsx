@@ -1376,6 +1376,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => () => { if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current); }, []);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
+    if (event.event === "card.extension_changed") {
+      // An id-only ping (#2452): nothing on the board changed. With that card open its sections are read
+      // again over REST, where the server decides what this viewer may see.
+      const cardId = (d as { card_id?: unknown }).card_id;
+      if (typeof cardId === "number" && selectedCardIdRef.current === cardId) setExtensionRefreshTick((t) => t + 1);
+      return;
+    }
     // The matrix is server-computed, so it also re-reads on what changes its cells (#2830): lane not-applicable
     // marks (`swimlane.updated`), choice resolutions (`custom_field.updated`), entry requirements (`column.updated`).
     if ((event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") && matrixModeRef.current) bumpMatrix();
@@ -1853,6 +1860,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     noteSocketReconnect();
     // #3366: the open card's comments, checklist and attachments missed the frames too.
     setCardDetailRefreshTick((t) => t + 1);
+    // `card.extension_changed` is never replayed (#2452).
+    setExtensionRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     // A counts window already open sends this viewer nothing more (#2849).
@@ -1895,9 +1904,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // without the whole panel remounting (#1310).
   const [cardDetailRefreshTick, setCardDetailRefreshTick] = useState(0);
   // #3366: a resumed tab re-reads the open card as it does the board (same throttle).
-  useVisibilityResync(useCallback(() => setCardDetailRefreshTick((t) => t + 1), []));
+  useVisibilityResync(useCallback(() => { setCardDetailRefreshTick((t) => t + 1); setExtensionRefreshTick((t) => t + 1); }, []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
+  // Bumped by a `card.extension_changed` ping for the open card, so only its extension sections re-read (#2452).
+  const [extensionRefreshTick, setExtensionRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,
   // before selectedCard exists) can consult it without joining the callback's
   // dependency array — the same forward-reference pattern focusedSwimlaneIdRef
@@ -5777,6 +5788,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             closeEditorOnEnter={closeEditorOnEnter}
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
+            extensionRefreshSignal={extensionRefreshTick}
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
@@ -7090,6 +7102,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             closeEditorOnEnter={closeEditorOnEnter}
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
+            extensionRefreshSignal={extensionRefreshTick}
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}

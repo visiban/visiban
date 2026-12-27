@@ -1,7 +1,10 @@
 import axios from "axios";
 import type { ToastInput } from "./toastQueue";
 
-/** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
+/**
+ * The first readable reason in a refused write's body: DRF's `detail`, or a field's first error, one level down
+ * too (`{"values": {"stage": ["..."]}}`, a card extension's refused field, #2452).
+ */
 function serverReason(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const { detail } = data as { detail?: unknown };
@@ -9,6 +12,10 @@ function serverReason(data: unknown): string | null {
   for (const value of Object.values(data as Record<string, unknown>)) {
     if (typeof value === "string" && value.trim()) return value.trim();
     if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim()) return value[0].trim();
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nested = serverReason(value);
+      if (nested) return nested;
+    }
   }
   return null;
 }
@@ -27,6 +34,8 @@ export function fieldSaveFailureReason(err: unknown, thing: "card" | "swimlane" 
   if (err.response.status === 404) {
     return thing === "card" ? "This card may have been deleted or moved to a board you can't see." : "This swimlane may have been deleted.";
   }
+  // A card extension that failed (#2452): the server's own fixed sentence, which says what did not save.
+  if ((err.response.data as { code?: unknown } | null)?.code === "extension_failed") return "This section could not be saved. Please try again.";
   if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
   const reason = serverReason(err.response.data);
   if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;

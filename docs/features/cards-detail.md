@@ -63,6 +63,12 @@ If more are pinned, **+N more in Links and files** scrolls to that section. The 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Card** tab: last in **About** (after Weight) unless the extension asks for **Progress** or **Connected** instead.
+Experimental. An installed extension (for example an Enterprise module) can add a section to a card's **Card** tab: last in **About** (after Weight) unless the extension asks for **Progress** or **Connected** instead.
 
 Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
+
+If the extension allows it, some of those values can be edited in place. A field you may edit shows a control, and it saves by itself as a [custom field](custom-fields.md) does: a choice when you pick it, text and numbers as you type, a date when you leave the field. **Saved** or **Couldn't save** appears under it, with the reason if there is one. A field you may not edit stays plain text.
+
+- **Who can edit:** members and above, or only a higher role if the extension says so. A member can edit only on cards they created, as for the rest of the card. An archived card can't be edited.
+- **Two people at once:** the last change to a field wins. If someone changes a field while you are typing in it, your text is kept and **Use theirs** takes theirs.
+- **History:** an edit adds **Extension details edited**, with who and when, to the card's [history](card-history.md). It doesn't say which section or value changed.
