@@ -77,6 +77,7 @@ The activity log tracks field changes:
 | Labels | Added (+) and removed (-) |
 | Description, attachments | Flagged (content not stored) |
 | Comment added, edited (1.3+) or deleted (1.3+) | Flagged (no comment text) |
+| Extension details edited (1.3+) | Flagged (no section, field or value named) |
 | Relation added or removed (1.3+) | Blocks, blocked by or relates to, and the other card's title then; on both cards |
 | Checklist item added, checked, unchecked, deleted | Item text |
 
@@ -171,3 +172,5 @@ The board's **Full history** (in the Activity drawer, the **Board actions ⋮** 
 The [board movements endpoint](../api/board-analytics.md#get-apiv1boardsidmovements) (`GET /api/v1/boards/{id}/movements/`) filters by swimlane, column, user, parent card (1.3+), date range, and movement type, 50 per page.
 
 *Changed in 1.3:* its dates are days in the board's time zone.
+
+<span class="vb-version" title="Added in 1.3">1.3+</span> **All activity**, beside **Moves** at the top of the same view, lists comments, field changes, blocks and everything else recorded on the board's cards; see [All activity](board-presets.md#history-all-activity). Its API is the [board timeline endpoint](../api/card-history.md#board-timeline).

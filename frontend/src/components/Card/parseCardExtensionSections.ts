@@ -28,7 +28,7 @@ const shortStr = (v: unknown, cap: number): v is string => typeof v === "string"
 
 function parseField(raw: unknown): CardExtensionField | null {
   if (!isObj(raw)) return null;
-  const { key, label, type, value, display, choices } = raw;
+  const { key, label, type, value, display, choices, editable } = raw;
   if (typeof key !== "string" || !KEY_RE.test(key)) return null;
   if (!shortStr(label, MAX_LABEL)) return null;
   if (typeof type !== "string" || !TYPES.includes(type as CardExtensionFieldType)) return null;
@@ -55,6 +55,8 @@ function parseField(raw: unknown): CardExtensionField | null {
     if (!shortStr(display, MAX_DISPLAY)) return null;
     field.display = display;
   }
+  // Exactly `true` (#2452): anything else leaves the field read-only.
+  if (editable === true) field.editable = true;
   return field;
 }
 
@@ -97,4 +99,18 @@ export function parseCardExtensionSections(payload: unknown): CardExtensionSecti
   skipped += Math.max(0, raw.length - MAX_SECTIONS);
   if (skipped > 0) console.warn(`Card extension sections: skipped ${skipped} invalid section(s).`);
   return out;
+}
+
+/**
+ * Client-side check of the `PATCH .../extensions/{ext_id}/` answer (#2452): the section as the editor now sees it,
+ * or null when the edit made it disappear. `undefined` is an answer that is neither, or is about another section:
+ * the caller reads the sections again instead of showing it.
+ */
+export function parseCardExtensionResult(payload: unknown, extId: string): CardExtensionSection | null | undefined {
+  if (!isObj(payload)) return undefined;
+  if (payload.section === null) return null;
+  const section = parseSection(payload.section);
+  if (section?.id === extId) return section;
+  console.warn("Card extension sections: unexpected answer to an edit; reading again.");
+  return undefined;
 }

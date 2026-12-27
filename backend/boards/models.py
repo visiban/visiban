@@ -1872,9 +1872,12 @@ class CardActivity(models.Model):
         # carries nothing.
         CHILDREN_REMOVED_BOARD_DELETED = "children_removed_board_deleted", "Children removed: board deleted"
         PARENT_REMOVED_BOARD_DELETED = "parent_removed_board_deleted", "Parent removed: board deleted"
-        # #2371: planned children. Like the link rows above, they store NO
-        # reference to the parent (not its title, board, column or the person
+        # #2371: planned children. Like the link rows above, their values name
+        # nothing about the parent (not its title, board, column or the person
         # who moved it): the reader may be unable to open the parent's board.
+        # A release by the parent's move also keeps that move's id in
+        # ``cause_movement_id`` (#2551), which only
+        # ``planned_children.release_moves_for_viewer`` resolves, per viewer.
         # ``from_value`` is the cause, ``to_value`` the child's own due date
         # (ISO, blank = none), which is the child's data.
         # ``planned_released``: from_value ``parent_reached`` | ``pulled``.
@@ -1933,6 +1936,13 @@ class CardActivity(models.Model):
         # the moment the row was written.
         RELATION_ADDED = "relation_added", "Relation added"
         RELATION_REMOVED = "relation_removed", "Relation removed"
+        # #2452: a card-detail extension's record was edited from the card.
+        # Only who and when: from/to and ``item_text`` stay blank, so the row
+        # names no extension, field or value. Every reader of the card reads
+        # this row, while the section itself is filtered by the extension's
+        # ``min_role`` (and by ``section()``, which may narrow by user), and
+        # OSS cannot tell later who was allowed to see it.
+        EXTENSION_EDITED = "extension_edited", "Extension details edited"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
@@ -2050,6 +2060,18 @@ class CardActivity(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # #2551: on a ``planned_released`` row written by the parent's move, the id
+    # of that ``CardMovement``. NULL on every other row, on a release with no
+    # movement (a column reorder, a Django admin edit) and on rows written
+    # before it existed.
+    # A bare id, not a snapshot: this row is read by the CHILD's board, and the
+    # parent's title, column or mover stored here would reach readers who
+    # cannot open the parent and would outlive a purge of its history. Not a
+    # foreign key either: these rows are insert-only, so nothing may UPDATE
+    # them when the movement goes; a dangling id simply resolves to nothing.
+    # Never serialize it: ``planned_children.release_moves_for_viewer`` is the
+    # one reader (Security Invariants Rule 19). Never exported or imported.
+    cause_movement_id = models.BigIntegerField(null=True, blank=True, editable=False)
 
     objects = CardActivityManager()
 
@@ -3897,9 +3919,9 @@ class CardParentUnlink(models.Model):
     **Why it exists:** an archived parent gets no new children
     (``parent_archived``), but a child that was linked to it and then
     unlinked (an accidental Unlink, or Undo of one) may be linked back. The
-    card history (``CardActivity``) deliberately stores no reference to the
-    other card, so it cannot answer "was this pair linked before"; this row
-    does. Written by ``card_links.remove_link`` and deleted by
+    link and unlink history rows (``CardActivity``) deliberately store no
+    reference to the other card, so history cannot answer "was this pair
+    linked before"; this row does. Written by ``card_links.remove_link`` and deleted by
     ``card_links.create_link`` under the same card locks, so a pair has at
     most one row and only while it is unlinked.
 

@@ -3936,6 +3936,31 @@ class CardRelationSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
 
 
+class BoardRelationSerializer(serializers.Serializer):
+    """Schema only (#1387): one row of ``GET /boards/{id}/relations/``.
+
+    The stored row, not a card's point of view: ``from_card`` blocks
+    ``to_card``. For ``relates_to`` the order is storage order and means nothing.
+    """
+
+    id = serializers.IntegerField(read_only=True, help_text="Relation id.")
+    relation_type = serializers.ChoiceField(choices=CardRelation.Type.choices, read_only=True)
+    from_card = serializers.IntegerField(
+        read_only=True, help_text="Card id. For `blocks`, the card that blocks. No meaning for `relates_to`.",
+    )
+    to_card = serializers.IntegerField(
+        read_only=True, help_text="Card id. For `blocks`, the blocked card. No meaning for `relates_to`.",
+    )
+
+
+class BoardRelationsSerializer(serializers.Serializer):
+    """Schema only (#1387): ``GET /boards/{id}/relations/``, built by ``boards.services.board_relations``."""
+
+    results = BoardRelationSerializer(many=True, read_only=True)
+    total = serializers.IntegerField(read_only=True, help_text="Every matching relation, also past the limit.")
+    truncated = serializers.BooleanField(read_only=True, help_text="True when `results` holds fewer than `total`.")
+
+
 class CardRelationCreateSerializer(serializers.Serializer):
     """Validate a new relation between the card in context and another card (#449).
 
@@ -5647,6 +5672,11 @@ class CardExtensionFieldSerializer(serializers.Serializer):
         child=serializers.CharField(max_length=80), required=False, max_length=50,
         help_text="Present only for type `choice`.",
     )
+    editable = serializers.BooleanField(
+        required=False,
+        help_text="Since 1.3 (#2452): `true` when the caller may edit this field with "
+        "`PATCH .../extensions/{ext_id}/`; otherwise the key is omitted, never `false`.",
+    )
 
 
 class CardExtensionSectionSerializer(serializers.Serializer):
@@ -5666,6 +5696,28 @@ class CardExtensionSectionListSerializer(serializers.Serializer):
     """Schema only (#2212): ``GET /boards/{b}/cards/{c}/extensions/`` (at most 10 sections)."""
 
     sections = CardExtensionSectionSerializer(many=True, max_length=10)
+
+
+class CardExtensionUpdateSerializer(serializers.Serializer):
+    """Schema only (#2452): the body of ``PATCH .../cards/{c}/extensions/{ext_id}/``.
+
+    ``boards.services.card_extensions.update_section`` validates it, after the
+    404 and 403 checks, against the section the caller sees.
+    """
+
+    values = serializers.DictField(
+        child=serializers.JSONField(allow_null=True),
+        help_text="1 to 30 field keys with their new values; `null` or `\"\"` clears a field.",
+    )
+
+
+class CardExtensionUpdateResultSerializer(serializers.Serializer):
+    """Schema only (#2452): the 200 body of the extension ``PATCH``."""
+
+    section = CardExtensionSectionSerializer(
+        allow_null=True,
+        help_text="The section as the caller now sees it; `null` when the edit made it disappear for them.",
+    )
 
 
 class ParentCandidateSerializer(serializers.Serializer):
@@ -8142,6 +8194,26 @@ class CardTimelineEntrySerializer(serializers.Serializer):
     # import with history — ``actor`` is then the importer and this is the
     # username the source file named. Null on every other entry.
     imported_from_username = serializers.CharField(allow_null=True, required=False)
+
+
+class BoardTimelineCardSerializer(serializers.Serializer):
+    """The card a board timeline entry is about (#446).
+
+    ``deleted`` entries carry the uid and title recorded with the row; ``id``
+    is then null, since nothing can be opened.
+    """
+
+    id = serializers.IntegerField(allow_null=True)
+    uid = serializers.CharField(allow_blank=True)
+    title = serializers.CharField(allow_blank=True)
+    archived = serializers.BooleanField()
+    deleted = serializers.BooleanField()
+
+
+class BoardTimelineEntrySerializer(CardTimelineEntrySerializer):
+    """One entry of ``GET /boards/{id}/timeline/`` (#446): a card timeline entry plus its card."""
+
+    card = BoardTimelineCardSerializer()
 
 
 class CardStageSegmentSerializer(serializers.Serializer):

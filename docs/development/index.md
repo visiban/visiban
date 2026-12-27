@@ -22,6 +22,7 @@ Set up the code, make a change, run the checks that match it, and open a merge r
 | Sign-in, access or tokens | [Security invariants](security-invariants.md), [authorization entry points](authorization-entry-points.md) |
 | Live updates | [WebSocket event contract](websocket-event-contract.md) |
 | The card detail panel | [Card-detail extensions](card-detail-extensions.md) |
+| Buttons, focus rings, menus, badges or empty states | [Style guide](style-guide.md) |
 
 ## CI
 

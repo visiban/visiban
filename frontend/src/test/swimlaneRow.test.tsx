@@ -259,7 +259,7 @@ describe('SwimlaneRow', () => {
     fireEvent.mouseDown(sep, { clientX: 10 })
     expect(onInsertColumn).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
-    expect(onInsertColumn).toHaveBeenCalledWith(columns[0].id)
+    expect(onInsertColumn).toHaveBeenCalledWith(columns[0].id, expect.objectContaining({ anchor: expect.any(HTMLElement) }))
     fireEvent.mouseUp(window)
     expect(onInsertColumn).toHaveBeenCalledTimes(1)
     // A drag past 4px is not a click (same gesture as the header separator).
@@ -296,7 +296,7 @@ describe('SwimlaneRow', () => {
     fireEvent.mouseMove(window, { clientX: 102 })
     fireEvent.mouseUp(window)
     expect(setColumnWidth).not.toHaveBeenCalled()
-    expect(onInsertColumn).toHaveBeenCalledWith(columns[1].id)
+    expect(onInsertColumn).toHaveBeenCalledWith(columns[1].id, expect.objectContaining({ anchor: expect.any(HTMLElement) }))
   })
 
   it('does not resize a collapsed column from a lane separator: it is a 40px stub (#2300)', () => {

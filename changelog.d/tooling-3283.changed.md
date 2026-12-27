@@ -1,0 +1,1 @@
+- The weekly mutation run's `import_export` target now includes the client-disconnect export tests (#3283).

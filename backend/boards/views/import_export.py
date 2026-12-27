@@ -35,7 +35,7 @@ from django.utils.text import slugify
 from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ErrorDetail, ParseError
+from rest_framework.exceptions import APIException, ErrorDetail, ParseError
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
@@ -595,6 +595,7 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     each card once (an import would otherwise restore it twice, live and
     deleted).
     """
+    _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
     reads = [(rows.order_by(at, "id"), at) for rows, at in _deleted_history_reads(board)]
     pages = [list(rows[:size]) for rows, _ in reads]
@@ -617,9 +618,11 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
         group.append(row_ids.pop(uid))
         held += sum(map(len, group[-1]))
         if held >= size:
+            _stop_if_client_left()
             yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
             group, held = [], 0
     if group:
+        _stop_if_client_left()
         yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
 
 
@@ -759,6 +762,29 @@ def _release_export_card(card):
     card._state.fields_cache.clear()
 
 
+class _ExportAbandoned(APIException):
+    """The client disconnected, so the export was stopped (#3447).
+
+    Nobody receives this answer. 499 and not a 5xx, like ``AnalyticsAbandoned``,
+    so it is not logged as a server error.
+    """
+
+    status_code = 499
+    default_detail = "The client closed the connection."
+    default_code = "client_disconnected"
+
+
+def _stop_if_client_left():
+    """End the export once its client has gone.
+
+    No signal (the test client, a management command, WSGI) means "never known
+    to have disconnected", so the export runs to its end.
+    """
+    gone = disconnect_signal()
+    if gone is not None and gone.is_set():
+        raise _ExportAbandoned()
+
+
 def _iter_export_rows(queryset, order):
     """Yield ``queryset`` in ``order`` (ending in ``id``), one chunk at a time (#1962).
 
@@ -794,7 +820,10 @@ def _iter_export_rows(queryset, order):
     depend on it. ``id`` breaks position ties
     (positions repeat across columns), which makes the order, and so the
     ``relations`` indexes, reproducible.
+
+    Each chunk first checks that the client is still there (#3447).
     """
+    _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
     ordered = queryset.order_by(*order)
     first_page = list(ordered[:size])
@@ -805,6 +834,7 @@ def _iter_export_rows(queryset, order):
     del first_page
     ids = list(ordered.select_related(None).prefetch_related(None).values_list("pk", flat=True))
     for start in range(0, len(ids), size):
+        _stop_if_client_left()
         window = ids[start:start + size]
         missing = [pk for pk in window if pk not in held]
         by_pk = {card.pk: card for card in queryset.filter(pk__in=missing)} if missing else {}
@@ -865,6 +895,8 @@ async def _stream_under_asgi(chunks, board_id, what="CSV export"):
             # Encoded here so that an encoding error is caught too.
             if chunk is not done and not isinstance(chunk, bytes):
                 chunk = chunk.encode("utf-8")
+        except _ExportAbandoned:
+            raise asyncio.CancelledError
         except Exception:
             logger.exception("%s of board %s failed after the response started", what, board_id)
             raise asyncio.CancelledError

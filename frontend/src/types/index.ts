@@ -1217,6 +1217,24 @@ export interface CardRelation {
 }
 
 /**
+ * One row of `GET /boards/{id}/relations/` (#1387): the stored row, so for
+ * `blocks`, `from_card` blocks `to_card`. For `relates_to` the order means nothing.
+ */
+export interface BoardRelation {
+  id: number;
+  relation_type: CardRelationType;
+  from_card: number;
+  to_card: number;
+}
+
+/** `GET /boards/{id}/relations/` (#1387). `total` also counts the rows past the server's limit. */
+export interface BoardRelations {
+  results: BoardRelation[];
+  total: number;
+  truncated: boolean;
+}
+
+/**
  * Machine-checkable `code` slugs on a 400 from the relations endpoint. The
  * frontend maps these to copy rather than string-matching `detail`.
  */
@@ -1530,7 +1548,7 @@ export interface ParentBoardOption {
 /** Closed field types of a card-detail extension section (#2212, experimental). */
 export type CardExtensionFieldType = 'text' | 'number' | 'date' | 'choice';
 
-/** One read-only field of a card-detail extension section (#2212). */
+/** One field of a card-detail extension section (#2212); read-only unless `editable` is `true` (#2452). */
 export interface CardExtensionField {
   key: string;
   label: string;
@@ -1538,6 +1556,8 @@ export interface CardExtensionField {
   value: string | number | null;
   display?: string;
   choices?: string[];
+  /** Since 1.3 (#2452): `true` when the reader may edit this field; otherwise absent, never `false`. */
+  editable?: boolean;
 }
 
 /** The Card-tab section an extension record renders in (#2905); `about` when the extension declares none. */
@@ -2107,6 +2127,7 @@ export type CardActivityEventType =
   | "next_action_change"
   // #3136 / #3137: comment edits and deletions (no text stored).
   | "comment_edited"
+  | "extension_edited"
   | "comment_deleted"
   // #3137: same-board relations; item_text is the other card's title, the
   // value (to_value added, from_value removed) this card's side.
@@ -2160,6 +2181,21 @@ export interface CardTimelineEntry {
   data: Record<string, unknown>;
   /** See `CardMovement.imported_from_username` (#1675). */
   imported_from_username: string | null;
+}
+
+/** The card a board timeline entry is about (#446); `id` is null once the card is deleted. */
+export interface BoardTimelineCard {
+  id: number | null;
+  uid: string;
+  /** The current title, or the one recorded with the row once the card is deleted. */
+  title: string;
+  archived: boolean;
+  deleted: boolean;
+}
+
+/** One entry of `GET /boards/{id}/timeline/` (#446). Skip a `kind` you do not know. */
+export interface BoardTimelineEntry extends CardTimelineEntry {
+  card: BoardTimelineCard;
 }
 
 export interface CardComment {
@@ -4478,4 +4514,49 @@ export interface GroupMoveResult {
   history_entry_id: number;
   undo_expires_at: string;
   cards_unassigned: number;
+}
+
+/**
+ * `data.parent_move` on a `planned_released` timeline entry (#2551): the parent
+ * card's move that released this child. Sent only to a reader who can open the
+ * parent's board; `null` for every other reader and whenever the move is not
+ * known (an older entry, a column reorder, a deleted parent, a child pulled
+ * early). The cases are not told apart, so never read `null` as "hidden".
+ */
+export interface PlannedReleaseParentMove {
+  card_id: number;
+  /** The parent's current title. */
+  title: string;
+  board_id: number;
+  /** The column's name when the parent moved. */
+  column_name: string;
+  /** Null once the mover's account is deleted. */
+  moved_by: BoardUser | null;
+}
+
+/** Body of `PATCH /boards/{b}/cards/{c}/extensions/{ext_id}/` (#2452): only the fields that change; `null` clears one. */
+export interface CardExtensionUpdate {
+  values: Record<string, string | number | null>;
+}
+
+/** The 200 body of that `PATCH`: the section as the caller now sees it, or `null` when the edit made it disappear. */
+export interface CardExtensionUpdateResult {
+  section: CardExtensionSection | null;
+}
+
+/** `GET /api/v1/auth/social-signup/` (#1318): what the provider sent, to prefill the Welcome page. Mirrors `PendingSocialSignupSerializer`. */
+export interface PendingSocialSignup {
+  signup_id: string;
+  provider: string;
+  name: string;
+  username: string;
+  /** The address the provider sent without verifying it, or "". */
+  email: string;
+  email_verification: "none" | "optional" | "mandatory";
+}
+
+/** `POST /api/v1/auth/social-signup/` (#1318). Mirrors `SocialSignupResultSerializer`. */
+export interface SocialSignupResult {
+  /** `verify_email`: nobody is signed in until the address is confirmed. */
+  status: "signed_in" | "verify_email";
 }

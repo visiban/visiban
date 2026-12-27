@@ -16,6 +16,15 @@ import { SHOW_AS_LABEL } from "./movedHereText";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 
+/** What each view shows, under Show as. Children's names its boards, so it is built where it is drawn. */
+const SHOW_AS_DEFINITION: Record<Exclude<BoardShowMode, "children">, string> = {
+  cards: "This board's own cards.",
+  matrix: "Every card against every check, as a grid.",
+  relations: "Which cards block or relate to each other.",
+};
+/** The 2×2 Show as grid's lines, by cell in reading order. */
+const GRID_DIVIDER = ["", "border-l border-line-strong", "border-t border-line-strong", "border-l border-t border-line-strong"];
+
 interface Props {
   /** Icon shown before the "View" label. */
   icon?: React.ReactNode;
@@ -27,6 +36,8 @@ interface Props {
    */
   columnRules?: { checked: boolean; locked: boolean; onChange: (show: boolean) => void };
   presetPicker: React.ReactNode;
+  /** #1358 — the "Needs attention" strip switch. Passed only where the strip can show: the Board tab in Cards mode. */
+  attention?: { checked: boolean; onChange: (show: boolean) => void };
   // Card density
   density: CardDensity;
   onDensityChange: (d: CardDensity) => void;
@@ -73,7 +84,7 @@ interface Props {
    */
   childrenOptions?: React.ReactNode;
   /**
-   * View › Show as (#3125), the first section: Cards / Children / Matrix. Passed only where the board offers more
+   * View › Show as (#3125), the first section: Cards / Children / Matrix / Relations. Passed only where the board offers more
    * than one mode, on the Board tab.
    */
   showAs?: {
@@ -81,6 +92,8 @@ interface Props {
     /** #3495: the active filters each view will not apply, in their short names. */
     ignored?: Partial<Record<BoardShowMode, string[]>>;
   };
+  /** The view shown has no options of its own (Relations, #1387): nothing follows Show as. */
+  showAsOnly?: boolean;
   /** The child-board hint on the trigger (#3125); `null` or absent on a board with no child boards. */
   childBoards?: ChildBoardHint | null;
   /** Give-way step 2 (#3123): the hint shortens to the badge (glyph and count). Phones always show the badge. */
@@ -238,14 +251,14 @@ export default function BoardViewMenu(props: Props) {
 
   // `flex-auto`, not `flex-1`: the three densities do not fit equal thirds with the check, so
   // widths follow the labels, and the padding swap keeps them still on toggle (#2877).
-  const segment = (label: string, active: boolean, onClick: () => void, first: boolean, describedBy?: string) => (
+  const segment = (label: string, active: boolean, onClick: () => void, first: boolean, describedBy?: string, divider = "border-l border-line-strong") => (
     <button
       key={label}
       type="button"
       aria-pressed={active}
       aria-describedby={describedBy}
       onClick={onClick}
-      className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm ${segmentPadding(active, "px-2")} py-1.5 transition ${first ? "" : "border-l border-line-strong"} ${
+      className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm ${segmentPadding(active, "px-2")} py-1.5 transition ${first ? "" : divider} ${
         active ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
       } focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
     >
@@ -304,15 +317,22 @@ export default function BoardViewMenu(props: Props) {
         // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.
         <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy ? undefined : "M"} data-testid="show-mode">
           <span className={SECTION_LABEL}>Show as{!phoneCopy && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
-          <div className="flex border border-line-strong rounded overflow-hidden">
-            {props.showAs.modes.map((m, i) => segment(SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0, props.showAs!.ignored?.[m]?.length ? `${panelId}-ignored-${m}` : undefined))}
+          {/* #1387: four labels do not fit one row at 320px, so four options take a 2×2 grid; two or three keep the row. */}
+          <div className={props.showAs.modes.length > 3
+            ? "grid grid-cols-2 border border-line-strong rounded overflow-hidden [@media(pointer:coarse)]:[&_button]:min-h-11"
+            : "flex border border-line-strong rounded overflow-hidden"}>
+            {props.showAs.modes.map((m, i) => segment(
+              SHOW_AS_LABEL[m], props.showAs!.current === m, () => props.showAs!.onChange(m), i === 0,
+              props.showAs!.ignored?.[m]?.length ? `${panelId}-ignored-${m}` : undefined,
+              props.showAs!.modes.length > 3 ? GRID_DIVIDER[i] : undefined,
+            ))}
           </div>
           <dl data-testid="show-as-definitions" className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
             {props.showAs.modes.map((m) => (
               <div key={m} className="contents">
                 <dt className="font-semibold text-fg-secondary">{SHOW_AS_LABEL[m]}</dt>
                 <dd className="m-0 min-w-0 text-fg-secondary">
-                  {m === "cards" ? "This board's own cards." : m === "children" ? childrenDefinition(props.childBoards ?? null) : "Every card against every check, as a grid."}
+                  {m === "children" ? childrenDefinition(props.childBoards ?? null) : SHOW_AS_DEFINITION[m]}
                   {!!props.showAs!.ignored?.[m]?.length && (
                     <span id={`${panelId}-ignored-${m}`} data-testid={`show-as-ignored-${m}`} className="block text-fg break-words">Won't apply: {props.showAs!.ignored[m]!.join(", ")}.</span>
                   )}
@@ -325,7 +345,7 @@ export default function BoardViewMenu(props: Props) {
       )}
 
       {/* Children mode: only the options it honors; the Cards-only controls are absent (#2370). */}
-      {props.childrenOptions ?? (<>
+      {props.showAsOnly ? null : props.childrenOptions ?? (<>
 
       <div>
         <span className={SECTION_LABEL}>Preset</span>
@@ -359,6 +379,23 @@ export default function BoardViewMenu(props: Props) {
         <span className={SECTION_LABEL}>Overlay</span>
         {props.overlayPicker}
       </div>
+
+      {props.attention && (
+        <div>
+          <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-[599px]:min-h-11">
+            Show what needs attention
+            <input
+              type="checkbox"
+              checked={props.attention.checked}
+              aria-describedby={`${panelId}-attention-hint`}
+              onChange={(e) => props.attention?.onChange(e.target.checked)}
+              data-testid="view-menu-attention"
+              className="h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            />
+          </label>
+          <p id={`${panelId}-attention-hint`} className={SECTION_HINT}>A line under the toolbar. Only you see it.</p>
+        </div>
+      )}
 
       <div role="group" aria-label="Columns">
         <span className={SECTION_LABEL}>Columns <kbd className="ml-1 text-fg-secondary">E</kbd></span>

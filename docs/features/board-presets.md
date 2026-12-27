@@ -96,6 +96,8 @@ Open it with the **Full history** button at the bottom of the **Activity** drawe
 
 While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> History is not a tab of its own.
 
+<span class="vb-version" title="Added in 1.3">1.3+</span> Two buttons at the top choose what it lists: **Moves** (the list described here, and the one it opens on) or [**All activity**](#history-all-activity). Each starts with no filters. The choice is kept in the address (`&history=all`).
+
 When a move left a column with sub-columns open, or entered a column past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
 When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. By default the file leaves out the rows of permanently deleted cards, although the table still shows them; an export backend has to opt in to include them. If the export is refused, the reason shows under the button. Without a backend there is no button.
@@ -129,6 +131,34 @@ The table is keyboard-friendly:
 - Arrow keys leave the filter controls and the panel's buttons alone, and <kbd>Enter</kbd> only opens a row while that row has focus.
 - <kbd>Esc</kbd> closes an open filter menu first, then the detail panel (focus returns to its row), and only then leaves the History view for the board.
 - <span class="vb-version" title="Changed in 1.3">1.3+</span> On a screen narrower than 640 pixels the movement detail covers the whole screen instead of sitting beside the table. **Close panel** or <kbd>Esc</kbd> takes you back to the list.
+
+<a id="history-all-activity"></a>
+#### All activity
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**All activity** lists everything recorded on the board's cards, newest first: moves and creations, comments, field changes, checklist items, files and links, blocks, archiving, and moves between sub-columns. It covers the board's whole recorded history, from before you upgraded too.
+
+Each entry shows the card's title, what happened, who did it and when. Select an underlined title to open that card; closing it brings you back to the list. A card marked **Archived** or **Deleted** can't be opened from here.
+
+| Filter | Description |
+|---|---|
+| **Action** | Comments, Moves, Field changes, Blocks or Archived (archived and reactivated cards) |
+| **User** | What one person did |
+| **Current swimlane** | Cards that are in this swimlane now, wherever they were at the time |
+| **From**, **To** | First and last day, both included, in the board's time zone |
+
+Choose a filter's selected option again to clear it, or use **Clear filters**.
+
+**Yes, but:**
+
+- **It is not live.** Select **Refresh** to read the newest entries, and **Load more** at the end of the list for older ones.
+- **A comment's entry** says that it was added, edited or deleted, not what it said.
+- **A deleted card** keeps its moves in the list. Its other entries are gone, and the swimlane filter leaves it out.
+- **People joining or leaving the board** are not listed.
+- **There is no export** of this list. The [board export](export-import.md) carries the same history.
+
+Integrations can read it from the [board timeline endpoint](../api/card-history.md#board-timeline).
 
 #### Archive and restore events
 

@@ -35,7 +35,7 @@ import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneHasOwn
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
-import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, columnResizePreview, commitPreview, frameCoalesced, laneHeightPreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, columnResizePreview, commitPreview, frameCoalesced, laneHeightPreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort, SEPARATOR_FOCUS_CLASS, type InsertSpot } from "./boardGrid";
 import { GripIcon } from "../Layout/shellIcons";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
@@ -126,7 +126,7 @@ interface Props {
   colWidths?: Map<number, number>;
   /** Resize a column from a lane separator drag. Omitted: lane separators only insert. */
   setColumnWidth?: (colId: number, width: number) => void;
-  onInsertColumn?: (colId: number) => void;
+  onInsertColumn?: (colId: number, spot: InsertSpot) => void;
   /** Which column separator index (0-based from left) is currently hovered — for full-height highlight. */
   hoveredSepIndex?: number | null;
   onSepHoverChange?: (idx: number | null) => void;
@@ -895,9 +895,10 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 const startWidth = prevCol ? clampColumnWidth(colWidths?.get(prevCol.id)) : 0;
                 const measure = canResizeSep ? measureTrackLeftOf(e.currentTarget, colIdx) : null;
                 const preview = canResizeSep ? columnResizePreview(e.currentTarget, colIdx, startWidth) : null;
+                const spot = { anchor: e.currentTarget, x: e.clientX, y: e.clientY };
                 setGestureAbort(startInsertGesture(
                   e,
-                  () => { if (canInsert) onInsertColumn!(col.id); },
+                  () => { if (canInsert) onInsertColumn!(col.id, spot); },
                   canResizeSep
                     ? {
                         preview: (delta) => preview?.paint(resizedColumnWidth(startWidth, measure, delta)),
@@ -912,7 +913,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           const sep = (
             <div
               key={`sep-${col.id}`}
-              className={`relative flex items-stretch select-none ${canResizeSep ? "cursor-col-resize" : canInsert ? "cursor-pointer" : ""}`}
+              className={`relative flex items-stretch select-none ${canResizeSep ? "cursor-col-resize" : canInsert ? "cursor-pointer" : ""} ${SEPARATOR_FOCUS_CLASS}`}
               onMouseEnter={() => onSepHoverChange?.(colIdx)}
               onMouseLeave={() => onSepHoverChange?.(null)}
               onMouseDown={handleSepMouseDown}

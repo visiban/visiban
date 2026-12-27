@@ -136,6 +136,8 @@ describe('Moved here copy (#3127)', () => {
   it('no shortcut hints on a phone', () => {
     expect(boardActionsMovedText(ADMIN_ITEMS, true)).toBe('Rename board, Board settings, Export board and Full history are in Board actions now.')
     expect(viewMovedText(['cards', 'children', 'matrix'], false)).toBe('Cards, Children and Matrix are under Show as in View now. Press M to switch. Visiban remembers your choice for each board.')
+    // Relations never sat outside View (#1387), so it did not move.
+    expect(viewMovedText(['cards', 'matrix', 'relations'], true)).toBe(viewMovedText(['cards', 'matrix'], true))
     expect(viewMovedText(['cards', 'matrix'], true)).toBe('Cards and Matrix are under Show as in View now. Visiban remembers your choice for each board.')
   })
 })

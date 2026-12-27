@@ -1,4 +1,4 @@
-import type { CardActivity, CardGateTransition, CardMovement, CardTimelineEntry } from "../types";
+import type { CardActivity, CardGateTransition, CardMovement, CardTimelineEntry, PlannedReleaseParentMove } from "../types";
 import { userDisplayName } from "../types";
 import { formatBlockedDuration } from "./blockedState";
 import { formatDateStr } from "./date";
@@ -65,6 +65,13 @@ function relationPhrase(side: string, lead: boolean): string {
   return lead ? words.charAt(0).toUpperCase() + words.slice(1) : words;
 }
 
+/** `parent "X" moved to Proposal by Maya R.` for a release whose parent this reader can open (#2551), else null. */
+function parentMoveText(data: Record<string, unknown>): string | null {
+  const move = (data as { parent_move?: PlannedReleaseParentMove | null }).parent_move;
+  if (!move) return null;
+  return `parent "${cappedName(move.title)}" moved to ${move.column_name}${move.moved_by ? ` by ${userDisplayName(move.moved_by)}` : ""}`;
+}
+
 /** One-line description of a timeline activity entry (the history timeline's row text). */
 export function activityLabel(
   event_type: string,
@@ -95,6 +102,9 @@ export function activityLabel(
       return "Comment edited";
     case "comment_deleted":
       return "Comment deleted";
+    // #2452: names no extension, field or value; the row says only who and when.
+    case "extension_edited":
+      return "Extension details edited";
     // #3137: told from this card's side; item_text is the other card's title.
     case "relation_added":
       return `${relationPhrase(d.to_value, true)}: ${d.item_text ? cappedName(d.item_text) : "a card"}`;
@@ -186,12 +196,16 @@ export function activityLabel(
       return "Parent removed: its board was deleted";
     // #2371 planned children. The rows carry only cause codes, so these
     // sentences never name the parent, its board or column, or who moved it
-    // (the reader may be unable to open the parent's board).
+    // (the reader may be unable to open the parent's board). The one
+    // exception is `parent_move` (#2551): the server sends it only to a reader
+    // who can open the parent, and null for everyone else, who reads the
+    // neutral sentence. Never infer from null that a parent is hidden.
     // A parent release stores the child's due date (ISO, or blank) in to_value.
     case "planned_released": {
       if (d.from_value === "pulled") return "Needed now: started before the parent got there";
       const due = /^\d{4}-\d{2}-\d{2}$/.test(d.to_value ?? "") ? formatDateStr(d.to_value, userDateFormat) : "";
-      return due ? `Needed now: the parent moved on · due date ${due} now counts` : "Needed now: the parent moved on";
+      const cause = parentMoveText(data) ?? "the parent moved on";
+      return due ? `Needed now: ${cause} · due date ${due} now counts` : `Needed now: ${cause}`;
     }
     case "needed_changed":
       if (d.to_value === "now") return d.from_value === "column_deleted" ? "Needed: Now (its column was deleted)" : "Needed: Now";
@@ -269,6 +283,11 @@ export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "
     if (g.cause === "stage_edited") return gateTransitionLabel(g);
     const where = gateWhere(g);
     return g.kind === "reopen" ? `${who} moved back to ${where}` : `${who} moved to ${where}`;
+  }
+  // #2551: the sentence already says who moved the parent, and the row has no
+  // actor by design, so "Someone:" in front of it would contradict it.
+  if (entry.event_type === "planned_released" && !entry.actor && parentMoveText(entry.data)) {
+    return activityLabel(entry.event_type, entry.data, userDateFormat);
   }
   return `${who}: ${activityLabel(entry.event_type, entry.data, userDateFormat)}`;
 }
