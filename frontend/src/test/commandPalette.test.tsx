@@ -81,7 +81,7 @@ function LowerPriorityEscape({ handler }: { handler: () => void }) {
 function renderPalette(props = {}) {
   return render(
     <MemoryRouter>
-      <CommandPalette {...defaultProps} {...props} />
+      <CommandPalette {...defaultProps} filterBarDrawn {...props} />
     </MemoryRouter>
   );
 }
@@ -127,6 +127,13 @@ describe("CommandPalette", () => {
     renderPalette();
     await waitFor(() => expect(screen.getByText(/filter: assigned to me/i)).toBeInTheDocument());
     expect(screen.getByText(/show keyboard shortcuts/i)).toBeInTheDocument();
+  });
+
+  // #3543, #1075: a caller that does not say the filter bar is drawn gets no filter command.
+  it("omits Filter: assigned to me without filterBarDrawn", async () => {
+    renderPalette({ filterBarDrawn: undefined });
+    await waitFor(() => expect(screen.getByText(/show keyboard shortcuts/i)).toBeInTheDocument());
+    expect(screen.queryByText(/filter: assigned to me/i)).not.toBeInTheDocument();
   });
 
   it("hides settings action for non-admins", async () => {

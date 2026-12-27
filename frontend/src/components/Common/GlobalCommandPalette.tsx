@@ -210,6 +210,7 @@ export default function GlobalCommandPalette({ userId, previewing = false }: { u
         resolveCardActions={resolveCardActions}
         onCardAction={handleCardAction}
         isAdmin={isAdmin}
+        filterBarDrawn={advancedFiltersBoardId === board.id}
         placeholder={placeholder}
         onClose={handleClose}
         onOpenCard={handleOpenCard}

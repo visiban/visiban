@@ -13,6 +13,7 @@ import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
 import { getLensConnection } from '../api/gitLens'
+import { useAdvancedFiltersBoardId } from '../utils/columnRulesSwitchStore'
 
 
 vi.mock('@dnd-kit/core', () => ({
@@ -56,6 +57,8 @@ vi.mock('../api/boards', () => ({
   exportBoardJson: vi.fn(),
 }))
 
+vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-mode-view" /> }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-view" /> }))
 vi.mock('../components/Board/SummaryView', () => ({
   default: () => <div data-testid="summary-view">Summary</div>,
 }))
@@ -370,5 +373,67 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
   it('the Activity toolbar button carries the history tour anchor (#2763)', () => {
     mount('/boards/1')
     expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('data-tour-step', 'history')
+  })
+})
+
+// #3543: ⌘K "Filter: assigned to me" acts only where the filter bar is drawn (the Board tab, Cards and Matrix).
+function FilterBarProbe() {
+  return <output data-testid="filter-bar-board">{useAdvancedFiltersBoardId() ?? 'none'}</output>
+}
+
+describe('BoardView filter-my-cards only where the filter bar is drawn (#3543)', () => {
+  const dimension = { id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 0 }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    vi.mocked(getLensConnection).mockResolvedValue(null as never)
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(301, 10, 20)], cards_can_have_children: true, custom_field_definitions: [dimension] as never }) })
+  })
+
+  const mountProbed = (url: string, currentUser: User = fakeUser) =>
+    render(<MemoryRouter initialEntries={[url]}><Probe /><FilterBarProbe /><BoardView currentUser={currentUser} /></MemoryRouter>)
+  const offeredOn = () => screen.getByTestId('filter-bar-board').textContent
+  const choose = () => act(() => { window.dispatchEvent(new CustomEvent('visiban:filter-my-cards')) })
+  const params = () => new URLSearchParams(probe.loc.search)
+
+  it.each([
+    ['Summary', '/boards/1?view=summary', 'summary-view'],
+    ['Analytics', '/boards/1?view=analytics', 'analytics-view'],
+    ['History', '/boards/1?view=history', 'movement-history-view'],
+    ['Children', '/boards/1?show=children', 'children-mode-view'],
+    ['Lens', '/boards/1', 'lens-view'],
+  ])('%s: not offered, the event changes nothing, and no filter bar is open on return', async (name, url, stub) => {
+    if (name === 'Lens') vi.mocked(getLensConnection).mockResolvedValue({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
+    mountProbed(url, { ...fakeUser, git_lens_enabled: true } as User)
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(offeredOn()).toBe('none')
+    choose()
+    expect(params().has('f_assignees')).toBe(false)
+    act(() => { void probe.nav('/boards/1?view=board') })
+    expect(await screen.findByTestId('col-10')).toBeInTheDocument()
+    expect(offeredOn()).toBe('1')
+    expect(screen.queryByTestId('filter-bar')).toBeNull()
+  })
+
+  it.each([
+    ['Cards', '/boards/1', 'col-10'],
+    ['Matrix', '/boards/1?layout=matrix', 'matrix-view'],
+  ])('%s mode: offered, and the filter applies with the bar open at once', async (_name, url, stub) => {
+    mountProbed(url)
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(offeredOn()).toBe('1')
+    choose()
+    expect(params().get('f_assignees')).toBe('1')
+    expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
+  })
+
+  it('withdraws the offer when the board view unmounts', async () => {
+    function Shell({ on }: { on: boolean }) {
+      return <MemoryRouter><FilterBarProbe />{on && <BoardView currentUser={fakeUser} />}</MemoryRouter>
+    }
+    const view = render(<Shell on />)
+    expect(offeredOn()).toBe('1')
+    view.rerender(<Shell on={false} />)
+    expect(offeredOn()).toBe('none')
   })
 })

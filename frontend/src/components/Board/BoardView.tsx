@@ -3381,7 +3381,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
     };
     const filterMyCards = () => {
-      if (!currentUser) return;
+      // #3543: elsewhere the filter would be invisible, and the bar found open on return to the Board tab.
+      if (!currentUser || !filterPanelDrawnRef.current) return;
       setFiltersRef.current({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
@@ -4358,7 +4359,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
   // #3537: the Filters panel is drawn on the Board tab in Cards and Matrix modes (not Children or Relations). Elsewhere the
-  // palette does not offer "Open Advanced filters" and the event is ignored.
+  // palette offers neither "Open Advanced filters" nor (#3543) "Filter: assigned to me", and both events are ignored.
   const filterPanelDrawn = view === "board" && !ownView;
   const filterPanelDrawnRef = useRef(filterPanelDrawn);
   filterPanelDrawnRef.current = filterPanelDrawn;
