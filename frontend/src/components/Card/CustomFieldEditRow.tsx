@@ -69,7 +69,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
     <div>
       {/* A read-only checkbox has no ToggleField to name it; in a set block it keeps its label. */}
       {(!isCheckbox || (disabled && fieldSetCell)) && (
-        <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">{definition.name}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5 break-words">{definition.name}</p>
       )}
       {/* Never for a checkbox: a missing one must not read as "No" or as unfilled. */}
       {disabled && fieldSetCell && !isCheckbox && !isValueFilled(definition, value) ? (

@@ -345,7 +345,7 @@ function ExpandedRow({
   const split = row.dwell.find((entry) => entry.uid === columnUid)?.split;
   return (
     <div ref={regionRef} id={id} role="region" aria-label={`${card?.title ?? row.uid} details`} tabIndex={-1} className="mx-2 mb-2 pl-3 border-l-2 border-line flex flex-col gap-2 outline-none">
-      <p className="text-sm text-fg-secondary">
+      <p className="text-sm text-fg-secondary break-words">
         In {columnName}: {formatDays(row.inColumnDays)} of {formatDays(row.days)} in progress{row.blocked ? " · blocked now" : ""}
       </p>
       {split && <SplitLine split={split} subNames={subNames} />}

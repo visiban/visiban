@@ -95,15 +95,7 @@ const ALLOWED: Record<string, number> = {
   'components/Board/flowMetrics/FlowRow.tsx': 1,
   'components/Board/BulkActionToolbar.tsx': 1, // bulk error message
   'components/Common/ToastRegion.tsx': 1,
-  // Title-only by owner decision (2026-12-04): fixed 56px headers, where the name gives way by rule
-  // (#2333). The recorded open exception to #2747. This scan sees only clips paired with a `title`;
-  // the untitled sites are pinned below, and the sites that stay clipped, with reasons, are listed in
-  // frontend/ui-conventions/board-grid.md.
-  // Navbar's third site is the search placeholder, app copy that the button's aria-label carries.
-  'components/Board/InlineBoardName.tsx': 2,
-  'components/Board/ShareBoardHeader.tsx': 1,
-  'components/Group/BoardGroupPath.tsx': 1,
-  'components/Layout/Navbar.tsx': 3,
+  'components/Layout/Navbar.tsx': 1, // search placeholder, app copy that the button's aria-label carries
   'components/Board/YourViewIndicator.tsx': 1, // reasons line (#2711); the Filters panel and the Lanes menu list each reason in full
 }
 
@@ -215,8 +207,12 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Common/SelectDropdown.tsx': 1, // enabled trigger; opening lists the options (a disabled one wraps)
   'components/Dashboard/StageBar.tsx': 2, // aria-hidden end labels; the stage list names them
   'components/Group/InviteLinkPanel.tsx': 1, // monospace link tokens with their copy buttons
-  'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; aria-label carries the name and the panel lists it
-  'components/Layout/Navbar.tsx': 1, // fixed 56px header, the open exception
+  'components/Layout/BoardSwitcher.tsx': 1, // fixed 36px trigger; ClippedName reveals it on focus, and the panel lists it
+  // Fixed-height headers (owner ruling 2026-12-26): the name stays on one line and `ClippedName` reveals it in full
+  // on focus, tap or hover. `keeps every header name behind ClippedName` below pins the wrapper.
+  'components/Layout/Navbar.tsx': 3, // breadcrumb link and page name; and the search shell, app copy
+  'components/Board/InlineBoardName.tsx': 2,
+  'components/Board/ShareBoardHeader.tsx': 1,
   'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
   'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
   'components/Board/YourViewIndicator.tsx': 2, // saved filter name (Tooltip) and stale column; the line's title has both in full
@@ -268,6 +264,15 @@ describe('truncated names are not title-only (#2747)', () => {
   it('clips with no title only where the text is app copy or another control gives it', () => {
     expect(clippedWithoutTitle()).toEqual(UNTITLED_ALLOWED)
   }, 120_000)
+
+  it('keeps every header name behind ClippedName, with no title of its own', () => {
+    const headers: Record<string, number> = { 'Layout/Navbar.tsx': 2, 'Board/InlineBoardName.tsx': 2, 'Board/ShareBoardHeader.tsx': 1, 'Layout/BoardSwitcher.tsx': 1 }
+    for (const [path, n] of Object.entries(headers)) {
+      const wrapped = (sources[`../components/${path}`].match(/<ClippedName [\s\S]*?<\/ClippedName>/g) ?? []).filter((w) => /\btruncate\b/.test(w))
+      expect(wrapped, path).toHaveLength(n)
+      expect(wrapped.filter((w) => /\btitle=/.test(w)), path).toEqual([])
+    }
+  })
 
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
@@ -522,6 +527,28 @@ describe('clip classes held outside className (#2747)', () => {
 })
 
 /**
+ * The bare expressions a box's child puts in it as its own items: through `?:`, `&&`, `||`, fragments and `.map`
+ * callbacks. An element wraps its own text, so the walk stops there (the scan visits it in turn).
+ */
+function bareLeaves(node: ts.Node): ts.Expression[] {
+  if (ts.isJsxExpression(node)) return node.expression ? bareLeaves(node.expression) : []
+  if (ts.isJsxFragment(node)) return node.children.flatMap((c) => bareLeaves(c))
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxText(node)) return []
+  const expr = node as ts.Expression
+  if (ts.isParenthesizedExpression(expr)) return bareLeaves(expr.expression)
+  if (!/<[A-Za-z>]/.test(expr.getText())) return [expr]
+  if (ts.isConditionalExpression(expr)) return [...bareLeaves(expr.whenTrue), ...bareLeaves(expr.whenFalse)]
+  if (ts.isBinaryExpression(expr)) {
+    const right = bareLeaves(expr.right)
+    return expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? right : [...bareLeaves(expr.left), ...right]
+  }
+  if (ts.isCallExpression(expr)) {
+    return expr.arguments.flatMap((a) => (ts.isArrowFunction(a) && !ts.isBlock(a.body) ? bareLeaves(a.body) : []))
+  }
+  return []
+}
+
+/**
  * `break-words` does nothing for a bare string inside a flex or grid box: the string is an anonymous item as wide
  * as its longest word, and it runs off screen (#2883). The text needs its own `min-w-0 break-words` element.
  */
@@ -537,10 +564,8 @@ function bareTextInWrappingFlex(): string[] {
         )?.getText() ?? ''
         // `flex-col` items stretch to the box, so their text wraps.
         if (/break-words/.test(cls) && /(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !/flex-col/.test(cls)) {
-          for (const child of node.children) {
-            if (ts.isJsxExpression(child) && child.expression && !/<[A-Za-z]/.test(child.getText())) {
-              found.push(`${path.replace('../', '')} ${child.getText()}`)
-            }
+          for (const leaf of node.children.flatMap((c) => bareLeaves(c))) {
+            found.push(`${path.replace('../', '')} {${leaf.getText()}}`)
           }
         }
       }
@@ -551,8 +576,93 @@ function bareTextInWrappingFlex(): string[] {
   return found
 }
 
+// The card status line: words built from dates and day counts (`utils/cardAttention`), never a user's text.
+const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}', 'components/Card/CardItem.tsx {status.text}']
+
 describe('a wrapping flex box holds no bare text (#2883)', () => {
   it('gives each name in a flex box its own element', () => {
-    expect(bareTextInWrappingFlex()).toEqual([])
+    expect(bareTextInWrappingFlex()).toEqual(BARE_STATUS_TEXT)
+  }, 120_000)
+})
+
+/** What a user-entered name looks like in an expression: `x.name`, `label`, `displayName(u)`, `columnName(c)`. */
+const NAME_LIKE = /\b(name|label|title|username|email)\b|[a-z](Name|Label|Title)\b|_name\b/
+
+/**
+ * A name that is a bare string in a horizontal flex or grid box, whatever the box's classes (#2883): with no
+ * `break-words` on the box the scan above cannot see it, and an unbroken name ran past its panel on a phone.
+ */
+function bareNamesInFlex(): Record<string, string[]> {
+  const found: Record<string, string[]> = {}
+  for (const [path, text] of Object.entries(sources)) {
+    const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxElement(node) && /^[a-z]|Link$/.test(node.openingElement.tagName.getText())) {
+        const cls = node.openingElement.attributes.properties.find(
+          (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'className',
+        )?.getText() ?? ''
+        // A column that turns into a row at some width is a row there.
+        const column = /(^|[\s"`])flex-col/.test(cls) && !/:flex-row/.test(cls)
+        if (/(^|[\s"`:])(inline-)?(flex|grid)(?![-\w])/.test(cls) && !column) {
+          for (const leaf of node.children.flatMap((c) => bareLeaves(c))) {
+            const text = `{${leaf.getText()}}`
+            // Quoted app copy inside the expression is not a name.
+            if (NAME_LIKE.test(text.replace(/"[^"]*"/g, ''))) (found[path.replace('../', '')] ??= []).push(text.replace(/\s+/g, ' '))
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+  }
+  return found
+}
+
+// Each hit is exact, so a new bare name fails until it gets its own `min-w-0 break-words` element or a reason here.
+const BARE_NAMES_ALLOWED: Record<string, string[]> = {
+  'components/Admin/UsersBulkBar.tsx': ['{a.label}'], // bulk action, app copy
+  'components/Board/BoardActivityDrawer.tsx': ['{t.label}', '{w.label}'], // move type and period, app copy
+  'components/Board/BoardSettingsFieldsTab.tsx': ['{opt.label}'], // field type, app copy
+  'components/Board/BoardSettingsModal.tsx': ['{sectionLabel(t)}'], // settings section names and counts, app copy
+  'components/Board/BoardSettingsSwimlaneFieldsTab.tsx': ['{opt.label}'], // field type, app copy
+  'components/Board/BoardView.tsx': ['{label}'], // Children view switches, app copy
+  // View menu options and densities, app copy
+  'components/Board/BoardViewMenu.tsx': ['{label}', '{DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}'],
+  'components/Board/CardSectionsSettings.tsx': ['{s.name}'], // card section names, app copy
+  // `title` is the parent row's own button element, which wraps its text; the hidden count is app copy
+  'components/Board/ChildrenModeView.tsx': ['{title}', '{title}', '{phoneHiddenLabel(lane.hidden)}'],
+  'components/Board/ColumnStaleCountButton.tsx': ['{label}'], // stale card count, app copy
+  'components/Board/ComputedValueForm.tsx': ['{m.label}'], // calculation names, app copy
+  // Each call returns a date input; the name is its accessible name
+  'components/Board/CustomFieldOperatorEditor.tsx': [
+    '{input(def.name, value.equals, (equals) => onChange({ kind: "date", equals }))}',
+    '{input(`${def.name} before`, max, (v) => onChange({ kind: "date", equals: "", op, max: v }))}',
+    '{input(`${def.name} after`, min, (v) => onChange({ kind: "date", equals: "", op, min: v }))}',
+    '{input(`${def.name} from`, min, (v) => onChange({ kind: "date", equals: "", op, min: v, max }))}',
+    '{input(`${def.name} to`, max, (v) => onChange({ kind: "date", equals: "", op, min, max: v }))}',
+  ],
+  'components/Board/FilterRowEditor.tsx': ['{label}', '{label}'], // entry and planned choices, app copy
+  'components/Board/LaneOrderControl.tsx': ['{label}', '{label}'], // sort directions, app copy
+  'components/Board/StageSettingsPanel.tsx': ['{label}'], // last sub-column choices, app copy
+  'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy
+  'components/Board/webhooks/WebhookStatusPill.tsx': ['{style.label}'], // status words, app copy
+  'components/Card/CardChildrenTab.tsx': ['{c.name}'], // phone column buttons in a row that scrolls sideways
+  // The bare label is the Compact chip (Expanded gives the name its own element). It fits its face at 768 and 1280px
+  // with two columns (measured in e2e/bare-names-2883.spec.ts) but not with eight: still open. The due label is a date
+  'components/Card/CardItem.tsx': ['{label.name}', '{dueInfo!.label}'],
+  'components/Card/CardSummary.tsx': ['{stage(strip.previous?.name, "previous")}', '{stage(strip.current?.name, "current")}', '{stage(strip.next?.name, "next")}'], // returns its own element
+  // Toast action buttons, app copy
+  'components/Common/ToastRegion.tsx': ['{leadAction.label}', '{pending ? action.pendingLabel ?? `${action.label}…` : action.label}'],
+  // The branch without `wrap`: every such caller passes access words and counts; a group name always passes `wrap`
+  'components/Group/Browser/AccessBadge.tsx': ['{label}'],
+  'components/Group/Browser/GroupTree.tsx': ['{rollup.label}'], // health rollup words, app copy
+  'components/Group/GroupPageTabs.tsx': ['{t.label}'], // tab names, app copy
+  'components/Group/MoveGroupDialog.tsx': ['{title}'], // the two assignment choices, app copy
+  'components/Page/parts.tsx': ['{label ?? STATUS_TONE_LABEL[tone]}', '{label ?? STATUS_TONE_LABEL[tone]}'], // status words, app copy
+}
+
+describe('a user-entered name is never a bare string in a flex box (#2883)', () => {
+  it('gives each name its own element, or lists why the text is not a name', () => {
+    expect(bareNamesInFlex()).toEqual(BARE_NAMES_ALLOWED)
   }, 120_000)
 })

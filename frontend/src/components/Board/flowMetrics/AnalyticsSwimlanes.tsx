@@ -266,7 +266,7 @@ export default function AnalyticsSwimlanes({
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         <AnalyticsFilterBar filters={filters} onFiltersChange={onFiltersChange} swimlanes={[]} labels={labels} showSwimlane={false} parents={parents}
           onBeforeParentClear={() => rootRef.current?.focus()} timeZone={timeZone ?? undefined} />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto min-w-0 max-w-full flex flex-wrap items-center gap-2">
           {swimlaneFields.length > 0 && (
             <SingleSelectDropdown
               label={groupName ?? "None"}

@@ -198,8 +198,8 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
                   key={sg.id}
                   className={`flex items-center gap-2 py-2 px-3 text-sm text-fg-secondary${i < createdSubgroups.length - 1 ? " border-b border-line" : ""}`}
                 >
-                  <span className="text-success"><CheckIcon size={12} /></span>
-                  {sg.name}
+                  <span className="shrink-0 text-success"><CheckIcon size={12} /></span>
+                  <span className="min-w-0 break-words">{sg.name}</span>
                 </div>
               ))}
             </div>
@@ -275,14 +275,14 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose, rest
           <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-fg-secondary">
             <span>Will be created at</span>
             {(previewPath.length ? previewPath.map((g) => g.name) : ["Top level"]).map((segment, i) => (
-              <span key={i} className="inline-flex items-center gap-1.5 min-w-0">
+              <span key={i} className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
                 <span aria-hidden="true" className="text-fg-tertiary">&rsaquo;</span>
-                <span className="break-words">{segment}</span>
+                <span className="min-w-0 break-words">{segment}</span>
               </span>
             ))}
-            <span className="inline-flex items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
               <span aria-hidden="true" className="text-fg-tertiary">&rsaquo;</span>
-              <span className="font-semibold text-fg break-words">{name.trim() || "Untitled group"}</span>
+              <span className="font-semibold text-fg min-w-0 break-words">{name.trim() || "Untitled group"}</span>
             </span>
             <span role="status" className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${level >= MAX_GROUP_LEVEL ? "bg-warning/20 text-warning-on-tint" : "bg-info/20 text-info-on-tint"}`}>
               {levelLabel(level)}

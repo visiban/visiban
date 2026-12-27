@@ -248,25 +248,28 @@ Use this pattern whenever showing a full ancestor chain (e.g. group hierarchies)
   {ancestors.map((ancestor, i) => (
     <span key={ancestor.id} className="flex items-center">
       {i > 0 && <span className="text-fg-faint mx-1.5 select-none" aria-hidden="true">/</span>}
-      <a
-        href={`/groups/${ancestor.id}`}
-        onClick={(e) => { e.preventDefault(); navigate(`/groups/${ancestor.id}`); }}
-        className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate"
-        title={ancestor.name}
-      >
-        {ancestor.name}
-      </a>
+      <ClippedName name={ancestor.name} interactive>
+        <a
+          href={`/groups/${ancestor.id}`}
+          onClick={(e) => { e.preventDefault(); navigate(`/groups/${ancestor.id}`); }}
+          className="text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition max-w-[12rem] truncate"
+        >
+          {ancestor.name}
+        </a>
+      </ClippedName>
     </span>
   ))}
   <span className="text-fg-faint mx-1.5 select-none" aria-hidden="true">/</span>
-  <span className="text-sm text-fg-secondary max-w-[12rem] truncate" title={current.name}>{current.name}</span>
+  <ClippedName name={current.name}>
+    <span className="text-sm text-fg-secondary max-w-[12rem] truncate">{current.name}</span>
+  </ClippedName>
 </nav>
 ```
 
 - Ancestor links: `text-sm text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded transition`
 - Separator `/`: `text-fg-faint mx-1.5 select-none` with `aria-hidden="true"`
 - Current item (non-linked): `text-sm text-fg-secondary`
-- Per-item max-width: `max-w-[12rem] truncate` with `title` attribute for full name
+- Per-item max-width: `max-w-[12rem] truncate`, wrapped in `ClippedName` (`interactive` on a link), which reveals the full name. No `title` attribute
 - Container: `flex flex-wrap items-center` — wraps on narrow viewports
 - Root-level items with no ancestors render nothing (omit the `<nav>` entirely)
 
@@ -282,6 +285,7 @@ Use this pattern whenever showing a full ancestor chain (e.g. group hierarchies)
 
 There is **no persistent sidebar and no collapsed rail** (owner decision 2026-11-21, reversing #106). Do not re-add one, a pin option, or a `user:prefs:sidebar-*` key. Navigation is an on-demand drawer; the pieces live in `src/components/Layout/`.
 
+- **A long name in a fixed-height header opens in full on focus or tap (#2747, owner ruling 2026-12-26).** The header never grows for a name. The breadcrumb links, the page name (`h1`), `InlineBoardName` and `ShareBoardHeader` keep `truncate` and are wrapped in `ClippedName` (`components/Common`), which shows the whole name in the shared `Tooltip` on focus, tap or hover. No `title`. The reveal exists only while the name is clipped (measured with a `ResizeObserver`): a plain name is then a tab stop with a focus ring and a 44px coarse-pointer line, and a name that fits adds no tab stop. A link or button passes `interactive` and keeps its own tab stop and its own action: a tap on a breadcrumb link opens the group, whose header reveals the name, and a tap on the rename button opens the field. The tooltip is not an `aria-describedby`, because a CSS clip never shortens what a screen reader reads and the name would be read twice. A plain name also opens on a click (`openOnClick`), because after a tap elsewhere closed it the name can still hold focus and a second tap would send no focus event. The board page's name is the board switcher: `ClippedName` measures its label (`textRef`, two clamped lines on a phone) and holds back while the panel is open (`suspended`), so keyboard focus reveals it and a tap opens the panel. Spec: `e2e/header-names-2747.spec.ts` (320, 390 and 768px).
 - **One header on every signed-in route** (`Navbar.tsx`). Left to right: the menu button, the breadcrumb (rooted at Home, or "Boards /" on a board), the entity controls (a board's star and status), the `afterBreadcrumb` slot (a board's Live, Activity and Board actions ⋮), the centered search trigger, the page's `primaryAction` prop, notifications, the account trigger. Pages pass `breadcrumb` crumbs *after* Home: `Navbar` prepends the "Home" root itself, and with no crumbs Home is the title.
 - **The last crumb is the page's only `h1`.** Every in-page heading under the shell is `h2` or lower. A page that renders its own `h1` under the shell is a bug (none remain: Site admin, Settings and the group page moved under #2476, #2477, #2478).
 - **Menu button:** `aria-label="Open navigation"`, `aria-expanded`, `aria-keyshortcuts="["`, title "Menu  [", 36px bordered (44px on phones and touch screens, `pointer: coarse`), holding `MenuIcon` and the 26px `LogoTile`. It attaches `NavDrawerContext.menuButtonRef` so the drawer can return focus to it. Any other element sharing that ref must use a set-only callback ref, or its unmount nulls the header's button.

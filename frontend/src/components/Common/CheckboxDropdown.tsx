@@ -169,7 +169,7 @@ function CheckboxDropdownInner<T extends string | number>(
   };
 
   return (
-    <div ref={ref} className="relative" onBlur={onWrapperBlur}>
+    <div ref={ref} className="relative flex items-start max-w-full" onBlur={onWrapperBlur}>
       <button
         type="button"
         ref={triggerRef}
@@ -182,13 +182,13 @@ function CheckboxDropdownInner<T extends string | number>(
         // Built from displayLabel, the text actually painted, then a real space before the
         // badge, so the name starts with the visible words in order (WCAG 2.5.3, #2467).
         aria-label={showBadge ? `${displayLabel}, ${badge} active` : ariaLabel ? `${displayLabel}, ${ariaLabel}` : undefined}
-        className={`bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
+        className={`min-w-0 text-left bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
           selected.length > 0
             ? "border-primary-soft text-info"
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
         } ${triggerClassName}`}
       >
-        {placeholder !== undefined ? <span className="truncate" title={pickedText || undefined}>{displayLabel}</span> : displayLabel}
+        {placeholder !== undefined ? <span className="truncate" title={pickedText || undefined}>{displayLabel}</span> : <span className="min-w-0 break-words">{displayLabel}</span>}
         {showBadge && " "}
         {showBadge && (
           <span
@@ -246,7 +246,7 @@ function CheckboxDropdownInner<T extends string | number>(
                     type="checkbox"
                     checked={selected.includes(opt.value)}
                     onChange={() => toggle(opt.value)}
-                    className="rounded accent-primary"
+                    className="shrink-0 rounded accent-primary"
                   />
                   {opt.color && (
                     <span
@@ -254,7 +254,7 @@ function CheckboxDropdownInner<T extends string | number>(
                       style={{ backgroundColor: opt.color }}
                     />
                   )}
-                  {opt.label}
+                  <span className="min-w-0 break-words">{opt.label}</span>
                 </label>
               </div>
             ))

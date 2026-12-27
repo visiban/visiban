@@ -143,7 +143,7 @@ describe('the flow row and time bar (#2262)', () => {
   it('hatches the bottleneck legend swatch with the shared pattern', () => {
     render(<Harness />)
     const item = within(screen.getByRole('list', { name: 'Time bar legend' })).getByText(/bottleneck, hatched/)
-    const swatch = item.querySelector('span[aria-hidden="true"]') as HTMLElement
+    const swatch = item.closest('li')!.querySelector('span[aria-hidden="true"]') as HTMLElement
     expect(swatch.style.backgroundImage).toBe(HATCH_CSS)
   })
 

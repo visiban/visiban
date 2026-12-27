@@ -719,9 +719,9 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
               type="button"
               aria-pressed={pinSet.has(l.id)}
               onClick={() => onToggle(l)}
-              className={`inline-flex items-center justify-center gap-1 text-xs rounded-full border ${segmentPadding(pinSet.has(l.id), "px-2")} py-0.5 min-h-6 max-[599px]:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+              className={`inline-flex max-w-full items-center justify-center gap-1 text-xs rounded-full border ${segmentPadding(pinSet.has(l.id), "px-2")} py-0.5 min-h-6 max-[599px]:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
             >
-              {pinSet.has(l.id) && <ActiveMark active />}{l.name}
+              {pinSet.has(l.id) && <ActiveMark active />}<span className="min-w-0 break-words">{l.name}</span>
             </button>
           ))}
         </div>

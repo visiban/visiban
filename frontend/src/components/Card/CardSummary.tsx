@@ -636,7 +636,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       <span
         key={kind}
         aria-current={kind === "current" ? "step" : undefined}
-        className={`px-2 py-1 rounded-md text-xs border ${
+        className={`min-w-0 max-w-full break-words px-2 py-1 rounded-md text-xs border ${
           kind === "current"
             ? "font-semibold text-fg border-primary-emphasis bg-primary-emphasis/15"
             : "text-fg-secondary border-line"
@@ -738,17 +738,17 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             {peekSubs.length === 0 ? stage(strip.current?.name, "current") : (
               // Same current-step treatment as stage() above, plus a dot so color is not the only cue;
               // aria-current alone names the current step (no extra "(current)" text).
-              <ol data-testid="card-summary-sub-columns" aria-label={`${strip.current?.name ?? ""} sub-columns`} className="inline-flex flex-wrap gap-1.5">
+              <ol data-testid="card-summary-sub-columns" aria-label={`${strip.current?.name ?? ""} sub-columns`} className="inline-flex min-w-0 max-w-full flex-wrap gap-1.5">
                 {peekSubs.map((s, i) => {
                   const on = i === peekSubIndex;
                   return (
                     <li
                       key={s.id}
                       aria-current={on ? "step" : undefined}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs border ${on ? "font-semibold text-fg border-primary-emphasis bg-primary-emphasis/15" : "text-fg-secondary border-line"}`}
+                      className={`inline-flex max-w-full items-center gap-1 px-2 py-1 rounded-md text-xs border ${on ? "font-semibold text-fg border-primary-emphasis bg-primary-emphasis/15" : "text-fg-secondary border-line"}`}
                     >
-                      {on && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
-                      {strip.current?.name}: {s.name}
+                      {on && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+                      <span className="min-w-0 break-words">{strip.current?.name}: {s.name}</span>
                     </li>
                   );
                 })}
@@ -760,9 +760,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             <>
             <ul className="mt-2 space-y-1.5" aria-label={currentColumn ? `To finish in ${currentColumn.name}` : "To finish in this column"}>
               {tracks.map((t) => (
-                <li key={t.id} className="flex justify-between rounded-md border border-line px-3 py-1.5 text-sm">
-                  <span>{t.name}</span>
-                  <span className="font-semibold">
+                <li key={t.id} className="flex flex-wrap justify-between gap-x-3 rounded-md border border-line px-3 py-1.5 text-sm">
+                  <span className="min-w-[8ch] break-words">{t.name}</span>
+                  <span className="ml-auto shrink-0 font-semibold">
                     {t.state === "done" ? <><CheckIcon size={12} className="mr-1" />Done</> : t.state === "open" ? (t.notSet ? "Not set" : "Open") : "Not applicable"}
                     {t.fromLane && <span className="font-normal text-fg-secondary"> for this swimlane</span>}
                   </span>
@@ -824,8 +824,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             ))}
             <div className="flex justify-between gap-3">
               <dt className="text-fg-secondary">Assignee</dt>
-              <dd className={`flex items-center gap-1.5 ${card.assignee ? "text-fg" : "text-fg-tertiary"}`}>
-                {card.assignee ? <><Avatar user={card.assignee} size="sm" />{card.assignee.display_name || card.assignee.username}</> : "Not set"}
+              <dd className={`flex min-w-0 items-center gap-1.5 ${card.assignee ? "text-fg" : "text-fg-tertiary"}`}>
+                {card.assignee ? <><Avatar user={card.assignee} size="sm" /><span className="min-w-0 break-words">{card.assignee.display_name || card.assignee.username}</span></> : "Not set"}
               </dd>
             </div>
             {sections.due_date && (

@@ -11,6 +11,7 @@ import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { formatShortcut } from "../../utils/platform";
 import { buildFlowIndex, buildSwitcherSections, homeGroupName } from "./shellNavModel";
 import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
+import ClippedName from "../Common/ClippedName";
 import MenuNotch from "../Common/MenuNotch";
 import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 
@@ -123,6 +124,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
 
   return (
     <span className="relative inline-flex min-w-0">
+      <ClippedName name={board.name} interactive textRef={nameRef} suspended={open}>
       <button
         ref={(el) => { triggerRef.current = el; if (externalTriggerRef) externalTriggerRef.current = el; }}
         type="button"
@@ -137,6 +139,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         <span ref={nameRef} data-testid="board-name-text" className="truncate max-[599px]:whitespace-normal max-[599px]:line-clamp-2 max-[599px]:[overflow-wrap:anywhere] max-[599px]:leading-tight">{board.name}</span>
         <ChevronDownIcon className="w-4 h-4 text-fg-tertiary" />
       </button>
+      </ClippedName>
       {open && createPortal(
         <>
           {isPhone && <div className={PHONE_SHEET_SCRIM} aria-hidden="true" data-testid="switcher-scrim" onClick={() => close()} />}
@@ -181,7 +184,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                   <div role="presentation" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
                     {s.icon === "downstream" && <ArrowTurnIcon className="w-3.5 h-3.5" />}
                     {s.icon === "upstream" && <ArrowTurnUpIcon className="w-3.5 h-3.5" />}
-                    {s.title}
+                    <span className="min-w-0 break-words">{s.title}</span>
                   </div>
                   {s.options.map((o, oi) => {
                     const i = offsets[si] + oi;

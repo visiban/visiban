@@ -26,23 +26,11 @@ export default function BoardGroupPath({ ancestors, currentGroupId, directGroupN
 
   if (segments.length === 0) return null;
 
-  const fullPath = segments.join(" / ");
-
-  let displayPath: string;
-  if (segments.length <= 3) {
-    displayPath = fullPath;
-  } else {
-    // Middle-ellipsis: preserve first + last so the board's direct parent
-    // (the segment users most expect to see) is never hidden (Maya VoC).
-    displayPath = `${segments[0]} / … / ${segments[segments.length - 1]}`;
-  }
-
+  // The whole path, wrapped (#2747): the row is not a fixed-height header, and the path sits inside the
+  // board's own button, so there is no focus or tap of its own that could reveal a shortened one.
   return (
-    <span
-      className="text-xs text-fg-muted ml-2 min-w-0 truncate max-w-[16rem]"
-      title={fullPath}
-    >
-      {displayPath}
+    <span className="text-xs text-fg-muted ml-2 min-w-0 max-w-[16rem] break-words">
+      {segments.join(" / ")}
     </span>
   );
 }
