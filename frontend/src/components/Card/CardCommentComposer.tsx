@@ -110,7 +110,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   const demo = demoMode && <p id={reasonId} className={`text-xs text-fg-muted ${quietDemo ? "sr-only group-focus-within/composer:not-sr-only" : ""}`}>{demoReason}</p>;
   // The live region stays mounted so a failure is announced; compact reserves no height for it until there is one.
   const status = (
-    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? `text-xs ${phoneSheet ? "empty:-mt-2" : ""}` : "text-xs min-h-4"}>
+    <p role="status" aria-live="polite" aria-atomic="true" className={compact ? `text-xs ${phoneSheet ? "empty:-mt-2 phone-land:empty:-mt-1" : ""}` : "text-xs min-h-4"}>
       {error ? <span className="text-danger">{error}</span> : waitNotice && <span className="text-fg-secondary">{waitNotice === "wait" ? "Wait for the image to finish uploading, then post." : "Image added. You can post now."}</span>}
     </p>
   );
@@ -120,7 +120,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
       data-tour-step={tourStep}
       data-paste-target="comment"
       data-testid={`comment-composer-${idSuffix}`}
-      className={`group/composer flex flex-col gap-2 ${className}`}
+      className={`group/composer flex flex-col gap-2 ${compact ? "phone-land:gap-1" : ""} ${className}`}
       onKeyDown={(e) => {
         // Escape in the discard question means "Keep editing": it never discards or closes the sheet.
         if (confirming && e.key === "Escape") {

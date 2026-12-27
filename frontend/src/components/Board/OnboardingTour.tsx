@@ -5,7 +5,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
-import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
+import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
 function visibleTarget(selector: string): HTMLElement | null {
@@ -30,7 +30,12 @@ function cardTarget(): HTMLElement | null {
 }
 
 function stepTarget(step: TourStep): HTMLElement | null {
-  return step.selector === CARD_SELECTOR ? cardTarget() : visibleTarget(step.selector);
+  if (step.selector === CARD_SELECTOR) return cardTarget();
+  const el = visibleTarget(step.selector);
+  // #3561: on a phone in landscape the comment box ends the scrolling body instead of sticking to its foot, so bring
+  // it on screen before it is measured. A no-op where it is already visible; jsdom has no scrollIntoView.
+  if (el && step.selector === COMPOSER_SELECTOR && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  return el;
 }
 
 /** The open card sheet around the comment box, for placing the "Add a comment" tooltip beside it. */

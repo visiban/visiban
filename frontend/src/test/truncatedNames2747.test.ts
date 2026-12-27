@@ -191,7 +191,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
   'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
   'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
-  'components/Card/CardDetail.tsx': 5, // back-to-parent title (#3219: two lines, whole on keyboard focus; the Card tab's Parent row wraps it in full), move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
+  'components/Card/CardDetail.tsx': 6, // the title input in landscape (#3561: an input, so it scrolls to the rest and is whole when focused), back-to-parent title (#3219: two lines, whole on keyboard focus; the Card tab's Parent row wraps it in full), move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
   'components/Card/CardItem.tsx': 4, // card face (#2906, #2910)
   'components/Card/CardKeyFacts.tsx': 1, // key-fact chip text, app copy
   'components/Card/CardPeekPopover.tsx': 2, // preview; opening the card shows it
@@ -337,7 +337,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/FilterPanel.tsx', 'text-fg-secondary break-words">{activeRows.length} active:', 'text-fg-secondary truncate">{activeRows.length} active:'],
   ['components/Board/BoardView.tsx', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex flex-wrap items-center', 'bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center'],
   ['components/Board/BoardView.tsx', '<button onClick={exitFocus} className="ml-auto ', '<button onClick={exitFocus} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11'],
-  ['components/Card/CardDetail.tsx', 'fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
+  ['components/Card/CardDetail.tsx', 'stackedHeader ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0"', 'fullscreen ? "h-11 -my-2 -ml-2"'],
   ['components/Card/CardDetail.tsx', 'inline-flex max-w-full items-center text-left gap-1.5', 'inline-flex max-w-full items-center gap-1.5'],
   // Fifth pass (#3209, #3213): the breadcrumb wraps its row; the back link and parent chip get a 44px coarse-pointer target.
   ['components/Card/CardDetail.tsx', 'flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0', 'flex items-center gap-0.5 mt-1 px-1 min-w-0'],
@@ -345,10 +345,10 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Card/CardDetail.tsx', 'transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11', 'transition max-sm:min-h-11 focus'],
   // #3213 fix: the header's controls are one shrink-0 cluster and the back link stacks above the title in a flex-1
   // column, so no width depends on font metrics (the 6rem cap plus 9.5rem floor wrapped Close with Linux fonts).
-  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
-  ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
+  ['components/Card/CardDetail.tsx', 'className="ml-auto flex shrink-0 self-start phone-land:self-center items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions"', '${fullscreen || backParent ? "ml-auto" : ""}'],
+  ['components/Card/CardDetail.tsx', 'className="flex-1 min-w-0 flex flex-col gap-0.5 phone-land:flex-row phone-land:items-center phone-land:gap-1" data-testid="card-detail-heading"', '"max-w-[6rem]"'],
   // #3219: a long parent title in the back link is clamped at rest and whole on keyboard focus, never clipped for good.
-  ['components/Card/CardDetail.tsx', 'break-words line-clamp-2 group-focus-visible/back:line-clamp-none">{backParent.title}', 'min-w-[8ch] break-words">{backParent.title}'],
+  ['components/Card/CardDetail.tsx', 'break-words ${phoneLandscape ? "line-clamp-1" : "line-clamp-2"} group-focus-visible/back:line-clamp-none`}>{backParent.title}', 'min-w-[8ch] break-words">{backParent.title}'],
   // #3219: the header's Block..., Previous, Next, Close and Dock take a 44px coarse-pointer target outside full-screen.
   ['components/Card/CardDetail.tsx', '"w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"', '"w-7 h-7"'],
   ['components/Card/CardDetail.tsx', 'max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1.5 -my-1', 'max-sm:min-h-11 px-3 py-1.5 -my-1'],

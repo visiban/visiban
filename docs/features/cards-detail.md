@@ -47,6 +47,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - If you can't act on the card there is no bar, and on **Comments and history** there is none either (the comment box is already there).
 - On the **Comments and history** tab, **Comments**, **Moves** and **Field changes** toggles choose which kinds of history show. At least one stays on, and they keep their setting when you switch tabs and come back.
 - If your role can read but not edit, a line at the top of the **Card** tab says so: **View only: you can read**, or **You can read and comment on this card** if you can comment (you can then still add a checklist, link or file).
+- Turn the phone sideways and the card still fills the screen. The title and card actions are on one line, and the tabs, the column button (**Move**) and **Comment** are on the next. Everything else scrolls, and fields sit side by side. The comment box shows when you tap **Comment**. **Archive card** and **Delete card** are at the end of each tab. Turning the phone keeps the tab you were on and anything you were typing.
 
 **Pinned strip <span class="vb-version" title="Added in 1.3">1.3+</span>:** below Next action, up to two items you pinned in **Links and files** show as compact chips with their title and source (for example "Google Sheets"). Click one to open it in a new tab.
 

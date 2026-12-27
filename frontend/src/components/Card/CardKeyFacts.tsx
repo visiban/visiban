@@ -118,7 +118,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
   const canCollapse = expanded && visibleCount !== null && visibleCount < facts.length;
 
   return (
-    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className={rows ? "flex flex-col gap-1.5 px-3 pb-3 pt-2 border-b border-line" : "flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line"}>
+    <ul ref={listRef} aria-label="Key facts" data-testid="card-key-facts" className={rows ? "flex flex-col gap-1.5 px-3 pb-3 pt-2 border-b border-line" : "flex flex-wrap items-center gap-1.5 px-5 pb-3 pt-2 border-b border-line phone-land:border-b-0 phone-land:pl-2 phone-land:py-1"}>
       {leading && <li data-fact-leading="">{leading}</li>}
       {facts.map((fact, i) => {
         const hidden = !expanded && visibleCount !== null && i >= visibleCount;
@@ -136,7 +136,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
           </>
         );
         // Phone rows (#2905): full width, 48px, text-sm. Chips stay the dense 24px family everywhere else.
-        const chip = `${rows ? "flex w-full min-h-12 gap-2 px-3 text-sm" : "inline-flex gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 px-1.5 text-xs"} items-center border border-line rounded py-0.5 ${toneClass} ${fact.empty ? "border-dashed" : ""}`;
+        const chip = `${rows ? "flex w-full min-h-12 gap-2 px-3 text-sm" : "inline-flex gap-1 max-w-[14rem] min-h-6 max-sm:min-h-11 max-sm:min-w-11 phone-land:min-h-11 phone-land:min-w-11 px-1.5 text-xs"} items-center border border-line rounded py-0.5 ${toneClass} ${fact.empty ? "border-dashed" : ""}`;
         return (
           <li key={fact.key} data-fact-index={i} data-fact-key={fact.key} hidden={hidden}>
             {inert ? (
@@ -166,7 +166,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((e) => !e)}
-            className="inline-flex items-center min-h-6 max-sm:min-h-11 max-sm:min-w-11 border border-line rounded px-1.5 py-0.5 text-xs text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center min-h-6 max-sm:min-h-11 max-sm:min-w-11 phone-land:min-h-11 phone-land:min-w-11 border border-line rounded px-1.5 py-0.5 text-xs text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             {expanded ? "Show fewer" : (
               <>
