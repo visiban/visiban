@@ -92,6 +92,10 @@ DEFINITIONS = {
         "later."
     ),
     "throughput": "the number of cards whose first entry into a done column falls in a period.",
+    "forecast": (
+        "the finished cards of past whole days, replayed at random many times, to show when a number of "
+        "cards was finished, or how many were finished by a date, in 50, 85 and 95% of the runs."
+    ),
     "wip": "the number of cards, not archived, currently in each column that is not done.",
     "cumulative_flow": "for each day, the number of cards in each column at the end of that day.",
     "blocked_time": (
@@ -3336,6 +3340,57 @@ def throughput(flow, flow_range, period="week"):
         "median": percentile(counts, 50),
         "samples": samples,
     }
+
+
+class DailyFinishes(NamedTuple):
+    """Cards finished per whole day, oldest first, and the days covered (None when there are none)."""
+
+    first_day: datetime.date | None
+    last_day: datetime.date | None
+    counts: list
+
+
+def _history_first_day(flow, flow_range):
+    """The first bucketed day the scope had cards to finish, or None when it never had any (#1100).
+
+    A board or swimlane younger than the window did not finish zero cards on
+    the days before it existed. Those zeros would pull every forecast later,
+    and its first day often holds the whole setup, so the history starts on the
+    day after the earliest card.
+
+    WHY the ``exists()`` first: ``load_range_flow`` leaves out archived cards
+    that did nothing in the range, so the earliest *loaded* card can be younger
+    than the scope, and real quiet days would be trimmed away. With no card
+    created before the window, every card of the scope is loaded.
+    """
+    first_day = flow_range.first_day
+    opened_before = _base_cards(flow.board, flow.swimlane_id, flow.label_id, flow.parent_id).filter(
+        created_at__lt=flow_range.midnight(first_day),
+    )
+    if opened_before.exists():
+        return first_day
+    # An imported card's history can be older than its row, so its own dates count too.
+    moments = [
+        moment for card in flow.cards for moment in (card.lead_start, card.completion_at, card.created_at) if moment
+    ]
+    if not moments:
+        return None
+    return max(first_day, flow_range.local_date(min(moments)) + datetime.timedelta(days=1))
+
+
+@_section
+def daily_finishes(flow, flow_range):
+    """The forecast's sample: ``throughput`` by day, without the days before the scope had history (#1100).
+
+    Built from ``throughput`` itself, so the forecast and the Throughput chart
+    cannot count a card differently. Today is never in it (see ``FlowRange``).
+    """
+    samples = throughput(flow, flow_range, "day")["samples"]
+    first_day = _history_first_day(flow, flow_range) if samples else None
+    if first_day is None or first_day > flow_range.last_day:
+        return DailyFinishes(None, None, [])
+    skipped = (first_day - flow_range.first_day).days
+    return DailyFinishes(first_day, flow_range.last_day, [sample["count"] for sample in samples[skipped:]])
 
 
 def _band(flow, placement):
