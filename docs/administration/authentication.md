@@ -91,7 +91,7 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 
 What happens the first time someone signs in with a provider depends on whether the provider says it verified their email address:
 
-- **Verified:** the account is created and signed in straight away. If the provider's username is taken, Visiban picks a free one.
+- **Verified:** the account is created and signed in straight away. If the provider's username is taken, Visiban picks a free one. A welcome message names the username and says where to change it.
 - **Not verified, or no address sent:** a **Welcome** page asks the person to check their name, username and email address before the account is created.
 
 | Provider | Welcome page |
@@ -115,6 +115,8 @@ An address entered on the Welcome page is saved as unverified. What follows is s
 
 - People who already have an account are not asked anything.
 - An invited person sees the Welcome page too, when their address is not verified. The invite stays valid until the account is created.
+- If the address typed there already has an account (`none` or `optional`), the page offers to sign in to that account. Signing in there offers to connect the provider.
+- **Sign in instead** drops the sign-up without creating an account.
 - The page holds the sign-up for 10 minutes. After that, or after anyone signs in or out on that browser, the person starts again.
 
 ### Connected accounts and email collisions

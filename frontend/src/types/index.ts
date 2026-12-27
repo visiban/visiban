@@ -4463,3 +4463,20 @@ export interface GroupMoveResult {
   undo_expires_at: string;
   cards_unassigned: number;
 }
+
+/** `GET /api/v1/auth/social-signup/` (#1318): what the provider sent, to prefill the Welcome page. Mirrors `PendingSocialSignupSerializer`. */
+export interface PendingSocialSignup {
+  signup_id: string;
+  provider: string;
+  name: string;
+  username: string;
+  /** The address the provider sent without verifying it, or "". */
+  email: string;
+  email_verification: "none" | "optional" | "mandatory";
+}
+
+/** `POST /api/v1/auth/social-signup/` (#1318). Mirrors `SocialSignupResultSerializer`. */
+export interface SocialSignupResult {
+  /** `verify_email`: nobody is signed in until the address is confirmed. */
+  status: "signed_in" | "verify_email";
+}

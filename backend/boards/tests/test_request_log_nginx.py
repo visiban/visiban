@@ -93,7 +93,7 @@ class NginxRequestLogTests(SimpleTestCase):
         })
 
     def test_no_parameter_of_any_route_is_written(self):
-        pages = [f"/{word}/{PLANTED}" for word in ("join", "share", "confirm-email", "boards", "groups")]
+        pages = [f"/{word}/{PLANTED}" for word in ("join", "share", "confirm-email", "boards", "groups", "welcome")]
         pages += [f"/reset-password/4f/{PLANTED}", f"/login?next=/share/{PLANTED}"]
         for uri in [*planted_routes(), *HTTP_PATHS, *pages, f"/ws/boards/7/?ticket={PLANTED}"]:
             with self.subTest(uri=uri):

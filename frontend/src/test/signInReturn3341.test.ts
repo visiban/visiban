@@ -25,6 +25,6 @@ describe('rememberSignedOutPath (#3341)', () => {
     at('/boards/6', '?b=2')
     expect(sessionStorage.getItem('returnTo')).toBe('/boards/6?b=2')
   })
-  it.each(['/', '/login', '/join/abc', '/share/abc', '/forgot-password', '/reset-password/a/b', '/confirm-email/k'])(
+  it.each(['/', '/login', '/join/abc', '/share/abc', '/forgot-password', '/reset-password/a/b', '/confirm-email/k', '/welcome'])(
     'ignores %s', (p) => { at(p); expect(sessionStorage.getItem('returnTo')).toBeNull() })
 })

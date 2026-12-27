@@ -26,6 +26,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invite_recipient_mismatch: "This invite was sent to a different email address. Sign in with the account that uses that address, or ask for a new invite.",
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
+  email_unverified: "Confirm your email address first. We sent a link to the address on your account.",
 };
 
 /**

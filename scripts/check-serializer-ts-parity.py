@@ -426,6 +426,9 @@ COMPONENT_MAP = {
     "WebhookStatus": "WebhookStatus",
     "WebhookSubscription": "WebhookSubscription",
     "WebhookTestResult": "WebhookTestResult",
+    # The Welcome step of a first provider sign-in (#1318).
+    "PendingSocialSignup": "PendingSocialSignup",
+    "SocialSignupResult": "SocialSignupResult",
 }
 
 

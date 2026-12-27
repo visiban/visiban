@@ -453,6 +453,16 @@ describe('LoginPage', () => {
       expect(sessionStorage.getItem('invite_token')).toBeNull()
     })
 
+    it('tells a provider sign-in with an unconfirmed address what to do (#1318)', async () => {
+      render(
+        <MemoryRouter initialEntries={['/?auth_error=email_unverified']}>
+          <LoginPage onLogin={vi.fn()} />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Confirm your email address first. We sent a link to the address on your account.')).toBeInTheDocument()
+    })
+
     it('shows generic error for unknown auth_error codes', async () => {
       render(
         <MemoryRouter initialEntries={['/?auth_error=unknown_code']}>
