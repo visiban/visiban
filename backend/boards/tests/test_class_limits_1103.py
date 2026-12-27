@@ -268,6 +268,28 @@ class PlacementTests(_ClassTestCase):
                 body = forced.json()
                 self.assertOverride(Card.objects.get(pk=body.get("card", body)["id"]), ["class_wip"], trigger)
 
+    def test_the_assignee_override_covers_a_class_limit_where_the_board_allows_it(self):
+        """The assignee basis (#1923) is one rule for every kind of limit; assigning
+        yourself, a hard limit, or the switch being off refuses it here too."""
+        def attempt(assigned_by, **settings):
+            self.reset()
+            self.set_board(**{**SOFT, "allow_assignee_override": True, **settings})
+            card = self.card("Assigned", "Standard", column=self.proposal, assignee=self.member, assigned_by=assigned_by)
+            return card, self.relabel(card, "Expedite", force=True, override_reason="Customer outage")
+
+        card, resp = attempt(self.admin)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertOverride(card, ["class_wip"], "class_update")
+        self.assertEqual(CardOverride.objects.get(card=card).actor_basis, "assignee")
+        for name, by, settings, status in (
+            ("self-assigned", self.member, {}, 403),
+            ("switch off", self.admin, {"allow_assignee_override": False}, 403),
+            ("hard", self.admin, HARD, 409),
+        ):
+            with self.subTest(name):
+                card, resp = attempt(by, **settings)
+                self.assertEqual((resp.status_code, self.value(card)), (status, "Standard"))
+
     def test_hard_refuses_every_path_and_nobody_can_force(self):
         self.set_board(**HARD)
         for path, run in self.attempts().items():

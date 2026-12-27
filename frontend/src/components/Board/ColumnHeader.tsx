@@ -787,7 +787,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               aria-label={`Column policy for ${column.name}: ${policySummary}`}
               aria-haspopup="dialog"
               aria-expanded={policyRect !== null}
-              title="Column policy"
+              title={classOver ? "Column policy (class over limit)" : "Column policy"}
               onClick={(e) => {
                 e.stopPropagation();
                 const rect = e.currentTarget.getBoundingClientRect();

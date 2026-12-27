@@ -70,6 +70,9 @@ export default function ChoiceRenameOffer({ boardId, fieldId, kind = "check", re
   const offered = renames.length > 0 && (failed || total > 0);
   const blockedInUse = blocked.filter((r) => failed || held(r.from) > 0);
 
+  // A class keeps its limits only when its cards move to the new name with it (#1103).
+  const kept = kind === "class" && offered && !checked ? "" : copy.kept;
+
   let status = "";
   if (needed && failed) status = "Couldn't count the affected cards.";
   else if (needed && !usage) status = "Counting cards…";
@@ -81,7 +84,7 @@ export default function ChoiceRenameOffer({ boardId, fieldId, kind = "check", re
     <div className="text-xs text-fg-secondary">
       {/* The offer says what happens to the old name's cards, so the helper does not say it twice. */}
       <p className="text-fg-muted mb-1.5">
-        {copy.kept}{offered ? "" : copy.stale}{copy.removed}
+        {kept}{offered ? "" : copy.stale}{copy.removed}
       </p>
       <div className="flex flex-wrap items-center gap-2 mb-1.5 empty:mb-0">
         <p ref={statusRef} tabIndex={-1} id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">{status}</p>

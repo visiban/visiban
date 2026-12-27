@@ -77,7 +77,8 @@ def class_cards(*, board, column, name, exclude_card_id=None):
     """The value rows of the active cards in ``column``, any swimlane, of class ``name``.
 
     One row per card (``unique_together`` card and field), so ``.count()`` is a
-    card count. Served by ``cfv_definition_value_idx``.
+    card count. The planner drives from ``cfv_definition_value_idx`` or the
+    cards' column index, whichever is smaller.
     """
     return CustomFieldValue.objects.filter(
         field_definition_id=board.class_of_service_field_id, value=name,

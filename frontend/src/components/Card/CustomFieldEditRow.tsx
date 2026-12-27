@@ -25,6 +25,8 @@ interface Props {
   userTimezone?: string;
   /** Inside a field set block (#2570): an empty value is dashed, or reads "Not set" when read-only. */
   fieldSetCell?: boolean;
+  /** The viewer is a board or site admin, so a limit refusal points at the limit's setting, not at "a board admin" (#1103). */
+  isAdmin?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * "extract a component so the hook isn't called in a loop" shape as
  * `CardDetail`'s single Weight field, just repeated per row here.
  */
-export default function CustomFieldEditRow({ definition, value, disabled, onSave: saveValue, onLateFailure, userDateFormat, userTimezone = "", fieldSetCell = false }: Props) {
+export default function CustomFieldEditRow({ definition, value, disabled, onSave: saveValue, onLateFailure, userDateFormat, userTimezone = "", fieldSetCell = false, isAdmin = false }: Props) {
   const { status, fadingOut, runSave } = useAutosaveStatus();
   const onSave = useLateFailure(saveValue, onLateFailure);
   // #1390: a URL the server refused (400) gets the editor's inline copy next
@@ -57,7 +59,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
     }
     if (!isUrl) {
       setLimitReason(null);
-      const saving = onSave(v).catch((err: unknown) => { setLimitReason(limitBlockedMessage(err)); throw err; });
+      const saving = onSave(v).catch((err: unknown) => { setLimitReason(limitBlockedMessage(err, undefined, true, isAdmin)); throw err; });
       void runSave(saving);
       // Handed back for a dropdown, as for a multi-select: the editor shows the saved choice again (#1103).
       return definition.field_type === "dropdown" ? saving : undefined;

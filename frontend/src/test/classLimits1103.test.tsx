@@ -161,6 +161,8 @@ describe('class refusal copy (#1103)', () => {
   })
   it('explains a refused field save in words, never as the raw code', () => {
     expect(fieldSaveFailureReason(refused(soft))).toMatch(/^Class limit reached/)
+    expect(fieldSaveFailureReason(refused(hard))).toMatch(/ask an admin to raise the class limit\.$/)
+    expect(fieldSaveFailureReason(refused(hard), 'card', true)).toMatch(/or raise the limit in Column settings\.$/)
   })
   it('reads as "class" in card history', () => {
     expect(activityLabel('override_used', { from_value: 'admin', to_value: 'wip,class_wip' })).toBe('WIP and class limits overridden (admin override)')
@@ -184,6 +186,12 @@ describe('a class change refused in the card (#1103)', () => {
     expect(screen.getByRole('button', { name: 'Standard, Class' })).toBeInTheDocument()
     await pick('Fixed date')
     await waitFor(() => expect(screen.queryByTestId('field-limit-reason')).toBeNull())
+  })
+  it('points an admin at the setting, not at an admin', async () => {
+    const onSave = vi.fn().mockRejectedValue(refused(hard))
+    render(<CustomFieldEditRow definition={field} value="Standard" disabled={false} onSave={onSave} isAdmin />)
+    await pick('Expedite')
+    expect(await screen.findByTestId('field-limit-reason')).toHaveTextContent(/or raise the limit in Column settings\.$/)
   })
   it('shows no reason for any other failure', async () => {
     const onSave = vi.fn().mockRejectedValue(new Error('network'))

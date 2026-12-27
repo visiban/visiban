@@ -1260,7 +1260,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       if (!mountedRef.current) {
         const fieldId = patch.custom_field_values?.[0]?.field_definition;
         const name = board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? PATCH_FIELD_LABELS[Object.keys(patch)[0]];
-        toast.notify(lateSaveFailureToast(card, name ?? "Change", err)); // `card`: the saved title, not one typed here.
+        toast.notify(lateSaveFailureToast(card, name ?? "Change", err, viewerIsAdmin)); // `card`: the saved title, not one typed here.
       }
       throw err;
     } finally {
@@ -1268,10 +1268,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
+  // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
+  const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
-    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err)}`);
+    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
     setFieldSaveFailures((n) => n + 1);
   };
   const reportFieldSaveFailure = (what: string, err: unknown) => {
@@ -3662,7 +3664,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     sets={board.custom_field_sets ?? []}
                     values={localCard.custom_field_values}
                     canEdit={canEditContent}
-                    isAdmin={board.current_user_role === "admin"}
+                    isAdmin={viewerIsAdmin}
                     onOpenBoardSettings={onOpenBoardSettings}
                     reveal={revealFieldId}
                     onRevealed={() => setRevealFieldId(null)}
@@ -3710,6 +3712,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   disabled={!canEditContent}
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
+                                  isAdmin={viewerIsAdmin}
                                   onSave={(v) => saveCustomField(definition.id, v)}
                                   onLateFailure={(err) => reportLateCustomField(definition.id, err)}
                                 />

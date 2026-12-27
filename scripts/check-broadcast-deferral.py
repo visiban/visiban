@@ -275,15 +275,15 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "a one-iteration loop, not a per-row storm. Deferred with on_commit."
     ),
     "backend/boards/views/custom_fields.py::CustomFieldDefinitionViewSet._broadcast_tracks_removed": (
-        "One column.updated per column that lost a stage track, or whose class "
-        "limits a choice change rewrote (#1103), then one "
-        "swimlane.updated per lane that lost a track exception, when a "
-        "dimension field is deleted (#2361). All frames go to the one board "
+        "When a dimension field is deleted (#2361), one column.updated per "
+        "column that lost a stage track, then one swimlane.updated per lane "
+        "that lost a track exception. When a choice save rewrites class limits "
+        "(#1103), one column.updated per column it changed. All frames go to the one board "
         "channel, but each carries that column's or lane's own serializer "
         "payload, so they cannot be collapsed into one (same shape as "
         "services/stages.py::record_lane_updates). record_board_event() defers "
         "each publish with on_commit. Bounded by the columns and lanes that "
-        "referenced the one deleted field."
+        "referenced the one saved or deleted field."
     ),
     "backend/boards/views/field_sets.py::broadcast_requirement_columns": (
         "One column.updated per column whose set-complete entry requirement a "

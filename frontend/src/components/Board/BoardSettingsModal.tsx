@@ -2173,7 +2173,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                         ...(canCreateClassField ? [{ value: "create", label: "Create a Class field", description: "Adds a dropdown with Expedite, Fixed date and Standard" }] : []),
                       ]}
                       disabled={creatingClassField}
-                      disabledReason="Creating the Class field…"
+                      disabledReason="Class of service: creating the Class field…"
                     />
                   </div>
                 </section>

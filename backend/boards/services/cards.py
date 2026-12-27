@@ -1577,7 +1577,8 @@ def update_card(
     ``force`` is consulted only when the write raises the card's ``weight`` in
     a column with an enforced ``weight_limit`` (#1428), or puts the card in a
     class of service its column limits (#1103); it then follows the move path's
-    rule — a board admin may override, nobody else.
+    rule (``_require_force``): an admin, or the eligible assignee where the
+    board allows it.
 
     ``expected_version`` is the optimistic-concurrency guard ``move_card``
     already takes, with the same semantics (#1974): ``None`` skips the check

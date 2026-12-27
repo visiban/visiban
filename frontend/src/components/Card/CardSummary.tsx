@@ -266,12 +266,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     } catch (err) {
       // Closed before the answer: nothing here can say it any more (#3508).
       if (!mounted.current) {
-        notify(lateSaveFailureToast(card, board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? "Change", err));
+        notify(lateSaveFailureToast(card, board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? "Change", err, board.current_user_role === "admin" || board.current_user_role === "site_admin"));
         return false;
       }
       // From the popover editor the popover's own alert says it ("Could not save. Your entry is kept."): one channel.
       // Unless that editor was closed (Cancel, Escape) while the save was on its way.
-      if (!opts.inEditor || quickEditRef.current?.fieldId !== fieldId) setEditError(limitBlockedMessage(err, undefined, true, board.current_user_role === "admin") ?? `Could not save: ${failureReason(err)}.`);
+      if (!opts.inEditor || quickEditRef.current?.fieldId !== fieldId) setEditError(limitBlockedMessage(err, undefined, true, board.current_user_role === "admin" || board.current_user_role === "site_admin") ?? `Could not save: ${failureReason(err)}.`);
       return false;
     }
   };

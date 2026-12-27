@@ -9,7 +9,9 @@
 # AlterFields change choices only and run no SQL.
 #
 # Rolling deploys: old pods INSERT boards and columns without naming the new
-# fields; NULL is what "no classes" means.
+# fields; NULL is what "no classes" means. Old code cannot delete a field that a
+# board names as its class field (SET_NULL is done by Django, not the database):
+# see docs/administration/upgrade/1.3-deployment.md.
 #
 # Data: no backfill. Null is what every board does today.
 

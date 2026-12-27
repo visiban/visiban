@@ -573,6 +573,7 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
           {readOnlyRow("Weight limit", column.weight_limit?.toString() ?? "None")}
           {readOnlyRow("Stale after", readOnlyStale)}
         </dl>
+        {classField && !classLimitsEnforced && activeClassLimits(column, classField.id).size > 0 && <p className="mt-3 text-xs text-fg-muted">{CLASS_LIMITS_SHOWN_ONLY}</p>}
         <p className="mt-3 text-xs text-fg-muted" data-testid="column-settings-stale-note">
           {column.is_done
             ? "Cards in a done column are not flagged stale, and are left out of the stale digest, board health and Needs attention."

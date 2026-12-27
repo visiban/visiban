@@ -101,6 +101,13 @@ describe('Column settings class limits (#1103)', () => {
     open({ readOnly: true })
     expect(screen.getByText('Class limits').closest('div')).toHaveTextContent('Expedite 1')
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/^Shown only\./)).toBeNull()
+  })
+
+  it('tells a member the limits are only shown while the board does not enforce WIP limits', () => {
+    board!.enforce_wip_limits = false
+    open({ readOnly: true })
+    expect(screen.getByText('Shown only. WIP limits are not enforced on this board.')).toBeInTheDocument()
   })
 
   it('merges a change made elsewhere around an edited class limit', () => {
@@ -142,6 +149,7 @@ describe('Policy button and popover with class limits (#1103)', () => {
     const user = header({ cards: [card(1, 'Expedite'), card(2, 'Expedite')], wipEnforced: false, isAdmin: false })
     const btn = screen.getByRole('button', { name: /class limits: Expedite Over WIP · 2\/1$/ })
     expect(within(btn).getByTestId('column-class-over')).toBeInTheDocument()
+    expect(btn).toHaveAttribute('title', 'Column policy (class over limit)')
     await user.click(btn)
     const section = screen.getByTestId('policy-class-limits')
     expect(section).toHaveTextContent('Over WIP · 2/1')

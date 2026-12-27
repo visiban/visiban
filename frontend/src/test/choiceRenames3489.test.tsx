@@ -108,6 +108,7 @@ describe("rename offer in the card-field editor (#3489)", () => {
     await rename("Approved", "Signed off");
     await user.click(await screen.findByRole("checkbox", { name: "Update these cards to the new name" }));
     expect(screen.getByText(/will be in no class, and the class's column limits will be removed/)).toBeInTheDocument();
+    expect(screen.queryByText(/A renamed class keeps its column limits/)).toBeNull();
     await user.click(checkbox()!);
     await save();
     expect(sentBody()).toMatchObject({ choices: ["Pending", "Signed off", "Waived"], choice_renames: { Approved: "Signed off" } });
