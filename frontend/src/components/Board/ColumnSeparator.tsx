@@ -1,12 +1,14 @@
 import { useRef } from "react";
 import SeparatorPlus from "./SeparatorPlus";
 import CommitmentBar from "./CommitmentBar";
-import { columnResizePreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort } from "./boardGrid";
+import { columnResizePreview, SEPARATOR_FOCUS_CLASS, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort, type InsertSpot } from "./boardGrid";
 
 interface Props {
   isAdmin: boolean;
-  /** Called on a click (no drag) by an admin. Opens the add-column modal in the parent. */
-  onOpenAdd: () => void;
+  /** Called on a click (no drag) by an admin. Opens the inline name field in the parent (#749). */
+  onOpenAdd: (spot: InsertSpot) => void;
+  /** #749 — an over-limit column is beside this separator: the admin's "+" shows without hover. */
+  persistPlus?: boolean;
   /** Saved width of the column to the left of this separator. Omit (with setWidth) for a click-only separator. */
   currentWidth?: number;
   /** Called while dragging with that column's new saved width. Omit when nothing to the left resizes. */
@@ -26,13 +28,14 @@ interface Props {
  * (#2300), so a drag changes the column's weight (saved width / 220); see
  * `resizedColumnWidth` in boardGrid.ts for how the px drag becomes a saved width.
  */
-export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange, commitment = false }: Props) {
+export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setWidth, sepIndex, hoveredSepIndex, onSepHoverChange, commitment = false, persistPlus = false }: Props) {
   const highlighted = hoveredSepIndex === sepIndex;
   const ref = useRef<HTMLDivElement>(null);
   const setGestureAbort = useGestureAbort();
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
+    const y = e.clientY;
     const startWidth = currentWidth ?? 0;
     // Measured once at the press: the track's layout before the drag.
     const measure = setWidth ? measureTrackLeftOf(ref.current, sepIndex) : null;
@@ -41,7 +44,11 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
     setGestureAbort(startInsertGesture(
       e,
       () => {
-        if (isAdmin) onOpenAdd();
+        const anchor = ref.current;
+        if (!isAdmin || !anchor) return;
+        const rect = anchor.getBoundingClientRect();
+        // The header's field opens under the header row, centered on the separator.
+        onOpenAdd({ anchor, x: rect.left + rect.width / 2, y: Math.max(rect.bottom, y) });
       },
       setWidth
         ? {
@@ -58,7 +65,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
       ref={ref}
       // No fixed width: the separator fills its track of the board's shared grid
       // template (#2300), 16px at the outer edges and 8px between columns.
-      className={`relative flex items-stretch select-none ${setWidth ? "cursor-col-resize" : "cursor-pointer"}`}
+      className={`relative flex items-stretch select-none ${setWidth ? "cursor-col-resize" : "cursor-pointer"} ${SEPARATOR_FOCUS_CLASS}`}
       data-testid="column-separator"
       onMouseEnter={() => onSepHoverChange(sepIndex)}
       onMouseLeave={() => onSepHoverChange(null)}
@@ -70,7 +77,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
 
       {commitment && <CommitmentBar />}
 
-      {isAdmin && highlighted && (
+      {isAdmin && (highlighted || persistPlus) && (
         // z-[2]: above the commitment bar (z-[1]), which sits under the "+" at the track's center (#2931).
         <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
           <SeparatorPlus className="text-[10px]" />

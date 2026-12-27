@@ -25,6 +25,8 @@ export type ActivityEntry = {
   subject?: string;
   /** "board" rows: the lane ids in the order the change replaced, for Restore previous board order (#2699). */
   previousOrder?: number[];
+  /** Move and create rows: the card, for the one-card filter (#761). */
+  cardUid?: string;
 };
 
 /** The drawer's two top-level tabs (#2274). */
@@ -61,6 +63,8 @@ interface Props {
    * `restoreFocusTo` finds the row's button again for when the dialog closes.
    */
   onRestoreBoardOrder?: (previousOrder: number[], restoreFocusTo: () => HTMLElement | null) => void;
+  /** Shift+A on a card summary (#761): Recent lists this card only, until removed. */
+  cardFilter?: { uid: string; title: string; onRemove: () => void };
 }
 
 // Window sizes in milliseconds; 24h is the default per #746 AC.
@@ -105,7 +109,7 @@ const DRAWER_TABS: { id: DrawerTab; label: string }[] = [
 
 export default function BoardActivityDrawer({
   feed, onClose, onOpenHistory, tab: drawerTab = "recent", onTabChange, archivedContent,
-  historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now, onRestoreBoardOrder,
+  historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now, onRestoreBoardOrder, cardFilter,
 }: Props) {
   useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   const tabRefs = useRef<Record<DrawerTab, HTMLButtonElement | null>>({ recent: null, archived: null });
@@ -206,11 +210,14 @@ export default function BoardActivityDrawer({
     if (filterShown) filterPopRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
   }, [filterShown]);
   // A non-default filter must never silently hide events (#746 behavior stays visible).
-  const activeFilters = (tab !== "all" ? 1 : 0) + (timeWindow !== DEFAULT_WINDOW ? 1 : 0);
+  const activeFilters = (tab !== "all" ? 1 : 0) + (!cardFilter && timeWindow !== DEFAULT_WINDOW ? 1 : 0);
 
-  const cutoff = now() - WINDOW_MS[timeWindow];
+  // One card's recent moves are rarely all from today, so the card filter reads the whole week
+  // unless the user picks a window.
+  const shownWindow: TimeWindow = cardFilter && windowSource !== "user" ? "7d" : timeWindow;
+  const cutoff = now() - WINDOW_MS[shownWindow];
 
-  const inWindow = feed.filter((e) => e.timestamp.getTime() >= cutoff);
+  const inWindow = feed.filter((e) => e.timestamp.getTime() >= cutoff && (!cardFilter || e.cardUid === cardFilter.uid));
   const filtered = inWindow.filter((e) => {
     if (tab === "moves") return e.kind === "move" || e.kind === "create";
     if (tab === "members") return e.kind === "member";
@@ -347,12 +354,12 @@ export default function BoardActivityDrawer({
                       key={w.id}
                       type="button"
                       onClick={() => chooseWindow(w.id)}
-                      aria-pressed={timeWindow === w.id}
+                      aria-pressed={shownWindow === w.id}
                       className={`inline-flex items-center gap-1 min-h-6 py-0.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                        timeWindow === w.id ? "px-2 bg-surface-hover text-fg font-medium" : "px-4 text-fg-tertiary hover:text-fg"
+                        shownWindow === w.id ? "px-2 bg-surface-hover text-fg font-medium" : "px-4 text-fg-tertiary hover:text-fg"
                       }`}
                     >
-                      {timeWindow === w.id && <ActiveMark active />}
+                      {shownWindow === w.id && <ActiveMark active />}
                       {w.label}
                     </button>
                   ))}
@@ -374,6 +381,25 @@ export default function BoardActivityDrawer({
         <div className="flex-1 relative overflow-y-auto" tabIndex={0}>{archivedContent}</div>
       ) : (
       <>
+      {cardFilter && (
+        <div className="px-4 pt-2.5">
+          <span data-testid="activity-card-filter" className="inline-flex max-w-full items-center gap-1 rounded border border-info/40 bg-info/10 pl-2 text-xs text-info-on-tint">
+            <span className="truncate" title={cardFilter.title}>Card: {cardFilter.title}</span>
+            <button
+              type="button"
+              onClick={() => {
+                // The chip leaves with the press: keep focus in the drawer.
+                feedRef.current?.focus();
+                cardFilter.onRemove();
+              }}
+              aria-label={`Remove card filter: ${cardFilter.title}`}
+              className="shrink-0 min-h-6 min-w-6 rounded hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </span>
+        </div>
+      )}
       {/* Feed */}
       <div
         ref={feedRef}
@@ -401,7 +427,7 @@ export default function BoardActivityDrawer({
             </button>
           )}
         </div>
-        {windowSource === "auto" && timeWindow === "7d" && filtered.length > 0 && (
+        {!cardFilter && windowSource === "auto" && timeWindow === "7d" && filtered.length > 0 && (
           <p data-testid="activity-window-widened" className="text-xs text-fg-muted pt-2.5">
             Nothing in the last 24 hours. Showing the last 7 days.
           </p>
@@ -410,12 +436,14 @@ export default function BoardActivityDrawer({
           historyStatus === "loading" && !showHistoryError ? (
             <p className="text-fg-tertiary text-center py-8 text-xs">Loading activity…</p>
           ) : historyStatus === "ready" ? (
-            feed.length === 0 ? (
+            cardFilter && inWindow.length === 0 ? (
+              <p className="text-fg-muted italic text-center py-8 text-xs">No activity for this card in the last {WINDOW_WORDS[shownWindow]}</p>
+            ) : feed.length === 0 ? (
               <p className="text-fg-muted italic text-center py-8 text-xs">No activity yet</p>
             ) : inWindow.length === 0 ? (
               <div className="text-center py-8 text-xs space-y-2">
-                <p className="text-fg-muted italic">No activity in the last {WINDOW_WORDS[timeWindow]}</p>
-                {timeWindow !== "7d" && (
+                <p className="text-fg-muted italic">No activity in the last {WINDOW_WORDS[shownWindow]}</p>
+                {shownWindow !== "7d" && (
                   <button
                     type="button"
                     onClick={() => chooseWindow("7d")}

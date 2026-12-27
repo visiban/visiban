@@ -33,7 +33,7 @@ describe('movementActivityEntry', () => {
   it('words a column move like the live row, keyed by the movement id', () => {
     expect(movementActivityEntry(movement())).toEqual({
       id: movementEntryId(3), timestamp: new Date('2026-11-20T10:00:00Z'), kind: 'move',
-      actor: 'Sam Lee', headline: 'moved Lease renewal', subject: 'Lease renewal', detail: 'Intake → Review',
+      actor: 'Sam Lee', headline: 'moved Lease renewal', subject: 'Lease renewal', detail: 'Intake → Review', cardUid: 'card-uid',
     })
   })
 
