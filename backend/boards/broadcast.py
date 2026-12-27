@@ -143,6 +143,16 @@ EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 # ``card_ids`` is always empty while ``reload`` is the only form (decision
 # record "Bounded blocked-peer fan-out", docs/adr/0026-bounded-blocked-peer-fan-out.md).
 EVT_CARD_BULK_UPDATED = "card.bulk_updated"
+# Additive (#2452): ``{card_id}`` on the card's own board when a card-detail
+# extension's record was edited from the card. A re-read ping: a client with
+# that card open re-reads ``GET .../cards/{id}/extensions/``, which filters per
+# viewer. ROLE-GATED (boards.permissions.ROLE_GATED_EVENTS): the extension's
+# ``min_role`` rides beside the envelope as ``audience_min_role``, and the board
+# consumer drops the frame for a subscriber below it, and for everyone when it
+# is absent. Broadcast only, never written to the change feed and never offered
+# to webhooks: neither has a per-extension role filter. It never names the
+# extension, a field or a value.
+EVT_CARD_EXTENSION_CHANGED = "card.extension_changed"
 
 EVT_MEMBER_ADDED = "member.added"
 EVT_MEMBER_UPDATED = "member.updated"
@@ -233,6 +243,7 @@ BOARD_CHANNEL_EVENTS: frozenset[str] = frozenset({
     EVT_CARD_PARENT_CHANGED,
     EVT_CARD_CHILDREN_BULK_CHANGED,
     EVT_CARD_BULK_UPDATED,
+    EVT_CARD_EXTENSION_CHANGED,
     EVT_MEMBER_ADDED,
     EVT_MEMBER_UPDATED,
     EVT_MEMBER_REMOVED,
@@ -266,6 +277,11 @@ INTENTIONALLY_UNHANDLED_BOARD_EVENTS: dict[str, str] = {
         "that did not exist a moment ago. It is broadcast for symmetry with the "
         "group channel (where it does drive the boards list) and to put the row "
         "in the change feed; BoardView has nothing to do with it."
+    ),
+    # Temporary (#2452): the web app's extension editing, later on this same
+    # branch, handles this frame in BoardView and deletes this entry.
+    EVT_CARD_EXTENSION_CHANGED: (
+        "#2452's backend half: the BoardView handler lands with the web editing UI."
     ),
 }
 
@@ -406,8 +422,15 @@ def broadcast_board_event(
     event_id: int | None = None,
     actor_id: int | None = None,
     audience_board_id: int | None = None,
+    audience_min_role: str | None = None,
 ) -> None:
     """Broadcast a board mutation event to all connected WebSocket clients.
+
+    ``audience_min_role`` narrows who receives the frame by role on THIS board
+    (#2452): it rides beside the envelope like ``audience_board_id``, and
+    ``BoardConsumer`` forwards the frame only to a subscriber whose re-checked
+    role ranks at or above it. ``card.extension_changed`` must carry it: the
+    consumer drops that frame for everyone when it is absent (fail closed).
 
     ``audience_board_id`` narrows who receives the frame (#2443): when set, it
     rides on the channel-layer message beside the envelope, like ``actor_id``,
@@ -486,6 +509,8 @@ def broadcast_board_event(
         message["actor_id"] = actor_id
     if audience_board_id is not None:
         message["audience_board_id"] = audience_board_id
+    if audience_min_role is not None:
+        message["audience_min_role"] = audience_min_role
     try:
         async_to_sync(channel_layer.group_send)(f"board_{board_id}", message)
     except Exception as exc:  # noqa: BLE001 — best-effort publish, see docstring

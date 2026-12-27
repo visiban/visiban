@@ -214,7 +214,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3*. `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` and `comment_deleted` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, and `extension_edited` |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked`, `children_removed_board_deleted`, `parent_removed_board_deleted`, `planned_released`, `needed_changed`, `relation_added` and `relation_removed` |
@@ -222,6 +222,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 Limits and exceptions:
 
 - **`comment`:** neither `comment_edited` nor `comment_deleted` stores the comment text: `from_value` and `to_value` are `""`.
+- **`extension_edited`** (*since 1.3*): a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) was edited. It carries only the actor and the time: `from_value` and `to_value` are `""`, and nothing names the extension, the field or the value, because not everyone who reads the history may see the section.
 
 A `relation_added` or `relation_removed` entry (*since 1.3*) is written on **both** cards of the [relation](card-relations.md#relations-since-12).
 

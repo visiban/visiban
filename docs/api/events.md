@@ -236,6 +236,10 @@ readable by every board member like the socket frame). The event pages indexed
 in the [WebSocket event reference](websockets.md#event-reference) list the
 payload shapes for both surfaces.
 
+A frame that carries no `event_id` has no row here: `webhook.changed`,
+`card.extension_changed` and `card.parent_changed` with `siblings: true`
+*(all 1.3+)*.
+
 Two consequences worth knowing:
 
 - **Blocking is a `card.updated` row (since 1.3).** Blocking or unblocking a

@@ -84,7 +84,7 @@ ANALYTICS_EXTENSIONS: list = []
 
 # Card-detail extension sections (#2212, 1.3, EXPERIMENTAL until the first real
 # extension ships; see docs/development/card-detail-extensions.md). The card-level
-# counterpart of ANALYTICS_EXTENSIONS: an in-process app attaches a typed, read-only
+# counterpart of ANALYTICS_EXTENSIONS: an in-process app attaches a typed
 # record to a card (a contract, an initiative's budget) and OSS renders it in the
 # card's Details tab. OSS stays domain-neutral; the extension owns its own model.
 #
@@ -100,7 +100,17 @@ ANALYTICS_EXTENSIONS: list = []
 #             {"title": str <=120, "fields": [{"key", "label", "type", "value",
 #             "display"?, "choices"?}] <=30}; None means "not for this card".
 #             Field types are closed: text, number, date, choice.
-# Read-only in v1: there is no edit path, and a field's extra keys are ignored.
+# Optional editing (#2452); without update() the section is read-only:
+#   "editable": True   on a field: exactly True. Any other extra key is ignored.
+#   edit_min_role      as min_role, but never below "member" and never below the
+#             extension's own min_role. FAIL CLOSED: missing, None or invalid means "admin".
+#   update(card, user, role, values) -> None
+#             values holds only the changed, already validated keys (None clears).
+#             Raise ValidationError to refuse; its text is never shown.
+# update() runs inside the card's row lock and transaction, with no timeout: do
+# database writes only, no network I/O, and put outbound work in
+# transaction.on_commit. If it or the section() call after it raises, everything
+# rolls back. OSS checks the role, own-content rule and values before the call.
 # OSS filters by the caller's resolved board role BEFORE calling section(): an
 # extension above the caller's role is never invoked. At most 10 extensions are
 # called per card. A section that fails validation is dropped whole (never
@@ -114,7 +124,8 @@ ANALYTICS_EXTENSIONS: list = []
 #               CARD_DETAIL_EXTENSIONS.append(MyExtension())
 # Every reader goes through boards.permissions.card_detail_extensions_for_role(role);
 # never iterate this list directly (Security Invariants Rule 12).
-# Served only by GET /api/boards/{b}/cards/{c}/extensions/: never on the card
+# Served only by GET /api/boards/{b}/cards/{c}/extensions/ and the PATCH on
+# .../extensions/{ext_id}/ (services.card_extensions.update_section): never on the card
 # serializer, the board load, MCP, export or the public share.
 CARD_DETAIL_EXTENSIONS: list = []
 

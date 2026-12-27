@@ -1524,7 +1524,7 @@ export interface ParentBoardOption {
 /** Closed field types of a card-detail extension section (#2212, experimental). */
 export type CardExtensionFieldType = 'text' | 'number' | 'date' | 'choice';
 
-/** One read-only field of a card-detail extension section (#2212). */
+/** One field of a card-detail extension section (#2212); read-only unless `editable` is `true` (#2452). */
 export interface CardExtensionField {
   key: string;
   label: string;
@@ -1532,6 +1532,8 @@ export interface CardExtensionField {
   value: string | number | null;
   display?: string;
   choices?: string[];
+  /** Since 1.3 (#2452): `true` when the reader may edit this field; otherwise absent, never `false`. */
+  editable?: boolean;
 }
 
 /** The Card-tab section an extension record renders in (#2905); `about` when the extension declares none. */
@@ -4481,4 +4483,14 @@ export interface PlannedReleaseParentMove {
   column_name: string;
   /** Null once the mover's account is deleted. */
   moved_by: BoardUser | null;
+}
+
+/** Body of `PATCH /boards/{b}/cards/{c}/extensions/{ext_id}/` (#2452): only the fields that change; `null` clears one. */
+export interface CardExtensionUpdate {
+  values: Record<string, string | number | null>;
+}
+
+/** The 200 body of that `PATCH`: the section as the caller now sees it, or `null` when the edit made it disappear. */
+export interface CardExtensionUpdateResult {
+  section: CardExtensionSection | null;
 }

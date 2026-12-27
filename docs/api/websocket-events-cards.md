@@ -16,6 +16,7 @@ Card events, the `override`, `entry_unmet` and `sibling_positions` fields, and w
 | `card.parent_changed` | Since 1.3: these cards' parent link or sibling counts changed | `{ "card_ids": [<int>, ...] }`, ids only |
 | `card.children_bulk_changed` | Since 1.3: one change on a child board affected what its parents' boards show | `{ "parent_ids": [<int>, ...] }`, ids only |
 | `card.bulk_updated` | Since 1.3: one write changed more cards on this board than it is worth a `card.updated` frame each, or brought back hidden dimension plans | `{ "card_ids": [], "reload": true }`, ids only |
+| `card.extension_changed` | Since 1.3 (#2452): a card extension's section was edited on this card | `{ "card_id": <int> }`, id only |
 
 **Yes, but:**
 
@@ -102,6 +103,14 @@ A child board here is a board whose cards are linked as children of cards on thi
 - **`card.bulk_updated`, delivery:** One frame per board, and one change-feed row and webhook delivery, whatever the number of cards.
 - **`card.bulk_updated`, clients:** Additive: a client that does not handle it (it ignores unknown events, as it should) keeps showing the old `blocker_count`, blocked indicator, choice name or missing dimension plans on those cards until its next resync or board read. Subscribe to `card.bulk_updated` as well as `card.updated` if you track `blocker_count`, custom field values or dimension plans.
 - **`card.bulk_updated`, payload:** Re-read the board (`GET /api/v1/boards/{id}/full/`), as for `card.parent_changed` with `reload`. `card_ids` is always empty and `reload` always `true` in this release; treat any frame of this event as a reload. It never carries card fields.
+
+**`card.extension_changed`**
+
+- **`card.extension_changed`, clients:** If that card is open, re-read [`GET /boards/{id}/cards/{card_id}/extensions/`](card-relations.md#get-apiv1boardsboard_idcardsidextensions). Ignore it for any other card: nothing on the board or the card object changed.
+- **`card.extension_changed`, who receives it:** Only subscribers whose board role is at or above the extension's `min_role`, so it is not a sign that another section exists. It never names the extension, a field or a value.
+- **`card.extension_changed`, delivery:** Frame only, with no `event_id`. It is never written to the [change feed](events.md) and no [webhook](webhooks.md) delivers it, so re-read the sections after a reconnect.
+- **`card.extension_changed`, own edits:** The editor's own sockets receive it too.
+- Experimental, like the extension endpoints.
 
 !!! note "Entry override fields on card objects (since 1.3)"
 
