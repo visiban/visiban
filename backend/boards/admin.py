@@ -1312,6 +1312,8 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
     readonly_fields = (
         "computed_health_status", "health_computed_at", "health_computed_counts",
         "health_status_changed_at", "health_status_changed_by", "health_status_note",
+        # #1456: written only by the lane PATCH, which checks the board setting.
+        "custom_field_order",
     )
     event_created = _broadcast.EVT_SWIMLANE_CREATED
     event_updated = _broadcast.EVT_SWIMLANE_UPDATED
@@ -1421,7 +1423,16 @@ class SwimlaneAdmin(ContainerChangedAdminMixin, _BoardEventAdminMixin, admin.Mod
         cannot be refused after validation, so the admin drops the deleted
         id instead, with the delete's own rule: a list left empty becomes
         null.
+
+        ``custom_field_order`` (#1456) is not on the form, but the save writes
+        every column: re-read it too, or this save would bring back an order a
+        reset cleared after the page was read. A lane leaving its board leaves
+        its order behind, since the ids are the old board's fields.
         """
+        obj.custom_field_order = (
+            Swimlane.objects.filter(pk=obj.pk, board_id=obj.board_id)
+            .values_list("custom_field_order", flat=True).first()
+        )
         ids = obj.limit_column_ids
         if not isinstance(ids, list):
             return
@@ -1597,6 +1608,9 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
         "health_status_changed_at", "health_status_changed_by", "health_status_note",
         "computed_health_status", "health_computed_at", "health_computed_counts",
         "default_child_board", "parent_name_singular", "parent_name_plural",
+        # #1456: turning it off clears every lane's own order, which only
+        # PATCH /boards/{id}/ does.
+        "per_swimlane_field_order",
     )
     stale_save_message = (
         "This board was changed after this page was opened, so nothing was saved. "

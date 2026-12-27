@@ -66,6 +66,8 @@ from ..serializers import (
 )
 from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
 from ..services import board_preview as _board_preview
+from ..services.lane_field_order import clear_lane_orders
+from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from ..services.card_links import announce_cards_removal, check_flag_flip
 from ..services.feed import (
@@ -722,6 +724,13 @@ class BoardViewSet(
             # Lane details cap (#2439): materializes a legacy board's tiers and
             # refuses a cap below the Details count, against the locked rows.
             serializer.recheck_lane_details_cap_under_lock(board)
+            # One field order for every lane again (#1456): the lanes' own
+            # orders go in the same write, so none comes back if the setting is
+            # turned on later. A lane order write takes this board row first.
+            reset_lane_ids = (
+                clear_lane_orders(board.pk)
+                if serializer.validated_data.get("per_swimlane_field_order") is False else []
+            )
             # Two-tier card links (#2208): refuse a flip that would invalidate
             # existing card links (#1104), decided against the locked row.
             # card_links.create_link takes this same board lock, so a flip and
@@ -780,6 +789,10 @@ class BoardViewSet(
                 from ..services.stages import record_pinned_lane_updates
 
                 record_pinned_lane_updates(board_id, self.request.user.id)
+            # The reset lanes before board.updated (#1456): the other order would
+            # leave a client holding orders the board no longer allows. After
+            # save(), since a lane's payload reads the stored board.
+            record_lane_updates(board_id, reset_lane_ids, self.request.user.id)
             if board.group_id != old_group_id:
                 # A group-derived admin role can end with the group change; a
                 # share link enabled through it ends with it (#1865), as on

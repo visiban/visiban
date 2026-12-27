@@ -1157,6 +1157,19 @@ AUTO_HEALTH_BOARD_FIELDS = [
 ]
 
 
+class JsonIntegerField(serializers.IntegerField):
+    """An integer that must arrive as a JSON number.
+
+    DRF's ``IntegerField`` turns ``true`` into 1 and ``"7"`` into 7. In a list of ids that
+    would quietly name a different row than the client meant.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, int) or isinstance(data, bool):
+            self.fail("invalid")
+        return data
+
+
 class SwimlaneDefaultTeamField(serializers.ListField):
     """``default_team`` (#2211): the lane's team as user ids, in team order.
 
@@ -1206,6 +1219,23 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
         # (visiban.parsers), but still not this field's validation error.
         allow_null=True, allow_empty=False, required=False,
         help_text=field_enforcement.SWIMLANE_LIMIT_COLUMN_IDS,
+    )
+    # This lane's own field order (#1456). Every member reads it: the lane details
+    # list the fields in it, and the ids are those of definitions every board
+    # reader already gets. Resolved against the board's fields under the board lock
+    # (services.lane_field_order), so an unknown id is dropped there, not refused here.
+    custom_field_order = serializers.ListField(
+        child=JsonIntegerField(), allow_null=True, required=False,
+        help_text=(
+            "This swimlane's own field order (#1456): swimlane custom field ids, or null "
+            "to follow the board order. Applies to the lane details and Edit swimlane, "
+            "only while the board's per_swimlane_field_order is true; the band always "
+            "uses the board order. Ids of deleted fields are ignored and fields not "
+            "listed follow in board order. At most 30 ids, no duplicates; ids that are "
+            "not fields of this board are dropped, and an empty list is stored as null. "
+            "Writable by board admins; a non-null order is refused while "
+            "per_swimlane_field_order is false."
+        ),
     )
 
     # Lane health status (#2243). A plain ChoiceField, not
@@ -1320,6 +1350,8 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "id", "uid", "name", "position", "color", "is_collapsed",
             "created_at", "custom_field_values",
             "wip_limit", "weight_limit", "limit_enforcement", "limit_column_ids",
+            # Additive (#1456).
+            "custom_field_order",
             "health_status",
             # Additive (#2245).
             "effective_health_status", "health_status_origin", *AUTO_HEALTH_COMPUTED_FIELDS,
@@ -1439,6 +1471,24 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
             )
         return wanted
 
+    def validate_custom_field_order(self, value):
+        """The shape only (#1456); which ids are fields of this board is settled under the lock.
+
+        The length is checked here rather than as ``max_length`` for the reason
+        given on ``limit_column_ids``.
+        """
+        from .services.lane_field_order import MAX_ORDER_LENGTH
+
+        if value is None:
+            return None
+        if len(value) > MAX_ORDER_LENGTH:
+            raise serializers.ValidationError(
+                f"Ensure this field has no more than {MAX_ORDER_LENGTH} elements."
+            )
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("A field can be listed only once.")
+        return value
+
     def validate_default_team(self, value):
         """Every id must be an active, non-viewer person listed as a board member (#2211).
 
@@ -1523,6 +1573,8 @@ class SwimlaneAdminSerializer(SwimlaneSerializer):
             "id", "uid", "name", "contact_email", "notes", "position", "color",
             "is_collapsed", "created_at", "custom_field_values",
             "wip_limit", "weight_limit", "limit_enforcement", "limit_column_ids",
+            # Additive (#1456).
+            "custom_field_order",
             "health_status",
             # Additive (#2245).
             "effective_health_status", "health_status_origin", *AUTO_HEALTH_COMPUTED_FIELDS,
@@ -6791,7 +6843,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended"]
         read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -7512,7 +7564,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "columns", "swimlanes",
             "cards", "labels", "members", "custom_field_definitions",
             "swimlane_custom_field_definitions", "staleness_threshold_days", "stale_warning_pct",
-            "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
+            "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
             "archived_card_count", "share_link_active", "event_cursor",
             "health_status", "effective_health_status", "health_status_source",
             *HEALTH_HISTORY_FIELDS,

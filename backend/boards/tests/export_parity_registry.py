@@ -115,6 +115,7 @@ EXPORTED = {
         "show_row_chip_field_names": "show_row_chip_field_names",
         "always_show_column_rules": "always_show_column_rules",  # #3174
         "lane_details_cap": "lane_details_cap",
+        "per_swimlane_field_order": "per_swimlane_field_order",  # #1456
         "health_status": "health_status", "health_status_note": "health_status_note",
         "health_review_days": "health_review_days", "health_auto_enabled": "health_auto_enabled",
         "health_off_track_cards": "health_off_track_cards",
@@ -140,6 +141,7 @@ EXPORTED = {
         "color": "color", "wip_limit": "wip_limit", "weight_limit": "weight_limit",
         "limit_enforcement": "limit_enforcement", "limit_column_ids": "limit_columns",
         "health_status": "health_status", "default_team": "default_team",
+        "custom_field_order": "custom_field_order",  # #1456
     },
     "SwimlaneTeamMember": {"user": "default_team"},
     "SwimlaneTrackException": {"field_definition": "not_applicable_tracks"},
