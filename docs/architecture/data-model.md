@@ -351,7 +351,7 @@ Saved filters are private to the owning user; there is no sharing across board m
 
 - `sort` (a rule that names fields by id) and `lane_ids` (an order made by hand) are both kept; `kind` says which applies.
 - `is_active` is false while the user looks at the board order.
-- `seen_board_order` is the shared order the user last looked at, so a change made while they were away is noticed after its `BoardEvent` row is pruned.
+- `seen_board_order` is the shared order the user last looked at, so a change made while they were away is noticed after its `BoardEvent` row is pruned. It also moves with the user's own reorders, and takes in new lanes, while no change by someone else is unseen.
 
 ### Notification
 

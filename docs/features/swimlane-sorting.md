@@ -84,6 +84,7 @@ Open the Lane order popover. Under **Who sees this order**, choose **Just for me
 - **When someone changes the board order**, My order stays as it is: "Dana Okafor changed the board order. Your view is unchanged." **See the new board order** opens the comparison, and **Dismiss** clears the message.
     - A sorted view keeps its sort, but tied lanes and pinned lanes follow the board order, so they can change places. The message then leaves out "Your view is unchanged." To settle ties another way, choose a tie-breaker.
     - Adding or deleting a lane is not a change of the board order, and shows no message.
+    - When the last change does not name its author, for example one made through the API, the message reads "The board order was changed."
 - **If a change can't be saved**, it stays on screen with a warning and **Try again**. If your view can't be loaded, the board order shows and says so.
 
 An admin's moves in My view change only that admin's view. To change the board for everyone, choose **Board order** first.

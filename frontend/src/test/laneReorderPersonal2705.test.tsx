@@ -29,6 +29,8 @@ const PRIORITY = { id: 7, name: 'Priority', field_type: 'dropdown', choices: ['C
 // Board order Alpha, Bravo, Charlie; by Priority Bravo, Alpha, Charlie.
 const LANES = [lane(1, 'Alpha', 'Low'), lane(2, 'Bravo', 'Critical'), lane(3, 'Charlie')]
 const DEFS = [PRIORITY]
+const phone = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.on }))
 const NO_CHANGE = 'The board order did not change.'
 const sortView = (): LaneView => ({ is_active: true, kind: 'sort', lane_ids: [3, 1, 2], sort: { key: 'f:7', reverse: false, then_by: null, empty_first: false, pins: [], label: 'Priority', then_by_label: null } })
 const manual = (lane_ids: number[]): LaneView => ({ is_active: true, kind: 'manual', sort: null, lane_ids })
@@ -38,11 +40,11 @@ let clock = 0
 const applyBoardOrder = vi.fn()
 const bodies = () => put.mock.calls.map((c) => c[1])
 
-function Harness({ id, lanes, hidden, isAdmin }: { id: number; lanes: Swimlane[]; hidden: number[]; isAdmin: boolean }) {
+function Harness({ id, lanes, defs, hidden, isAdmin }: { id: number; lanes: Swimlane[]; defs: SwimlaneCustomFieldDefinition[]; hidden: number[]; isAdmin: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const personal = useLaneView(id, true, true)
   const { notify } = useToast()
-  const laneSort = useLaneSort({ personal, swimlanes: lanes, laneFieldDefs: DEFS, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  const laneSort = useLaneSort({ personal, swimlanes: lanes, laneFieldDefs: defs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const live = useLiveLaneOrder({ ordered: laneSort.ordered, sortOn: !!laneSort.sort, quietBoardOrder: !!laneSort.mine, boardOrderIds: useMemo(() => lanes.map((l) => l.id), [lanes]) })
   const [preview, setPreview] = useState<number[] | null>(null)
   const displayed = preview ? lanesInMyOrder(live.displayed, preview) : live.displayed
@@ -75,10 +77,10 @@ async function renderBoard({ view, change = null, lanes = LANES, hidden = [], is
     return { view: server, board_order_change: change }
   })
   const id = boardId++
-  const tree = (l: Swimlane[]) => <ToastProvider><MemoryRouter><Harness id={id} lanes={l} hidden={hidden} isAdmin={isAdmin} /></MemoryRouter></ToastProvider>
+  const tree = (l: Swimlane[], defs = DEFS) => <ToastProvider><MemoryRouter><Harness id={id} lanes={l} defs={defs} hidden={hidden} isAdmin={isAdmin} /></MemoryRouter></ToastProvider>
   const r = render(tree(lanes))
   await waitFor(() => expect(screen.getByRole('button', { name: /^Lanes: My view/ })).toBeInTheDocument())
-  return { user: userEvent.setup(), withLanes: (l: Swimlane[]) => r.rerender(tree(l)) }
+  return { user: userEvent.setup(), withLanes: (l: Swimlane[]) => r.rerender(tree(l)), withDefs: (defs: SwimlaneCustomFieldDefinition[]) => r.rerender(tree(lanes, defs)) }
 }
 const order = () => within(screen.getByRole('list', { name: 'order' })).getAllByRole('listitem').map((li) => li.textContent)
 const handle = (name: string) => screen.getByRole('button', { name: `Reorder ${name}` })
@@ -90,6 +92,7 @@ const heard = (text: string) => waitFor(() => expect(screen.getAllByRole('status
 beforeEach(() => {
   vi.resetAllMocks()
   clock = 0
+  phone.on = false
   seen.mockResolvedValue(undefined)
   vi.mocked(deleteLaneView).mockResolvedValue(undefined)
 })
@@ -260,6 +263,20 @@ describe('The Reorder lanes list in My view (#2705)', () => {
     expect(document.querySelector('[data-toast-id]')).toBeNull()
     await user.click(screen.getByText('Sort field deleted'))
     expect(screen.queryByRole('button', { name: /^Move Charlie/ })).not.toBeInTheDocument()
+    expect(saveBoardOrder).not.toHaveBeenCalled()
+  })
+
+  it('on a phone, closes when the field of the view is deleted while it is open, and the sheet stays', async () => {
+    phone.on = true
+    const { user, withDefs } = await renderBoard({ view: sortView(), isAdmin: true })
+    await user.click(screen.getByRole('button', { name: /^Lanes: My view/ }))
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    expect(screen.getByRole('button', { name: 'Move Charlie up' })).toBeInTheDocument()
+    // No press: one outside the sheet would close all of it, list or not.
+    withDefs([])
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Lanes: Board order/, hidden: true })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /^Move Charlie/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Lane order' })).toBeInTheDocument()
     expect(saveBoardOrder).not.toHaveBeenCalled()
   })
 

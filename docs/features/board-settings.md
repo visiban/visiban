@@ -188,4 +188,4 @@ The public board endpoint is rate-limited to **120 requests per hour per IP addr
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Under **Display**, board admins see who last changed the board order and when, and how many members use their own order, for example "3 of 14 members use their own lane order". It never says who or shows their order, though on a board with two members the count can give it away. There is nothing to set here: each person resets their own [My view](swimlane-sorting.md#my-view).
+Under **Display**, board admins see who last changed the board order and when (left out when the last change does not name anyone, for example a new lane put in its place), and how many members use their own order, for example "3 of 14 members use their own lane order". It never says who or shows their order, though on a board with two members the count can give it away. There is nothing to set here: each person resets their own [My view](swimlane-sorting.md#my-view).

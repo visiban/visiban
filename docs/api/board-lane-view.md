@@ -50,7 +50,7 @@ The caller's view. With none saved it is `200` with `"view": null`, never a `404
 | `view.sort` | object \| null | The sort rule, below |
 | `view.lane_ids` | array of integers | The order made by hand. A swimlane deleted since is left out. One on the board but not listed was added since, and belongs at the end |
 | `board_order_change` | object \| null | Set while the view is active and someone else changed the board order since the caller last looked at it |
-| `board_order_change.changed_by` | string \| null | Who changed it last. `null` when it is not known: the event was pruned, the person has left the board, or they are a site admin with no role on it and the caller is not a site admin |
+| `board_order_change.changed_by` | string \| null | Who changed it last, other than the caller. `null` when it is not known, see [below](#who-changed-it-last) |
 
 | `sort` field | Type | Description |
 |---|---|---|
@@ -61,7 +61,20 @@ The caller's view. With none saved it is `200` with `"view": null`, never a `404
 | `pins` | array of integers | Swimlanes kept on top, in board order |
 | `label`, `then_by_label` | string \| null | Read-only. The field's current name ("Sum of" and the name for `sum:`), or the name it had when the view was saved if it was deleted since. `null` for a built-in key, for a field the caller may not read, and for a deleted field that was admin-only when saved |
 
-Adding, deleting or renaming a swimlane is not a change of order, and neither is a reorder that was put back or one the caller made last.
+Adding, deleting or renaming a swimlane is not a change of order, and neither is a reorder that was put back or one the caller made. A change by someone else that the caller has not looked at is still reported after the caller's own reorder.
+
+**Watch out:**
+
+- **A new swimlane counts once the caller has seen it.** Moving one that was added since is a change of order only after a `PUT`, a `seen/` or a reorder by the caller.
+- **Putting a new swimlane in place is part of adding it.** This is a [reorder](board-swimlanes.md) without `board_order` that moves only the last swimlane, with no other reorder since it was created. If you move such a swimlane later on purpose, send `board_order` with it, and it is reported.
+
+#### Who changed it last
+
+`changed_by`, and `last_changed_by` in the [summary](#lane-order-summary), are `null` when:
+
+- **The newest reorder does not say why.** Only a reorder sent with `board_order` has a name here, as the web app sends for a lane moved by hand or a saved sort. Adding a swimlane at a chosen place posts a reorder without it, and so does a plain API reorder. To be named, send `"board_order": {"reason": "manual"}`.
+- **The event was pruned,** after 30 days by default.
+- **The person has left the board,** or is a site admin with no role on it and the caller is not a site admin.
 
 `board_order_change` becomes `null` again when the caller sends `board_order: true` to `seen/`, turns the view off, or turns it back on with `PUT`, or when the shared order is put back. A `PUT` to a view that is already active does not clear it.
 
@@ -131,8 +144,8 @@ Who last changed the board order, and how many members use their own. Board admi
 
 | Field | Type | Description |
 |---|---|---|
-| `last_changed_by` | string \| null | `null` when it is not known, as for `changed_by`, or when no reorder is on record |
-| `last_changed_at` | string \| null | `null` when no reorder is on record: none was made, or its event was pruned (after 30 days by default) |
+| `last_changed_by` | string \| null | `null` when it is not known, see [Who changed it last](#who-changed-it-last), or when no reorder is on record |
+| `last_changed_at` | string \| null | The newest reorder, one that put a new swimlane in place included. `null` when no reorder is on record: none was made, or its event was pruned (after 30 days by default) |
 | `member_count` | integer | The board's own members, group members included |
 | `own_order_count` | integer | Members whose view is active |
 

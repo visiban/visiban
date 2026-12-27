@@ -178,6 +178,7 @@ class LaneViewStore {
   private async send(op: Op) {
     let saved: Pick<Snapshot, "view" | "boardOrderChange"> | null = null;
     let ok = true;
+    const noticeBefore = this.snap.boardOrderChange;
     try {
       if (op.kind === "put") {
         const { view, board_order_change } = await saveLaneView(this.boardId, op.body);
@@ -194,6 +195,8 @@ class LaneViewStore {
       if (!saved) { this.set({ saveFailures: this.snap.saveFailures + 1 }); return; }
       // The server has not heard yet that the change was looked at, or which lanes joined the end meanwhile.
       if (this.seen?.board_order) saved.boardOrderChange = null;
+      // A teammate's reorder that arrived during the request, or a look at one, is newer than this answer.
+      if (this.snap.boardOrderChange !== noticeBefore) saved.boardOrderChange = this.snap.boardOrderChange;
       if (this.seen?.lanes && saved.view) saved.view = { ...saved.view, lane_ids: [...new Set([...saved.view.lane_ids, ...this.seen.lanes])] };
       this.set({ ...saved, saveFailures: 0 });
     }
@@ -209,8 +212,8 @@ export interface LaneViewApi extends Snapshot {
   waiting: boolean;
   /** Shows and saves a whole record. Does nothing until the record has loaded. */
   write: (body: LaneViewWrite) => void;
-  /** Deletes the record, with a toast that offers Undo. */
-  reset: () => Promise<void>;
+  /** Deletes the record, with a toast that offers Undo. `clean` is applied to what Undo saves, when it is pressed. */
+  reset: (clean?: (body: LaneViewWrite) => LaneViewWrite) => Promise<void>;
   retryLoad: () => void;
   noticeLanes: (ids: number[]) => void;
   /** This user just added the lane, so it is not new to them. */
@@ -244,7 +247,7 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
     return () => { shown.current = null; dismiss(MY_VIEW_TOAST_KEY); };
   }, [store, dismiss]);
   const write = useCallback((body: LaneViewWrite) => { dismiss(MY_VIEW_TOAST_KEY); store.write(body); }, [store, dismiss]);
-  const reset = useCallback(async () => {
+  const reset = useCallback(async (clean = (body: LaneViewWrite) => body) => {
     const { view } = store.getSnapshot();
     if (!view) return;
     const result = await store.clear();
@@ -255,7 +258,7 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
         key: MY_VIEW_TOAST_KEY,
         variant: "success",
         title: "You're back on the board order. Your view was cleared.",
-        action: { label: "Undo", onAction: () => write(laneViewBody(view)), undo: true },
+        action: { label: "Undo", onAction: () => write(clean(laneViewBody(view))), undo: true },
       });
   }, [store, notify, write]);
 

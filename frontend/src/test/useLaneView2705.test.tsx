@@ -168,6 +168,22 @@ describe('useLaneView what was looked at', () => {
     expect(seen).toHaveBeenCalledTimes(1)
   })
 
+  it('a reorder that arrives while a save is under way keeps its notice', async () => {
+    const { result } = await loaded(manual([1, 2]))
+    const d = deferred<LaneViewState>()
+    put.mockReturnValueOnce(d.promise)
+    act(() => { result.current!.write(manual([2, 1])) })
+    act(() => { result.current!.noteBoardOrderChange('Dana Okafor', false) })
+    d.resolve(answer(manual([2, 1])))
+    await flush()
+    expect(result.current?.boardOrderChange).toEqual({ changed_by: 'Dana Okafor', viewMoved: false })
+    // Nothing newer came during the next one, so its answer decides.
+    put.mockResolvedValueOnce(answer(manual([1, 2])))
+    act(() => { result.current!.write(manual([1, 2])) })
+    await flush()
+    expect(result.current?.boardOrderChange).toBeNull()
+  })
+
   it('going back to the board order, or a reset, clears it; a live change shows only while My view is on', async () => {
     const result = await started()
     put.mockResolvedValue(answer({ ...manual([1, 2]), is_active: false }))

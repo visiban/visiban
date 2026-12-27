@@ -1757,16 +1757,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
     const origin = laneFrameOrigin(event, currentUserIdRef.current);
+    const reorder = event.event === "swimlane.reordered" ? event.data as { swimlanes?: { id: number }[]; board_order?: unknown } : null;
+    const reorderedIds = (reorder?.swimlanes ?? []).map((l) => l.id);
     if (origin.remote) {
       liveLanesRef.current?.noteRemote(laneFrameSubject(event));
       if (origin.boardOrderAuthor !== undefined) {
         liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
-        const ids = (event.data as { swimlanes: { id: number }[] }).swimlanes.map((l) => l.id);
-        const before = (boardRef.current?.swimlanes ?? []).map((l) => l.id).filter((id) => !unplacedLanesRef.current.has(id));
-        if (laneOrderDiffers(before, ids)) laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor, laneSortRef.current?.movesWith(ids));
-        for (const id of ids) unplacedLanesRef.current.delete(id);
+        // Placing a new lane sends no `board_order`. A move by hand or a saved sort does, and a new lane can be what it moves.
+        const before = (boardRef.current?.swimlanes ?? []).map((l) => l.id).filter((id) => reorder?.board_order || !unplacedLanesRef.current.has(id));
+        if (laneOrderDiffers(before, reorderedIds)) laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor, laneSortRef.current?.movesWith(reorderedIds));
       }
     }
+    // The viewer's own reorder leaves every lane in its place as well.
+    for (const id of reorderedIds) unplacedLanesRef.current.delete(id);
     if (event.event === "swimlane.created") {
       // The reorder can come first; then the lane is on the board, in its place.
       const { id } = event.data as { id: number };

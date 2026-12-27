@@ -184,6 +184,26 @@ describe('Who sees this order (#2705)', () => {
     expect(bodies()).toEqual([{ is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }])
   })
 
+  it('Undo of a reset brings the order made by hand back when the field of the kept sort is gone', async () => {
+    const { user } = await renderControl({ view: { is_active: true, kind: 'manual', sort: sortBy('f:99', { label: 'Region' }), lane_ids: [3, 1, 2] } })
+    await waitFor(() => expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo']))
+    await user.click(screen.getByRole('button', { name: 'Reset to board order' }))
+    await user.click(await within(await screen.findByTestId('toast-region')).findByRole('button', { name: 'Undo' }))
+    expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo'])
+    // The server refuses a body that names a deleted field.
+    expect(bodies()).toEqual([{ is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }])
+  })
+
+  it('Undo of a reset leaves out a sort whose field was deleted after the reset', async () => {
+    const { user, withDefs } = await renderControl({ view: { is_active: true, kind: 'manual', sort: sortBy('f:8'), lane_ids: [3, 1, 2] } })
+    await waitFor(() => expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo']))
+    await user.click(screen.getByRole('button', { name: 'Reset to board order' }))
+    const undo = await within(await screen.findByTestId('toast-region')).findByRole('button', { name: 'Undo' })
+    withDefs([field(7, 'Priority')])
+    await user.click(undo)
+    expect(bodies()).toEqual([{ is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }])
+  })
+
   it('says a failed load, blocks Just for me, and Try again brings the view', async () => {
     get.mockRejectedValueOnce(new Error('500'))
     const { user } = await renderControl({ view: { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] } })

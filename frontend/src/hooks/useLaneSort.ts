@@ -125,9 +125,8 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const writeView = personal?.write;
-  const saveView = useCallback((body: LaneViewWrite) => {
-    writeView?.(withUsableSort(body, (key) => optionsRef.current.some((o) => o.key === key)));
-  }, [writeView]);
+  const usableBody = useCallback((body: LaneViewWrite) => withUsableSort(body, (key) => optionsRef.current.some((o) => o.key === key)), []);
+  const saveView = useCallback((body: LaneViewWrite) => { writeView?.(usableBody(body)); }, [writeView, usableBody]);
 
   // A viewer applying a sort retires any "turned off" / "can't use" notice: it
   // described the old sort. The fallback effect below uses `writeSort` so it
@@ -206,7 +205,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
       saveFailures: personal.saveFailures,
       retryLoad: personal.retryLoad,
       retrySave: () => saveView(saved),
-      reset: () => { setNotice(null); void personal.reset(); },
+      reset: () => { setNotice(null); void personal.reset(usableBody); },
       justForMe: (shown) => show(personal.view ? saved
         : sort ? { ...saved, kind: "sort", sort: laneSortToView(sort) }
         : { ...saved, lane_ids: shown }),
@@ -218,7 +217,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
       boardOrderSeen: personal.boardOrderSeen,
       viewUnchanged,
     };
-  }, [personal, saveView, fromUrl, writeSort, sort, viewUnchanged]);
+  }, [personal, saveView, usableBody, fromUrl, writeSort, sort, viewUnchanged]);
 
   // A lane My order does not list was added since. The view takes it in, or it would be "new" at every visit.
   const noticeLanes = personal?.noticeLanes;

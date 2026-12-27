@@ -7895,6 +7895,32 @@ describe('BoardView and My view (#2705)', () => {
     expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
   })
 
+  it('a lane added earlier and then moved by hand is a new board order', async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    reordered([DELTA, ALPHA, BRAVO, CHARLIE], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+  })
+
+  it("the viewer's own reorder is no news, and leaves a lane added before it in its place", async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    send('swimlane.reordered', { swimlanes: [BRAVO, ALPHA, CHARLIE, DELTA], board_order: { reason: 'manual', actor_id: fakeUser.id, actor_name: 'Me' } })
+    expect(notice()).toBeNull()
+    reordered([DELTA, BRAVO, ALPHA, CHARLIE])
+    expect(notice()).toBe('The board order was changed.')
+  })
+
+  it.each(['created', 'reordered'])("the viewer's own insert is no news either (%s frame first)", async (first) => {
+    await renderPage(MINE)
+    // The board shows it in its place before either frame comes back.
+    const placed = [ALPHA, DELTA, BRAVO, CHARLIE]
+    act(() => setLanes(() => placed))
+    const frames = [() => created(DELTA), () => reordered(placed)]
+    for (const frame of first === 'created' ? frames : frames.reverse()) frame()
+    expect(notice()).toBeNull()
+  })
+
   it('neither is a deleted lane, or an insert sent before the deletion', async () => {
     await renderPage(MINE)
     reordered([ALPHA, CHARLIE])
@@ -7920,6 +7946,9 @@ describe('BoardView and My view (#2705)', () => {
     reordered([CHARLIE, BRAVO, ALPHA], 'Dana Okafor')
     expect(notice()).toBe('Dana Okafor changed the board order.')
     await waitFor(() => expect(shown()).toEqual([21, 22, 20]), { timeout: 4000 })
+    // One notice, not also the one for a sort that is not saved.
+    expect(document.querySelector('[data-status-line="order"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Your sort is still on.')
     // The message covers both changes: one more that moves nothing does not take it back.
     reordered([BRAVO, CHARLIE, ALPHA], 'Dana Okafor')
     expect(notice()).toBe('Dana Okafor changed the board order.')

@@ -78,11 +78,28 @@ class _Base(TestCase):
     def sorted_by(self, key, **sort):
         return {"is_active": True, "kind": "sort", "sort": {"key": key, **sort}}
 
-    def reorder(self, order, user=None):
+    def reorder(self, order, user=None, reason="manual"):
+        """As the web app sends a lane moved by hand; ``reason=None`` is a plain API reorder."""
+        body = {"order": order, **({"board_order": {"reason": reason}} if reason else {})}
         response = _client(user or self.owner).post(
-            f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/", {"order": order}, format="json",
+            f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/", body, format="json",
         )
         self.assertEqual(response.status_code, 200, response.content)
+
+    def order(self):
+        return list(self.board.swimlanes.order_by("position", "id").values_list("id", flat=True))
+
+    def add_lane(self, user=None):
+        response = _client(user or self.owner).post(
+            f"/api/v1/boards/{self.board.pk}/swimlanes/", {"name": f"New {len(self.order())}"}, format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        return response.json()["id"]
+
+    def place(self, lane_id, at, user=None):
+        """The second request of the web app's "insert a lane here"."""
+        order = [i for i in self.order() if i != lane_id]
+        self.reorder([*order[:at], lane_id, *order[at:]], user, reason=None)
 
 
 class AccessTests(_Base):
@@ -370,6 +387,130 @@ class BoardOrderChangeTests(_Base):
         self.reorder(self.ids[::-1], admin)
         self.assertIsNone(self.change(admin))
 
+    def test_your_own_reorder_stays_yours_when_someone_adds_a_lane_or_its_event_is_pruned(self):
+        admin = self.users["admin"]
+        self.put(self.manual(), admin)
+        self.reorder(self.ids[::-1], admin)
+        self.place(self.add_lane(), 1)
+        self.assertIsNone(self.change(admin))
+        BoardEvent.objects.all().delete()
+        self.assertIsNone(self.change(admin))
+
+    def test_your_own_reorder_does_not_hide_a_change_you_have_not_seen(self):
+        admin = self.users["admin"]
+        a, b, c, d = self.ids
+        self.put(self.manual(), admin)
+        self.reorder([b, a, c, d])
+        self.reorder([b, a, d, c], admin)
+        self.assertEqual(self.change(admin), {"changed_by": "Olga Owner"})
+        self.seen({"board_order": True}, admin)
+        self.reorder([a, b, c, d], admin)
+        self.assertIsNone(self.change(admin))
+
+    def test_someone_elses_reorder_leaves_your_seen_order_alone_and_an_inactive_view_too(self):
+        self.put(self.manual())
+        viewer = self.users["viewer"]
+        self.put({**self.manual(), "is_active": False}, self.owner)
+        self.put(self.manual(), viewer)
+        self.reorder(self.ids[::-1])
+        self.assertEqual(
+            set(map(tuple, BoardLaneView.objects.values_list("seen_board_order", flat=True))), {tuple(self.ids)},
+        )
+
+    def test_whoever_only_adds_a_lane_is_not_named(self):
+        admin = self.users["admin"]
+        self.put(self.manual())
+        self.reorder(self.ids[::-1])
+        self.assertEqual(self.change(), {"changed_by": "Olga Owner"})
+        self.place(self.add_lane(admin), 1, admin)
+        self.assertEqual(self.change(), {"changed_by": None})
+        self.reorder(self.ids + [i for i in self.order() if i not in self.ids], admin)
+        self.assertIsNone(self.change())
+
+    def test_a_plain_api_reorder_is_reported_without_a_name(self):
+        self.put(self.manual())
+        self.reorder(self.ids[::-1], reason=None)
+        self.assertEqual(self.change(), {"changed_by": None})
+
+    def test_a_lane_added_since_then_moved_is_a_change_once_it_was_seen(self):
+        see = {
+            "seen lanes": lambda new: self.seen({"lanes": [new]}),
+            "a save": lambda new: self.put(self.sorted_by("name")),
+        }
+        for name, look in see.items():
+            for reason in ("manual", None):
+                with self.subTest(look=name, reason=reason):
+                    self.put({**self.manual(), "is_active": False})
+                    self.put(self.sorted_by("name") if name == "a save" else self.manual())
+                    new = self.add_lane()
+                    self.place(new, len(self.order()) - 1)
+                    look(new)
+                    self.assertIsNone(self.change())
+                    self.reorder([new, *[i for i in self.order() if i != new]], reason=reason)
+                    self.assertIsNotNone(self.change())
+
+    def test_a_new_lane_moved_by_hand_is_a_change_even_before_any_other_reorder(self):
+        self.put(self.manual())
+        new = self.add_lane()
+        self.seen({"lanes": [new]})
+        self.reorder([new, *self.ids])
+        self.assertEqual(self.change(), {"changed_by": "Olga Owner"})
+
+    def test_looking_at_a_new_lane_does_not_mark_an_unseen_change_as_seen(self):
+        self.put(self.manual())
+        self.reorder(self.ids[::-1])
+        new = self.add_lane()
+        self.seen({"lanes": [new]})
+        self.assertIsNotNone(self.change())
+        self.assertIsNotNone(self.put(self.manual())["board_order_change"])
+
+    def test_adding_a_lane_at_a_place_is_never_a_change_whenever_it_is_seen(self):
+        # The lane is created at the end and placed by a second request; the client can look in between.
+        looks = {
+            "between, seen": (lambda new: self.seen({"lanes": [new]}), None),
+            "between, saved": (lambda new: self.put(self.manual()), None),
+            "after": (None, lambda new: self.seen({"lanes": [new]})),
+            "never": (None, None),
+        }
+        for by in (self.owner, self.users["admin"]):
+            for name, (between, after) in looks.items():
+                with self.subTest(by=by.username, look=name):
+                    for user in (self.member, self.users["admin"]):
+                        self.put({**self.manual(), "is_active": False}, user)
+                        self.put(self.manual(), user)
+                    new = self.add_lane(by)
+                    if between:
+                        between(new)
+                    self.place(new, 1, by)
+                    if after:
+                        after(new)
+                    self.assertIsNone(self.change())
+                    self.assertIsNone(self.change(self.users["admin"]))
+
+    def test_the_whole_sequence(self):
+        admin = self.users["admin"]
+        a, b, c, d = self.ids
+        self.put(self.manual(), admin)
+        self.reorder([b, a, c, d])
+        self.assertEqual(self.change(admin), {"changed_by": "Olga Owner"})
+        self.seen({"board_order": True}, admin)
+        self.assertIsNone(self.change(admin))
+        new = self.add_lane()
+        self.seen({"lanes": [new]}, admin)
+        self.place(new, 2)
+        self.assertEqual(self.order(), [b, a, new, c, d])
+        self.assertIsNone(self.change(admin))
+        self.reorder([new, b, a, c, d])
+        self.assertEqual(self.change(admin), {"changed_by": "Olga Owner"})
+        # Their own reorder does not count as looking at it; after a look, their next one is not news.
+        self.reorder([new, b, a, d, c], admin)
+        self.assertEqual(self.change(admin), {"changed_by": "Olga Owner"})
+        self.seen({"board_order": True}, admin)
+        self.reorder([d, c, b, a, new], admin)
+        self.assertIsNone(self.change(admin))
+        self.reorder([a, b, c, d, new])
+        self.assertEqual(self.change(admin), {"changed_by": "Olga Owner"})
+
     def test_a_reorder_that_was_put_back_and_added_or_deleted_lanes_are_not_a_change(self):
         self.put(self.manual())
         self.reorder(self.ids[::-1])
@@ -443,6 +584,14 @@ class SummaryTests(_Base):
         self.assertEqual((body["last_changed_by"], body["member_count"], body["own_order_count"]), ("Admin Person", 5, 2))
         self.assertIsNotNone(body["last_changed_at"])
 
+    def test_it_does_not_name_whoever_only_added_a_lane(self):
+        self.reorder(self.ids[::-1])
+        self.assertEqual(self.summary()["last_changed_by"], "Olga Owner")
+        self.place(self.add_lane(self.users["admin"]), 1, self.users["admin"])
+        body = self.summary()
+        self.assertIsNone(body["last_changed_by"])
+        self.assertIsNotNone(body["last_changed_at"])
+
     def test_a_removed_member_and_a_hidden_site_admin_are_not_counted(self):
         hidden = User.objects.create_user(username="hidden", password="x")
         User.objects.filter(pk=hidden.pk).update(can_access_all_content=True)
@@ -480,6 +629,20 @@ class QueryCountTests(_Base):
                 board=self.board, user=User.objects.create_user(username=f"m{i}", password="x"), role="member",
             )
         self.assertEqual(self._count(), before)
+
+    def test_a_reorder_pays_one_lane_view_query_and_one_more_only_to_write(self):
+        def lane_view_queries(run):
+            with CaptureQueriesContext(connection) as queries:
+                run()
+            return [q["sql"].split()[0] for q in queries if "board_lane_views" in q["sql"]]
+
+        self.put(self.manual())
+        new = self.add_lane()
+        self.assertEqual(lane_view_queries(lambda: self.reorder(self.order()[::-1])), ["SELECT"])
+        self.reorder([*self.ids, new])
+        self.assertEqual(lane_view_queries(lambda: self.place(self.add_lane(), 0)), ["SELECT"])
+        self.put(self.manual(), self.owner)
+        self.assertEqual(lane_view_queries(lambda: self.reorder(self.order()[::-1])), ["SELECT", "UPDATE"])
 
     def test_every_board_load_pays_three_queries_when_there_is_no_view(self):
         self.get()  # warm the per-process caches

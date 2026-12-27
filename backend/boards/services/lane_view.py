@@ -1,21 +1,23 @@
 """My view: one user's own swimlane order on one board (#2705, ADR 0040).
 
 Every function takes the board the caller was already authorized for, and reads
-or writes only that user's row. Nothing here broadcasts, records a board event
+or writes only that user's row; :func:`note_reorder` alone also writes what other
+users have seen. Nothing here broadcasts, records a board event
 or writes ``Swimlane.position``: the order is private to its owner.
 
-:func:`save_own_view`, :func:`clear_own_view` and :func:`mark_seen` expect the caller to hold the
-board row lock, which is what makes two first saves by one user leave one row.
+:func:`save_own_view`, :func:`clear_own_view`, :func:`mark_seen` and :func:`note_reorder` expect the
+caller to hold the board row lock, which is what makes two first saves by one user leave one row.
 """
 
 from typing import NamedTuple
 
 from django.contrib.auth import get_user_model
+from django.db.models import Exists, Q
 from rest_framework.exceptions import ValidationError
 
 from ..broadcast import EVT_SWIMLANE_REORDERED
 from ..models import (
-    BoardEvent, BoardLaneView, BoardMembership, CustomFieldDefinition, SwimlaneCustomFieldDefinition,
+    BoardEvent, BoardLaneView, BoardMembership, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition,
 )
 from ..permissions import SITE_ADMIN, site_admin_roster_visible
 from ..utils import _get_effective_member_ids
@@ -86,17 +88,24 @@ def _own(board, user):
     return BoardLaneView.objects.filter(board=board, user=user).first()
 
 
-def _last_reorder(board):
+def _last_reorder(board, not_by=None):
     """``(actor_id, created_at)`` of the newest reorder still in the feed, or ``(None, None)``.
+
+    *not_by* leaves out that user's own. ``actor_id`` is None unless the event says why the order changed
+    (``board_order``): placing a new lane posts a reorder without it, and whoever only added a lane must not
+    be named as the one who changed the order. A plain API reorder looks the same, so it goes unnamed too.
 
     Only event retention bounds the scan when a board has none. That is accepted: it runs for the admin
     summary and while a changed order is unseen, never on a load without a view.
     """
-    row = (
-        BoardEvent.objects.filter(board_id=board.pk, event=EVT_SWIMLANE_REORDERED)
-        .order_by("-id").values_list("actor_id", "created_at").first()
-    )
-    return row or (None, None)
+    events = BoardEvent.objects.filter(board_id=board.pk, event=EVT_SWIMLANE_REORDERED)
+    if not_by is not None:
+        events = events.exclude(actor_id=not_by)
+    row = events.order_by("-id").values_list("actor_id", "created_at", "data__board_order__reason").first()
+    if row is None:
+        return None, None
+    actor_id, created_at, reason = row
+    return (actor_id if reason else None), created_at
 
 
 def _actor_name(board, actor_id, member_ids, reader, role):
@@ -123,9 +132,8 @@ def _actor_name(board, actor_id, member_ids, reader, role):
 def _board_order_change(board, user, role, view, order):
     if not view.is_active or not _order_differs(view.seen_board_order, order):
         return None
-    actor_id, _ = _last_reorder(board)
-    if actor_id == user.pk:
-        return None
+    # Never the user's own: note_reorder keeps theirs out of the difference, so someone else's is in it.
+    actor_id, _ = _last_reorder(board, not_by=user.pk)
     members = _get_effective_member_ids(board, site_admin_ids=())
     return {"changed_by": _actor_name(board, actor_id, members, user, role)}
 
@@ -207,6 +215,7 @@ def save_own_view(board, user, role, data):
     if view.pk is None or (data["is_active"] and not view.is_active):
         # Turning the view on starts from the board order on screen now.
         view.seen_board_order = order
+    _take_in_new_lanes(view, order)
     view.is_active = data["is_active"]
     view.kind = data["kind"]
     view.sort = sort
@@ -221,6 +230,51 @@ def clear_own_view(board, user):
     own.delete()
 
 
+def _take_in_new_lanes(view, order):
+    """With nothing unseen, *order* is what was seen, lanes added since included.
+
+    A lane that is not in ``seen_board_order`` can be moved without the order differing.
+    """
+    if not _order_differs(view.seen_board_order, order):
+        view.seen_board_order = order
+
+
+def _places_new_lane(board, previous, new):
+    """A condition that holds if this reorder only puts a new lane in its place; None if it cannot be that.
+
+    A lane is created at the end, and the web app then sends a plain reorder to put it where it was inserted.
+    So: only the last lane moves, and nothing was reordered since it was created.
+    """
+    if not previous or previous == new or [i for i in new if i != previous[-1]] != previous[:-1]:
+        return None
+    created = Swimlane.objects.filter(pk=previous[-1]).values("created_at")
+    return ~Exists(BoardEvent.objects.filter(
+        board_id=board.pk, event=EVT_SWIMLANE_REORDERED, created_at__gte=created,
+    ))
+
+
+def note_reorder(board, user, previous, new, has_reason):
+    """Before *user*'s reorder is written: move ``seen_board_order`` along where it is not news.
+
+    - *user*'s own row: they know their own change. Only if nothing was unseen, though: a change by someone
+      else that they have not looked at stays unseen, and is still reported after theirs.
+    - Everyone who has seen exactly *previous*, if this only places a new lane (*has_reason* is false: no
+      ``board_order``). They have seen the lane at the end, and adding a lane is not a change of order.
+
+    One indexed read when there is nothing to write. Called before the swimlane rows are locked, because a
+    user delete also takes lane-view rows before swimlane rows.
+    """
+    whose = Q(user=user)
+    placed = None if has_reason else _places_new_lane(board, previous, new)
+    if placed is not None:
+        whose |= Q(seen_board_order=previous) & Q(placed)
+    rows = BoardLaneView.objects.filter(whose, board=board, is_active=True).values_list("pk", "seen_board_order")
+    known = [pk for pk, seen in rows if not _order_differs(seen, previous)]
+    if known:
+        # update(), not save(): a row deleted with its user since the read is no error.
+        BoardLaneView.objects.filter(pk__in=known).update(seen_board_order=new)
+
+
 def mark_seen(board, user, lanes=None, board_order=False):
     """Record what *user* has now looked at. Does nothing when they have no view."""
     view = _own(board, user)
@@ -232,6 +286,7 @@ def mark_seen(board, user, lanes=None, board_order=False):
         view.lane_ids = _on_board([*view.lane_ids, *lanes], order)
     if board_order:
         view.seen_board_order = order
+    _take_in_new_lanes(view, order)
     view.save(update_fields=["lane_ids", "seen_board_order", "updated_at"])
 
 
