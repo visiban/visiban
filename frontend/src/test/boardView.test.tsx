@@ -7850,7 +7850,7 @@ describe('BoardView and My view (#2705)', () => {
 
   function Page() {
     const [, setTick] = React.useState(0)
-    rerenderBoard = () => setTick((n) => n + 1)
+    React.useEffect(() => { rerenderBoard = () => setTick((n) => n + 1) }, [])
     const personal = useLaneView(1, true, true)
     return <LaneViewContext.Provider value={personal}><BoardView currentUser={fakeUser} /></LaneViewContext.Provider>
   }
