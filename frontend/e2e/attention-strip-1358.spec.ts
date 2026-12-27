@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect, type Page } from './fixtures/test'
+import { test, expect, type Page, type WebSocketRoute } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD, COLUMN_DONE, COLUMN_TODO, SWIMLANE, USER } from './fixtures/board'
 
@@ -27,7 +27,9 @@ const attention = {
   items_total: 7, sampled: true,
 }
 
-async function open(page: Page, { on = true, theme = 'light', cards: drawn = cards, respond = (n: number) => { void n; return { status: 200, body: attention as unknown } } } = {}) {
+type Reply = { status: number; body: unknown }
+
+async function open(page: Page, { on = true, theme = 'light', cards: drawn = cards, respond = (n: number): Reply | Promise<Reply> => { void n; return { status: 200, body: attention } } } = {}) {
   let requests = 0
   await page.addInitScript(([id, isOn, t]) => {
     localStorage.setItem('user:prefs:theme', t as string)
@@ -38,14 +40,19 @@ async function open(page: Page, { on = true, theme = 'light', cards: drawn = car
   await routeAuth(page)
   await page.route(/\/api\/v1\/auth\/(user|me)\/$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...USER, theme }) }))
   await routeBoard(page, { ...board, cards: drawn } as unknown as typeof BOARD_FULL)
-  await page.route(/\/metrics\/attention\//, (route) => {
+  let socket: WebSocketRoute | undefined
+  await page.routeWebSocket(`**/ws/boards/${board.id}/`, (ws) => {
+    socket = ws
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+  })
+  await page.route(/\/metrics\/attention\//, async (route) => {
     requests += 1
-    const { status, body } = respond(requests)
+    const { status, body } = await respond(requests)
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   })
   await page.goto(`/boards/${board.id}`)
   await expect(page.locator('[data-board-scroll]')).toBeVisible()
-  return { requests: () => requests }
+  return { requests: () => requests, send: (event: string, data: object) => socket!.send(JSON.stringify({ event, data })) }
 }
 const strip = (page: Page) => page.getByRole('group', { name: 'Needs attention' })
 const boardTop = async (page: Page) => (await page.locator('[data-board-scroll]').boundingBox())!.y
@@ -154,14 +161,34 @@ test.describe('touch targets', () => {
   }
 })
 
-test('every state keeps the same height, and a refusal waits for a press', async ({ page }) => {
+test('every state keeps the same height', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 })
-  const { requests } = await open(page, {
-    respond: (n) => n === 1 ? { status: 503, body: { code: 'analytics_timeout' } } : { status: 200, body: { ...attention, items: [], cards: [], items_total: 0 } },
+  let answerFirst: (reply: Reply) => void = () => {}
+  const first = new Promise<Reply>((resolve) => { answerFirst = resolve })
+  const failed = { status: 500, body: {} }
+  const { send } = await open(page, {
+    respond: (n) => n === 1 ? first : n === 2 ? { status: 200, body: { ...attention, items: [], cards: [], items_total: 0 } } : failed,
   })
+  const keepsHeight = async (text: string) => {
+    await expect(strip(page)).toContainText(text)
+    expect((await strip(page).boundingBox())!.height).toBeCloseTo(41, 0)
+  }
+  await keepsHeight('Checking cards…')
+  answerFirst(failed)
+  await keepsHeight("Couldn't load this list.")
+  await strip(page).getByRole('button', { name: 'Retry' }).click()
+  await keepsHeight('Nothing needs attention.')
+  send('card.deleted', { card_uid: cards[4].uid })
+  await keepsHeight('Cards changed')
+  await strip(page).getByRole('button', { name: 'Update' }).click()
+  await keepsHeight("Couldn't update. Showing")
+})
+
+test('a refusal is remembered and waits for a press', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  const { requests } = await open(page, { respond: () => ({ status: 503, body: { code: 'analytics_timeout' } }) })
   await expect(strip(page)).toContainText('This took longer than the server allows. Ask your administrator.')
   await expect(strip(page).getByRole('button')).toHaveCount(0)
-  expect((await strip(page).boundingBox())!.height).toBeCloseTo(41, 0)
   // Leaving the Board tab and coming back shows the stored refusal; it does not ask again.
   await page.keyboard.press('a')
   await expect(strip(page)).toHaveCount(0)

@@ -203,6 +203,13 @@ describe('cardsFingerprint', () => {
     expect(cardsFingerprint([...base, card(3)])).not.toBe(at)
     expect(cardsFingerprint([base[0]])).not.toBe(at)
   })
+  it('changes when a blocked card is given a waiting date (#1842)', () => {
+    const blocked = { blocked_at: '2026-12-01T00:00:00Z' }
+    const at = cardsFingerprint([card(1, blocked)])
+    expect(cardsFingerprint([card(1, { ...blocked, blocked_until: '2999-01-01' })])).not.toBe(at)
+    // A date that has come is not a wait.
+    expect(cardsFingerprint([card(1, { ...blocked, blocked_until: '2000-01-01' })])).toBe(at)
+  })
   it('ignores order, position, text and archived cards', () => {
     const at = cardsFingerprint(base)
     expect(cardsFingerprint([base[1], card(1, { position: 9, title: 'Renamed' })])).toBe(at)

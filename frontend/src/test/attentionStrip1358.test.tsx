@@ -203,9 +203,17 @@ describe('AttentionStrip (#1358)', () => {
     const face = board.firstElementChild as HTMLElement
     face.getBoundingClientRect = () => ({ width: 10, height: 10, left: 0, top: 0, right: 10, bottom: 10 }) as DOMRect
     face.scrollIntoView = vi.fn()
+    // A sticky header covers the card once it has scrolled into view: the board is scrolled clear of it.
+    const header = board.appendChild(document.createElement('div'))
+    header.style.position = 'sticky'
+    header.getBoundingClientRect = () => ({ bottom: 20 }) as DOMRect
+    Object.defineProperty(board, 'scrollTop', { value: 100, writable: true })
+    document.elementFromPoint = vi.fn().mockReturnValueOnce(header).mockReturnValue(face)
     setup()
     await user.click((await screen.findAllByTestId('attention-item'))[0])
     expect(face.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    expect(board.scrollTop).toBe(72)
+    Reflect.deleteProperty(document, 'elementFromPoint')
     board.remove()
   })
 
@@ -228,6 +236,18 @@ describe('AttentionStrip (#1358)', () => {
     act(() => { document.dispatchEvent(new Event('visibilitychange')) })
     expect(get).toHaveBeenCalledTimes(1)
     fireEvent.pointerLeave(strip())
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    clock.mockRestore()
+  })
+
+  it('holds an automatic refresh while focus is on it, and runs it when focus leaves', async () => {
+    setup()
+    await screen.findAllByTestId('attention-item')
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 16 * 60_000)
+    act(() => items()[0].focus())
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(get).toHaveBeenCalledTimes(1)
+    act(() => items()[0].blur())
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
     clock.mockRestore()
   })

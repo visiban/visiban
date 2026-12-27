@@ -20,6 +20,13 @@ describe('attention reasons (#1358)', () => {
     expect(reasons(over, ctx)).toEqual([{ text, tone: 'danger' }])
   })
 
+  it('leaves out the manual block of a waiting card, listed for another card\'s block (#1842)', () => {
+    const waiting = { blocked_at: '2026-12-24T10:00:00Z', blocked_reason: 'waiting on legal', blocked_until: '2027-02-01' }
+    expect(reasons({}, { card: waiting })).toEqual([{ text: 'Blocked', tone: 'danger' }])
+    // Once the date has come the manual block counts again.
+    expect(reasons({}, { card: { ...waiting, blocked_until: '2026-12-27' } })[0].text).toBe('Blocked 3d: waiting on legal')
+  })
+
   it('never uses the API blocked_days as the length of this block: it adds up every block', () => {
     expect(reasons({ blocked_days: 41, age_days: 62 }, { card: blockedCard(null) })[0].text).toBe('Blocked 3d')
   })

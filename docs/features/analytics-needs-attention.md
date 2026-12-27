@@ -57,7 +57,7 @@ The board can show the top of this list in one line under its toolbar. It is off
 
 **How fresh it is:**
 
-- The list does not change by itself while you work. When cards are added, removed, moved, blocked or unblocked, the line says "Cards changed". Press **Update** to get the new list.
+- The list does not change by itself while you work. When a card is added, removed, moved to another column, blocked or unblocked, or starts or stops waiting until a date, the line says "Cards changed". Press **Update** to get the new list.
 - A card that is finished or removed keeps its place, dimmed, until the next update.
 - The list also refreshes when you open the board or come back to its browser tab, if it is more than 15 minutes old.
 

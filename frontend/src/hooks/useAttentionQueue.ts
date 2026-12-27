@@ -3,6 +3,7 @@ import { analyticsErrorKind, withAnalyticsBusyRetry, type AnalyticsErrorKind } f
 import { getFlowAttention } from "../api/flowMetrics";
 import type { Card, FlowAttention } from "../types";
 import { isCardBlocked } from "../utils/blockedState";
+import { isWaiting, waitingToday } from "../utils/cardWaiting";
 
 /**
  * The board's "Needs attention" answer (#1358, ADR 0037).
@@ -54,18 +55,19 @@ export function resetAttentionQueueCache(): void {
 }
 
 /**
- * What the server's rule can change on without time passing: which cards there are, their columns and
- * whether each is blocked. Order-independent, so a reorder is not a change, and a number rather than a
+ * What the server's rule can change on without time passing: which cards there are, their columns,
+ * whether each is blocked and whether it is waiting until a date (#1842). Order-independent, so a reorder is not a change, and a number rather than a
  * copy, because it is recomputed on every card update of a board that may hold thousands.
  */
 export function cardsFingerprint(cards: readonly Card[]): string {
   let sum = 0;
   let count = 0;
+  const today = waitingToday();
   for (const card of cards) {
     if (card.archived_at != null) continue;
     let h = Math.imul(card.id ^ 0x9e3779b9, 0x85ebca6b);
     h = Math.imul((h ^ (h >>> 13)) + card.column, 0xc2b2ae35);
-    h = Math.imul((h ^ (h >>> 16)) + (isCardBlocked(card) ? 1 : 2), 0x27d4eb2f);
+    h = Math.imul((h ^ (h >>> 16)) + (isCardBlocked(card) ? 1 : 2) + (isWaiting(card, today) ? 2 : 0), 0x27d4eb2f);
     sum = (sum + (h ^ (h >>> 15))) | 0;
     count += 1;
   }

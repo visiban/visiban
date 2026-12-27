@@ -1,6 +1,7 @@
 import type { Card, FlowAttention, FlowAttentionItem } from "../types";
 import { dayUnit, formatNumber } from "../components/Board/flowMetrics/flowFormat";
 import { blockedElapsedMs, formatBlockedDuration } from "./blockedState";
+import { isWaiting, waitingToday } from "./cardWaiting";
 import { staleAttentionReason } from "./staleness";
 
 /**
@@ -19,7 +20,7 @@ const days = (n: number) => `${formatNumber(n)} ${dayUnit(n)}`;
 
 interface ReasonContext {
   /** The card as the board has it now, when it is still there. */
-  card?: Pick<Card, "blocked_at" | "blocked_reason">;
+  card?: Pick<Card, "blocked_at" | "blocked_reason" | "blocked_until">;
   columnName?: string;
   p85: number | null;
   /** Length of the measured window, in days. */
@@ -29,9 +30,12 @@ interface ReasonContext {
 
 /** "Blocked 3d: waiting on legal", "Blocked 3d" with no text, "Blocked" when only another card blocks it. */
 function blockedText(item: FlowAttentionItem, card: ReasonContext["card"], now: number): string {
+  // A waiting card (#1842) is listed only for another card's block, so its own block, time and text stay
+  // out, as they do in the server's `block_reason`.
+  const manual = card?.blocked_at && !isWaiting(card, waitingToday(now)) ? card : null;
   // The live card's own clock: the API's `blocked_days` adds up every block since the card started.
-  const head = card?.blocked_at ? `Blocked ${formatBlockedDuration(blockedElapsedMs(card.blocked_at, now), 1)}` : "Blocked";
-  const text = (card?.blocked_at ? card.blocked_reason ?? "" : item.block_reason ?? "").trim();
+  const head = manual?.blocked_at ? `Blocked ${formatBlockedDuration(blockedElapsedMs(manual.blocked_at, now), 1)}` : "Blocked";
+  const text = (manual ? manual.blocked_reason ?? "" : item.block_reason ?? "").trim();
   return text ? `${head}: ${text}` : head;
 }
 

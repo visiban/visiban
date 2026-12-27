@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import { getFlowAttention } from '../api/flowMetrics'
 import { resetAttentionQueueCache } from '../hooks/useAttentionQueue'
@@ -277,5 +277,10 @@ describe('BoardView — Needs attention strip (#1358)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open in Analytics' }))
     expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
     expect(strip()).not.toBeInTheDocument()
+    // The strip is gone, so focus goes to the Analytics tab, not <body>, one frame later. Waiting for a frame of
+    // our own, queued after it, beats polling: a failed poll formats this whole tree and outlasts the timeout.
+    await act(() => new Promise<void>((resolve) => { window.requestAnimationFrame(() => resolve()) }))
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('page')
+    expect(document.activeElement?.textContent).toBe('Analytics')
   })
 })
