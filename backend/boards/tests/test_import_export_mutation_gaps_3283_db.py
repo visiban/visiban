@@ -6,10 +6,13 @@ These need a database; the tests that do not are in
 
 import io
 import json
+import shutil
+import tempfile
 from types import SimpleNamespace
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from rest_framework.response import Response
 
 from accounts.models import User
@@ -225,6 +228,14 @@ class ExportTests(_Base):
 
 class JsonExportDefaultsAndPagingTests(_Fixture):
     """The written JSON export and the paged deleted-card history (#3357)."""
+
+    def setUp(self):
+        super().setUp()
+        media_root = tempfile.mkdtemp(prefix="wt3283-")
+        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
+        media = override_settings(MEDIA_ROOT=media_root)
+        media.enable()
+        self.addCleanup(media.disable)
 
     def test_no_files_are_gathered_unless_asked(self):
         card = self._card("One", self.todo, self.lane_a, 0)
