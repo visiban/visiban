@@ -176,7 +176,8 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
   above, under the same ownership gate as any card edit; a swimlane value needs board admin.
 - **Orphans are kept.** Renaming or removing a choice never rewrites stored values: the
   old entry is returned as stored and may be kept or dropped on later writes to that card or
-  swimlane, but not added anywhere else. Render it like any other value.
+  swimlane. It cannot be added anywhere it is not already stored. Render it like any other
+  value.
 - `field_type` follows the same freeze rule as every type — it cannot change once any value
   exists — so there is no conversion path to or from `"dropdown"`.
 - **Clients that do not recognize `"multi_select"`** should render the value as plain text;

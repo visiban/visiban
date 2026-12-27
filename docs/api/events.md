@@ -400,7 +400,7 @@ A consumer that replays rows into local state should skip the content fields of 
 
 Events are kept for `BOARD_EVENT_RETENTION_DAYS` days (default `30`) and removed by a management command. Nothing expires on its own: **an install that never runs the pruner grows the `board_events` table forever**.
 
-Retention is the only bound on history: any reader with board access gets every retained row, whenever they joined, filtered as in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
+Retention bounds how much history the feed returns: any reader with board access gets every retained row, whenever they joined, filtered as in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
 
 **Watch out:** Run the pruner on a schedule:
 
