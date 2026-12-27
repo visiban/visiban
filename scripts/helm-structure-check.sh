@@ -3093,6 +3093,8 @@ check_analytics_process() {
   # Replicas follow the backend unless backend.analyticsProcess.replicaCount is set.
   local want args got
   for want in "3|--set backendReplicaCount=3" \
+    "1|--set backendReplicaCount=null" \
+    "0|--set backendReplicaCount=0" \
     "4|--set backendAutoscaling.enabled=true --set backendAutoscaling.minReplicas=4" \
     "5|--set backendReplicaCount=3 --set backend.analyticsProcess.replicaCount=5"; do
     read -r -a args <<< "${want#*|}"

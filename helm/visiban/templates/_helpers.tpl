@@ -53,7 +53,8 @@ app.kubernetes.io/component: backend
 {{/*
 Analytics process (#2881, #3006): its own Deployment and Service.
 `visiban.analyticsEnabled` is non-empty when it is on; a values tree with no
-backend.analyticsProcess block (`--reuse-values` from 1.2) counts as off.
+backend.analyticsProcess block counts as off. That does not make
+`--reuse-values` from 1.2 work: it already fails for another reason.
 */}}
 {{- define "visiban.analyticsEnabled" -}}
 {{- if (.Values.backend.analyticsProcess | default dict).enabled }}true{{ end -}}
@@ -75,13 +76,15 @@ app.kubernetes.io/component: analytics
 {{/*
 backend.analyticsProcess.replicaCount when set; otherwise as many as the
 backend starts with, so a second backend replica still brings a second
-analytics process.
+analytics process. A null backendReplicaCount means 1, as it does for the
+backend; an explicit 0 stays 0.
 */}}
 {{- define "visiban.analytics.replicas" -}}
 {{- $a := .Values.backend.analyticsProcess | default dict -}}
 {{- $hpa := .Values.backendAutoscaling | default dict -}}
 {{- if not (kindIs "invalid" $a.replicaCount) -}}{{ int $a.replicaCount }}
 {{- else if $hpa.enabled -}}{{ $hpa.minReplicas | default 2 | int }}
+{{- else if kindIs "invalid" .Values.backendReplicaCount -}}1
 {{- else -}}{{ int .Values.backendReplicaCount }}{{- end -}}
 {{- end }}
 

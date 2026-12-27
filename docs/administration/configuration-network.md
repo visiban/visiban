@@ -26,7 +26,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 **On Helm** the analytics process is its own Deployment and Service, `<fullname>-analytics`. Restarting it does not affect boards and cards.
 
-- **While no analytics pod is Ready** (a restart with one replica, or the first start after an upgrade), Analytics requests get an error and the Analytics view offers **Try again**. The rest of the API is unaffected.
+- **While no analytics pod is Ready** (a restart with one replica, or the first start after an upgrade), Analytics and Summary may show an error until the new analytics pod is ready: the Analytics view offers **Try again** and the Summary tab offers **Retry**. The rest of the API is unaffected.
 - **No fallback:** nginx does not send analytics requests to the main process, which keeps its capacity for boards and cards. Compose behaves the same way while `backend-analytics` is down.
 - **Connect timeout:** nginx gives up on a connection that gets no reply after 2 seconds (`504`); a refused connection is answered at once (`502`). Measured on nginx 1.30: `504` in 2.0 s when the connection is dropped, `502` in 1 ms when it is refused.
 

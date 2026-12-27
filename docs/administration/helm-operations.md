@@ -196,7 +196,7 @@ kubectl -n <namespace> rollout restart statefulset,deployment \
   -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (valkey,backend,analytics)'
 ```
 
-That label selector matches the Valkey StatefulSet (`<release>-valkey`) the backend Deployment (`<fullname>-backend`: `visiban-backend` for a release named `visiban`, `my-release-visiban-backend` for `my-release`) and the analytics Deployment (`<fullname>-analytics`), and nothing else, whatever the release is called.
+That label selector matches the Valkey StatefulSet (`<release>-valkey`), the backend Deployment (`<fullname>-backend`: `visiban-backend` for a release named `visiban`, `my-release-visiban-backend` for `my-release`) and the analytics Deployment (`<fullname>-analytics`), and nothing else, whatever the release is called.
 
 **Watch out:** Until they restart, the backend and analytics can't reach Valkey, so do this at a quiet moment. Scheduled jobs pick up the new password on their next run. Turning auth on or off, or switching between the two sources, changes the pod specs, so that `helm upgrade` restarts them without this step.
 
@@ -213,6 +213,7 @@ For a password-protected Valkey or Redis outside the cluster, see [Password for 
 Every pod the chart renders runs non-root, read-only, and with no capabilities. That covers every long-running or scheduled workload:
 
 - the backend Deployment, including its `migrate`, `collectstatic`, and `bootstrap` init containers
+- the analytics Deployment, including its init containers
 - the frontend (nginx) Deployment
 - the bundled PostgreSQL and Valkey StatefulSets
 - the [scheduled jobs](#scheduled-jobs) CronJobs
@@ -240,8 +241,8 @@ The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/e
 
 | Key | Default | Purpose |
 |---|---|---|
-| `backend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 1001`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the backend Deployment. |
-| `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
+| `backend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 1001`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the backend and analytics Deployments. |
+| `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend and analytics container (init and app). |
 | `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. |
 | `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
 | `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment |
@@ -294,10 +295,10 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 - Frontend (and the `helm test` probe) → backend (port 8000)
 - Frontend → analytics pods (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
 - The peers you list in `metrics.networkPolicy.from` → the metrics port (9464) on the backend and analytics pods, only while [operational metrics](monitoring.md#operational-metrics) are on. The list is empty by default, which admits nobody
-- Backend → PostgreSQL (port 5432)
-- Backend → Valkey (port 6379)
+- Backend and analytics → PostgreSQL (port 5432)
+- Backend and analytics → Valkey (port 6379)
 
-The backend entry covers migrations too, because they run as an init container of the backend pod and carry its labels. All other ingress to Visiban pods is denied.
+The backend and analytics entries cover migrations too, because they run as an init container of those pods and carry their labels. All other ingress to Visiban pods is denied.
 
 !!! warning "Your CNI must *enforce* NetworkPolicy, not just accept it"
     You need Calico, Cilium, or a managed equivalent.

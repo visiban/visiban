@@ -248,6 +248,7 @@ _SIDECAR_STALE = (
     "Service port `8001`",
     "backend Service's port `8001`",
     "`analytics` container in the backend",
+    "over both containers",
 )
 _SIDECAR_PAGES = (
     "docs/administration/analytics-process.md",
@@ -255,6 +256,8 @@ _SIDECAR_PAGES = (
     "docs/administration/upgrade/1.3-deployment.md",
     "docs/administration/helm-operations.md",
     "docs/architecture/deployment.md",
+    "docs/architecture/scaling.md",
+    "docs/administration/sizing.md",
     "docs/getting-started/kubernetes.md",
     "helm/visiban/README.md",
 )

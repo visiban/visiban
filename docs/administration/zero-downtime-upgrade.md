@@ -176,8 +176,8 @@ kubectl exec -n visiban <new-pod-name> -- \
 
 Pausing `visiban-backend` does not pause `visiban-analytics` <span class="vb-version" title="Added in 1.3">1.3+</span>, a separate
 Deployment that runs the same `migrate` init container, so it can be the one that applies the
-migrations. On a 1.2 to 1.3 upgrade, Analytics may show an error with **Try again** until the
-analytics pod is Ready (see the [1.3 upgrade notes](upgrade/1.3-deployment.md)).
+migrations. On a 1.2 to 1.3 upgrade, Analytics and Summary may show an error (**Try again** on
+Analytics, **Retry** on Summary) until the new analytics pod is ready (see the [1.3 upgrade notes](upgrade/1.3-deployment.md)).
 
 If the new pods look healthy, resume the rollout to completion:
 
@@ -263,7 +263,7 @@ The schema is already forward-compatible with the old code, which is what made t
 
 ```bash
 kubectl rollout undo deployment/visiban-backend -n visiban
-# Between 1.3 releases, analytics too. Rolling back to 1.2, skip this: nothing there uses it
+# Between 1.3 releases, analytics too. Rolling back to 1.2, leave it running: the nginx config still points at it until `helm rollback`.
 kubectl rollout undo deployment/visiban-analytics -n visiban
 kubectl rollout undo deployment/visiban-frontend -n visiban
 kubectl rollout status deployment/visiban-backend -n visiban

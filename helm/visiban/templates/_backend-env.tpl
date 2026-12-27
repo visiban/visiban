@@ -6,7 +6,7 @@ All of them read the RUNTIME Secret (visiban.secretName). Until #1117 there was
 a second, hook-managed "bootstrap" copy of that Secret, because migrations ran in
 a Helm pre-upgrade hook Job and Helm reconciles a plain Secret only after hooks
 complete — so the Job would otherwise have read the previous revision's values.
-Migrations now run as an init container in the backend pod, which Helm creates
+Migrations now run as an init container in the pods, which Helm creates
 long after it has applied the Secret, so the one runtime Secret is the only
 source and there is nothing left to keep in sync.
 
