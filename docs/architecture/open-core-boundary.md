@@ -37,6 +37,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | BoardPreviewLog (Preview as… history, 1.3+) | OSS | Fixed, narrow record of which board admin previewed the board as which member, and when | #3202 |
 | Issue Board Lens (read-only GitHub/GitLab issue board) | OSS | A small team's own visibility into the external GitHub/GitLab work it tracks outside Visiban | #1062 |
 | MCP server (AI agent tool/resource access) | OSS | Core team-automation surface for a small team's own AI agents | #511 |
+| Operational monitoring (metrics and `PodMonitor`, JSON logs, monitoring guide) | OSS (error tracking planned in #3531) | Whoever runs an instance needs to see whether it is healthy | #1467 |
 | System-wide compliance audit log | Enterprise | Compliance tooling; card-level history in OSS is sufficient for small teams | #350→enterprise |
 | Hard WIP enforcement | OSS | Core Kanban mechanism; soft-only enforcement does not work | #344 |
 | Outgoing webhooks (per-board, signed, best-effort) | OSS (implemented in 1.3; off by default behind `WEBHOOKS_ENABLED`) | Minimum integration surface for a team tool | #863 |
@@ -100,6 +101,7 @@ Enterprise is what is left: features that people will not build and maintain the
 - **BoardPreviewLog:** entries are deduplicated per 15 minutes. A default 90-day prune job applies, with no configurable retention, export or SIEM feed. See [Audit log (split)](#audit-log-split).
 - **Issue Board Lens:** it is `GIT_LENS_ENABLED`-gated and read-only, with no write-back to the provider. See [Issue Board Lens](#issue-board-lens-oss) below.
 - **MCP server:** the tools, resources, and Bearer-token auth let those agents read and act on boards. See [MCP server](#mcp-server-oss-vs-mcp-enterprise-upgrade-enterprise) below.
+- **Operational monitoring:** instance health only and off by default, with no board, user or card labels. This row rules on nothing else.
 - **Outgoing webhooks:** delivered from the change feed with no task queue. Reversed from Enterprise on 2026-04-15.
 - **Cross-period comparison, scheduled reports and extension panels:** see [Analytics (split)](#analytics-split).
 - **Forecasting across a set of boards:** ruled 2026-11-21. See [Analytics (split)](#analytics-split).

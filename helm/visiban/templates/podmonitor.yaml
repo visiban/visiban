@@ -1,0 +1,38 @@
+{{- /*
+Prometheus Operator PodMonitor for the operational metrics (#1467).
+
+A PodMonitor and not a ServiceMonitor: each server process keeps its own counts,
+so every container of every replica has to be scraped, and a ServiceMonitor would
+need the metrics ports on a Service. The token is referenced, never rendered.
+*/ -}}
+{{- $pm := (.Values.metrics | default dict).podMonitor | default dict }}
+{{- if and (include "visiban.metricsEnabled" .) $pm.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "visiban.fullname" . }}
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+    {{- with $pm.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "visiban.backend.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    {{- $ports := list "metrics" }}
+    {{- if .Values.backend.analyticsProcess.enabled }}
+    {{- $ports = append $ports "an-metrics" }}
+    {{- end }}
+    {{- range $port := $ports }}
+    - port: {{ $port }}
+      path: /metrics
+      interval: {{ $pm.interval | default "30s" }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ include "visiban.metricsSecretName" $ }}
+          key: {{ include "visiban.metricsSecretKey" $ }}
+    {{- end }}
+{{- end }}

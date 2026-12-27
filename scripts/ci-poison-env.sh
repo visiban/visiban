@@ -39,6 +39,8 @@ CI_POISON_EXEMPT="
 CI_JOB_TOKEN:GitLab-issued per job, identical in kind on MR and main
 SIGSTORE_ID_TOKEN:per-job OIDC id_token, not a protected variable
 GIT_LENS_GITLAB_TOKEN:application setting for Git Lens (#1645), not a CI/CD variable; helm-structure-check.sh only passes a dummy value to helm template
+METRICS_TOKEN:application setting for the metrics endpoint (#1467), not a CI/CD variable; helm-structure-check.sh only looks for its name in the rendered chart
+METRICS_CHECK_TOKEN:shell variable helm-structure-check.sh sets itself, a dummy value for helm template (#1467)
 "
 
 for _v in $CI_POISON_VARS; do

@@ -306,7 +306,8 @@ class AttachmentExportEntryTests(SimpleTestCase):
     def _attachment(self, exists):
         pinned = datetime.datetime(2026, 12, 1, 10, tzinfo=datetime.timezone.utc)
         file = SimpleNamespace(
-            name="cards/shot.png", storage=SimpleNamespace(exists=lambda name: exists)
+            name="cards/shot.png",
+            storage=SimpleNamespace(exists=lambda name: exists, open=lambda name, mode: (name, mode)),
         )
         return SimpleNamespace(
             pk=7, file=file, content_sha256=SHA, filename="shot.png", title="Shot",
@@ -322,7 +323,9 @@ class AttachmentExportEntryTests(SimpleTestCase):
             "pinned_at": "2026-12-01T10:00:00+00:00", "source": "paste", "size": 12,
             "content_sha256": SHA, "uploaded_by": "alice", "imported_from_username": "bob",
         })
-        self.assertEqual(files, {SHA: (12, att.file)})
+        [(sha, (size, opener))] = files.items()
+        self.assertEqual((sha, size), (SHA, 12))
+        self.assertEqual(opener(), ("cards/shot.png", "rb"))
 
     def test_a_missing_stored_file_is_listed_not_carried_and_logged(self):
         files = {}

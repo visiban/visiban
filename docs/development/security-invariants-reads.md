@@ -580,7 +580,7 @@ The shared implementation is `boards/permissions.py`
 | Change feed | `boards/serializers.py` `BoardEventSerializer.to_representation` | The event helper with the reader's role and `shareable_swimlane_field_ids`: the field's current flag decides, so a row stored while the field was shared does not replay its thresholds |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver` | The change feed's serializer at the fixed `viewer` role |
 | Broadcast writers | `boards/views/swimlane_custom_fields.py` `perform_create`, `perform_update`, `reorder`; `boards/services/lane_field_tiers.py` `materialize` | Opt in to the unfiltered row with `BROADCAST_PAYLOAD_CONTEXT_KEY`, so admins' open tabs keep the config; the consumer and the feed redact it |
-| Board and group export | `boards/views/import_export.py` `_json_export_document`, called by `BoardImportExportMixin.export` and `boards/views/group_bundle.py` `export_group_bundle` | An admin-only definition is left out of a non-admin's file whole |
+| Board and group export | `boards/views/import_export.py` `_json_export_sections`, read by `_write_json_export` (`BoardImportExportMixin.export`) and `_json_export_document` (`boards/views/group_bundle.py` `export_group_bundle`) | An admin-only definition is left out of a non-admin's file whole |
 | Public share link | `boards/views/share.py` | Carries no swimlane field definitions |
 | MCP | `mcp_server/tools.py` | Returns no swimlane field definitions |
 

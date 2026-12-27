@@ -7,6 +7,8 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
+from visiban import metrics_listener as _metrics_listener
+from visiban.log_format import apply_log_format, validate_log_format
 from visiban.utils import normalize_app_version
 
 # Env var rename helpers (#1873). Kept under their historical private names:
@@ -349,6 +351,15 @@ MCP_SERVER_ENABLED = env.bool("MCP_SERVER_ENABLED", default=False)
 # planned to flip to on in 1.4.0, and setting it to false will keep the old
 # behavior until 2.0. See docs/features/personal-access-tokens.md.
 PAT_REFUSE_LEGACY_TOKENS = env.bool("PAT_REFUSE_LEGACY_TOKENS", default=False)
+
+# Operational metrics for Prometheus (#1467), served by visiban/metrics_listener.py
+# on a port of their own. Off by default: no listener, and prometheus_client is
+# never imported. On without a usable token refuses to start. The autostart flag
+# is not an env var: tests import visiban.asgi and must never bind a port.
+METRICS_ENABLED = _metrics_listener.parse_enabled(env.str("METRICS_ENABLED", default="false"))
+METRICS_TOKEN = _metrics_listener.validate_token(_secret_env("METRICS_TOKEN", default=""), METRICS_ENABLED)
+METRICS_PORT = _metrics_listener.parse_port(env.str("METRICS_PORT", default="9464"), METRICS_ENABLED)
+METRICS_LISTENER_AUTOSTART = not _TESTING
 
 # gc.freeze() after startup in visiban/asgi.py and visiban/wsgi.py (#3008): moves
 # the ~190,000 objects created at import out of every full garbage collection, the
@@ -1730,6 +1741,10 @@ if not DEBUG and "example.com" in DEFAULT_FROM_EMAIL:
         "configure a sender address in Admin → Settings → Email."
     )
 
+# "text" (default) or "json": one JSON object per line for everything that goes
+# through Python logging (#1467). Applied to LOGGING at the end of this file.
+LOG_FORMAT = validate_log_format(env.str("LOG_FORMAT", default="text"))
+
 # Log auth failures (401/403) at WARNING so operators can detect brute-force
 # attempts and misconfigured clients. Previously these were suppressed, hiding
 # legitimate security signals alongside the benign initial session check.
@@ -1815,3 +1830,7 @@ try:
 except ModuleNotFoundError as exc:
     if not enterprise_module_missing(exc, "enterprise.settings"):
         raise
+
+# After the enterprise import, so a replaced LOGGING still gets the operator's
+# chosen format. With LOG_FORMAT=text this returns LOGGING itself.
+LOGGING = apply_log_format(LOGGING, LOG_FORMAT)

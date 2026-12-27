@@ -4,6 +4,7 @@ These need a database; the tests that do not are in
 ``test_import_export_mutation_gaps_3283.py``.
 """
 
+import io
 import json
 from types import SimpleNamespace
 from unittest import mock
@@ -215,6 +216,6 @@ class ExportTests(_Base):
         request = SimpleNamespace(_request=None, user=self.user)
         with mock.patch.object(ie._archive, "export_files_max_bytes", return_value=cap):
             resp = view._export_archive(
-                request, self.board, "admin", "{}", {}, "b", "s", 0
+                request, self.board, "admin", io.BytesIO(b"{}"), {}, "b", "s", 0
             )
         self.assertEqual(resp.status_code, 200)

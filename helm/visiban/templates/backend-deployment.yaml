@@ -192,8 +192,16 @@ spec:
             - name: http
               containerPort: 8000
               protocol: TCP
+            {{- if include "visiban.metricsEnabled" . }}
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            {{- end }}
           env:
             {{- include "visiban.backendEnv" . | nindent 12 }}
+            {{- if include "visiban.metricsEnabled" . }}
+            {{- include "visiban.metricsEnv" (dict "ctx" . "port" 9464) | nindent 12 }}
+            {{- end }}
             - name: VISIBAN_ADMIN_PASSWORD_FILE
               value: /run/visiban/admin_password
           securityContext:
@@ -268,8 +276,17 @@ spec:
             - name: analytics
               containerPort: 8001
               protocol: TCP
+            {{- if include "visiban.metricsEnabled" . }}
+            # Not 9464: both containers share the pod's network.
+            - name: an-metrics
+              containerPort: 9465
+              protocol: TCP
+            {{- end }}
           env:
             {{- include "visiban.backendEnv" . | nindent 12 }}
+            {{- if include "visiban.metricsEnabled" . }}
+            {{- include "visiban.metricsEnv" (dict "ctx" . "port" 9465) | nindent 12 }}
+            {{- end }}
           securityContext:
             {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
           volumeMounts:

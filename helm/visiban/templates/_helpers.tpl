@@ -152,6 +152,41 @@ when backend.email.existingSecret is set, otherwise the chart-managed Secret.
 {{- end }}
 
 {{/*
+Operational metrics helpers (#1467). Nil-safe: `helm upgrade --reuse-values` from
+a release that predates the `metrics:` block carries no .Values.metrics.
+*/}}
+{{- define "visiban.metricsEnabled" -}}
+{{- if (.Values.metrics | default dict).enabled -}}true{{- end -}}
+{{- end }}
+
+{{/* Name of the Secret holding the metrics token: the operator's, else the chart's. */}}
+{{- define "visiban.metricsSecretName" -}}
+{{- (.Values.metrics | default dict).existingSecret | default (include "visiban.secretName" .) -}}
+{{- end }}
+
+{{- define "visiban.metricsSecretKey" -}}
+{{- $m := .Values.metrics | default dict -}}
+{{- if $m.existingSecret -}}{{- $m.existingSecretKey | default "metrics-token" -}}{{- else -}}metrics-token{{- end -}}
+{{- end }}
+
+{{/*
+Metrics env for one server container. Takes (dict "ctx" $ "port" 9464). Not part
+of visiban.backendEnv: jobs and init containers serve no metrics and must not
+hold the token.
+*/}}
+{{- define "visiban.metricsEnv" -}}
+- name: METRICS_ENABLED
+  value: "true"
+- name: METRICS_PORT
+  value: {{ .port | quote }}
+- name: METRICS_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "visiban.metricsSecretName" .ctx }}
+      key: {{ include "visiban.metricsSecretKey" .ctx }}
+{{- end }}
+
+{{/*
 Key/value body of the chart-managed runtime Secret.
 
 Also checksummed into the backend Deployment's pod template annotations, so a
@@ -175,6 +210,9 @@ oidc-client-secret: {{ .Values.backend.oauth.oidc.clientSecret | quote }}
 {{- end }}
 {{- if .Values.secret.gitLensGitlabToken }}
 git-lens-gitlab-token: {{ .Values.secret.gitLensGitlabToken | quote }}
+{{- end }}
+{{- if and (include "visiban.metricsEnabled" .) (not .Values.metrics.existingSecret) }}
+metrics-token: {{ .Values.metrics.token | quote }}
 {{- end }}
 {{- if and (include "visiban.emailSmtpPassword" .) (not .Values.backend.email.existingSecret) }}
 {{ .Values.backend.email.passwordKey | default "email-password" }}: {{ .Values.backend.email.password | quote }}

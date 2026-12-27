@@ -5,6 +5,8 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from rest_framework.renderers import JSONRenderer
 
+from visiban.metrics import count_channel_layer_failure
+
 from boards.broadcast import (
     EVT_BOARD_CREATED,
     EVT_BOARD_DELETED,
@@ -151,6 +153,7 @@ def broadcast_group_event(
             event_type,
             exc_info=True,
         )
+        count_channel_layer_failure("group")
 
 
 def broadcast_member_removed(
