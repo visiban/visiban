@@ -319,7 +319,7 @@ A failed call is marked `isError: true`; see [Result envelope](mcp-errors.md#res
 
 Every error has a `code` your agent can branch on, and the table below is the complete set. Codes are never removed; new ones may be added in a minor release, so treat an unrecognized `code` as a generic failure rather than crashing.
 
-Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded` and `swimlane_weight_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
+Most errors also carry a human-readable `detail`. Exactly seven codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded`, `swimlane_weight_limit_exceeded` and `class_wip_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, `class_name` for the class code, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
 
 **Watch out:** Branch on `code`, never on `detail`.
 

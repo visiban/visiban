@@ -347,7 +347,7 @@ A PATCH/PUT racing an archive or move is evaluated against the card's state when
 
 Any other field a `PUT` leaves out keeps its current value; it is not reset. Prefer `PATCH` for edits.
 
-> **Class limit (since 1.3):** changing the card's class of service in `custom_field_values` to a class its column limits returns `409` with `class_wip_limit_exceeded` (a board admin may pass `?force=true`) or `class_wip_hard_blocked`, and nothing is saved. One `?force=true` covers this and a weight limit in the same request. See [Class limits](card-moves.md#class-limits).
+> **Class limit (since 1.3):** changing the card's class of service in `custom_field_values` to a class its column limits returns `409` with `class_wip_limit_exceeded` (a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass `?force=true`) or `class_wip_hard_blocked`, and nothing is saved. One `?force=true` covers this and a weight limit in the same request. See [Class limits](card-moves.md#class-limits).
 >
 > **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](card-moves.md#wip-weight-limit-enforcement)) when the column's total would exceed the limit. A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override with the optional `?force=true` query parameter.
 >

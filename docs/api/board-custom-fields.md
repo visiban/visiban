@@ -561,6 +561,8 @@ How many cards hold each choice of a `"dropdown"` field. Requires board admin.
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin.
 
+*(1.3+)* Deleting the board's [class of service field](board-columns.md#class-limits-since-13) sets `class_of_service_field` to `null`, so no class limit applies afterward.
+
 *(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
 with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
 

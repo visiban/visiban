@@ -169,10 +169,10 @@ A board can name one of its dropdown card fields as its class of service ([`clas
 
 - **What is counted:** the active cards in the column, in every swimlane, whose value for that field is the class. A card with no class is never counted and never refused.
 - **As well as `wip_limit`, never instead of it.** An Expedite card is refused by a full column even when its class has room.
-- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
+- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
 - **`field`** must be the board's current `class_of_service_field`, and each key of `limits` one of its choices, spelled exactly. The limits apply only while `field` is the board's class field: after the board names another field they are inactive, and they apply again if it names this one again. An inactive value still reads back, and sending it back unchanged is accepted.
 - **Values** are whole numbers. `null`, `0` or a negative number means no limit for that class and is not stored, and a value with no limits left is stored as `null`. Anything else is a `400` keyed `class_wip_limits`.
-- **Renaming a class** with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) moves its limit to the new name. Removing a choice removes its limit. Each changed column gets a `column.updated` event.
+- **Renaming a class** with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) moves its limit to the new name. Removing a choice removes its limit, and so does changing the field away from `dropdown`. Each changed column gets a `column.updated` event.
 - Board admins and site admins only (a member gets `403`). Left out of the anonymous share-link payload, and not a value of `ordering`.
 - A change writes a `column:<column uid>:class_wip_limits` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
 

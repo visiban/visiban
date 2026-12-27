@@ -20,7 +20,7 @@ payload carries the card's `custom_field_values`. Since 1.3 it also carries `dim
 - **`custom_field.updated`, `is_dimension`:** *(since 1.3)* When it changes, cards change too (turning it off hides their dimension plans; turning it on adds `dimension_states` and brings back any hidden plans): re-read the board. Plans coming back, or a choice rename in the same save, also send one `card.bulk_updated`. Turning it off sends no `card.*` event.
 - **`custom_field.deleted`, roll-up field:** When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3).
 - **`custom_field.deleted`, class of service:** When it was the board's `class_of_service_field`, a `board.updated` with `class_of_service_field: null` follows it (since 1.3).
-- **`custom_field.updated`, class of service:** When a choice with a [class limit](board-columns.md#class-limits-since-13) is renamed or removed, a `column.updated` follows for each column whose `class_wip_limits` changed (since 1.3).
+- **`custom_field.updated`, class of service:** When a choice with a [class limit](board-columns.md#class-limits-since-13) is renamed or removed (or the field's type changes away from `dropdown`), a `column.updated` follows for each column whose `class_wip_limits` changed (since 1.3).
 - **`custom_field.deleted`, computed values:** A `computed_value.deleted` follows for each computed value that read the field (since 1.3) or grouped by it (since 1.3).
 
 ### Field set events (since 1.3)
