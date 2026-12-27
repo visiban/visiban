@@ -329,6 +329,11 @@ class AccessTests(_BoardTimelineBase):
         card = Card.objects.create(board=board, column=column, swimlane=lane, title="Secret", created_by=self.user)
         foreign = [f(card=card) for f in (self.movement, self.gate, self.activity)]
         own = self.movement()
+        # A hard-deleted card's movement has no card to scope by, only its own board.
+        gone = Card.objects.create(board=board, column=column, swimlane=lane, title="Gone", created_by=self.user)
+        _, orphan = self.movement(card=gone)
+        gone.delete()
+        self.assertTrue(CardMovement.objects.filter(pk=orphan, board=board, card__isnull=True).exists())
         for params in ({}, {"actor_id": self.user.pk}, {"since": "2026-01-01"}):
             self.assertEqual(self.keys(params), [own])
         self.assertEqual(self.keys({"swimlane_id": lane.pk}), [])
