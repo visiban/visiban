@@ -169,7 +169,30 @@ The 91.5% is not a lower bound. The 12-06 run measured only 3277 mutants, fewer 
 
 Subtracting all 77 gives the pessimistic figure: `import_export` 3753 of 4210 (89.1%), merged 4907 of 5446 = 90.1%, which clears the floor of 4902 by only 5 mutants.
 
-Older code was not re-run, so the floor counts as met only when the weekly run of 2026-12-27 says so (#3283). A run played by hand on 2026-12-25 scored 96.1%, 92.3% at worst, but 227 mutants had no verdict, so it did not exit cleanly (see [2026-12-25 run](mutation-testing-history.md#2026-12-25-run-above-the-floor-not-fully-measured)). The 2026-12-27 run also has to show that the added suites fit the run budget, which #3276 raised from 140 to 155 minutes; their cost was not measured in CI.
+Older code was not re-run, so the floor counted as met only when the weekly run of 2026-12-27 said so, which it did (see [Third round](#third-round-2026-12-27-survivors-of-the-weekly-run-3283)). A run played by hand on 2026-12-25 scored 96.1%, 92.3% at worst, but 227 mutants had no verdict, so it did not exit cleanly (see [2026-12-25 run](mutation-testing-history.md#2026-12-25-run-above-the-floor-not-fully-measured)). The 2026-12-27 run also has to show that the added suites fit the run budget, which #3276 raised from 140 to 155 minutes; their cost was not measured in CI.
+
+#### Third round (2026-12-27): survivors of the weekly run (#3283)
+
+The weekly run left 88 `import_export` survivors ([2026-12-27 run](mutation-testing-history.md#2026-12-27-run-above-the-floor-fully-measured)). 49 are on lines added since the 2026-12-06 run (compared with the module at `e686e8672`; a line that #2972 only moved counts as old).
+
+38 of the 49 are killed, by tests added to `test_import_export_mutation_gaps_3283.py` and `test_import_export_mutation_gaps_3283_db.py`. Each was applied alone to the module and those two files were run with `-x` on SQLite.
+
+The other 11 are proven equivalent. None has a pragma, because #3283 changes no application code. Line numbers are at `0ad5dcc0b`, the commit the run measured.
+
+| Function | Line: mutant | Why no test can tell the difference |
+|---|---|---|
+| `_deleted_card_history_export` | 611: `when < first[uid]` to `<=` | the extra case assigns a timestamp equal to the one already stored, and reassigning a key keeps its place in the dictionary |
+| `_plan_import_files` | 3768: fallback name `file` to `XXfileXX` | neither has an extension, so both map to no allowed type and the entry is counted as unsupported before the name is used |
+| `_plan_import_files` | 3769: fallback type `application/octet-stream` | neither string is in `_ALLOWED_MIME_TYPES`, so the entry is skipped and the value is not used again |
+| `_write_json_board` | 4636: `added` starts at 1 | `_import_members` has no early return and always assigns `counts["added"]` |
+| `_write_json_board` | 4768: `and` to `or` on the attachment id | the id is validated as an integer or null. With `or`, a null id is stored under the key `None`, and `remap_attachment_refs` only looks up integers |
+| `_json_export_text` | 5547: `opened = False` to `None` | only its truth value is read |
+| `import_board` | 6117, 6118: file name and content type fallbacks | neither fallback matches the ZIP check, and both variables are assigned again or unused after it |
+| `_import_archive` | 6164: `committed = False` to `None` | only its truth value is read |
+| `export` | 7116: `"row"` tag in a dictionary key | only the number of keys and the values are read, and a tuple never equals a hash string |
+| `_export_archive` | 7356: `seek(0)` to `seek(1)` | `iter_board_archive`, the next reader of the file, seeks to the start itself |
+
+The 39 survivors on older lines were not examined; #3283 asks only for new code.
 
 ### How mutmut 2.5.1 treats `# pragma: no mutate`
 
