@@ -25,6 +25,7 @@ from boards.models import BoardExportLog
 from boards.tests.test_analytics_disconnect_2846 import _receivers, _Request
 from boards.tests.test_export_relations_history_2413 import _Fixture
 from boards.views import import_export as ie
+from groups.models import Group, GroupMembership
 from visiban import client_disconnect
 from visiban.client_disconnect import ClientDisconnectSignal
 
@@ -205,6 +206,18 @@ class AbandonedExportTests(_Fixture):
                     self.assertEqual(response.status_code, 200)
                     self.assertGreater(len(body), 100)
         self.assertEqual(BoardExportLog.objects.filter(board=self.board).count(), 6)
+
+    def test_a_group_export_stops_the_same_way(self):
+        group = Group.objects.create(name="Exports", owner=self.owner)
+        GroupMembership.objects.create(group=group, user=self.owner, role=GroupMembership.Role.ADMIN)
+        self.board.group = group
+        self.board.save(update_fields=["group"])
+        gone = threading.Event()
+        gone.set()
+        for event, expected, logged in ((gone, 499, 0), (None, 200, 1)):
+            with self.subTest(expected), mock.patch.object(ie, "disconnect_signal", return_value=event):
+                self.assertEqual(self.client.get(f"/api/v1/groups/{group.pk}/export/").status_code, expected)
+                self.assertEqual(BoardExportLog.objects.filter(board=self.board).count(), logged)
 
     def test_the_reader_stops_at_the_next_chunk(self):
         event = threading.Event()

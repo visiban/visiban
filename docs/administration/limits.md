@@ -67,9 +67,9 @@ A write over the limit gets `429` with a `Retry-After` header and changes nothin
 When someone closes a tab or cancels a download, or a proxy gives up waiting, the server is told that the client has gone. Large reads then stop early; everything else finishes as usual. Nothing here needs configuring.
 
 - **Analytics:** stops at its next check and frees its slot. See [Analytics limits](limits-analytics.md#the-time-limit).
-- **Board and group exports:** stop at the next batch of 500 cards or history records. An export that stops before any of it was sent is not added to the export history.
-- **Changes** (an edit, a move, an import, a delete): always run to their normal end, so a change is saved whole or not at all, and other people viewing the board still see it live.
+- **Board and group exports:** stop at the next batch of 500 cards or history records. An export that stops while it is still being prepared is not added to the export history. One that stops after its download began stays there, and a CSV entry then shows the board's card count.
+- **Changes** (an edit, a move, an import, a delete): are never stopped early for this, so a change is saved whole or not at all.
 
 Your proxy must pass the disconnect on; nginx does by default (`proxy_ignore_client_abort off`). Without it, a request simply runs to its end.
 
-If a request is still finishing 10 seconds after its client has gone, the server logs `took too long to shut down and was killed` at `WARNING`. That line is about the closed connection: the request itself still finishes.
+A long request whose client has gone may log `took too long to shut down and was killed` at `WARNING`. The line refers to the closed connection, and no action is needed.

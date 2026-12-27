@@ -11,14 +11,15 @@ travels in a context variable, which asgiref copies into the worker thread.
 Setting it interrupts nothing: only code that asks (the analytics slot,
 ``boards.services.analytics_admission``, and the board export's row reader,
 ``boards.views.import_export._iter_export_rows``) ends early, at its own check
-points. Both only read. A write never asks: it runs to its normal end, so a
-change is saved whole or not at all.
+points. Both only read. A write never asks, so a change is saved whole or not
+at all.
 
 The server also cancels a request some seconds after its client has gone
 (daphne's ``--application-close-timeout``, 10 s). The wrapper then ends for the
 server at once and lets the request finish on its own (#3447), so its view, its
 ``on_commit`` callbacks and its ``request_finished`` receivers, which give the
-database connection back, run in the usual order.
+database connection back, run in the usual order. A server shutdown does not
+wait on the event loop for such a request.
 
 Only the Django app is wrapped, not ``/mcp`` beside it: the Streamable HTTP
 transport (MCP spec rev 2025-03-26) says a dropped connection is not to be
