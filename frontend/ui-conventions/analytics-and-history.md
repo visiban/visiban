@@ -92,6 +92,15 @@ A movement or activity created by a board import with history, and a comment cre
 - **Never** render the source name as a user (no avatar, no `userDisplayName`, no link): it is text from a file, not an account on this instance. Never use a badge or color for it — the note is metadata, not status.
 - Checklist-group collapsing must not merge an imported entry with a recorded one (or two different source names): the group has one attribution line, so it has to be true for every item.
 
+## Board activity list (#446)
+
+`HistoryView` switches between `MovementHistoryView` (Moves, the default) and `BoardTimelineView` (All activity) with a segmented control, kept in the URL as `?history=all`. Never use `?show=` for it: that holds the board's quick filters and Children view, which must survive a visit to History (#3495).
+
+- **Rows are three lines in an `<ol>`, never a table:** card title (`text-sm font-medium text-fg`), what happened (`text-xs text-fg-secondary`), then `Actor · time · imported note` (`text-xs text-fg-muted`). Nothing truncates; long names wrap. The same row works at 320px.
+- **Only the title is interactive.** A card on the board is an always-underlined button that opens the card sheet over the list; focus returns to it on close. An archived or deleted card is plain text with a bordered tag (`text-fg-tertiary`, never a status color). A card that is merely missing from the loaded board gets no tag.
+- **Word entries with the shared helpers** (`activityLabel`, `gateTransitionLabel`, `movementGateNote`, `movementEntryNote`, `importedNote`), so the card's History tab and this list say the same thing. Skip a `kind` the build does not know.
+- **A list that is not live says so with a Refresh button.** Refresh and Load more keep the rows on screen while they run and when they fail (`Couldn't refresh.` / `Couldn't load more.` with Retry). When Load more removes itself, its focus goes to the first new row, and a `role="status"` line gives the count.
+
 ## Charts (#448, #2028)
 
 Every chart is hand-rolled SVG on the shared primitive, `components/Common/Chart.tsx` with `utils/chartScale.ts`: `ChartFrame`, `ChartPanel`, `ChartReferenceLines`, `ChartPointHit`/`ChartBandHit`, `ChartTable`. No chart library, and no second set of axes. #1774's `series` panel renders through it too, so keep it free of flow-metric knowledge.
