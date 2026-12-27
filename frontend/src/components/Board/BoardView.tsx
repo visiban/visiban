@@ -124,7 +124,7 @@ const BOARD_DRAG_ESCAPE_PRIORITY = 23;
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
-import { useLaneSort } from "../../hooks/useLaneSort";
+import { useLaneSort, type LaneSortState } from "../../hooks/useLaneSort";
 import { laneOrderToolbarLabel, myViewAccessibleName, myViewSummary, laneSortBandMeter, laneSortBandValue, laneSortSummary, parseLaneSortParams, serverLaneSortValues, wholeLaneSortKeys, writeLaneSortParams, noValueGroupLabel, noValueGroupPlacement, ordinal as laneOrdinal } from "../../utils/laneSort";
 import { laneDropTarget, laneDropLabel, laneDropSentence } from "../../utils/laneDropTarget";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
@@ -215,7 +215,7 @@ import { parseShowChips, writeShowChips, showChipCardIds, showChipCounts, type S
 import { BoardCountStatus, ToolbarShowChips } from "./ShowChips";
 import LaneJumpPicker from "./LaneJumpPicker";
 import LanesMenu from "./LanesMenu";
-import { lanesInMyOrder, NEW_LANE_TAG } from "../../utils/laneView";
+import { laneOrderDiffers, lanesInMyOrder, NEW_LANE_TAG } from "../../utils/laneView";
 import { useLaneViewContext } from "../../contexts/useLaneViewContext";
 import { adjacentLaneId, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry } from "../../utils/laneJump";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -1749,7 +1749,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const laneView = useLaneViewContext();
   const laneViewRef = useRef(laneView);
   laneViewRef.current = laneView;
-  const insertedOrderRef = useRef<string | null>(null);
+  const laneSortRef = useRef<Pick<LaneSortState, "movesWith"> | null>(null);
+  // Lanes added since the last reorder frame. Inserting a lane adds it at the end and then sends a reorder that puts it
+  // in place, and that is not a change of the board order.
+  const unplacedLanesRef = useRef(new Set<number>());
   const currentUserIdRef = useRef<number | undefined>(undefined);
   currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
@@ -1758,11 +1761,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       liveLanesRef.current?.noteRemote(laneFrameSubject(event));
       if (origin.boardOrderAuthor !== undefined) {
         liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
-        // A lane this user inserted is echoed as a reorder that names nobody.
-        const ids = (event.data as { swimlanes?: { id: number }[] }).swimlanes?.map((l) => l.id).join();
-        if (ids && ids === insertedOrderRef.current) insertedOrderRef.current = null;
-        else laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
+        const ids = (event.data as { swimlanes: { id: number }[] }).swimlanes.map((l) => l.id);
+        const before = (boardRef.current?.swimlanes ?? []).map((l) => l.id).filter((id) => !unplacedLanesRef.current.has(id));
+        if (laneOrderDiffers(before, ids)) laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor, laneSortRef.current?.movesWith(ids));
+        for (const id of ids) unplacedLanesRef.current.delete(id);
       }
+    }
+    if (event.event === "swimlane.created") {
+      // The reorder can come first; then the lane is on the board, in its place.
+      const { id } = event.data as { id: number };
+      if (!boardRef.current?.swimlanes.some((l) => l.id === id)) unplacedLanesRef.current.add(id);
     }
     if (VALUES_EVENT_RE.test(event.event)) refreshValuesRef.current();
     handleSocketEvent(event);
@@ -3965,6 +3973,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     searchParams,
     setSearchParams,
   });
+  laneSortRef.current = laneSort;
   const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
   // #3486: the column's stale quick filter is the viewer's own but sits outside `valuesFilterCriteria`, so it
   // re-reads under the same filter key; marking it as their change keeps its re-sort from being held.
@@ -4393,7 +4402,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ];
       // onSwimlanesReordered (useBoard.reorderSwimlanes) does its own optimistic
       // update + rollback on failure and never rejects.
-      insertedOrderRef.current = newOrder.join();
       void onSwimlanesReordered(newOrder);
     }
   }, [board.swimlanes, insertSwimlanePosition, onSwimlaneAdded, onSwimlanesReordered, markLaneLocalEdit, noteOwnWrite]);

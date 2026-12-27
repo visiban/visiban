@@ -1,4 +1,4 @@
-"""My view: one user's own swimlane order on one board (#2705, ADR 0038).
+"""My view: one user's own swimlane order on one board (#2705, ADR 0040).
 
 Every function takes the board the caller was already authorized for, and reads
 or writes only that user's row. Nothing here broadcasts, records a board event

@@ -38,6 +38,17 @@ export function lanesInMyOrder(lanes: readonly Swimlane[], ids: readonly number[
   return [...lanes].sort((a, b) => (at.get(a.id) ?? ids.length) - (at.get(b.id) ?? ids.length));
 }
 
+/**
+ * Whether the lanes both lists hold are in a different order. As on the server (`_order_differs`), a lane only one of
+ * them has was added or deleted, and that is not a change of order.
+ */
+export function laneOrderDiffers(before: readonly number[], after: readonly number[]): boolean {
+  const had = new Set(before);
+  const has = new Set(after);
+  const kept = before.filter((id) => has.has(id));
+  return after.filter((id) => had.has(id)).some((id, i) => id !== kept[i]);
+}
+
 /** The tag on a lane someone else added since My order was made. It lasts until the next visit. */
 export const NEW_LANE_TAG = "New lane";
 
@@ -56,5 +67,8 @@ export function compareLaneOrders(mine: readonly Swimlane[], board: readonly Swi
   return mine.flatMap((lane, i) => (at.has(lane.id) && board[i] ? [{ place: i + 1, mine: lane, board: board[i], higherBy: at.get(lane.id)! - i }] : []));
 }
 
-export const boardOrderChangedText = (changedBy: string | null): string =>
-  changedBy ? `${changedBy} changed the board order. Your view is unchanged.` : "The board order was changed.";
+/** `viewUnchanged` is false when lanes moved in My view too: tied and pinned lanes of a sort follow the board order. */
+export const boardOrderChangedText = (changedBy: string | null, viewUnchanged: boolean): string => {
+  if (!changedBy) return "The board order was changed.";
+  return `${changedBy} changed the board order.${viewUnchanged ? " Your view is unchanged." : ""}`;
+};

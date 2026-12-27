@@ -432,7 +432,7 @@ export const sidebar = [
           ['0034-full-event-cursor', '0034 An event cursor on `/full/` closes the load-to-connect gap'],
           ['0035-object-storage-media-backend', '0035 Object storage for attachments'],
           ['0036-container-base-images-ubi', '0036 Container base images and UBI'],
-          ['0038-my-view-own-record', '0038 My view is its own small record'],
+          ['0040-my-view-own-record', '0040 My view is its own small record'],
         ]),
       },
     ],

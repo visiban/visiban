@@ -4,7 +4,7 @@ Read, save and delete your own swimlane order on a board, and see how many membe
 
 ## My view (since 1.3)
 
-**My view** is one user's own swimlane order on one board: a sort rule, or an order made by hand. It never changes the board order that everyone shares.
+**My view** is one user's own swimlane order on one board: a sort rule, or an order made by hand. It never changes the board order that everyone shares. The other way round, a new board order leaves an order made by hand as it is; under a sort rule, tied and pinned swimlanes follow the board order.
 
 **Permissions:** any role with access to the board, viewers included. Every request reads or writes only the caller's own record; a user id in the body is ignored. A board the caller cannot read answers `404`, and an unauthenticated request gets `401`. The [summary](#lane-order-summary) is for board admins.
 
@@ -56,9 +56,9 @@ The caller's view. With none saved it is `200` with `"view": null`, never a `404
 |---|---|---|
 | `key` | string | `name`, `health`, `card_count`, `wip`, `f:<swimlane field id>` or `sum:<number card field id>` |
 | `reverse` | boolean | Reversed direction |
-| `then_by` | string \| null | Tie-breaker, same values as `key` |
+| `then_by` | string \| null | Tie-breaker, same values as `key`. Ties left after it, or with `null`, follow the board order |
 | `empty_first` | boolean | Swimlanes with no value come first |
-| `pins` | array of integers | Swimlanes kept on top |
+| `pins` | array of integers | Swimlanes kept on top, in board order |
 | `label`, `then_by_label` | string \| null | Read-only. The field's current name ("Sum of" and the name for `sum:`), or the name it had when the view was saved if it was deleted since. `null` for a built-in key, for a field the caller may not read, and for a deleted field that was admin-only when saved |
 
 Adding, deleting or renaming a swimlane is not a change of order, and neither is a reorder that was put back or one the caller made last.

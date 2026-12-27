@@ -388,10 +388,13 @@ test("a teammate's new board order leaves My view alone, says so, and Compare sh
 test("a lane inserted by the viewer is not reported to them as someone's new board order", async ({ page }) => {
   const server = newServer(MINE)
   let socket: WebSocketRoute | null = null
-  await openBoard(page, server, { onSocket: (ws) => { socket = ws } })
+  const lanes = [...LANES]
+  await openBoard(page, server, { lanes, onSocket: (ws) => { socket = ws } })
   await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
   await expect.poll(() => socket !== null, { timeout: 15_000 }).toBe(true)
   const added = lane(9, 'Hooli', null)
+  // The reorder answers with every lane, this one included.
+  lanes.push(added)
   await page.route(`**/api/v1/boards/${BOARD.id}/swimlanes/`, (route) => route.request().method() === 'POST' ? route.fulfill({ status: 201, json: added }) : route.fallback())
   await page.getByRole('button', { name: 'Actions for swimlane "Initech"' }).click()
   await page.getByRole('menuitem', { name: 'Add swimlane above…' }).click()
@@ -405,6 +408,26 @@ test("a lane inserted by the viewer is not reported to them as someone's new boa
   // The next unnamed reorder is someone else's, and proves the first frame had arrived.
   await expect(line(page, 'myview-order')).toHaveCount(0)
   send([3, 1, 2, 9])
+  await expect(line(page, 'myview-order')).toContainText('The board order was changed.')
+})
+
+test("a lane inserted by a teammate is not reported as a new board order, but moving one is", async ({ page }) => {
+  const server = newServer(MINE)
+  let socket: WebSocketRoute | null = null
+  await openBoard(page, server, { role: 'viewer', onSocket: (ws) => { socket = ws } })
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect.poll(() => socket !== null, { timeout: 15_000 }).toBe(true)
+  const added = lane(9, 'Hooli', null)
+  const reorder = (ids: number[]) => socket!.send(JSON.stringify({ event: 'swimlane.reordered', data: { swimlanes: ids.map((id, position) => ({ ...[...LANES, added].find((l) => l.id === id)!, position })) } }))
+  socket!.send(JSON.stringify({ event: 'swimlane.created', data: added }))
+  reorder([1, 9, 2, 3])
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1', '9'])
+  // The comparison shows the lane in its place, which proves the reorder arrived.
+  await line(page, 'myview').getByRole('button', { name: 'Compare with board order' }).click()
+  await expect(page.getByRole('dialog', { name: 'Your view and the board order' }).getByRole('row').nth(2)).toHaveText(/2.*Initech.*Hooli/)
+  await page.keyboard.press('Escape')
+  await expect(line(page, 'myview-order')).toHaveCount(0)
+  reorder([3, 1, 9, 2])
   await expect(line(page, 'myview-order')).toContainText('The board order was changed.')
 })
 

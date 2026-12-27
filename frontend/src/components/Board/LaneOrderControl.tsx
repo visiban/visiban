@@ -275,7 +275,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const orderChange = mine ? myView?.boardOrderChange ?? null : null;
   useEffect(() => { if (!mine) setComparing(false); }, [mine]);
   // Through the always-mounted region: a region that appears already filled is often not read.
-  const orderChangeText = orderChange ? boardOrderChangedText(orderChange.changed_by) : null;
+  const orderChangeText = orderChange ? boardOrderChangedText(orderChange.changed_by, !!myView?.viewUnchanged) : null;
   useEffect(() => { if (orderChangeText) announce(orderChangeText); }, [orderChangeText, announce]);
   const compare = () => {
     // On a phone the last move's toast would lie over the sheet's buttons.

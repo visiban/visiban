@@ -1,4 +1,4 @@
-"""My view: a user's own swimlane order per board (#2705, ADR 0038)."""
+"""My view: a user's own swimlane order per board (#2705, ADR 0040)."""
 
 import threading
 from unittest import skipUnless

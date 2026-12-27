@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useLiveAnnouncer } from "./useLiveAnnouncer";
 import type { LaneViewApi } from "./useLaneView";
-import { laneSortFromView, laneSortToView, laneViewBody, lanesInMyOrder, withUsableSort } from "../utils/laneView";
+import { laneSortFromView, laneSortToView, laneOrderDiffers, laneViewBody, lanesInMyOrder, withUsableSort } from "../utils/laneView";
 import type { Card, Column, CustomFieldDefinition, LaneView, LaneViewWrite, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
 import {
   laneSortOptions,
@@ -46,6 +46,8 @@ const NONE: ReadonlySet<number> = new Set();
 
 /** What the Lanes control needs to offer My view (#2705). `shown` is the lane ids on screen, top to bottom. */
 export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "saveFailures" | "retryLoad" | "boardOrderChange" | "boardOrderSeen"> {
+  /** The board order change moved no lane in My view, as far as this tab can know. */
+  viewUnchanged: boolean;
   /** Turns My view on: the saved one if there is one, else what is on screen. */
   justForMe: (shown: number[]) => void;
   /** Back to the order made by hand; with none yet, it starts as what is on screen. */
@@ -68,6 +70,8 @@ export interface LaneSortState {
   mine: LaneView["kind"] | null;
   /** Null where My view is not offered. */
   myView: MyViewControls | null;
+  /** Whether My view draws its lanes in another order over this board order; undefined while it is not what is shown. */
+  movesWith: (boardIds: readonly number[]) => boolean | undefined;
   /** Lanes tagged "New lane": someone else added them since My order was made. Empty unless My order is on. */
   newLaneIds: ReadonlySet<number>;
   options: LaneSortOption[];
@@ -174,6 +178,19 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     [result, mine, view, swimlanes],
   );
 
+  // Tied and pinned lanes follow the board order, so a new one can move them. An order made by hand never moves.
+  const movesWith = useCallback((boardIds: readonly number[]) => {
+    if (mine !== "sort" || !sort) return mine === "manual" ? false : undefined;
+    return laneOrderDiffers(ordered.map((l) => l.id), sortLanes(lanesInMyOrder(swimlanes, boardIds), sort, options, ctx).ordered.map((l) => l.id));
+  }, [mine, sort, ordered, swimlanes, options, ctx]);
+  const orderChange = personal?.boardOrderChange ?? null;
+  // Of a change made while away only its author is known. Then the view is unchanged for certain only if no board
+  // order moves it, which the reverse of this one shows: it swaps every tie and every pair of pins.
+  const viewUnchanged = useMemo(
+    () => !!orderChange && !(orderChange.viewMoved ?? movesWith(swimlanes.map((l) => l.id).reverse()) ?? true),
+    [orderChange, movesWith, swimlanes],
+  );
+
   const myView = useMemo<MyViewControls | null>(() => {
     if (!personal) return null;
     const show = (body: LaneViewWrite) => {
@@ -199,8 +216,9 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
       restore: show,
       boardOrderChange: personal.boardOrderChange,
       boardOrderSeen: personal.boardOrderSeen,
+      viewUnchanged,
     };
-  }, [personal, saveView, fromUrl, writeSort, sort]);
+  }, [personal, saveView, fromUrl, writeSort, sort, viewUnchanged]);
 
   // A lane My order does not list was added since. The view takes it in, or it would be "new" at every visit.
   const noticeLanes = personal?.noticeLanes;
@@ -236,6 +254,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     urlSort: viewSort ? null : sort,
     mine,
     myView,
+    movesWith,
     newLaneIds: (mine === "manual" && personal?.newLanes) || NONE,
     options,
     emptyKeys,

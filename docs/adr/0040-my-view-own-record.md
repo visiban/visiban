@@ -1,4 +1,4 @@
-# ADR 0038: My view is its own small record, not a preset
+# ADR 0040: My view is its own small record, not a preset
 
 | | |
 |---|---|

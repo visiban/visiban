@@ -2606,7 +2606,7 @@ class SavedFilter(models.Model):
 
 
 class BoardLaneView(models.Model):
-    """One user's own swimlane order on one board: "My view" (#2705, ADR 0038).
+    """One user's own swimlane order on one board: "My view" (#2705, ADR 0040).
 
     Private to ``user``: it is never broadcast, never recorded as a board event
     and never written to ``Swimlane.position``. It is its own small record and

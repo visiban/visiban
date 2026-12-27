@@ -166,4 +166,4 @@ This page used to hold every architecture decision in one running log. Since #13
 
 ## Personal swimlane order
 
-[ADR 0038](../adr/0038-my-view-own-record.md)
+[ADR 0040](../adr/0040-my-view-own-record.md)

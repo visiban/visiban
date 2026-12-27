@@ -347,7 +347,7 @@ Saved filters are private to the owning user; there is no sharing across board m
 
 ### BoardLaneView *(1.3+)*
 
-"My view": one user's own swimlane order on one board, at most one row per pair. Private to the user, and never broadcast or written to `Swimlane.position`. See [ADR 0038](../adr/0038-my-view-own-record.md).
+"My view": one user's own swimlane order on one board, at most one row per pair. Private to the user, and never broadcast or written to `Swimlane.position`. See [ADR 0040](../adr/0040-my-view-own-record.md).
 
 - `sort` (a rule that names fields by id) and `lane_ids` (an order made by hand) are both kept; `kind` says which applies.
 - `is_active` is false while the user looks at the board order.

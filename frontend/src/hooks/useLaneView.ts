@@ -9,6 +9,9 @@ export const LANE_VIEW_WAIT_MS = 2000;
 /** Every My view toast shares it: the next change to the view replaces or removes the one before. */
 export const MY_VIEW_TOAST_KEY = "my-view";
 
+/** `viewMoved`: whether it moved lanes in My view as well. Known only for a change that arrived during the visit. */
+export type SeenBoardOrderChange = BoardOrderChange & { viewMoved?: boolean };
+
 interface Snapshot {
   status: "loading" | "ready" | "failed";
   /** The record as this tab last left it, saved or not. */
@@ -18,7 +21,7 @@ interface Snapshot {
   /** Failed saves since the last one that worked; 0 means everything is saved. */
   saveFailures: number;
   /** Someone else changed the board order since this user last looked at it; null once they have. */
-  boardOrderChange: BoardOrderChange | null;
+  boardOrderChange: SeenBoardOrderChange | null;
   /** Lanes someone else added that joined the end of My order during this visit ("New lane"). */
   newLanes: ReadonlySet<number>;
 }
@@ -122,8 +125,11 @@ class LaneViewStore {
     this.ownLanes.add(id);
     if (this.snap.newLanes.has(id)) this.set({ newLanes: new Set([...this.snap.newLanes].filter((n) => n !== id)) });
   };
-  noteBoardOrderChange = (changedBy: string | null) => {
-    if (this.snap.view?.is_active) this.set({ boardOrderChange: { changed_by: changedBy } });
+  noteBoardOrderChange = (changedBy: string | null, viewMoved?: boolean) => {
+    const { view, boardOrderChange: before } = this.snap;
+    if (!view?.is_active) return;
+    // The notice covers every change since the last look: one that moved nothing does not take back one that did.
+    this.set({ boardOrderChange: { changed_by: changedBy, viewMoved: !before || viewMoved || before.viewMoved === false ? viewMoved : before.viewMoved } });
   };
   /** After a reconnect: a reorder missed while offline. Only the notice, so the lanes never move under the viewer. */
   refreshBoardOrderChange = async () => {
@@ -175,7 +181,8 @@ class LaneViewStore {
     try {
       if (op.kind === "put") {
         const { view, board_order_change } = await saveLaneView(this.boardId, op.body);
-        saved = { view, boardOrderChange: board_order_change ?? null };
+        // The answer does not say whether the change moved lanes here, and the notice on screen may know.
+        saved = { view, boardOrderChange: board_order_change ? { ...this.snap.boardOrderChange, ...board_order_change } : null };
       }
       else await deleteLaneView(this.boardId);
     } catch {
@@ -208,8 +215,8 @@ export interface LaneViewApi extends Snapshot {
   noticeLanes: (ids: number[]) => void;
   /** This user just added the lane, so it is not new to them. */
   ownLane: (id: number) => void;
-  /** A teammate's new board order arrived; null when unnamed. */
-  noteBoardOrderChange: (changedBy: string | null) => void;
+  /** A teammate's new board order arrived; null when unnamed. `viewMoved`: see `LaneSortState.movesWith`. */
+  noteBoardOrderChange: (changedBy: string | null, viewMoved?: boolean) => void;
   /** Asks again whether the board order changed, after the socket was away. */
   refreshBoardOrderChange: () => Promise<void>;
   /** The user dismissed the notice or looked at the board order. */
