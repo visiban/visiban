@@ -20,6 +20,8 @@ description = "Visiban false-positive allowlist — doc examples and test fixtur
 # strings which are documentation examples, test fixtures, or generated
 # artifacts, not secrets.
 paths = [
+  # RFC 6455 section 1.3 sample Sec-WebSocket-Key (dGhlIHNhbXBsZSBub25jZQ==) in a request-log redaction test; a public spec constant, never a credential.
+  '''(^|/)backend/boards/tests/test_request_log\.py$''',
   # Leak-check sentinel TOKEN planted to prove the instance GitLab token never appears in logs, errors or cache keys (#1645); never a credential.
   '''(^|/)backend/git_lens/tests/test_gitlab_token_1645\.py$''',
   # Leak-check sentinels planted to prove they never appear in logs or payloads (#3036); never a credential.
