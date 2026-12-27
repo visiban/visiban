@@ -450,15 +450,23 @@ check_forwarded_proto() {
 check_request_log() {
   section "4h. nginx writes the route-shaped request log"
 
-  local conf server line bad=0
-  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
+  local conf server line want got bad=0
+  # Comments are dropped, so a commented-out directive does not count.
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"' | sed '/^[[:space:]]*#/d')"
   server="$(awk '/^server \{/,/^}/' <<< "$conf")"
   grep -qE '^map \$request_uri \$visiban_log_path \{' <<< "$conf" \
     || { fail "nginx has no \$visiban_log_path map"; bad=1; }
   awk '/^log_format visiban /,/;$/' <<< "$conf" | grep '\$visiban_log_path' >/dev/null \
     || { fail "nginx has no 'visiban' log_format writing \$visiban_log_path"; bad=1; }
+  local block='/^map \$request_uri /,/^}/p; /^log_format visiban /,/;$/p'
+  want="$(sed '/^[[:space:]]*#/d' "$REPO_ROOT/frontend/nginx.default.conf" | sed -n "$block")"
+  got="$(sed -n "$block" <<< "$conf")"
+  # A reference without both blocks would let two empty extractions compare equal.
+  { grep -q '^map ' <<< "$want" && grep -q '^log_format ' <<< "$want" && [ "$got" = "$want" ]; } \
+    || { fail "the request log map or format differs from frontend/nginx.default.conf"; bad=1; }
   for line in 'access_log /var/log/nginx/access.log visiban;' 'error_log /var/log/nginx/error.log emerg;'; do
-    tr -s ' ' <<< "$server" | grep -F "$line" >/dev/null \
+    # Four spaces: a directive of the server block itself, not of a location.
+    grep -qE "^    ${line/ / +}\$" <<< "$server" \
       || { fail "the nginx server block lacks '$line'"; bad=1; }
     # A second directive of the same name, deeper down, would override it.
     [ "$(grep -cE "^[[:space:]]*${line%% *}[[:space:]]" <<< "$conf" || true)" -le 1 ] \
@@ -3266,6 +3274,8 @@ selftest_define_fixtures() {
     "request_log|4h request log format renamed|templates/frontend-configmap.yaml|s/log_format visiban /log_format other /"
     "request_log|4h access_log dropped|templates/frontend-configmap.yaml|/access_log .* visiban;/d"
     "request_log|4h error_log level lowered|templates/frontend-configmap.yaml|s/error\.log emerg;/error.log warn;/"
+    "request_log|4h access_log commented out|templates/frontend-configmap.yaml|s/access_log .* visiban;/# &/"
+    "request_log|4h referer added to the log format|templates/frontend-configmap.yaml|/log_format visiban /,/;\$/s/\"-\"/\"\$http_referer\"/"
     # 17c (#3347): a truthiness test drops 0, the value that turns the header off.
     "secure_hsts_seconds|17c secureHstsSeconds 0 not rendered|templates/_backend-env.tpl|s/if not (kindIs \"invalid\" \$ctx.Values.backend.settings.secureHstsSeconds)/if \$ctx.Values.backend.settings.secureHstsSeconds/"
     "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"
