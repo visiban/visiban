@@ -76,7 +76,7 @@ import ColumnHeader from "./ColumnHeader";
 import { useStaleThresholdRefetch } from "../../hooks/useStaleThresholdRefetch";
 import { ADD_CARD_EVENT } from "../../utils/addCardEvent";
 import ColumnSeparator from "./ColumnSeparator";
-import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, type BoardTrack } from "./boardGrid";
+import { BAND_MAX_WIDTH, boardGridMinWidth, boardGridTemplate, clampColumnWidth, columnTrack, trackFloor, trackFr, useBoardViewWidthVar, useTallestBandVar, type BoardTrack, type InsertSpot } from "./boardGrid";
 import RowSeparator from "./RowSeparator";
 import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
@@ -98,6 +98,9 @@ const BoardSettingsModal = lazyChunk(() => import("./BoardSettingsModal"), { lab
 import { cardDraftBlocks, descriptionDraftBlocks } from "../Card/descriptionDraftGuard";
 import CardSummary from "../Card/CardSummary";
 import AddColumnModal from "./AddColumnModal";
+import { activeWipLimit } from "../../utils/wipLimit";
+import { CARD_ACTIVITY_EVENT, type CardActivityRequest } from "../../utils/cardActivityRequest";
+import InlineAddField from "./InlineAddField";
 import { publishPageActions } from "../../utils/pageActions";
 import AddSwimlaneModal from "../Swimlane/AddSwimlaneModal";
 
@@ -112,6 +115,7 @@ import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
+import AttentionStrip from "./AttentionStrip";
 import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, movedModes, viewMovedText } from "./movedHereText";
 import RelationsView from "./RelationsView";
@@ -177,6 +181,7 @@ import { isBoardTabDeemphasized, LENS_ONLY_BOARD_TOOLTIP } from "./lensTabState"
 import { lensFilterActiveCount } from "./Lens/lensDims";
 import { FilterIcon } from "./toolbarIcons";
 import { useBoardPan } from "../../hooks/useBoardPan";
+import { useBoardEndSpace } from "../../hooks/useBoardEndSpace";
 import { usePersistedFilters } from "../../hooks/usePersistedFilters";
 import { useSavedFilters } from "../../hooks/useSavedFilters";
 import { useBoardResync } from "../../hooks/useBoardResync";
@@ -191,8 +196,8 @@ import type { BandComputedValues } from "./SwimlaneValues";
 /** sessionStorage: the "values now count shown cards" line has been said this session (#1851). */
 const VALUES_FILTER_NOTE_KEY = "visiban:swimlane-values-filter-note";
 const VALUES_FILTER_NOTE = "Swimlane values now count shown cards only, marked \u201cof shown\u201d.";
-/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone. */
-const VALUES_EVENT_RE = /^(card|swimlane|column|label|custom_field|computed_value)\./;
+/** Socket events that can change a swimlane value (#1851); the rest leave the numbers alone, a card extension's edit (#2452) included. */
+const VALUES_EVENT_RE = /^(?!card\.extension_changed$)(card|swimlane|column|label|custom_field|computed_value)\./;
 import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
@@ -201,6 +206,7 @@ import { ACTIVITY_FEED_LIMIT, boardOrderActivityEntry, boardOrderEntryId, create
 import { useCardSearch } from "../../hooks/useCardSearch";
 import { todayInTimezone } from "../../utils/date";
 import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
+import { useAttentionStripPref } from "../../hooks/useAttentionStripPref";
 import { useBoardPreset } from "../../hooks/useBoardPreset";
 import { formatPresetDifference, getBoardPreset, listBoardPresets, presetSummary } from "../../boardPresets/registry";
 import { PRESET_COMMAND_EVENT, type PresetCommand } from "../../boardPresets/activePresetStore";
@@ -930,6 +936,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #1147 — which grid overlay is shading the cells. Board-scoped, per-user, and
   // `none` by default, so an un-configured board is byte-for-byte the pre-#1147 one.
   const [gridOverlayLocal, setGridOverlayId, clearGridOverlayId] = useGridOverlayPref(board.id);
+  const [attentionOn, setAttentionOn] = useAttentionStripPref(board.id);
   // #1146 — board presets. Density and overlay are resolved here, once: a
   // `?preset=` link, then this user's own choices, then the board's default
   // preset, then the board itself. With no board default and no link this is
@@ -1139,11 +1146,32 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   // Every Add Column entry point. An entry with no spot of its own gets the default, frozen as of now: resolved
   // live, the new column's own socket echo would change it (#3527).
-  const openAddColumn = useCallback((index?: number) => {
+  const placeNewColumn = useCallback((index?: number) => {
     const columns = boardRef.current.columns;
     setPlacement(columns.length === 0 ? null : columns.slice(0, index ?? defaultColumnIndex(columns)).map((c) => c.id));
-    setShowAddColumn(true);
   }, []);
+  const openAddColumn = useCallback((index?: number) => {
+    placeNewColumn(index);
+    setInlineAdd(null);
+    setShowAddColumn(true);
+  }, [placeNewColumn]);
+  // #749: the separators' "+" opens a name field at that spot instead of the dialog.
+  // The inline field's input while it holds a name: another "+" returns to it instead of dropping the text.
+  const inlineDraftRef = useRef<HTMLInputElement | null>(null);
+  const openInlineColumn = (index: number, spot: InsertSpot) => {
+    if (inlineDraftRef.current) { inlineDraftRef.current.focus(); return; }
+    setShowAddColumn(false);
+    setShowAddSwimlane(false);
+    placeNewColumn(index);
+    setInlineAdd({ kind: "column", index, spot });
+  };
+  const openInlineSwimlane = (boardIndex: number | null, spot: InsertSpot) => {
+    if (inlineDraftRef.current) { inlineDraftRef.current.focus(); return; }
+    setShowAddColumn(false);
+    setShowAddSwimlane(false);
+    setInsertSwimlanePosition(boardIndex);
+    setInlineAdd({ kind: "swimlane", index: boardIndex ?? -1, spot });
+  };
   const handleColumnUpdated = useCallback((column: Column) => {
     const wasDone = boardRef.current?.columns.find((c) => c.id === column.id)?.is_done;
     onColumnUpdated(column);
@@ -1384,6 +1412,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { tick: relationsTick, bump: bumpRelations } = useThrottledTick(CHILDREN_VIEW_REFETCH_MS, () => relationsModeRef.current);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
+    if (event.event === "card.extension_changed") {
+      // An id-only ping (#2452): nothing on the board changed. With that card open its sections are read
+      // again over REST, where the server decides what this viewer may see.
+      const cardId = (d as { card_id?: unknown }).card_id;
+      if (typeof cardId === "number" && selectedCardIdRef.current === cardId) setExtensionRefreshTick((t) => t + 1);
+      return;
+    }
     // The matrix is server-computed, so it also re-reads on what changes its cells (#2830): lane not-applicable
     // marks (`swimlane.updated`), choice resolutions (`custom_field.updated`), entry requirements (`column.updated`).
     if ((event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") && matrixModeRef.current) bumpMatrix();
@@ -1708,6 +1743,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       entry = {
         id: movementId !== undefined ? movementEntryId(movementId) : crypto.randomUUID(),
         timestamp: new Date(), kind: "move", ...cardMovedActivity(d),
+        cardUid: (d as { card?: { uid?: string } }).card?.uid,
       };
     } else if (event.event === "card.created") {
       const card = d as { uid?: string; title?: string; created_by?: { display_name?: string; username?: string } | null };
@@ -1719,6 +1755,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         headline: `created ${card.title ?? "a card"}`,
         subject: card.title,
         detail: "",
+        cardUid: card.uid,
       };
     } else if (event.event === "member.added") {
       const m = d as { user?: { display_name?: string; username?: string } | null };
@@ -1864,6 +1901,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     noteSocketReconnect();
     // #3366: the open card's comments, checklist and attachments missed the frames too.
     setCardDetailRefreshTick((t) => t + 1);
+    // `card.extension_changed` is never replayed (#2452).
+    setExtensionRefreshTick((t) => t + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
     bumpRelations();
@@ -1907,9 +1946,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // without the whole panel remounting (#1310).
   const [cardDetailRefreshTick, setCardDetailRefreshTick] = useState(0);
   // #3366: a resumed tab re-reads the open card as it does the board (same throttle).
-  useVisibilityResync(useCallback(() => setCardDetailRefreshTick((t) => t + 1), []));
+  useVisibilityResync(useCallback(() => { setCardDetailRefreshTick((t) => t + 1); setExtensionRefreshTick((t) => t + 1); }, []));
   // Bumped by a `card.children_changed` or `card.children_bulk_changed` (#2500) ping for the open card, so only its Children tab re-reads (#2209).
   const [childrenRefreshTick, setChildrenRefreshTick] = useState(0);
+  // Bumped by a `card.extension_changed` ping for the open card, so only its extension sections and history re-read (#2452).
+  const [extensionRefreshTick, setExtensionRefreshTick] = useState(0);
   // Mirrors selectedCard's id into a ref so handleSocketEvent (defined above,
   // before selectedCard exists) can consult it without joining the callback's
   // dependency array — the same forward-reference pattern focusedSwimlaneIdRef
@@ -2128,7 +2169,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Where the dialog's new column goes: the ids left of the chosen spot ([] = start); see utils/newColumnPosition.
   // Null when the board had no columns at open, so the default rule applies.
   const [placement, setPlacement] = useState<number[] | null>(null);
+  const [inlineAdd, setInlineAdd] = useState<{ kind: "column" | "swimlane"; index: number; spot: InsertSpot } | null>(null);
+  // The name "More options…" carries from the inline field into the dialog (#749).
+  const [addDialogName, setAddDialogName] = useState("");
   const [showAddSwimlane, setShowAddSwimlane] = useState(false);
+  // A dialog opened by another route takes over: it sets the same position state the field would use.
+  if (inlineAdd && (showAddColumn || showAddSwimlane)) setInlineAdd(null);
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -2440,6 +2486,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const savedActivity = useBoardActivityHistory(board.id, drawerOpen);
   const drawerFeed = useMemo(() => mergeActivityFeeds(savedActivity.entries, activityFeed), [savedActivity.entries, activityFeed]);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // #761 — Recent narrowed to one card (Shift+A on its summary); dropped when the drawer closes.
+  const [activityCard, setActivityCard] = useState<CardActivityRequest | null>(null);
+  if (!drawerOpen && activityCard) setActivityCard(null);
   const showArchived = drawerView === "archived" && selectedCard === null;
   const setShowArchived = useCallback(
     (v: boolean | ((p: boolean) => boolean)) => {
@@ -2522,6 +2571,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const searchRef = useRef<HTMLInputElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
+  const boardEndSpaceRef = useBoardEndSpace(scrollEl);
 
   // Back on the parent board from "‹ parent" (#2740): put the scroll back where Open board left it, then strip
   // the param so a reload or a shared link never re-applies it (the same rule as `from_parent`).
@@ -3088,7 +3138,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         setViewRef.current("history");
         return;
-      } else if (e.key === "a") {
+      } else if (e.key === "a" && !e.defaultPrevented) {
+        // defaultPrevented: a card summary took Shift+A, which reads as "a" with Caps Lock on (#761).
         e.preventDefault();
         setViewRef.current("analytics");
         return;
@@ -3198,6 +3249,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // the handler's decision surface.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; only the decision-surface deps are pinned
   }, [toggleCollapsedSwimlane, canExport, isAdmin, announceBulk]);
+
+  useEffect(() => {
+    const open = (e: Event) => {
+      setActivityCard((e as CustomEvent<CardActivityRequest>).detail);
+      // #2927: the tabs row comes back with the drawer, as for Ctrl/Cmd+\.
+      expandChromeRef.current();
+      setDrawerOpen(true);
+      setDrawerView("recent");
+    };
+    window.addEventListener(CARD_ACTIVITY_EVENT, open);
+    return () => window.removeEventListener(CARD_ACTIVITY_EVENT, open);
+  }, [setDrawerOpen]);
 
   // `?`, the account menu and the palette all go through the shell's one
   // shortcuts-help handler (#2473, ShortcutsHelpHost). On a board it asks here
@@ -3514,6 +3577,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       toolbarNavRef.current?.querySelector<HTMLElement>('[data-testid="board-toolbar"] [aria-current="page"]')?.focus({ preventScroll: true });
     });
   };
+  const focusCurrentTabSoonRef = useRef(focusCurrentTabSoon);
+  focusCurrentTabSoonRef.current = focusCurrentTabSoon;
+  /** #1358 — the strip unmounts with the Board tab, so focus goes to the Analytics tab. Stable: the strip is memoized. */
+  const openAnalyticsFromStrip = useCallback(() => { setViewRef.current("analytics"); focusCurrentTabSoonRef.current(); }, []);
   // The menu never outlives the collapsed state it belongs to.
   useEffect(() => { if (!chromeCollapsed) setBoardMenuOpen(false); }, [chromeCollapsed]);
   const expandChromeRef = useRef(chromeCollapse.expand);
@@ -4352,6 +4419,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // The one index the Position select, the intake note (#2298) and the insert all read, so they agree (#3527).
   const newColumnIndex = placement === null ? defaultColumnIndex(board.columns) : placementIndex(board.columns, placement);
+
+  // #749: the separators beside a column over its WIP limit (separator i is left of column i).
+  const overWipSeparators = useMemo(() => {
+    const seps = new Set<number>();
+    board.columns.forEach((c, i) => {
+      const limit = activeWipLimit(c.wip_limit);
+      if (limit === null || hiddenColumnIds.has(c.id) || board.cards.filter((card) => card.column === c.id).length <= limit) return;
+      seps.add(i);
+      seps.add(i + 1);
+    });
+    return seps;
+  }, [board.columns, board.cards, hiddenColumnIds]);
 
   const handleColumnAdded = useCallback((col: Column) => {
     onColumnAdded(col);
@@ -5480,6 +5559,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       onRetryHistory={savedActivity.retry}
       truncated={savedActivity.truncated || drawerFeed.truncated}
       onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
+      cardFilter={activityCard ? { ...activityCard, onRemove: () => setActivityCard(null) } : undefined}
       onClose={() => setDrawerOpen(false)}
       // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
       onOpenHistory={() => { setDrawerView(null); setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true }); }}
@@ -5650,7 +5730,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
     <div className="relative flex-1 flex flex-col min-h-0">
-      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+      <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
         <div data-testid="board-toolbar" className={`min-h-10 min-[600px]:min-h-12 min-[600px]:[@media(pointer:coarse)]:min-h-14 min-[600px]:py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-[599px]:px-4 max-[599px]:gap-x-1 ${tabControls ? "" : "max-[599px]:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
@@ -5819,6 +5899,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             closeEditorOnEnter={closeEditorOnEnter}
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
+            extensionRefreshSignal={extensionRefreshTick}
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
@@ -5894,6 +5975,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
     </>
   );
+  // #1358 — the "Needs attention" strip: the Board tab in Cards mode only, and off until turned on in View.
+  const attentionOffered = view === "board" && cardsShown;
   const viewControl = (
     <>
               <span ref={presetPickerRef} className="contents">
@@ -6020,6 +6103,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onChange={handleGridOverlayChange}
                     />
                   }
+                  attention={attentionOffered ? { checked: attentionOn, onChange: setAttentionOn } : undefined}
                   allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
                   allColumnsExpanded={allColumnsExpanded}
                   columnCount={board.columns.length}
@@ -6212,6 +6296,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 nowrap row it squeezed in beside the controls and pushed give-way steps that never came back (#3123). */}
             <div ref={setLaneStatusHost} data-testid="lane-order-status-host" className="px-3 pb-1.5 empty:hidden" />
           </>
+        )}
+        {attentionOffered && attentionOn && (
+          <AttentionStrip
+            boardId={board.id} userId={currentUser?.id ?? null} phone={isPhone}
+            cards={board.cards} columns={board.columns} swimlanes={board.swimlanes}
+            onOpenCard={handleCardClick} onOpenAnalytics={openAnalyticsFromStrip}
+          />
         )}
       </nav>
 
@@ -6639,12 +6730,39 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             />
           ) : (
           <div style={{ minWidth: gridMinWidth }} data-testid="board-grid" data-track-floors={gridTrackFloors} data-track-weights={gridTrackWeights}>
+          {isAdmin && inlineAdd && (
+            <InlineAddField
+              key={`${inlineAdd.kind}-${inlineAdd.index}-${inlineAdd.spot.x}-${inlineAdd.spot.y}`}
+              draftRef={inlineDraftRef}
+              kind={inlineAdd.kind}
+              boardId={board.id}
+              spot={inlineAdd.spot}
+              positionText={inlineAdd.kind === "column"
+                ? (board.columns.length === 0 ? null : `Position: ${columnPositionOptions(board.columns)[newColumnIndex]?.label}.`)
+                : newSwimlanePositionText(board.swimlanes, insertSwimlanePosition)}
+              note={inlineAdd.kind === "column" && wouldBecomeIntakeColumn(board.columns, newColumnIndex) ? "This will be the board's intake column." : null}
+              onColumnAdded={(column) => { void handleColumnAdded(column); announceBulk(`Column ${column.name} added`); }}
+              onSwimlaneAdded={(swimlane) => { handleSwimlaneAdded(swimlane); announceBulk(`Swimlane ${swimlane.name} added`); }}
+              onClose={() => setInlineAdd(null)}
+              onReopen={() => (inlineAdd.kind === "column"
+                ? openInlineColumn(inlineAdd.index, inlineAdd.spot)
+                : openInlineSwimlane(inlineAdd.index < 0 ? null : inlineAdd.index, inlineAdd.spot))}
+              onMoreOptions={(name) => {
+                setAddDialogName(name);
+                setInlineAdd(null);
+                if (inlineAdd.kind === "column") setShowAddColumn(true);
+                else setShowAddSwimlane(true);
+              }}
+              fallbackFocus={() => scrollEl}
+            />
+          )}
           {/* Header row — sticky to the top of the scroll container */}
           <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
             <ColumnSeparator
               isAdmin={isAdmin}
-              onOpenAdd={() => openAddColumn(0)}
+              onOpenAdd={(spot) => openInlineColumn(0, spot)}
+              persistPlus={overWipSeparators.has(0)}
               sepIndex={0}
               hoveredSepIndex={hoveredSepIndex}
               onSepHoverChange={setHoveredSepIndex}
@@ -6700,7 +6818,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   />
                   <ColumnSeparator
                     isAdmin={isAdmin}
-                    onOpenAdd={() => openAddColumn(idx + 1)}
+                    onOpenAdd={(spot) => openInlineColumn(idx + 1, spot)}
+                    persistPlus={overWipSeparators.has(idx + 1)}
                     // A hidden or collapsed 40px stub has no width to drag.
                     currentWidth={isNarrowColumn(col.id) ? undefined : colWidths.get(col.id)}
                     setWidth={isNarrowColumn(col.id) ? undefined : (w) => setColumnWidth(col.id, w)}
@@ -6756,7 +6875,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       isAdmin={isAdmin}
                       // #2698 — idx indexes the viewer's (sorted, filtered) list; the insert
                       // writes board order, so map it to the board index of the lane below.
-                      onInsert={() => { setInsertSwimlanePosition(board.swimlanes.findIndex((s) => s.id === swimlane.id)); setShowAddSwimlane(true); }}
+                      onInsert={(spot) => openInlineSwimlane(board.swimlanes.findIndex((s) => s.id === swimlane.id), spot)}
                       currentHeight={idx > 0 ? (viewPrefs.swimlaneHeights[visible[idx - 1].id] ?? undefined) : undefined}
                       setHeight={idx > 0 ? (h) => setSwimlaneHeight(visible[idx - 1].id, h) : undefined}
                       gridTemplate={gridTemplate}
@@ -6795,8 +6914,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       gridTemplate={gridTemplate}
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}
-                      onInsertColumn={(colId) => {
-                        openAddColumn(board.columns.findIndex((c) => c.id === colId));
+                      onInsertColumn={(colId, spot) => {
+                        openInlineColumn(board.columns.findIndex((c) => c.id === colId), spot);
                       }}
                       // #3026 — the lane menu's Add swimlane above / below; board index, not the viewer's sorted/filtered one (#2698).
                       onInsertSwimlane={addSwimlaneShown ? (where) => {
@@ -6881,7 +7000,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 return (
                   <RowSeparator
                     isAdmin={isAdmin}
-                    onInsert={() => { setInsertSwimlanePosition(null); setShowAddSwimlane(true); }}
+                    onInsert={(spot) => openInlineSwimlane(null, spot)}
                     currentHeight={last ? (viewPrefs.swimlaneHeights[last.id] ?? undefined) : undefined}
                     setHeight={last ? (h) => setSwimlaneHeight(last.id, h) : undefined}
                     gridTemplate={gridTemplate}
@@ -6927,6 +7046,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               )}
             </div>
           )}
+          {/* #3554 — room to scroll the last lane up under the column headers. Must stay the grid's last child. */}
+          <div ref={boardEndSpaceRef} aria-hidden="true" data-testid="board-end-space" />
           </div>
           )}{/* end grid wrapper */}
         </div>{/* end board-scroll */}
@@ -7149,6 +7270,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             closeEditorOnEnter={closeEditorOnEnter}
             refreshSignal={cardDetailRefreshTick}
             childrenRefreshSignal={childrenRefreshTick}
+            extensionRefreshSignal={extensionRefreshTick}
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
@@ -7168,7 +7290,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           willBecomeIntake={wouldBecomeIntakeColumn(board.columns, newColumnIndex)}
           replacesIntake={intakeColumnId !== null}
           onAdded={handleColumnAdded}
-          onClose={() => { setShowAddColumn(false); setPlacement(null); }}
+          initialName={addDialogName}
+          onClose={() => { setShowAddColumn(false); setPlacement(null); setAddDialogName(""); }}
           // #3336: the opener can be gone (empty state button, ⌘K from nowhere); never drop focus to <body>.
           restoreFocusTo={() => scrollEl}
         />
@@ -7179,8 +7302,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           boardId={board.id}
           boardColors={boardColors}
           positionText={newSwimlanePositionText(board.swimlanes, insertSwimlanePosition)}
-          onAdded={(swimlane) => { handleSwimlaneAdded(swimlane); setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
-          onClose={() => { setShowAddSwimlane(false); setInsertSwimlanePosition(null); }}
+          initialName={addDialogName}
+          onAdded={(swimlane) => { handleSwimlaneAdded(swimlane); setShowAddSwimlane(false); setInsertSwimlanePosition(null); setAddDialogName(""); }}
+          onClose={() => { setShowAddSwimlane(false); setInsertSwimlanePosition(null); setAddDialogName(""); }}
           restoreFocusTo={() => scrollEl}
         />
       )}

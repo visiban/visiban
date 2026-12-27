@@ -147,7 +147,7 @@ How to resync:
     - or the page is still `held_back` after one retry.
 
     With a server that sends no `event_cursor` it keeps the older rule: re-fetch when the socket opened more than 1 second after the board loaded. See [ADR 0034](../adr/0034-full-event-cursor.md).
-- **Frames with no feed row are not replayed.** A frame that carries no `event_id`, such as `webhook.changed` or a `card.parent_changed` with `siblings: true`, is sent once and never stored, so one sent before your socket joined is missed. Re-read the resource it points to when you open the view that shows it.
+- **Frames with no feed row are not replayed.** A frame that carries no `event_id`, such as `webhook.changed`, `card.extension_changed` or a `card.parent_changed` with `siblings: true`, is sent once and never stored, so one sent before your socket joined is missed. Re-read the resource it points to when you open the view that shows it.
 - **The Visiban web app** does not read the change feed after that first open. The board view re-fetches full board state (`GET /api/v1/boards/{id}/full/`) in these cases:
     - When its socket reconnects. This happens immediately, without the 30-second throttle. If a drag is in progress, the refetch waits until the drag ends.
     - When its socket first opens and the change-feed replay described above cannot be proved complete.

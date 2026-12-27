@@ -624,8 +624,8 @@ def _check_link_rules_under_lock(parent, child_board, *, child=None):
     # The one exception (owner decision, 2026-11-22): a child that was linked
     # to this parent and then unlinked (an accidental Unlink, or Undo of one)
     # may be linked back, which is restoring a link, not adding a child. The
-    # card history keeps no reference to the other card, so the pair is read
-    # from ``CardParentUnlink``, under both card locks (``remove_link`` writes
+    # link and unlink history rows keep no reference to the other card, so
+    # the pair is read from ``CardParentUnlink``, under both card locks (``remove_link`` writes
     # it under the same ones). Add child (``child is None``) makes a NEW card,
     # which can never have been linked, so it is always refused.
     if Card.objects.filter(pk=parent.pk, archived_at__isnull=False).exists() and not (

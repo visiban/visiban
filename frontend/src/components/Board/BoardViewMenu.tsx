@@ -36,6 +36,8 @@ interface Props {
    */
   columnRules?: { checked: boolean; locked: boolean; onChange: (show: boolean) => void };
   presetPicker: React.ReactNode;
+  /** #1358 — the "Needs attention" strip switch. Passed only where the strip can show: the Board tab in Cards mode. */
+  attention?: { checked: boolean; onChange: (show: boolean) => void };
   // Card density
   density: CardDensity;
   onDensityChange: (d: CardDensity) => void;
@@ -377,6 +379,23 @@ export default function BoardViewMenu(props: Props) {
         <span className={SECTION_LABEL}>Overlay</span>
         {props.overlayPicker}
       </div>
+
+      {props.attention && (
+        <div>
+          <label className="flex items-center justify-between gap-2 cursor-pointer text-sm text-fg max-[599px]:min-h-11">
+            Show what needs attention
+            <input
+              type="checkbox"
+              checked={props.attention.checked}
+              aria-describedby={`${panelId}-attention-hint`}
+              onChange={(e) => props.attention?.onChange(e.target.checked)}
+              data-testid="view-menu-attention"
+              className="h-4 w-4 rounded accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            />
+          </label>
+          <p id={`${panelId}-attention-hint`} className={SECTION_HINT}>A line under the toolbar. Only you see it.</p>
+        </div>
+      )}
 
       <div role="group" aria-label="Columns">
         <span className={SECTION_LABEL}>Columns <kbd className="ml-1 text-fg-secondary">E</kbd></span>

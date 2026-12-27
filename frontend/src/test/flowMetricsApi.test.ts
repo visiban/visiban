@@ -91,6 +91,12 @@ describe('flow metrics API', () => {
     expect(sent().params).toEqual({ days: 30, date: '2026-06-02', limit: 50 })
   })
 
+  it('caps the attention list and forwards the signal only when asked (#1358)', async () => {
+    const { signal } = new AbortController()
+    await getFlowAttention(3, { days: 90, swimlaneId: null, labelId: null }, 25, { signal })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/attention/', { params: { days: 90, limit: 25 }, signal })
+  })
+
   it('asks for one cumulative-flow day under the same filters', async () => {
     await getFlowCumulativeDay(3, { days: 30, swimlaneId: 5, labelId: null }, '2026-06-02')
     expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/cumulative-flow/', {

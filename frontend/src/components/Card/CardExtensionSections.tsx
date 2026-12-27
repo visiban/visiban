@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { CardExtensionField, CardExtensionGroup, CardExtensionSection } from "../../types";
 import { formatDateStr } from "../../utils/date";
+import CardExtensionEditRow from "./CardExtensionEditRow";
 import SectionLoadFailure from "./SectionLoadFailure";
 import { useCardExtensionSections } from "./useCardExtensionSections";
 
@@ -17,7 +18,18 @@ function readValue(field: CardExtensionField, userDateFormat: string): string | 
   return String(field.value);
 }
 
-function ExtensionSection({ section, userDateFormat }: { section: CardExtensionSection; userDateFormat: string }) {
+/** Saves one field of one section; `null` clears it. Rejects when it was not saved. */
+export type SaveExtensionField = (section: CardExtensionSection, field: CardExtensionField, value: string | number | null) => Promise<void>;
+/** A save that failed after its row was gone (#3508). */
+export type ExtensionLateFailure = (section: CardExtensionSection, field: CardExtensionField, err: unknown) => void;
+
+interface EditProps {
+  /** Without it every field is read-only, `editable` or not (#2452). */
+  onSave?: SaveExtensionField;
+  onLateFailure?: ExtensionLateFailure;
+}
+
+function ExtensionSection({ section, userDateFormat, onSave, onLateFailure }: { section: CardExtensionSection; userDateFormat: string } & EditProps) {
   const headingId = useId();
   return (
     <>
@@ -25,6 +37,17 @@ function ExtensionSection({ section, userDateFormat }: { section: CardExtensionS
         <h3 id={headingId} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{section.title}</h3>
         <dl className="flex flex-col gap-2">
           {section.fields.map((field) => {
+            if (field.editable === true && onSave) {
+              return (
+                <CardExtensionEditRow
+                  key={field.key}
+                  field={field}
+                  onSave={(value) => onSave(section, field, value)}
+                  onLateFailure={onLateFailure && ((err) => onLateFailure(section, field, err))}
+                  userDateFormat={userDateFormat}
+                />
+              );
+            }
             const shown = readValue(field, userDateFormat);
             return (
               <div key={field.key} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 max-sm:grid-cols-1 max-sm:gap-y-0.5">
@@ -46,16 +69,16 @@ function ExtensionSection({ section, userDateFormat }: { section: CardExtensionS
  * The sections of one `group` (#2905): About, Progress or Connected, each placed last in that Card-tab
  * section. Without `group`, every section. Renders nothing when there are none.
  */
-export function CardExtensionSectionList({ sections, group, userDateFormat = "MM/DD/YYYY" }: {
+export function CardExtensionSectionList({ sections, group, userDateFormat = "MM/DD/YYYY", onSave, onLateFailure }: {
   sections: CardExtensionSection[];
   group?: CardExtensionGroup;
   userDateFormat?: string;
-}) {
+} & EditProps) {
   const shown = group ? sections.filter((s) => s.group === group) : sections;
   if (shown.length === 0) return null;
   return (
     <div data-testid={group ? `card-extension-group-${group}` : undefined} className="contents">
-      {shown.map((s) => <ExtensionSection key={s.id} section={s} userDateFormat={userDateFormat} />)}
+      {shown.map((s) => <ExtensionSection key={s.id} section={s} userDateFormat={userDateFormat} onSave={onSave} onLateFailure={onLateFailure} />)}
     </div>
   );
 }
@@ -69,14 +92,21 @@ export function CardExtensionFailure({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * Card-detail extension sections (#2212, experimental): read-only records an in-process extension
- * attaches to a card. Plain text only, no colors of its own. While loading and when there are no
+ * Card-detail extension sections (#2212, experimental): records an in-process extension attaches to a
+ * card. Plain text only, no colors of its own. A field the server marks `editable` is a control that saves
+ * itself (#2452, `CardExtensionEditRow`); every other field is text. While loading and when there are no
  * sections, NOTHING renders: no heading, placeholder, skeleton or reserved space. A failed read shows
  * `CardExtensionFailure`. The opened card uses `useCardExtensionSections` once, a
  * `CardExtensionSectionList` per group and the failure line last in About.
  */
 export default function CardExtensionSections({ boardId, cardId, userDateFormat = "MM/DD/YYYY" }: Props) {
-  const { sections, failed, retry } = useCardExtensionSections(boardId, cardId);
+  const { sections, failed, retry, save } = useCardExtensionSections(boardId, cardId);
   if (failed) return <CardExtensionFailure onRetry={retry} />;
-  return <CardExtensionSectionList sections={sections} userDateFormat={userDateFormat} />;
+  return (
+    <CardExtensionSectionList
+      sections={sections}
+      userDateFormat={userDateFormat}
+      onSave={(section, field, value) => save(section.id, field.key, value)}
+    />
+  );
 }

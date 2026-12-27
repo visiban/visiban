@@ -1,3 +1,9 @@
+# Visiban frontend
+
+## Style guide
+
+`npm run dev:style-guide`, then open `/style-guide.html` on the port Vite prints. `npm run build:style-guide` builds it into `dist-style-guide/`. It is not part of the app build. See [`docs/development/style-guide.md`](../docs/development/style-guide.md).
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

@@ -296,6 +296,19 @@ describe('BoardView J / K lane stepping (#2928)', () => {
     expect(target(21)).toHaveFocus()
   })
 
+  // #3554 — the hook reads the spacer's own top as the content's height, so nothing may follow it.
+  it('ends the grid with the hidden last-lane spacer, and only on the grid', () => {
+    const { unmount } = render(<BoardView currentUser={fakeUser} />)
+    const space = screen.getByTestId('board-end-space')
+    expect(screen.getByTestId('board-grid').lastElementChild).toBe(space)
+    expect(space).toHaveAttribute('aria-hidden', 'true')
+    unmount()
+    mockSearchParams = new URLSearchParams('show=children')
+    mockBoardContextValue = defaultContext({ board: { ...twoLanes(), cards_can_have_children: true } })
+    render(<BoardView currentUser={fakeUser} />)
+    expect(screen.queryByTestId('board-end-space')).toBeNull()
+  })
+
   it('does nothing under ?show=children', async () => {
     mockSearchParams = new URLSearchParams('show=children')
     mockBoardContextValue = defaultContext({ board: twoLanes() })
