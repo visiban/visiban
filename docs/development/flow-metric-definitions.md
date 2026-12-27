@@ -42,6 +42,7 @@ Definition strings, quoted verbatim by the docs and returned in each metric resp
 - **Age:** how long an in-progress card has been in progress: the time since it first moved out of the column it was created in, or since it last left a done column, whichever is later.
 - **Throughput:** the number of cards whose first entry into a done column falls in a period.
 - **WIP:** the number of cards, not archived, currently in each column that is not done.
+- **Forecast** (#1100): the finished cards of past whole days, replayed at random many times, to show when a number of cards was finished, or how many were finished by a date, in 50, 85 and 95% of the runs.
 - **Cumulative flow:** for each day, the number of cards in each column at the end of that day.
 
 Rationale and rejected alternatives:
@@ -243,3 +244,11 @@ Written to be copied into #448 as they stand:
 > **Note (2026-11-30, #2788):** the *Out of scope* line above is reversed. The card-movement list's `moved_after`/`moved_before` now read days in the board's `time_zone` (UTC when `null`, which is the server boundary they had, so a board without a zone is unchanged), because History filtered to a day disagreed with the cumulative-flow drill-down for the same day on a board with a zone: the two are read side by side, so one day boundary per board is the less surprising rule. `time_zone` itself is new in 1.3 and this lands before 1.3.0 GA, so only a board that set a zone on a 1.3 pre-release sees its History dates move. The rows returned stay the same shape; only which rows a date selects moves.
 
 > **Note (2026-11-30, #2788):** the **Done column** term (a current column, flags read at query time) stays as decided, and it means deleting or unmarking a done column takes its completions out of every past period. That is now warned in the user docs and in the column delete confirmation for a done column; the delete is not refused, because refusing would trap boards that are retiring a column on purpose.
+
+> **Note (2026-12-26, #1100):** the throughput forecast is built, in `boards/services/forecast.py` (the simulation, with no board in it) and `flow_metrics.daily_finishes` (its sample). It follows this record: first completion only, whole days in the board's zone, today never sampled, zero days and weekends sampled. Choices this record left open:
+>
+> - **Young scopes are trimmed.** The sample starts the day after the scope's earliest card when no card was created before the range. The days before a board or swimlane existed are not days on which it finished nothing, and its first day often holds the setup. The range load skips old archived cards, so an `EXISTS` query decides this, never the earliest loaded card.
+> - **History floor.** Under 14 sampled days, or finishes on under 5 different days, returns no number. Finish *days* are counted, not cards, so one bulk update cannot pass for a pace. Under 20 finish days the result is marked `limited`. The 5 and 20 echo the sample sizes p50 and p95 need above; none of the three was calibrated against real boards.
+> - **Percentile direction.** p85 is the value that 85% of runs met or beat. For dates it is the 85th smallest in 100. For counts it is ranked from the largest, so it is smaller than p50.
+> - **Seed.** It is derived from the sample, never from the question, and each run has its own stream. Asking for more cards therefore can never give an earlier date.
+> - **Known limitation.** Days are drawn independently, so slumps and bursts that last for weeks are understated.

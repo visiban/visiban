@@ -100,3 +100,23 @@ The full lists are still available from the API without `limit` ([Capped lists](
 One case is not held under 1 MiB: on a board with many hundreds of columns the Overview can be larger, because it always keeps every column and its counts rather than leave any out (an accepted limit, see the [size budget](../api/boards.md#flow-metric-overview-budget)).
 
 **Keyboard.** Tab reaches the filters, each chart's toggle, then the aging dots. The dots are one tab stop: the arrow keys move between cards, column by column and oldest first, Home and End jump to the first and last, and Enter opens the drawer. The table view is the complete keyboard path: every point of every chart is a row there, with a button to open it.
+
+## Throughput forecast
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Select **When will cards finish?** or **How many by a date?** to see what your recent pace suggests. Visiban replays past days picked at random, 5,000 times, and shows what happened in 50, 85 and 95% of those runs.
+
+- **For dates,** a higher share means a later date. **For card counts,** it means fewer cards.
+- **Which cards:** whichever finish next in the selected scope, including work added later. It does not predict a particular card, and it is not a measure of any person.
+- **What it uses:** the page's date range, swimlane, label and parent filters. Today is left out because it is not over. Quiet days and weekends count.
+- **A new board or swimlane:** the history starts the day after its first card, so the days before it existed do not slow the result.
+- **When it shows nothing:** with under 14 whole days of history, or cards finished on fewer than 5 different days.
+- **Provisional:** cards finished on fewer than 20 different days, so the result can still change a lot.
+- **Limits:** it treats days as independent, so it understates slumps and bursts that last for weeks. It has not been tested against past results.
+
+**Yes, but:** a parent filter counts that parent's cards on this board only. A forecast for a parent card across boards is not built, and neither is an MCP tool for it.
+
+The result clears when you change the question, a filter or the date range, or select **Refresh**. The same history always gives the same answer.
+
+**API:** [`GET /api/v1/boards/{id}/metrics/forecast/`](../api/board-flow-metrics.md#get-apiv1boardsidmetricsforecast).

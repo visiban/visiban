@@ -22,7 +22,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
     - `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle.
     - The Helm equivalent is `backend.analyticsProcess.enabled`.
 
-**Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
+**Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
 
 **Turning it off on a running Helm release** is briefly visible. Applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them.
 
@@ -50,7 +50,7 @@ Nothing else falls back, on purpose, because the request most likely to fail ano
 **Behind your own reverse proxy or ingress:** a proxy that sends all of `/api/` to the main process keeps working, without the separation. To get it, route the paths above to the analytics process with the same headers and timeouts as `/api/`. For nginx, before your `/api/` location (a regex location wins over a prefix location either way):
 
 ```nginx
-location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$ {
+location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
     proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-backend:8001 (visiban-backend for release visiban, my-release-visiban-backend for my-release)
     proxy_set_header   Host              $host;
     proxy_set_header   X-Real-IP         $remote_addr;

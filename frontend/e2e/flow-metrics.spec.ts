@@ -1,13 +1,16 @@
 import { test, expect, type Page } from './fixtures/test'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import {
-  BREAKDOWN_GROUPS, answerMetric, attention, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, owner, throughput, wipAge,
+  BREAKDOWN_GROUPS, answerMetric, attention, cards, comparison, cumulativeFlow, cycleTime, dwell, forecast, groupKeysOf, openAnalytics, owner, throughput, wipAge,
 } from './fixtures/analytics'
 
 // The Analytics Overview against mocked `metrics/*` and `analytics/` responses (#448, #2261, #2426). jsdom cannot
 // lay out SVG or resolve the color tokens, so this is what checks that the
 // charts actually draw, that the marks stay clickable through the stacked
 // layers, and that the drawer opens over the page.
+
+/** The page's own failure line: the throughput forecast (#1100) keeps alert regions of its own mounted. */
+const pageAlert = (page: Page) => page.getByTestId('flow-metrics').locator('[role="alert"]:not([data-testid="throughput-forecast"] *)')
 
 test.describe('flow metrics dashboard', () => {
   test('names the bottleneck, states the headline numbers, and one filter refetches every panel in one request', async ({ page }) => {
@@ -475,14 +478,14 @@ test.describe('analytics refusals (#2787)', () => {
   }
   // The page keeps the last load under the failure line (#2786).
   const expectKept = async (page: Page) => {
-    await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText('The numbers below are from the last load.')
+    await expect(pageAlert(page)).toContainText('The numbers below are from the last load.')
     await expect(page.getByTestId('flow-wip-age').locator('[data-mark]').first()).toBeVisible()
   }
 
   test('busy: retries once on its own, then offers Retry', async ({ page }) => {
     const seen = await refuse(page, 503, 'analytics_busy')
     // The mocked API is cross-origin, so Retry-After is not readable and the 10 s default applies.
-    await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText('Analytics is busy right now.', { timeout: 20_000 })
+    await expect(pageAlert(page)).toContainText('Analytics is busy right now.', { timeout: 20_000 })
     await expectKept(page)
     expect(seen.requests).toBe(2)
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -494,7 +497,7 @@ test.describe('analytics refusals (#2787)', () => {
   ] as const) {
     test(`${name}: says what to do, is not retried and offers no Retry`, async ({ page }) => {
       const seen = await refuse(page, status, code)
-      await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText(copy)
+      await expect(pageAlert(page)).toContainText(copy)
       await expectKept(page)
       expect(seen.requests).toBe(1)
       await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
@@ -557,3 +560,127 @@ test.describe('analytics URL state (#2787)', () => {
   })
 })
 
+// #1100: the forecast asks only on submit, and its answer goes when the page's filters do.
+test.describe('throughput forecast', () => {
+  const asked = (page: Page) => {
+    const sent: URLSearchParams[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.endsWith('/metrics/forecast/')) sent.push(url.searchParams)
+    })
+    return sent
+  }
+
+  test('sends nothing before submit, then one request, and answers both questions', async ({ page }) => {
+    const sent = asked(page)
+    await openAnalytics(page)
+    const panel = page.getByTestId('throughput-forecast')
+    await expect(panel.getByRole('heading', { name: 'Throughput forecast', level: 2 })).toBeVisible()
+    await expect(page.getByTestId('analytics-q-fast').getByTestId('throughput-forecast')).toBeVisible()
+    await panel.getByLabel('Number of cards').fill('12')
+    expect(sent).toHaveLength(0)
+
+    await panel.getByLabel('Number of cards').press('Enter')
+    await expect(panel.getByTestId('forecast-headline')).toContainText('In most runs, the next 12 cards to finish were done by')
+    await expect(panel.getByRole('list', { name: 'Results by share of runs' }).getByRole('listitem')).toHaveCount(3)
+    await expect(panel.getByText(/^As of .* Based on 41 cards finished on 27 different days/)).toBeVisible()
+    await expect(panel.getByRole('img', { name: /^Spread of runs/ })).toBeVisible()
+    expect(sent.map((params) => params.toString())).toEqual(['days=90&cards=12'])
+
+    await panel.getByText('How many by a date?').click()
+    await expect(panel.getByTestId('forecast-result')).toContainText('The question changed. Select Show card counts for a new forecast.')
+    await panel.getByRole('button', { name: 'Show card counts' }).click()
+    await expect(panel.getByTestId('forecast-headline')).toContainText('In most runs, at least 9 cards were finished by')
+    await expect(panel.getByRole('list', { name: 'Results by share of runs' }).getByRole('listitem')).toHaveCount(3)
+    expect(sent).toHaveLength(2)
+    expect([sent[1].has('by_date'), sent[1].has('cards')]).toEqual([true, false])
+
+    // The table is the chart's keyboard path, and its scroll region takes focus.
+    await panel.getByRole('button', { name: 'table', exact: true }).click()
+    const table = panel.getByRole('region', { name: 'Runs per result' })
+    await expect(table.getByRole('columnheader', { name: 'Cards finished' })).toBeVisible()
+    await table.focus()
+    await expect(table).toBeFocused()
+  })
+
+  test('a filter change removes the answer, says so, and does not ask again', async ({ page }) => {
+    const sent = asked(page)
+    await openAnalytics(page)
+    const panel = page.getByTestId('throughput-forecast')
+    await panel.getByRole('button', { name: 'Show dates' }).click()
+    await expect(panel.getByTestId('forecast-headline')).toBeVisible()
+    // Scrolled there first: a scroll that is still arriving would dismiss the menu the click opens.
+    const period = page.getByRole('button', { name: /, Date range$/ })
+    await period.scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await period.click()
+    await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
+    await expect(panel.getByTestId('forecast-headline')).toHaveCount(0)
+    await expect(panel.getByTestId('forecast-result')).toContainText("The page's filters or numbers changed. Select Show dates for a new forecast.")
+    await expect(panel).toContainText('Uses cards finished in the last 30 days: the whole board.')
+    expect(sent).toHaveLength(1)
+  })
+
+  test('too little history shows what is missing, with no rows and no chart', async ({ page }) => {
+    await openAnalytics(page)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/forecast/**`, (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(forecast(new URL(route.request().url()), {
+        history: 'insufficient', finish_dates: null, histogram: [], runs: 0,
+        sample: { first_day: '2026-01-01', last_day: '2026-01-08', days: 8, finished: 3, finish_days: 3 },
+      })),
+    }))
+    const panel = page.getByTestId('throughput-forecast')
+    await panel.getByRole('button', { name: 'Show dates' }).click()
+    await expect(panel.getByTestId('forecast-result')).toContainText('Not enough history to forecast yet')
+    await expect(panel.getByRole('list')).toHaveCount(0)
+    await expect(panel.getByRole('img')).toHaveCount(0)
+  })
+
+  for (const width of [320, 390, 768]) {
+    test.describe(`at ${width}px with touch`, () => {
+      test.use({ viewport: { width, height: 900 }, hasTouch: true, isMobile: true })
+
+      test('fits the panel, with 44px targets and percentile labels apart', async ({ page }) => {
+        await openAnalytics(page)
+        const panel = page.getByTestId('throughput-forecast')
+        const fits = async () => {
+          for (const id of ['analytics-page', 'throughput-forecast']) {
+            expect(await page.getByTestId(id).evaluate((el) => el.scrollWidth <= el.clientWidth), id).toBe(true)
+          }
+        }
+        const tall = async (targets: ReturnType<Page['locator']>[]) => {
+          for (const target of targets) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        }
+        const labelsApart = async () => {
+          const boxes = await panel.locator('[data-testid^="forecast-line-"] text').evaluateAll((els) => els.map((el) => {
+            const { left, right } = el.getBoundingClientRect()
+            return { left, right }
+          }))
+          expect(boxes).toHaveLength(3)
+          const frame = (await panel.boundingBox())!
+          boxes.sort((a, b) => a.left - b.left).forEach((box, i) => {
+            if (i > 0) expect(box.left).toBeGreaterThanOrEqual(boxes[i - 1].right)
+            expect(box.left).toBeGreaterThanOrEqual(frame.x)
+            expect(box.right).toBeLessThanOrEqual(frame.x + frame.width)
+          })
+        }
+        const chips = panel.locator('fieldset label')
+        await tall([chips.nth(0), chips.nth(1), panel.getByLabel('Number of cards'), panel.getByRole('button', { name: 'Show dates' })])
+        await panel.getByLabel('Number of cards').press('Enter')
+        await expect(panel.getByTestId('forecast-headline')).toBeVisible()
+        // Focus left the field, so a phone's keyboard closes over the answer.
+        await expect(panel.getByRole('button', { name: 'Show dates' })).toBeFocused()
+        await fits()
+        await labelsApart()
+
+        await chips.nth(1).click()
+        await tall([panel.getByLabel('Finished by'), panel.getByRole('button', { name: 'Show card counts' })])
+        await panel.getByRole('button', { name: 'Show card counts' }).click()
+        await expect(panel.getByTestId('forecast-headline')).toContainText('at least 9 cards')
+        await fits()
+        await labelsApart()
+      })
+    })
+  }
+})

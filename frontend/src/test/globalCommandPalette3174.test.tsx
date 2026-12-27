@@ -7,7 +7,7 @@ import { BoardProvider } from "../contexts/BoardContext";
 import type { BoardContextType } from "../contexts/BoardContext";
 import type { BoardFull } from "../types";
 import { publishPageActions } from "../utils/pageActions";
-import { publishColumnRulesSwitch, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT } from "../utils/columnRulesSwitchStore";
+import { publishAdvancedFiltersBoard, publishColumnRulesSwitch, OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT } from "../utils/columnRulesSwitchStore";
 
 vi.mock("../api/boards", () => ({
   listAllBoards: vi.fn(() => Promise.resolve([])),
@@ -94,10 +94,11 @@ describe("GlobalCommandPalette — board view commands (#3174)", () => {
   afterEach(() => {
     window.removeEventListener(TOGGLE_COLUMN_RULES_EVENT, toggle);
     window.removeEventListener(OPEN_ADVANCED_FILTERS_EVENT, advanced);
-    act(() => publishColumnRulesSwitch(null));
+    act(() => { publishColumnRulesSwitch(null); publishAdvancedFiltersBoard(null); });
   });
 
   it("omits Show column rules when nothing is published (a board admin), but keeps Open Advanced filters", async () => {
+    act(() => publishAdvancedFiltersBoard(5));
     await renderOnBoard();
     expect(screen.queryByText(/column rules$/)).not.toBeInTheDocument();
     expect(screen.getByText("Open Advanced filters")).toBeInTheDocument();
@@ -126,7 +127,15 @@ describe("GlobalCommandPalette — board view commands (#3174)", () => {
     expect(screen.getAllByText(/This board always shows column rules/).length).toBeGreaterThan(0);
   });
 
+  it("omits Open Advanced filters where no Filters panel is drawn, or another board's is (#3537)", async () => {
+    await renderOnBoard();
+    expect(screen.queryByText("Open Advanced filters")).not.toBeInTheDocument();
+    act(() => publishAdvancedFiltersBoard(99));
+    expect(screen.queryByText("Open Advanced filters")).not.toBeInTheDocument();
+  });
+
   it("Open Advanced filters dispatches after the palette closes", async () => {
+    act(() => publishAdvancedFiltersBoard(5));
     vi.useFakeTimers();
     try {
       await renderOnBoard();

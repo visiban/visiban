@@ -17,6 +17,7 @@ import { isParentRejection } from '../api/analyticsErrors'
 import { getBoardAnalytics } from '../api/boards'
 import client from '../api/client'
 import type { FlowParents } from '../types'
+import { pageRegion } from './flowMetricsStubs'
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
@@ -110,7 +111,7 @@ describe('Searchable menu (#2754)', () => {
     await userEvent.clear(box)
     await userEvent.type(box, 'zzz')
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0)
-    expect(screen.getByRole('status')).toHaveTextContent('No matches')
+    expect(pageRegion('status')).toHaveTextContent('No matches')
     // The first Escape clears the query, the second closes the menu.
     await userEvent.keyboard('{Escape}')
     expect(box).toHaveValue('')
@@ -261,7 +262,7 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
 
   it('says the kept numbers do not reflect a Parent filter whose refetch failed', async () => {
     await refetchWithParent(new Error('offline'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 })
 

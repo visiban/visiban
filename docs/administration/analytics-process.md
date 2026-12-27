@@ -13,7 +13,7 @@ This page covers [what it serves](#what-it-serves), [sizing](#size-it), [health 
 It runs the same image and settings as the main process and answers the whole API. Only routing differs: the bundled nginx (Compose) and the chart's nginx (Helm) send these routes to it, under `/api/v1/boards/<id>/`:
 
 - `summary/` and `analytics/`
-- the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention` and `overview`
+- the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`
 
 `metrics/parents/`, `movements/`, exports, the WebSocket and the MCP server stay on the main process. The full list, the regular expression for a custom proxy and the Helm fallback rules are in [Analytics process](configuration-network.md#analytics-process).
 

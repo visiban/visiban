@@ -37,11 +37,13 @@ export const TOUR_MOVE_PHONE = "choose Move to… from its ⋯ menu";
 /** #975: what "Stale" means, in the words a first-time user needs (the Stale quick filter is on by default). */
 export const TOUR_STALE_MEANING = "Stale marks cards that have sat in one column too long.";
 
-export type TourBoardMode = "cards" | "children" | "matrix";
+export type TourBoardMode = "cards" | "children" | "matrix" | "relations";
 
 /** The toolbar step's View sentence: Cards and Matrix mode's View sets card density; Children mode's does not (#975). */
 export const TOUR_VIEW_DENSITY = "Further along, View sets how much each card shows: Comfortable, Standard, or Dense.";
 export const TOUR_VIEW_CHILDREN = "Further along, View picks which lanes this board shows, and whether it shows done cards or only blocked ones.";
+/** Relations view has no options of its own in View (#1387). */
+export const TOUR_VIEW_RELATIONS = "Further along, View switches between this board's views.";
 
 export interface TourStepOptions {
   canComment: boolean;
@@ -55,7 +57,7 @@ export interface TourStepOptions {
    * add-card, open-card and comment steps are left out there and "Step N of M" stays true. Children mode also has no
    * Filters button and no quick filters, so its Filters step is left out; Matrix draws Filters but not the quick
    * filters, so its Filters step names Filters only. Children mode's View holds only that mode's options, so its
-   * toolbar step does not name card density.
+   * toolbar step does not name card density. Relations view (#1387) leaves out the same steps as Children.
    */
   mode?: TourBoardMode;
   /**
@@ -90,7 +92,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       selector: '[data-tour-step="toolbar"]',
       title: "Your toolbar",
       // Children mode's View holds only its own options (lanes, planned, done and blocked cards), no density.
-      body: `Board, Summary, and Analytics start this row: each is a different view of the same work. ${phone ? "" : "When you scroll down, they fold into Board ▾. "}${mode === "children" ? TOUR_VIEW_CHILDREN : TOUR_VIEW_DENSITY}`,
+      body: `Board, Summary, and Analytics start this row: each is a different view of the same work. ${phone ? "" : "When you scroll down, they fold into Board ▾. "}${mode === "children" ? TOUR_VIEW_CHILDREN : mode === "relations" ? TOUR_VIEW_RELATIONS : TOUR_VIEW_DENSITY}`,
     },
     // A phone draws one column with its lanes as bands and no lane header to spotlight, so the step is left out there.
     ...(showsGrid && !phone ? [{
@@ -150,7 +152,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           shield: true,
         } satisfies TourStep]
       : []),
-    ...(mode === "children"
+    ...(mode === "children" || mode === "relations"
       ? []
       : [{
           // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match

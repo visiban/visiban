@@ -48,6 +48,7 @@ COVERED = {
     "metrics_blocked": "metrics/blocked/",
     "metrics_attention": "metrics/attention/",
     "metrics_overview": "metrics/overview/",
+    "metrics_forecast": "metrics/forecast/?cards=5",
 }
 
 

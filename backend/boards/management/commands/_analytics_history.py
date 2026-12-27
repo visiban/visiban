@@ -47,7 +47,7 @@ def history_title(lane_name, seq):
 HISTORY_TITLE_MARK = " -- finished item "
 
 
-def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
+def add_analytics_history(board, *, key, actor, anchor, assignees=(), rework_column=None, assign_on_pickup=False, **counts):
     """Write the planned finished cards onto ``board``; return how many were written.
 
     ``key`` seeds the plan (the board name, so each board differs and a
@@ -55,7 +55,8 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
     is the instant ages count back from. ``assignees`` are the people the
     cards are assigned to in turn (each assignment has its activity, so a
     card's History tab shows activity beside its moves, #2596); none leaves
-    the cards unassigned. ``counts`` pass through to the
+    the cards unassigned. ``rework_column`` names a column most cards skip
+    (#3529). ``counts`` pass through to the
     planner (``recent``, ``older``).
     """
     history = planner()
@@ -73,9 +74,10 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
         subs_by_column.setdefault(sub.column_id, []).append(sub)
     gated_step = next((i for i, c in enumerate(path) if len(subs_by_column.get(c.id, ())) > 1), None)
     gate_subs = subs_by_column.get(path[gated_step].id, []) if gated_step is not None else []
+    rework_step = [c.name for c in path].index(rework_column) if rework_column else None
     plans = history.plan(
         board.name if key is None else key, len(path), len(lanes),
-        gated_step=gated_step, gate_count=max(0, len(gate_subs) - 1), **counts,
+        gated_step=gated_step, gate_count=max(0, len(gate_subs) - 1), rework_step=rework_step, **counts,
     )
 
     def at(days):
@@ -133,7 +135,11 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
                 card=card, board=board, card_uid=card.uid, card_title=card.title, actor=actor,
                 event_type="assignee_change", from_value="Unassigned", to_value=card.assignee.username,
             ))
-            activity_stamps.append(at(p.created) + datetime.timedelta(hours=1))
+            # With ``assign_on_pickup`` the card had nobody until it left the first column (#3529).
+            activity_stamps.append(
+                at(next(days for step, days in p.arrivals if step > 0)) if assign_on_pickup
+                else at(p.created) + datetime.timedelta(hours=1)
+            )
         if p.block:
             b = p.block
             column = path[p.arrivals[b.step][0]]

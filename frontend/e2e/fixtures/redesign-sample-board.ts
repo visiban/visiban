@@ -341,7 +341,7 @@ export default {
     {
       "swimlane": "EMEA",
       "column": "Demo",
-      "title": "Qatar Airways Cargo -- Logistics Board Deal",
+      "title": "Dunmore Air Cargo -- Logistics Board Deal",
       "label": "Upsell",
       "deal_value": 73000,
       "status": "overdue",

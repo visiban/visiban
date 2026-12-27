@@ -352,6 +352,8 @@ interface ChartPanelProps {
   help?: HelpTopicKey;
   /** Extra header controls before Chart | Table, such as the Cycle time | Lead time switch (#2756). */
   controls?: ReactNode;
+  /** False inside a panel that already draws the card (#1100), so a card never sits inside a card. */
+  framed?: boolean;
 }
 
 /**
@@ -388,6 +390,7 @@ export function ChartSwitch<T extends string>({ label, options, value, onChange,
 /** One chart with its heading, Chart | Table toggle and finding sentence. */
 export function ChartPanel({
   title, summary, notes = [], definition, measuredFrom, table, children, testId, view: controlledView, onViewChange, help, controls,
+  framed = true,
 }: ChartPanelProps) {
   const [localView, setLocalView] = useState<ChartPanelView>("chart");
   const view = controlledView ?? localView;
@@ -402,7 +405,7 @@ export function ChartPanel({
     <section
       aria-labelledby={headingId}
       data-testid={testId}
-      className="bg-surface border border-line rounded-lg p-4 flex flex-col gap-2 min-w-0"
+      className={`${framed ? "bg-surface border border-line rounded-lg p-4 " : ""}flex flex-col gap-2 min-w-0`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">

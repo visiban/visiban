@@ -59,12 +59,12 @@ from ..serializers import (
     EXPAND_QUERY_PARAMETER,
     BoardSerializer, BoardEventSerializer, BoardFullSerializer, BoardSettingChangeSerializer,
     BoardPreviewDescriptorSerializer, BoardPreviewLogSerializer, BoardPreviewStartSerializer,
-    BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
+    BoardMembershipSerializer, BoardRelationsSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
-from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
+from ..services import board_relations, card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
 from ..services import board_preview as _board_preview
 from ..services.swimlane_team import team_prefetch
 from ..services.card_links import announce_cards_removal, check_flag_flip
@@ -1845,6 +1845,26 @@ class BoardViewSet(
             board, request.user, lane_id=lane_id, cursor=params.get("cursor"),
             include_done=done in ("true", "1"), counts_only=counts_only in ("true", "1"),
         ))
+
+    @extend_schema(
+        operation_id="api_v1_boards_relations_list",
+        responses={
+            200: BoardRelationsSerializer,
+            404: OpenApiResponse(description="No such board, or no access."),
+        },
+        description=(
+            "Every relation between two live cards of this board (#1387, since 1.3; follows the 1.0+ "
+            "compatibility rules from 1.3 GA). `blocks` rows first, then `relates_to`, newest first within "
+            "each. At most 500 rows are returned (the number may rise); past it, `truncated` is true and "
+            "`total` counts them all. Relations of archived cards are left out. Minimum role: any role on "
+            "this board. Not available on share links."
+        ),
+    )
+    @action(detail=True, methods=["get"], url_path="relations", pagination_class=None)
+    def relations(self, request, pk=None):
+        """The board's relations, as edges between its live cards (#1387)."""
+        board, _role = get_board_for_user(pk, request.user, slim=True)
+        return Response(board_relations.relations_for_board(board))
 
     @extend_schema(
         operation_id="api_v1_boards_dimension_matrix_retrieve",

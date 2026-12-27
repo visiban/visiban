@@ -20,16 +20,16 @@ const pair = getSampleBundleFile as Mock
 
 const SAMPLES: SampleBoardSummary[] = ([
   ['software_development', 'Software Development', 'squad', null],
-  ['sales_overlay', 'Sales Territory (Overlay)', 'account', 'customer_implementation'],
+  ['sales_overlay', 'Sales Territory (Overlay)', 'account', 'deal_support'],
   ['simple_kanban', 'Team Board', 'team', null],
   ['platform_program', 'Platform Program', 'area', 'not_listed'],
-  ['customer_implementation', 'Customer Implementation', 'customer', null],
+  ['deal_support', 'Deal Support', 'kind of help', null],
 ] as const).map(([id, title, theme, child], i) => ({
   id, title, description: `${title} description.`, swimlane_theme: theme, card_count: 131,
   includes: ['labels'], order: i + 1, schema_version: 2, date_anchor: '2026-03-15', child_sample_id: child,
 }))
 const PARENT = 'Sales Territory (Overlay)'
-const CHILD = 'Customer Implementation'
+const CHILD = 'Deal Support'
 
 const blob = () => new Blob(['{}'], { type: 'application/json' })
 /** Never answers, and rejects on abort as axios does. */
@@ -67,7 +67,7 @@ describe('Sample gallery, linked pairs (#3507)', () => {
   it('marks only a parent whose child is listed, in its description and not its name', async () => {
     await open()
     expect(screen.getAllByText(/^2 linked boards/)).toHaveLength(1)
-    expect(card(PARENT)).toHaveAccessibleDescription(expect.stringMatching(/^2 linked boards ?: Sales Territory \(Overlay\) and Customer Implementation$/))
+    expect(card(PARENT)).toHaveAccessibleDescription(expect.stringMatching(/^2 linked boards ?: Sales Territory \(Overlay\) and Deal Support$/))
     expect(card(PARENT).closest('li')).toHaveTextContent('Swimlanes by account · 2 linked boards')
     for (const other of ['Software Development', 'Platform Program', CHILD]) expect(card(other)).not.toHaveAttribute('aria-describedby')
   })

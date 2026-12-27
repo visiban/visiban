@@ -1,7 +1,7 @@
 """1.3 board structure for the boards that were written without it (#3507).
 
 ``_demo_site_data._STRUCTURE`` structures the showcase boards it generates extra
-cards for, and the two connected boards. This module does the same for the
+cards for, and Customer Implementation and Platform Program. This module does the same for the
 eleven boards written for the import gallery and for Rollout Waves, whose cards
 are all hand-written: **no card, date, limit or existing field value is made up
 here** (one exception, ``stage_values``, is documented below). It only says
@@ -105,7 +105,7 @@ STRUCTURE = {
             "name": "Security review", "column": "In Review", "choices": ("Not needed", "In review", "Cleared"),
             "help": "Has security looked at this change? Only changes that touch access or data need it.",
             "here": Pick(NA, {
-                OPEN: ("Fix IDOR on the attachment", "Audit API tokens older", "Audit log writer shared"),
+                OPEN: ("Fix IDOR on the attachment", "Enforce API key scopes", "Audit log writer shared"),
                 OK: ("Upgrade the dependency flagged", "Secrets scanning in", "Offline queue for card edits"),
             }),
             "past": Pick(NA, {OK: (

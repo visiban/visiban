@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { pageRegion } from './flowMetricsStubs'
 
 // #2777: a full-board reload hands AnalyticsView new swimlane and label arrays with the same
 // ids; that must not refetch the Overview or close an open drill-down.
@@ -47,7 +48,7 @@ function Harness({ swimlanes, query = '', timeZone }: { swimlanes: Lane[]; query
   )
 }
 
-const loaded = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe(''))
+const loaded = () => waitFor(() => expect(pageRegion('status').textContent).toBe(''))
 const openTable = () => fireEvent.click(
   within(screen.getByRole('group', { name: 'How work flows view' })).getByRole('button', { name: 'table' }),
 )
@@ -177,7 +178,7 @@ describe('the heatmap loads on demand (#2778)', () => {
     // A neutral status, not a failure alert.
     expect(await screen.findByTestId('export-csv-empty')).toHaveTextContent('Nothing to export for these filters.')
     // Announced through the page's one status region, which was already mounted.
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing to export for these filters.')
+    expect(pageRegion('status')).toHaveTextContent('Nothing to export for these filters.')
     expect(screen.queryByTestId('export-csv-failed')).toBeNull()
     expect(blobs).toHaveLength(0)
   })
@@ -267,10 +268,10 @@ describe('superseded and waiting on-demand fetches (#2776)', () => {
     openTable()
     await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(1))
     // The load is announced by the page's one status region.
-    expect(screen.getByRole('status')).toHaveTextContent('Loading analytics')
+    expect(pageRegion('status')).toHaveTextContent('Loading analytics')
     await breakDown()
     await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Loading analytics'))
+    await waitFor(() => expect(pageRegion('status')).toHaveTextContent('Loading analytics'))
     expect(analyticsMock).toHaveBeenCalledTimes(1)
     expect(signalOf(0).aborted).toBe(false)
     unmount()

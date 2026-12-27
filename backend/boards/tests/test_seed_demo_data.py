@@ -90,14 +90,29 @@ def _demo_site_without_gallery(keep=()):
     return mock.patch.object(seed_module, "DEMO_SITE_BOARDS", subset)
 
 
-def _delivered_deals(board_name):
-    """Titles of the board's won deals whose delivery work has begun on another board (#3507).
+def _older_done_cards(board_name):
+    """Titles of the board's done cards that finished longer ago than other done cards do.
 
-    They closed before that work started, so they are older than other done cards.
+    Five of the overlay's deals were won before their delivery work on Customer
+    Implementation began (#3507). What a deal needed from Deal Support or Deal
+    Desk was done while the deal was still open, so some of it is that old (#3529). A card
+    is named here only if it needs to be; ``DemoSiteDataModuleTests`` checks that.
     """
-    from boards.management.commands._demo_site_connected import LINKS, OVERLAY
-
-    return {row[1] for row in LINKS if row[0] == board_name == OVERLAY and row[4] is None}
+    return {
+        OVERLAY: {
+            "Branch analytics renewal", "Network analytics renewal", "Accessibility compliance integration",
+            "Population health dashboards", "Research workspace renewal",
+        },
+        "Deal Support": {
+            "Approve a three-year ramp for Evergreen's clinical platform",
+            "Demo the dashboards to Evergreen's population health team",
+            "Compile Harborview's branch analytics usage review",
+        },
+        "Deal Desk": {
+            "Agree one contract for all Atlas Retail Group stores", "Answer Brightwave Systems' security questionnaire",
+            "Answer Avon Insurance's security questionnaire", "Answer Cirrus Cloud's security questionnaire",
+        },
+    }.get(board_name, set())
 
 
 class _PinnedDemoSiteSeed:
@@ -906,9 +921,9 @@ class SeedDemoSiteTests(TestCase):
     HAND_BUILT = [n for n in BOARD_NAMES if n != "Sales Territory (Overlay)"]
 
     #: The boards that are not showcase boards: the first-run board (#2600), the
-    #: two connected boards (#2598) and the boards written for the gallery (#2774).
+    #: two connected boards (#2598), the boards written for the gallery (#2774) and the two sales child boards (#3529).
     OTHER_BOARD_NAMES = {
-        "Simple Kanban", "Customer Implementation", "Platform Program",
+        "Simple Kanban", "Customer Implementation", "Platform Program", "Deal Support", "Deal Desk",
         "Software Development", "Legal & Compliance", "Team Board", "Product Roadmap", "Infrastructure & DevOps", "Hiring & Recruiting", "Content Production", "Project Delivery", "Customer Success", "Customer Support", "Sales Pipeline",
     }
 
@@ -1212,7 +1227,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             {
                 "Engineering": {"Software Team", "Platform Program", "Rollout Waves"},
                 "Operations": {"Logistics Exceptions", "Property Management", "Construction"},
-                "Revenue": {"Sales Territory", "Sales Territory (Overlay)", "Customer Implementation"},
+                "Revenue": {"Sales Territory", "Sales Territory (Overlay)", "Deal Support", "Customer Implementation"},
                 "Trust & Safety": {"Content Moderation"},
             },
         )
@@ -1309,7 +1324,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
     def test_software_board_columns_match_spec(self):
         board = Board.objects.get(name="Software Team")
         names = list(board.columns.order_by("position").values_list("name", flat=True))
-        self.assertEqual(names, ["Backlog", "In Progress", "Review", "Done"])
+        self.assertEqual(names, ["Backlog", "In Progress", "Review", "Rollout", "Done"])
 
     def test_cards_have_comments_assignees_labels_and_history(self):
         for name in self.BOARD_NAMES:
@@ -1349,7 +1364,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
         # Every board of the demo site and no other: there is no default demo board on it (#3507).
-        self.assertEqual(boards.count(), 22)
+        self.assertEqual(boards.count(), 24)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -1462,7 +1477,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         # By the cards on its face: the archived Analytics history (#2759) grows with
         # a board's lanes, not with what a visitor sees.
         counts = {b.name: b.cards.filter(archived_at__isnull=True).count() for b in Board.objects.all()}
-        self.assertEqual(len(counts), 22)
+        self.assertEqual(len(counts), 24)
         overlay = counts.pop(OVERLAY)
         self.assertGreaterEqual(overlay, 130)
         self.assertGreater(overlay, max(counts.values()))
@@ -1785,7 +1800,7 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
             # Archived cards are off the board, so they show no tint (#1889:
             # the overlay board archives some closed deals).
             # Nor does a done card, so a won deal may be older than its delivery work (#3507).
-            shown = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_delivered_deals(name))
+            shown = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_older_done_cards(name))
             for card in shown.select_related("column"):
                 last = card.movements.filter(movement_type="move").order_by("-moved_at").first().moved_at
                 days = (now - last).total_seconds() / 86400
@@ -2191,6 +2206,8 @@ class DemoSiteDataModuleTests(TestCase):
 
         for spec in (b for b in BOARDS if "cards" in b):
             done = {i for i, (_n, _c, is_done) in enumerate(spec["columns"]) if is_done}
+            older = _older_done_cards(spec["name"])
+            self.assertEqual(older, {c[0] for c in spec["cards"] if c[0] in older and c[2] in done and c[8] > 2})
             for card in spec["cards"]:
                 title, col_i, last_moved, due = card[0], card[2], card[8], card[9]
                 self.assertIsInstance(last_moved, int, title)
@@ -2199,7 +2216,7 @@ class DemoSiteDataModuleTests(TestCase):
                 self.assertNotIn(last_moved, (3, 7), title)
                 if col_i in done:
                     self.assertIsNone(due, title)
-                    if title not in _delivered_deals(spec["name"]):
+                    if title not in older:
                         self.assertLessEqual(last_moved, 2, title)
 
 
@@ -2242,7 +2259,10 @@ class DemoSiteDataModuleTests(TestCase):
                     yield from strings(item)
 
         # BOARDS includes the overlay board, which is also the sales_overlay sample's source (#2774).
-        for text in strings(_demo_site_data.BOARDS):
+        # "Pricing" is also the Deal Desk lane for a customer's discounts (#3529), not a price of ours.
+        for board, text in ((spec["name"], text) for spec in _demo_site_data.BOARDS for text in strings(spec)):
+            if (board, text) == ("Deal Desk", "Pricing"):
+                continue
             lowered = text.lower()
             for word in ("pric", "per seat", "seats", "plan tier", "subscription"):
                 self.assertNotIn(word, lowered, text)
@@ -2434,7 +2454,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 22)
+        self.assertEqual(boards.count(), 24)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board), {})
@@ -2762,7 +2782,7 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (5, "Sales Territory"), (6, OVERLAY), (7, "Content Moderation"), (8, "Logistics Exceptions"),
         (9, "Infrastructure & DevOps"),  # #3507: in the retired Trello import's place
         (10, "Simple Kanban"),  # appended after the sample boards (#2600), same reason
-        (11, "Customer Implementation"),  # connected boards (#2598), appended: no earlier id moves
+        (11, "Customer Implementation"),  # #2598, appended: no earlier id moves
         (12, "Platform Program"),
         (13, "Rollout Waves"),  # #1406, appended: no earlier id moves
         (14, "Software Development"),  # the gallery boards (#2774), appended last: no earlier id moves
@@ -2774,6 +2794,8 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (20, "Project Delivery"),
         (21, "Content Production"),
         (22, "Hiring & Recruiting"),
+        (23, "Deal Support"),  # #3529, appended: no earlier id moves
+        (24, "Deal Desk"),
     ]
 
     @pytest.mark.slow
@@ -2782,8 +2804,10 @@ class OverlayBoardUrlTests(TransactionTestCase):
         # created last, so no asserted id depends on them. DemoSiteBoardOrderTests
         # pins their order.
         keep = {"Product Roadmap", "Infrastructure & DevOps"}
-        expected = [(pk, name) for pk, name in self.EXPECTED if name not in GALLERY_NAMES - keep]
-        self.assertEqual(expected, self.EXPECTED[:13])
+        names = [name for _pk, name in self.EXPECTED if name not in GALLERY_NAMES - keep]
+        expected = list(enumerate(names, start=1))
+        # The sales child boards come last, so without the gallery boards before them they are 14 and 15.
+        self.assertEqual(expected, [*self.EXPECTED[:13], (14, "Deal Support"), (15, "Deal Desk")])
         with _demo_site_without_gallery(keep=keep):
             _seed(demo_site=True)  # an existing demo, so the sequences have moved on
             for _ in range(2):
@@ -2874,7 +2898,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 22)
+        self.assertEqual(len(gone), 24)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,
@@ -3050,7 +3074,7 @@ class DemoSiteBoardStructureTests(TestCase):
         self.assertEqual(permitting.scope, CustomFieldSet.Scope.ALL)
 
     def test_connected_boards_carry_structure_in_their_own_vocabulary(self):
-        # #2599: the child board under the overlay and the program board above Software Team.
+        # #2599: the delivery board and the program board above Software Team.
         expected = {
             "Customer Implementation": {"Build": ["Configure", "Integrate", "Verify"],
                                         "UAT": ["Customer testing", "Fixes", "Sign-off"]},
@@ -3210,7 +3234,7 @@ class DemoSiteSubsetSlowTests(_PinnedDemoSiteSeed, TestCase):
         for name in SeedDemoSiteTests.BOARD_NAMES:
             board = Board.objects.get(name=name)
             rule = StaleRule.for_board(board, timezone.now())
-            live = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_delivered_deals(name))
+            live = self._cards(name).filter(archived_at__isnull=True).exclude(title__in=_older_done_cards(name))
             stale = _annotate_is_stale(live, rule).filter(_is_stale_annotated=True)
             self.assertTrue(2 <= stale.count() <= max(5, live.count() // 10), (name, stale.count()))
             self.assertFalse(stale.filter(column__is_done=True).exists(), name)
@@ -3250,11 +3274,11 @@ class DemoSiteConnectedBoardsTests(TestCase):
     """#2598: real parent and child boards, links, planned children and Children mode."""
 
     PARENT_BOARDS = (OVERLAY, "Platform Program")
-    CHILD_BOARDS = ("Customer Implementation", "Software Team")
+    CHILD_BOARDS = ("Deal Support", "Software Team")
 
     @classmethod
     def setUpTestData(cls):
-        # No gallery boards (#3169): every assertion is about the four connected boards. The
+        # No gallery boards (#3169): every assertion is about the overlay and program pairs. The
         # tests below read every CardParentLink, which is theirs alone here; the gallery pairs
         # are in SeedDemoSiteContentTests.test_every_connected_pair_is_linked_on_the_full_site.
         with _demo_site_without_gallery():
@@ -3266,7 +3290,7 @@ class DemoSiteConnectedBoardsTests(TestCase):
             self.assertTrue(Board.objects.get(name=name).cards_can_have_children, name)
         for name in self.CHILD_BOARDS:
             self.assertFalse(Board.objects.get(name=name).cards_can_have_children, name)
-        self.assertEqual(Board.objects.get(name=OVERLAY).default_child_board.name, "Customer Implementation")
+        self.assertEqual(Board.objects.get(name=OVERLAY).default_child_board.name, "Deal Support")
         self.assertEqual(Board.objects.get(name="Platform Program").default_child_board.name, "Software Team")
 
     def test_links_follow_the_two_tier_rules(self):
@@ -3312,7 +3336,9 @@ class DemoSiteConnectedBoardsTests(TestCase):
         for link in CardParentLink.objects.all():
             self.assertTrue(link.child.activities.filter(event_type=ET.PARENT_LINKED).exists(), link.child.title)
             self.assertTrue(link.parent.activities.filter(event_type=ET.CHILD_LINKED).exists(), link.parent.title)
-        child = Card.objects.get(board__name="Customer Implementation", title="Billing interface design review")
+        child = Card.objects.get(
+            board__name="Deal Support", title="Book a security specialist for Copperline's 5G core assessment",
+        )
         kinds = list(child.activities.filter(event_type__in=[ET.PARENT_LINKED, ET.PARENT_UNLINKED])
                      .order_by("created_at", "id").values_list("event_type", flat=True))
         self.assertEqual(kinds, [ET.PARENT_LINKED, ET.PARENT_UNLINKED, ET.PARENT_LINKED])
@@ -3327,7 +3353,7 @@ class DemoSiteConnectedBoardsTests(TestCase):
         self.assertEqual(row.from_value, "parent_reached")
 
     def test_rerun_without_wipe_warns_that_the_build_out_was_skipped(self):
-        Board.objects.filter(name="Customer Implementation").delete()
+        Board.objects.filter(name="Deal Support").delete()
         with _demo_site_without_gallery():
             out, _err = _seed(demo_site=True)
         self.assertIn("Re-run with --wipe", out)
@@ -3377,12 +3403,10 @@ class DemoSiteConnectedBoardsTests(TestCase):
             self.assertEqual(client.get(f"/api/v1/boards/{Board.objects.get(name=name).pk}/children-view/").status_code, 400)
 
     def test_children_mode_has_work_in_progress_by_state(self):
-        impl = Board.objects.get(name="Customer Implementation")
-        links = CardParentLink.objects.filter(child__board=impl)
+        links = CardParentLink.objects.filter(child__board__name="Deal Support")
         columns = set(links.values_list("child__column__name", flat=True))
-        self.assertTrue({"Kickoff", "Build", "UAT", "Live"} <= columns)  # doing and done
+        self.assertEqual(columns, {"Requested", "Assigned", "In progress", "Done"})
         self.assertTrue(links.filter(child__blocked_at__isnull=False).exists())  # a blocked child
-        self.assertTrue(links.filter(child__column__name="Backlog").exists())  # a to-do child
 
 
 

@@ -36,6 +36,8 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | `customer_implementation.json` | Customer Implementation | Customer | 21 |
 | `platform_program.json` | Platform Program | Initiative theme | 8 |
 | `simple_kanban_one_lane.json` | Simple Kanban | Team | 10 |
+| `deal_support.json` | Deal Support | Kind of help | 32 |
+| `deal_desk.json` | Deal Desk | Kind of review | 24 |
 
 [//]: # "END sample-table"
 

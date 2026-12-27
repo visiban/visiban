@@ -141,10 +141,11 @@ ANALYTICS_PROCESS_ACTIONS = {
     "metrics_blocked": "metrics/blocked",
     "metrics_attention": "metrics/attention",
     "metrics_overview": "metrics/overview",
+    "metrics_forecast": "metrics/forecast",
 }
 ANALYTICS_PROCESS_PATH_REGEX = (
     r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
-    r"|cumulative-flow|wip-age|dwell|blocked|attention|overview))/$"
+    r"|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$"
 )
 
 ANALYTICS_BUSY_CODE = "analytics_busy"

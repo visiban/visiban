@@ -8,15 +8,12 @@ import { segmentPadding } from "../../Common/segmentPadding";
 import type { Breakdown } from "./breakdown";
 import { DEFAULT_DAYS, RANGES } from "./useAnalyticsFilters";
 import { ANALYTICS_MAX_RANGE_DAYS, periodKey, rangeDays } from "./analyticsUrlState";
-import { formatDay } from "./flowFormat";
+import { formatDay, shiftDay } from "./flowFormat";
+import { FIELD_INPUT } from "./fieldInput";
 import { todayInTimezone } from "../../../utils/date";
 
 /** The Date range entry that opens the two date fields (#3105); never sent anywhere. */
 const CUSTOM = -1;
-const DAY_MS = 86_400_000;
-/** `day` moved by `offset` days, both `YYYY-MM-DD`. */
-const shiftDay = (day: string, offset: number) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * DAY_MS).toISOString().slice(0, 10);
-const INPUT = "text-sm px-2 py-1 rounded border border-line-strong bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
 
 /**
  * #3105: From and To fields for an explicit window, applied together so a half-typed range never
@@ -57,12 +54,12 @@ function CustomRange({ filters, timeZone, onApply, onCancel }: {
       onSubmit={(e) => { e.preventDefault(); apply(); }}>
       <label className="flex items-center gap-1 text-sm text-fg-secondary">
         From
-        <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={INPUT}
+        <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={FIELD_INPUT}
           aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
       </label>
       <label className="flex items-center gap-1 text-sm text-fg-secondary">
         To
-        <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={INPUT}
+        <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={FIELD_INPUT}
           aria-invalid={error !== null || undefined} aria-describedby={error ? "analytics-range-error" : undefined} />
       </label>
       <button type="submit"

@@ -286,11 +286,11 @@ example a second proxy is added or `cloudflared` moves, recount. A value that is
 puts every visitor in one throttle bucket, so one crawler locks the demo for everyone. A
 value that is too high lets a visitor choose their own bucket.
 
-**Watch out:** **The frontend access log cannot verify this** (completeness-check, #1180): nginx's default
+**Watch out:** **The frontend access log cannot verify this** (completeness-check, #1180): nginx's
 log format records `$http_x_forwarded_for`, the header exactly as *received* — one address,
 the real visitor's, forwarded unchanged through Cloudflare and `cloudflared`. The hop nginx
 itself *appends* (`$proxy_add_x_forwarded_for`, what the backend actually sees) is never
-logged by the default format, so "two addresses in the log" is not something you will
+logged, so "two addresses in the log" is not something you will
 observe here even when the chain is configured correctly.
 
 Verify with the backend's own test suite instead, against the live deployment: sign in from
