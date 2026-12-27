@@ -5,9 +5,9 @@ Create a board from a JSON, ZIP or CSV file.
 **Why it matters:** an import can drop or change values, so read the import summary it returns.
 
 ## `POST /api/v1/boards/import/`
-Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-data` with a `file` field and optional `name` (board name override), `group_id` (place the board in a group), and `options` (choose what to import) fields. Creates a new board atomically.
+Creates a new board, atomically, from a Visiban JSON or CSV export file sent as `multipart/form-data`: a `file` field and optional `name` (board name override), `group_id` (place the board in a group), and `options` (choose what to import).
 
-**Permission:** authenticated user. When `group_id` is set, since 1.2 the caller must be an admin of that group or of one of its ancestor groups (or a site admin with all-content access), the same rule as `POST /api/v1/groups/{id}/boards/`. A group the caller can see but does not administer returns `403 Forbidden`; a group that does not exist or is not visible returns `404 Not Found`.
+**Permission:** authenticated user. Since 1.2, `group_id` requires admin of that group or an ancestor (or a site admin with all-content access), as for `POST /api/v1/groups/{id}/boards/`: a visible group you don't administer is `403 Forbidden`, a missing or invisible one `404 Not Found`.
 
 **Rate limit:** 10 imports/hour per authenticated user (scope: `board_import`). Exceeding the limit returns `429 Too Many Requests`.
 
@@ -22,7 +22,7 @@ Payloads exceeding these limits return `400 Bad Request` with code `limit_exceed
 
 **File size:** the file itself is capped at the larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES`, 25 MB by default (*changed in 1.3*). The current value is `board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](authentication.md#get-apiv1authsite-config).
 
-**Long histories:** a board with a long history reaches the row limit below before either of those. A JSON export with typical history (a few movements, activity entries, comments and checklist items per card, about 5.5 KB and 17.5 rows per card) writes 50,000 rows at about 2,850 cards and fills 25 MB at about 4,700. A card with no history exports to about 750 bytes, so 5,000 of them fit easily.
+**Long histories** hit the row limit below before either of those. With typical history (a few movements, activity entries, comments and checklist items per card, about 5.5 KB and 17.5 rows per card), a JSON export writes 50,000 rows at about 2,850 cards and fills 25 MB at about 4,700. A card with no history exports to about 750 bytes, so 5,000 of them fit easily.
 
 Since 1.3 a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`).
 
@@ -37,7 +37,7 @@ A CSV import's row count is:
 - one per non-empty swimlane custom value per lane;
 - per row: 1 for the card, 2 for the generated weight and label activity entries, one per label reference in the `Labels` cell (repeats included) and one per non-empty `Custom: ` cell.
 
-A JSON import also caps its child collections. The caps sit well above a real board, but are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
+A JSON import also caps its child collections. The caps sit well above a real board but are hard: a file over any of them, even a board's own export, is a `400 Bad Request`.
 
 | Collection | Limit |
 |---|---|
@@ -65,7 +65,7 @@ A JSON import also caps its child collections. The caps sit well above a real bo
     - A `.json` file within the 25 MB default limit never reaches it.
     - A `board.json` in a `.zip` can, from about 50 MB, if it contains emoji.
 
-The whole-import limit caps every row the import inserts. It is counted from the file before anything is written, regardless of the import options, so no import writes more than 50,000 rows. It counts:
+The whole-import limit is counted from the file before anything is written, whatever the import options, so no import writes more than 50,000 rows. It counts:
 
 - 3 for the board itself (the board, your membership, and its `board.created` event);
 - one per column, swimlane, label, and custom field definition;
@@ -88,7 +88,7 @@ The whole-import limit caps every row the import inserts. It is counted from the
 - Dates and timestamps (`due_date`, `archived_at`, and comment, movement, and activity timestamps) must be strings that name a real date or time; a number such as `20200101`, an impossible value such as `2024-02-30` or `T25:00:00`, or a time whose UTC equivalent falls outside years 1–9999 (such as `9999-12-31T23:59:59-12:00`) is rejected.
 - A file that cannot be parsed, including one with an integer literal of more than 4,300 digits or nesting too deep to parse, returns `{"detail": "The uploaded file is not valid JSON."}`.
 
-Error messages quote only a short, truncated part of any file value. A value that passes these checks but cannot be stored returns `400` with `{"detail": "The import file contains a value that cannot be stored."}`. Every exported file imports unchanged within the caps above; a board too large for them must be split before re-import.
+Error messages quote only a truncated part of a file value. A value that passes these checks but cannot be stored returns `400` with `{"detail": "The import file contains a value that cannot be stored."}`. Every exported file imports unchanged within the caps above; a board too large for them must be split before re-import.
 
 **Request** (`multipart/form-data`)
 
@@ -281,9 +281,9 @@ The shipped [sample boards](../getting-started/sample-boards.md) are generated a
 3. Otherwise it is the file's `date_anchor`, when the file has one.
 4. With no source day, nothing moves. A file without `date_anchor`, which includes every board export, imports exactly as in earlier releases.
 
-Dates then move by the whole days from the source day to `shift_dates_to`, or to today's UTC date when it is not sent. The importer, not the web client, reads the anchor, so the import dialog, a `curl` upload, and any API client get the same board from the same file. When the file's anchor was used, `options_applied.shift_dates_from` reports it.
+Dates then move by whole days from the source day to `shift_dates_to`, default today's UTC date. The importer, not the web client, reads the anchor, so the import dialog, `curl` and any API client get the same board from the same file. A used file anchor is reported in `options_applied.shift_dates_from`.
 
-Only a string counts as an anchor: a `date_anchor` that is `null`, a number, a list, or an object is ignored, and the file imports unshifted. A string `date_anchor` the importer would use is validated like `shift_dates_from`.
+Only a string is an anchor: `null`, a number, a list or an object is ignored and the file imports unshifted. A string the importer would use is validated like `shift_dates_from`.
 
 One that is not a real `YYYY-MM-DD` date, or is out of range, returns `400 Bad Request`, for example `The file's 'date_anchor' is invalid: date_anchor cannot be in the future. Send the import option shift_dates as false to import its dates as written.` With `shift_dates: false`, or an explicit `shift_dates_from`, the key is not read.
 
@@ -333,12 +333,12 @@ The JSON import rules for entry requirements, staleness and `allow_assignee_over
 
 A JSON file's `custom_fields` and `swimlane_custom_fields` definitions are restored with the board's structure, in list order, whatever the `options`.
 
-Each is validated as the [custom field](board-custom-fields.md#custom-fields-since-12) and [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) APIs validate a new definition, and the per-board limits apply to the whole list: at most 30 card fields (2 shown on the card) and 30 swimlane fields (*raised in 1.3*; the band shows 2 and the lane details up to 16), with unique names.
+Each is validated like a new definition by the [custom field](board-custom-fields.md#custom-fields-since-12) and [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) APIs, and per-board limits apply to the whole list: at most 30 card fields (2 shown on the card) and 30 swimlane fields (*raised in 1.3*; the band shows 2 and the lane details up to 16), with unique names.
 
 A failing definition returns `400 Bad Request` and creates nothing, for example
 `'custom_fields' entry at index 1: 'choices': …` or `Duplicate swimlane_custom_fields names: Owner`.
 
-Values (`custom_field_values` on each card and swimlane, keyed by field name) go through the same normalizer as `PATCH`. A value naming no imported field, or one its field's type refuses, is dropped and the import proceeds.
+Values (`custom_field_values` on each card and swimlane, keyed by field name) go through the `PATCH` normalizer. A value naming no imported field, or refused by its field's type, is dropped and the import proceeds.
 
 Card values follow the `cards` option; swimlane values are structure and always import. Values exported by Visiban are already in stored form and round-trip unchanged.
 
@@ -369,10 +369,9 @@ export writes, so card and swimlane field values survive a CSV round trip.
   repeats a lane's value on every row. `url`, `dropdown` and `multi_select` are never
   inferred.
 
-  The inference changes a field's type, never a value: every typed cell is
-  stored exactly as written. A field's type cannot be changed once it holds values, so a
-  column typed wrongly cannot be fixed after the import; that is why the option is off by
-  default.
+  Inference changes a field's type, never a value: typed cells are stored as written.
+  A field's type cannot change once it holds values, so a wrongly typed column cannot be
+  fixed after import; hence off by default.
 
   The response lists every typed column in
   `import_summary.inferred_field_types`, for example
@@ -423,7 +422,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
 
 A violation returns `400 Bad Request` as `Row N: <field> ...` and creates nothing. N counts data rows from 2 (the first data row is row 2), so it can differ from the physical line number when a quoted cell spans several lines. Echoed values are truncated.
 
-Only cells the import writes are checked: with `cards` set to `false` the `Title`, `Description`, `Assignee` and `Weight` cells are skipped, and with `labels` set to `false` so is `Labels`. Ignored columns (`Priority`, `Card ID`, unknown headers and so on) are never checked.
+Only written cells are checked: `cards: false` skips `Title`, `Description`, `Assignee` and `Weight`, and `labels: false` skips `Labels`. Ignored columns (`Priority`, `Card ID`, unknown headers and so on) are never checked.
 
 | Field | Limit |
 |---|---|
@@ -451,9 +450,9 @@ import, `[]` when nothing was dropped). It holds at most 20 entries followed by 
 
 **Response** `201 Created`
 
-Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `import_summary` object (the `BoardImportResponse` component in the OpenAPI document).
+The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` object (the `BoardImportResponse` component in the OpenAPI document).
 
-*Changed in 1.3:* the body also carries `board` (the same board again) and `summary` (the same object as `import_summary`), so it has the same four keys as the [Trello import](board-import-trello.md#post-apiv1boardsimporttrello) and one client can read either. Nothing was removed: the board's fields stay at the top level. New clients should read `board` and `summary`.
+*Changed in 1.3:* the body also carries `board` (the same board again) and `summary` (the same object as `import_summary`), so it has the same four keys as the [Trello import](board-import-trello.md#post-apiv1boardsimporttrello) and one client can read either. The board's fields stay at the top level; new clients should read `board` and `summary`.
 
 ```json
 {
@@ -557,4 +556,4 @@ Limits and exceptions:
     - For a Trello file: lists, cards, labels, members, actions, checklists, attachments, comments, a per-card list, or the JSON objects and arrays or the commas between values in the file.
 - **`group_bundle`:** import such a file with `POST /api/v1/groups/import/`.
 
-Errors raised before or around the importer carry the framework's code for them instead, for example `not_authenticated` or `authentication_failed` (`401`), `permission_denied` (`403`), `not_found` (`404`), `unsupported_media_type` (`415`), `throttled` (`429`), and `parse_error` (`400`, a malformed multipart body). One `400` has no `code`: a request in a charset other than UTF-8 is refused before it reaches the API (`{"detail": "Unsupported request charset. Use UTF-8."}`), on every endpoint.
+Errors raised before or around the importer carry framework codes instead, for example `not_authenticated` or `authentication_failed` (`401`), `permission_denied` (`403`), `not_found` (`404`), `unsupported_media_type` (`415`), `throttled` (`429`), and `parse_error` (`400`, a malformed multipart body). One `400` has no `code`: a request in a charset other than UTF-8 is refused before it reaches the API (`{"detail": "Unsupported request charset. Use UTF-8."}`), on every endpoint.
