@@ -3900,9 +3900,9 @@ class CardParentUnlink(models.Model):
     **Why it exists:** an archived parent gets no new children
     (``parent_archived``), but a child that was linked to it and then
     unlinked (an accidental Unlink, or Undo of one) may be linked back. The
-    card history (``CardActivity``) deliberately stores no reference to the
-    other card, so it cannot answer "was this pair linked before"; this row
-    does. Written by ``card_links.remove_link`` and deleted by
+    link and unlink history rows (``CardActivity``) deliberately store no
+    reference to the other card, so history cannot answer "was this pair
+    linked before"; this row does. Written by ``card_links.remove_link`` and deleted by
     ``card_links.create_link`` under the same card locks, so a pair has at
     most one row and only while it is unlinked.
 

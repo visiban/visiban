@@ -302,6 +302,23 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     expect(getChecklist).toHaveBeenCalledTimes(checklistReads)
   })
 
+  // A filtered History tab keeps its own read, apart from the card's unfiltered one, so it needs the signal too.
+  it('re-reads a filtered History tab when an extension was edited (#2452)', async () => {
+    const props = { card, board, currentUser: user as never, onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn() }
+    const { rerender } = render(<CardDetail {...props} extensionRefreshSignal={0} />)
+    await act(async () => {})
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Moves/ }))
+    await act(async () => {})
+    const filteredReads = () => vi.mocked(getCardTimeline).mock.calls
+      .filter((call) => call[2]?.event_types === 'field,checklist,attachment,system').length
+    const before = filteredReads()
+    expect(before).toBeGreaterThan(0)
+    rerender(<CardDetail {...props} extensionRefreshSignal={1} />)
+    await act(async () => {})
+    expect(filteredReads()).toBe(before + 1)
+  })
+
   it('reports a save that fails after the card was closed in a notification that names the card', async () => {
     vi.mocked(getCardExtensions).mockResolvedValueOnce({ sections: [
       { id: 'a', title: 'Ext about', fields: [{ key: 'k', label: 'Contract owner', type: 'text', value: 'v', editable: true }] },
