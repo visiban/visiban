@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { memo, useId } from "react";
 import type { RelationLink, RelationNode } from "../../utils/relationGraph";
 import { BlockedFilledIcon, LoopIcon } from "../Common/StatusIcons";
 import { relationCardStatus, type RelationsBodyProps } from "./relationsText";
@@ -19,7 +19,7 @@ export default function RelationsList({ layout, ...rest }: RelationsBodyProps) {
   );
 }
 
-function RelationsListItem({ node, cardsById, columnName, onOpenCard }: Omit<RelationsBodyProps, "layout"> & { node: RelationNode }) {
+const RelationsListItem = memo(function RelationsListItem({ node, cardsById, columnName, onOpenCard }: Omit<RelationsBodyProps, "layout"> & { node: RelationNode }) {
   const labelId = useId();
   const card = cardsById.get(node.id);
   if (!card) return null;
@@ -66,4 +66,4 @@ function RelationsListItem({ node, cardsById, columnName, onOpenCard }: Omit<Rel
       ))}
     </li>
   );
-}
+});

@@ -163,13 +163,15 @@ class BoardRelationsTests(TestCase):
     def test_anonymous_is_refused(self):
         self.assertIn(self._get(APIClient()).status_code, (401, 403))
 
-    def test_an_account_that_must_change_its_password_is_refused(self):
-        # The action must not pass permission_classes=, which would drop this gate.
-        user = _make_user(must_change_password=True)
-        BoardMembership.objects.create(board=self.board, user=user, role=BoardMembership.Role.ADMIN)
-        client = APIClient()
-        client.force_authenticate(user)
-        self.assertEqual(self._get(client).status_code, 403)
+    def test_an_account_that_must_change_its_password_or_username_is_refused(self):
+        # The action must not pass permission_classes=, which would drop these gates.
+        for flag in ("must_change_password", "must_change_username"):
+            with self.subTest(flag=flag):
+                user = _make_user(**{flag: True})
+                BoardMembership.objects.create(board=self.board, user=user, role=BoardMembership.Role.ADMIN)
+                client = APIClient()
+                client.force_authenticate(user)
+                self.assertEqual(self._get(client).status_code, 403)
 
     def test_writes_are_not_allowed(self):
         self.assertEqual(self.client.post(f"/api/v1/boards/{self.board.pk}/relations/", {}).status_code, 405)

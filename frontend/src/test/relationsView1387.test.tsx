@@ -35,6 +35,7 @@ function setup(props: Partial<ViewProps> = {}) {
   let key = 0;
   return {
     ...base,
+    unmount: view.unmount,
     update: (next: Partial<ViewProps>) => view.rerender(ui(Object.assign(base, next))),
     refresh: async (next: BoardRelation[]) => {
       read.mockResolvedValue(page(next));
@@ -300,12 +301,34 @@ describe("states", () => {
     expect(screen.getByTestId("relations-truncated")).toHaveTextContent(/Some loops may not be marked\.$/);
   });
 
-  it("aborts the read in flight for a newer one", async () => {
-    read.mockReturnValue(new Promise(() => {}));
+  it("lets a slow read land, then reads once more for the changes that came meanwhile", async () => {
+    let land: (p: BoardRelations) => void = () => {};
+    read.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
     const view = setup();
     view.update({ refreshKey: 1 });
+    view.update({ refreshKey: 2 });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0][1]!.aborted).toBe(false);
+    await act(async () => land(page(BASIC)));
+    await flush();
+    expect(node(/Usage export/)).toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops the read in flight when the view closes", () => {
+    read.mockReturnValue(new Promise(() => {}));
+    const view = setup();
+    view.unmount();
     expect(read.mock.calls[0][1]!.aborted).toBe(true);
-    expect(read.mock.calls[1][1]!.aborted).toBe(false);
+  });
+
+  it("keeps the map's Tab stop through List and back", async () => {
+    setup();
+    await flush();
+    act(() => node(/Pricing/).focus());
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Map" }));
+    expect(node(/Pricing/)).toHaveAttribute("tabindex", "0");
   });
 });
 

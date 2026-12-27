@@ -19,10 +19,11 @@ const BLOCKS_Y = 32;
 const RELATES_Y = 48;
 /** How far a curve's control points sit from the cards it joins: half the rank gap. */
 const BEND = RANK_GAP / 2;
-/** Where a line runs inside a row gap: Blocks above the row, Relates to below it, loop returns lower still. */
+/** Where a line runs inside a row gap: Blocks above the row, Relates to below it, loop returns between
+ *  that and the next row's "Loop" chip, which stands 10px above its card. */
 const ABOVE_ROW = -12;
 const BELOW_ROW = NODE_HEIGHT + 12;
-const RETURN_BELOW = NODE_HEIGHT + 24;
+const RETURN_BELOW = NODE_HEIGHT + 16;
 /** The arrowhead stops short of the card. */
 const ARROW_CLEARANCE = 2;
 const SWEEPS = 4;

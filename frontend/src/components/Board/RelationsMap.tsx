@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MAP_PADDING, placeRelations, relationKeyTarget, relationNeighbors, relationPath } from "../../utils/relationGraph";
+import { MAP_PADDING, placeRelations, relationKeyTarget, relationNeighbors, relationPath, type RelationEdge, type RelationLayout, type RelationPlacement } from "../../utils/relationGraph";
 import { BlockedFilledIcon, LoopIcon } from "../Common/StatusIcons";
 import Tooltip from "../Common/Tooltip";
 import { relationCardStatus, relationDescription, type RelationsBodyProps } from "./relationsText";
@@ -63,6 +63,30 @@ const MapNode = memo(function MapNode({ id, title, column, status, loop, descrip
   );
 });
 
+interface EdgeProps {
+  edge: RelationEdge;
+  layout: RelationLayout;
+  placement: RelationPlacement;
+  /** One of its cards is hovered or focused. */
+  on: boolean;
+}
+
+const EdgeLine = memo(function EdgeLine({ edge, layout, placement, on }: EdgeProps) {
+  const { d, arrow } = relationPath(edge, layout, placement, on || edge.loop ? BIG_HEAD : HEAD);
+  return (
+    <g data-relation-edge={edge.id} data-relation-type={edge.type}>
+      <path
+        d={d}
+        fill="none"
+        className={on ? "stroke-fg" : "stroke-line-boundary"}
+        strokeWidth={(edge.loop ? 3 : 1.5) + (on ? 1 : 0)}
+        strokeDasharray={edge.type === "blocks" ? undefined : "6 4"}
+      />
+      {arrow && <path d={arrow} data-relation-arrow="" className={on ? "fill-fg" : "fill-line-boundary"} />}
+    </g>
+  );
+});
+
 const cardIdAt = (target: EventTarget): number | null => {
   const node = target instanceof Element ? target.closest<HTMLElement>("[data-relation-card]") : null;
   return node ? Number(node.dataset.relationCard) : null;
@@ -72,7 +96,7 @@ const cardIdAt = (target: EventTarget): number | null => {
  * Relations view's map (#1387): fixed-size card buttons over a decorative line layer. One Tab stop; the arrow keys move
  * between cards. The lines carry nothing the buttons' descriptions do not also say.
  */
-export default function RelationsMap({ layout, cardsById, columnName, onOpenCard }: RelationsBodyProps) {
+export default function RelationsMap({ layout, cardsById, columnName, onOpenCard, lastFocused }: RelationsBodyProps & { lastFocused: number | null }) {
   const hintId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewWidth, setViewWidth] = useState(FALLBACK_WIDTH);
@@ -87,7 +111,6 @@ export default function RelationsMap({ layout, cardsById, columnName, onOpenCard
 
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
-  const [lastFocused, setLastFocused] = useState<number | null>(null);
   const known = (id: number | null) => (id !== null && layout.byId.has(id) ? id : null);
   const active = known(hovered) ?? known(focused);
   const tabStop = known(lastFocused) ?? layout.nodes[0]?.id;
@@ -124,28 +147,15 @@ export default function RelationsMap({ layout, cardsById, columnName, onOpenCard
         className="relative"
         style={{ width: placement.width, height: placement.height }}
         onKeyDown={onKeyDown}
-        onFocus={(e) => { const id = cardIdAt(e.target); setFocused(id); if (id !== null) setLastFocused(id); }}
+        onFocus={(e) => setFocused(cardIdAt(e.target))}
         onBlur={() => setFocused(null)}
         onPointerOver={(e) => { if (e.pointerType === "mouse") setHovered(cardIdAt(e.target)); }}
         onPointerLeave={() => setHovered(null)}
       >
         <svg aria-hidden="true" className="absolute inset-0 pointer-events-none" width={placement.width} height={placement.height}>
-          {lines.map((edge) => {
-            const on = edge.from === active || edge.to === active;
-            const { d, arrow } = relationPath(edge, layout, placement, on || edge.loop ? BIG_HEAD : HEAD);
-            return (
-              <g key={edge.id} data-relation-edge={edge.id} data-relation-type={edge.type}>
-                <path
-                  d={d}
-                  fill="none"
-                  className={on ? "stroke-fg" : "stroke-line-boundary"}
-                  strokeWidth={(edge.loop ? 3 : 1.5) + (on ? 1 : 0)}
-                  strokeDasharray={edge.type === "blocks" ? undefined : "6 4"}
-                />
-                {arrow && <path d={arrow} data-relation-arrow="" className={on ? "fill-fg" : "fill-line-boundary"} />}
-              </g>
-            );
-          })}
+          {lines.map((edge) => (
+            <EdgeLine key={edge.id} edge={edge} layout={layout} placement={placement} on={edge.from === active || edge.to === active} />
+          ))}
         </svg>
         {layout.nodes.map((node) => {
           const card = cardsById.get(node.id);

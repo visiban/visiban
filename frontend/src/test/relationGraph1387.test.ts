@@ -181,10 +181,23 @@ describe("relationPath", () => {
     const p = placeRelations(l, 1200);
     const path = (i: number) => relationPath(l.edges[i], l, p, HEAD);
     const [one, two] = [p.at.get(1)!, p.at.get(2)!];
-    expect(path(0).arrow).toMatch(new RegExp(`^M${two.x - 2} ${two.y + 32}`));
+    expect(path(0).arrow?.startsWith(`M${two.x - 2} ${two.y + 32}`)).toBe(true);
     expect(path(1).arrow).toBeNull();
     // The loop's return line goes up into the card it blocks.
-    expect(path(3).arrow).toMatch(new RegExp(`^M${one.x + NODE_WIDTH / 2} ${one.y + NODE_HEIGHT + 2}`));
+    expect(path(3).arrow?.startsWith(`M${one.x + NODE_WIDTH / 2} ${one.y + NODE_HEIGHT + 2}`)).toBe(true);
+  });
+
+  it("keeps a loop's return line clear of the Loop chip in the row below", () => {
+    // Two loops joined by a relation, so one component has loop cards in two rows.
+    const l = arrangeRelations([blocks(1, 2), blocks(2, 1), blocks(3, 4), blocks(4, 3), relates(1, 3)]);
+    const p = placeRelations(l, 1200);
+    const chipAboveCard = 10;
+    const rows = [...new Set([...p.at.values()].map(({ y }) => y))].sort((a, b) => a - b);
+    expect(rows).toHaveLength(2);
+    const returns = l.edges.map((e) => Math.max(...sample(relationPath(e, l, p, HEAD).d).map(([, y]) => y)))
+      .filter((y) => y > rows[0] + NODE_HEIGHT && y < rows[1]);
+    expect(returns.length).toBeGreaterThan(0);
+    for (const y of returns) expect(rows[1] - chipAboveCard - y).toBeGreaterThan(2);
   });
 
   it("draws Relates to the same whichever way it was stored", () => {

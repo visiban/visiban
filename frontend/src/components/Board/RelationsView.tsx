@@ -136,11 +136,14 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
     target?.focus({ preventScroll: true });
     if (target?.closest("[data-relation-card],[data-relation-row]")) target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
+  // Held here so the map's Tab stop outlives a switch to List and back.
+  const [lastFocused, setLastFocused] = useState<number | null>(null);
   const onFocus = (e: React.FocusEvent) => {
     const el = e.target.closest<HTMLElement>("[data-relation-card],[data-relation-row]");
     const row = el?.dataset.relationRow ?? null;
     const cardId = el ? Number(row ? row.split(":")[0] : el.dataset.relationCard) : null;
     focusHeld.current = { cardId, row, title: cardId === null ? "" : cardsById.get(cardId)?.title ?? "" };
+    if (cardId !== null) setLastFocused(cardId);
   };
 
   const retryButton = (
@@ -223,7 +226,7 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
           </p>
           <button type="button" onClick={onBackToCards} className={buttonClasses("secondary", { className: "mt-3" })}>Back to Cards view</button>
         </div>
-      ) : list ? <RelationsList {...body} /> : <RelationsMap {...body} />}
+      ) : list ? <RelationsList {...body} /> : <RelationsMap {...body} lastFocused={lastFocused} />}
     </div>
   );
 }

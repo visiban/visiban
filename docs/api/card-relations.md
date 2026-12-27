@@ -159,7 +159,7 @@ board role may read. [Relations view](../features/card-relations.md#relations-vi
 - **Archived cards.** A relation with an archived card at either end is left
   out, the same rule as `blocker_count`. The per-card list above still shows it.
 - **Cards.** Rows carry ids only. Read titles and columns from
-  [`GET /api/v1/boards/{id}/full/`](board-crud.md).
+  [`GET /api/v1/boards/{id}/full/`](board-crud.md#get-apiv1boardsidfull).
 
 A board that does not exist and one you cannot open both answer `404`. Share
 links and MCP do not carry this list.

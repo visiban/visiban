@@ -2798,10 +2798,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [clearSelection, selectedCard, peekCardId, setDrawerOpen, setShowArchived]);
 
   // Relations view knows its cards by id (#1387).
+  // Stable, so opening a card does not re-render every card on the map.
+  const handleCardClickRef = useRef(handleCardClick);
+  useEffect(() => { handleCardClickRef.current = handleCardClick; }, [handleCardClick]);
   const openCardById = useCallback((id: number) => {
     const card = boardRef.current?.cards.find((c) => c.id === id);
-    if (card) handleCardClick(card);
-  }, [handleCardClick]);
+    if (card) handleCardClickRef.current(card);
+  }, []);
 
   // Focus goes back to the card the menu was opened on (or the board region
   // when the action removed it), so a surface the action opens captures the
