@@ -9,8 +9,10 @@ The first class needs no database.
 """
 
 import asyncio
+import gc
 import threading
 import time
+import weakref
 from unittest import mock
 
 from asgiref.sync import async_to_sync
@@ -172,6 +174,31 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             with self.subTest(error), self.assertRaises(error):
                 asyncio.run(ClientDisconnectSignal(app)({"type": "http"}, None, None))
             self.assertEqual(client_disconnect._finishing, set())
+
+    def test_an_error_does_not_keep_the_request_alive(self):
+        class Held:
+            pass
+
+        refs = []
+
+        async def app(scope, receive, send):
+            held = Held()
+            refs.append(weakref.ref(held))
+            raise RuntimeError("x")
+
+        async def run():
+            try:
+                await ClientDisconnectSignal(app)({"type": "http"}, None, None)
+            except RuntimeError:
+                pass
+            await asyncio.sleep(0)
+            return refs[0]() is None
+
+        gc.disable()
+        try:
+            self.assertTrue(asyncio.run(run()))
+        finally:
+            gc.enable()
 
 
 class AbandonedExportTests(_Fixture):

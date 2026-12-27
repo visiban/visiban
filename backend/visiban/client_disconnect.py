@@ -102,3 +102,6 @@ class ClientDisconnectSignal:
                 raise
         finally:
             _signal.reset(token)
+            # An error's traceback holds this frame, and the task holds the error:
+            # without this they would keep each other until a garbage collection.
+            request = None
