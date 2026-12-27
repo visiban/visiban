@@ -3,6 +3,7 @@
 Driven through the loggers that really write them: Daphne's command line in a
 subprocess, ``runserver``'s logger, and Django's own request loggers.
 """
+import json
 import logging
 import os
 import re
@@ -29,6 +30,7 @@ from django.urls import URLResolver, get_resolver
 import visiban.asgi
 from mcp_server.asgi_mount import MCP_BASE_PATH
 from visiban import request_log
+from visiban.log_format import JsonFormatter
 from visiban.request_log import RequestPathFilter, route_shape, shape_text
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -183,6 +185,33 @@ class RequestPathFilterTests(SimpleTestCase):
         record = self._record("100%")
         RequestPathFilter().filter(record)
         self.assertEqual(record.getMessage(), "100%")
+
+
+class JsonTracebackTests(SimpleTestCase):
+    def _format(self):
+        try:
+            raise ValueError(f"fetch failed for https://example.test/no-such-page/{PLANTED}?q={PLANTED}")
+        except ValueError:
+            record = logging.LogRecord(
+                "some.other.logger", logging.ERROR, __file__, 1, "failed", (), sys.exc_info()
+            )
+        return JsonFormatter().format(record)
+
+    def test_paths_in_a_traceback_are_route_shaped(self):
+        line = self._format()
+        self.assertNotIn(PLANTED, line)
+        traceback_text = json.loads(line)["traceback"]
+        self.assertIn("Traceback (most recent call last)", traceback_text)
+        self.assertIn("ValueError: fetch failed for https://example.test/*/*", traceback_text)
+
+    def test_a_shaping_failure_leaves_the_traceback_out(self):
+        with mock.patch.object(request_log, "shape_text", side_effect=RuntimeError):
+            line = self._format()
+        self.assertNotIn(PLANTED, line)
+        entry = json.loads(line)
+        self.assertNotIn("traceback", entry)
+        self.assertEqual(entry["exc_type"], "builtins.ValueError")
+        self.assertEqual(entry["message"], "failed")
 
 
 class InstallTests(SimpleTestCase):

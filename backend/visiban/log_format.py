@@ -69,7 +69,16 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info and record.exc_info[0] is not None:
             exc_class = record.exc_info[0]
             entry["exc_type"] = f"{exc_class.__module__}.{exc_class.__qualname__}"
-            entry["traceback"] = self.formatException(record.exc_info)
+            # Imported here because settings import this module, before the
+            # URL tools that request_log needs are ready to load.
+            from visiban import request_log
+
+            # Every logger's traceback, not only the filtered ones. If shaping
+            # fails the text is left out: never written as it came.
+            try:
+                entry["traceback"] = request_log.shape_text(self.formatException(record.exc_info))
+            except Exception:
+                pass
         # json.dumps escapes newlines and non-ASCII separators, so one record is
         # always one line and a logged value cannot forge a second record.
         return json.dumps(entry)

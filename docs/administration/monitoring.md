@@ -78,7 +78,7 @@ Set `LOG_FORMAT=json` to write each application log record as one JSON object pe
 - **Helm:** set `backend.settings.logFormat: json`. It covers the server containers and the scheduled jobs.
 - **On a request record,** `message` is the status text (`Not Found`), not the text you see in the `text` format. Match on `status_code` and `route` instead.
 - **Accept lines that are not JSON.** These are not converted: the server's access log, output that management commands print, anything written before logging is configured at startup, and nginx, PostgreSQL and Valkey output.
-- **Tracebacks are not scrubbed.** They contain the exception's own text, so give log storage the same access rules as the database.
+- **Tracebacks keep the exception's own text,** so give log storage the same access rules as the database. Paths and URLs in a traceback are written as [route shapes](#request-log-format).
 
 ## Request log format
 
