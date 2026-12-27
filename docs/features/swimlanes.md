@@ -86,6 +86,8 @@ On a board with many lanes, **Go to lane** at the top of the toolbar's [**Lanes*
 
 Type to narrow the list by lane name, use **↑** and **↓** to move, and press **Enter** or click a lane. Its band moves to the top of the board (a collapsed lane stays collapsed), focus lands on the lane's collapse button. Screen readers hear the lane, its position and its counts, for example "Lane Backend, 4 of 52, collapsed, 3 overdue". **Esc** closes the list and returns focus to the button.
 
+So that the last lanes can reach the top too, a board that is taller than the screen scrolls on past its end until the last lane sits under the column headers, with empty space below it. A board that fits on screen does not scroll, a last lane taller than the screen adds no space, and the phone layout adds none.
+
 Press **J** and **K** to go to the next and previous lane without the list; see [Keyboard shortcuts](keyboard-shortcuts.md#board-actions). The button is not shown on a board with one lane, in Children view, in Matrix view or in Relations view.
 
 ### Swimlane focus mode
