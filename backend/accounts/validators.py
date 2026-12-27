@@ -151,6 +151,27 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
     )
 
 
+#: dj-rest-auth's own message, kept so every registration surface reads the same.
+REGISTRATION_EMAIL_IN_USE_MESSAGE = "User is already registered with this e-mail address."
+
+
+def registration_email_in_use(email) -> bool:
+    """Whether a new account may not use ``email`` because another one answers to it.
+
+    The one rule for every API that registers an account: an address some
+    account has *verified* (dj-rest-auth's own check), or one that
+    ``email_collides_with_identifier`` matches. What the caller answers then
+    depends on ``answers_in_use_address_as_new``.
+    """
+    from allauth.account import app_settings as allauth_account_settings
+    from allauth.account.models import EmailAddress
+
+    return bool(email) and (
+        (allauth_account_settings.UNIQUE_EMAIL and EmailAddress.objects.is_verified(email))
+        or email_collides_with_identifier(email)
+    )
+
+
 def answers_in_use_address_as_new() -> bool:
     """Whether registration (REST and the HTML form) answers an address in use like a new one (#1877).
 
