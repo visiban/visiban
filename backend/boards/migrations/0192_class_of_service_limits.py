@@ -22,7 +22,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0188_column_last_sub_column_is_work'),
+        ('boards', '0191_card_activity_cause_movement'),
     ]
 
     operations = [
