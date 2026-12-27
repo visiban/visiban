@@ -145,13 +145,15 @@ Each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgr
 
 Run the restore in a one-off pod that mounts the backup PVC and the media PVC, with everything that writes stopped. Replace `visiban` with your release name (both the namespace and the `app.kubernetes.io/instance` label).
 
-Everything that writes means: the backend, the backend HorizontalPodAutoscaler if `backendAutoscaling.enabled` is on (it would scale the backend straight back up), the webhook dispatcher if `webhooks.dispatcher.enabled` is on, and every CronJob of the release: the backup CronJob, the `scheduledJobs` maintenance jobs, and the demo reset job if you run one. Suspending a CronJob does not stop a Job it has already started, so wait for those to finish.
+Everything that writes or holds the database open means: the backend, the analytics Deployment (its `migrate` init container writes), the backend HorizontalPodAutoscaler if `backendAutoscaling.enabled` is on (it would scale the backend straight back up), the webhook dispatcher if `webhooks.dispatcher.enabled` is on, and every CronJob of the release: the backup CronJob, the `scheduledJobs` maintenance jobs, and the demo reset job if you run one. Suspending a CronJob does not stop a Job it has already started, so wait for those to finish.
 
 ```bash
 # 1. Stop everything that writes
 # The HPA cannot scale to zero, so remove it; `helm upgrade` re-creates it in step 4.
 kubectl -n visiban delete hpa visiban-backend --ignore-not-found
 kubectl -n visiban scale deployment visiban-backend --replicas=0
+# Analytics, unless you turned it off (NotFound otherwise is fine)
+kubectl -n visiban scale deployment visiban-analytics --replicas=0
 # The webhook dispatcher, if enabled (NotFound otherwise is fine)
 kubectl -n visiban scale deployment visiban-webhook-dispatcher --replicas=0
 # Every CronJob of the release: backup, scheduledJobs, demo reset
@@ -240,6 +242,7 @@ kubectl -n visiban rollout status statefulset visiban-valkey
 
 # 4. Start again, in reverse: the backend's migrate init container runs first
 kubectl -n visiban scale deployment visiban-backend --replicas=1   # your backendReplicaCount, or the HPA's minReplicas
+kubectl -n visiban scale deployment visiban-analytics --replicas=1   # your analytics replica count, if enabled
 kubectl -n visiban scale deployment visiban-webhook-dispatcher --replicas=1   # if enabled
 for cj in $(kubectl -n visiban get cronjob -l app.kubernetes.io/instance=visiban -o name); do
   kubectl -n visiban patch "$cj" -p '{"spec":{"suspend":false}}'

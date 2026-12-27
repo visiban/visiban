@@ -93,7 +93,7 @@ The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem
 
 It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
 
-Changing the ConfigMap or Secret doesn't restart anything. After you replace the bundle, run `kubectl rollout restart` on the backend Deployment and, if it's on, the webhook dispatcher's (`kubectl get deployments` lists them; they're `<fullname>-backend` and `<fullname>-webhook-dispatcher`, where `<fullname>` is the release name if it contains `visiban` and `<release>-visiban` otherwise). CronJobs pick it up on their next run.
+Changing the ConfigMap or Secret doesn't restart anything. After you replace the bundle, run `kubectl rollout restart` on the backend and analytics Deployments and, if it's on, the webhook dispatcher's (`kubectl get deployments` lists them; they're `<fullname>-backend`, `<fullname>-analytics` and `<fullname>-webhook-dispatcher`, where `<fullname>` is the release name if it contains `visiban` and `<release>-visiban` otherwise). CronJobs pick it up on their next run.
 
 ## How it interacts with other variables
 

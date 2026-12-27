@@ -107,7 +107,7 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-c
   --namespace visiban --reuse-values -f values.secret.yaml
 ```
 
-The upgrade changes the Secret and replaces the backend and webhook dispatcher pods by itself. CronJobs read the new value on their next run.
+The upgrade changes the Secret and replaces the backend, analytics and webhook dispatcher pods by itself. CronJobs read the new value on their next run.
 
 **Your own Secret** (`secret.existingSecret`): change the `django-secret-key` entry (in your secrets manager, or as below), then restart the pods that hold the old value:
 
@@ -116,11 +116,13 @@ NEW_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(50))')
 kubectl -n visiban patch secret my-visiban-secret --type merge \
   -p "{\"stringData\":{\"django-secret-key\":\"$NEW_KEY\"}}"
 kubectl -n visiban rollout restart deployment/visiban-backend
+# Only if backend.analyticsProcess.enabled (the default)
+kubectl -n visiban rollout restart deployment/visiban-analytics
 # Only if webhooks.dispatcher.enabled
 kubectl -n visiban rollout restart deployment/visiban-webhook-dispatcher
 ```
 
-The deployment names assume a release called `visiban`; run `kubectl -n visiban get deploy` to confirm yours. Then check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20`, and do steps 5 and 6 above.
+The deployment names assume a release called `visiban`; run `kubectl -n visiban get deploy` to confirm yours. Then check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20` (and `deploy/visiban-analytics -c analytics`), and do steps 5 and 6 above.
 
 ---
 
@@ -215,7 +217,7 @@ Change the password in the database first, then give the pods the new one. Betwe
 
     **Yes, but:**
 
-    - **`postgresql.auth.password` (or `externalDatabase.password`):** that `helm upgrade` replaces the backend and webhook dispatcher pods.
+    - **`postgresql.auth.password` (or `externalDatabase.password`):** that `helm upgrade` replaces the backend, analytics and webhook dispatcher pods.
 
     If both `secret.existingSecret` and `postgresql.auth.existingSecret` are set, change both Secrets.
 
@@ -223,13 +225,15 @@ Change the password in the database first, then give the pods the new one. Betwe
 
     ```bash
     kubectl -n visiban rollout restart deployment/visiban-backend
+    # Only if backend.analyticsProcess.enabled (the default)
+    kubectl -n visiban rollout restart deployment/visiban-analytics
     # Only if webhooks.dispatcher.enabled
     kubectl -n visiban rollout restart deployment/visiban-webhook-dispatcher
     ```
 
     CronJobs (scheduled jobs and backup) read the new value on their next run.
 
-4. Check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20` for connection errors.
+4. Check `kubectl -n visiban logs deploy/visiban-backend -c backend | tail -20` (and `deploy/visiban-analytics -c analytics`) for connection errors.
 
 ---
 

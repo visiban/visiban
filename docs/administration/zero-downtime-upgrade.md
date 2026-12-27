@@ -85,7 +85,7 @@ Work through this before touching the cluster.
 
     ```bash
     kubectl rollout status deployment/visiban-backend -n visiban --watch=false
-    kubectl get pods -n visiban -l app.kubernetes.io/component=backend
+    kubectl get pods -n visiban -l 'app.kubernetes.io/component in (backend,analytics)'
     ```
 
     Starting on top of an already-degraded deployment makes it hard to tell a pre-existing problem from a new one when you verify half-rolled state in step 3 below.
@@ -263,6 +263,8 @@ The schema is already forward-compatible with the old code, which is what made t
 
 ```bash
 kubectl rollout undo deployment/visiban-backend -n visiban
+# Between 1.3 releases, analytics too. Rolling back to 1.2, skip this: nothing there uses it
+kubectl rollout undo deployment/visiban-analytics -n visiban
 kubectl rollout undo deployment/visiban-frontend -n visiban
 kubectl rollout status deployment/visiban-backend -n visiban
 ```

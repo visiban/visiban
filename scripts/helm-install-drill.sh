@@ -160,6 +160,8 @@ RUN_TMP="$(mktemp -d)"
 export TMPDIR="$RUN_TMP"
 
 teardown() {
+  # Step 3d's probe loop, if a failure left it running.
+  [ -z "${PROBE_LOOP:-}" ] || kill "$PROBE_LOOP" 2>/dev/null || true
   rm -rf "$RUN_TMP"
   if [ "${KEEP_CLUSTER:-0}" = "1" ]; then
     echo; echo "KEEP_CLUSTER=1 — leaving cluster '$CLUSTER' up. Remove with: kind delete cluster --name $CLUSTER"

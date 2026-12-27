@@ -638,7 +638,7 @@ valkey:
     # no checksum annotation, since a password hash on a pod is crackable by
     # anyone who can read pods. Afterwards run:
     #   kubectl rollout restart statefulset,deployment \
-    #     -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (valkey,backend)'
+    #     -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (valkey,backend,analytics)'
     existingSecret: ""
     # Key in existingSecret holding the password. Defaults to valkey-password.
     existingSecretPasswordKey: ""
