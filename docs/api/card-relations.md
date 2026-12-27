@@ -126,6 +126,44 @@ both cards display the relation, so the permission to unlink is the same from
 both sides. There is no per-creator restriction: a member can already edit both
 endpoint cards, so `created_by` is recorded for attribution, not authorization.
 
+### `GET /api/v1/boards/{id}/relations/` (since 1.3)
+
+List every relation between two live cards of this board, in one call. Any
+board role may read. [Relations view](../features/card-relations.md#relations-view) is drawn from it.
+
+```json
+{
+  "results": [
+    { "id": 42, "relation_type": "blocks", "from_card": 88, "to_card": 91 }
+  ],
+  "total": 1,
+  "truncated": false
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `results[].id` | integer | Relation PK |
+| `results[].relation_type` | string (enum) | `blocks` or `relates_to` |
+| `results[].from_card` | integer | Card PK. For `blocks`, the card that blocks |
+| `results[].to_card` | integer | Card PK. For `blocks`, the blocked card |
+| `total` | integer | How many relations match, also past the limit |
+| `truncated` | boolean | `true` when `results` holds fewer rows than `total` |
+
+- **Direction.** For `relates_to`, which card is `from_card` is storage order
+  and means nothing.
+- **Order.** `blocks` rows first, then `relates_to`; newest first within each.
+- **Limit.** At most 500 rows. There is no query parameter for it, and the
+  number may rise in a later release, so read `truncated` rather than counting
+  rows.
+- **Archived cards.** A relation with an archived card at either end is left
+  out, the same rule as `blocker_count`. The per-card list above still shows it.
+- **Cards.** Rows carry ids only. Read titles and columns from
+  [`GET /api/v1/boards/{id}/full/`](board-crud.md).
+
+A board that does not exist and one you cannot open both answer `404`. Share
+links and MCP do not carry this list.
+
 ### Real-time
 
 Adding or removing a relation also writes a `relation_added` or `relation_removed` [history](card-history.md#history) entry on each of the two cards (since 1.3), and publishes **two** `card.updated` events on the
