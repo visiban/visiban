@@ -78,6 +78,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`entry_requirements_unmet`, override:** there is no `force` option over MCP, so Block acts as Hard here: a board admin overrides it in the web app.
 - **`entry_requirements_unmet`, Warn mode:** the move or create succeeds and the unmet list is recorded on the movement. The result's `movement`, and each movement in the `card://` resource, carries it as `entry_unmet` (`null` when nothing was unmet).
 - **`weight_limit_exceeded`:** covers `move_card`, and `create_card` since 1.2.
+- **`class_wip_limit_exceeded`, `class_wip_hard_blocked` (since 1.3):** `move_card` only: the target column is at its [class limit](board-columns.md#class-limits-since-13) for the card's class of service. Both add `column_name`, `class_name`, `current_count` (the cards of that class in the column) and `wip_limit`; the `hard` one also has a human-readable `detail`. There is no override over MCP.
 - **`swimlane_wip_limit_exceeded`:**
     - Same fields as the column codes plus `swimlane_name`; `column_name` names the target cell's column and the counters are the swimlane's. *Added in 1.3.*
     - A move between two columns that both count toward the swimlane's limit never returns it.
