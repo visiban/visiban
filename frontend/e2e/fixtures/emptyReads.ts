@@ -44,6 +44,8 @@ export const EMPTY_READS: ReadonlyArray<readonly [RegExp, unknown, number?]> = [
   [/\/api\/v1\/boards\/\d+\/export\/\?(.*&)?estimate=true(&.*)?$/, { file_count: 0, file_bytes: 0, max_bytes: 268435456, links_left_out: 0, can_export_group: null }],
   // The in-board needs-reassignment cue (#3203): BoardView reads it for board admins. None flagged.
   [api('boards/\\d+/needs-reassignment/'), { board: 0, count: 0, cards: [] }],
+  // My view (#2705), read beside the board on every board page: none saved.
+  [api('boards/\\d+/lane-view/'), { view: null, board_order_change: null }],
   // Swimlane values (#1851): BoardView always reads the definitions. With none, it never reads
   // `computed-values/results/`, so that read has no default: a spec that defines values mocks both.
   [api('boards/\\d+/computed-values/'), []],

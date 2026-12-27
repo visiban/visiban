@@ -1,0 +1,39 @@
+/**
+ * My view (#2705) between its two shapes: `LaneViewSort` as the server stores it and `LaneSort` as the board
+ * sorts by it. Pure; the saved record itself lives in `useLaneView`.
+ */
+import type { LaneView, LaneViewSort, LaneViewWrite, Swimlane } from "../types";
+import type { LaneSort } from "./laneSort";
+
+/** "Keep sorted as things change" is per visit and not stored, so a loaded sort starts with it on. */
+export const laneSortFromView = (s: LaneViewSort): LaneSort => ({
+  key: s.key, reverse: s.reverse, thenBy: s.then_by, emptyFirst: s.empty_first, pins: s.pins, keepSorted: true,
+});
+
+export const laneSortToView = (s: LaneSort): NonNullable<LaneViewWrite["sort"]> => ({
+  key: s.key, reverse: s.reverse, then_by: s.thenBy, empty_first: s.emptyFirst, pins: s.pins,
+});
+
+/** The whole record as a request body. PUT replaces everything, so both `sort` and `lane_ids` always go along. */
+export function laneViewBody(view: LaneView | null): LaneViewWrite {
+  if (!view) return { is_active: false, kind: "manual", sort: null, lane_ids: [] };
+  const { is_active, kind, sort, lane_ids } = view;
+  return { is_active, kind, sort: sort && laneSortToView(laneSortFromView(sort)), lane_ids };
+}
+
+/**
+ * Drops a kept sort whose field is gone: the server refuses a body that names one, even when the order made by hand
+ * is what applies. An active sort is left alone, because `useLaneSort` turns that one off out loud.
+ */
+export function withUsableSort(body: LaneViewWrite, usable: (key: string) => boolean): LaneViewWrite {
+  const { sort } = body;
+  if (!sort || (body.is_active && body.kind === "sort")) return body;
+  if (!usable(sort.key)) return { ...body, kind: "manual", sort: null };
+  return sort.then_by && !usable(sort.then_by) ? { ...body, sort: { ...sort, then_by: null } } : body;
+}
+
+/** The lanes in an order made by hand. A lane it does not list was added since, and goes to the end. */
+export function lanesInMyOrder(lanes: readonly Swimlane[], ids: readonly number[]): Swimlane[] {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return [...lanes].sort((a, b) => (at.get(a.id) ?? ids.length) - (at.get(b.id) ?? ids.length));
+}

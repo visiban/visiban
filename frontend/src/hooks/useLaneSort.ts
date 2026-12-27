@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useLiveAnnouncer } from "./useLiveAnnouncer";
-import type { Card, Column, CustomFieldDefinition, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
+import type { LaneViewApi } from "./useLaneView";
+import { laneSortFromView, laneSortToView, laneViewBody, lanesInMyOrder, withUsableSort } from "../utils/laneView";
+import type { Card, Column, CustomFieldDefinition, LaneView, LaneViewWrite, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
 import {
   laneSortOptions,
   parseLaneSortParams,
@@ -16,7 +18,8 @@ import {
 export type LaneSortNotice =
   | { kind: "deleted"; field: string }
   | { kind: "then_deleted"; field: string }
-  | { kind: "cant_use" };
+  /** `mine`: My view named the field, not a link (#2705). */
+  | { kind: "cant_use"; mine?: boolean };
 
 interface Args {
   /** Every lane, in board order. */
@@ -35,11 +38,29 @@ interface Args {
   /** The board page's own `useSearchParams()` pair (one router subscription per page). */
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
+  /** My view (#2705); null or absent where it is not offered (the demo account, Preview as…). */
+  personal?: LaneViewApi | null;
+}
+
+/** What the Lanes control needs to offer My view (#2705). `shown` is the lane ids on screen, top to bottom. */
+export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "saveFailures" | "retryLoad"> {
+  /** Turns My view on: the saved one if there is one, else what is on screen. */
+  justForMe: (shown: number[]) => void;
+  /** Back to the order made by hand; with none yet, it starts as what is on screen. */
+  myOrder: (shown: number[]) => void;
+  retrySave: () => void;
+  reset: () => void;
 }
 
 export interface LaneSortState {
-  /** The sort in effect, resolved against this board; null = board order. */
+  /** The sort in effect, resolved against this board; null = no sort: the board order, or My order when `mine` says so. */
   sort: LaneSort | null;
+  /** `sort` when it is the unsaved one in the URL, null when it is My view's (#2705). */
+  urlSort: LaneSort | null;
+  /** My view is what orders the lanes, and as what; null under the board order or a sort in the URL (#2705). */
+  mine: LaneView["kind"] | null;
+  /** Null where My view is not offered. */
+  myView: MyViewControls | null;
   options: LaneSortOption[];
   /** Option keys no lane has a value for ("No values yet"). */
   emptyKeys: ReadonlySet<string>;
@@ -47,6 +68,7 @@ export interface LaneSortState {
   ordered: Swimlane[];
   noValueIds: ReadonlySet<number>;
   noValuesYet: boolean;
+  /** A sort changes My view while it is on, else the URL. Null shows the board order, and keeps My view for later. */
   setSort: (next: LaneSort | null) => void;
   notice: LaneSortNotice | null;
   dismissNotice: () => void;
@@ -61,15 +83,20 @@ export interface LaneSortState {
 /**
  * The per-viewer lane sort (#2698), carried in the board URL.
  *
- * Never writes to the server or to browser storage: a sort is a view, and
- * `Swimlane.position` changes only through manual reorder. The URL is
+ * A sort is a view: it never writes `Swimlane.position` or browser storage. The
+ * URL's sort comes first, then My view (#2705) if it is on, then the board
+ * order. A sort in the URL is temporary and never overwrites My view. The URL is
  * replaced, not pushed, and defaults are never written (#2318 conventions),
  * so a reload or a copied link opens the same sort and Back still leaves the
  * board. A key this board cannot resolve falls back to the board order and
  * says why, once.
  */
-export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, serverValues, serverWholeLane, searchParams, setSearchParams }: Args): LaneSortState {
-  const requested = useMemo(() => parseLaneSortParams(searchParams), [searchParams]);
+export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, serverValues, serverWholeLane, searchParams, setSearchParams, personal = null }: Args): LaneSortState {
+  const fromUrl = useMemo(() => parseLaneSortParams(searchParams), [searchParams]);
+  const view = personal?.view ?? null;
+  const viewOn = !fromUrl && !!view?.is_active;
+  const viewSort = viewOn && view.kind === "sort" ? view.sort : null;
+  const requested = useMemo(() => fromUrl ?? (viewSort && laneSortFromView(viewSort)), [fromUrl, viewSort]);
   const options = useMemo(() => laneSortOptions(laneFieldDefs, cardFieldDefs, isAdmin), [laneFieldDefs, cardFieldDefs, isAdmin]);
   const [notice, setNotice] = useState<LaneSortNotice | null>(null);
 
@@ -81,13 +108,24 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     setSearchParams((prev) => writeLaneSortParams(new URLSearchParams(prev), next), { replace: true });
   }, [setSearchParams]);
 
+  // Read when a save happens, so that new options never re-run the fallback effect below.
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const writeView = personal?.write;
+  const saveView = useCallback((body: LaneViewWrite) => {
+    writeView?.(withUsableSort(body, (key) => optionsRef.current.some((o) => o.key === key)));
+  }, [writeView]);
+
   // A viewer applying a sort retires any "turned off" / "can't use" notice: it
   // described the old sort. The fallback effect below uses `writeSort` so it
   // does not clear the notice it just raised.
   const setSort = useCallback((next: LaneSort | null) => {
     setNotice(null);
+    if (next && viewOn) { saveView({ ...laneViewBody(view), kind: "sort", sort: laneSortToView(next) }); return; }
+    // Also under a sort in the URL: "the board order" must not turn out to be the My view beneath it.
+    if (!next && view?.is_active) saveView({ ...laneViewBody(view), is_active: false });
     writeSort(next);
-  }, [writeSort]);
+  }, [writeSort, saveView, view, viewOn]);
 
   const mainOk = requested ? options.some((o) => o.key === requested.key) : true;
   const thenOk = requested?.thenBy ? options.some((o) => o.key === requested.thenBy) : true;
@@ -95,17 +133,21 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
   useEffect(() => {
     if (!requested) return;
     if (!mainOk) {
-      const label = labels.current.get(requested.key);
+      // My view also carries the name the field had, for one deleted while its owner was away (#2705).
+      const label = labels.current.get(requested.key) ?? viewSort?.label;
       // A known field that vanished was deleted; a key this viewer never had
       // (admin-only for a member, or unknown to this board) "can't be used".
-      setNotice(label ? { kind: "deleted", field: label } : { kind: "cant_use" });
-      writeSort(null);
+      setNotice(label ? { kind: "deleted", field: label } : { kind: "cant_use", mine: !!viewSort });
+      if (viewSort) saveView({ ...laneViewBody(view), is_active: false });
+      else writeSort(null);
     } else if (!thenOk && requested.thenBy) {
-      const label = labels.current.get(requested.thenBy);
+      const label = labels.current.get(requested.thenBy) ?? viewSort?.then_by_label;
       if (label) setNotice({ kind: "then_deleted", field: label });
-      writeSort({ ...requested, thenBy: null });
+      const next = { ...requested, thenBy: null };
+      if (viewSort) saveView({ ...laneViewBody(view), sort: laneSortToView(next) });
+      else writeSort(next);
     }
-  }, [requested, mainOk, thenOk, writeSort]);
+  }, [requested, mainOk, thenOk, writeSort, saveView, view, viewSort]);
 
   const sort = useMemo<LaneSort | null>(() => {
     if (!requested || !mainOk) return null;
@@ -116,6 +158,35 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
   const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds, serverValues, serverWholeLane }), [cards, columns, shownCardIds, serverValues, serverWholeLane]);
 
   const result = useMemo(() => (sort ? sortLanes(swimlanes, sort, options, ctx) : null), [sort, swimlanes, options, ctx]);
+
+  const mine: LaneSortState["mine"] = !viewOn ? null : !viewSort ? "manual" : sort ? "sort" : null;
+  const ordered = useMemo(
+    () => result?.ordered ?? (mine === "manual" && view ? lanesInMyOrder(swimlanes, view.lane_ids) : [...swimlanes]),
+    [result, mine, view, swimlanes],
+  );
+
+  const myView = useMemo<MyViewControls | null>(() => {
+    if (!personal) return null;
+    const show = (body: LaneViewWrite) => {
+      if (personal.status !== "ready") return;
+      setNotice(null);
+      saveView({ ...body, is_active: true });
+      if (fromUrl) writeSort(null);
+    };
+    const saved = laneViewBody(personal.view);
+    return {
+      status: personal.status,
+      loadFailures: personal.loadFailures,
+      saveFailures: personal.saveFailures,
+      retryLoad: personal.retryLoad,
+      retrySave: () => saveView(saved),
+      reset: () => { setNotice(null); void personal.reset(); },
+      justForMe: (shown) => show(personal.view ? saved
+        : sort ? { ...saved, kind: "sort", sort: laneSortToView(sort) }
+        : { ...saved, lane_ids: shown }),
+      myOrder: (shown) => show({ ...saved, kind: "manual", lane_ids: saved.lane_ids.length ? saved.lane_ids : shown }),
+    };
+  }, [personal, saveView, fromUrl, writeSort, sort]);
 
   const emptyKeys = useMemo(() => {
     const out = new Set<string>();
@@ -139,9 +210,12 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
 
   return {
     sort,
+    urlSort: viewSort ? null : sort,
+    mine,
+    myView,
     options,
     emptyKeys,
-    ordered: result ? result.ordered : [...swimlanes],
+    ordered,
     noValueIds: result?.noValueIds ?? new Set(),
     noValuesYet: result?.noValuesYet ?? false,
     setSort,

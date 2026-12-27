@@ -96,6 +96,8 @@ interface Args {
   sortOn: boolean;
   /** Extra busy states the board knows about (a card drag, an open card). */
   isBusy?: () => boolean;
+  /** My view is on (#2705): a teammate's board order is not this viewer's sort, so "Your sort is still on." stays unsaid. */
+  quietBoardOrder?: boolean;
   /** "Reset to board order" on the teammate notice. */
   resetToBoardOrder?: () => void;
   /** The shared board order (lane ids), to tell when a teammate's board-order change landed. */
@@ -217,7 +219,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, valuesReadAt = null, dataKey, now = Date.now }: Args): LiveLaneOrder {
+export function useLiveLaneOrder({ ordered, sortOn, isBusy, quietBoardOrder = false, resetToBoardOrder, boardOrderIds, valuesReadAt = null, dataKey, now = Date.now }: Args): LiveLaneOrder {
   const target = useMemo(() => idsOf(ordered), [ordered]);
   const targetKey = target.join(",");
   const [shownIds, setShownIds] = useState<number[]>(target);
@@ -440,7 +442,8 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   // A teammate's new board order while a sort is on: the sort stays, and a notice says who.
   const boardOrderKey = boardOrderIds.join(",");
   useEffect(() => {
-    if (frameAuthor.current && sortOnRef.current) setOrderNotice(frameAuthor.current);
+    if (frameAuthor.current && sortOnRef.current && !quietBoardOrder) setOrderNotice(frameAuthor.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when a board order lands
   }, [boardOrderKey]);
 
   // A settled refetch stops counting. Its state update and this one land in the same render, and
@@ -555,7 +558,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   }, [releaseNotice]);
   if (notice?.dismissible) notice = { ...notice, actions: [{ label: "Dismiss", run: dismissMoved }] };
 
-  const order: LiveNotice | null = orderNotice && sortOn
+  const order: LiveNotice | null = orderNotice && sortOn && !quietBoardOrder
     ? {
       text: orderNotice.author ? `${orderNotice.author} changed the board order. Your sort is still on.` : "The board order was changed.",
       actions: [
