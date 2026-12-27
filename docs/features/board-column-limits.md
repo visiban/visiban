@@ -70,12 +70,30 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
     | Hard limit | Move a card out, or ask an admin to raise the WIP limit |
     | Move, with an override (board admins, assignees) | The **Move anyway** button |
     | Board admin adding or restoring (no override there) | Move a card out first, or raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) |
+    | [Class limit](#class-of-service-limits) (*1.3*) | The same steps, for a card of that class: only one of those makes room |
     | Weight increase on a card | A short reason only, no next step |
 
 - On a board with no columns, a board admin sees "No columns yet. Add one to get started." with an **Add column** button; everyone else sees "No columns yet. A board admin can add them."
 - When a weight increase is refused, the card detail shows the reason under the weight control and the weight reverts.
 
 See [Field Enforcement](../architecture/field-enforcement.md).
+
+<a id="class-of-service-limits"></a>
+
+## Limit a class of service in a column
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A **class of service** says how a card should be treated, for example Expedite, Fixed date or Standard. A board uses one of its dropdown card fields as its class of service, and each column can then limit how many cards of a class it holds: at most one Expedite card in Proposal, say.
+
+- **A class limit applies as well as the column's WIP limit.** An Expedite card can still be stopped by a full column.
+- **It follows the board's WIP enforcement.** With **Enforce WIP limits** off, class limits are shown and never enforced. With it on, a board admin can still use **Move anyway**. In **Hard mode** no one can.
+- **All swimlanes count together.** Archived cards and cards with no class are never counted, and a card with no class is never stopped.
+- **Changing a card's class is checked too.** Making a card Expedite in a column that already holds its one Expedite card is refused: the field goes back to the saved class and says why. There is no **Move anyway** there; make room or raise the limit first. Leaving a class is never refused.
+- **A move inside the column**, between swimlanes or sub-columns, is never refused by a class limit.
+- **While you drag**, a column with no room for the card's class shows, for example, **Expedite 1/1**.
+
+**Yes, but:** class and priority are separate. Priority says what to work on first and has no limit; a card can be Expedite and Low at once, and nothing points that out. A **Fixed date** class is only a name: it does not need or read a due date.
 
 <a id="letting-a-cards-assignee-move-it-anyway-since-13"></a>
 

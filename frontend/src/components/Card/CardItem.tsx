@@ -1,4 +1,5 @@
 import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useContext, memo } from "react";
+import { limitBlockedMessage } from "../Board/moveBlockedMessages";
 import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
 import CardParentPath from "./CardParentPath";
@@ -855,6 +856,8 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       } else {
         notify({
           key, variant: "danger", title: `Couldn't change ${def.name} to ${value ? formatCustomFieldValue(def, value, userDateFormat) : "Not set"}.`,
+          // #1103: a class of service pick its column has no room for.
+          message: limitBlockedMessage(err) ?? undefined,
           action: { label: "Retry", pendingLabel: "Retrying…", onAction: async () => {
             // The card may have moved since, which remounts its face: then only the server knows the live value.
             const live = mounted.current ? latestCard.current : await getCard(boardId, card.id).catch(() => null);

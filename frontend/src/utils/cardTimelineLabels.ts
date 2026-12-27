@@ -202,7 +202,7 @@ export function activityLabel(
     // names no one rather than guessing.
     case "override_used": {
       const raw = (d.to_value ?? "").split(",").filter(Boolean);
-      const list = raw.filter((k) => k !== "entry_requirements").map((k) => (k === "wip" ? "WIP" : k));
+      const list = raw.filter((k) => k !== "entry_requirements").map((k) => (k === "wip" ? "WIP" : k === "class_wip" ? "class" : k));
       const kinds = list.join(" and ");
       const noun = list.length > 1 ? "limits" : "limit";
       const basis = d.from_value === "assignee" ? "assignee override" : "admin override";

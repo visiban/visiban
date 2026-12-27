@@ -1388,7 +1388,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // the shared failureReason stays generic for the bulk toolbar.
   const moveFailureMessage = (err: unknown): string => {
     const reason = failureReason(err);
-    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown } } } | null)?.response?.data;
+    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown; class_name?: unknown } } } | null)?.response?.data;
     // A swimlane limit (#1150) is named as the swimlane: the column it also
     // carries is only the target cell's.
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
@@ -1400,6 +1400,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       return `Card could not be moved — "${body.column_name}" has entry requirements this card doesn't meet.`;
     }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
+      // #1103: a class limit names the class; the column itself may have room.
+      if (typeof body.class_name === "string") return `Card could not be moved — "${body.column_name}" has reached its ${body.class_name} limit.`;
       return `Card could not be moved — "${body.column_name}" has reached its limit.`;
     }
     return `Card could not be moved — ${reason}.`;

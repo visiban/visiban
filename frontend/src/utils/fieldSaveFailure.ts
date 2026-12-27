@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { ToastInput } from "./toastQueue";
+import { limitBlockedMessage } from "../components/Board/moveBlockedMessages";
 
 /** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
 function serverReason(data: unknown): string | null {
@@ -28,7 +29,8 @@ export function fieldSaveFailureReason(err: unknown, thing: "card" | "swimlane" 
     return thing === "card" ? "This card may have been deleted or moved to a board you can't see." : "This swimlane may have been deleted.";
   }
   if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
-  const reason = serverReason(err.response.data);
+  // A limit refusal's body has a `code` and numbers and no sentence, so it gets the move toast's words (#1103).
+  const reason = limitBlockedMessage(err) ?? serverReason(err.response.data);
   if (reason) return /[.!?]$/.test(reason) ? reason : `${reason}.`;
   if (err.response.status === 403) return `You don't have permission to change this ${thing}.`;
   if (err.response.status === 429) return "Too many changes at once. Wait a moment and try again.";

@@ -21,7 +21,7 @@ import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
-import { entryNeedsLine, entryRefusal, isHardLimit, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
@@ -271,7 +271,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       }
       // From the popover editor the popover's own alert says it ("Could not save. Your entry is kept."): one channel.
       // Unless that editor was closed (Cancel, Escape) while the save was on its way.
-      if (!opts.inEditor || quickEditRef.current?.fieldId !== fieldId) setEditError(`Could not save: ${failureReason(err)}.`);
+      if (!opts.inEditor || quickEditRef.current?.fieldId !== fieldId) setEditError(limitBlockedMessage(err, undefined, true, board.current_user_role === "admin") ?? `Could not save: ${failureReason(err)}.`);
       return false;
     }
   };
@@ -404,7 +404,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
 
   // Names the column or swimlane for limit refusals (the 409 body carries it).
   const moveFailureMessage = (err: unknown): string => {
-    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown } } } | null)?.response?.data;
+    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown; class_name?: unknown } } } | null)?.response?.data;
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
       return `Card could not be moved: swimlane "${body.swimlane_name}" has reached its limit.`;
     }
@@ -414,6 +414,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       return `Card could not be moved: "${body.column_name}" has entry requirements this card doesn't meet.`;
     }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
+      // #1103: a class limit names the class; the column itself may have room.
+      if (typeof body.class_name === "string") return `Card could not be moved: "${body.column_name}" has reached its ${body.class_name} limit.`;
       return `Card could not be moved: "${body.column_name}" has reached its limit.`;
     }
     return `Card could not be moved: ${failureReason(err)}.`;

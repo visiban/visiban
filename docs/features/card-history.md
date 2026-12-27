@@ -10,7 +10,7 @@ Each entry shows what changed (from → to), who, and when. Entries keep the col
 
 Some entries say more:
 
-- **Limit override** (1.3+): a card placed past a WIP or weight limit shows, for example, "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin". Only assignee overrides name who had assigned the card (not older or imported entries, or a deleted account).
+- **Limit override** (1.3+): a card placed past a WIP, weight or [class](board-column-limits.md#class-of-service-limits) limit shows, for example, "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin". Only assignee overrides name who had assigned the card (not older or imported entries, or a deleted account).
 - **Entry requirements** (1.3+): a card moved past a column's [entry requirements](entry-requirements.md#when-a-move-is-refused) reads "Moved this to Proposal anyway (admin override). Reason: ...", and names any limit the same reason covered. Entries recorded before 1.3, and imported files without the column, read "Moved this in anyway past its entry requirements".
 - **Sub-columns** (1.3+): moves within a column show as "Moved to Review in Build" or "Moved back to Doing in Build", with no "Spent … here" line, and the opened card lists them too. A move entering a column past its first sub-column says so ("entered at sub-column 3"). When a column edit removes a card's sub-column, the entry reads "Now in Review in Build (column edited)".
 
