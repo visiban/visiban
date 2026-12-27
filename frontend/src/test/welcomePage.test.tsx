@@ -189,11 +189,11 @@ describe('WelcomePage submit (#1318)', () => {
     expect(createAccount()).not.toHaveAttribute('aria-disabled')
   })
 
-  it('a network failure is said the same way', async () => {
+  it('a lost answer does not claim that no account was created', async () => {
     const { user } = await renderForm()
     submit.mockRejectedValue(new Error('network'))
     await user.click(createAccount())
-    expect(await screen.findByText("Couldn't create your account. Try again.")).toBeInTheDocument()
+    expect(await screen.findByText("We couldn't tell if your account was created. Try again.")).toHaveAttribute('role', 'alert')
   })
 
   it('a refusal with a code goes to the sign-in page that explains it', async () => {
@@ -237,7 +237,7 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
     const { user } = await renderForm()
     submit.mockRejectedValue(new Error('network'))
     await user.click(createAccount())
-    await screen.findByText("Couldn't create your account. Try again.")
+    await screen.findByText("We couldn't tell if your account was created. Try again.")
     await reload()
     expect(await screen.findByRole('heading', { name: 'This sign-up has expired' })).toBeInTheDocument()
     expect(screen.getByText("For your security, we only hold it for 10 minutes. If you didn't finish it, no account was created.")).toBeInTheDocument()

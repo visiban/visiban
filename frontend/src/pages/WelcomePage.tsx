@@ -169,7 +169,12 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
         setErrors(fieldErrors);
         inputs[invalid].current?.focus();
       } else {
-        setFormError(status === 429 ? "Too many attempts. Wait a minute and try again." : "Couldn't create your account. Try again.");
+        // No response: the server may have created the account and only the answer was lost.
+        setFormError(
+          status === undefined ? "We couldn't tell if your account was created. Try again."
+            : status === 429 ? "Too many attempts. Wait a minute and try again."
+              : "Couldn't create your account. Try again.",
+        );
       }
     } finally {
       submittingRef.current = false;

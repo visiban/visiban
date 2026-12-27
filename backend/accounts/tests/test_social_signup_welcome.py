@@ -158,6 +158,15 @@ class TriggerTests(WelcomeTestCase):
                             self.assertIn(STASH, client.session)
                             self.assertNotIn("_auth_user_id", client.session)
 
+    def test_a_non_boolean_flag_on_a_secondary_address_is_saved_unverified(self):
+        payload = self._github([
+            {"email": self.ADDRESS, "primary": True, "verified": True},
+            {"email": "second@example.com", "primary": False, "verified": "true"},
+        ])
+        callback(self.client, "github", payload)
+        self.assertTrue(EmailAddress.objects.get(email=self.ADDRESS).verified)
+        self.assertFalse(EmailAddress.objects.get(email="second@example.com").verified)
+
     def test_mode_and_invite_refusals_come_first(self):
         set_mode(Mode.CLOSED)
         _, location = self._run("gitlab", gitlab_payload(), Mode.CLOSED)
@@ -592,6 +601,14 @@ class AddressInUseTests(WelcomeTestCase):
         self.assertEqual(mail.outbox, [])
         # Another address still works.
         self.assertEqual(self.submit(pending, client).status_code, 201)
+
+    def test_an_inactive_match_drops_an_earlier_connect_offer(self):
+        self.holders()
+        pending = self.start()
+        self.assertEqual(self.submit(pending, email="held@example.com").status_code, 400)
+        self.assertIn(PENDING_CONNECT_SESSION_KEY, self.client.session)
+        self.assertEqual(self.submit(pending, email="gone@example.com").status_code, 400)
+        self.assertNotIn(PENDING_CONNECT_SESSION_KEY, self.client.session)
 
     def test_the_connect_offer_always_names_the_provider_account(self):
         self.holders()

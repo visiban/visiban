@@ -199,7 +199,7 @@ SAML 2.0 and ADFS authentication are planned for the enterprise edition and are 
 
 SCIM 2.0 directory sync (automatic user provisioning and deprovisioning from your IdP) is planned for the enterprise edition, aimed at organizations with centralized identity management at scale, and is not available yet. Smaller teams get onboarding in the OSS edition through invite links.
 
-A first OIDC sign-in already creates an account in the OSS edition when the registration mode allows it. Configurable provisioning and claim mapping is planned for the OSS edition and not built yet.
+A first OIDC sign-in already creates an account in the OSS edition when the registration mode allows it, after the Welcome page if the provider doesn't confirm the email (see [First sign-in with a provider](#first-sign-in-with-a-provider)). Configurable provisioning and claim mapping is planned for the OSS edition and not built yet.
 
 ## Classification rationale
 

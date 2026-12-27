@@ -1,6 +1,6 @@
 /** App wiring of the Welcome step (#1318): routing, the toast's gate, and what survives the redirects. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
@@ -136,6 +136,8 @@ describe('App: the silent sign-up return (#1318)', () => {
     currentUser.mockReset().mockResolvedValue({ ...USER, must_change_password: true })
     open('/?signed_up=1')
     const changed = await screen.findByRole('button', { name: 'password changed' })
+    // A toast raised too early renders a tick after the button: let effects and timers run first.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByTestId('signup-welcome')).not.toBeInTheDocument()
     await userEvent.setup().click(changed)
     expect(await screen.findByTestId('signup-welcome')).toBeInTheDocument()
