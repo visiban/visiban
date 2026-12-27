@@ -34,7 +34,7 @@
 # against the damaged chart (#2493); the undamaged-chart control runs them all.
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
-# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4b, 6, 8, 9, 10, 11 (incl. 11d, 11e),
+# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4b, 4h, 6, 8, 9, 10, 11 (incl. 11d, 11e),
 # 11b3, 12, 13, 15, 16, 17, 17c, 23 and 24. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
@@ -439,6 +439,41 @@ check_forwarded_proto() {
     fail "$mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
   fi
   [ "$bad" -eq 0 ] && pass "all $total proxied locations pass an upstream https on and fall back to nginx's own scheme"
+}
+
+# ---------------------------------------------------------------------------
+# 4h. The frontend's nginx writes the route-shaped request log.
+# ---------------------------------------------------------------------------
+# The same map and format ship in all four nginx configs, and
+# backend/boards/tests/test_request_log_nginx.py compares them. A chart-only
+# change does not run that test, so the rendered config is checked here too.
+check_request_log() {
+  section "4h. nginx writes the route-shaped request log"
+
+  local conf server line want got bad=0
+  # Comments are dropped, so a commented-out directive does not count.
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"' | sed '/^[[:space:]]*#/d')"
+  server="$(awk '/^server \{/,/^}/' <<< "$conf")"
+  grep -qE '^map \$request_uri \$visiban_log_path \{' <<< "$conf" \
+    || { fail "nginx has no \$visiban_log_path map"; bad=1; }
+  awk '/^log_format visiban /,/;$/' <<< "$conf" | grep '\$visiban_log_path' >/dev/null \
+    || { fail "nginx has no 'visiban' log_format writing \$visiban_log_path"; bad=1; }
+  local block='/^map \$request_uri /,/^}/p; /^log_format visiban /,/;$/p'
+  want="$(sed '/^[[:space:]]*#/d' "$REPO_ROOT/frontend/nginx.default.conf" | sed -n "$block")"
+  got="$(sed -n "$block" <<< "$conf")"
+  # A reference without both blocks would let two empty extractions compare equal.
+  { grep -q '^map ' <<< "$want" && grep -q '^log_format ' <<< "$want" && [ "$got" = "$want" ]; } \
+    || { fail "the request log map or format differs from frontend/nginx.default.conf"; bad=1; }
+  for line in 'access_log /var/log/nginx/access.log visiban;' 'error_log /var/log/nginx/error.log emerg;'; do
+    # Four spaces: a directive of the server block itself, not of a location.
+    grep -qE "^    ${line/ / +}\$" <<< "$server" \
+      || { fail "the nginx server block lacks '$line'"; bad=1; }
+    # A second directive of the same name, deeper down, would override it.
+    [ "$(grep -cE "^[[:space:]]*${line%% *}[[:space:]]" <<< "$conf" || true)" -le 1 ] \
+      || { fail "nginx declares more than one ${line%% *}"; bad=1; }
+  done
+  [ "$bad" -eq 0 ] && pass "nginx writes the route-shaped request log from its server block"
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -2684,6 +2719,7 @@ run_all_checks() {
   check_env_contract
   check_nginx_upstream
   check_forwarded_proto
+  check_request_log
   check_spa_cache_policy
   check_frontend_security_headers
   check_frontend_image_headers
@@ -3233,6 +3269,13 @@ selftest_define_fixtures() {
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
     "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
     "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
+    # 4h: each part of the route-shaped request log goes missing on its own.
+    "request_log|4h request log map renamed|templates/frontend-configmap.yaml|/map \$request_uri/s/visiban_log_path/other_log_path/"
+    "request_log|4h request log format renamed|templates/frontend-configmap.yaml|s/log_format visiban /log_format other /"
+    "request_log|4h access_log dropped|templates/frontend-configmap.yaml|/access_log .* visiban;/d"
+    "request_log|4h error_log level lowered|templates/frontend-configmap.yaml|s/error\.log emerg;/error.log warn;/"
+    "request_log|4h access_log commented out|templates/frontend-configmap.yaml|s/access_log .* visiban;/# &/"
+    "request_log|4h referer added to the log format|templates/frontend-configmap.yaml|/log_format visiban /,/;\$/s/\"-\"/\"\$http_referer\"/"
     # 17c (#3347): a truthiness test drops 0, the value that turns the header off.
     "secure_hsts_seconds|17c secureHstsSeconds 0 not rendered|templates/_backend-env.tpl|s/if not (kindIs \"invalid\" \$ctx.Values.backend.settings.secureHstsSeconds)/if \$ctx.Values.backend.settings.secureHstsSeconds/"
     "nginx_upstream|4 nginx upstream block server|templates/frontend-configmap.yaml|s|server {{ include \"visiban.fullname\" . }}-backend:|server backend:|g"

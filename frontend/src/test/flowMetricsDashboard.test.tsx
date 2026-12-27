@@ -20,6 +20,7 @@ import {
 import type {
   FlowAttention, FlowBlocked, FlowCard, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowThroughput, FlowWipAge,
 } from '../types'
+import { pageRegion } from './flowMetricsStubs'
 
 vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).withOverview({
   getFlowCycleTime: vi.fn(),
@@ -205,7 +206,7 @@ describe('FlowMetricsDashboard states', () => {
     }
     analyticsMock.mockReturnValue(pending())
     const { unmount } = render(<FlowMetricsDashboard />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading flow metrics')
+    expect(pageRegion('status')).toHaveTextContent('Loading flow metrics')
     expect(screen.getByTestId('analytics-bottleneck')).toBeInTheDocument()
     expect(screen.queryByTestId('flow-cycle-time')).not.toBeInTheDocument()
     // Skeletons are sized like the final panels (#2264): four chart frames at the real 260px, with the note lines.
@@ -225,14 +226,14 @@ describe('FlowMetricsDashboard states', () => {
     expect(panel).toHaveTextContent('85% of 7 cards')
     expect(panel.parentElement).toHaveAttribute('aria-busy', 'true')
     expect(panel.parentElement?.className).toContain('opacity-60')
-    expect(screen.getByRole('status')).toHaveTextContent('Updating')
+    expect(pageRegion('status')).toHaveTextContent('Updating')
   })
 
   it('explains a refusal over the size limit and hides Retry (#2428)', async () => {
     mockAll()
     cycleMock.mockRejectedValueOnce({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
     render(<FlowMetricsDashboard {...props} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent(
       'This board has more history than this server is set up to analyze. Try a shorter period, or ask your administrator.',
     ))
     expect(screen.queryByText('Some panels failed to load.')).not.toBeInTheDocument()
@@ -243,7 +244,7 @@ describe('FlowMetricsDashboard states', () => {
     mockAll()
     cycleMock.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
     render(<FlowMetricsDashboard {...props} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent(
       'This took longer than the server allows. Try a shorter period, or ask your administrator.',
     ))
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
@@ -257,7 +258,7 @@ describe('FlowMetricsDashboard states', () => {
       cycleMock.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy)
       render(<FlowMetricsDashboard {...props} />)
       await vi.advanceTimersByTimeAsync(1_500)
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.'))
+      await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('Analytics is busy right now. Try again in a moment.'))
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
       expect(cycleMock).toHaveBeenCalledTimes(2)
     } finally {
@@ -269,7 +270,7 @@ describe('FlowMetricsDashboard states', () => {
     mockAll()
     cycleMock.mockRejectedValueOnce(new Error('no'))
     render(<FlowMetricsDashboard {...props} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Some panels failed to load.'))
+    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('Some panels failed to load.'))
     // The charts come in one request (#2426), so they fail together, each saying so in its own frame.
     expect(screen.queryByTestId('flow-throughput')).not.toBeInTheDocument()
     expect(screen.getAllByText('Could not load this panel.').length).toBeGreaterThan(1)

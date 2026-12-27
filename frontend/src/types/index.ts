@@ -4169,6 +4169,39 @@ export interface FlowAttention {
   sampled?: boolean;
 }
 
+/** One bin of the forecast's histogram: `runs` runs ended on a value from `start` to `end`, both inclusive. */
+export interface FlowForecastBin {
+  start: number;
+  end: number;
+  runs: number;
+}
+
+/**
+ * `GET /boards/{id}/metrics/forecast/` (#1100): 50, 85 and 95% of simulated runs, never one date.
+ * `finish_dates` answers `when` and `card_counts` answers `how_many`; the other is null, and both
+ * are null when `history` is `insufficient`.
+ */
+export interface FlowForecast {
+  definition: string;
+  question: "when" | "how_many";
+  /** Today in the board's zone, `YYYY-MM-DD`; the runs start the day after. */
+  as_of: string;
+  cards: number | null;
+  by_date: string | null;
+  history: "insufficient" | "limited" | "ok";
+  sample: { first_day: string | null; last_day: string | null; days: number; finished: number; finish_days: number };
+  minimum: { days: number; finish_days: number };
+  /** A null date is more than `horizon_days` away. */
+  finish_dates: { p50: string | null; p85: string | null; p95: string | null } | null;
+  /** That share of runs finished at least this many cards, so p85 is at most p50. */
+  card_counts: { p50: number; p85: number; p95: number } | null;
+  /** Days after `as_of` for `when`, cards for `how_many`. */
+  histogram: FlowForecastBin[];
+  runs: number;
+  runs_beyond_horizon: number;
+  horizon_days: number;
+}
+
 /**
  * `GET /boards/{id}/metrics/overview/` (#2426): each section is exactly its own
  * `metrics/*` response, all computed from one load of the board's history.

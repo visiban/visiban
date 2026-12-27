@@ -115,6 +115,20 @@ export function cycleDomain(end: number, days: number, timeZone: string, fromDat
 /** A `YYYY-MM-DD` board day as `Jun 1`: the day is already the board's, so it is read in UTC. */
 export const formatDay = (day: string) => formatDate(`${day}T00:00:00Z`);
 
+const DATED_DAYS = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** A `YYYY-MM-DD` board day as `Jan 1, 2027`. */
+export const formatDayWithYear = (day: string) => DATED_DAYS.format(new Date(`${day}T00:00:00Z`));
+
+/** #1100: a day near `asOf` as `Jan 29`, with the year once it is not `asOf`'s: a forecast can cross into the next. */
+export const formatForecastDay = (day: string, asOf: string) => (day.slice(0, 4) === asOf.slice(0, 4) ? formatDay(day) : formatDayWithYear(day));
+
+/** `day` moved by `offset` days, both `YYYY-MM-DD`. */
+export const shiftDay = (day: string, offset: number) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * DAY_MS).toISOString().slice(0, 10);
+
+/** Whole days from `from` to `to`, both `YYYY-MM-DD`. */
+export const daysApart = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
 /**
  * #3105: the period a sentence covers: "in the last 30 days" for a preset (`preposition` swaps
  * "in"), "between Jun 1 and Jun 14" for an explicit window, never a preset it is not.

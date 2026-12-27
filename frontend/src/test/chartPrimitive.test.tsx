@@ -119,6 +119,16 @@ describe('ChartPanel', () => {
     </ChartPanel>
   )
 
+  it('draws its own card unless it sits inside one (#1100)', () => {
+    const { rerender } = render(panel())
+    expect(screen.getByRole('region', { name: 'T' })).toHaveClass('bg-surface', 'border', 'rounded-lg', 'p-4')
+    rerender(panel({ framed: false }))
+    const bare = screen.getByRole('region', { name: 'T' })
+    expect(bare).not.toHaveClass('border')
+    expect(bare).not.toHaveClass('p-4')
+    expect(bare).toHaveClass('flex', 'flex-col', 'gap-2', 'min-w-0')
+  })
+
   it('keeps its own Chart | Table choice when no parent controls it', () => {
     render(panel())
     expect(screen.getByText('the chart')).toBeInTheDocument()

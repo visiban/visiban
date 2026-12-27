@@ -8,9 +8,9 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics-flow-charts.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../development/flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../development/flow-metric-definitions.md#swimlane-comparison-2266).
+`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` and [`.../forecast/`](#get-apiv1boardsidmetricsforecast) (ten endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics-flow-charts.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../development/flow-metric-definitions.md), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../development/flow-metric-definitions.md#swimlane-comparison-2266).
 
-**Query parameters** (`days`, `from_date`, `to_date`, `label_id` and `parent_id` on all nine; `swimlane_id` on all but `swimlanes`):
+**Query parameters** (`days`, `from_date`, `to_date`, `label_id` and `parent_id` on all ten; `swimlane_id` on all but `swimlanes`):
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Read cycle time, throughput, cumulative flow, work in progress age and the other
     - The blocked figures are blocked time, blocked reasons, `blocked_share`, wip-age `blocked_days` and the `blocked` reason of `attention`.
     - Uncategorized and `internal` blocks still count.
     - Age and cycle time are unchanged.
+    - It has no effect on `forecast`, which counts finished cards only.
     - Accepts `true`/`false`; any other value is `400` with `code: invalid_query_param`.
 - **`limit`:**
     - It applies on cycle-time, throughput, wip-age, attention, overview and, the [cumulative-flow `date` drill-down](#flow-metric-day-cards).
@@ -57,7 +58,7 @@ A bad value, or a swimlane or label that is not on this board, returns `400` wit
 
 A non-integer, or a value below `1`, is also a `400` with `code: "invalid_query_param"`. A parent you can open, archived ones included, with no matching cards in the range returns `200` with empty results. This differs from [`movements/`](board-analytics.md#get-apiv1boardsidmovements), whose `parent_id` returns an empty page instead.
 
-**Analytics limits** (*added in 1.3*). These nine endpoints, [`summary`](board-analytics.md#get-apiv1boardsidsummary) and [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) can also return:
+**Analytics limits** (*added in 1.3*). These ten endpoints, [`summary`](board-analytics.md#get-apiv1boardsidsummary) and [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) can also return:
 
 - `503` `analytics_busy` (with `Retry-After: 10`) when no analytics slot comes free in time;
 - `503` `analytics_timeout` (no `Retry-After`) when an admitted request runs past `ANALYTICS_MAX_SECONDS`;
@@ -701,6 +702,73 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 - The response is then a `200` over 1 MiB, with every column and its counts, `cumulative_flow.days` thinned to the first and last day (`sampled: true`, `days_total`), the card lists left as `limit` cut them (not emptied, since no cut could bring it under the budget), and `dwell` and `blocked` whole.
 - Below that point the lists are cut to fit as described above and the response stays under 1 MiB.
 - This is accepted rather than fixed: a board's column count is not capped, and no per-column entry is cut or summarized, because either would remove response data. Use each section's own endpoint for such a board if one response is too large for the client.
+
+**Permissions:** any board member (`viewer` and above), as on every `metrics/*` endpoint.
+
+### `GET /api/v1/boards/{id}/metrics/forecast/`
+
+Shows when the next cards may be finished, or how many may be finished by a date, from the board's own recent pace. The answer is a range of 50, 85 and 95% of simulated runs, never a single date.
+
+It replays the finished-card counts of past whole days, picked at random, 5,000 times. The [throughput forecast](../features/analytics-flow-charts.md#throughput-forecast) page says how to read the result.
+
+**Query parameters:** the [shared filters](#flow-metrics) (`days`, or `from_date`/`to_date`, plus `swimlane_id`, `label_id`, `parent_id`), and **exactly one** of:
+
+| Parameter | Type | Question | Constraint |
+|---|---|---|---|
+| `cards` | integer | When will this many cards be finished? | `1`-`10000` |
+| `by_date` | date | How many cards will be finished by the end of this day? | Tomorrow to 365 days from today, in the board's [`time_zone`](board-crud.md#boards) (UTC when it is `null`) |
+
+Both, neither, or a value out of range is a `400` with `code: "invalid_query_param"`.
+
+`?cards=12`:
+
+```json
+{
+  "definition": "the finished cards of past whole days, replayed at random many times, to show when a number of cards was finished, or how many were finished by a date, in 50, 85 and 95% of the runs.",
+  "question": "when",
+  "as_of": "2026-12-26",
+  "cards": 12,
+  "by_date": null,
+  "history": "ok",
+  "sample": { "first_day": "2026-09-27", "last_day": "2026-12-25", "days": 90, "finished": 41, "finish_days": 27 },
+  "minimum": { "days": 14, "finish_days": 5 },
+  "finish_dates": { "p50": "2027-01-20", "p85": "2027-01-29", "p95": "2027-02-04" },
+  "card_counts": null,
+  "histogram": [{ "start": 18, "end": 19, "runs": 240 }],
+  "runs": 5000,
+  "runs_beyond_horizon": 0,
+  "horizon_days": 365
+}
+```
+
+With `by_date`, `question` is `how_many`, `finish_dates` and `cards` are `null`, and `card_counts` holds the numbers: `{ "p50": 14, "p85": 9, "p95": 7 }`. Every key is always present.
+
+| Field | Meaning |
+|---|---|
+| `definition` | The metric definition, as text |
+| `question` | `when` for `cards`, `how_many` for `by_date` |
+| `as_of` | Today in the board's time zone. The runs start the day after. |
+| `cards` | The requested count, `null` for `how_many` |
+| `by_date` | The requested date, `null` for `when` |
+| `history` | `ok`, `limited` (cards finished on fewer than 20 different days) or `insufficient` (below `minimum`) |
+| `sample` | The past days the runs draw from: how many, the cards finished on them, and the days with at least one. `first_day` and `last_day` are `null`, and the counts `0`, when there is no whole day of history. |
+| `minimum` | The history a result needs: at least `days` sampled days and `finish_days` days with a finished card |
+| `finish_dates` | The date by which that share of runs had finished `cards` cards. A `null` date is more than `horizon_days` away. The whole field is `null` for `how_many`, and with `insufficient`. |
+| `card_counts` | That share of runs finished **at least** this many cards by `by_date`. `null` for `when`, and with `insufficient`. |
+| `histogram` | At most 20 bins of one width, `start` and `end` inclusive: days after `as_of` for `when`, cards for `how_many`. Each bin has `start`, `end` and `runs`. |
+| `runs` | Simulated runs, `0` with `insufficient` |
+| `runs_beyond_horizon` | Runs that had not finished `cards` cards after `horizon_days`. They are in no bin. |
+| `horizon_days` | The furthest day a run is followed to |
+
+**Yes, but:**
+
+- **Direction:** a higher percentage is the more cautious answer. It is a later date, but a smaller card count.
+- **Too little history:** with `insufficient` the response is still `200`, both result fields are `null`, `histogram` is empty and `runs` is `0`.
+- **Which cards:** whichever finish next in the scope, including work added later, not a particular set.
+- **The sample:** one entry per whole day, as in [`throughput`](#get-apiv1boardsidmetricsthroughput) with `period=day`. Today is left out. Quiet days and weekends count. When the board, swimlane, label or parent is younger than the range, the sample starts the day after its first card.
+- **`parent_id`:** it reads the parent's children on this board only.
+- **Same history, same answer:** the runs are seeded from the sample, so asking again changes nothing until the sample changes, usually the next day. There is no seed parameter.
+- **What may change:** the number of runs, the `minimum`, and the exact values for a given history may change in a minor release, with a changelog entry. Read `runs` and `minimum` from the response.
 
 **Permissions:** any board member (`viewer` and above), as on every `metrics/*` endpoint.
 
