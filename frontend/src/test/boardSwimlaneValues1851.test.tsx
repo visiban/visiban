@@ -900,3 +900,32 @@ describe('BoardView — lanes sorted by a server value keep their order (#3508)'
     expect(order()).toEqual(['lane-21', 'lane-20'])
   })
 })
+
+// #2705: a phone used to draw the lanes in board order whatever the sort said.
+describe('BoardView — the phone board follows the lane sort (#2705)', () => {
+  beforeEach(() => { vi.clearAllMocks(); phone.on = true; searchState.ids = null; cv.list.mockResolvedValue([]) })
+  afterEach(() => { phone.on = false; mockSearchParams = new URLSearchParams() })
+
+  const open = async (query: string) => {
+    mockSearchParams = new URLSearchParams(query)
+    const lane = makeBoard().swimlanes[0]
+    const swimlanes = ['Beta', 'Gamma', 'Alpha'].map((name, i) => ({ ...lane, id: 20 + i, uid: `lane00${i}`, name, position: i }))
+    mockBoardContextValue = makeContext({ board: makeBoard({ swimlanes }) })
+    render(<BoardView />)
+    const drawn = (await screen.findAllByTestId('phone-lane')).map((el) => el.getAttribute('aria-label'))
+    fireEvent.click(screen.getByRole('button', { name: 'Lane actions for Beta' }))
+    return drawn
+  }
+
+  it('draws the sorted lanes, and does not offer to move one', async () => {
+    expect(await open('lsort=name')).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(screen.getByRole('button', { name: 'Edit swimlane Beta' })).toBeInTheDocument()
+    expect(screen.queryByTestId('phone-lane-earlier')).toBeNull()
+    expect(screen.queryByTestId('phone-lane-later')).toBeNull()
+  })
+
+  it('draws the board order with no sort, where an admin can move a lane', async () => {
+    expect(await open('')).toEqual(['Beta', 'Gamma', 'Alpha'])
+    expect(screen.getByRole('button', { name: 'Move swimlane Beta later' })).toBeEnabled()
+  })
+})

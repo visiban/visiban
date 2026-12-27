@@ -54,7 +54,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap the colum
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
 - **Delete column…** in **Column actions** opens the same delete confirmation as the column menu on a larger screen (board admins).
-- **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins).
+- **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins, while no lane sort is on).
 - **Move earlier** / **Move later** in the card's summary, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.

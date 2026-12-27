@@ -6510,7 +6510,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               moveRefusedIds={moveRefusedIds}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
-              swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
+              // The order the grid draws, a lane sort included (#2705).
+              swimlanes={renderedLanes}
               cards={board.cards}
               boardId={board.id}
               canEdit={canEdit}
@@ -6569,7 +6570,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               // The drag handlers' reorder paths: same endpoints, optimistic update and rollback.
               onColumnsReordered={(ids) => { void onColumnsReordered(ids); }}
               // #2701 — a manual lane move: Activity entry, expected order and 409 handling, as a drag.
-              onSwimlanesReordered={laneReorder.commitOrder}
+              // Not under a sort, as a drag: one place in the sorted view is not one place in the board order.
+              onSwimlanesReordered={laneSort.sort ? undefined : laneReorder.commitOrder}
               hardWipEnforced={board.enforce_wip_hard}
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
