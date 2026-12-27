@@ -38,7 +38,7 @@ from ..card_signals import blocked_q, overdue_q, signal_today
 from .. import broadcast as _broadcast
 from .. import inline_images
 from ..services.swimlane_team import default_assignee_id
-from ..services import card_extensions, card_links
+from ..services import card_extensions, card_links, planned_children
 from ..services import cards as card_services
 from ..services import storage_budget
 from ..services.storage_budget import format_bytes as _format_bytes
@@ -2000,6 +2000,8 @@ class CardViewSet(viewsets.ModelViewSet):
             # Since 1.3 (#2703): dimension plan edits.
             "dimension_owner_changed", "dimension_next_action_changed",
             "dimension_target_date_changed",
+            # Since 1.3 (#2452): a card extension's record was edited.
+            "extension_edited",
         ],
         "checklist": [
             "checklist_item_added", "checklist_item_checked",
@@ -2322,6 +2324,10 @@ class CardViewSet(viewsets.ModelViewSet):
                 return None
             return max(0, int((match[1] - match[0]).total_seconds()))
 
+        # The parent moves behind this page's planned releases (#2551), for the
+        # parents this viewer can open; no query when the page has none.
+        parent_moves = planned_children.release_moves_for_viewer(page_activities, request.user)
+
         for a in page_activities:
             actor_obj = a.actor
             data = {
@@ -2351,6 +2357,11 @@ class CardViewSet(viewsets.ModelViewSet):
                 # null when no closed block matches (e.g. an imported entry
                 # whose block history was not imported).
                 data["block_duration_seconds"] = _block_duration(a)
+            if a.event_type == CardActivity.EventType.PLANNED_RELEASED:
+                # Additive key (#2551), present only on planned_released
+                # entries. Null for every reason alike, a parent this viewer
+                # cannot open included (Rule 19).
+                data["parent_move"] = parent_moves.get(a.pk)
             raw_entries.append({
                 "id": a.id,
                 "kind": "activity",
@@ -3791,7 +3802,6 @@ class CardViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="needed")
     def needed(self, request, board_pk=None, pk=None):
         """Set this child's Needed: Now (null) or a later parent column (#2371)."""
-        from ..services import planned_children
 
         board, role = self._board_and_role()
         # IDOR gate: the card in the URL must be on the board resolved above.

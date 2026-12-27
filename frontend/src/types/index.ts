@@ -2101,6 +2101,7 @@ export type CardActivityEventType =
   | "next_action_change"
   // #3136 / #3137: comment edits and deletions (no text stored).
   | "comment_edited"
+  | "extension_edited"
   | "comment_deleted"
   // #3137: same-board relations; item_text is the other card's title, the
   // value (to_value added, from_value removed) this card's side.
@@ -4462,4 +4463,22 @@ export interface GroupMoveResult {
   history_entry_id: number;
   undo_expires_at: string;
   cards_unassigned: number;
+}
+
+/**
+ * `data.parent_move` on a `planned_released` timeline entry (#2551): the parent
+ * card's move that released this child. Sent only to a reader who can open the
+ * parent's board; `null` for every other reader and whenever the move is not
+ * known (an older entry, a column reorder, a deleted parent, a child pulled
+ * early). The cases are not told apart, so never read `null` as "hidden".
+ */
+export interface PlannedReleaseParentMove {
+  card_id: number;
+  /** The parent's current title. */
+  title: string;
+  board_id: number;
+  /** The column's name when the parent moved. */
+  column_name: string;
+  /** Null once the mover's account is deleted. */
+  moved_by: BoardUser | null;
 }

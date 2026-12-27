@@ -232,7 +232,24 @@ A `planned_released` entry has `from_value` `parent_reached` (the parent reached
 
 A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` and `to_value` `planned` or `now`. `column_deleted` has no actor; it is also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach.
 
-Neither entry names the parent, its board, its column or the person who moved the parent.
+Neither entry's stored values name the parent, its board, its column or the person who moved the parent.
+
+<a id="planned-released-parent-move"></a>
+A `planned_released` entry's `data` also carries `parent_move` (*added in 1.3*), worked out for the caller on every read:
+
+```json
+"parent_move": {
+  "card_id": 12,
+  "title": "Hooli: pilot rollout",
+  "board_id": 3,
+  "column_name": "Proposal",
+  "moved_by": { "id": 7, "username": "maya", "display_name": "Maya R.", "avatar_url": "" }
+}
+```
+
+- It is an object only when the caller can open the board the parent is on now. `title` is the parent's current title; `column_name` is the column's name when the parent moved. `moved_by` is `null` once that account is deleted.
+- Otherwise it is `null`: the caller cannot open the parent, the child was pulled early, a column reorder or a Django admin edit released it, the parent or its history was deleted, or the entry predates the field. The reasons are not told apart, and a client should not guess that a parent is hidden.
+- Only the timeline carries it. `activities/`, MCP, exports, webhooks and WebSocket events do not.
 
 An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
 

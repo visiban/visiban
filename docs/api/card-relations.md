@@ -500,7 +500,9 @@ webhooks, MCP, a single board's export and share links (a
 event type: the parent's move already sends `card.parent_changed` to the
 child board, and clients re-read. History rows: `planned_released`
 (`from_value` `parent_reached` or `pulled`, `to_value` the due date now
-counting, blank for none; no actor when the parent's move caused it) and
+counting, blank for none; no actor when the parent's move caused it; the
+timeline adds [`parent_move`](card-history.md#planned-released-parent-move)
+for a caller who can open the parent) and
 `needed_changed` (`from_value` `created`, `manual` or `column_deleted`;
 `to_value` `planned` or `now`).
 
