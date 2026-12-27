@@ -187,8 +187,9 @@ function ResetOrderDialog({ target, saving, failed, onCancel, onConfirm, restore
         <button
           type="button"
           autoFocus
+          aria-disabled={saving || undefined}
           onClick={onCancel}
-          className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="text-fg-secondary hover:text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed px-3 py-1.5 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           Cancel
         </button>

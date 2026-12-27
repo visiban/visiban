@@ -138,10 +138,28 @@ class LaneWriteTests(_Base):
         self.assertIn(self._patch([self.c.pk], client=self._client()).status_code, (401, 403))
         self.assertIsNone(self._stored())
 
+    def test_put_and_create_take_the_same_roles(self):
+        clients = [(self._client(_make_user("lfo_out2")), (404, 404))]
+        for role, put, post in (("viewer", 403, 403), ("collaborator", 403, 403), ("member", 403, 403), ("admin", 200, 201)):
+            user = _make_user(f"lfo_put_{role}")
+            _make_membership(self.board, user, role)
+            clients.append((self._client(user), (put, post)))
+        for i, (client, (put, post)) in enumerate(clients):
+            self._store(None)
+            lanes = self.board.swimlanes.count()
+            with self.subTest(client=i):
+                body = {"name": f"Lane {i}", ORDER: [self.c.pk]}
+                self.assertEqual(client.put(self._lane_url(), body, format="json").status_code, put)
+                self.assertEqual(self._stored(), [self.c.pk] if put == 200 else None)
+                self.assertEqual(client.post(f"{self.board_url}swimlanes/", {**body, "name": f"New {i}"}, format="json").status_code, post)
+                self.assertEqual(self.board.swimlanes.count(), lanes + (post == 201))
+
     def test_another_boards_lane_is_a_404(self):
         other = _make_board(self.admin, name="Other", **{FLAG: True})
         lane = _make_swimlane(other, "Elsewhere")
         self.assertEqual(self._patch([self.a.pk], lane=lane).status_code, 404)
+        put = self.client.put(self._lane_url(lane), {"name": "Elsewhere", ORDER: [self.a.pk]}, format="json")
+        self.assertEqual(put.status_code, 404)
         self.assertIsNone(self._stored(lane))
 
     def test_ids_that_are_not_this_boards_fields_are_dropped_silently(self):
@@ -280,13 +298,22 @@ class ResetTests(_Base):
         self.assertEqual(res.status_code, 400, res.content)
         self.assertEqual(self._stored(), [self.c.pk])
 
-    def test_a_member_cannot_turn_it_off(self):
-        member = _make_user("lfo_reset_member")
-        _make_membership(self.board, member, BoardMembership.Role.MEMBER)
+    def test_only_an_admin_changes_the_flag(self):
         self._store([self.c.pk])
-        res = self._client(member).patch(self.board_url, {FLAG: False}, format="json")
-        self.assertEqual(res.status_code, 403)
-        self.assertEqual(self._stored(), [self.c.pk])
+        clients = [(self._client(_make_user("lfo_flag_out")), (404,)), (self._client(), (401, 403))]
+        for role in ("viewer", "collaborator", "member"):
+            user = _make_user(f"lfo_flag_{role}")
+            _make_membership(self.board, user, role)
+            clients.append((self._client(user), (403,)))
+        for current in (True, False):
+            Board.objects.filter(pk=self.board.pk).update(**{FLAG: current})
+            for i, (client, refused) in enumerate(clients):
+                for method in ("patch", "put"):
+                    with self.subTest(client=i, method=method, current=current):
+                        res = getattr(client, method)(self.board_url, {"name": "B", FLAG: not current}, format="json")
+                        self.assertIn(res.status_code, refused)
+                        self.assertIs(Board.objects.values_list(FLAG, flat=True).get(pk=self.board.pk), current)
+                        self.assertEqual(self._stored(), [self.c.pk])
 
 
 class DjangoAdminTests(_Base):

@@ -64,8 +64,12 @@ export function useSwimlaneFieldOrder({ board, fields, initialSwimlaneId, onSetP
 
   const writeLaneOrder = async (laneId: number, ids: number[] | null) => {
     const updated = await patchSwimlane(board.id, laneId, { custom_field_order: ids });
-    // Only the order: the lane may have changed (a broadcast) while the request ran.
-    onUpdateSwimlane?.((b) => ({ ...(b.swimlanes.find((s) => s.id === laneId) ?? updated), custom_field_order: updated.custom_field_order ?? null }));
+    // Only the order: the lane may have changed (a broadcast) while the request ran. And no order at
+    // all once another admin's switch back to one order has arrived: the server has cleared this one.
+    onUpdateSwimlane?.((b) => ({
+      ...(b.swimlanes.find((s) => s.id === laneId) ?? updated),
+      custom_field_order: b.per_swimlane_field_order ? updated.custom_field_order ?? null : null,
+    }));
   };
 
   const shownLane = lane && pending?.laneId === lane.id ? { custom_field_order: pending.ids } : lane;

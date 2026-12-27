@@ -330,6 +330,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     const t = resolveInitialSection(initialTab) ?? "members";
     return availableSections.has(t) ? t : "members";
   });
+  // #1456: the lane a deep link asked for, only until the section is left: coming back must not undo the admin's own pick.
+  const [deepLinkSwimlaneId, setDeepLinkSwimlaneId] = useState(initialSwimlaneId);
+  useEffect(() => { if (tab !== "swimlane-fields") setDeepLinkSwimlaneId(undefined); }, [tab]);
   // #863: the Webhooks tab can hold a one-time secret that is lost if Board
   // settings closes or switches tabs before the admin acknowledges it. The tab
   // registers a guard; Close, the backdrop and every tab button ask it first.
@@ -1519,7 +1522,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 if (err) throw err;
               })}
               onUpdateSwimlane={onUpdateSwimlane}
-              initialSwimlaneId={initialSwimlaneId}
+              initialSwimlaneId={deepLinkSwimlaneId}
               bandSlots={bandSlots}
             />
             </DemoInert>

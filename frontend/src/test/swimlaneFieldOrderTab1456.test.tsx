@@ -227,6 +227,31 @@ describe('Field order for (#1456)', () => {
     expect(screen.getByTestId('swimlane-tier-preview')).toHaveTextContent('Details: Budget, Renewal')
   })
 
+  it('previews a lane that follows the board order while All swimlanes is picked', () => {
+    open(board([NORTHWIND, ACME]))
+    expect(screen.getByTestId('swimlane-tier-preview-band')).toHaveTextContent(/^Acme Corp/)
+  })
+
+  it('an answer that arrives after the board went back to one order stores none', async () => {
+    const d = deferred<unknown>()
+    api.patchSwimlane.mockReturnValueOnce(d.promise)
+    open(board([ACME, lane(21, 'Northwind Traders')]), 20)
+    await drop(4, 3)
+    act(() => remote.update((b) => ({ ...b, per_swimlane_field_order: false })))
+    await act(async () => { d.resolve({ id: 20, custom_field_order: [1, 2, 4, 3, 5] }) })
+    act(() => remote.update((b) => ({ ...b, per_swimlane_field_order: true })))
+    expect(picker()).toHaveAccessibleDescription(/^No swimlane has its own order yet\./)
+  })
+
+  it('a Show error does not follow into a lane view', async () => {
+    api.updateSwimlaneCustomFieldDefinition.mockRejectedValueOnce(new Error('500'))
+    open(board([ACME, NORTHWIND]))
+    await userEvent.click(within(screen.getByTestId('swimlane-tier-3')).getByRole('radio', { name: 'Hidden' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change where this field shows.")
+    pickOption(picker(), 'Acme Corp')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('the first drop gives the lane its own order, saved at once, and leaves the board order', async () => {
     const d = deferred<unknown>()
     api.patchSwimlane.mockReturnValueOnce(d.promise)
@@ -337,6 +362,7 @@ describe('Resetting to the board order (#1456)', () => {
     const confirm = within(dialog).getByRole('button', { name: 'Reset swimlane' })
     await userEvent.click(confirm)
     expect(confirm).toHaveAttribute('aria-busy', 'true')
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await userEvent.click(confirm)

@@ -559,7 +559,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           </div>
         </div>
       )}
-      {tierError && <p role="alert" className="text-xs text-danger-on-tint mb-2">{tierError}</p>}
+      {!lane && tierError && <p role="alert" className="text-xs text-danger-on-tint mb-2">{tierError}</p>}
 
       {/* Surfaced once here rather than repeated per field: with the default
           being admin-only, a board can quietly end up with nothing visible to
@@ -598,7 +598,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
                 dragDisabled={editingId !== null || q !== "" || (lane !== null && order.saving)}
                 dragHint={editingId !== null || q !== "" ? "Clear the search to reorder fields" : undefined}
                 bandNote={lane !== null && tierOf(def) === "band"}
-                show={lane ? <span className="w-16 text-xs text-fg-secondary shrink-0">{TIER_LABEL[tierOf(def)]}</span> : <TierControl def={def} tier={tierOf(def)} blockedReason={(t) => tierBlockedReason(def, t)} onChange={(t) => void setTier(def, t)} />}
+                show={lane ? <span className="w-16 max-sm:ml-auto max-sm:w-auto text-xs text-fg-secondary shrink-0">{TIER_LABEL[tierOf(def)]}</span> : <TierControl def={def} tier={tierOf(def)} blockedReason={(t) => tierBlockedReason(def, t)} onChange={(t) => void setTier(def, t)} />}
                 onEdit={lane ? undefined : () => startEdit(def)}
                 onDelete={lane ? undefined : () => setDeleteTarget(def)}
               >
@@ -672,7 +672,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           <p className="mt-1 text-xs text-fg-muted">
             Hidden fields are left off the band and out of the details count. They are listed last in the lane details, under Hidden on band, and stay in filters and exports. Admin-only fields stay visible to admins only.
           </p>
-          <TierPreview lane={lane ?? board.swimlanes?.[0]} fields={fields} listFields={listFields} tierOf={tierOf} bandSlots={bandSlots} />
+          <TierPreview lane={lane ?? order.lanes.find((l) => !order.ownLanes.includes(l)) ?? order.lanes[0]} fields={fields} listFields={listFields} tierOf={tierOf} bandSlots={bandSlots} />
         </>
       )}
 
@@ -805,7 +805,7 @@ function TierControl({ def, tier, blockedReason, onChange }: {
  * fields that do not fit are listed first under Details, as on the lane.
  */
 function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_COUNT }: {
-  /** The picked lane (#1456), or the board's first. */
+  /** The picked lane (#1456), or the first that follows the board order. */
   lane: Swimlane | undefined;
   /** In board order: the band, and the Band fields that overflow it. */
   fields: SwimlaneCustomFieldDefinition[];
@@ -899,7 +899,7 @@ function FieldRow({ def, editing, dragDisabled, dragHint, bandNote = false, show
           </span>
         )}
         <span className="flex-1 min-w-[8ch] break-words text-sm text-fg" title={def.name}>{def.name}</span>
-        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
+        <span className={`text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0 ${onEdit ? "" : "max-sm:w-auto"}`}>{TYPE_LABEL[def.field_type]}</span>
         {show}
         {onEdit && onDelete && <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
           <button type="button" onClick={onEdit} className="inline-flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}><PencilIcon className="w-3.5 h-3.5" /></button>

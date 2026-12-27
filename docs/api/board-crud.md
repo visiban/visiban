@@ -403,6 +403,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
       "position": 0, "color": "#6B7280", "is_collapsed": false,
       "created_at": "2026-12-23T21:52:56.403615Z", "custom_field_values": [], "wip_limit": null,
       "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
+      "custom_field_order": null,
       "health_status": null, "effective_health_status": null, "health_status_origin": null,
       "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
       "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],

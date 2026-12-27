@@ -540,6 +540,10 @@ describe('BoardSettingsModal — Members tab', () => {
     unmount()
     render(tab({ ...board, per_swimlane_field_order: true }))
     expect(screen.getByRole('combobox', { name: 'South, Field order for' })).toBeInTheDocument()
+    // Leaving the section forgets the deep link.
+    await user.click(screen.getByRole('tab', { name: /^Display/ }))
+    await user.click(screen.getByRole('tab', { name: /^Swimlane fields/ }))
+    expect(screen.getByRole('combobox', { name: 'All swimlanes (board order), Field order for' })).toBeInTheDocument()
   })
 
   it('Escape in the reset dialog closes only that dialog (#1456)', async () => {

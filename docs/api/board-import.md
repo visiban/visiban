@@ -342,6 +342,12 @@ Values (`custom_field_values` on each card and swimlane, keyed by field name) go
 
 Card values follow the `cards` option; swimlane values are structure and always import. Values exported by Visiban are already in stored form and round-trip unchanged.
 
+*(1.3+)* A JSON file also restores each swimlane's own field order:
+
+- The board key `per_swimlane_field_order` must be `true` or `false`. A missing or `null` key imports as `false`.
+- Each swimlane's `custom_field_order` is a list of swimlane field names, or `null`. A value that is not a list of non-empty names, repeats a name, or has more than 30 entries returns `400 Bad Request`.
+- A name the file does not define is dropped. Orders are ignored unless `per_swimlane_field_order` is `true`.
+
 ### Custom fields in a CSV import
 
 > **Added in 1.2**
