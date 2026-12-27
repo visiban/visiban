@@ -251,6 +251,7 @@ COVERED = {
     "metrics_blocked": "metrics/blocked/",
     "metrics_attention": "metrics/attention/",
     "metrics_overview": "metrics/overview/",
+    "metrics_forecast": "metrics/forecast/?cards=5",
 }
 _REPLAY_CALL = re.compile(r"flow_metrics\.load_|_load_flow\(|_load_range_flow\(")
 
@@ -486,6 +487,7 @@ class AnalyticsGateViewTests(FlowFixture):
             with analytics_slot(_user(10_000), board_id=1, endpoint="test"):
                 self.assertEqual(self.client.get(self.url("metrics/overview/?days=0")).status_code, 400)
                 self.assertEqual(self.client.get(self.url("analytics/?days=abc")).status_code, 400)
+                self.assertEqual(self.client.get(self.url("metrics/forecast/?cards=0")).status_code, 400)
 
     def test_slot_is_released_when_the_load_raises(self):
         with mock.patch.object(flow_metrics, "load_range_flow", side_effect=RuntimeError("boom")):
@@ -509,7 +511,7 @@ class AnalyticsGateViewTests(FlowFixture):
 
         paths = SchemaGenerator().get_schema(request=None, public=True)["paths"]
         for suffix in COVERED.values():
-            path = f"/api/v1/boards/{{id}}/{suffix}"
+            path = f"/api/v1/boards/{{id}}/{suffix.split('?')[0]}"
             with self.subTest(path=path):
                 responses = paths[path]["get"]["responses"]
                 self.assertIn("422", responses)

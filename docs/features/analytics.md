@@ -55,7 +55,7 @@ Time-in-column and flow data derived from `CardMovement` records, on one scrolli
 2. **Filter bar:** one **Date range**, **Swimlane** and **Label** selection for the whole page (see [Filters](analytics-views.md#filters)), and **Export CSV** for admins.
 3. Four sections, one per question:
     - **What is happening?** The **Bottleneck** panel and four [headline tiles](analytics-flow-charts.md#headline-tiles).
-    - **How fast does work move?** **Throughput** and **Cycle time**, side by side.
+    - **How fast does work move?** **Throughput** and **Cycle time**, side by side, then the [**Throughput forecast**](analytics-flow-charts.md#throughput-forecast).
     - **Where is work stuck?** **How work flows**, with **Where the time goes** under it (its Table view is the [dwell time heatmap](analytics-heatmap.md#dwell-time-heatmap); see [How work flows](analytics-bottlenecks.md#how-work-flows)), then **Cumulative flow** and **WIP age**, side by side.
     - **Why is it stuck?** [Why cards get blocked](analytics-needs-attention.md#why-cards-get-blocked) and the [Needs attention](analytics-needs-attention.md#needs-attention) list, side by side.
 4. A footnote on days, time zone and filters.

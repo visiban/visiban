@@ -9,7 +9,7 @@ What it measures:
     - GET /api/boards/{id}/full/            (BoardFullSerializer)
     - GET /api/boards/{id}/summary/         (per-swimlane aggregation)
     - GET /api/boards/{id}/analytics/       (heatmap, stalled cards, blocked time)
-    - GET /api/boards/{id}/metrics/*/       (the eight flow metrics, #448, #2260, #2266)
+    - GET /api/boards/{id}/metrics/*/       (the nine flow metrics, #448, #2260, #2266, #1100)
 
 For each endpoint the command reports the number of SQL queries issued and
 a ≤-budget verdict.  It creates a throw-away board, drives full/ and summary/
@@ -105,6 +105,7 @@ _HISTORY_ENDPOINTS = (
     ("GET /api/boards/{id}/metrics/blocked/", "metrics/blocked/", 10),
     ("GET /api/boards/{id}/metrics/attention/", "metrics/attention/", 10),
     ("GET /api/boards/{id}/metrics/swimlanes/", "metrics/swimlanes/", 10),
+    ("GET /api/boards/{id}/metrics/forecast/", "metrics/forecast/?cards=10", 9),
 )
 
 

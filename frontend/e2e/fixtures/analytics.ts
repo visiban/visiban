@@ -137,6 +137,28 @@ async function routeOverview(page: Page) {
   })
 }
 
+const dayFrom = (day: string, offset: number) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10)
+
+/** A `metrics/forecast` answer to the question in `url` (#1100): 20 bins, the most the server sends. */
+export function forecast(url: URL, overrides: Record<string, unknown> = {}) {
+  const today = new Date().toISOString().slice(0, 10)
+  const cards = url.searchParams.get('cards')
+  const runs = [15, 60, 150, 290, 430, 560, 640, 650, 590, 490, 380, 280, 190, 120, 70, 40, 20, 13, 8, 4]
+  return {
+    definition: 'past days replayed at random.',
+    question: cards ? 'when' : 'how_many', as_of: today, cards: cards ? Number(cards) : null, by_date: url.searchParams.get('by_date'), history: 'ok',
+    sample: { first_day: dayFrom(today, -90), last_day: dayFrom(today, -1), days: 90, finished: 41, finish_days: 27 },
+    minimum: { days: 14, finish_days: 5 },
+    finish_dates: cards ? { p50: dayFrom(today, 25), p85: dayFrom(today, 34), p95: dayFrom(today, 40) } : null,
+    card_counts: cards ? null : { p50: 14, p85: 9, p95: 7 },
+    histogram: cards
+      ? runs.map((n, i) => ({ start: 10 + 2 * i, end: 11 + 2 * i, runs: n }))
+      : runs.map((n, i) => ({ start: 6 + i, end: 6 + i, runs: n })),
+    runs: 5000, runs_beyond_horizon: 0, horizon_days: 365,
+    ...overrides,
+  }
+}
+
 export async function openAnalytics(page: Page, { board = BOARD_FULL, query = '' } = {}) {
   await routeAuth(page)
   await routeBoard(page, board)
@@ -170,6 +192,9 @@ export async function openAnalytics(page: Page, { board = BOARD_FULL, query = ''
   await metric('dwell', dwell)
   await metric('blocked', blocked)
   await metric('attention', attention)
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/forecast/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(forecast(new URL(route.request().url()))) }),
+  )
   // The drill-down drawer reads a card's moves from the card timeline (#2753), not movements/.
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/*/timeline/**`, (route) =>
     route.fulfill({

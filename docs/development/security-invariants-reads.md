@@ -287,6 +287,7 @@ fails closed.
 | Home attention counts (#3186) | `boards/services/health_compute.py` `attention_counts_for_boards`; `boards/views/boards.py` `BoardViewSet.attention_counts` | The view passes only ids in `get_accessible_boards_queryset` |
 | Cross-board card links: unlinked pairs (#2447) | `boards/models.py` `CardParentUnlink`; `boards/services/card_links.py` `remove_link`, `create_link` | Never read through the API |
 | Public share link: computed values (#3224) | `boards/views/share.py` `ShareBoardView.get`; `boards/services/public_share.py` `public_computed_values` | Built only after the share gate, from an explicit allow-list |
+| Board relations read (#1387) | `boards/services/board_relations.py` `relations_for_board`; `boards/views/boards.py` `BoardViewSet.relations` | Any role on the board; both ends same-board and live; ids only. Absent from share links and MCP |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver`, `send_test` | A delivery is one change-feed row as a viewer reads it |
 | Override reason (#1923) | `boards/services/cards.py` `record_overrides`; `CardActivity` `override_used` | Same exposure as `Card.blocked_reason` |
 
@@ -497,7 +498,7 @@ queue positions.
 
 | Surface | Entry point | Enforcement |
 |---|---|---|
-| REST | `boards/views/analytics.py` `BoardAnalyticsMixin`: `summary`, `analytics`, `metrics_cycle_time`, `metrics_swimlanes`, `metrics_throughput`, `metrics_cumulative_flow` (with and without `date`), `metrics_wip_age`, `metrics_dwell`, `metrics_blocked`, `metrics_attention`, `metrics_overview` | `_analytics_slot(request, board, "<action>")` after `get_board_for_user` and parameter validation; waits a bounded time, then `503` |
+| REST | `boards/views/analytics.py` `BoardAnalyticsMixin`: `summary`, `analytics`, `metrics_cycle_time`, `metrics_swimlanes`, `metrics_throughput`, `metrics_cumulative_flow` (with and without `date`), `metrics_wip_age`, `metrics_dwell`, `metrics_blocked`, `metrics_attention`, `metrics_overview`, `metrics_forecast` | `_analytics_slot(request, board, "<action>")` after `get_board_for_user` and parameter validation; waits a bounded time, then `503` |
 | MCP | `mcp_server/tools.py` `board_flow_metrics`, `aging_cards`, `needs_attention` | `analytics_slot(..., wait=False)` after `_resolve_board` and argument validation, inside the tool body; refusals through `_error_payload` |
 | Direct service callers (enterprise, management commands) | `boards/services/flow_metrics.py` `_movement_rows`, `analytics_admission.row_counter` | With no active slot, each read gets its own fresh budget and deadline |
 

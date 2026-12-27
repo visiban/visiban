@@ -27,7 +27,7 @@ from ..models import Board, BoardExportLog, BoardMembership, Card, CardMovement,
 from ..serializers import CardMovementSerializer
 from .. import hooks
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, analytics_extensions_for_role, get_board_roles
-from ..services import flow_grouping, flow_metrics
+from ..services import flow_grouping, flow_metrics, forecast
 from ..services.analytics_admission import analytics_slot, check_deadline
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 from visiban.request_shape import MAX_DB_INT, OFFSET_QUERY_PARAMETER, parse_offset, query_text
@@ -628,7 +628,7 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        return _resolve_date_range(attrs, self.context["board"], has_days="days" in attrs)
+        return _resolve_date_range(attrs, self.context["board"], has_days="days" in attrs, now=self.context.get("now"))
 
 
 class GroupedFlowMetricsQuerySerializer(FlowMetricsQuerySerializer):
@@ -666,14 +666,15 @@ class GroupedFlowMetricsQuerySerializer(FlowMetricsQuerySerializer):
         return attrs
 
 
-def _resolve_date_range(attrs, board, *, has_days):
+def _resolve_date_range(attrs, board, *, has_days, now=None):
     """Fill in and bound an explicit ``from_date``/``to_date`` range, shared by ``metrics/*`` and ``analytics`` (#3105).
 
     One rule for both endpoints, so a custom range means the same days on the
     heatmap as on the charts: either end may be omitted (``to_date`` defaults to
     today in the board's zone, ``from_date`` to the default range before it), the
     range is inclusive, at most ``_MAX_FLOW_RANGE_DAYS`` long, and it cannot be
-    combined with ``days``.
+    combined with ``days``. ``now`` is for a caller that must date the range and
+    its answer from one moment (the forecast); absent, the clock is read here.
     """
     from_date, to_date = attrs.get("from_date"), attrs.get("to_date")
     if has_days and (from_date or to_date):
@@ -681,7 +682,7 @@ def _resolve_date_range(attrs, board, *, has_days):
     if from_date or to_date:
         # "Today" in the board's time zone (#2051), the zone date_range reads.
         zone = flow_metrics.zone_of(board)
-        to_date = to_date or timezone.now().astimezone(zone).date()
+        to_date = to_date or (now or timezone.now()).astimezone(zone).date()
         from_date = from_date or to_date - datetime.timedelta(days=flow_metrics.DEFAULT_RANGE_DAYS - 1)
         if from_date > to_date:
             raise serializers.ValidationError("from_date must not be after to_date.")
@@ -770,6 +771,31 @@ class FlowOverviewQuerySerializer(ThroughputQuerySerializer):
     movement rows that decide its placement, #2444) and stays on its own
     endpoint; a stray one is ignored like any unknown parameter.
     """
+
+
+class ForecastQuerySerializer(FlowMetricsQuerySerializer):
+    """``metrics/forecast`` (#1100): the filters and exactly one question, ``cards`` or ``by_date``.
+
+    ``context["now"]`` is required: the caller reads the clock once and dates
+    the answer from the same moment, so "tomorrow" cannot turn into today
+    between the check here and the simulation.
+    """
+
+    cards = serializers.IntegerField(required=False, min_value=1, max_value=forecast.MAX_CARDS)
+    by_date = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        now = self.context["now"]  # Read first, so its absence raises for either question.
+        attrs = super().validate(attrs)
+        if ("cards" in attrs) == ("by_date" in attrs):
+            raise serializers.ValidationError("Send exactly one of cards and by_date.")
+        if "by_date" in attrs:
+            today = now.astimezone(flow_metrics.zone_of(self.context["board"])).date()
+            if not 1 <= (attrs["by_date"] - today).days <= forecast.HORIZON_DAYS:
+                raise serializers.ValidationError(
+                    {"by_date": f"Must be from tomorrow to {forecast.HORIZON_DAYS} days from today."},
+                )
+        return attrs
 
 
 class CumulativeFlowQuerySerializer(FlowMetricsQuerySerializer):
@@ -1892,6 +1918,76 @@ _ATTENTION_RESPONSE = inline_serializer(
     },
 )
 
+_FORECAST_RESPONSE = inline_serializer(
+    name="FlowForecast",
+    fields={
+        "definition": serializers.CharField(),
+        "question": serializers.ChoiceField(
+            choices=["when", "how_many"], help_text="`when` for `cards`, `how_many` for `by_date`.",
+        ),
+        "as_of": serializers.DateField(help_text="Today in the board's `time_zone` (UTC when null). Runs start the day after."),
+        "cards": serializers.IntegerField(allow_null=True, help_text="The requested count; null for `how_many`."),
+        "by_date": serializers.DateField(allow_null=True, help_text="The requested date; null for `when`."),
+        "history": serializers.ChoiceField(
+            choices=[forecast.INSUFFICIENT, forecast.LIMITED, forecast.OK],
+            help_text=(
+                "`insufficient`: below `minimum`, so there is no result. `limited`: a result from cards finished on "
+                f"fewer than {forecast.STEADY_FINISH_DAYS} different days."
+            ),
+        ),
+        "sample": inline_serializer(
+            name="FlowForecastSample",
+            help_text="The past days the runs draw from. The dates are null when there is no whole day of history.",
+            fields={
+                "first_day": serializers.DateField(allow_null=True),
+                "last_day": serializers.DateField(allow_null=True),
+                "days": serializers.IntegerField(),
+                "finished": serializers.IntegerField(help_text="Cards finished on those days."),
+                "finish_days": serializers.IntegerField(help_text="Days with at least one finished card."),
+            },
+        ),
+        "minimum": inline_serializer(
+            name="FlowForecastMinimum",
+            help_text="The history a result needs: both must be met.",
+            fields={"days": serializers.IntegerField(), "finish_days": serializers.IntegerField()},
+        ),
+        "finish_dates": inline_serializer(
+            name="FlowForecastFinishDates",
+            allow_null=True,
+            help_text=(
+                "For `when`: the date by which that share of runs had finished `cards` cards. A null date is more than "
+                "`horizon_days` away. Null for `how_many`, and when `history` is `insufficient`."
+            ),
+            fields={f"p{p}": serializers.DateField(allow_null=True) for p in forecast.PERCENTILES},
+        ),
+        "card_counts": inline_serializer(
+            name="FlowForecastCardCounts",
+            allow_null=True,
+            help_text=(
+                "For `how_many`: that share of runs finished at least this many cards by `by_date`, so p85 is at most "
+                "p50. Null for `when`, and when `history` is `insufficient`."
+            ),
+            fields={f"p{p}": serializers.IntegerField() for p in forecast.PERCENTILES},
+        ),
+        "histogram": inline_serializer(
+            name="FlowForecastBin",
+            many=True,
+            help_text=(
+                f"At most {forecast.MAX_BINS} bins of one width, `start` and `end` both inclusive: days after `as_of` "
+                "for `when`, finished cards for `how_many`."
+            ),
+            fields={
+                "start": serializers.IntegerField(), "end": serializers.IntegerField(), "runs": serializers.IntegerField(),
+            },
+        ),
+        "runs": serializers.IntegerField(help_text="Simulated runs; 0 when `history` is `insufficient`."),
+        "runs_beyond_horizon": serializers.IntegerField(
+            help_text="Runs that had not finished `cards` cards after `horizon_days`. They are in no bin.",
+        ),
+        "horizon_days": serializers.IntegerField(),
+    },
+)
+
 _OVERVIEW_RESPONSE = inline_serializer(
     name="FlowOverview",
     help_text=(
@@ -2339,6 +2435,44 @@ def _attention_payload(board, flow, flow_range, limit=None):
         payload["items"] = payload["items"][:limit]
     payload["cards"] = flow_metrics.card_directory(flow, (item["card_uid"] for item in payload["items"]))
     return payload
+
+
+def _forecast_payload(params, sample, today):
+    """The ``metrics/forecast`` body: the simulation's day numbers and counts as dates and named fields.
+
+    ``finish_dates`` and ``card_counts`` are two fields, not one that holds
+    either, so a client never has to look at ``question`` to know a value's type.
+    """
+    cards, by_date = params.get("cards"), params.get("by_date")
+    target = forecast.WithinDays((by_date - today).days) if cards is None else forecast.FinishCards(cards)
+    window = max(len(sample.counts), 1)
+    found = forecast.forecast_throughput(sample.counts, target, window, forecast.seed_for(sample.counts, window))
+    finish_dates = card_counts = None
+    if found.percentiles is not None and cards is not None:
+        finish_dates = {
+            f"p{p}": None if day is None else today + datetime.timedelta(days=day) for p, day in found.percentiles.items()
+        }
+    elif found.percentiles is not None:
+        card_counts = {f"p{p}": count for p, count in found.percentiles.items()}
+    return {
+        "definition": flow_metrics.definition("forecast"),
+        "question": "how_many" if cards is None else "when",
+        "as_of": today,
+        "cards": cards,
+        "by_date": by_date,
+        "history": found.history,
+        "sample": {
+            "first_day": sample.first_day, "last_day": sample.last_day, "days": found.sampled_days,
+            "finished": found.finished, "finish_days": found.finish_days,
+        },
+        "minimum": {"days": forecast.MIN_SAMPLED_DAYS, "finish_days": forecast.MIN_FINISH_DAYS},
+        "finish_dates": finish_dates,
+        "card_counts": card_counts,
+        "histogram": [{"start": b.start, "end": b.end, "runs": b.runs} for b in found.histogram],
+        "runs": found.runs,
+        "runs_beyond_horizon": found.runs_beyond_horizon,
+        "horizon_days": forecast.HORIZON_DAYS,
+    }
 
 
 class BoardAnalyticsMixin:
@@ -3264,6 +3398,46 @@ class BoardAnalyticsMixin:
                 _fit_overview_sections(sections, flow, request.accepted_media_type)
                 return _rendered(self, request, sections)
             return response
+
+    @extend_schema(
+        summary="When the next cards may be finished, or how many by a date, from the board's recent pace",
+        description=(
+            "Added in 1.3 (#1100). Replays the finished-card counts of past whole days at random, many times, and "
+            "returns what happened in 50, 85 and 95% of the runs. It counts whichever cards finish next in the "
+            "selected scope, including work added later. The same history always gives the same answer."
+        ),
+        parameters=[
+            *(p for p in _FLOW_FILTER_PARAMETERS if p.name != "exclude_external_blocks"),
+            OpenApiParameter(
+                name="cards", type={"type": "integer", "minimum": 1, "maximum": forecast.MAX_CARDS},
+                location=OpenApiParameter.QUERY, required=False,
+                description="When will this many cards be finished? Send exactly one of `cards` and `by_date`.",
+            ),
+            OpenApiParameter(
+                name="by_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "How many cards will be finished by the end of this day (`YYYY-MM-DD`)? From tomorrow to "
+                    f"{forecast.HORIZON_DAYS} days from today, in the board's `time_zone` (UTC when null)."
+                ),
+            ),
+        ],
+        responses={200: _FORECAST_RESPONSE, 400: _FLOW_400, **_ADMISSION_RESPONSES},
+    )
+    @action(detail=True, methods=["get"], url_path="metrics/forecast")
+    def metrics_forecast(self, request, pk=None):
+        """A 50/85/95% forecast from the scope's own daily throughput (#1100).
+
+        The clock is read once, before validation: the wait for a slot can
+        cross midnight, and a ``by_date`` accepted as tomorrow must still be
+        one day away when the runs are drawn.
+        """
+        board, _ = get_board_for_user(pk, request.user, slim=True)
+        now = timezone.now()
+        params = _flow_query(ForecastQuerySerializer, request, board, now=now)
+        with _analytics_slot(request, board, "metrics_forecast"):
+            flow_range = _flow_range(params, now, board)
+            sample = flow_metrics.daily_finishes(_load_range_flow(board, params, now, flow_range), flow_range)
+            return _rendered(self, request, _forecast_payload(params, sample, flow_range.local_date(now)))
 
     @extend_schema(
         summary="List board-level movement history with filtering and offset pagination",

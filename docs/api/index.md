@@ -126,9 +126,10 @@ Not every error has a `code`; each endpoint's page documents its error bodies. V
 This covers:
 
 - `GET /boards/{id}/analytics/`: `days`, `from_date` and `to_date` (*added in 1.3*), `stalled_days`, `swimlane_id`, `label_id` and `parent_id` (`parent_id` *added in 1.3*), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter)
-- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`:
+- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/`, `.../overview/` and `.../forecast/`:
     - `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](board-flow-metrics.md#flow-metric-parent-filter) (*added in 1.3*)
     - `period` on `throughput` and `overview`
+    - `cards` and `by_date` on `forecast`: out of range, or not exactly one of the two (*added in 1.3*)
     - `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*)
     - `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
 - `GET /boards/{id}/cards/`: `limit`
@@ -388,7 +389,7 @@ A shorter `days` range helps only where the request's held history follows the r
 
 The main movement-history load is refused up front, from a bounded count of its rows, before that history is read. Some later steps of a request are still counted as their rows are read, so they can be refused part-way through, after reading up to the limit.
 
-A range longer than 90 days gets an earlier check still, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`, `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`, `attention` and `overview`; since 1.3 also the MCP `board_flow_metrics` and `needs_attention` tools). The movements dated inside the range are counted first, and when they alone are over the limit the request is refused before its history is read. The exception is a range longer than 90 days with no `swimlane_id`, `label_id` or `parent_id`.
+A range longer than 90 days gets an earlier check still, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`, `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`, `attention`, `overview` and `forecast`; since 1.3 also the MCP `board_flow_metrics` and `needs_attention` tools). The movements dated inside the range are counted first, and when they alone are over the limit the request is refused before its history is read. The exception is a range longer than 90 days with no `swimlane_id`, `label_id` or `parent_id`.
 
 When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECONDS`,
 45 seconds by default, counted from when it got its slot):

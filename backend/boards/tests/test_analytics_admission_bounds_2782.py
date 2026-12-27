@@ -31,6 +31,7 @@ from mcp_server.context import reset_current_user, set_current_user
 RANGE_ENDPOINTS = (
     "metrics/cycle-time/", "metrics/swimlanes/", "metrics/throughput/", "metrics/cumulative-flow/",
     "metrics/wip-age/", "metrics/dwell/", "metrics/attention/", "metrics/overview/",
+    "metrics/forecast/?cards=5",
 )
 _real_load_board_flow = flow_metrics.load_board_flow
 _real_render = JSONRenderer.render
@@ -261,7 +262,7 @@ class RangePrecheckTests(_Client):
                 mock.patch.object(flow_metrics, "load_board_flow") as load:
             for suffix in RANGE_ENDPOINTS:
                 with self.subTest(suffix=suffix):
-                    response = self.get(f"{suffix}?days=365")
+                    response = self.get(f"{suffix}{'&' if '?' in suffix else '?'}days=365")
                     self.assertEqual(response.status_code, 422)
                     self.assertEqual(response.json(), AnalyticsTooLarge().body())
                     _idle(self)
@@ -285,7 +286,7 @@ class RangePrecheckTests(_Client):
         with override_settings(ANALYTICS_MAX_MOVEMENTS=held):
             for suffix in RANGE_ENDPOINTS:
                 with self.subTest(suffix=suffix):
-                    self.assertEqual(self.get(f"{suffix}?days=365").status_code, 200)
+                    self.assertEqual(self.get(f"{suffix}{'&' if '?' in suffix else '?'}days=365").status_code, 200)
 
     def test_the_default_window_runs_no_precheck(self):
         with mock.patch.object(flow_metrics, "refuse_if_range_exceeds_budget") as precheck:

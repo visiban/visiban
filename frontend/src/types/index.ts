@@ -1211,6 +1211,24 @@ export interface CardRelation {
 }
 
 /**
+ * One row of `GET /boards/{id}/relations/` (#1387): the stored row, so for
+ * `blocks`, `from_card` blocks `to_card`. For `relates_to` the order means nothing.
+ */
+export interface BoardRelation {
+  id: number;
+  relation_type: CardRelationType;
+  from_card: number;
+  to_card: number;
+}
+
+/** `GET /boards/{id}/relations/` (#1387). `total` also counts the rows past the server's limit. */
+export interface BoardRelations {
+  results: BoardRelation[];
+  total: number;
+  truncated: boolean;
+}
+
+/**
  * Machine-checkable `code` slugs on a 400 from the relations endpoint. The
  * frontend maps these to copy rather than string-matching `detail`.
  */
@@ -4149,6 +4167,39 @@ export interface FlowAttention {
    * Every count and percentile is still computed from the whole set.
    */
   sampled?: boolean;
+}
+
+/** One bin of the forecast's histogram: `runs` runs ended on a value from `start` to `end`, both inclusive. */
+export interface FlowForecastBin {
+  start: number;
+  end: number;
+  runs: number;
+}
+
+/**
+ * `GET /boards/{id}/metrics/forecast/` (#1100): 50, 85 and 95% of simulated runs, never one date.
+ * `finish_dates` answers `when` and `card_counts` answers `how_many`; the other is null, and both
+ * are null when `history` is `insufficient`.
+ */
+export interface FlowForecast {
+  definition: string;
+  question: "when" | "how_many";
+  /** Today in the board's zone, `YYYY-MM-DD`; the runs start the day after. */
+  as_of: string;
+  cards: number | null;
+  by_date: string | null;
+  history: "insufficient" | "limited" | "ok";
+  sample: { first_day: string | null; last_day: string | null; days: number; finished: number; finish_days: number };
+  minimum: { days: number; finish_days: number };
+  /** A null date is more than `horizon_days` away. */
+  finish_dates: { p50: string | null; p85: string | null; p95: string | null } | null;
+  /** That share of runs finished at least this many cards, so p85 is at most p50. */
+  card_counts: { p50: number; p85: number; p95: number } | null;
+  /** Days after `as_of` for `when`, cards for `how_many`. */
+  histogram: FlowForecastBin[];
+  runs: number;
+  runs_beyond_horizon: number;
+  horizon_days: number;
 }
 
 /**

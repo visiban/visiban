@@ -2,7 +2,7 @@ import type { BoardShowMode } from "../../utils/childrenMode";
 import { listNames } from "../../hooks/useFirstMeetMessage";
 
 /** Show as's mode names, shared by the View menu and its "Moved here" note (#3127). */
-export const SHOW_AS_LABEL: Record<BoardShowMode, string> = { cards: "Cards", children: "Children", matrix: "Matrix" };
+export const SHOW_AS_LABEL: Record<BoardShowMode, string> = { cards: "Cards", children: "Children", matrix: "Matrix", relations: "Relations" };
 
 /** The Board actions items the note names, in menu order (#3127). Keyboard shortcuts was never on the old toolbar. */
 const MOVED_ITEM_IDS = ["rename-board", "board-settings", "export-board", "full-history"];
@@ -23,7 +23,10 @@ export function boardActionsMovedText(items: { id: string; label: string; shortc
   return `${listNames(names)} ${names.length === 1 ? "is" : "are"} in Board actions now.`;
 }
 
+/** The views that moved into View (#3127). Relations never sat anywhere else (#1387), so the note does not name it. */
+export const movedModes = (modes: readonly BoardShowMode[]): BoardShowMode[] => modes.filter((m) => m !== "relations");
+
 /** The View note's sentence, naming the Show as modes this board really has; no key hint on a phone (#3127). */
-export function viewMovedText(modes: BoardShowMode[], phone: boolean): string {
-  return `${listNames(modes.map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${phone ? "" : " Press M to switch."} Visiban remembers your choice for each board.`;
+export function viewMovedText(modes: readonly BoardShowMode[], phone: boolean): string {
+  return `${listNames(movedModes(modes).map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${phone ? "" : " Press M to switch."} Visiban remembers your choice for each board.`;
 }

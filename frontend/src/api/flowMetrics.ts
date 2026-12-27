@@ -7,6 +7,7 @@ import type {
   FlowCumulativeFlow,
   FlowCycleTime,
   FlowDwell,
+  FlowForecast,
   FlowGroupBy,
   FlowOverview,
   FlowParents,
@@ -159,6 +160,26 @@ export const getFlowOverview = (
   client
     .get<FlowOverview>(`/api/v1/boards/${boardId}/metrics/overview/`, {
       params: { ...groupedParams(filters, grouping), limit },
+      signal,
+    })
+    .then((r) => r.data);
+
+/** The forecast's one question (#1100): when are `cards` cards finished, or how many by `byDate` (`YYYY-MM-DD`). */
+export type ForecastTarget = { cards: number } | { byDate: string };
+
+/** #1100: asked on submit only. Blocks do not change what finished, so that option is not sent. */
+export const getFlowForecast = (
+  boardId: number,
+  { days, fromDate, toDate, swimlaneId, labelId, parentId }: FlowFilters,
+  target: ForecastTarget,
+  { signal }: RequestOptions = {},
+) =>
+  client
+    .get<FlowForecast>(`/api/v1/boards/${boardId}/metrics/forecast/`, {
+      params: {
+        ...flowParams({ days, fromDate, toDate, swimlaneId, labelId, parentId }),
+        ...("cards" in target ? { cards: target.cards } : { by_date: target.byDate }),
+      },
       signal,
     })
     .then((r) => r.data);

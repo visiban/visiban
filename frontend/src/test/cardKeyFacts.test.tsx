@@ -576,8 +576,8 @@ describe('CardDetail field set branch (#2570)', () => {
     expect(screen.getByTestId('field-set-blocks')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Custom fields/ })).toBeNull()
     const input = within(screen.getByTestId('field-set-fsuid1')).getByRole('textbox')
-    await userEvent.clear(input)
-    await userEvent.type(input, 'big')
+    // One change event: the field saves 600 ms after the last edit, so clearing and then typing can save "" on a slow runner.
+    fireEvent.change(input, { target: { value: 'big' } })
     fireEvent.blur(input)
     await waitFor(() => expect(updateCard).toHaveBeenCalled())
     expect(vi.mocked(updateCard).mock.calls[0][2]).toEqual({ custom_field_values: [{ field_definition: 55, value: 'big' }] })

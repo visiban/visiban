@@ -54,6 +54,38 @@ Hover a relation row and click **✕**. Either card can remove the link; both sh
 
 ---
 
+<a id="relations-view"></a>
+
+## Relations view
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**Relations view** shows every card on the board that blocks or relates to another, in one picture, so you can see what a chain of blocked work starts from.
+
+- **Opening it.** Pick **Relations** in **View › Show as**, or press <kbd>M</kbd> until it shows. **View** offers it once a card on the board is blocked by another card. Your choice is remembered per board in your browser.
+- **Only Relates to links?** Then **View** does not list it. Add `?layout=relations` to the board's address to open it.
+- **Turned off.** On a board whose **Relations** card section is off, the view is not offered, and its link opens Cards view.
+
+### Reading the map
+
+- A **solid line with an arrowhead** means Blocks, and points to the blocked card. Blockers are on the left.
+- A **dashed line** with no arrowhead means Relates to.
+- **Loop** marks cards that block each other in a circle. Loops are allowed; the mark only shows where one is. A thicker line joins the cards of a loop.
+- Each card shows its title, its column, and **Blocked** or **Waiting**. Point at a card, or move to it with the arrow keys, to bring out its own lines.
+- Click a card to open it. The map itself is read-only: add and remove relations [on the card](#viewing-and-editing-relations).
+
+### As a list
+
+**List**, beside **Map**, shows the same relations in words: one block per card, with **Blocked by**, **Blocks** and **Relates to** under it. On a phone the list is the only form.
+
+### What it leaves out
+
+- **Filters.** Relations view applies none. With filters on, a note names them, and they apply again in Cards view.
+- **Cards with no relations, and archived cards.** An archived card takes its links off the map, as it stops counting as a blocker.
+- **Relations past 500.** On a board with more, the view shows 500 and says how many there are: Blocks first, then the newest. The left-to-right order and some loops may then be incomplete.
+
+---
+
 ## Permissions
 
 | Role | View relations | Add / remove |
@@ -63,7 +95,7 @@ Hover a relation row and click **✕**. Either card can remove the link; both sh
 | Member | Yes | Yes |
 | Admin | Yes | Yes |
 
-A relation changes how a *different* card reads on the board for everyone, so adding and removing requires at least the Member role. That is one tier stricter than comments, attachments, and checklist items, which collaborators can edit. Viewers and collaborators see relations but no controls.
+A relation changes how a *different* card reads on the board for everyone, so adding and removing requires at least the Member role. That is one tier stricter than comments, attachments, and checklist items, which collaborators can edit. Viewers and collaborators see relations, and Relations view, but no controls.
 
 Any member can remove any relation, including one someone else created. A member can already edit both linked cards, so restricting the unlink to its author would protect nothing.
 
@@ -73,7 +105,7 @@ Any member can remove any relation, including one someone else created. A member
 
 - **Same board only.** Relations cannot span boards.
 - **A card cannot be linked to itself.**
-- **Two cards cannot block each other.** Longer chains (A blocks B blocks C blocks A) are not detected and are permitted.
+- **Two cards cannot block each other.** Longer chains (A blocks B blocks C blocks A) are permitted; [Relations view](#relations-view) marks them as a loop.
 - **Only the JSON export carries relations** *(1.3+)*. A board exported as JSON and re-imported keeps its relations ([format](../api/board-export-json.md#get-apiv1boardsidexportformatjson)). The CSV export has none, so a board re-imported from CSV loses them.
 - **Blockers are not cleared automatically.** Moving a blocking card to a done column does not remove the relation or the indicator. Archive the card, or remove the relation, when the dependency is resolved.
 
@@ -81,7 +113,7 @@ Any member can remove any relation, including one someone else created. A member
 
 ## Real-time behavior
 
-Adding or removing a relation updates both cards for everyone viewing the board immediately, over the same WebSocket channel as every other card change. See [Real-time Updates](realtime.md).
+Adding or removing a relation updates both cards for everyone viewing the board immediately, over the same WebSocket channel as every other card change. Relations view redraws within a few seconds. See [Real-time Updates](realtime.md).
 
 Relations are visible on **public share links** only as the blocked indicator. Anonymous visitors see that a card is blocked and by how many cards, but not the relation list, who created it, or when.
 

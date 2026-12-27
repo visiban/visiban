@@ -13,6 +13,8 @@ from asgiref.sync import SyncToAsync, ThreadSensitiveContext, sync_to_async
 from django.conf import settings
 from django.db import connections
 
+from visiban.client_disconnect import ClientDisconnectSignal
+
 logger = logging.getLogger(__name__)
 
 # Mount path for the Streamable HTTP transport (MCP spec rev 2025-03-26).
@@ -438,7 +440,13 @@ def mount_mcp_server(django_http_app):
     Returns the Django app unchanged when ``MCP_SERVER_ENABLED`` is off, so a
     deployment that has not opted in exposes no new transport at all and pays
     no import cost for the SDK.
+
+    ``ClientDisconnectSignal`` is outermost, so that a request the server cancels
+    after its client has gone still ends in ``MCPRequestThreadMiddleware``'s usual
+    order (#3447). ``signal=False``: a dropped connection does not stop a tool.
     """
     if not getattr(settings, "MCP_SERVER_ENABLED", False):
         return django_http_app
-    return McpPathRouter(django_http_app, build_mcp_asgi_app())
+    return McpPathRouter(
+        django_http_app, ClientDisconnectSignal(build_mcp_asgi_app(), signal=False)
+    )
