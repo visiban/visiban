@@ -7,16 +7,18 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.admin.sites import AdminSite
+from django.core.cache import cache
 from django.test import TestCase
 
 from accounts.models import User
 from boards.admin import BoardAdmin, ColumnAdmin
 from boards.models import (
     Board, BoardEvent, BoardMembership, BoardSettingChange, Card, Column, CustomFieldDefinition,
-    CustomFieldValue,
+    CustomFieldValue, Swimlane,
 )
 from boards.serializers import ColumnSerializer, PublicBoardSerializer, PublicColumnSerializer
 from boards.tests.test_class_limits_1103 import _ClassBoard
+from groups.models import Group, GroupMembership
 
 
 class _SettingsCase(_ClassBoard, TestCase):
@@ -379,6 +381,31 @@ class ExportImportTests(_SettingsCase):
             "Backlog": None, "Proposal": {"field": board.class_of_service_field_id, "limits": {"Expedite": 1}},
         })
         self.assertEqual((board.cards.count(), self.skipped(resp)), (2, 0))
+
+    def test_a_group_file_carries_each_boards_own_classes(self):
+        """The group bundle (#2972) wraps the board files, so each imported board gets
+        its class field and limits, keyed to its own copy of the field."""
+        cache.clear()
+        group = Group.objects.create(name="Sales", owner=self.admin)
+        GroupMembership.objects.create(group=group, user=self.admin, role=GroupMembership.Role.ADMIN)
+        self.set_board(group=group)
+        plain = Board.objects.create(name="Plain", owner=self.admin, group=group)
+        Column.objects.create(board=plain, name="Backlog", position=0)
+        Swimlane.objects.create(board=plain, name="Alpha", position=0)
+        client = self.client_for(self.admin)
+        resp = client.get(f"/api/v1/groups/{group.pk}/export/")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        file = io.BytesIO(b"".join(resp.streaming_content) if resp.streaming else resp.content)
+        file.name = "group.json"
+        resp = client.post("/api/v1/groups/import/", {"file": file}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        imported = Board.objects.filter(group_id=resp.json()["group"]["id"])
+        classes, plain = imported.get(name="Classes"), imported.get(name="Plain")
+        self.assertEqual(classes.class_of_service_field.board_id, classes.pk)
+        self.assertEqual({c.name: c.class_wip_limits for c in classes.columns.all()}, {
+            "Backlog": None, "Proposal": {"field": classes.class_of_service_field_id, "limits": {"Expedite": 1}},
+        })
+        self.assertIsNone(plain.class_of_service_field)
 
     def test_an_inert_limit_is_not_exported(self):
         self.patch_board(self.tier.pk)
