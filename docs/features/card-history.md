@@ -77,6 +77,7 @@ The activity log tracks field changes:
 | Labels | Added (+) and removed (-) |
 | Description, attachments | Flagged (content not stored) |
 | Comment added, edited (1.3+) or deleted (1.3+) | Flagged (no comment text) |
+| Extension details edited (1.3+) | Flagged (no section, field or value named) |
 | Relation added or removed (1.3+) | Blocks, blocked by or relates to, and the other card's title then; on both cards |
 | Checklist item added, checked, unchecked, deleted | Item text |
 

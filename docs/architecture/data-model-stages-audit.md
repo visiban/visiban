@@ -103,7 +103,7 @@ History consumers can filter out system events to focus on workflow transitions.
 
 ## CardParentUnlink *(1.3+)*
 
-One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the card history stores no reference to the other card, so this table is what answers "was this pair linked before".
+One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the link and unlink history rows store no reference to the other card, so this table is what answers "was this pair linked before".
 
 - Written when a link is removed and deleted when the same pair is linked again, both under the link write's card locks, so a pair has at most one row and only while it is unlinked.
 - Read only by the link write's archived-parent check and the Link existing picker. It has no API, export, import, event, webhook or MCP surface.

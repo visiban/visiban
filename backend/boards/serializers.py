@@ -5682,6 +5682,11 @@ class CardExtensionFieldSerializer(serializers.Serializer):
         child=serializers.CharField(max_length=80), required=False, max_length=50,
         help_text="Present only for type `choice`.",
     )
+    editable = serializers.BooleanField(
+        required=False,
+        help_text="Since 1.3 (#2452): `true` when the caller may edit this field with "
+        "`PATCH .../extensions/{ext_id}/`; otherwise the key is omitted, never `false`.",
+    )
 
 
 class CardExtensionSectionSerializer(serializers.Serializer):
@@ -5701,6 +5706,28 @@ class CardExtensionSectionListSerializer(serializers.Serializer):
     """Schema only (#2212): ``GET /boards/{b}/cards/{c}/extensions/`` (at most 10 sections)."""
 
     sections = CardExtensionSectionSerializer(many=True, max_length=10)
+
+
+class CardExtensionUpdateSerializer(serializers.Serializer):
+    """Schema only (#2452): the body of ``PATCH .../cards/{c}/extensions/{ext_id}/``.
+
+    ``boards.services.card_extensions.update_section`` validates it, after the
+    404 and 403 checks, against the section the caller sees.
+    """
+
+    values = serializers.DictField(
+        child=serializers.JSONField(allow_null=True),
+        help_text="1 to 30 field keys with their new values; `null` or `\"\"` clears a field.",
+    )
+
+
+class CardExtensionUpdateResultSerializer(serializers.Serializer):
+    """Schema only (#2452): the 200 body of the extension ``PATCH``."""
+
+    section = CardExtensionSectionSerializer(
+        allow_null=True,
+        help_text="The section as the caller now sees it; `null` when the edit made it disappear for them.",
+    )
 
 
 class ParentCandidateSerializer(serializers.Serializer):

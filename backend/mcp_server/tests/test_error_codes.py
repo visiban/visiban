@@ -61,6 +61,12 @@ FACTORIES = {
         column_name="c", mode="hard", unmet=[]),
 }
 
+# CardServiceError subclasses no MCP tool can raise, so they get no wire code: a
+# documented code that is never sent would be a promise for nothing. The tools
+# have no card-extension edit (#2452); test_rest_only_errors_have_no_mcp_path
+# fails when one is added, and the class then needs a code and a factory.
+REST_ONLY = {"ExtensionValuesInvalid", "ExtensionFailed"}
+
 # Codes that do not come from a CardServiceError: built directly in
 # mcp_server/server.py, mcp_server/throttling.py and _error_payload itself.
 NON_SERVICE_CODES = {
@@ -127,7 +133,15 @@ class ErrorCodeVocabularyTests(SimpleTestCase):
             c.__name__ for c in _all_subclasses(CardServiceError)
             if c.__module__ != __name__
         }
-        self.assertEqual(names, set(FACTORIES))
+        self.assertEqual(names, set(FACTORIES) | REST_ONLY)
+        self.assertFalse(REST_ONLY & set(FACTORIES))
+
+    def test_rest_only_errors_have_no_mcp_path(self):
+        for path in Path(tools.__file__).parent.glob("*.py"):
+            source = path.read_text()
+            for name in REST_ONLY | {"update_section"}:
+                with self.subTest(module=path.name, name=name):
+                    self.assertNotIn(name, source)
 
     def test_every_subclass_yields_its_pinned_snake_case_code(self):
         self.assertEqual(set(FACTORIES), set(EXPECTED_SERVICE_CODES))

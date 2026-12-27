@@ -2,7 +2,10 @@ import axios from "axios";
 import type { ToastInput } from "./toastQueue";
 import { limitBlockedMessage } from "../components/Board/moveBlockedMessages";
 
-/** The first readable reason in a refused write's body: DRF's `detail`, or a field's first error. */
+/**
+ * The first readable reason in a refused write's body: DRF's `detail`, or a field's first error, one level down
+ * too (`{"values": {"stage": ["..."]}}`, a card extension's refused field, #2452).
+ */
 function serverReason(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const { detail } = data as { detail?: unknown };
@@ -10,6 +13,10 @@ function serverReason(data: unknown): string | null {
   for (const value of Object.values(data as Record<string, unknown>)) {
     if (typeof value === "string" && value.trim()) return value.trim();
     if (Array.isArray(value) && typeof value[0] === "string" && value[0].trim()) return value[0].trim();
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nested = serverReason(value);
+      if (nested) return nested;
+    }
   }
   return null;
 }
@@ -17,17 +24,23 @@ function serverReason(data: unknown): string | null {
 /** Someone else changed the same field while its save was on its way, so the save was not repeated over it (#3509). */
 export class ChangedElsewhereError extends Error {}
 
+/** The card extension section being edited is not there for this viewer any more (#2452): removed, hidden, or its card is. */
+export class SectionGoneError extends Error {}
+
 /**
  * Why a card field save failed, as a sentence for the card sheet's alert (#3364). Offline, a 403 or a
  * 429 used to flip the value back with no word; the server's own reason is shown when it gave one.
  */
 export function fieldSaveFailureReason(err: unknown, thing: "card" | "swimlane" = "card", isAdmin = false): string {
   if (err instanceof ChangedElsewhereError) return "Someone else changed it at the same time.";
+  if (err instanceof SectionGoneError) return "This section is no longer available on this card.";
   if (!axios.isAxiosError(err) || !err.response) return "Check your connection and try again.";
   // A 404's "Not found." and a server error's body say nothing a person can act on.
   if (err.response.status === 404) {
     return thing === "card" ? "This card may have been deleted or moved to a board you can't see." : "This swimlane may have been deleted.";
   }
+  // A card extension that failed (#2452): the server's own fixed sentence, which says what did not save.
+  if ((err.response.data as { code?: unknown } | null)?.code === "extension_failed") return "This section could not be saved. Please try again.";
   if (err.response.status >= 500) return "Something went wrong on the server. Please try again.";
   // A limit refusal's body has a `code` and numbers and no sentence, so it gets the move toast's words (#1103).
   const reason = limitBlockedMessage(err, undefined, true, isAdmin) ?? serverReason(err.response.data);

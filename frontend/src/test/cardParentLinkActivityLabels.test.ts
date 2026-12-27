@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activityLabel } from "../utils/cardTimelineLabels";
+import type { CardTimelineEntry, PlannedReleaseParentMove } from "../types";
+import { activityLabel, lastActivitySummary } from "../utils/cardTimelineLabels";
 
 // #1104: link history rows name nothing about the other card, not even its id
 // (the server leaves from_value and to_value blank), because it may be on a
@@ -62,4 +63,52 @@ describe("activityLabel for planned-child rows", () => {
       expect(text).not.toContain("Proposal");
     }
   });
+});
+
+// #2551: the server sends `parent_move` only to a reader who can open the parent.
+describe("planned_released with parent_move", () => {
+  const maya = { id: 7, username: "maya", display_name: "Maya R.", avatar_url: "" };
+  const move: PlannedReleaseParentMove = {
+    card_id: 12, title: "Hooli pilot", board_id: 3, column_name: "Proposal", moved_by: maya,
+  };
+  const data = (parent_move: PlannedReleaseParentMove | null | undefined, to_value = "") => ({
+    event_type: "planned_released", from_value: "parent_reached", to_value, parent_move,
+  });
+  const entry = (d: Record<string, unknown>, actor: CardTimelineEntry["actor"] = null): CardTimelineEntry => ({
+    id: 1, kind: "activity", ts: "2026-12-26T00:00:00Z", actor, event_type: "planned_released",
+    data: d, imported_from_username: null,
+  });
+
+  it.each([
+    [move, "", 'Needed now: parent "Hooli pilot" moved to Proposal by Maya R.'],
+    [move, "2026-12-04", 'Needed now: parent "Hooli pilot" moved to Proposal by Maya R. · due date 12/04/2026 now counts'],
+    [{ ...move, moved_by: null }, "", 'Needed now: parent "Hooli pilot" moved to Proposal'],
+    [null, "2026-12-04", "Needed now: the parent moved on · due date 12/04/2026 now counts"],
+    [undefined, "", "Needed now: the parent moved on"],
+  ])("%j, due %j reads as %j", (parentMove, due, label) => {
+    expect(activityLabel("planned_released", data(parentMove, due))).toBe(label);
+  });
+
+  it("caps a long parent title", () => {
+    const text = activityLabel("planned_released", data({ ...move, title: "x".repeat(200) }));
+    expect(text).toContain(`"${"x".repeat(39)}\u2026" moved to Proposal`);
+  });
+
+  it("a pulled child never names a parent", () => {
+    expect(activityLabel("planned_released", { ...data(move), from_value: "pulled" }))
+      .toBe("Needed now: started before the parent got there");
+  });
+
+  it("last activity drops Someone only when the parent's move is named", () => {
+    expect(lastActivitySummary(entry(data(move)))).toBe('Needed now: parent "Hooli pilot" moved to Proposal by Maya R.');
+    expect(lastActivitySummary(entry(data(null)))).toBe("Someone: Needed now: the parent moved on");
+    expect(lastActivitySummary(entry({ ...data(null), from_value: "pulled" }, maya)))
+      .toBe("Maya R.: Needed now: started before the parent got there");
+  });
+});
+
+// #2452: the row says only who and when.
+it("extension_edited names no extension, field or value", () => {
+  expect(activityLabel("extension_edited", { from_value: "Contract", to_value: "Signed", item_text: "Stage" }))
+    .toBe("Extension details edited");
 });

@@ -738,3 +738,42 @@ class CardNotBlocked(CardServiceError):
 
     def body(self) -> dict:
         return {"code": "card_not_blocked", "detail": self.detail}
+
+
+# ---------------------------------------------------------------------------
+# Card-detail extension sections (#2452)
+# ---------------------------------------------------------------------------
+
+class ExtensionValuesInvalid(CardServiceError):
+    """The submitted extension values were refused.
+
+    ``errors`` is a list for the body as a whole, or ``{field key: [message]}``.
+    Fixed OSS copy only: an extension's own exception text never gets here (it
+    may name another record, a user or a stored value).
+    """
+
+    status = 400
+
+    def __init__(self, errors):
+        self.errors = errors
+        super().__init__("Invalid extension values.")
+
+    def body(self) -> dict:
+        return {"values": self.errors}
+
+
+class ExtensionFailed(CardServiceError):
+    """The extension raised or returned an invalid section; nothing was saved.
+
+    503, not 500: OSS is healthy, the fault is the extension's, and a retry may
+    work. ``code`` is a plain string, as on the analytics 503s.
+    """
+
+    status = 503
+    detail = "This section could not be saved. Please try again."
+
+    def __init__(self):
+        super().__init__(self.detail)
+
+    def body(self) -> dict:
+        return {"detail": self.detail, "code": "extension_failed"}

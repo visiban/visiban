@@ -363,7 +363,8 @@ and weight limits apply as for any create.
 ### `GET /api/v1/boards/{board_id}/cards/{id}/extensions/`
 
 **Experimental**: the shape may change before it is declared stable
-(planned once the first real extension ships). Read-only.
+(planned once the first real extension ships). To edit a section, see
+[`PATCH .../extensions/{ext_id}/`](#patch-apiv1boardsboard_idcardsidextensionsext_id).
 
 These are the card-detail extension sections for this card: records an in-process extension
 registered in `CARD_DETAIL_EXTENSIONS` attaches to the card, rendered in the
@@ -377,14 +378,14 @@ called.
 body for both).
 
 Always `200` otherwise, with `{"sections": []}` when nothing is
-registered or visible to you. `GET` only.
+registered or visible to you.
 
 ```json
 {"sections": [
   {"id": "contracts", "title": "Contract", "group": "about",
    "fields": [
      {"key": "value", "label": "Value", "type": "number", "value": 12000, "display": "$12,000"},
-     {"key": "stage", "label": "Stage", "type": "choice", "value": "Signed", "choices": ["Draft", "Signed"]},
+     {"key": "stage", "label": "Stage", "type": "choice", "value": "Signed", "choices": ["Draft", "Signed"], "editable": true},
      {"key": "renews", "label": "Renews", "type": "date", "value": "2027-03-01"},
      {"key": "owner", "label": "Owner", "type": "text", "value": null}
    ]}
@@ -402,15 +403,66 @@ registered or visible to you. `GET` only.
 | `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |
 | `value` | Typed as above, or `null` (not set). |
 | `display` | Optional preformatted read string, at most 200 characters, shown instead of `value`. |
+| `editable` | *(#2452)* `true` when you may edit this field on this card; otherwise the key is omitted, never `false`. |
 
 Limits and exceptions:
 
 - **`group`:** it is the extension's optional `group` attribute, `about` when it declares none. An extension with any other value is left out. A client that meets an unknown value drops that section.
+- **`editable`:** it depends on you and on the card, so do not cache it across users. A field is never editable on an archived card, or when its value is a text with a line break or a tab, or an integer beyond 2^53 - 1.
 
 **Watch out:** Values, labels and titles are plain text: clients must not render them as HTML.
 The server drops a section that breaks any rule whole (it is never truncated),
 and an extension that raises is left out while the others still render. Never
 on the card payload, `/full/`, the card list, MCP, export or the public share.
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/extensions/{ext_id}/`
+
+*Since 1.3 (#2452).* **Experimental**, like the read above. Edits one section's fields.
+
+**Minimum role:** the extension's own `edit_min_role`, never below `member` and
+never below its `min_role`. As for the card itself, a `member` may edit only on a card they
+created; a moderator, `admin` or site admin on any. Send it for fields the
+read marked `editable: true`.
+
+```json
+{"values": {"stage": "Signed", "renews": null}}
+```
+
+- `values`: 1 to 30 field keys with their new values. Send only what changes; `null` or `""` clears a field. Text is trimmed.
+- The last write wins, per field. There is no version to send and no `409`; the card's own `version` does not change.
+
+`200` returns the section as you now see it, or `null` when the edit made it disappear for you:
+
+```json
+{"section": {"id": "contracts", "title": "Contract", "group": "about", "fields": [
+  {"key": "stage", "label": "Stage", "type": "choice", "value": "Signed", "choices": ["Draft", "Signed"], "editable": true}
+]}}
+```
+
+A request that changes nothing also returns `200`, and records and sends nothing.
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `{"values": ["Send an object of field values."]}` | The body has no `values` object, or it has no keys or more than 30 |
+| `400` | `{"values": {"<key>": ["..."]}}` | One message per refused field (below); nothing is saved |
+| `400` | `{"values": ["This value was not accepted."]}` | The extension refused the values. Its own reason is never sent |
+| `401` | `{"detail": "..."}` | You are not authenticated |
+| `403` | `{"detail": "You can't edit this section."}` | You are below the edit role, or the section is read-only |
+| `403` | `{"detail": "You can only edit cards you created."}` | You are a member and somebody else created the card |
+| `404` | `{"detail": "No Board matches the given query."}` | No such board, or you cannot open it |
+| `404` | `{"detail": "No Card matches the given query."}` | No such card on this board, an archived card, or no such section for you. An extension above your role and one that does not exist read the same |
+| `429` | `{"detail": "..."}` | Over the general per-user API limit. Has a `Retry-After` header |
+| `503` | `{"detail": "This section could not be saved. Please try again.", "code": "extension_failed"}` | The extension failed. Nothing was saved |
+
+The `403` checks run before the archived check, so on an archived card someone who may not edit the section gets `403`. A read-only [personal access token](auth-tokens.md) also gets `403`.
+
+Field messages: "Choose one of the listed options.", "Enter a number.", "Enter a date as YYYY-MM-DD.",
+"Use at most 500 characters on one line." and, for a key that is unknown or not editable for you,
+"This field can't be edited."
+
+A successful change writes one [`extension_edited`](card-history.md#timeline)
+history row, which says who and when and nothing else, and sends
+[`card.extension_changed`](websocket-events-cards.md) to subscribers at or above the extension's `min_role`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/child-board-options/`
 
@@ -538,7 +590,9 @@ webhooks, MCP, a single board's export and share links (a
 event type: the parent's move already sends `card.parent_changed` to the
 child board, and clients re-read. History rows: `planned_released`
 (`from_value` `parent_reached` or `pulled`, `to_value` the due date now
-counting, blank for none; no actor when the parent's move caused it) and
+counting, blank for none; no actor when the parent's move caused it; the
+timeline adds [`parent_move`](card-history.md#planned-released-parent-move)
+for a caller who can open the parent) and
 `needed_changed` (`from_value` `created`, `manual` or `column_deleted`;
 `to_value` `planned` or `now`).
 

@@ -1,12 +1,13 @@
 import userEvent from '@testing-library/user-event'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import CardDetail from '../components/Card/CardDetail'
+import { ToastContext } from '../contexts/useToast'
 import type { Card, BoardFull } from '../types'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { ALL_SECTIONS_ON } from '../components/Board/cardSections'
-import { getChecklist, getCardExtensions, getCardRelations } from '../api/cards'
+import { getChecklist, getCardExtensions, getCardRelations, getCardTimeline, updateCardExtension } from '../api/cards'
 
 // #2905 W2: the empty sections' add actions (the phone bar's Add list; the "Add to this card" row
 // itself is #3305's), "Hidden on this board" and extension `group` placement, rendered in the
@@ -18,6 +19,7 @@ vi.mock('../api/cards', () => ({
   getCardMovements: vi.fn().mockResolvedValue([]),
   getCardStageHistory: vi.fn().mockResolvedValue({ segments: [], blocked_spans: [] }),
   getCardExtensions: vi.fn().mockResolvedValue({ sections: [] }),
+  updateCardExtension: vi.fn(),
   blockCard: vi.fn(),
   unblockCard: vi.fn(),
   getCardBlocks: vi.fn().mockResolvedValue([]),
@@ -257,6 +259,79 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     expect(getCardRelations).toHaveBeenCalled()
     expect(screen.getAllByRole('region', { name: 'Ext connected', hidden: true })).toHaveLength(1)
     expect(screen.getByRole('region', { name: 'Ext connected' })).toBeVisible()
+  })
+
+  // #2452: a field that is still on its way when its row goes. The header alert names it, and its next save clears that.
+  it('reports a save that fails after its section was collapsed, until the next save of that field', async () => {
+    const stage = (value: string) => ({ id: 'p', title: 'Ext progress', group: 'progress', fields: [{ key: 'stage', label: 'Stage', type: 'choice', value, choices: ['Draft', 'Signed'], editable: true }] })
+    vi.mocked(getCardExtensions).mockResolvedValueOnce({ sections: [stage('Draft')] } as never)
+    let refuse: (e: Error) => void = () => {}
+    vi.mocked(updateCardExtension).mockReturnValueOnce(new Promise((_res, rej) => { refuse = rej }))
+    await renderCard()
+    const heading = () => screen.getByRole('button', { name: /^Progress/ })
+    const pick = async (choice: string) => {
+      await userEvent.click(screen.getByRole('button', { name: /, Stage$/ }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: choice }))
+    }
+    await userEvent.click(heading())
+    await pick('Signed')
+    expect(updateCardExtension).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 'p', { values: { stage: 'Signed' } })
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+    await act(async () => { refuse(new Error('secret value')) })
+    const alert = screen.getByText(/^Couldn't save Stage\./)
+    expect(document.body).not.toHaveTextContent('secret value')
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+    vi.mocked(updateCardExtension).mockResolvedValueOnce({ section: stage('Signed') })
+    if (heading().getAttribute('aria-expanded') !== 'true') await userEvent.click(heading())
+    await pick('Signed')
+    await act(async () => {})
+    expect(alert).not.toBeInTheDocument()
+  })
+
+  // The edit wrote a history row and bumped nothing on the card, so this signal has to bring the row in.
+  it('re-reads the history with the sections when an extension was edited (#2452)', async () => {
+    const props = { card, board, currentUser: user as never, onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn() }
+    const { rerender } = render(<CardDetail {...props} extensionRefreshSignal={0} />)
+    await act(async () => {})
+    const before = vi.mocked(getCardTimeline).mock.calls.length
+    const checklistReads = vi.mocked(getChecklist).mock.calls.length
+    rerender(<CardDetail {...props} extensionRefreshSignal={1} />)
+    await act(async () => {})
+    expect(getCardTimeline).toHaveBeenCalledTimes(before + 1)
+    expect(getChecklist).toHaveBeenCalledTimes(checklistReads)
+  })
+
+  // A filtered History tab keeps its own read, apart from the card's unfiltered one, so it needs the signal too.
+  it('re-reads a filtered History tab when an extension was edited (#2452)', async () => {
+    const props = { card, board, currentUser: user as never, onClose: vi.fn(), onDeleted: vi.fn(), onUpdated: vi.fn(), onArchived: vi.fn() }
+    const { rerender } = render(<CardDetail {...props} extensionRefreshSignal={0} />)
+    await act(async () => {})
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Moves/ }))
+    await act(async () => {})
+    const filteredReads = () => vi.mocked(getCardTimeline).mock.calls
+      .filter((call) => call[2]?.event_types === 'field,checklist,attachment,system').length
+    const before = filteredReads()
+    expect(before).toBeGreaterThan(0)
+    rerender(<CardDetail {...props} extensionRefreshSignal={1} />)
+    await act(async () => {})
+    expect(filteredReads()).toBe(before + 1)
+  })
+
+  it('reports a save that fails after the card was closed in a notification that names the card', async () => {
+    vi.mocked(getCardExtensions).mockResolvedValueOnce({ sections: [
+      { id: 'a', title: 'Ext about', fields: [{ key: 'k', label: 'Contract owner', type: 'text', value: 'v', editable: true }] },
+    ] } as never)
+    vi.mocked(updateCardExtension).mockRejectedValueOnce(new Error('secret value'))
+    const toast = { notify: vi.fn().mockReturnValue(1), dismiss: vi.fn() }
+    await renderCard({}, ({ children }) => <ToastContext.Provider value={toast}>{children}</ToastContext.Provider>)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Contract owner' }), { target: { value: 'typed' } })
+    cleanup()
+    await act(async () => {})
+    expect(updateCardExtension).toHaveBeenLastCalledWith(expect.any(Number), expect.any(Number), 'a', { values: { k: 'typed' } })
+    expect(toast.notify).toHaveBeenCalledWith(expect.objectContaining({ title: `Contract owner not saved on “${card.title}”` }))
+    expect(JSON.stringify(toast.notify.mock.calls)).not.toContain('secret value')
   })
 
   it('shows one failure line with Retry in About, holds About open, and recovers', async () => {

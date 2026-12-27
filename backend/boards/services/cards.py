@@ -2912,6 +2912,7 @@ def _move_card_attempt(
                 card, to_column=target_column, actor=actor,
                 may_be_parent=child_ids is None or bool(child_ids),
                 may_be_child=with_parent is None or bool(with_parent),
+                movement=movement,
             )
         _fire_hooks("card.moved", card.id, board_id, actor.id)
     return CardMutationResult(card=card, payload=payload, movement=movement)
