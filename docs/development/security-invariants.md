@@ -47,6 +47,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
 - Rule 18 also keeps its shared function outside `visiban/authorization.py` (`groups/views.py` `_is_owner_with_admin_membership`, beside the two group actions that call it), a deviation from the same step.
 - Rule 22 is enumerated by its own test instead: `boards/tests/test_outbound_tls_coverage_3001.py` `OutboundTlsCoverageTests`. Its shared module is `visiban/tls_trust.py`, outside `visiban/authorization.py`, since it decides whom the server trusts rather than who may act, a deviation from the same step.
+- Rule 29 is enumerated by its own test instead: `boards/tests/test_head_requests.py`. Its shared code is a middleware (`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view runs, a deviation from the same step.
 - Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
@@ -58,7 +59,7 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 - [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records and legacy tokens (Rules 1, 4, 13, 23, 24).
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
 - [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
-- [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview and admin-only thresholds (Rules 8, 10, 12, 20, 26, 28).
+- [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods (Rules 8, 10, 12, 20, 26, 28, 29).
 - [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27).
 
 <a id="rule-1-account-state-gates-apply-to-every-transport"></a>
@@ -144,6 +145,9 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 <a id="rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only"></a>
 [Rule 28: An admin-only swimlane field's thresholds reach board admins only](security-invariants-reads.md#rule-28-an-admin-only-swimlane-fields-thresholds-reach-board-admins-only)
+
+<a id="rule-29-a-head-request-is-the-get-of-the-same-url"></a>
+[Rule 29: A HEAD request is the GET of the same URL](security-invariants-reads.md#rule-29-a-head-request-is-the-get-of-the-same-url)
 
 ## How to add a rule
 
