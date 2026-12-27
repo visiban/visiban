@@ -47,8 +47,9 @@ These commands assume the release and namespace are both `visiban`.
 ```bash
 kubectl get pods -n visiban
 kubectl logs -n visiban deploy/visiban-backend -c backend --tail=100
-kubectl logs -n visiban deploy/visiban-backend -c analytics --tail=100
+kubectl logs -n visiban deploy/visiban-analytics -c analytics --tail=100
 kubectl logs -n visiban deploy/visiban-backend -c migrate
+kubectl logs -n visiban deploy/visiban-analytics -c migrate
 kubectl logs -n visiban deploy/visiban-frontend --tail=100
 kubectl logs -n visiban -l app.kubernetes.io/component=postgresql --tail=100
 kubectl logs -n visiban -l app.kubernetes.io/component=valkey --tail=100
@@ -56,7 +57,7 @@ kubectl logs -n visiban -l app.kubernetes.io/component=valkey --tail=100
 
 With more than one backend replica, `deploy/...` shows one pod only. Use `-l app.kubernetes.io/component=backend --all-containers --prefix` to read them all.
 
-The `analytics` container serves the Analytics and Summary views. The webhook dispatcher, when enabled, is `deploy/visiban-webhook-dispatcher`, and each scheduled job runs as its own CronJob pod.
+`deploy/visiban-analytics` serves the Analytics and Summary views. Both `migrate` containers run the same command, so the migration output may be in either log. The webhook dispatcher, when enabled, is `deploy/visiban-webhook-dispatcher`, and each scheduled job runs as its own CronJob pod.
 
 ### JSON logs
 
@@ -145,11 +146,11 @@ metrics:
             kubernetes.io/metadata.name: monitoring
 ```
 
-- **Ports:** the `backend` container serves port 9464 and the `analytics` container port 9465. No Service or Ingress carries them.
+- **Ports:** the `backend` and `analytics` pods each serve port 9464. No Service or Ingress carries them.
 - **Your own Secret:** set `metrics.existingSecret`, and `metrics.existingSecretKey` if the key is not `metrics-token`. You need this when `secret.existingSecret` is set, and it may be the same Secret. Without a usable token source the chart refuses to render.
 - **Why a `PodMonitor` and not a `ServiceMonitor`:** each process keeps its own counts, so Prometheus has to scrape every container of every replica. A `ServiceMonitor` would also need the metrics ports on a Service.
 - **The operator's labels:** it adds `pod` and `container`, which tell the replicas and the two processes apart, and sets `job` to `<namespace>/<PodMonitor name>`. The `PodMonitor` takes the chart's full name, so release `kanban` in namespace `visiban` gives `visiban/kanban-visiban`. Use your value in the first alert below.
-- **Without the operator:** leave `podMonitor` off and point your own pod discovery at the two container ports, `metrics` and `an-metrics`.
+- **Without the operator:** leave `podMonitor` off and point your own pod discovery at the container port named `metrics` on both.
 - **Network policies:** with `networkPolicy.enabled` and an empty `metrics.networkPolicy.from`, nobody can scrape. Never open port 8000 to Prometheus instead: that lets it reach the whole application without passing nginx.
 
 ### What is measured

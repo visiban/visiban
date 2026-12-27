@@ -157,8 +157,6 @@ you're satisfied:
 kubectl rollout pause deployment/visiban-backend -n visiban
 
 # Give the controller a moment to bring up the pods it had already started, then check them.
-# [*] lists every container: the backend pod also runs an "analytics" container
-# (see the 1.3 upgrade notes), and the output shows one value per container, in pod order
 kubectl get pods -n visiban -l app.kubernetes.io/component=backend \
   -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[*].image,READY:.status.containerStatuses[*].ready
 
@@ -176,11 +174,10 @@ kubectl exec -n visiban <new-pod-name> -- \
     gate. A true gated canary needs a progressive-delivery controller (e.g. Argo Rollouts),
     which is out of scope here.
 
-While the rollout is paused on a 1.2 to 1.3 upgrade, the frontend pods may already run the
-1.3 nginx config before any backend pod has the `analytics` container. Analytics keeps
-working through that window: nginx keeps the main process as a backup for the analytics
-route and serves it from there until a backend pod with the `analytics` container is Ready
-(see the [1.3 upgrade notes](upgrade/1.3-deployment.md)). Only the separation is missing until then.
+Pausing `visiban-backend` does not pause `visiban-analytics` <span class="vb-version" title="Added in 1.3">1.3+</span>, a separate
+Deployment that runs the same `migrate` init container, so it can be the one that applies the
+migrations. On a 1.2 to 1.3 upgrade, Analytics may show an error with **Try again** until the
+analytics pod is Ready (see the [1.3 upgrade notes](upgrade/1.3-deployment.md)).
 
 If the new pods look healthy, resume the rollout to completion:
 

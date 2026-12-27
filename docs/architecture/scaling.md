@@ -81,7 +81,7 @@ Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets 
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
 - **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class (see [Attachment storage](#attachment-storage)).
-- **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
+- **Graceful rollout.** Each backend and analytics pod is one daphne process, so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
     - `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish.
     - `backend.startupProbe.enabled` guards a slow start.
 - **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.

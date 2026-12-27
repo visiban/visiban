@@ -24,6 +24,11 @@ Visiban has been deployed!
      kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "visiban.fullname" . }}-backend -c migrate
    Concurrent replicas are serialized on a PostgreSQL advisory lock, so
    backendReplicaCount > 1 is safe.
+{{- if include "visiban.analyticsEnabled" . }}
+   The analytics pod runs the same init container, so the migration output may
+   be in either pod's log:
+     kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "visiban.analytics.fullname" . }} -c migrate
+{{- end }}
 
 4. Django admin — by default restricted to loopback only. Either:
    - Port-forward: kubectl port-forward svc/{{ include "visiban.fullname" . }}-backend 8000:8000

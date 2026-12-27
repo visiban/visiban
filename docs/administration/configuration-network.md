@@ -10,7 +10,7 @@ Start with [Configure your instance](configuration.md) for the required producti
 
 Runbook: [Run the analytics process](analytics-process.md).
 
-The bundled proxies send the board analytics routes to a second `daphne` process, so a CPU-heavy Analytics request cannot slow the interactive requests (opening cards, moving them, notifications) that the main process serves. Both processes run the same image and settings and serve the whole API: routing changes only which process answers, never the answer.
+The bundled proxies send the board analytics routes to a second `daphne` process, so a CPU-heavy Analytics request cannot slow the interactive requests (opening cards, moving them, notifications) that the main process serves. Both processes run the same image and settings: routing changes only which process answers, never the answer.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -24,34 +24,21 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 
 **Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
 
-**Turning it off on a running Helm release** is briefly visible. Applying `backend.analyticsProcess.enabled: false` removes Service port 8001 and its NetworkPolicy rule at once, and the frontend pods still running keep trying port 8001 first until the checksum-triggered frontend rollout replaces them.
+**On Helm** the analytics process is its own Deployment and Service, `<fullname>-analytics`. Restarting it does not affect boards and cards.
 
-The chart's nginx keeps the main process as a backup for the analytics route:
+- **While no analytics pod is Ready** (a restart with one replica, or the first start after an upgrade), Analytics requests get an error and the Analytics view offers **Try again**. The rest of the API is unaffected.
+- **No fallback:** nginx does not send analytics requests to the main process, which keeps its capacity for boards and cards. Compose behaves the same way while `backend-analytics` is down.
+- **Connect timeout:** nginx gives up on a connection that gets no reply after 2 seconds (`504`); a refused connection is answered at once (`502`). Measured on nginx 1.30: `504` in 2.0 s when the connection is dropped, `502` in 1 ms when it is refused.
 
-- Where the cluster refuses connections to the removed port, those requests fall back to it.
-- Where it drops them instead, they are not re-sent: each waits out nginx's 60-second connect timeout and gets a `504` until the frontend rollout finishes.
+**Turning it off on a running Helm release** is briefly visible. Applying `backend.analyticsProcess.enabled: false` removes the analytics Deployment, Service and NetworkPolicy at once, and the frontend pods still running keep trying the removed Service until the checksum-triggered frontend rollout replaces them. Until then those requests get a `502`, or a `504` after 2 seconds where the cluster drops the connection.
 
-**When the Helm chart's nginx falls back to the main process:** only when an analytics request's own connection to port 8001 is refused or reset, within 2 seconds of nginx starting to send it. That is what happens while no backend pod offers the analytics port: during a 1.2 to 1.3 rolling upgrade, until the first new backend pod is Ready.
-
-Nothing else falls back, on purpose, because the request most likely to fail another way is a heavy one, and re-sending it would put it on the process the separation protects:
-
-- A connect or read timeout is answered `504` and is not re-sent (`proxy_next_upstream error`).
-- A request the analytics process drops after more than 2 seconds, for example because the process was killed mid-request, is answered `502` and is not re-sent (`proxy_next_upstream_timeout 2s`). One it drops sooner is re-sent to the main process: nginx cannot tell that from a refused connection.
-- A failed request does not move the following ones: each analytics request tries port 8001 first (`max_fails=0`).
-
-**A restart of the `analytics` container is not covered by that fallback.** Kubernetes counts a pod Ready only while all its containers run, and one Service fronts both ports, so the pod leaves the Service until the container runs again: usually a second or two, longer when it keeps crashing and Kubernetes backs off.
-
-- With `backendReplicaCount: 1` the whole API answers `502` for that time; with two or more replicas the other pods serve it.
-- The container has no readiness probe, so an analytics process that is only slow never takes the pod out of the Service.
-- Compose has no fallback: while `backend-analytics` is down, analytics requests fail and the rest of the API is unaffected.
-
-**Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled` and `backend.analyticsProcess.resources` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period.
+**Stable:** `ANALYTICS_PROCESS_ENABLED`, `backend.analyticsProcess.enabled`, `backend.analyticsProcess.resources`, `backend.analyticsProcess.replicaCount` and the address `<fullname>-analytics:8001` are a supported 1.3 surface; they will not be renamed or removed without a deprecation period. Port `8001` supports only the routes listed above, not the whole API: the analytics pod mounts no media storage.
 
 **Behind your own reverse proxy or ingress:** a proxy that sends all of `/api/` to the main process keeps working, without the separation. To get it, route the paths above to the analytics process with the same headers and timeouts as `/api/`. For nginx, before your `/api/` location (a regex location wins over a prefix location either way):
 
 ```nginx
 location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
-    proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-backend:8001 (visiban-backend for release visiban, my-release-visiban-backend for my-release)
+    proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-analytics:8001 (visiban-analytics for release visiban, my-release-visiban-analytics for my-release)
     proxy_set_header   Host              $host;
     proxy_set_header   X-Real-IP         $remote_addr;
     proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;

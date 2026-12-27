@@ -1,6 +1,6 @@
 {{/*
-Backend environment variables — used by every container in the backend pod: the
-`migrate` and `bootstrap` init containers and the app container itself.
+Backend environment variables — used by every container of the backend and
+analytics pods: their init containers and app containers.
 
 All of them read the RUNTIME Secret (visiban.secretName). Until #1117 there was
 a second, hook-managed "bootstrap" copy of that Secret, because migrations ran in

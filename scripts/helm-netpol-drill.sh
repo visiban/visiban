@@ -287,7 +287,7 @@ ok "rolled out under enforced NetworkPolicy — the migrate init container reach
 PG_SVC="${RELEASE}-postgresql"
 VALKEY_SVC="${RELEASE}-valkey-primary"
 FRONTEND_SVC="${RELEASE}-visiban-frontend"
-BACKEND_SVC="${RELEASE}-visiban-backend"
+ANALYTICS_SVC="${RELEASE}-visiban-analytics"
 NAME_LABEL="app.kubernetes.io/name=visiban"
 INSTANCE_LABEL="app.kubernetes.io/instance=${RELEASE}"
 
@@ -313,11 +313,16 @@ expect ALLOWED "$(probe probe-scheduler-pg "${NAME_LABEL},${INSTANCE_LABEL},app.
   "scheduler -> PostgreSQL (#1157)"
 expect ALLOWED "$(probe probe-scheduler-valkey "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=scheduler" "$VALKEY_SVC" 6379)" \
   "scheduler -> Valkey (#1157)"
-# The analytics container (port 8001 of the backend pod) is reached only by
+# The analytics pods run migrations and serve reads, so they need both datastores.
+expect ALLOWED "$(probe probe-analytics-pg "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=analytics" "$PG_SVC" 5432)" \
+  "analytics -> PostgreSQL"
+expect ALLOWED "$(probe probe-analytics-valkey "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=analytics" "$VALKEY_SVC" 6379)" \
+  "analytics -> Valkey"
+# The analytics process (port 8001 of its own Service) is reached only by
 # the chart's nginx, so the frontend is its one legitimate client; the
 # negative probes below prove nothing else is.
-expect ALLOWED "$(probe probe-frontend-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=frontend" "$BACKEND_SVC" 8001)" \
-  "frontend -> backend analytics container (8001)"
+expect ALLOWED "$(probe probe-frontend-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=frontend" "$ANALYTICS_SVC" 8001)" \
+  "frontend -> analytics process (8001)"
 
 # ---------------------------------------------------------------------------
 step "NEGATIVE probes — everything else is denied"
@@ -337,12 +342,51 @@ expect DENIED "$(probe probe-migrate-pg "${NAME_LABEL},${INSTANCE_LABEL},app.kub
   "retired 'migrate' component -> PostgreSQL (#1117)"
 # Port 8001 is admitted from the frontend alone: the `helm test` probe and the
 # scheduler use port 8000, and an unlabeled pod reaches neither.
-expect DENIED "$(probe probe-unlabeled-analytics "drill=unlabeled" "$BACKEND_SVC" 8001)" \
-  "unlabeled pod -> backend analytics container (8001)"
-expect DENIED "$(probe probe-test-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=test" "$BACKEND_SVC" 8001)" \
-  "helm test pod -> backend analytics container (8001)"
-expect DENIED "$(probe probe-scheduler-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=scheduler" "$BACKEND_SVC" 8001)" \
-  "scheduler -> backend analytics container (8001)"
+expect DENIED "$(probe probe-unlabeled-analytics "drill=unlabeled" "$ANALYTICS_SVC" 8001)" \
+  "unlabeled pod -> analytics process (8001)"
+expect DENIED "$(probe probe-test-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=test" "$ANALYTICS_SVC" 8001)" \
+  "helm test pod -> analytics process (8001)"
+expect DENIED "$(probe probe-scheduler-analytics "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=scheduler" "$ANALYTICS_SVC" 8001)" \
+  "scheduler -> analytics process (8001)"
+
+# ---------------------------------------------------------------------------
+step "A dropped analytics connection is answered within seconds (#3006)"
+# ---------------------------------------------------------------------------
+# Calico drops, so with the analytics policy gone nginx's connection gets no
+# reply at all: the case proxy_connect_timeout covers. The measured time is
+# printed for the docs.
+FRONTEND_POD="$(kubectl -n "$NAMESPACE" get pod \
+  -l app.kubernetes.io/component=frontend -o jsonpath='{.items[0].metadata.name}')"
+timed_request() {
+  # $1: API path. Prints "<status> <seconds>", timed inside the frontend pod.
+  kubectl -n "$NAMESPACE" exec "$FRONTEND_POD" -- sh -c '
+    start="$(cut -d" " -f1 /proc/uptime)"
+    if out="$(wget -q -O /dev/null --header "Host: netpol.visiban.local" "http://127.0.0.1:8080$1" 2>&1)"; then code=200
+    else code="$(printf "%s" "$out" | sed -n "s/.*HTTP\/1\.[01] \([0-9]*\).*/\1/p")"; fi
+    end="$(cut -d" " -f1 /proc/uptime)"
+    awk -v c="${code:-none}" -v a="$start" -v b="$end" "BEGIN { printf \"%s %.2f\n\", c, b - a }"
+  ' sh "$1"
+}
+ANALYTICS_POLICY="${RELEASE}-visiban-allow-frontend-analytics"
+POLICY_FILE="$(mktemp)"
+kubectl -n "$NAMESPACE" get networkpolicy "$ANALYTICS_POLICY" -o yaml \
+  | sed -e '/^  resourceVersion:/d' -e '/^  uid:/d' -e '/^  creationTimestamp:/d' -e '/^  generation:/d' > "$POLICY_FILE"
+kubectl -n "$NAMESPACE" delete networkpolicy "$ANALYTICS_POLICY" >/dev/null
+sleep 10
+DROPPED="$(timed_request /api/v1/boards/1/metrics/overview/)"
+PLAIN="$(timed_request /api/v1/boards/1/metrics/parents/)"
+kubectl apply -f "$POLICY_FILE" >/dev/null || die "could not restore $ANALYTICS_POLICY"
+rm -f "$POLICY_FILE"
+echo "  dropped analytics connection: HTTP ${DROPPED% *} after ${DROPPED#* }s"
+[ "${DROPPED% *}" = "504" ] && awk -v t="${DROPPED#* }" 'BEGIN { exit !(t <= 5) }' \
+  || die "an analytics request with its connection dropped answered '$DROPPED', expected 504 within 5s (proxy_connect_timeout in the chart's analytics location)"
+[ "${PLAIN% *}" = "401" ] \
+  || die "an ordinary API request answered '$PLAIN' while analytics was unreachable, expected 401"
+sleep 10
+RESTORED="$(timed_request /api/v1/boards/1/metrics/overview/)"
+[ "${RESTORED% *}" = "401" ] \
+  || die "with the analytics policy restored the route answered '$RESTORED', expected 401"
+ok "a dropped analytics connection answers 504 quickly, the API keeps answering, and the route returns"
 
 # ---------------------------------------------------------------------------
 step "DEMO MODE — upgrade to values-demo.yaml, egress is denied (#1180)"
@@ -367,7 +411,7 @@ NODE_IP="$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type==
 
 expect ALLOWED "$(probe probe-demo-control-external "drill=unlabeled" "$NODE_IP" 6443)" \
   "unlabeled pod -> ${NODE_IP}:6443 (control: the target is reachable)"
-for component in backend demo-seed; do
+for component in backend analytics demo-seed; do
   expect ALLOWED "$(probe "probe-demo-${component}-pg" "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=${component}" "$PG_SVC" 5432)" \
     "demo: ${component} -> PostgreSQL by Service name (DNS + datastore egress allowed)"
   expect ALLOWED "$(probe "probe-demo-${component}-valkey" "${NAME_LABEL},${INSTANCE_LABEL},app.kubernetes.io/component=${component}" "$VALKEY_SVC" 6379)" \

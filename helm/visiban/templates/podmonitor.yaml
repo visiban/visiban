@@ -19,20 +19,19 @@ metadata:
 spec:
   selector:
     matchLabels:
-      {{- include "visiban.backend.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/name: {{ include "visiban.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [backend, analytics]
   podMetricsEndpoints:
-    {{- $ports := list "metrics" }}
-    {{- if .Values.backend.analyticsProcess.enabled }}
-    {{- $ports = append $ports "an-metrics" }}
-    {{- end }}
-    {{- range $port := $ports }}
-    - port: {{ $port }}
+    - port: metrics
       path: /metrics
       interval: {{ $pm.interval | default "30s" }}
       authorization:
         type: Bearer
         credentials:
-          name: {{ include "visiban.metricsSecretName" $ }}
-          key: {{ include "visiban.metricsSecretKey" $ }}
-    {{- end }}
+          name: {{ include "visiban.metricsSecretName" . }}
+          key: {{ include "visiban.metricsSecretKey" . }}
 {{- end }}

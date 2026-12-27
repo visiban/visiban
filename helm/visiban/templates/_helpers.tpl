@@ -51,6 +51,41 @@ app.kubernetes.io/component: backend
 {{- end }}
 
 {{/*
+Analytics process (#2881, #3006): its own Deployment and Service.
+`visiban.analyticsEnabled` is non-empty when it is on; a values tree with no
+backend.analyticsProcess block (`--reuse-values` from 1.2) counts as off.
+*/}}
+{{- define "visiban.analyticsEnabled" -}}
+{{- if (.Values.backend.analyticsProcess | default dict).enabled }}true{{ end -}}
+{{- end }}
+
+{{/*
+Truncated to 53 so that "-analytics" still fits in 63 characters.
+*/}}
+{{- define "visiban.analytics.fullname" -}}
+{{- printf "%s-analytics" (include "visiban.fullname" . | trunc 53 | trimSuffix "-") -}}
+{{- end }}
+
+{{- define "visiban.analytics.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "visiban.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: analytics
+{{- end }}
+
+{{/*
+backend.analyticsProcess.replicaCount when set; otherwise as many as the
+backend starts with, so a second backend replica still brings a second
+analytics process.
+*/}}
+{{- define "visiban.analytics.replicas" -}}
+{{- $a := .Values.backend.analyticsProcess | default dict -}}
+{{- $hpa := .Values.backendAutoscaling | default dict -}}
+{{- if not (kindIs "invalid" $a.replicaCount) -}}{{ int $a.replicaCount }}
+{{- else if $hpa.enabled -}}{{ $hpa.minReplicas | default 2 | int }}
+{{- else -}}{{ int .Values.backendReplicaCount }}{{- end -}}
+{{- end }}
+
+{{/*
 Frontend selector labels
 */}}
 {{- define "visiban.frontend.selectorLabels" -}}
@@ -346,7 +381,7 @@ scripts/helm-structure-check.sh section 7 asserts every rendered workload is on
 the list or deliberately excluded, for the default AND the demo render.
 */}}
 {{- define "visiban.datastoreClients" -}}
-backend scheduler backup webhook-dispatcher{{ if include "visiban.demoEnabled" . }} demo-seed{{ end }}
+backend analytics scheduler backup webhook-dispatcher{{ if include "visiban.demoEnabled" . }} demo-seed{{ end }}
 {{- end }}
 
 {{/*

@@ -53,11 +53,16 @@
           "minimum": 0
         },
         "analyticsProcess": {
-          "description": "Second container in the backend pod (port 8001) that serves the board analytics routes the chart's nginx sends it. On by default.",
+          "description": "Deployment and Service <fullname>-analytics (port 8001) that serve the board analytics routes the chart's nginx sends them. On by default.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
+            "replicaCount": {
+              "description": "Analytics pods. null follows backendReplicaCount, or backendAutoscaling.minReplicas when autoscaling is on.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
             "resources": { "type": "object" }
           }
         },

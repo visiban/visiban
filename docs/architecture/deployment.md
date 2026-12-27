@@ -38,7 +38,7 @@ docker compose up --build
 - a `backup` service (`backup` profile)
 - **`backend-analytics` <span class="vb-version" title="Added in 1.3">1.3+</span>:** a second `daphne` on the same image and settings that nginx sends the board analytics routes to, so a CPU-heavy Analytics request cannot slow the interactive requests `backend` serves. See [Analytics process](../administration/configuration-network.md#analytics-process).
 
-The Helm chart runs that analytics process as an `analytics` container (port 8001) in the backend pod. See [Installation](../getting-started/installation.md).
+The Helm chart runs that analytics process as its own Deployment and Service, `<fullname>-analytics` (port 8001). See [Installation](../getting-started/installation.md).
 
 ## Production Docker images
 

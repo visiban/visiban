@@ -59,18 +59,23 @@ backend:
     type: ClusterIP
     port: 8000
 
-  # Analytics process: a second container in the backend pod running the same
-  # image on port 8001. The chart's nginx sends the board analytics routes
-  # (the gated replays: summary, analytics and the metrics/* actions except
-  # metrics/parents) there, so a CPU-heavy replay cannot slow the interactive
-  # requests the backend container serves. Both containers serve the full API,
-  # so an ingress or proxy that does not carry the route keeps today's
-  # behavior. On by default from 1.3; `enabled` and `resources` are a stable
-  # surface. With enabled: false the pod has one container and nginx sends
-  # everything to port 8000, as before 1.3. The pod's requests and limits are
-  # the sum of both containers: see docs/administration/sizing.md.
+  # Analytics process: its own Deployment and Service (<fullname>-analytics)
+  # running the backend image on port 8001. The chart's nginx sends the board
+  # analytics routes (the gated replays: summary, analytics and the metrics/*
+  # actions except metrics/parents) there, so a CPU-heavy replay cannot slow
+  # the interactive requests the backend serves, and restarting analytics does
+  # not affect boards and cards. The backend still serves the full API, so an
+  # ingress or proxy that does not carry the route keeps today's behavior. On
+  # by default from 1.3; `enabled`, `resources`, `replicaCount` and the
+  # <fullname>-analytics:8001 address are a stable surface. With
+  # enabled: false nginx sends everything to the backend, as before 1.3.
+  # `resources` is per analytics pod: see docs/administration/sizing.md.
+  # replicaCount: null follows backendReplicaCount (or
+  # backendAutoscaling.minReplicas when autoscaling is on). The analytics
+  # Deployment has no autoscaler of its own.
   analyticsProcess:
     enabled: true
+    replicaCount: null
     resources:
       requests:
         cpu: 50m
@@ -696,9 +701,9 @@ networkPolicy:
   enabled: false
 
 # -- Operational metrics for Prometheus (#1467). Off by default. When on, the
-# backend and analytics containers each serve /metrics on a port of their own
-# (9464 and 9465). No Service or Ingress carries those ports, and nginx does not
-# forward to them. Setup and alerts: docs/administration/monitoring.md.
+# backend and analytics pods each serve /metrics on port 9464, apart from the
+# application ports. No Service or Ingress carries it, and nginx does not
+# forward to it. Setup and alerts: docs/administration/monitoring.md.
 metrics:
   enabled: false
   # Bearer token a scraper must send: 32 or more characters, no spaces. Stored in
@@ -1002,10 +1007,10 @@ demo:
       requests.cpu: "1"
       requests.memory: 2Gi
       limits.cpu: "6"
-      # 6Gi since 1.3 (5Gi before): the backend pod's limits now include the
-      # analytics container. Worst case with values-demo.yaml, a rolling
-      # update (two backend pods), the reset Job and both `helm test` pods at
-      # once: 5376Mi of limits.memory and 5.15 CPUs of limits.cpu.
+      # 6Gi since 1.3 (5Gi before): the backend and analytics pods' limits
+      # both count. Worst case with values-demo.yaml, a rolling update (two
+      # pods of each), the reset Job and both `helm test` pods at once: 5376Mi
+      # of limits.memory and 5.15 CPUs of limits.cpu.
       limits.memory: 6Gi
       pods: "15"
     containerDefaults:

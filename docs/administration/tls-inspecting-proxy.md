@@ -89,7 +89,7 @@ backend:
 | `backend.outboundTls.extraCA.existingSecret` | `""` | Secret holding the bundle (use one of the two) |
 | `backend.outboundTls.extraCA.key` | `ca-bundle.pem` | Key in the ConfigMap or Secret |
 
-The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and its `analytics` container and `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job.
+The chart mounts the bundle read-only at `/etc/visiban/outbound-ca/ca-bundle.pem` and sets `OUTBOUND_TLS_EXTRA_CA_FILE` in every pod that runs the backend image: the backend and analytics Deployments and their `migrate`, `collectstatic` and `bootstrap` init containers, the webhook dispatcher, the scheduled-job CronJobs and the demo seed job.
 
 It works with the chart's read-only root filesystem. The backup CronJob runs a different image and doesn't get it. Setting both `existingConfigMap` and `existingSecret`, or an empty `key`, fails the render.
 
