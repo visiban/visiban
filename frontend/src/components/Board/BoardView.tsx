@@ -6443,6 +6443,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onDeleted={(id) => { void onSwimlaneDeleted(id); setChildrenEditLaneId(null); }}
               onClose={() => setChildrenEditLaneId(null)}
               swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
+              perSwimlaneFieldOrder={board.per_swimlane_field_order}
               userDateFormat={userDateFormat}
               userTimezone={userTimezone}
             />
@@ -6551,6 +6552,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               members={board.members}
               swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               laneDetailsCap={board.lane_details_cap}
+              perSwimlaneFieldOrder={board.per_swimlane_field_order}
               intakeColumnId={intakeColumnId}
               onCardAdded={onOwnCardAdded}
               onColumnUpdated={onOwnColumnUpdated}
@@ -6791,6 +6793,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       customFieldDefinitions={board.custom_field_definitions}
                       swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               laneDetailsCap={board.lane_details_cap}
+              perSwimlaneFieldOrder={board.per_swimlane_field_order}
                       bandSlots={laneBandSlots}
                       computedValues={bandComputedValues}
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}

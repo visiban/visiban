@@ -15,7 +15,7 @@ import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettin
 import ActiveMark from "../Common/ActiveMark";
 import type { BoardColor } from "../../utils/boardColors";
 import type { LimitFlags } from "../../utils/placementLimits";
-import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneHasOwnFieldOrder, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { laneRollup } from "../../utils/laneRollup";
 import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
@@ -84,9 +84,11 @@ interface Props {
   isAdmin?: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers` (a board with no tiers set grows it to fit, #2658). */
   laneDetailsCap?: number;
+  /** #1456 — `Board.per_swimlane_field_order`, as on the grid band. */
+  perSwimlaneFieldOrder?: boolean;
   allColumns?: Column[];
   /** Admin shortcut from the open field grid to Board settings -> Swimlane fields, as on the grid band. */
-  onEditFieldOrder?: () => void;
+  onEditFieldOrder?: (laneId: number) => void;
   /** "Manage swimlane fields" in the tiered details footer (#2439): admin-only, no field-count gate. */
   onManageSwimlaneFields?: () => void;
   boardColors?: BoardColor[];
@@ -303,7 +305,7 @@ export default function PhoneBoard({
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds,
-  isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
+  isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
@@ -723,7 +725,7 @@ export default function PhoneBoard({
           // #2439 / #2658: every board shows its Band fields, and "Show N more" opens Details plus
           // Hidden on band; a board with no tiers set resolves them by position. A missing role is
           // a non-admin (`!!isAdmin`), so admin-only fields stay out of every count.
-          const tiers = laneTierFields(lane, swimlaneFieldDefinitions, !!isAdmin, laneDetailsCap, BAND_DEFAULT_COUNT); // a phone always shows two (#2663)
+          const tiers = laneTierFields(lane, swimlaneFieldDefinitions, !!isAdmin, laneDetailsCap, BAND_DEFAULT_COUNT, perSwimlaneFieldOrder); // a phone always shows two (#2663)
           const moreCount = tiers.details.length + tiers.hidden.length;
           const showFieldToggle = moreCount > 0; // per board, so every lane shows the toggle or none does
           const bandFields = tiers.band;
@@ -800,7 +802,7 @@ export default function PhoneBoard({
                       </span>
                     )}
                     {fieldsOpen && (
-                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
+                      <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} ownOrder={laneHasOwnFieldOrder(lane, swimlaneFieldDefinitions, perSwimlaneFieldOrder)} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
                     )}
                   </div>
                 )}
@@ -853,7 +855,7 @@ export default function PhoneBoard({
                         <button type="button" className={ACTION_BTN} aria-label={`Edit swimlane ${lane.name}`} onClick={() => setEditingLane(lane.id)}>Edit</button>
                       )}
                       {isAdmin && onEditFieldOrder && (
-                        <button type="button" className={ACTION_BTN} aria-label={`Field order for ${lane.name}`} data-testid="phone-lane-field-order" onClick={onEditFieldOrder}>Field order</button>
+                        <button type="button" className={ACTION_BTN} aria-label={`Field order for ${lane.name}`} data-testid="phone-lane-field-order" onClick={() => onEditFieldOrder(lane.id)}>Field order</button>
                       )}
                       {showFocus && (
                         <button
@@ -971,6 +973,7 @@ export default function PhoneBoard({
           onDeleted={(id) => { onSwimlaneDeleted(id); setEditingLane(null); }}
           onClose={() => setEditingLane(null)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
+          perSwimlaneFieldOrder={perSwimlaneFieldOrder}
           userDateFormat={userDateFormat}
           userTimezone={userTimezone}
         />

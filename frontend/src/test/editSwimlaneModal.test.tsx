@@ -415,6 +415,23 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('lists the fields in the lane\'s own order only while the board allows one (#1456)', () => {
+    const defs = ['Tier', 'Owner', 'Region'].map((name, i) => ({
+      id: i + 1, uid: `sfuid${i}`, name, field_type: 'text', choices: [], position: i, is_admin_only: false, help_text: '', choice_colors: {},
+    })) as unknown as SwimlaneCustomFieldDefinition[]
+    const modal = (on: boolean) => (
+      <EditSwimlaneModal
+        boardId={1} cardCount={0} onUpdated={vi.fn()} onDeleted={vi.fn()} onClose={vi.fn()}
+        swimlane={makeSwimlane({ custom_field_order: [3, 1] })} swimlaneFieldDefinitions={defs} perSwimlaneFieldOrder={on}
+      />
+    )
+    const names = () => screen.getAllByRole('textbox', { name: /Tier|Owner|Region/ }).map((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? el.getAttribute('aria-label'))
+    const { rerender } = render(modal(true))
+    expect(names().map((n) => n?.match(/Tier|Owner|Region/)?.[0])).toEqual(['Region', 'Tier', 'Owner'])
+    rerender(modal(false))
+    expect(names().map((n) => n?.match(/Tier|Owner|Region/)?.[0])).toEqual(['Tier', 'Owner', 'Region'])
+  })
+
   it('keeps a multi-select choice a teammate added while the dialog was open (#3508)', async () => {
     mockUpdateSwimlane.mockResolvedValue(makeSwimlane())
     const modal = (value: string) => (

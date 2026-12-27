@@ -731,6 +731,12 @@ export interface Swimlane {
    */
   limit_column_ids: number[] | null;
   /**
+   * The lane's own field order (#1456): `SwimlaneCustomFieldDefinition` ids, or null to
+   * follow the board order. May hold ids of deleted fields and lack new ones, so read it
+   * through `laneFieldOrder`, never directly. Optional: absent from a server older than 1.3.
+   */
+  custom_field_order?: number[] | null;
+  /**
    * The lane's manual health status (#2243), the pin, or null for no pin.
    * Never inherited from the board. On an auto-health board (#2245) the
    * board's computed status is the worst of its lanes' effective statuses.
@@ -2262,6 +2268,11 @@ export interface Board {
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
+  /**
+   * #1456 — when true, a lane may list its fields in its own order (`Swimlane.custom_field_order`);
+   * turning it off clears every lane's. Default false. Optional: absent from a server older than 1.3.
+   */
+  per_swimlane_field_order?: boolean;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
@@ -2537,6 +2548,11 @@ export interface BoardFull {
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
+  /**
+   * #1456 — when true, a lane may list its fields in its own order (`Swimlane.custom_field_order`);
+   * turning it off clears every lane's. Default false. Optional: absent from a server older than 1.3.
+   */
+  per_swimlane_field_order?: boolean;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
