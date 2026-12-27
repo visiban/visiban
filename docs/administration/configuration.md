@@ -338,6 +338,27 @@ If `DEMO_LOGIN_USERNAME` or `DEMO_LOGIN_PASSWORD` is set while `DEMO_MODE` is of
 
 See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo mode](demo-data.md#public-demo-mode-helm) for the Helm deployment that sets all of these.
 
+## Request log format
+
+Since 1.2.1, nginx and the backend each write one line per request, with the method, a route-shaped path, the status and the size. A route-shaped path keeps the fixed words and numeric ids of a URL, writes `*` for any other part, and leaves out the query string.
+
+| Process | Line |
+|---|---|
+| Backend, HTTP | `203.0.113.7:51234 - - [26/Dec/2026:14:05:09] "GET /api/v1/boards/12/cards/" 200 5120` |
+| Backend, WebSocket | `203.0.113.7:51234 - - [26/Dec/2026:14:05:10] "WSCONNECT /ws/boards/12/" - -` |
+| nginx | `203.0.113.7 - - [26/Dec/2026:14:05:09 +0000] "GET /api/v1/boards/12/* HTTP/1.1" 200 5120 "-" "Mozilla/5.0" "-" 0.042 "10.0.0.5:8000" "200"` |
+
+- **nginx** keeps only the start of the path. Look up the full route in the backend line for the same time.
+- **After the user agent,** nginx writes the `X-Forwarded-For` header, the request time in seconds, the backend's address and the backend's status.
+- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. A request nginx refuses itself, such as `/admin` from an address that is not allowed (deeper pages are written as `/admin/*`), is a `403` line with `"-"` as the backend's status. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
+- **Backend warnings** such as `Not Found: /api/v1/boards/12/` use the same paths. So do paths and URLs in the tracebacks of those warnings and errors.
+
+**Watch out:** a log parser that reads the full URL, the referrer or nginx's error lines needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
+
+A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
+
+Treat request logs, including your copies of them, like other operational data: limit who can read them and set a retention period.
+
 ## Health check endpoints
 
 The backend exposes two health check endpoints for use by load balancers, monitoring systems, and Kubernetes probes:

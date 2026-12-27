@@ -20,6 +20,8 @@ description = "Visiban false-positive allowlist — doc examples and test fixtur
 # strings which are documentation examples, test fixtures, or generated
 # artifacts, not secrets.
 paths = [
+  # RFC 6455 section 1.3 sample Sec-WebSocket-Key (dGhlIHNhbXBsZSBub25jZQ==) in a request-log test; a public spec constant, never a credential.
+  '''(^|/)backend/boards/tests/test_request_log\.py$''',
   # npm lockfiles carry sha512-/integrity checksum values on every dependency.
   '''(^|/)package-lock\.json$''',
   # Example env file exists precisely to show placeholder values

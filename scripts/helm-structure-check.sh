@@ -30,7 +30,7 @@
 # and asserts the corresponding section rejects it.
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
-# is worse than none: the fixtures cover sections 1, 2, 3, 4, 6, 8, 9, 10, 11 (incl. 11d, 11e),
+# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4h, 6, 8, 9, 10, 11 (incl. 11d, 11e),
 # 12, 13, 15 and 16. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
@@ -385,6 +385,41 @@ check_env_contract() {
     fi
   done
   [ "$missing" -eq 0 ] && pass "all ${#REQUIRED_ENV[@]} required env vars are wired"
+}
+
+# ---------------------------------------------------------------------------
+# 4h. The frontend's nginx writes the route-shaped request log.
+# ---------------------------------------------------------------------------
+# The same map and format ship in all four nginx configs, and
+# backend/boards/tests/test_request_log_nginx.py compares them. A chart-only
+# change does not run that test, so the rendered config is checked here too.
+check_request_log() {
+  section "4h. nginx writes the route-shaped request log"
+
+  local conf server line want got bad=0
+  # Comments are dropped, so a commented-out directive does not count.
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"' | sed '/^[[:space:]]*#/d')"
+  server="$(awk '/^server \{/,/^}/' <<< "$conf")"
+  grep -qE '^map \$request_uri \$visiban_log_path \{' <<< "$conf" \
+    || { fail "nginx has no \$visiban_log_path map"; bad=1; }
+  awk '/^log_format visiban /,/;$/' <<< "$conf" | grep '\$visiban_log_path' >/dev/null \
+    || { fail "nginx has no 'visiban' log_format writing \$visiban_log_path"; bad=1; }
+  local block='/^map \$request_uri /,/^}/p; /^log_format visiban /,/;$/p'
+  want="$(sed '/^[[:space:]]*#/d' "$REPO_ROOT/frontend/nginx.default.conf" | sed -n "$block")"
+  got="$(sed -n "$block" <<< "$conf")"
+  # A reference without both blocks would let two empty extractions compare equal.
+  { grep -q '^map ' <<< "$want" && grep -q '^log_format ' <<< "$want" && [ "$got" = "$want" ]; } \
+    || { fail "the request log map or format differs from frontend/nginx.default.conf"; bad=1; }
+  for line in 'access_log /var/log/nginx/access.log visiban;' 'error_log /var/log/nginx/error.log emerg;'; do
+    # Four spaces: a directive of the server block itself, not of a location.
+    grep -qE "^    ${line/ / +}\$" <<< "$server" \
+      || { fail "the nginx server block lacks '$line'"; bad=1; }
+    # A second directive of the same name, deeper down, would override it.
+    [ "$(grep -cE "^[[:space:]]*${line%% *}[[:space:]]" <<< "$conf" || true)" -le 1 ] \
+      || { fail "nginx declares more than one ${line%% *}"; bad=1; }
+  done
+  [ "$bad" -eq 0 ] && pass "nginx writes the route-shaped request log from its server block"
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -2135,6 +2170,7 @@ run_all_checks() {
   check_secret_rotation_reaches_migrate
   check_env_contract
   check_nginx_upstream
+  check_request_log
   check_spa_cache_policy
   check_frontend_security_headers
   check_frontend_image_headers
@@ -2198,6 +2234,13 @@ self_test() {
     "3 env var name drift (#1038 blocker 1)|templates/_backend-env.tpl|s/- name: OIDC_CLIENT_SECRET/- name: OIDC_SECRET/"
     "3 required env removed (#1038 blocker 3)|templates/_backend-env.tpl|/- name: EMAIL_BACKEND/,+1d"
     "4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
+    # 4h: each part of the route-shaped request log goes missing on its own.
+    "4h request log map renamed|templates/frontend-configmap.yaml|/map \$request_uri/s/visiban_log_path/other_log_path/"
+    "4h request log format renamed|templates/frontend-configmap.yaml|s/log_format visiban /log_format other /"
+    "4h access_log dropped|templates/frontend-configmap.yaml|/access_log .* visiban;/d"
+    "4h error_log level lowered|templates/frontend-configmap.yaml|s/error\.log emerg;/error.log warn;/"
+    "4h access_log commented out|templates/frontend-configmap.yaml|s/access_log .* visiban;/# &/"
+    "4h referer added to the log format|templates/frontend-configmap.yaml|/log_format visiban /,/;\$/s/\"-\"/\"\$http_referer\"/"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"
     # 4e (#1633): behavior-changing mutations that keep the words in place.

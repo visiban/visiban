@@ -12,6 +12,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | Any pre-1.0 beta or RC | 1.0.x | **No — maintenance window required** | Run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration. See [Upgrading to 1.0.0](#upgrading-to-100). |
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
+| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. See [Upgrading to 1.2.1](#upgrading-to-121). |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -354,6 +355,23 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 ---
 
 ## Release-specific upgrade notes
+
+### Upgrading to 1.2.1
+
+!!! note "nginx and the backend write a new request log format"
+    Each request line now holds the method, a route-shaped path, the status and the size: fixed words and numeric ids are kept, any other part of the path is `*`, and the query string and referrer are left out. nginx also writes the request time and the backend's address and status, and reports a failed or refused request in that line instead of in its error log. See [Request log format](configuration.md#request-log-format).
+
+    - **Compose.** After you update your checkout and `APP_VERSION`, re-render the nginx config and recreate the container. `up -d` alone keeps the old config:
+
+        ```bash
+        ./init-prod.sh
+        docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+        ```
+
+    - **Helm.** `helm upgrade` applies it.
+    - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
+    - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
+    - **Existing log files.** Files written before the upgrade keep the old format. Limit who can read your logs and any copies of them, and set a retention period.
 
 ### Upgrading to 1.2.x
 

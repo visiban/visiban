@@ -20,6 +20,8 @@
 #   /assets/app-abc.js     -> 200, public, max-age=31536000, immutable
 #   /assets/missing.js     -> 404 (nginx's own error page), no Cache-Control
 #   /api/x (proxied)       -> no Cache-Control added by nginx
+# and that the request log holds a route-shaped path: a planted value in the
+# path, query and Referer of those requests never appears in the log.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 IMAGE="${NGINX_IMAGE:-nginx:1.27-alpine}"
@@ -85,6 +87,15 @@ run_config() {
   expect "/assets/app-abc.js" "$b/assets/app-abc.js" 200 'public, max-age=31536000, immutable'
   expect "/assets/missing.js" "$b/assets/missing.js" 404 NONE
   expect "/api/x (proxied)" "$b/api/x"              502 NONE
+  local planted="plantedValue-Zq73xw" path logs
+  for path in "/api/share/$planted/?q=$planted" "/assets/$planted.js" "/?q=$planted"; do
+    curl -sk -o /dev/null -H "Host: $HOSTNAME_UNDER_TEST" -H "Referer: $b/share/$planted" "$b$path"
+  done
+  logs="$(docker logs "$CONTAINER" 2>&1)"
+  grep -q "$planted" <<< "$logs" && bad "$name: the log holds more than the route shape" \
+    || ok "$name: no planted value in the log"
+  grep -q '"GET /api/share/\* HTTP/1.1" 502' <<< "$logs" && ok "$name: route-shaped request line" \
+    || bad "$name: no route-shaped request line for /api/share/"
   docker rm -f "$CONTAINER" >/dev/null 2>&1; CONTAINER=""
 }
 
