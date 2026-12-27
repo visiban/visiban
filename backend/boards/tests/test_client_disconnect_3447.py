@@ -25,6 +25,7 @@ from django.urls import path
 
 from boards.models import BoardExportLog
 from boards.tests.test_analytics_disconnect_2846 import _receivers, _Request
+from boards.tests.test_export_json_spooled_3357 import _SpoolRecorder
 from boards.tests.test_export_relations_history_2413 import _Fixture
 from boards.views import import_export as ie
 from groups.models import Group, GroupMembership
@@ -35,6 +36,9 @@ from visiban.client_disconnect import ClientDisconnectSignal
 # VIEW_SECONDS, so that a failure is a failed assertion.
 PROMPT_SECONDS = 20
 VIEW_SECONDS = 5
+
+BODY = {"type": "http.request", "body": b"x", "more_body": False}
+GONE = {"type": "http.disconnect"}
 
 _started = threading.Event()
 _release = threading.Event()
@@ -111,14 +115,22 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
         # The receivers ran once, after the view.
         self.assertEqual(finished, [[loop]])
 
-    def _cancelled(self, app, *, gone):
-        """Cancel a request to ``app``, whose client left first if ``gone``."""
+    def _cancelled(self, app, *messages, release=None):
+        """Cancel a request to ``app`` once it runs, with ``messages`` delivered.
+
+        ``release`` is set after the server has let go of the request.
+        """
         async def run():
-            queue = asyncio.Queue()
-            if gone:
-                queue.put_nowait({"type": "http.disconnect"})
-            served = asyncio.ensure_future(ClientDisconnectSignal(app)({"type": "http"}, queue.get, None))
-            await asyncio.sleep(0.05)
+            queue, entered = asyncio.Queue(), asyncio.Event()
+            for message in messages:
+                queue.put_nowait(message)
+
+            async def entering(scope, receive, send):
+                entered.set()
+                await app(scope, receive, send)
+
+            served = asyncio.ensure_future(ClientDisconnectSignal(entering)({"type": "http"}, queue.get, None))
+            await entered.wait()
             served.cancel()
             try:
                 await served
@@ -127,6 +139,8 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             else:
                 outcome = "returned"
             waiting = len(client_disconnect._finishing)
+            if release is not None:
+                release.set()
             await _until(lambda: not client_disconnect._finishing)
             return outcome, waiting
 
@@ -144,7 +158,7 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
                 seen.append("cleaned up")
                 raise
 
-        self.assertEqual(self._cancelled(app, gone=False), ("cancelled", 0))
+        self.assertEqual(self._cancelled(app), ("cancelled", 0))
         self.assertEqual(seen, ["cancelled", "cleaned up"])
 
     def test_an_app_that_absorbs_that_cancellation_returns(self):
@@ -154,17 +168,58 @@ class RequestFinishesOnItsOwnTests(SimpleTestCase):
             except asyncio.CancelledError:
                 return
 
-        self.assertEqual(self._cancelled(app, gone=False), ("returned", 0))
+        self.assertEqual(self._cancelled(app), ("returned", 0))
 
     def test_an_error_after_the_server_let_go_is_logged(self):
+        let_go = asyncio.Event()
+
         async def app(scope, receive, send):
             await receive()
-            await asyncio.sleep(0.1)
+            await let_go.wait()
             raise RuntimeError("late")
 
         with self.assertLogs(client_disconnect.logger, "ERROR") as logs:
-            self.assertEqual(self._cancelled(app, gone=True), ("cancelled", 1))
+            self.assertEqual(self._cancelled(app, GONE, release=let_go), ("cancelled", 1))
         self.assertEqual(str(logs.records[0].exc_info[1]), "late")
+
+    def test_a_disconnect_the_app_has_not_read_yet_counts(self):
+        let_go = asyncio.Event()
+        read = []
+
+        async def app(scope, receive, send):
+            event = client_disconnect.disconnect_signal()
+            await let_go.wait()
+            read.append(event.is_set())
+            read.extend([await receive(), await receive()])
+
+        self.assertEqual(self._cancelled(app, BODY, GONE, release=let_go), ("cancelled", 1))
+        # The app still gets both messages, in order.
+        self.assertEqual(read, [True, BODY, GONE])
+
+    def test_an_unread_body_alone_is_not_a_disconnect(self):
+        read = []
+
+        async def app(scope, receive, send):
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                read.append(await receive())
+                raise
+
+        self.assertEqual(self._cancelled(app, BODY), ("cancelled", 0))
+        self.assertEqual(read, [BODY])
+
+    def test_a_message_the_app_is_waiting_for_is_left_to_it(self):
+        async def run():
+            queue = asyncio.Queue()
+            messages = client_disconnect._Messages(queue.get)
+            waiting = asyncio.ensure_future(messages.receive())
+            await asyncio.sleep(0)
+            queue.put_nowait(GONE)
+            before = messages.client_has_left()
+            return before, await waiting, messages.client_has_left()
+
+        self.assertEqual(asyncio.run(run()), (False, GONE, True))
 
     def test_an_error_or_a_cancellation_of_the_app_reaches_the_server(self):
         for error in (RuntimeError, asyncio.CancelledError):
@@ -218,9 +273,13 @@ class AbandonedExportTests(_Fixture):
     def test_an_export_whose_client_has_gone_stops_and_is_not_logged(self):
         event = threading.Event()
         event.set()
+        recorder = _SpoolRecorder()
         for fmt in ("json", "csv", "zip"):
             with self.subTest(fmt):
-                self.assertEqual(self._export(event, fmt)[0].status_code, 499)
+                with recorder.patch():
+                    self.assertEqual(self._export(event, fmt)[0].status_code, 499)
+        # The temporary files of the JSON export and the export with files.
+        self.assertEqual([spool.closed for spool in recorder.opened], [True, True])
         # No data left the server.
         self.assertFalse(BoardExportLog.objects.filter(board=self.board).exists())
 
