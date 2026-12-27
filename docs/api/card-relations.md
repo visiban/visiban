@@ -408,10 +408,15 @@ A request that changes nothing also returns `200`, and records and sends nothing
 | `400` | `{"values": ["Send an object of field values."]}` | The body has no `values` object, or it has no keys or more than 30 |
 | `400` | `{"values": {"<key>": ["..."]}}` | One message per refused field (below); nothing is saved |
 | `400` | `{"values": ["This value was not accepted."]}` | The extension refused the values. Its own reason is never sent |
+| `401` | `{"detail": "..."}` | You are not authenticated |
 | `403` | `{"detail": "You can't edit this section."}` | You are below the edit role, or the section is read-only |
 | `403` | `{"detail": "You can only edit cards you created."}` | You are a member and somebody else created the card |
+| `404` | `{"detail": "No Board matches the given query."}` | No such board, or you cannot open it |
 | `404` | `{"detail": "No Card matches the given query."}` | No such card on this board, an archived card, or no such section for you. An extension above your role and one that does not exist read the same |
+| `429` | `{"detail": "..."}` | Over the general per-user API limit. Has a `Retry-After` header |
 | `503` | `{"detail": "This section could not be saved. Please try again.", "code": "extension_failed"}` | The extension failed. Nothing was saved |
+
+The `403` checks run before the archived check, so on an archived card someone who may not edit the section gets `403`. A read-only [personal access token](auth-tokens.md) also gets `403`.
 
 Field messages: "Choose one of the listed options.", "Enter a number.", "Enter a date as YYYY-MM-DD.",
 "Use at most 500 characters on one line." and, for a key that is unknown or not editable for you,

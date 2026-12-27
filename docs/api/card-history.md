@@ -134,6 +134,8 @@ Since 1.3 it also includes [link and file changes](card-content.md#link-and-file
 | `block_category_changed` | The old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized (since 1.3) |
 | `block_until_changed` | The old and new waiting date in `from_value` / `to_value` (ISO dates, `""` for none) and the reason in `item_text` (since 1.3) |
 
+Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) is listed as `extension_edited`. `from_value` and `to_value` are `""`: it says who and when, and names no extension, field or value.
+
 | Field | Type | Notes |
 |---|---|---|
 | `id` | integer | |
