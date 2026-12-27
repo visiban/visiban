@@ -30,7 +30,7 @@ from rest_framework.test import APIClient
 from accounts.models import MAINTENANCE_FACTS_CACHE_KEY, SiteSetting, User
 from boards.models import (
     Board, BoardMembership, Card, CardAttachment, CardChecklist, CardParentLink, CardReference,
-    CardMovement, Column, CustomFieldDefinition, CustomFieldSet, Label, Swimlane,
+    CardMovement, CardRelation, Column, CustomFieldDefinition, CustomFieldSet, Label, Swimlane,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
 from boards.tests.query_budget import warm_maintenance_state
@@ -2701,3 +2701,30 @@ class ShareComputedValuesQueryCountTests(TestCase):
             q for q in ctx.captured_queries
             if "computed_value_definitions" in q["sql"] or "custom_field_values" in q["sql"]
         ])
+
+
+class BoardRelationsQueryCountTests(TestCase):
+    """GET /api/v1/boards/{id}/relations/ costs the same for one relation or many (#1387)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="relq", password="x")
+        self.board, _, _ = _seed_board(self.user, n_cols=1, n_lanes=1, cards_per_cell=12)
+        self.cards = list(Card.objects.filter(board=self.board).order_by("pk"))
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def _get(self):
+        return self.client.get(f"/api/v1/boards/{self.board.id}/relations/")
+
+    def test_query_count_is_flat_in_the_relation_count(self):
+        CardRelation.objects.create(from_card=self.cards[0], to_card=self.cards[1], relation_type="blocks")
+        baseline = _query_count(self._get)
+        CardRelation.objects.bulk_create([
+            CardRelation(from_card=a, to_card=b, relation_type="relates_to")
+            for a, b in zip(self.cards, self.cards[1:], strict=False)
+        ])
+        self.assertEqual(self._get().data["total"], 12)
+        self.assertEqual(baseline, _query_count(self._get))
+        with CaptureQueriesContext(connection) as ctx:
+            self._get()
+        self.assertEqual(sum('"card_relations"' in q["sql"] for q in ctx.captured_queries), 1)

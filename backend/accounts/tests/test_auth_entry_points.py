@@ -167,6 +167,11 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
         "accounts.registration_tokens.registration_token_kind (registry Rule 4).",
         "api/v1/auth/registration/",
     ),
+    "accounts.views.SocialSignupView": _allow(
+        "Public: the Welcome step of a provider signup. Acts only on the attempt stashed in the caller's own "
+        "session; CSRF is enforced explicitly, and invites go through registration_token_kind (registry Rule 4).",
+        "api/v1/auth/social-signup/",
+    ),
     "accounts.views.VerifyEmailView": _allow(_EMAIL_KEY, "^api/v1/auth/registration/verify-email/?$"),
     "accounts.views.EmailConfirmRedirectView": _allow(
         "Public: redirect to the SPA confirm page.",
@@ -1880,8 +1885,8 @@ class AllauthAdapterEntryPointTests(SimpleTestCase):
     project's override, or a default that admits signups without an invite (or
     matches a disabled account) would run instead."""
 
-    SOCIAL_HOOKS = ("is_open_for_signup", "pre_social_login", "save_user")
-    ACCOUNT_HOOKS = ("is_open_for_signup", "save_user", "set_password")
+    SOCIAL_HOOKS = ("is_open_for_signup", "is_auto_signup_allowed", "pre_social_login", "save_user")
+    ACCOUNT_HOOKS = ("is_open_for_signup", "respond_email_verification_sent", "save_user", "set_password")
 
     def test_configured_adapters_are_the_projects(self):
         from accounts.adapter import RegistrationAdapter, SocialRegistrationAdapter

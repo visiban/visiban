@@ -5,7 +5,7 @@ Download a board as JSON, or as a ZIP with its files.
 **Why it matters:** JSON and ZIP carry far more than CSV when you import again, so check what each one carries.
 
 ## `GET /api/v1/boards/{id}/export/?format=json`
-Export the board as JSON (`application/json`). Same permissions as the CSV variant: board membership and the `export_min_role` threshold. Owners and site admins always bypass.
+Export the board as JSON (`application/json`). Same permissions as CSV: board membership and the `export_min_role` threshold, which owners and site admins always bypass.
 
 **Rate limit:** 20 exports/hour per authenticated user (scope: `board_export`). Exceeding the limit returns `429 Too Many Requests`.
 
@@ -51,7 +51,7 @@ On import with `history` on, every movement and activity entry is recorded under
 
 Only `assignee` is resolved to an account; source names never are. `imported_from_username` must be a string or `null`, at most 150 characters, with no NUL characters.
 
-Since 1.2, import also restores each card's `created_at` from the file, whatever the `history` option. It is used when it is not in the future and, with `history` on, not later than the card's first imported history entry (movement, activity or comment).
+Since 1.2, import also restores each card's `created_at`, whatever the `history` option, if it is not in the future and, with `history` on, not later than the card's first imported history entry (movement, activity or comment).
 
 Otherwise, or when the field is absent or unusable, the card is dated to the import. A bad `created_at` does not reject the file.
 
@@ -94,7 +94,7 @@ Additive: `schema_version` stays `2`, and an importer that predates these keys i
 - A reason is required, as on the [block endpoint](cards.md#block-and-unblock-since-13): a card with `blocked_at` but a missing or blank `blocked_reason`, or a `blocks` entry with a `blocked_at` but no reason, makes the import fail with `400` naming the card and entry, rather than importing a block with no reason. Reasons and resolutions are trimmed.
 - `blocks` is capped at 1000 entries per card and its text values at 500 characters. CSV export and import do not carry it.
 
-Also since 1.2, each swimlane object carries `custom_field_values` (keyed by [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) name), and a top-level `swimlane_custom_fields` array carries that schema. These are separate keys from the card-level pair because they are independent per-board sets on different objects.
+Also since 1.2, each swimlane object carries `custom_field_values` (keyed by [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) name), and a top-level `swimlane_custom_fields` array carries that schema. They are separate from the card-level keys because they are independent per-board sets on different objects.
 
 Both are additive, and JSON import restores them. A definition with `is_admin_only: true`, and any value under it, is omitted for a caller below `admin`, the same gate this export applies to a swimlane's `contact_email` and `notes`.
 
@@ -118,7 +118,7 @@ On JSON import with `history` on, each entry's movements, activities, blocks and
 
 Since 1.3, a top-level `relations` array, last in the payload, carries the board's [card relations](cards.md#relations-since-12): `{from, kind, to}`, where `kind` is `blocks` ("`from` blocks `to`") or `relates_to` (symmetric, written lower card id first), and `from` / `to` are **0-based indexes into this file's `cards` array**.
 
-A card in the file has no other key: it carries no id or UID, and a title (even with its swimlane) need not be unique, while the importer creates the cards in file order, so an index names the same card in the file and on the new board. This follows the file's existing cross-reference, a gate transition's `movement_index`.
+A card in the file has no other key (no id or UID, and titles need not be unique, even within a swimlane), but the importer creates cards in file order, so an index names the same card on the new board. This follows the file's other cross-reference, a gate transition's `movement_index`.
 
 - A tool that reorders, inserts or removes entries of `cards` must rewrite `relations` to match.
 - Cards are in `position` order, ties by card id, so the indexes are reproducible.
@@ -148,7 +148,7 @@ The design and its threat model: [Decision record](../adr/0021-member-export-imp
 
 `import_summary.notices` (since 1.3, JSON import only) is an array of strings: facts about the restore that lost nothing from the file. It currently holds one entry, that the board's export restriction (`export_min_role`) was reset to the default because a file does not carry it. Unlike `warnings`, it is present on every JSON import; clients should ignore unknown entries.
 
-Both export formats read the card rows in chunks of 500 (since 1.3): the cards and their related rows (movements, comments and the rest) are fetched from the database one chunk at a time rather than for the whole board at once.
+Since 1.3 both export formats fetch cards and their related rows (movements, comments and the rest) from the database in chunks of 500, not the whole board at once.
 
 - **CSV** (since 1.3): the response is also streamed, one chunk of cards at a time, so the memory used to build it is bounded by the chunk rather than the board (bytes a slow client has not yet read still wait in the reverse proxy's or server's buffer). The bytes are the same as before; the response has no `Content-Length` header.
 - **JSON** (since 1.3): the document is written one card at a time to a temporary file on the server, and the response starts only when the file is complete. The cards held in memory at once are bounded by the chunk rather than the board (the card id list, `relations`, `members` and the other sections are still held whole), and an error on any card is still an error status, never a cut-off `200`. A larger export is on disk while it is built and sent, and that file is removed when the export ends. The response carries `Content-Length`, so a download that stops early is seen as incomplete. The bytes are the same as before. `board.json` in an [export with files](#get-apiv1boardsidexportformatzip) is written the same way.
@@ -157,7 +157,7 @@ Both export formats read the card rows in chunks of 500 (since 1.3): the cards a
 - **Concurrent changes:** no snapshot is held across chunks, but cards come in the order of that id list, so no card appears twice and a card that exists throughout the export is never skipped, even if cards move meanwhile. A card deleted while the export runs may be left out, and one deleted after it was exported is not also listed in `deleted_card_history`.
 - **Size:** there is no size limit, so a board that exported before still exports.
 
-Because the CSV is streamed, an error after the first chunk (a database outage, for example) cannot change the `200` status already sent. The server logs `CSV export of board <id> failed after the response started` and stops without terminating the body, so the download stays unfinished until the client or reverse proxy times it out, and fails. Treat a CSV download that did not complete as incomplete.
+A streamed CSV cannot change the `200` already sent if an error (a database outage, for example) follows the first chunk. The server logs `CSV export of board <id> failed after the response started` and stops without terminating the body, so the download stays unfinished until the client or reverse proxy times it out, and fails. Treat a CSV download that did not complete as incomplete.
 
 A reverse proxy must speak HTTP/1.1 to the backend to detect a response cut off by a server restart. The bundled nginx (1.30) does by default, while with HTTP/1.0 upstream, a streamed body ends when the connection closes and a partial file can look complete (set `proxy_http_version 1.1` on an older nginx). An error in the first chunk is still a `500`.
 
@@ -207,7 +207,7 @@ Each swimlane also carries `default_team`, the usernames of its [default team](.
 - The file carries no ids, and the numbers are not exported.
 - Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
 
-On JSON import every name is matched only against the fields, labels and columns of the file itself, as created on the new board; other keys such as ids are ignored. The rules:
+JSON import matches every name only against the file's own fields, labels and columns, as created on the new board; other keys such as ids are ignored. The rules:
 
 - `400` for any of these:
     - a value that is not a list, or an entry that is not an object;
@@ -239,7 +239,7 @@ Not exported: health history, the setting-change log and the override log. A dup
 
 Since 1.3, each swimlane object also carries its [limits](board-swimlanes.md#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids.
 
-All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
+All four are additive (`schema_version` stays `2`); JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
 
 Since 1.3, the export carries [sub-columns and tracks](cards.md#gated-stages-and-gate-transitions-13-1102) and dimension fields, all additive (`schema_version` stays `2`; an older file without the keys imports as a plain board):
 
@@ -262,7 +262,7 @@ Since 1.3, these lists and keys have a stated order, so it does not depend on ho
 - The keys of each card's `custom_field_values`, `custom_field_values_changed_at` and `dimension_plans` follow the field definitions' display order.
 - Each card's `comments` and `activities` are oldest first and its `checklist` is in checklist order. Entries that tie come out the same way on every export of an unchanged board.
 
-This applies to the JSON export and is not a promise that two export files are byte-identical.
+This covers the JSON export and does not promise byte-identical files.
 
 ```json
 {
@@ -407,7 +407,7 @@ The JSON export lists files but does not carry their bytes; a plain import shows
 The export is recorded in [export history](board-export.md#get-apiv1boardsidexport-history) before the first byte is sent, with `export_format: "zip"`. A file whose stored copy is missing or unreadable is listed in `board.json` but not carried, and is not counted in the log's `file_count` or `file_bytes`; the import shows it as "File not included". If reading a file fails after the download started, the response is never ended as if it were complete: the client sees a failed download.
 
 ### `?format=zip&estimate=true`
-Returns the size of the board's files without building an archive, and what the export leaves out, so a client can warn before a download. Same permission, demo and `export_min_role` gates as the export. It is not recorded in export history and spends no `board_export` or `board_export_files` budget, but it counts toward the default per-user API limit (`user` scope), because it runs link counts.
+Returns the size of the board's files and what the export leaves out, without building an archive, so a client can warn before downloading. Same permission, demo and `export_min_role` gates as the export. It is not recorded in export history and spends no `board_export` or `board_export_files` budget, but it counts toward the default per-user API limit (`user` scope), because it runs link counts.
 
 ```json
 { "file_count": 12, "file_bytes": 48213907, "max_bytes": 1073741824, "links_left_out": 3, "can_export_group": true }

@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "dev:style-guide": "vite --config vite.styleguide.config.ts",
+    "build:style-guide": "vite build --config vite.styleguide.config.ts",
     "lint": "eslint src/",
     "lint:typeaware": "npm run lint:typeaware:app && npm run lint:typeaware:test-ad && npm run lint:typeaware:test-rest && npm run lint:typeaware:default-project",
     "lint:typeaware:app": "eslint -c eslint.typeaware.config.js src/ --ignore-pattern \"src/test/**\"",

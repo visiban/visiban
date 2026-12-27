@@ -251,8 +251,18 @@ A **custom field** is a named, typed value that a board admin adds to every card
 The **Matrix** is a read-only view of the board with one row per card and one column per check.
 
 - **Belongs to:** the board; it appears once the board has a check.
-- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd> to cycle Cards, Children and Matrix (not on phones).
+- **Where do I find it?** **View › Show as › Matrix**, or press <kbd>M</kbd> to cycle the views the board offers (not on phones).
 - **Full section:** [Matrix view](dimension-matrix.md#dimension-matrix).
+
+### Relations view
+
+<a id="concept-relations-view"></a>
+
+**Relations view** is a read-only map, or list, of the cards on a board that block or relate to each other.
+
+- **Belongs to:** the board; **View** offers it once a card is blocked by another card.
+- **Where do I find it?** **View › Show as › Relations**, or press <kbd>M</kbd> to cycle the views the board offers (not on phones).
+- **Full section:** [Relations view](card-relations.md#relations-view).
 
 ### Field set
 

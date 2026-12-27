@@ -173,7 +173,7 @@ describe('SwimlaneRow commitment bar (#2931)', () => {
     const bar = screen.getByTestId('commitment-bar')
     fireEvent.mouseDown(bar, { clientX: 50 })
     fireEvent.mouseUp(window, { clientX: 50 })
-    expect(onInsertColumn).toHaveBeenCalledWith(12)
+    expect(onInsertColumn).toHaveBeenCalledWith(12, expect.objectContaining({ anchor: expect.any(HTMLElement) }))
   })
 })
 

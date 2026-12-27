@@ -164,7 +164,7 @@ A focusable child inside a clipping parent (`truncate`, `overflow-hidden`) needs
 
 `focus-visible:` is permitted only on elements that receive programmatic focus from drag-and-drop libraries (e.g. `CardItem` while a drag is mid-flight) where suppressing the ring during pointer drag is intentional.
 
-**Gate for any PR that touches interactive elements:** run `grep -r "focus-visible:ring" frontend/src/`. If any new instances appear outside the documented DnD exception, switch them to `focus:`. Issues #933, #949, and #983 all closed the same regression — keep this rule visible so it does not recur.
+**Gate for any PR that touches interactive elements:** run `grep -r "focus-visible:ring" frontend/src/`. If any new instances appear outside the documented DnD exception, switch them to `focus:`. #933, #949 and #983 each fixed this. Rendered guide: `npm run dev:style-guide` (`docs/development/style-guide.md`).
 
 **Confirmation-dialog Cancel buttons need a ring too.** The Quiet "Cancel" button in a confirm or destructive-action dialog is a real tab stop and the keyboard user's safe escape path — it must carry `focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`, not only the primary or danger action button.
 

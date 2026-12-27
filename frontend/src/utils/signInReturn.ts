@@ -7,8 +7,11 @@
  */
 export const RETURN_TO_KEY = "returnTo";
 
+/** Where the backend sends a first provider sign-in that needs a human (#1318). */
+export const WELCOME_PATH = "/welcome";
+
 /** Routes a signed-out visitor can open without signing in, or that manage their own return. */
-const NOT_REMEMBERED = ["/login", "/join/", "/share/", "/confirm-email/", "/forgot-password", "/reset-password/"];
+const NOT_REMEMBERED = ["/login", "/join/", "/share/", "/confirm-email/", "/forgot-password", "/reset-password/", WELCOME_PATH];
 
 /**
  * Same-origin in-app paths only. A value such as `//evil.example`, `/\evil.example`, or

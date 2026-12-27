@@ -107,6 +107,7 @@ export function movementActivityEntry(m: CardMovement): ActivityEntry {
       headline: `created ${title}`,
       subject: m.card_title || undefined,
       detail: "",
+      cardUid: m.card_uid || undefined,
     };
   }
   return {
@@ -117,6 +118,7 @@ export function movementActivityEntry(m: CardMovement): ActivityEntry {
     headline: `moved ${title}`,
     subject: m.card_title || undefined,
     detail: `${m.from_column_name} → ${m.to_column_name}`,
+    cardUid: m.card_uid || undefined,
   };
 }
 
