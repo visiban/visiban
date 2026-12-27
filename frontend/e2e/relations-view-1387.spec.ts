@@ -76,8 +76,8 @@ test.describe('map, 1280', () => {
     await page.keyboard.press('m')
     await expect(page.getByTestId('relations-count')).toHaveText('9 relations between 9 cards')
     await node(page, /^Usage export spec/).click()
-    const sheet = page.getByRole('dialog').filter({ hasText: 'Usage export spec' })
-    // The card sheet is its own chunk, slow on a cold dev server.
+    const sheet = page.getByRole('dialog', { name: 'Usage export spec' })
+    // By name: the sheet's title is an editable field, which hasText does not read.
     await expect(sheet).toBeVisible({ timeout: 15_000 })
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
@@ -144,7 +144,7 @@ test.describe('map, 768 touch', () => {
       expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
     await node(page, /^Usage export spec/).tap()
-    await expect(page.getByRole('dialog').filter({ hasText: 'Usage export spec' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('dialog', { name: 'Usage export spec' })).toBeVisible({ timeout: 15_000 })
   })
 })
 
