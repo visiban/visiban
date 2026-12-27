@@ -295,3 +295,23 @@ class OtherSurfacesTests(ParentMoveFixture):
         imported = CardActivity.objects.filter(event_type=EV.PLANNED_RELEASED).exclude(card=child)
         self.assertEqual(imported.count(), 1)
         self.assertIsNone(imported.get().cause_movement_id)
+
+
+class BoardFeedTests(ParentMoveFixture):
+    """The board timeline (#446) shares ``build_entries``, so it judges each viewer the same way."""
+
+    def feed_parent_move(self, child, user):
+        r = client_for(user).get(f"/api/v1/boards/{self.cboard.pk}/timeline/", {"event_types": "system"})
+        self.assertEqual(r.status_code, 200, r.content)
+        entries = [
+            e for e in r.json()["results"]
+            if e["event_type"] == "planned_released" and e["card"]["id"] == child.pk
+        ]
+        self.assertEqual(len(entries), 1)
+        self.assertIn("parent_move", entries[0]["data"])
+        return entries[0]["data"]["parent_move"]
+
+    def test_the_board_feed_names_the_parent_only_to_a_reader_of_its_board(self):
+        child = self.released_child()
+        self.assertEqual(self.feed_parent_move(child, self.maya)["title"], SECRET_TITLE)
+        self.assertIsNone(self.feed_parent_move(child, self.sam))

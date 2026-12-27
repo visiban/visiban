@@ -298,6 +298,7 @@ fails closed.
 | Public share link: computed values (#3224) | `boards/views/share.py` `ShareBoardView.get`; `boards/services/public_share.py` `public_computed_values` | Built only after the share gate, from an explicit allow-list |
 | Board relations read (#1387) | `boards/services/board_relations.py` `relations_for_board`; `boards/views/boards.py` `BoardViewSet.relations` | Any role on the board; both ends same-board and live; ids only. Absent from share links and MCP |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver`, `send_test` | A delivery is one change-feed row as a viewer reads it |
+| Board timeline (#446) | `boards/views/analytics.py` `BoardAnalyticsMixin.timeline`; `boards/services/timeline.py` `board_timeline_page` | Any board role, as each card's timeline. Entries come from `build_entries`, which the card timeline also uses; a deleted card shows its movements only. Tests: `boards/tests/test_board_timeline_446.py` |
 | Override reason (#1923) | `boards/services/cards.py` `record_overrides`; `CardActivity` `override_used` | Same exposure as `Card.blocked_reason` |
 
 **WebSocket (group), Rule 10:**

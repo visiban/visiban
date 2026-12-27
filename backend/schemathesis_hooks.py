@@ -783,6 +783,7 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{id}/share/": {"id": "board_pk"},
     "/api/v1/boards/{id}/star/": {"id": "board_pk"},
     "/api/v1/boards/{id}/summary/": {"id": "board_pk"},
+    "/api/v1/boards/{id}/timeline/": {"id": "board_pk"},  # #446
     "/api/v1/auth/tokens/{id}/": {"id": "pat_id"},
     # ── Group routes (#1125) — group_pk seeded via board.group, now that
     # seed_demo_data attaches the demo board to a demo Group.

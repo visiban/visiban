@@ -24,7 +24,6 @@ from drf_spectacular.utils import (
 from django.conf import settings as django_settings
 from accounts.models import User, get_uploads_enabled
 from accounts.permissions import TokenHasScope
-from accounts.serializers import BoardUserSerializer
 from visiban.exceptions import INVALID_QUERY_PARAM, INVALID_QUERY_PARAM_SCHEMA, CodedValidationError
 from visiban.request_shape import (
     MAX_OFFSET, OFFSET_QUERY_PARAMETER, parse_offset, query_text, require_json_object,
@@ -41,11 +40,11 @@ from ..services.swimlane_team import default_assignee_id
 from ..services import card_extensions, card_links, planned_children
 from ..services import cards as card_services
 from ..services import storage_budget
+from ..services import timeline as timeline_service
 from ..services.storage_budget import format_bytes as _format_bytes
 from ..services.notifications import (
     card_watcher_ids, create_notifications, notify_checklist_item_assigned, quoted_card_verb,
 )
-from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
 from ..services.stage_history import stage_history
 from ..rich_text import comment_body_errors
@@ -856,12 +855,6 @@ _CARD_UPDATE_SCHEMA = extend_schema(
 # ---------------------------------------------------------------------------
 # CardViewSet
 # ---------------------------------------------------------------------------
-
-# Activity types whose ``item_text`` names the checklist item (#2199) or the
-# custom field (#1921): ``CardActivity.ITEM_TEXT_EVENT_TYPES``, shared with
-# JSON import. The other checklist events already carry the item text in from/to.
-_ITEM_TEXT_EVENT_TYPES = CardActivity.ITEM_TEXT_EVENT_TYPES
-
 
 def _record_checklist_assign_due(card, item, actor, *, old_assignee, old_due):
     """Record History rows for a checklist item's assignee and due-date changes (#445).
@@ -1980,59 +1973,9 @@ class CardViewSet(viewsets.ModelViewSet):
     # Unified timeline endpoint (#746)
     # ---------------------------------------------------------------------------
 
-    # Maps ?event_types filter group names to their concrete event_type values
-    # in CardActivity. "move" is handled separately (CardMovement items).
-    _TIMELINE_ACTIVITY_GROUPS = {
-        # Since 1.3: edits (#3136) and deletions (#3137).
-        "comment": ["comment_added", "comment_edited", "comment_deleted"],
-        "field": [
-            "priority_change", "weight_change", "assignee_change",
-            "label_change", "title_change", "description_change", "due_date_change",
-            # The typed Next action (#2893).
-            "next_action_change",
-            # Manual block state (#1149) is a field of the card.
-            "blocked", "unblocked",
-            # Since 1.3 (#3020): the open block's category.
-            "block_category_changed",
-            # Since 1.3 (#1842): the open block's "Waiting until" date.
-            "block_until_changed",
-            # Every custom field value change (#1921), dimension or not.
-            "custom_field_changed",
-            # Since 1.3 (#2703): dimension plan edits.
-            "dimension_owner_changed", "dimension_next_action_changed",
-            "dimension_target_date_changed",
-            # Since 1.3 (#2452): a card extension's record was edited.
-            "extension_edited",
-        ],
-        "checklist": [
-            "checklist_item_added", "checklist_item_checked",
-            "checklist_item_unchecked", "checklist_item_deleted",
-            # #445 (architect R3b): per-item assignee and due-date changes.
-            "checklist_item_assigned", "checklist_item_due_changed",
-        ],
-        # Since 1.3 (#2890): file edits and links share the files group.
-        "attachment": [
-            "attachment_added", "attachment_deleted", "attachment_changed",
-            "reference_added", "reference_removed", "reference_changed",
-        ],
-        "system": [
-            "archived", "reactivated",
-            # Since 1.3 (#1104): cross-board parent/child link changes.
-            "parent_linked", "parent_unlinked", "child_linked", "child_unlinked",
-            # Since 1.3 (#2208): the other end's whole board was deleted.
-            "children_removed_board_deleted", "parent_removed_board_deleted",
-            # Since 1.3 (#2371): planned children.
-            "planned_released", "needed_changed",
-            # Since 1.3 (#1923): a limit overridden with force.
-            "override_used",
-            # Since 1.3 (#3137): same-board relations added or removed.
-            "relation_added", "relation_removed",
-        ],
-    }
-    # Every group timeline() accepts, as published in the schema (#1975).
-    # Derived from the map above so the enum cannot drift from the validation.
-    # "gate" (#2365) is CardGateTransition rows, like "move" a source of its own.
-    _TIMELINE_EVENT_GROUPS = ["move", "gate", *_TIMELINE_ACTIVITY_GROUPS]
+    # Shared with the board timeline (#446); see ``services/timeline.py``.
+    _TIMELINE_ACTIVITY_GROUPS = timeline_service.ACTIVITY_GROUPS
+    _TIMELINE_EVENT_GROUPS = timeline_service.EVENT_GROUPS
 
     @extend_schema(
         summary="Unified, paginated timeline of card movements and field-change activities",
@@ -2251,130 +2194,9 @@ class CardViewSet(viewsets.ModelViewSet):
             "activity", CardActivity.objects.filter(card=card).select_related("actor", "assigned_by"),
         )
 
-        # --- Build the page's entries ---
-        raw_entries: list[dict] = []
-
-        for m in page_movements:
-            actor_obj = m.moved_by
-            raw_entries.append({
-                "id": m.id,
-                "kind": "move",
-                "ts": m.moved_at,
-                "actor": actor_obj,
-                "event_type": m.movement_type or "move",
-                "imported_from_username": m.imported_from_username,
-                "data": {
-                    "id": m.id,
-                    "from_column": m.from_column_id,
-                    "from_column_name": m.from_column_name,
-                    "to_column": m.to_column_id,
-                    "to_column_name": m.to_column_name,
-                    "from_swimlane": m.from_swimlane_id,
-                    "from_swimlane_name": m.from_swimlane_name,
-                    "to_swimlane": m.to_swimlane_id,
-                    "to_swimlane_name": m.to_swimlane_name,
-                    "moved_at": m.moved_at.isoformat(),
-                    "movement_type": m.movement_type,
-                    "notes": m.notes,
-                    # Additive (#2365): the gate position the move recorded
-                    # (#1102), null when neither column is a split stage.
-                    "from_gates_passed": m.from_gates_passed,
-                    "from_gates_open": m.from_gates_open,
-                    "to_gates_passed": m.to_gates_passed,
-                    # Additive (#2655): the Warn record, null unless the card
-                    # entered a ``warn`` column with unmet requirements.
-                    "entry_unmet": warn_record_items(m.entry_unmet),
-                },
-            })
-
-        # Gate entries (#2365): ``data`` is the CardGateTransition REST shape
-        # (security invariant Rule 10), serialized in one pass over rows whose
-        # actor was select_related, so the page adds no per-row query.
-        gate_data = CardGateTransitionSerializer(page_gates, many=True).data if page_gates else []
-        for g, g_data in zip(page_gates, gate_data):
-            raw_entries.append({
-                "id": g.id,
-                "kind": "gate",
-                "ts": g.created_at,
-                "actor": g.actor,
-                "event_type": "gate_passed" if g.kind == CardGateTransition.Kind.PASS else "gate_reopened",
-                "imported_from_username": g.imported_from_username,
-                "data": g_data,
-            })
-
-        # Block durations for the unblocked entries (#1149): an `unblocked`
-        # activity is written in the transaction that closes its CardBlock,
-        # just after it, so it belongs to the latest block closed at or
-        # before the activity's time. One query over this card's closed
-        # blocks, only when the page has an unblocked entry.
-        block_spans = []
-        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in page_activities):
-            block_spans = list(
-                card.blocks.filter(unblocked_at__isnull=False)
-                .order_by("unblocked_at")
-                .values_list("blocked_at", "unblocked_at")
-            )
-
-        def _block_duration(activity):
-            match = None
-            for blocked_at, unblocked_at in block_spans:
-                if unblocked_at > activity.created_at:
-                    break
-                match = (blocked_at, unblocked_at)
-            if match is None:
-                return None
-            return max(0, int((match[1] - match[0]).total_seconds()))
-
-        # The parent moves behind this page's planned releases (#2551), for the
-        # parents this viewer can open; no query when the page has none.
-        parent_moves = planned_children.release_moves_for_viewer(page_activities, request.user)
-
-        for a in page_activities:
-            actor_obj = a.actor
-            data = {
-                "event_type": a.event_type,
-                "from_value": a.from_value,
-                "to_value": a.to_value,
-            }
-            if a.event_type in _ITEM_TEXT_EVENT_TYPES:
-                # Additive key (#2199), present only on checklist assignee and
-                # due-date entries and custom_field_changed (#1921, the field
-                # name); null on rows written before 1.3.
-                data["item_text"] = a.item_text
-            if a.event_type == CardActivity.EventType.OVERRIDE_USED:
-                # Additive key (#2594), present only on override_used entries:
-                # who assigned the card on an assignee override, in the slim
-                # shape ``actor`` uses. Null on admin overrides, on rows
-                # written before it existed, on imported rows and once the
-                # assigner's account is deleted; History then names no one.
-                data["assigned_by"] = (
-                    BoardUserSerializer(a.assigned_by).data if a.assigned_by_id and a.assigned_by else None
-                )
-                # Additive key (#2571): the column the override applied to, null on
-                # rows written before it existed.
-                data["column_name"] = a.column_name
-            if a.event_type == CardActivity.EventType.UNBLOCKED:
-                # Additive key (#1149), present only on unblocked entries;
-                # null when no closed block matches (e.g. an imported entry
-                # whose block history was not imported).
-                data["block_duration_seconds"] = _block_duration(a)
-            if a.event_type == CardActivity.EventType.PLANNED_RELEASED:
-                # Additive key (#2551), present only on planned_released
-                # entries. Null for every reason alike, a parent this viewer
-                # cannot open included (Rule 19).
-                data["parent_move"] = parent_moves.get(a.pk)
-            raw_entries.append({
-                "id": a.id,
-                "kind": "activity",
-                "ts": a.created_at,
-                "actor": actor_obj,
-                "event_type": a.event_type,
-                "imported_from_username": a.imported_from_username,
-                "data": data,
-            })
-
-        # --- Back into the merged order ---
-        page = sorted(raw_entries, key=lambda e: page_rank[e["kind"], e["id"]])
+        # --- Build the page's entries, back in the merged order ---
+        entries = timeline_service.build_entries(page_movements, page_gates, page_activities, request.user)
+        page = [entries[key] for key in page_rank if key in entries]
 
         # --- Build next/previous URLs ---
         base_url = request.build_absolute_uri(request.path)

@@ -30,7 +30,8 @@ import SummaryWidgets from "./SummaryWidgets";
 import { useJoinedToast } from "../Common/useJoinedToast";
 import AnalyticsView from "./LazyAnalyticsView";
 import { clearAnalyticsParams } from "./flowMetrics/analyticsUrlState";
-import MovementHistoryView from "./MovementHistoryView";
+import HistoryView from "./HistoryView";
+import { HISTORY_MODE_PARAM } from "./historyMode";
 import { useBoardSocket } from "../../hooks/useBoardSocket";
 import { useFirstOpenReplay } from "../../hooks/useFirstOpenReplay";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -1934,6 +1935,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [dndAnnouncement, setDndAnnouncement] = useState("");
   const dndHoverThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
+  const [historySheet, setHistorySheet] = useState(false);
   const [sheetStep, setSheetStep] = useState<{ cardId: number; via: "previous" | "next" } | null>(null);
   useEffect(() => { if (!selectedCard) setSheetStep(null); }, [selectedCard]);
   // Card summary (#2273, #2892): the editable or read-only side sheet that Shift+click, Shift+Enter and the
@@ -2542,6 +2544,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         prev.set("view", v);
         // The Analytics filters, breakdown and sub-view belong to that tab (#2318): leaving it resets them, as before.
         if (v !== "analytics") clearAnalyticsParams(prev);
+        // So does History's list (#446): the view opens on Moves again.
+        if (v !== "history") prev.delete(HISTORY_MODE_PARAM);
         return prev;
       },
       { replace: true }
@@ -2565,6 +2569,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => {
     if (view === "history") setDrawerView(null);
   }, [view]);
+  // History draws the sheet only for a card opened from it: a sheet that was open on the board when `h` or the
+  // palette came here stays out of the way, as before #446.
+  useEffect(() => {
+    if (view !== "history" || !selectedCard) setHistorySheet(false);
+  }, [view, selectedCard]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
   const lastHoveredSwimlaneId = useRef<number | null>(null);
@@ -2901,7 +2910,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (openNow && openNow.id !== cards[0].id && cardDraftBlocks(() => { void runCardActionRef.current(cardIds, action, value); })) return;
         clearSelection();
         setSelectedCard(cards[0]);
-        // Only the board and analytics views render the card sheet.
+        // The board and Analytics show the sheet in place; from any other view the card opens on the board.
         if (viewRef.current !== "board" && viewRef.current !== "analytics") setView("board");
         if (action !== "open") setBlockFormRequest({ mode: action, seq: Date.now() });
         return;
@@ -3308,6 +3317,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setSheetStep(detail.via === "previous" || detail.via === "next" ? { cardId: card.id, via: detail.via } : null);
         clearSelection();
         setSelectedCard(card);
+        setHistorySheet(viewRef.current === "history");
         // The lens branch renders no CardDetail; a native card must open on the board.
         if (viewRef.current === "lens") setViewRef.current("board");
       }
@@ -5823,12 +5833,67 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     );
   }
 
+  // Analytics and History open the card sheet over themselves, so closing it leaves you where you were.
+  const openCardOverTab = (cardId: number) => {
+    const card = board.cards.find((c) => c.id === cardId);
+    if (!card) return;
+    const open = () => { clearSelection(); setSelectedCard(card); setHistorySheet(view === "history"); };
+    if (card.id !== selectedCard?.id && cardDraftBlocks(open)) return;
+    open();
+  };
+  const tabCardSheet = () => selectedCard && (
+    <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
+      <CardDetail
+        // Remount on card change (#449). CardDetail seeds localCard and its
+        // collapsible-section state from useState(card) initializers. Its only
+        // prop-sync is a version-keyed effect for the Move popover and the
+        // card's location (#1773), so without a key, opening a different card from
+        // a relation row would render the previous card's title, weight and
+        // relations while the new card's data loads.
+        key={selectedCard.id}
+        card={liveSelectedCard ?? selectedCard}
+        board={board}
+        onOpenCardSections={openCardSections}
+        childCardsPointer={childCardsPointer}
+        onOpenBoardHistory={openBoardHistory}
+        onClose={() => setSelectedCard(null)}
+        onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
+        onUpdated={onCardDetailUpdated}
+        onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
+        // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
+        onMoveCard={async (...args) => onMoveCard(...args)}
+        onForceMoveCard={(...args) => forceMoveCardTo(...args)}
+        onEntryFillIn={onEntryFillIn}
+        movesPaused={movesPaused}
+        // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
+        cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
+        // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
+        adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds, cardStepDrawn)}
+        stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
+        userDateFormat={userDateFormat}
+        userTimeFormat={userTimeFormat}
+        userTimezone={userTimezone}
+        currentUser={currentUser}
+        closeEditorOnEnter={closeEditorOnEnter}
+        refreshSignal={cardDetailRefreshTick}
+        childrenRefreshSignal={childrenRefreshTick}
+        extensionRefreshSignal={extensionRefreshTick}
+        blockFormRequest={blockFormRequest}
+        tabRequest={tabRequest}
+        backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
+        backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
+        focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
+      />
+    </SectionErrorBoundary>
+  );
+
   if (view === "history") {
     return (
       tabShell(<>
-        <SectionErrorBoundary section="Movement history">
-          <MovementHistoryView board={board} currentUser={currentUser} />
+        <SectionErrorBoundary section="History">
+          <HistoryView board={board} urlSource={{ searchParams, setSearchParams }} currentUser={currentUser} onOpenCard={openCardOverTab} cardOpen={historySheet} />
         </SectionErrorBoundary>
+        {historySheet && tabCardSheet()}
       </>)
     );
   }
@@ -5842,13 +5907,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             urlSource={{ searchParams, setSearchParams }}
             currentUserRole={board.current_user_role}
             onEditThresholds={isAdmin && !demoMode ? openStalenessSetting : undefined}
-            onOpenCard={(cardId) => {
-              const card = board.cards.find((c) => c.id === cardId);
-              if (!card) return;
-              const open = () => { clearSelection(); setSelectedCard(card); };
-              if (card.id !== selectedCard?.id && cardDraftBlocks(open)) return;
-              open();
-            }}
+            onOpenCard={openCardOverTab}
             swimlanes={board.swimlanes}
             labels={board.labels}
             columns={board.columns}
@@ -5863,51 +5922,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onGoToBoard={openBoardSlice}
           />
         </SectionErrorBoundary>
-        {selectedCard && (
-        <SectionErrorBoundary section="Card detail" key={selectedCard.id} onDismiss={() => setSelectedCard(null)}>
-          <CardDetail
-            // Remount on card change (#449). CardDetail seeds localCard and its
-            // collapsible-section state from useState(card) initializers. Its only
-            // prop-sync is a version-keyed effect for the Move popover and the
-            // card's location (#1773), so without a key, opening a different card from
-            // a relation row would render the previous card's title, weight and
-            // relations while the new card's data loads.
-            key={selectedCard.id}
-            card={liveSelectedCard ?? selectedCard}
-            board={board}
-            onOpenCardSections={openCardSections}
-            childCardsPointer={childCardsPointer}
-            onOpenBoardHistory={openBoardHistory}
-            onClose={() => setSelectedCard(null)}
-            onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
-            onUpdated={onCardDetailUpdated}
-            onArchived={(id) => { onCardArchived(id); setSelectedCard(null); showArchiveToast(); }}
-            // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
-            onMoveCard={async (...args) => onMoveCard(...args)}
-            onForceMoveCard={(...args) => forceMoveCardTo(...args)}
-            onEntryFillIn={onEntryFillIn}
-            movesPaused={movesPaused}
-            // Phone only (#2359): the summary's reorder, in the detail panel a tap opens (#2358).
-            cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
-            // Previous / Next (Alt+↑ / Alt+↓, #2905): the visible cards in board order.
-            adjacentCardIds={computeAdjacentCardIds(board.cards, board.columns, renderedLanes, liveSelectedCard ?? selectedCard, filteredCardIds, cardStepDrawn)}
-            stepFocus={sheetStep && sheetStep.cardId === (liveSelectedCard ?? selectedCard)?.id ? sheetStep.via : null}
-            userDateFormat={userDateFormat}
-            userTimeFormat={userTimeFormat}
-            userTimezone={userTimezone}
-            currentUser={currentUser}
-            closeEditorOnEnter={closeEditorOnEnter}
-            refreshSignal={cardDetailRefreshTick}
-            childrenRefreshSignal={childrenRefreshTick}
-            extensionRefreshSignal={extensionRefreshTick}
-            blockFormRequest={blockFormRequest}
-            tabRequest={tabRequest}
-            backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
-            backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
-            focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
-          />
-        </SectionErrorBoundary>
-        )}
+        {tabCardSheet()}
       </>, undefined, !isPhone)
     );
   }
