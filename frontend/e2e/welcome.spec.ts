@@ -69,14 +69,15 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 568]] as const) {
     })
 
     test('a field error, then an account in use', async ({ page }) => {
-      await mockWelcome(page, { post: { status: 400, body: { email: ['User is already registered with this e-mail address.'], username: ['A user with that username already exists.'] } } })
+      await mockWelcome(page, { pending: { provider: 'oidc' }, post: { status: 400, body: { email: ['User is already registered with this e-mail address.'], username: ['A user with that username already exists.'] } } })
       await page.goto('/welcome')
       await page.getByRole('button', { name: 'Create account' }).click()
       await expect(page.getByLabel('Username')).toBeFocused()
       await expect(page.getByLabel('Username')).toHaveAccessibleDescription('A user with that username already exists.')
       await expectNoOverflow(page)
       await page.getByRole('button', { name: 'Sign in to that account' }).click()
-      await expect(page.getByTestId('account-exists-banner')).toContainText("we'll connect GitLab for next time")
+      await expect(page.getByTestId('account-exists-banner')).toContainText(`we'll connect ${LONG_SSO} for next time`)
+      expect(await page.getByTestId('account-exists-banner').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     })
 
     test('expired', async ({ page }) => {
@@ -119,6 +120,18 @@ test('"Sign in instead" drops the sign-up', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in instead' }).click()
   await expect(page.getByTestId('login-page')).toBeVisible()
   expect(state.dropped).toBe(1)
+})
+
+test('a long name never cuts the username out of the toast on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await routeAuth(page)
+  const username = 'maximiliana.featherstonehaugh-cholmondeley'
+  const user = { ...USER, username, display_name: 'Maximiliana Alexandrina Featherstonehaugh-Cholmondeley of Northwind Traders International' }
+  await page.route('**/api/v1/auth/user/', (route) => route.fulfill(json({ status: 200, body: user })))
+  await page.goto('/?signed_up=1')
+  const line = page.getByTestId('signup-welcome').getByText(`Your username is @${username}. You can change it in Settings.`)
+  await expect(line).toBeInViewport({ ratio: 1 })
+  expect(await line.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 })
 
 test('a silent sign-up shows the toast and cleans the URL', async ({ page }) => {

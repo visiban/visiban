@@ -266,6 +266,13 @@ class StashTests(WelcomeTestCase):
         callback(self.client, "gitlab", gitlab_payload(uid=9, email="held@example.com"))
         self.assertExpired(self.submit(pending))
 
+    def test_a_failed_or_canceled_callback_clears_it(self):
+        pending = self.start()
+        # GitLab's own callback URL with an error and no state: a real failed sign-in.
+        self.client.get("/accounts/gitlab/login/callback/", {"error": "access_denied"})
+        self.assertNotIn(STASH, self.client.session)
+        self.assertExpired(self.submit(pending))
+
     def test_delete_drops_it(self):
         pending = self.start()
         self.assertEqual(self.client.delete(API).status_code, 204)
@@ -318,6 +325,7 @@ class StashAbsentInputTests(SimpleTestCase):
         cases = [None, "text", {}, full]
         cases += [{k: v for k, v in full.items() if k != missing} for missing in full]
         cases += [{**full, "expires_at": "soon"}, {**full, "signup_id": ""}, {**full, "login": None}]
+        cases += [{**full, "login": login} for login in ("text", 5, {"account": None}, {"account": {}, "user": 3})]
         for data in cases:
             with self.subTest(data=data):
                 pending, session = self._load(data)
@@ -528,6 +536,7 @@ class AddressInUseTests(WelcomeTestCase):
                 cache.clear()
                 response = self.submit(pending, email=email)
                 self.assertEqual((response.status_code, response.json()), (400, IN_USE))
+                self.assertIn("sessionid", response.cookies)
                 rest = self.rest(email)
                 self.assertEqual((rest.status_code, rest.json()), (400, IN_USE))
                 stash = self.client.session.get(PENDING_CONNECT_SESSION_KEY)
@@ -541,6 +550,19 @@ class AddressInUseTests(WelcomeTestCase):
         self.assertEqual(mail.outbox, [])
         # Another address still works.
         self.assertEqual(self.submit(pending).status_code, 201)
+
+    def test_the_connect_offer_always_names_the_provider_account(self):
+        self.holders()
+        for payload, name in (
+            ({"id": 7, "username": None, "email": None, "name": "Maya Reyes"}, "Maya Reyes"),
+            ({"id": 7, "username": None, "email": None, "name": None}, "7"),
+        ):
+            with self.subTest(name=name):
+                cache.clear()
+                callback(self.client, "gitlab", payload)
+                pending = self.client.get(API).json()
+                self.submit(pending, email="held@example.com")
+                self.assertEqual(self.client.session[PENDING_CONNECT_SESSION_KEY]["identity"], name)
 
     def test_mandatory_answers_like_a_new_account(self):
         self.holders()

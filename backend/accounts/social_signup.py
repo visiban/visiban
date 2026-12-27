@@ -127,8 +127,12 @@ def _parse(data) -> PendingSocialSignup | None:
         return None
     try:
         sociallogin = SocialLogin.deserialize(data.get("login"))
-    except (ValueError, ObjectDoesNotExist, MultipleObjectsReturned, ImproperlyConfigured):
-        # Also a provider the operator has removed since the callback.
+    except (
+        ValueError, TypeError, KeyError, AttributeError,
+        ObjectDoesNotExist, MultipleObjectsReturned, ImproperlyConfigured,
+    ):
+        # A provider the operator has removed since the callback, or a shape
+        # an allauth upgrade no longer reads.
         return None
     if not sociallogin.account.provider or not sociallogin.account.uid:
         return None

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { dropPendingSocialSignup, getAuthProviders, getCurrentUser, getPendingSocialSignup, submitSocialSignup } from "../api/auth";
-import { Button, CenteredHeader, CenteredLayout, Field, StatusCard } from "../components/Page";
+import { BrandTile, Button, CenteredHeader, CenteredLayout, Field, StatusCard } from "../components/Page";
 import { providerLabel } from "../components/Common/ProviderIcons";
 import { useToast } from "../contexts/useToast";
 import type { PendingSocialSignup, User } from "../types";
+import { RETURN_TO_KEY } from "../utils/signInReturn";
 import { signupWelcomeToast } from "../utils/signupWelcome";
 
 const FIELDS = ["name", "username", "email"] as const;
@@ -14,12 +15,39 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 /** The server's message for an address in use; registration sends the same one, and it has no code. */
 const EMAIL_IN_USE = "User is already registered with this e-mail address.";
 
+/**
+ * How far this tab's sign-up got, kept across a reload or Back: the server drops the attempt once it is
+ * used, so its `410` alone can't tell "expired" from "done, check your email". Holds no address, because
+ * sessionStorage outlives the page on a shared browser.
+ */
+const PROGRESS_KEY = "welcomeProgress";
+type Progress = "submitted" | "check_email";
+
+function readProgress(): Progress | null {
+  try {
+    const value = sessionStorage.getItem(PROGRESS_KEY);
+    return value === "submitted" || value === "check_email" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProgress(value: Progress | null): void {
+  try {
+    if (value) sessionStorage.setItem(PROGRESS_KEY, value);
+    else sessionStorage.removeItem(PROGRESS_KEY);
+  } catch {
+    // Storage blocked: a reload falls back to the expired card.
+  }
+}
+
 type View =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "form"; pending: PendingSocialSignup }
-  | { kind: "expired" }
-  | { kind: "check_email"; email: string; provider: string };
+  | { kind: "expired"; submitted: boolean }
+  /** `sent` is null after a reload, when the typed address is no longer known. */
+  | { kind: "check_email"; sent: { email: string; provider: string } | null };
 
 function responseOf(err: unknown): { status?: number; data?: Record<string, unknown> } {
   return (err as { response?: { status?: number; data?: Record<string, unknown> } })?.response ?? {};
@@ -56,8 +84,6 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
   const [submitting, setSubmitting] = useState(false);
   const [oidcName, setOidcName] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  // Once a submit was sent its answer may have been lost, so "No account was created" can't be promised.
-  const everSubmitted = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inputs = { name: useRef<HTMLInputElement>(null), username: useRef<HTMLInputElement>(null), email: useRef<HTMLInputElement>(null) };
 
@@ -69,9 +95,21 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
   /** The sign-up is gone: used by a submit that did sign this browser in, or expired. */
   const resolveGone = useCallback(async () => {
     try {
-      finishSignIn(await getCurrentUser());
+      const user = await getCurrentUser();
+      saveProgress(null);
+      finishSignIn(user);
     } catch (err) {
-      setView({ kind: responseOf(err).status === 401 ? "expired" : "error" });
+      const progress = readProgress();
+      if (responseOf(err).status !== 401) setView({ kind: "error" });
+      else if (progress === "check_email") setView({ kind: "check_email", sent: null });
+      else {
+        // Whoever signs in after an expiry may be someone else on a shared browser, so the invite or
+        // link this person brought (kept until now by useAuth) must not pass to them.
+        sessionStorage.removeItem("pendingJoinToken");
+        sessionStorage.removeItem(RETURN_TO_KEY);
+        // Once a submit was sent its answer may have been lost, so "No account was created" can't be promised.
+        setView({ kind: "expired", submitted: progress === "submitted" });
+      }
     }
   }, [finishSignIn]);
 
@@ -79,6 +117,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
     setView({ kind: "loading" });
     try {
       const pending = await getPendingSocialSignup();
+      saveProgress(null);
       setValues({ name: pending.name, username: pending.username, email: pending.email });
       setView({ kind: "form", pending });
       if (pending.provider === "oidc") getAuthProviders().then((p) => setOidcName(p.oidc_name)).catch(() => {});
@@ -106,7 +145,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
     e.preventDefault();
     if (submittingRef.current) return;
     submittingRef.current = true;
-    everSubmitted.current = true;
+    saveProgress("submitted");
     setSubmitting(true);
     setErrors({});
     setFormError(null);
@@ -117,7 +156,8 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
       } else {
         // As after a password registration: the invite token kept for the form is spent.
         sessionStorage.removeItem("invite_token");
-        setView({ kind: "check_email", email: values.email, provider: pending.provider });
+        saveProgress("check_email");
+        setView({ kind: "check_email", sent: { email: values.email, provider: pending.provider } });
       }
     } catch (err) {
       const { status, data } = responseOf(err);
@@ -142,7 +182,8 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
 
   const handleSignInInstead = async () => {
     if (submittingRef.current) return;
-    // Best effort: a sign-up left behind expires on its own, and any sign-in clears it.
+    // Best effort: a sign-up left behind expires on its own, and any sign-in clears it. The invite or
+    // link that brought the person here is kept: they are about to sign in to use it.
     await dropPendingSocialSignup().catch(() => {});
     backToSignIn();
   };
@@ -158,7 +199,8 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
   return (
     <CenteredLayout testId="welcome-page">
       {view.kind === "loading" && (
-        <div role="status" className="flex flex-col items-center gap-4">
+        <div role="status" className="flex flex-col items-center gap-3 py-4">
+          <BrandTile />
           <h1 className="sr-only">Finish creating your account</h1>
           <span aria-hidden="true" className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-fg-secondary">Loading your sign-up…</p>
@@ -170,7 +212,12 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
           title="This page didn't load"
           tone="danger"
           headingRef={headingRef}
-          actions={<Button variant="primary" size="lg" fullWidth onClick={() => { void load(); }}>Try again</Button>}
+          actions={
+            <>
+              <Button variant="primary" size="lg" fullWidth onClick={() => { void load(); }}>Try again</Button>
+              <Button variant="quiet" size="lg" fullWidth onClick={backToSignIn}>Back to sign in</Button>
+            </>
+          }
         />
       )}
 
@@ -180,7 +227,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
           headingRef={headingRef}
           actions={<Button variant="primary" size="lg" fullWidth onClick={backToSignIn}>Back to sign in</Button>}
         >
-          For your security, we only hold it for 10 minutes.{everSubmitted.current ? "" : " No account was created."}
+          For your security, we only hold it for 10 minutes.{view.submitted ? "" : " No account was created."}
         </StatusCard>
       )}
 
@@ -193,8 +240,8 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
         >
           {/* "If": the same words whether or not the address already has an account (#1877). */}
           <p className="[overflow-wrap:anywhere]">
-            If {view.email} can be used for a new account, we&apos;ve sent a link to it. Open the link, then sign in with{" "}
-            {label(view.provider)}. If nothing arrives, ask your admin.
+            If {view.sent ? view.sent.email : "the address you entered"} can be used for a new account, we&apos;ve sent a
+            link to it. Open the link, then sign in {view.sent ? `with ${label(view.sent.provider)}` : "the same way"}. If nothing arrives, ask your admin.
           </p>
         </StatusCard>
       )}
@@ -253,7 +300,8 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
               <button
                 type="button"
                 onClick={() => { void handleSignInInstead(); }}
-                className="text-info hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                aria-disabled={submitting || undefined}
+                className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed text-info hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
               >
                 Sign in instead
               </button>

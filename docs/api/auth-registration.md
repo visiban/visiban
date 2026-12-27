@@ -302,8 +302,8 @@ Creates the account.
 |---|---|---|---|
 | `signup_id` | string | Yes | From the `GET`. |
 | `name` | string | Yes | Up to 150 characters. Saved as `display_name`. |
-| `username` | string | Yes | Up to 150 characters. Not another account's username or an active account's email. |
-| `email` | string | Yes | Always saved as unverified, even if unchanged. |
+| `username` | string | Yes | Up to 150 characters: letters, numbers, and `@` `.` `+` `-` `_`. Not another account's username or an active account's email. |
+| `email` | string | Yes | A valid email address, up to 254 characters. Always saved as unverified, even if unchanged. |
 
 Other fields are ignored. The provider and its account id come from the session.
 
@@ -318,15 +318,15 @@ Other fields are ignored. The provider and its account id come from the session.
 
 | Status | Body | Reason |
 |---|---|---|
+| `429 Too Many Requests` | `{"detail": "..."}` | The `register` throttle (10 requests per minute per IP address), shared with `POST /api/v1/auth/registration/`. |
 | `403 Forbidden` | `{"detail": "CSRF Failed: ..."}` | The CSRF token is missing or wrong. |
-| `410 Gone` | `{"code": "signup_expired", "detail": "..."}` | No pending sign-up, or it expired, was replaced by a newer one, or was already used. |
+| `410 Gone` | `{"code": "signup_expired", "detail": "..."}` | No pending sign-up, or it expired, was replaced by a newer one, or was already used. Also when `signup_id` is missing or does not match. |
 | `400 Bad Request` | Errors keyed by field | A field is missing or malformed. |
 | `403 Forbidden` | `{"code": "signup_closed", "detail": "..."}` | Registration is closed. |
 | `403 Forbidden` | `{"code": "invite_...", "detail": "..."}` | Invite-only mode, and the invite is missing or no longer valid. The codes are those of [auth error redirects](auth-login.md#auth-error-redirects). |
 | `400 Bad Request` | `{"email": ["..."], "code": "invite_recipient_mismatch"}` | The invite was sent to another address. |
 | `400 Bad Request` | `{"username": ["..."]}` | The username is taken. |
 | `400 Bad Request` | `{"email": ["User is already registered with this e-mail address."]}` | The address is in use, with `optional` or `none`. |
-| `429 Too Many Requests` | `{"detail": "..."}` | The `register` throttle (10 requests per minute per IP address), shared with `POST /api/v1/auth/registration/`. |
 
 **Yes, but:**
 

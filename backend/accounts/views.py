@@ -2181,7 +2181,7 @@ class SocialSignupView(APIView):
         """Answer a taken address exactly as REST registration does (#1877)."""
         from .adapter import SocialRegistrationAdapter, account_mail_deferred_to_commit, answer_signup_for_address_in_use
         from .social_connect import clear_pending_connect, find_accounts_for_email, stash_pending_connect
-        from .social_signup import clear_pending_social_signup
+        from .social_signup import clear_pending_social_signup, suggested_name
 
         if answers_in_use_address_as_new():
             # Same answer as a new account; the address's owner is told by
@@ -2197,13 +2197,21 @@ class SocialSignupView(APIView):
         active = [user.pk for user in find_accounts_for_email(email) if principal_is_active(user)]
         if active:
             sociallogin = pending.sociallogin
+            # The prompt names the provider account so someone who does not
+            # recognize it can decline. Unlike at the callback there may be no
+            # provider email to fall back on, so never leave the name out.
+            fallback = (
+                pending.email or sociallogin.user.username or suggested_name(pending) or str(sociallogin.account.uid)
+            )
             stash_pending_connect(
                 request, pending.provider, active,
-                identity=SocialRegistrationAdapter._provider_identity(sociallogin, pending.email),
+                identity=SocialRegistrationAdapter._provider_identity(sociallogin, fallback),
                 uid=str(sociallogin.account.uid),
             )
         else:
             clear_pending_connect(request)
+        # Save the session either way, so the session cookie is sent on both.
+        request.session.modified = True
         return self._invalid(request, pending, {"email": [REGISTRATION_EMAIL_IN_USE_MESSAGE]})
 
 

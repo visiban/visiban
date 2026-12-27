@@ -676,8 +676,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         from .social_connect import REAUTH_STATE_KEY, get_pending_connect_data, clear_pending_connect
         from .social_signup import clear_pending_social_signup
 
-        # A new callback, whatever its process or outcome, ends an earlier
-        # attempt still waiting on the Welcome step.
+        # A new callback, whatever its process, ends an earlier attempt still
+        # waiting on the Welcome step (a failed one: ``on_authentication_error``).
         clear_pending_social_signup(request)
 
         process = sociallogin.state.get("process")
@@ -751,11 +751,16 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         Only a state this server stashed with the re-authentication marker is
         redirected, so ``next`` was validated before it was stored; every
         other flow keeps allauth's behavior.
+
+        Any failure also ends an earlier sign-up waiting on the Welcome step
+        (#1318), as a callback that succeeds does.
         """
         from allauth.socialaccount.providers.base import AuthError, AuthProcess
 
         from .social_connect import REAUTH_STATE_KEY
+        from .social_signup import clear_pending_social_signup
 
+        clear_pending_social_signup(request)
         state = (extra_context or {}).get("state")
         if not isinstance(state, dict) or state.get("process") != AuthProcess.REDIRECT:
             return

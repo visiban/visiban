@@ -26,6 +26,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invite_recipient_mismatch: "This invite was sent to a different email address. Sign in with the account that uses that address, or ask for a new invite.",
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
+  demo_read_only: "This demo doesn't create new accounts.",
   email_unverified: "Confirm your email address first. We sent a link to the address on your account.",
 };
 
@@ -329,7 +330,7 @@ export default function LoginPage({ onLogin }: Props) {
         <div
           role="alert"
           data-testid="account-exists-banner"
-          className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint"
+          className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]"
         >
           <p className="font-medium">You already have a Visiban account</p>
           <p className="mt-1">

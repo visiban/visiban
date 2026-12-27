@@ -13,11 +13,16 @@ export function isSignupReturn(search: string): boolean {
  * the `success` default, because the username may be one Visiban picked and this is where it is said.
  */
 export function signupWelcomeToast(user: User): ToastInput {
+  const title = `Welcome, ${user.display_name || user.first_name || user.username}`;
+  const username = `Your username is @${user.username}. You can change it in Settings.`;
   return {
     key: "signup-welcome",
     variant: "success",
-    title: `Welcome, ${user.display_name || user.first_name || user.username}`,
-    message: `Your username is @${user.username}. You can change it in Settings.`,
+    title,
+    // `details`, not `message`: a phone cuts title and message off after three lines, and a long name
+    // would hide the username, which is what this toast is for. Details are not announced by themselves.
+    details: <p className="mt-0.5 [overflow-wrap:anywhere]">{username}</p>,
+    announceText: `${title}. ${username}`,
     durationMs: 8000,
     testId: "signup-welcome",
   };

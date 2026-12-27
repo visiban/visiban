@@ -453,6 +453,16 @@ describe('LoginPage', () => {
       expect(sessionStorage.getItem('invite_token')).toBeNull()
     })
 
+    it('says a demo does not create accounts (#1318)', async () => {
+      render(
+        <MemoryRouter initialEntries={['/?auth_error=demo_read_only']}>
+          <LoginPage onLogin={vi.fn()} />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText("This demo doesn't create new accounts.")).toBeInTheDocument()
+    })
+
     it('tells a provider sign-in with an unconfirmed address what to do (#1318)', async () => {
       render(
         <MemoryRouter initialEntries={['/?auth_error=email_unverified']}>

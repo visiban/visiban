@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -135,6 +135,7 @@ describe('WelcomePage submit (#1318)', () => {
     expect(createAccount()).toHaveTextContent('Creating account…')
     expect(createAccount()).toHaveAttribute('aria-disabled', 'true')
     expect(createAccount()).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sign in instead' })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('asks for the confirmation email when nobody is signed in yet', async () => {
@@ -212,6 +213,70 @@ describe('WelcomePage submit (#1318)', () => {
 })
 
 describe('WelcomePage when the sign-up is gone (#1318)', () => {
+  /** A reload or Back: a fresh page whose server-side sign-up is used up. */
+  async function reload() {
+    cleanup()
+    get.mockRejectedValue(httpError(410))
+    renderPage()
+  }
+
+  it('a reload after "Check your email" shows that card again, without storing the address', async () => {
+    const { user } = await renderForm({ email_verification: 'mandatory' })
+    submit.mockResolvedValue({ status: 'verify_email' })
+    await user.click(createAccount())
+    await screen.findByRole('heading', { name: 'Check your email' })
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('maya@example.com')
+    await reload()
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(screen.getByText(
+      "If the address you entered can be used for a new account, we've sent a link to it. Open the link, then sign in the same way. If nothing arrives, ask your admin.",
+    )).toBeInTheDocument()
+  })
+
+  it('a reload after a lost answer does not say no account was created', async () => {
+    const { user } = await renderForm()
+    submit.mockRejectedValue(new Error('network'))
+    await user.click(createAccount())
+    await screen.findByText("Couldn't create your account. Try again.")
+    await reload()
+    expect(await screen.findByRole('heading', { name: 'This sign-up has expired' })).toBeInTheDocument()
+    expect(screen.queryByText(/No account was created/)).not.toBeInTheDocument()
+  })
+
+  it('a new sign-up forgets the last one', async () => {
+    sessionStorage.setItem('welcomeProgress', 'check_email')
+    await renderForm()
+    expect(sessionStorage.getItem('welcomeProgress')).toBeNull()
+  })
+
+  it('works without sessionStorage', async () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    const { onLogin, user } = await renderForm()
+    submit.mockResolvedValue({ status: 'signed_in' })
+    currentUser.mockResolvedValue(USER)
+    await user.click(createAccount())
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith(USER))
+    blocked.mockRestore()
+  })
+
+  it('an expired sign-up does not leave its invite or link to the next person', async () => {
+    sessionStorage.setItem('pendingJoinToken', 'vbng_tok')
+    sessionStorage.setItem('returnTo', '/boards/5')
+    get.mockRejectedValue(httpError(410))
+    renderPage()
+    await screen.findByRole('heading', { name: 'This sign-up has expired' })
+    expect(sessionStorage.getItem('pendingJoinToken')).toBeNull()
+    expect(sessionStorage.getItem('returnTo')).toBeNull()
+  })
+
+  it('"Sign in instead" keeps the invite', async () => {
+    const { user } = await renderForm()
+    sessionStorage.setItem('pendingJoinToken', 'vbng_tok')
+    await user.click(screen.getByRole('button', { name: 'Sign in instead' }))
+    await screen.findByTestId('where')
+    expect(sessionStorage.getItem('pendingJoinToken')).toBe('vbng_tok')
+  })
+
   it('expired before the form: says no account was created', async () => {
     get.mockRejectedValue(httpError(410))
     renderPage()

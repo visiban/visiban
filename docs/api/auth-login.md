@@ -55,7 +55,8 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 - **`invite_not_for_registration`:** that means a shareable group or board link, or an emailed group or board invite whose sender is not a site admin. Only site invites and emailed single-use group or board invites sent by a site admin can create an account.
 - **`signup_closed`:** emitted when an OAuth signup attempt, or a visit or form submission at `/accounts/signup/`, is made while registration mode is `CLOSED`. It redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template.
 - **`oauth_failed`:**
-    - The cause is that the provider's email collided with an account that can't be used.
+    - One cause is that the provider's email collided with an account that can't be used.
+    - It is also sent when a connect or re-authentication returns and the session is no longer signed in.
     - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
     - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a collision with a deactivated account (never revealed as such).
     - *(Changed in 1.3)* a provider that returned no email no longer ends here. The browser goes to the [Welcome step](auth-registration.md#finish-a-provider-sign-up), where the person enters an address.
