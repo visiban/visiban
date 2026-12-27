@@ -5,7 +5,7 @@ Read a board's summary, analytics and card movement history.
 **Why it matters:** these reads are what dashboards and reports are built on, and some panels are limited by role.
 
 ## `GET /api/v1/boards/{id}/summary/`
-Board health summary: per-swimlane card counts, stage distribution, and velocity. Uses a fixed number of queries regardless of board size. *Changed in 1.3*: velocity and cycle time replay the history of the cards that entered a done column in the last 30 days, so the cost grows with recent completions rather than with the board's whole history (before, this was SQL aggregates only).
+Board health summary: per-swimlane card counts, stage distribution and velocity, in a fixed number of queries at any board size. *Changed in 1.3*: velocity and cycle time replay the history of cards that entered a done column in the last 30 days, so cost grows with recent completions, not the board's whole history (before, SQL aggregates only).
 
 **Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3*. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
 
@@ -68,7 +68,7 @@ Board health summary: per-swimlane card counts, stage distribution, and velocity
 
 Each `extension_panels` entry comes from an `ANALYTICS_EXTENSIONS` callable (`boards/hooks.py`), normalized by the API encoder: tuples become lists, date, time and UUID values become strings, and `Decimal` values become numbers. The web UI renders three panel types, `stats`, `table` and (since 1.3) `series`.
 
-The shape is a public contract: existing types only gain optional fields, and an incompatible shape gets a new `type` name. There is no version field.
+The shape is a public contract with no version field: existing types only gain optional fields, and an incompatible shape gets a new `type` name.
 
 | Field | Required | Rule |
 |---|---|---|
@@ -97,7 +97,7 @@ The shape is a public contract: existing types only gain optional fields, and an
 
 - 1-60 `labels`, each a string of 1-40 characters, naming the points left to right (dates, weeks or any text). They are shared by every series.
 - 1-4 `series`; each `label` is a string of 1-80 characters. `values` has exactly one entry per label, in the same order, each a finite number with an absolute value of at most 1e15, or `null` (a gap in the line, shown as `—` in the table). A `values` array of a different length skips the panel.
-- The web UI draws every series in the chart hue, told apart by dash pattern and mark shape in payload order, with a legend, and a direct label at each line's last point when the chart is at least 360px wide (on narrower screens the legend alone names the series). It also gives a text summary and a Chart | Table switch, so the same numbers are available as a table. No color, dash, shape or axis setting comes from the payload.
+- The web UI draws every series in the chart hue, told apart by dash pattern and mark shape in payload order, with a legend and, when the chart is at least 360px wide, a direct label at each line's last point. It adds a text summary and a Chart | Table switch. No color, dash, shape or axis setting comes from the payload.
 
 Rendering rules:
 
@@ -107,7 +107,7 @@ Rendering rules:
 
     Skipped panels log one browser console warning that names the panel id (or its index when the id is missing, empty, not a string, or over 100 characters) and the reason, never the title or data. Panels over the 20-panel cap log a single summary warning.
 
-- The backend also validates each panel before responding: a panel that is not an object, or that contains `NaN`, infinity or a value that cannot be serialized to JSON (including a string with a lone surrogate) is dropped by the API. The server logs a warning that names the callable and the exception type, but never the panel contents or exception text. A bad panel therefore does not fail the summary response. The frontend skips any panel that still breaks the rules above.
+- The API drops a panel that is not an object or that contains `NaN`, infinity or a value JSON cannot serialize (including a string with a lone surrogate), and logs a warning naming the callable and exception type, never panel contents or exception text. So a bad panel does not fail the summary; the frontend skips any that still break the rules above.
 - Panels supply text and numbers only. Every string renders as plain text: there is no HTML, Markdown, link, class, color, or style support. A URL in a string is shown as text, not as a link.
 
 Example:
@@ -225,7 +225,7 @@ A `swimlane_id` or `label_id` that is not on this board, including one that belo
 
 **Date range** (`from_date`, `to_date`, *added in 1.3*). Either may be sent alone.
 
-With a range, the window used by the period figures runs from the start of `from_date` to the end of `to_date`, or to now if that is earlier. A visit or block still open at the end of a past window is cut off there, and `deal_velocity_days` counts only cards whose most recent movement falls inside the window. Stalled cards and current dwell (`age_*`) are always as of now.
+With a range, period figures cover the start of `from_date` to the end of `to_date`, or now if earlier. A visit or block still open at the end of a past window is cut off there, and `deal_velocity_days` counts only cards whose most recent movement falls inside the window. Stalled cards and current dwell (`age_*`) are always as of now.
 
 Each of these is a `400` with `code: "invalid_query_param"` and the given `detail`:
 
@@ -442,11 +442,11 @@ A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane avera
 - **Unrounded averages:** the comparison uses the unrounded average, so a cell served as `7.0` (6.96 days) is not an outlier against a 7-day threshold (*changed in 1.3*). The same holds for `age_is_outlier` and `throughput_is_outlier`.
 - **Warning flags:** `age_is_warning` and `throughput_is_warning` compare the unrounded average too, so a cell served as `7.0` (6.96 days) is not yellow against a 7-day warning boundary (*added in 1.3*).
 - **Whole tier:** the heatmap takes each cell's whole tier from `age_heat_level` / `throughput_heat_level` (*added in 1.3*), which apply the 1-day floor at a threshold of `0` (accepted by the API) to red as well, where `is_outlier` is `true` for every cell.
-- **Color-coding:** the heatmap uses `staleness_threshold_days` and `stale_warning_pct` to determine the Near and Stale tiers (cells under the warning boundary are uncolored); see [Analytics — Color-coding](../features/analytics-heatmap.md#color-coding).
+- **Color-coding:** `staleness_threshold_days` and `stale_warning_pct` set the Near and Stale tiers (cells under the warning boundary are uncolored); see [Analytics — Color-coding](../features/analytics-heatmap.md#color-coding).
 - **Done columns:** excluded from dwell-time calculations entirely. Cards that have moved into a done column are considered complete and do not accumulate further dwell time in the heatmap.
 - **Archived and active cards:** archived cards contribute their dwell time up to the archive timestamp; active cards accumulate dwell time until they move again. Cards are excluded from stalled detection once archived.
 
-CSV export: the `Export CSV` button on the Analytics view is shown only to board admins and site admins. The browser builds the file from this response, so there is no export endpoint, the board's `export_min_role` setting does not apply, and no export-history row is written.
+CSV export: only board admins and site admins see the Analytics view's `Export CSV` button. The browser builds the file from this response: no export endpoint, no `export_min_role` check, no export-history row.
 
 ---
 
@@ -489,7 +489,7 @@ Board-level movement history for all cards, sorted newest first.
 
 *Changed in 1.3:* `moved_after` and `moved_before` are days in the board's [`time_zone`](board-crud.md#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days, as before.
 
-With neither `moved_after` nor `moved_before`, the full history is returned (no default date cutoff). Results are always paginated to `page_size: 50`, so a missing date window can't cause a runaway query.
+With neither `moved_after` nor `moved_before`, the full history is returned (no default cutoff); the fixed `page_size: 50` prevents a runaway query.
 
 *(1.2+)* These return `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`:
 
