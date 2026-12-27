@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardTimelineEntry, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -353,6 +353,10 @@ export const getBoardAnalytics = (
 
 export const getBoardMovements = (boardId: number, params: Record<string, string> = {}) =>
   client.get<{ results: CardMovement[]; count: number; offset: number; page_size: number }>(`/api/v1/boards/${boardId}/movements/`, { params }).then((r) => r.data);
+
+/** One page of the board's activity (#446). Pass `next_cursor` back as `cursor`, with the same filters. */
+export const getBoardTimeline = (boardId: number, params: Record<string, string> = {}) =>
+  client.get<{ results: BoardTimelineEntry[]; next_cursor: string | null }>(`/api/v1/boards/${boardId}/timeline/`, { params }).then((r) => r.data);
 
 /**
  * The movement-history CSV for the current History filters. Served only when an

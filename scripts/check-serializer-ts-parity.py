@@ -368,6 +368,9 @@ COMPONENT_MAP = {
     "ComputedValueGroupResult": "ComputedValueGroupResult",
     "CardRelation": "CardRelation",
     "CardTimelineEntry": "CardTimelineEntry",
+    # Board activity feed (#446).
+    "BoardTimelineCard": "BoardTimelineCard",
+    "BoardTimelineEntry": "BoardTimelineEntry",
     "Column": "Column",
     # Column.policy's shape (#1101), published by ColumnPolicySerializer.
     "ColumnPolicy": "ColumnPolicy",

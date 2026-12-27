@@ -2,6 +2,7 @@ import { test, expect } from './fixtures/test'
 import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
+import { BOARD_TIMELINE_PAGE } from './fixtures/boardTimeline'
 import { BOARD_FULL, BOARD_LIST_ITEM, CARD, CARD_BUSY, USER } from './fixtures/board'
 import { BREAKDOWN_GROUPS, answerMetric, comparison, cycleTime, groupKeysOf, openAnalytics } from './fixtures/analytics'
 
@@ -32,6 +33,7 @@ type StateName =
   | 'settings page'
   | 'notifications panel'
   | 'movement history view'
+  | 'board activity view'
   | 'member management modal'
   | 'column settings'
   | 'column settings, edited'
@@ -457,6 +459,16 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await page.getByTestId('history-row').first().click()
     await expect(page.getByRole('button', { name: 'Close panel' })).toBeVisible()
     await scan(page, 'movement history view')
+  })
+
+  // #446: History's other list, with a linked, an archived and a deleted card.
+  test('board activity view', async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/timeline/**`, (route) => route.fulfill({ json: BOARD_TIMELINE_PAGE }))
+    await page.goto(`/boards/${BOARD_FULL.id}?view=history&history=all`)
+    await expect(page.getByTestId('timeline-entry').first()).toBeVisible()
+    await scan(page, 'board activity view')
   })
 
   test('settings page', async ({ page }) => {

@@ -43,7 +43,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the audit trail. For the full history with no window filter, click **Full history** at the bottom of the drawer (also reachable from a card's **Comments and history** tab; see [Card History](card-history.md)).
+The drawer is a live summary, not the audit trail. For the full history with no window filter, click **Full history** at the bottom of the drawer, where (1.3+) [**All activity**](board-presets.md#history-all-activity) also lists comments, field changes and blocks (also reachable from a card's **Comments and history** tab; see [Card History](card-history.md)).
 
 ## One card's activity <span class="vb-version" title="Added in 1.3">1.3+</span>
 

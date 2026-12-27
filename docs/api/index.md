@@ -134,6 +134,7 @@ This covers:
     - `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
 - `GET /boards/{id}/cards/`: `limit`
 - `GET /boards/{id}/movements/`: `moved_after`, `moved_before`, `swimlane_id`, `to_column_id`, `moved_by_id` and `parent_id`
+- `GET /boards/{id}/timeline/` (*added in 1.3*): `event_types`, `actor_id`, `swimlane_id`, `since`, `until`, `limit` and `cursor`
 - `GET /boards/{id}/events/`: `after` and `limit`
 - An `offset` above `2^62` on `GET /boards/{id}/movements/`, `GET /boards/{id}/cards/`, `GET /boards/{id}/cards/archived/` and `GET /boards/{id}/cards/{id}/timeline/`
 - `GET /boards/{id}/cards/{id}/timeline/`: an unknown group in `event_types`.
@@ -259,6 +260,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 | `GET /boards/{id}/cards/` | Bare array, capped at 200 rows, with `X-Total-Count` / `X-Truncated` headers and optional `limit` / `offset`. See [Cards API](card-crud.md#get-apiv1boardsboard_idcards) |
 | `GET /boards/{id}/movements/` and `GET /boards/{id}/cards/archived/` | The standard envelope, but the page size is fixed at `50` and `page_size` is ignored; only `offset` pages |
 | `GET /boards/{id}/cards/{card_id}/timeline/` | `limit` (default 50, max 200) and `offset`, with `next` / `previous` links. See [Cards API](card-history.md#timeline) |
+| `GET /boards/{id}/timeline/` | Cursor pagination: `{results, next_cursor}` *(since 1.3)*. See [Board timeline](card-history.md#board-timeline) |
 | `GET /boards/{id}/events/` | `{results, next_cursor}` cursor feed. See [Change Feed](events.md) |
 | `GET /groups/{id}/descendant-boards/` | Bare JSON array, not paginated and **not bounded** |
 | `GET /groups/{id}/members/`, `GET /groups/{id}/subgroups/`, `GET /groups/{id}/boards/` | Bare JSON array, not paginated and **not bounded**. See [Groups API](groups.md) |

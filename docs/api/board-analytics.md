@@ -451,7 +451,7 @@ CSV export: only board admins and site admins see the Analytics view's `Export C
 ---
 
 ## `GET /api/v1/boards/{id}/movements/`
-Board-level movement history for all cards, sorted newest first.
+Board-level movement history for all cards, sorted newest first. For comments, field changes, blocks and gate transitions as well, use the [board timeline](card-history.md#board-timeline) (1.3+).
 
 **Permissions:** any board member (`viewer` and above).
 

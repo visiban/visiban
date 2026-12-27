@@ -646,6 +646,7 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
     '{input(`${def.name} to`, max, (v) => onChange({ kind: "date", equals: "", op, min, max: v }))}',
   ],
   'components/Board/FilterRowEditor.tsx': ['{label}', '{label}'], // entry and planned choices, app copy
+  'components/Board/HistoryView.tsx': ['{label}'], // Moves / All activity, app copy
   'components/Board/LaneOrderControl.tsx': ['{label}', '{label}'], // sort directions, app copy
   'components/Board/StageSettingsPanel.tsx': ['{label}'], // last sub-column choices, app copy
   'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy
