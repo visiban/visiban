@@ -23,6 +23,24 @@ export function publishColumnRulesSwitch(next: ColumnRulesSwitchSnapshot | null)
   for (const listener of listeners) listener();
 }
 
+// #3537: the board whose Filters panel is on screen (Board tab, Cards or Matrix), else null.
+let filtersBoardId: number | null = null;
+
+export function publishAdvancedFiltersBoard(boardId: number | null): void {
+  if (filtersBoardId === boardId) return;
+  filtersBoardId = boardId;
+  for (const listener of listeners) listener();
+}
+
+function getFiltersBoardId(): number | null {
+  return filtersBoardId;
+}
+
+/** The board ⌘K may offer "Open Advanced filters" on; `null` where no Filters panel is drawn. */
+export function useAdvancedFiltersBoardId(): number | null {
+  return useSyncExternalStore(subscribe, getFiltersBoardId, getFiltersBoardId);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
