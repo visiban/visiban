@@ -39,6 +39,7 @@
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "columns": [
     {
       "name": "Not Started",
@@ -141,7 +142,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Oakmont Medical Office",
@@ -161,7 +163,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Elm Street Mixed-Use",
@@ -181,7 +184,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [
