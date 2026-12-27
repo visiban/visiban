@@ -12,7 +12,7 @@ from django.core.cache import cache
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from accounts.adapter import PENDING_INVITE_SESSION_KEY
+from accounts.adapter import PENDING_INVITE_SESSION_KEY, SocialRegistrationAdapter
 from accounts.models import InviteLink, InviteLinkRedemption, SiteSetting, User
 from accounts.social_connect import PENDING_CONNECT_SESSION_KEY
 from accounts.social_signup import (
@@ -390,6 +390,16 @@ class SubmitTests(WelcomeTestCase):
                 self.assertTrue(send.called)
                 self.assertEqual((response.status_code, response.json()), (201, {"status": result}))
 
+    def test_the_typed_address_is_stored_lowercase(self):
+        response = self.submit(self.start(), email="Maya.Reyes@Example.COM")
+        self.assertEqual(response.status_code, 201, response.content)
+        user = User.objects.get(username="maya")
+        self.assertEqual(user.email, "maya.reyes@example.com")
+        self.assertEqual(
+            list(EmailAddress.objects.filter(user=user).values_list("email", "verified")),
+            [("maya.reyes@example.com", False)],
+        )
+
     def test_submitted_provider_fields_are_ignored(self):
         response = self.submit(
             self.start(), provider="google", uid="1", verified=True, email_verified=True,
@@ -495,6 +505,35 @@ class ModeAndInviteTests(WelcomeTestCase):
         self.assertEqual(link.use_count, 1)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
 
+    def test_loser_of_a_double_submit_refused_by_the_spent_invite_gets_410(self):
+        _, raw = site_invite()
+        set_mode(Mode.INVITE_ONLY)
+        self.hold_invite(raw)
+        pending = self.start()
+        session_key = self.client.cookies["sessionid"].value
+
+        def browser(**kwargs):
+            client = Client(**kwargs)
+            client.cookies["sessionid"] = session_key
+            return client
+
+        real = SocialRegistrationAdapter.require_signup_open
+        winner = []
+
+        def after_the_winner(request):
+            # The loser has read the stash; the winner now runs start to finish.
+            if not winner:
+                winner.append(None)
+                winner[0] = self.submit(pending, browser())
+            return real(request)
+
+        loser = browser(raise_request_exception=False)
+        with mock.patch.object(SocialRegistrationAdapter, "require_signup_open", staticmethod(after_the_winner)):
+            response = self.submit(pending, loser, username="two", email="two@example.com")
+        self.assertEqual(winner[0].status_code, 201, winner[0].content)
+        self.assertExpired(response)
+        self.assertEqual(SocialAccount.objects.count(), 1)
+
     def test_bound_invite_with_another_address_can_be_corrected(self):
         from visiban.invite_recipient import hash_recipient
 
@@ -530,16 +569,19 @@ class AddressInUseTests(WelcomeTestCase):
 
     def test_optional_answers_like_rest_and_offers_to_connect(self):
         active, _ = self.holders()
-        pending = self.start()
         for email, connect in (("held@example.com", True), ("gone@example.com", False)):
             with self.subTest(email=email):
                 cache.clear()
-                response = self.submit(pending, email=email)
+                # A fresh browser each time: a session cookie left by the other
+                # case would hide a difference between the two answers.
+                client = Client()
+                pending = self.start(client)
+                response = self.submit(pending, client, email=email)
                 self.assertEqual((response.status_code, response.json()), (400, IN_USE))
                 self.assertIn("sessionid", response.cookies)
                 rest = self.rest(email)
                 self.assertEqual((rest.status_code, rest.json()), (400, IN_USE))
-                stash = self.client.session.get(PENDING_CONNECT_SESSION_KEY)
+                stash = client.session.get(PENDING_CONNECT_SESSION_KEY)
                 self.assertEqual(stash is not None, connect)
                 if connect:
                     self.assertEqual(
@@ -549,7 +591,7 @@ class AddressInUseTests(WelcomeTestCase):
         self.assertEqual(SocialAccount.objects.count(), 0)
         self.assertEqual(mail.outbox, [])
         # Another address still works.
-        self.assertEqual(self.submit(pending).status_code, 201)
+        self.assertEqual(self.submit(pending, client).status_code, 201)
 
     def test_the_connect_offer_always_names_the_provider_account(self):
         self.holders()

@@ -16,17 +16,17 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 const EMAIL_IN_USE = "User is already registered with this e-mail address.";
 
 /**
- * How far this tab's sign-up got, kept across a reload or Back: the server drops the attempt once it is
- * used, so its `410` alone can't tell "expired" from "done, check your email". Holds no address, because
- * sessionStorage outlives the page on a shared browser.
+ * That this tab's sign-up reached "Check your email", kept across a reload or Back: the server drops the
+ * attempt once it is used, so its `410` alone can't tell "expired" from "done, check your email". Holds no
+ * address, because sessionStorage outlives the page on a shared browser.
  */
 const PROGRESS_KEY = "welcomeProgress";
-type Progress = "submitted" | "check_email";
+type Progress = "check_email";
 
 function readProgress(): Progress | null {
   try {
     const value = sessionStorage.getItem(PROGRESS_KEY);
-    return value === "submitted" || value === "check_email" ? value : null;
+    return value === "check_email" ? value : null;
   } catch {
     return null;
   }
@@ -45,7 +45,7 @@ type View =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "form"; pending: PendingSocialSignup }
-  | { kind: "expired"; submitted: boolean }
+  | { kind: "expired" }
   /** `sent` is null after a reload, when the typed address is no longer known. */
   | { kind: "check_email"; sent: { email: string; provider: string } | null };
 
@@ -99,16 +99,14 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
       saveProgress(null);
       finishSignIn(user);
     } catch (err) {
-      const progress = readProgress();
       if (responseOf(err).status !== 401) setView({ kind: "error" });
-      else if (progress === "check_email") setView({ kind: "check_email", sent: null });
+      else if (readProgress() === "check_email") setView({ kind: "check_email", sent: null });
       else {
         // Whoever signs in after an expiry may be someone else on a shared browser, so the invite or
         // link this person brought (kept until now by useAuth) must not pass to them.
         sessionStorage.removeItem("pendingJoinToken");
         sessionStorage.removeItem(RETURN_TO_KEY);
-        // Once a submit was sent its answer may have been lost, so "No account was created" can't be promised.
-        setView({ kind: "expired", submitted: progress === "submitted" });
+        setView({ kind: "expired" });
       }
     }
   }, [finishSignIn]);
@@ -145,7 +143,6 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
     e.preventDefault();
     if (submittingRef.current) return;
     submittingRef.current = true;
-    saveProgress("submitted");
     setSubmitting(true);
     setErrors({});
     setFormError(null);
@@ -227,7 +224,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
           headingRef={headingRef}
           actions={<Button variant="primary" size="lg" fullWidth onClick={backToSignIn}>Back to sign in</Button>}
         >
-          For your security, we only hold it for 10 minutes.{view.submitted ? "" : " No account was created."}
+          For your security, we only hold it for 10 minutes. If you didn&apos;t finish it, no account was created.
         </StatusCard>
       )}
 

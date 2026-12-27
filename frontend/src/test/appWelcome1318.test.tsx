@@ -21,7 +21,13 @@ vi.mock('../api/groups', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/groups')>()),
   joinGroup: vi.fn(),
 }))
-vi.mock('../components/Auth/LoginPage', () => ({ default: () => <div data-testid="login-page" /> }))
+vi.mock('../components/Auth/LoginPage', () => ({
+  default: ({ onLogin }: { onLogin: (u: User) => void }) => (
+    <div data-testid="login-page">
+      <button onClick={() => onLogin(USER)}>sign in</button>
+    </div>
+  ),
+}))
 vi.mock('../components/Auth/ForceChangePasswordModal', () => ({
   default: ({ user, onChanged }: { user: object; onChanged: (u: object) => void }) => (
     <button onClick={() => onChanged({ ...user, must_change_password: false })}>password changed</button>
@@ -143,6 +149,10 @@ describe('App: the silent sign-up return (#1318)', () => {
     currentUser.mockReset().mockImplementation(anonymous)
     open('/?signed_up=1')
     expect(await screen.findByTestId('login-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('signup-welcome')).not.toBeInTheDocument()
+    // Whoever signs in next on this page is not the sign-up that returned.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'sign in' }))
+    expect(await screen.findByTestId('dashboard')).toBeInTheDocument()
     expect(screen.queryByTestId('signup-welcome')).not.toBeInTheDocument()
   })
 })

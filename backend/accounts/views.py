@@ -2111,6 +2111,7 @@ class SocialSignupView(APIView):
         },
     )
     def post(self, request):
+        from allauth.account.utils import user_email
         from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.internal.flows.signup import complete_social_signup
 
@@ -2154,7 +2155,8 @@ class SocialSignupView(APIView):
         sociallogin = pending.sociallogin
         sociallogin.user.display_name = form.validated_data["name"]
         sociallogin.user.username = username
-        sociallogin.user.email = email
+        # Stored lowercase, as REST registration does.
+        user_email(sociallogin.user, email)
         try:
             social_adapter.create_account(request._request, sociallogin)
         except SignupRefused as exc:

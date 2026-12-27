@@ -233,14 +233,14 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
     )).toBeInTheDocument()
   })
 
-  it('a reload after a lost answer does not say no account was created', async () => {
+  it('a reload after a lost answer does not promise that no account exists outright', async () => {
     const { user } = await renderForm()
     submit.mockRejectedValue(new Error('network'))
     await user.click(createAccount())
     await screen.findByText("Couldn't create your account. Try again.")
     await reload()
     expect(await screen.findByRole('heading', { name: 'This sign-up has expired' })).toBeInTheDocument()
-    expect(screen.queryByText(/No account was created/)).not.toBeInTheDocument()
+    expect(screen.getByText("For your security, we only hold it for 10 minutes. If you didn't finish it, no account was created.")).toBeInTheDocument()
   })
 
   it('a new sign-up forgets the last one', async () => {
@@ -277,19 +277,19 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
     expect(sessionStorage.getItem('pendingJoinToken')).toBe('vbng_tok')
   })
 
-  it('expired before the form: says no account was created', async () => {
+  it('expired before the form: promises no account only for an unfinished sign-up', async () => {
     get.mockRejectedValue(httpError(410))
     renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'This sign-up has expired' })).toHaveFocus())
-    expect(screen.getByText('For your security, we only hold it for 10 minutes. No account was created.')).toBeInTheDocument()
+    expect(screen.getByText("For your security, we only hold it for 10 minutes. If you didn't finish it, no account was created.")).toBeInTheDocument()
   })
 
-  it('expired on submit: does not promise that no account exists', async () => {
+  it('expired on submit: does not promise that no account exists outright', async () => {
     const { user } = await renderForm()
     submit.mockRejectedValue(httpError(410))
     await user.click(createAccount())
     expect(await screen.findByRole('heading', { name: 'This sign-up has expired' })).toBeInTheDocument()
-    expect(screen.queryByText(/No account was created/)).not.toBeInTheDocument()
+    expect(screen.getByText("For your security, we only hold it for 10 minutes. If you didn't finish it, no account was created.")).toBeInTheDocument()
   })
 
   it('a submit that lost to its own twin continues as signed in', async () => {

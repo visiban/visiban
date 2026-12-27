@@ -37,12 +37,12 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 
 - **Welcome page and sign-up toast (#1318).** `/welcome` (`pages/WelcomePage.tsx`) is a public Centered page, shown when a first provider sign-in needs a person to check their email address.
   - **One view at a time:** loading, form, or a `StatusCard` (didn't load, expired, check your email). The heading takes focus on every change. "Expired" is only for a `410`; any other failure is "This page didn't load" with Try again and Back to sign in.
-  - **Reload and Back:** "Expired" says "No account was created" only when no submit was sent for this sign-up, and a reload after "Check your email" shows that card again. `sessionStorage` remembers how far it got, never the address.
+  - **Reload and Back:** "Expired" says "If you didn't finish it, no account was created", because the page cannot know whether one was (another tab, blocked storage, signed out since). A reload after "Check your email" shows that card again: `sessionStorage` remembers that it got there, never the address.
   - **Disclosure:** "Already have an account? Sign in instead" is always shown, never only when the address is in use. "Check your email" says "If … can be used for a new account", because the server answers the same for a free address and a used one.
   - **Errors:** field errors go through `Field`'s `error`, and focus moves to the first invalid field; typed values stay. A failure with no field is one `role="alert"` line above the button. A refusal that ends the sign-up goes to the sign-in page as `?auth_error=<code>`, so add its copy to `AUTH_ERROR_MESSAGES` in `LoginPage`.
   - **Long values wrap:** the email and the provider's configured name use `[overflow-wrap:anywhere]`, at 320px too.
   - **After it:** the page calls `updateUser`, not `handleLogin`. `App`'s OAuth-return effect then opens the remembered link or redeems the invite, as for a sign-up without this page. A `401` on `/welcome` keeps both (`useAuth`); the expired card drops them, because the next sign-in may be someone else's.
-  - **Toast:** both sign-up paths raise the same `success` toast (key `signup-welcome`, 8 s) from `utils/signupWelcome.ts`. It names the username, because Visiban may have picked it; that line is `details`, which a phone never clamps, with the full sentence in `announceText`. The silent path returns with `?signed_up=1`, which `App` reads on its first render and `SignupWelcomeToast` removes.
+  - **Toast:** both sign-up paths raise the same `success` toast (key `signup-welcome`, 8 s) from `utils/signupWelcome.tsx`. It names the username, because Visiban may have picked it; that line is `details`, which a phone never clamps, with the full sentence in `announceText`. The silent path returns with `?signed_up=1`, which `App` reads on its first render and `SignupWelcomeToast` removes.
 
 ## Home status page (#2474)
 

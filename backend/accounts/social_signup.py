@@ -8,8 +8,9 @@ submits the name, username and email through ``accounts.views.SocialSignupView``
 
 The stash is server-owned: what the provider said (its id, the account's uid)
 stays in the session, and nothing a client submits can replace it. It holds no
-provider token and no verified flag, so an address saved from it is always
-unverified.
+provider token. The provider's claims (``account.extra_data``) are kept whole,
+so its email and any verified claim are in there too; that is safe because the
+submit saves the typed address as unverified whatever the provider said.
 
 It is not the consume-once claim. That is the unique ``SocialAccount``
 (provider, uid) row ``create_account`` inserts, because a session cannot be
@@ -68,9 +69,10 @@ class PendingSocialSignup:
 def stash_social_signup(request, sociallogin, email: str) -> None:
     """Hold *sociallogin* for the Welcome page, replacing any earlier attempt."""
     login = sociallogin.serialize()
-    # The provider's access token is never stored; the addresses and the
-    # user's email go too, so ``email`` below is the one copy, and nothing
-    # carries a verified flag.
+    # The provider's access token is never stored. The parsed addresses and the
+    # user's email go too, so nothing restores them onto the account.
+    # ``account.extra_data`` still holds the provider's email and verified
+    # claim; the submit forces the address unverified, which makes that safe.
     login.pop("token", None)
     login["email_addresses"] = []
     login["user"]["email"] = ""
