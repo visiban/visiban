@@ -335,4 +335,15 @@ describe('KeyboardShortcutsOverlay qualifiers (#3100)', () => {
       expect(headings()).not.toContain('Children view')
     })
   })
+
+  it('lists Relations view only where the board offers it, in M, the Cards note and its own section (#1387)', () => {
+    const { rerender } = render(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs hasChildrenMode hasMatrix hasRelations />)
+    expect(screen.getByText('Switch Show as (Cards, Children, Matrix, Relations)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Relations view' })).toBeInTheDocument()
+    expect(screen.getByText('E, C, F, /, J and K do nothing in Relations view.')).toBeInTheDocument()
+    expect(screen.getByText(/not on phones, in Children view, Matrix view or Relations view\./)).toBeInTheDocument()
+    rerender(<KeyboardShortcutsOverlay onClose={() => {}} canSwitchShowAs hasMatrix />)
+    expect(screen.queryByRole('heading', { name: 'Relations view' })).toBeNull()
+    expect(screen.getByText(/not on phones or in Matrix view\./)).toBeInTheDocument()
+  })
 })

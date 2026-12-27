@@ -9,8 +9,8 @@ import type { ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from "../ty
  * `GET /boards/{id}/children-view/`; nothing re-derives "planned" or "blocked" (Rule 19, #449).
  */
 
-/** The Board tab's layouts: Cards, Children (#2370) and Matrix (#1924). */
-export type BoardShowMode = "cards" | "children" | "matrix";
+/** The Board tab's layouts: Cards, Children (#2370), Matrix (#1924) and Relations (#1387). */
+export type BoardShowMode = "cards" | "children" | "matrix" | "relations";
 export type PlannedOption = "any" | "hide" | "only";
 
 export interface ChildrenModeOptions {
@@ -41,7 +41,7 @@ const optionsKey = (boardId: number) => `board:${boardId}:children-options`;
 export function loadShowMode(boardId: number): BoardShowMode {
   try {
     const v = localStorage.getItem(modeKey(boardId));
-    return v === "children" || v === "matrix" ? v : "cards";
+    return v === "children" || v === "matrix" || v === "relations" ? v : "cards";
   } catch {
     return "cards";
   }
@@ -433,7 +433,7 @@ export function childrenDefinition(hint: ChildBoardHint | null): string {
   const from = hint?.count != null ? ` from ${hint.count} ${hint.count === 1 ? "board" : "boards"}` : " from other boards";
   return `One row per parent card, with its child cards${from} in their columns.`;
 }
-/** M (#3125): the next mode in Cards → Children → Matrix order, skipping modes the board doesn't offer. */
+/** M (#3125): the next mode in Cards → Children → Matrix → Relations order, skipping modes the board doesn't offer. */
 export function nextShowMode(offered: readonly BoardShowMode[], current: BoardShowMode): BoardShowMode | null {
   if (offered.length < 2) return null;
   const i = offered.indexOf(current);

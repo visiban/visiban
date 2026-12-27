@@ -3720,6 +3720,9 @@ frontend-lint:
     # runners (!2234). ESLint above stays on the job-wide 1024.
     - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.app.json --noEmit
     - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.e2e.json --noEmit
+    # #1220: the contributor style guide is a separate Vite entry that nothing else
+    # builds. A few seconds; its output is thrown away.
+    - npm run build:style-guide
 
 # The type-aware half of the Sonar-mirroring lint rules (#2527):
 # @typescript-eslint/no-floating-promises (typescript:S9383), configured in

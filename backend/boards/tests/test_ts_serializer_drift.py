@@ -38,6 +38,8 @@ from boards.serializers import (
     AdminBoardInviteLinkSerializer,
     BoardInviteLinkSerializer,
     BoardMembershipSerializer,
+    BoardRelationSerializer,
+    BoardRelationsSerializer,
     BoardSerializer,
     CardActivitySerializer,
     CardAttachmentSerializer,
@@ -106,6 +108,9 @@ _DRIFT_PAIRS: list[tuple[type, str, set[str]]] = [
     (ParentCandidateSerializer, "ParentCandidate", set()),
     # Link existing rows (#2209), pinned the same way in test_children_view_2209.py.
     (ChildCandidateSerializer, "ChildCandidate", set()),
+    # Relations view (#1387).
+    (BoardRelationSerializer, "BoardRelation", set()),
+    (BoardRelationsSerializer, "BoardRelations", set()),
     (ColumnSerializer, "Column", set()),
     # Swimlane TS interface unions the Public and Admin shapes; contact_email
     # and notes are only on SwimlaneAdminSerializer but legitimately appear

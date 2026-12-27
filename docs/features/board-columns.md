@@ -50,9 +50,18 @@ Columns represent the steps of a pipeline. Each column has:
 
 The separators between columns and between swimlane rows are interactive insertion handles:
 
-- **Column separators** (between columns): hover for a centered **+**; click to insert a column to the right; drag left/right to resize the column to its left (header and swimlane rows move together).
-- **Row separators** (between swimlane rows): hover for a **+** at each column's center; click to insert a swimlane below; drag up/down to resize the swimlane above.
-- **Far-left separator** (before the first column): click only, inserts a column at the first position.
+- **Column separators** (between columns): hover for a centered **+**; click to name a new column there; drag left/right to resize the column to its left (header and swimlane rows move together).
+- **Row separators** (between swimlane rows): hover for a **+** at each column's center; click to name a new swimlane there; drag up/down to resize the swimlane above.
+- **Far-left separator** (before the first column): click only, adds a column at the first position.
+
+A click on a **+** opens a name field at that spot <span class="vb-version" title="Added in 1.3">1.3+</span>. Earlier versions open the Add dialog.
+
+- <kbd>Enter</kbd> or **Add** creates the column or swimlane at exactly that position.
+- <kbd>Esc</kbd>, **Cancel**, or clicking away while the field is empty closes it and returns to the **+**, where <kbd>Enter</kbd> opens the field again. A typed name is kept when you click away.
+- **More options…** opens the full dialog with the typed name and the position already filled in, for the color, limits and the swimlane contact email.
+- Dragging a separator resizes and never opens the field.
+
+Admins also see the **+** without hovering on both sides of a column that is over its WIP limit <span class="vb-version" title="Added in 1.3">1.3+</span>.
 
 Both highlight in blue across their full length on hover. Separators are mouse-only, so admins also have keyboard-reachable ways to add a column or a swimlane.
 
@@ -64,7 +73,7 @@ To add a column:
 
 The **Add Column** dialog has two ways to finish <span class="vb-version" title="Added in 1.3">1.3+</span>: **Add Column** (or <kbd>Enter</kbd>) creates the column and closes the dialog; **Add and add another** creates it, clears the fields and leaves the dialog open with the cursor in **Name**, so you can set up a board's columns in one pass. After each add, **Position** moves to right after the column you just added, so columns land in the order you enter them. Once one has been added, **Cancel** reads **Done**, since closing does not remove it.
 
-**Position** in the dialog says where the new column goes, and lets you change it: *At the start*, or after any column, hidden and collapsed ones included <span class="vb-version" title="Added in 1.3">1.3+</span>. **Add column…** in Board actions or the command palette (and **+ Add column** on a phone) starts just before the done columns at the end of the board, or at the end if the last column is not a done column. **Insert column left / right** and the **+** separators start at the spot you chose. If other people change the columns while the dialog is open, your choice stays after the same column; if that column is deleted, it moves to the nearest column before it. A board with no columns shows no field.
+**Position** in the dialog says where the new column goes, and lets you change it: *At the start*, or after any column, hidden and collapsed ones included <span class="vb-version" title="Added in 1.3">1.3+</span>. **Add column…** in Board actions or the command palette (and **+ Add column** on a phone) starts just before the done columns at the end of the board, or at the end if the last column is not a done column. **Insert column left / right**, and **More options…** from a separator's **+**, start at the spot you chose. If other people change the columns while the dialog is open, your choice stays after the same column; if that column is deleted, it moves to the nearest column before it. A board with no columns shows no field.
 
 **Add column…** in Board actions and the command palette's **Add column…** / **Add swimlane…** are for board admins on the Board tab in Cards view, and are not offered while the site is in maintenance mode (except to site admins).
 

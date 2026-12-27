@@ -23,7 +23,7 @@ vi.mock('../api/auth', () => ({
 
 import React from 'react'
 import OnboardingTour from '../components/Board/OnboardingTour'
-import { buildTourSteps, hasEmptyAddableCell, placeTooltip, TOUR_VIEW_CHILDREN, TOUR_VIEW_DENSITY, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH, TOUR_STALE_MEANING } from '../components/Board/onboardingTourSteps'
+import { buildTourSteps, hasEmptyAddableCell, placeTooltip, TOUR_VIEW_CHILDREN, TOUR_VIEW_DENSITY, TOUR_VIEW_RELATIONS, TOUR_MOVE_MOUSE, TOUR_MOVE_PHONE, TOUR_MOVE_TOUCH, TOUR_STALE_MEANING } from '../components/Board/onboardingTourSteps'
 import { readSafeAreaInsets } from '../utils/safeAreaInsets'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { isOnboardingTourRunning, markOnboardingTourRunning, useOnboardingTourRunning } from '../utils/onboardingTourRunning'
@@ -764,6 +764,9 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
     expect(toolbar({ ...all[0], mode: 'children' })).not.toMatch(/Comfortable|Dense/)
     expect(toolbar({ ...all[0], mode: 'children', phone: true })).toBe(`Board, Summary, and Analytics start this row: each is a different view of the same work. ${TOUR_VIEW_CHILDREN}`)
     expect(toolbar({ ...all[0], mode: 'matrix' })).toContain(TOUR_VIEW_DENSITY)
+    expect(toolbar({ ...all[0], mode: 'relations' })).toContain(TOUR_VIEW_RELATIONS)
+    const ids = (mode: 'children' | 'relations') => buildTourSteps({ ...all[0], mode }).map((s) => s.id)
+    expect(ids('relations')).toEqual(ids('children'))
     expect(toolbar(all[0])).toContain(TOUR_VIEW_DENSITY)
   })
 

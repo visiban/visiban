@@ -8,11 +8,7 @@ curl -H "Authorization: Token $TOKEN" \
 # 200 {"results": [{"id": 84213, "event": "card.moved", ...}], "next_cursor": 84213, "next": 84213}
 ```
 
-A consumer that drops offline can resume from its last cursor and miss nothing, without re-fetching the whole board.
-
-Every board mutation is appended to a durable, ordered feed that a consumer outside the
-Django process — a second front end, a CRM sync job, the MCP REST client — can read with a
-cursor instead of holding a WebSocket open and hoping it never drops.
+Every board mutation is appended to a durable, ordered feed. A consumer outside the Django process (a second front end, a CRM sync job, the MCP REST client) reads it with a cursor instead of hoping a WebSocket never drops, and after dropping offline resumes from its last cursor, missing nothing and without re-fetching the whole board.
 
 **Yes, but:** history is bounded by an operator-set retention window, so handle `410 Gone` by re-fetching `GET /api/v1/boards/{id}/full/`. See [Retention](#retention).
 
@@ -21,7 +17,7 @@ See [the endpoint](#get-apiv1boardsidevents), [stability guarantees](#stability-
 !!! info "Since 1.2"
     The change feed is new in Visiban 1.2.
 
-The feed completes the [WebSocket API](websockets.md) rather than replacing it. The socket tells you about a change *now*; the feed tells you what happened while you were not listening. Both carry the same payloads, so one handler serves both.
+The feed completes, not replaces, the [WebSocket API](websockets.md): the socket reports a change *now*, the feed what happened while you were not listening. Both carry the same payloads, so one handler serves both.
 
 ---
 
@@ -40,7 +36,6 @@ The feed completes the [WebSocket API](websockets.md) rather than replacing it. 
     1. Page the feed to the end (`next_cursor: null`) with `limit=500` (the maximum), **discard the rows** (applying up to `BOARD_EVENT_RETENTION_DAYS` of history over a fresh snapshot can revert newer state), and keep the last row `id` as the cursor.
     2. An empty first page does not prove the feed is empty, because a page is also empty while a write is committing: read again after a short delay before you take `0`.
     3. Then open the WebSocket, fetch `/full/`, and apply the frames you buffered meanwhile.
-   the WebSocket, fetch `/full/`, and apply the frames you buffered meanwhile.
 2. Keep a feed cursor: the last row `id` your most recent feed read returned (equal to `next_cursor` when the page has one). After an empty page, keep the `after` you sent.
 
     Do **not** use a frame's `event_id` as the cursor. Frames from two concurrent writes can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing when the socket dropped (see [Event coverage](#event-coverage)).
@@ -91,7 +86,7 @@ Limits and exceptions:
 - **`event`, invalid:** A value that is not a list of dotted event types is a `400`.
 - **`event`, in the web app:** The Activity drawer uses `event=swimlane.reordered` to show saved board-order changes.
 
-**Watch out:** `after` and `limit` are validated, not clamped. A malformed `after` is a `400`, not a silent restart from the start of the feed, because a consumer that quietly replayed processed history would never notice. A `limit` outside the range is a `400` for the same reason: a consumer that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop paging with events unread.
+**Watch out:** `after` and `limit` are validated, not clamped. A malformed `after` is a `400`, not a silent restart, which a consumer replaying processed history would never notice. An out-of-range `limit` is a `400` too: one that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop with events unread.
 
 **Response**
 
@@ -174,7 +169,7 @@ Besides the standard offset envelope (`{count, offset, page_size, results}`) and
 - **Change feed, against `/cards/`:** The key name matches `/cards/`, but the request parameter and type differ: the feed takes an integer via `after`, while `/cards/` takes an opaque string via `cursor`. The two do not share a request contract.
 - **Card timeline (1.1):** Frozen in 1.1; a field cannot be renamed or retyped without a major bump.
 
-New cursor-paginated endpoints should name the response key `next_cursor` but document their own request parameter and cursor type. A client cannot reuse the feed's `after` for `/cards/`, nor `cursor` for the feed (the feed ignores an unknown `cursor` and returns page 1 again). The feed's earlier `next` key (1.2.0-beta.1) stays as a deprecated duplicate, so the rename is not breaking.
+New cursor-paginated endpoints should name the response key `next_cursor` but document their own request parameter and cursor type. A client cannot reuse the feed's `after` for `/cards/`, nor `cursor` for the feed (which ignores it and returns page 1 again). The feed's earlier `next` key (1.2.0-beta.1) stays as a deprecated duplicate, so the rename is not breaking.
 
 ### Errors
 
@@ -406,7 +401,7 @@ A consumer that replays rows into local state should skip the content fields of 
 
 Events are kept for `BOARD_EVENT_RETENTION_DAYS` days (default `30`) and removed by a management command. Nothing expires on its own: **an install that never runs the pruner grows the `board_events` table forever**.
 
-Retention bounds how much history the feed returns: any reader with access to the board receives every retained row for it, whenever they joined, each filtered by the rules in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
+Retention bounds how much history the feed returns: any reader with board access gets every retained row, whenever they joined, filtered as in [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading).
 
 **Watch out:** Run the pruner on a schedule:
 
@@ -445,7 +440,7 @@ A [webhook](webhooks.md) that falls further behind than the window, and misses a
 
 ## Sizing the window
 
-Pick a retention window longer than the longest outage a consumer should survive. A consumer offline longer than the window is not broken: if events it could have read were pruned, it gets a `410` and re-syncs; if the board was quiet and nothing it could have read was pruned, it keeps reading.
+Pick a window longer than the longest outage a consumer should survive. One offline longer is not broken: it gets a `410` and re-syncs if events it could have read were pruned, and otherwise (a quiet board) keeps reading.
 
 **Yes, but:** every re-sync is a full `/full/` fetch, so a too-short window makes routine restarts expensive.
 
@@ -456,7 +451,7 @@ Pick a retention window longer than the longest outage a consumer should survive
 !!! warning "Experimental, 0.x"
     The Python and TypeScript clients are new in 1.3 and are **not published** to PyPI or npm. Their API can change in any 0.x release, and they follow the 1.x compatibility rules only once they reach 1.0. The feed itself is the stable contract; the clients are a convenience over it.
 
-Every consumer outside the Django process ends up writing the same loop: hold a cursor, page the feed, save the cursor, and handle `410` by re-syncing. The clients in [`clients/python`](https://gitlab.com/visiban/visiban/-/tree/main/clients/python) and [`clients/typescript`](https://gitlab.com/visiban/visiban/-/tree/main/clients/typescript) implement exactly that and nothing else. They are not a general REST SDK.
+Every outside consumer writes the same loop: hold a cursor, page the feed, save the cursor, and re-sync on `410`. The clients in [`clients/python`](https://gitlab.com/visiban/visiban/-/tree/main/clients/python) and [`clients/typescript`](https://gitlab.com/visiban/visiban/-/tree/main/clients/typescript) implement exactly that and nothing else. They are not a general REST SDK.
 
 **Watch out:** Both need **server 1.3 or later**, because only 1.3 returns `next_cursor` on a `410` (see [When a cursor expires](#errors)). Against a 1.2 server a `410` raises `ResyncUnsupported` rather than guessing a resume point.
 
@@ -523,7 +518,7 @@ It runs on merge request and `main` pipelines (never on schedules) when any of t
 - `.gitlab-ci.yml`
 - the events and webhooks docs
 
-A shared fixture file drives both languages' unit suites, which keeps them behaving alike on the scenarios it covers; it does not prove they match elsewhere.
+A shared fixture file drives both languages' unit suites, keeping them alike on the scenarios it covers, not proving they match elsewhere.
 
 ---
 
@@ -542,9 +537,7 @@ The change feed is a public contract from 1.2 and follows the same compatibility
 - **Per-reader fields are the exception.** The fields documented under [Fields that depend on who is reading](#fields-that-depend-on-who-is-reading) are per-reader and may be withheld from recipients who lack access, including when the rule is tightened for security reasons (as in 1.2). Clients must treat them as optional.
 - **`next_cursor` is the cursor; `next` is deprecated.** `next_cursor` is the documented cursor field.
 
-    `next` was the name in 1.2.0-beta.1 and is still emitted with an identical value in every response, so clients written against the beta keep working.
-
-    New clients should read `next_cursor`. `next` is removed only at a major version bump. See [Pagination shapes](#pagination-shapes).
+    `next`, the 1.2.0-beta.1 name, is still emitted with an identical value in every response, so beta clients keep working. New clients should read `next_cursor`; `next` is removed only at a major version bump. See [Pagination shapes](#pagination-shapes).
 - **When `410` fires was corrected in 1.3.** It now fires when an event after the cursor that you could have read was pruned.
 
     - **What differs:** an idle consumer whose own cursor event was pruned no longer gets it, and a consumer whose missed events were all pruned now does, rather than an empty page.

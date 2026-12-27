@@ -328,6 +328,9 @@ COMPONENT_MAP = {
     "BoardPreviewLog": "BoardPreviewLogEntry",
     "BoardPreviewDescriptor": "BoardPreviewDescriptor",
     "BoardSettingChange": "BoardSettingChange",
+    # Relations view (#1387).
+    "BoardRelation": "BoardRelation",
+    "BoardRelations": "BoardRelations",
     # Home's live stale and blocked counts (#3186).
     "BoardAttentionCount": "BoardAttentionCount",
     "BoardAttentionCounts": "BoardAttentionCounts",
@@ -429,6 +432,9 @@ COMPONENT_MAP = {
     "WebhookStatus": "WebhookStatus",
     "WebhookSubscription": "WebhookSubscription",
     "WebhookTestResult": "WebhookTestResult",
+    # The Welcome step of a first provider sign-in (#1318).
+    "PendingSocialSignup": "PendingSocialSignup",
+    "SocialSignupResult": "SocialSignupResult",
 }
 
 

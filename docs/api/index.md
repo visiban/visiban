@@ -186,7 +186,7 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | Scope | Endpoints | Default | Keyed on |
 |---|---|---|---|
 | `login` | `POST auth/login/` | 20/hour | Client IP |
-| `register` | `POST auth/registration/` | 10/minute | Client IP, anonymous requests only |
+| `register` | `POST auth/registration/`, `POST auth/social-signup/` (1.3+) | 10/minute | Client IP. Registration counts anonymous requests only; `social-signup/` counts every request |
 | `password_reset` | `POST auth/password/reset/` | 5/hour | Client IP |
 | `password_reset_confirm` | `POST auth/password/reset/confirm/` | 10/hour | Client IP |
 | `password_change` | `POST auth/change-password/`, `POST auth/password/change/` (alongside) | 10/hour | User, shared by the two |

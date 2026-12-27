@@ -4,7 +4,7 @@ Every limit on this page has a default that works out of the box; change one onl
 
 **Why it matters:** These limits stop one user or one heavy request from filling the media volume, exhausting memory or flooding another server.
 
-This page covers [import](limits-import.md#import-limits), [attachments](limits-attachments.md#attachment-limits), [analytics](limits-analytics.md#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](limits-webhooks.md#webhooks). Limits fixed in code and the scale tested are in [Application limits](application-limits.md). For pod and database capacity, see [Sizing](sizing.md).
+This page covers [import](limits-import.md#import-limits), [attachments](limits-attachments.md#attachment-limits), [analytics](limits-analytics.md#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [requests whose client has gone](#requests-whose-client-has-gone), [webhooks](limits-webhooks.md#webhooks). Limits fixed in code and the scale tested are in [Application limits](application-limits.md). For pod and database capacity, see [Sizing](sizing.md).
 
 ## Limits on their own pages
 
@@ -59,3 +59,17 @@ Each link write records history on two cards and notifies two boards, which the 
 - Helm: `backend.settings.cardLinkWriteRate`.
 
 A write over the limit gets `429` with a `Retry-After` header and changes nothing. 300 an hour fills a parent to its 100-child cap three times over, so the default only refuses scripted churn.
+
+## Requests whose client has gone
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+When someone closes a tab or cancels a download, or a proxy gives up waiting, the server is told that the client has gone. Large reads then stop early; everything else finishes as usual. Nothing here needs configuring.
+
+- **Analytics:** stops at its next check and frees its slot. See [Analytics limits](limits-analytics.md#the-time-limit).
+- **Board and group exports:** stop at the next batch of 500 cards or history records. An export that stops while it is still being prepared is not added to the export history. One that stops after its download began stays there, and a CSV entry then shows the board's card count.
+- **Changes** (an edit, a move, an import, a delete): are never stopped early for this, so a change is saved whole or not at all.
+
+Your proxy must pass the disconnect on; nginx does by default (`proxy_ignore_client_abort off`). Without it, a request simply runs to its end.
+
+A long request whose client has gone may log `took too long to shut down and was killed` at `WARNING`. The line refers to the closed connection, and no action is needed.

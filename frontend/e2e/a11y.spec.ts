@@ -54,6 +54,9 @@ type StateName =
   | 'analytics forecast'
   | 'summary with widgets'
   | 'summary with series panel'
+  | 'welcome page'
+  | 'welcome page, field errors'
+  | 'welcome page, check your email'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -475,6 +478,40 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await scan(page, 'settings page')
   })
 
+  // #1318: the Welcome step of a first provider sign-in, light and dark: the form, its field errors (with the
+  // "Sign in to that account" action under one) and the check-your-email card.
+  for (const theme of ['light', 'dark'] as const) {
+    test(`welcome page (${theme})`, async ({ page }) => {
+      await routeAuth(page)
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await page.route('**/api/v1/auth/user/', (route) => route.fulfill({ status: 401 }))
+      const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+      let submits = 0
+      await page.route('**/api/v1/auth/social-signup/', (route) => {
+        if (route.request().method() === 'GET') {
+          return route.fulfill(json(200, {
+            signup_id: 's', provider: 'gitlab', name: 'Maya Reyes', username: 'maya', email: 'maya@example.com', email_verification: 'mandatory',
+          }))
+        }
+        submits += 1
+        return route.fulfill(submits === 1
+          ? json(400, { username: ['A user with that username already exists.'], email: ['User is already registered with this e-mail address.'] })
+          : json(201, { status: 'verify_email' }))
+      })
+      await page.goto('/welcome')
+      const create = page.getByRole('button', { name: 'Create account' })
+      await expect(create).toBeVisible({ timeout: 10_000 })
+      expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
+      await scan(page, 'welcome page')
+      await create.click()
+      await expect(page.getByRole('button', { name: 'Sign in to that account' })).toBeVisible()
+      await scan(page, 'welcome page, field errors')
+      await create.click()
+      await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+      await scan(page, 'welcome page, check your email')
+    })
+  }
+
   // The app's group tree is the nav drawer's nested Groups list; there is no /groups index route.
   test('group tree', async ({ page }) => {
     await mockGroups(page)
@@ -769,6 +806,45 @@ test.describe('a11y: dimension matrix sort button (#3308)', () => {
         expect(results.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
         await sort.click()
       }
+    })
+  }
+})
+
+// #1387: Relations view, map and list. A node's name is its visible text and its relations are the description, so the
+// label-content-name-mismatch rule (experimental, enabled by hand) is part of the scan.
+test.describe('a11y: Relations view (#1387)', () => {
+  const cards = ['SSO rollout', 'Usage export', 'Pricing page'].map((title, i) => ({
+    ...CARD, id: 61 + i, uid: `card00006${i}r`, title, position: i, blocker_count: i === 2 ? 0 : 1, is_blocked: i !== 2,
+  }))
+  const relations = {
+    results: [
+      { id: 1, relation_type: 'blocks', from_card: 61, to_card: 62 },
+      { id: 2, relation_type: 'blocks', from_card: 62, to_card: 61 },
+      { id: 3, relation_type: 'relates_to', from_card: 61, to_card: 63 },
+    ],
+    total: 3, truncated: false,
+  }
+  for (const theme of ['dark', 'light'] as const) {
+    test(`map and list, ${theme}`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), theme)
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD_FULL, cards } as unknown as typeof BOARD_FULL)
+      await page.route(/\/api\/v1\/boards\/\d+\/relations\/$/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(relations) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?layout=relations`)
+      const scan = async () => {
+        await settleAnimations(page)
+        const include = () => new AxeBuilder({ page }).include('[data-testid="relations-view"]')
+        const results = await include().analyze()
+        const names = await include().withRules(['label-content-name-mismatch']).analyze()
+        expect([...results.violations, ...names.violations].map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+      }
+      await expect(page.getByTestId('relations-scroll')).toBeVisible({ timeout: 10_000 })
+      await page.getByRole('button', { name: 'SSO rollout' }).focus()
+      await scan()
+      await page.getByRole('button', { name: 'List', exact: true }).click()
+      await expect(page.getByTestId('relations-list')).toBeVisible()
+      await scan()
     })
   }
 })

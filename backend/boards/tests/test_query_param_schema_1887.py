@@ -55,6 +55,8 @@ _BOUNDED_RESULTS_ENVELOPES = {
     "/api/v1/cards/dimension-plans/mine/",
     # #3186: one entry per board named in `ids`, at most 200; the caller chooses the set, so no page.
     "/api/v1/boards/attention-counts/",
+    # #1387: the board's relations, capped at 500 rows server-side; `truncated` and `total` say when the cap hit, so no page.
+    "/api/v1/boards/{id}/relations/",
 }
 
 

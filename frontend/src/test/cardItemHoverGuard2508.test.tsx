@@ -271,3 +271,54 @@ describe('Card hover guard (#2508)', () => {
     expect(cardEl.style.boxShadow).toContain(LIFTED)
   })
 })
+
+// #761 — Shift+A with the summary open asks the board for this card's activity.
+describe('Shift+A over an open summary (#761)', () => {
+  const asked = vi.fn()
+  const listen = (e: Event) => asked((e as CustomEvent).detail)
+  beforeEach(() => {
+    vi.useFakeTimers()
+    asked.mockReset()
+    window.addEventListener('visiban:card-activity', listen)
+  })
+  afterEach(() => {
+    window.removeEventListener('visiban:card-activity', listen)
+    vi.useRealTimers()
+  })
+
+  async function openPeek() {
+    const { container } = render(<><input aria-label="elsewhere" /><CardItem card={makeCard()} density="comfortable" /></>)
+    fireEvent.mouseEnter(getCardEl(container))
+    await act(async () => { vi.advanceTimersByTime(600) })
+    expect(screen.getByRole('dialog', { name: /Card summary/ })).toBeInTheDocument()
+  }
+
+  it('asks with the card uid and title, and ends the summary', async () => {
+    await openPeek()
+    fireEvent.keyDown(document.body, { key: 'Shift', shiftKey: true })
+    fireEvent.keyDown(document.body, { key: 'A', shiftKey: true })
+    expect(asked).toHaveBeenCalledWith({ uid: 'carduid00001', title: 'Peek Test Card' })
+    expect(screen.queryByRole('dialog', { name: /Card summary/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['plain a (the Analytics view)', { key: 'a' }],
+    ['with Ctrl or Cmd', { key: 'A', shiftKey: true, metaKey: true }],
+  ])('does nothing for %s', async (_name, init) => {
+    await openPeek()
+    fireEvent.keyDown(document.body, init)
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('does nothing while typing in a field', async () => {
+    await openPeek()
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'elsewhere' }), { key: 'A', shiftKey: true })
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('does nothing without an open summary', () => {
+    render(<CardItem card={makeCard()} density="comfortable" />)
+    fireEvent.keyDown(document.body, { key: 'A', shiftKey: true })
+    expect(asked).not.toHaveBeenCalled()
+  })
+})

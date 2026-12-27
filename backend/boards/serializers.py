@@ -3884,6 +3884,31 @@ class CardRelationSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
 
 
+class BoardRelationSerializer(serializers.Serializer):
+    """Schema only (#1387): one row of ``GET /boards/{id}/relations/``.
+
+    The stored row, not a card's point of view: ``from_card`` blocks
+    ``to_card``. For ``relates_to`` the order is storage order and means nothing.
+    """
+
+    id = serializers.IntegerField(read_only=True, help_text="Relation id.")
+    relation_type = serializers.ChoiceField(choices=CardRelation.Type.choices, read_only=True)
+    from_card = serializers.IntegerField(
+        read_only=True, help_text="Card id. For `blocks`, the card that blocks. No meaning for `relates_to`.",
+    )
+    to_card = serializers.IntegerField(
+        read_only=True, help_text="Card id. For `blocks`, the blocked card. No meaning for `relates_to`.",
+    )
+
+
+class BoardRelationsSerializer(serializers.Serializer):
+    """Schema only (#1387): ``GET /boards/{id}/relations/``, built by ``boards.services.board_relations``."""
+
+    results = BoardRelationSerializer(many=True, read_only=True)
+    total = serializers.IntegerField(read_only=True, help_text="Every matching relation, also past the limit.")
+    truncated = serializers.BooleanField(read_only=True, help_text="True when `results` holds fewer than `total`.")
+
+
 class CardRelationCreateSerializer(serializers.Serializer):
     """Validate a new relation between the card in context and another card (#449).
 
