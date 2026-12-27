@@ -49,7 +49,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
 | Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
 | Flow charts (cycle time, throughput and weekly run chart, cumulative flow diagram, WIP age, CFD bottleneck highlight) | OSS | Same reasoning; ruled 2026-11-02. Shipped in 1.3 (#448). See [Analytics (split)](#analytics-split) | #1750, #448 |
-| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. One board shipped in 1.3; a parent card across boards and an MCP tool are not built. See [Analytics (split)](#analytics-split) | #1100 |
+| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. One board shipped in 1.3; a parent card across boards and an MCP tool are not built. See [Analytics (split)](#analytics-split) | #1100, #3546, #3547 |
 | Cross-period comparison, scheduled analytics reports, `ANALYTICS_EXTENSIONS` panels | Enterprise | Reporting and extension layer beyond what a team needs to see its own flow | #1750 |
 | Forecasting across a set of boards | Enterprise | Subject is a group, workspace or board set, not a card or a board | #1100 |
 | Single-swimlane focus mode | OSS | Core navigation for boards with many swimlanes | #340 |
@@ -339,7 +339,7 @@ Enterprise keeps three things: cross-period comparison, scheduled analytics repo
 
 **The test:** does the request name a group, workspace or board set rather than a card or a board? If so, it is Enterprise.
 
-**Forecasting extension point.** The OSS forecast is a pure service function, `forecast_throughput(sample, target, window, seed)` in `boards/services/forecast.py`, with no board coupling. Its signature is a stable public contract. Built in 1.3 for one board (#1100); the parent-card forecast across boards and the MCP tool are not built.
+**Forecasting extension point.** The OSS forecast is a pure service function, `forecast_throughput(sample, target, window, seed)` in `boards/services/forecast.py`, with no board coupling. Its signature is a stable public contract. Built in 1.3 for one board (#1100); the parent-card forecast across boards (#3546) and the MCP tool (#3547) are not built.
 
 - Enterprise registers its group endpoints through the existing `enterprise.urls` hook (`visiban/urls.py`) and calls that function with its own pooled sample.
 - `ANALYTICS_EXTENSIONS` alone is not enough, because it renders inside one board's Summary tab.

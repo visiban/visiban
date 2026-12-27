@@ -43,6 +43,9 @@ class ContractTests(SimpleTestCase):
         # history: it needs a changelog entry, not only a new number.
         when = forecast_throughput(FORTNIGHT, FinishCards(20), 14, 1100)
         self.assertEqual(when.percentiles, {50: 16, 85: 19, 95: 21})
+        # The percentiles alone are the same if all runs share one generator,
+        # and then asking for one more card can give an earlier date.
+        self.assertEqual([b.runs for b in when.histogram][:3], [19, 210, 787])
         many = forecast_throughput(FORTNIGHT, WithinDays(28), 14, 1100)
         self.assertEqual(many.percentiles, {50: 36, 85: 31, 95: 28})
         self.assertEqual(seed_for(FORTNIGHT, 14), 13479270206434724040)
