@@ -44,3 +44,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
 The drawer is a live summary, not the audit trail. For the full history with no window filter, click **Full history** at the bottom of the drawer (also reachable from a card's **Comments and history** tab; see [Card History](card-history.md)).
+
+## One card's activity <span class="vb-version" title="Added in 1.3">1.3+</span>
+
+On a computer with a mouse, rest the pointer on a card until its summary opens, then press <kbd>Shift</kbd>+<kbd>A</kbd>. The drawer opens on **Recent**, showing only that card for the last 7 days, with a **Card:** label naming it. Remove the label to see the whole board again. Closing the drawer also removes it. **Full history** still lists every move.

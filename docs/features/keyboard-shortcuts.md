@@ -71,6 +71,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | Shortcut | Action |
 |---|---|
 | <kbd>/</kbd> | Search groups |
+| <kbd>Shift</kbd>+<kbd>A</kbd> | *(1.3+)* While a card's summary is open on hover, show [that card's activity](board-activity.md). Plain <kbd>A</kbd> is the Analytics view |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between groups (the detail panel follows) |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse a group, or go to its first subgroup or its parent |
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last group |
