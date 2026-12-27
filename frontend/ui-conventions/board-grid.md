@@ -431,8 +431,10 @@ The "Lane over limit" row of § System signals reserves the signal; this section
   - **Who gets the controls.** The handle, its keys, the phone's Reorder lanes list and Move earlier / later show for `isAdmin || mine`. `laneDragOff` (a sort on, not My view) is the one test for "this order cannot be dragged".
   - **Order on screen.** Lanes are read from `displayedLanes`, so a move steps past what the viewer sees and lanes a filter hides keep their place.
   - **Tags and lines.** "New lane" uses `LaneLiveTag` on the band and the phone band (also in its accessible name) and lasts the visit. The order-changed notice is the status line `data-status-line="myview-order"`. Both are cleared on the server through `lane-view/seen/`.
-  - **`CompareLaneOrderDialog`** is a real table (`#`, My view, Board order, For you) in `ModalWrapper` with a focusable scroll region. Below 600px the "For you" words move under the lane name, because a fourth column breaks names mid-word.
-  - **Live regions never live inside the closed Lanes menu:** it is `hidden`, so nothing in it is announced. `LaneOrderControl variant="menu"` portals its announcers to `document.body`.
+  - **`CompareLaneOrderDialog`** is a real table (`#`, My view, Board order, For you) in `ModalWrapper` with a focusable scroll region. Below 600px it is a bottom sheet and the "For you" words move under the lane name, because a fourth column breaks names mid-word.
+  - **Live regions never live inside the closed Lanes menu:** it is `hidden`, so nothing in it is announced. `LaneOrderControl variant="menu"` portals its announcers to `document.body` while its popover is closed, and keeps them inside while it is open (on a phone that sheet is `aria-modal`).
+  - **A move toast never covers the list it came from.** Moves in the phone's Reorder lanes list raise none (the sheet has Undo). Elsewhere the My view toast sets `fullText`, so "The board order did not change." is not clamped away on a phone.
+  - **The Reorder lanes list closes when My view turns on or off under it,** so a tap meant for one order never moves the other.
 
 ## Commitment point (#2931)
 

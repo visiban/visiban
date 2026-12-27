@@ -385,6 +385,37 @@ test("a teammate's new board order leaves My view alone, says so, and Compare sh
   expect(server.view).toBeNull()
 })
 
+test("a lane inserted by the viewer is not reported to them as someone's new board order", async ({ page }) => {
+  const server = newServer(MINE)
+  let socket: WebSocketRoute | null = null
+  await openBoard(page, server, { onSocket: (ws) => { socket = ws } })
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect.poll(() => socket !== null, { timeout: 15_000 }).toBe(true)
+  const added = lane(9, 'Hooli', null)
+  await page.route(`**/api/v1/boards/${BOARD.id}/swimlanes/`, (route) => route.request().method() === 'POST' ? route.fulfill({ status: 201, json: added }) : route.fallback())
+  await page.getByRole('button', { name: 'Actions for swimlane "Initech"' }).click()
+  await page.getByRole('menuitem', { name: 'Add swimlane above…' }).click()
+  const dialog = page.getByRole('dialog', { name: /swimlane/i })
+  await dialog.getByPlaceholder('Swimlane name').fill('Hooli')
+  await dialog.getByRole('button', { name: /^(Add|Create)/ }).click()
+  await expect.poll(() => server.reorders).toEqual([[1, 2, 9, 3]])
+  const send = (ids: number[]) => socket!.send(JSON.stringify({ event: 'swimlane.reordered', data: { swimlanes: ids.map((id, position) => ({ ...[...LANES, added].find((l) => l.id === id)!, position })) } }))
+  send([1, 2, 9, 3])
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1', '9'])
+  // The next unnamed reorder is someone else's, and proves the first frame had arrived.
+  await expect(line(page, 'myview-order')).toHaveCount(0)
+  send([3, 1, 2, 9])
+  await expect(line(page, 'myview-order')).toContainText('The board order was changed.')
+})
+
+test("a link that sorts by a field the viewer can't use falls back to their view, and says so", async ({ page }) => {
+  const server = newServer(MINE)
+  await openBoard(page, server, { query: '?lsort=f%3A99', role: 'viewer' })
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect(line(page, 'notice')).toContainText("You can't use the field this link sorts by, so lanes are in your view's order.")
+  expect(server.puts).toEqual([])
+})
+
 test('Board settings tells an admin who changed the board order and how many members use their own', async ({ page }) => {
   await page.route(`**/api/v1/boards/${BOARD.id}/lane-order-summary/`, (route) => route.fulfill({ json: { last_changed_by: 'Dana Okafor', last_changed_at: '2026-11-24T12:00:00Z', member_count: 14, own_order_count: 3 } }))
   await openBoard(page, newServer())

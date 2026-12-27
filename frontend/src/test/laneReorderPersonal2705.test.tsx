@@ -61,6 +61,7 @@ function Harness({ id, lanes, hidden, isAdmin }: { id: number; lanes: Swimlane[]
       <ol aria-label="order">{visible.map((l) => <li key={l.id}>{l.name}{laneSort.newLaneIds.has(l.id) ? ' (New lane)' : ''}</li>)}</ol>
       <button type="button" onClick={() => r.commitDrag(3, [3, ...displayed.map((l) => l.id).filter((x) => x !== 3)])}>Drop Charlie first</button>
       <button type="button" onClick={() => personal?.ownLane(5)}>Echo is mine</button>
+      <button type="button" onClick={() => laneSort.setSort(null)}>Sort field deleted</button>
       {r.prompt}
     </>
   )
@@ -248,6 +249,27 @@ describe('The New lane tag (#2705)', () => {
   })
 })
 
+describe('The Reorder lanes list in My view (#2705)', () => {
+  it('shows no toast over the rows, and closes when My view goes off under it, so no tap reaches the board order', async () => {
+    const { user } = await renderBoard({ view: sortView(), isAdmin: true })
+    await user.click(screen.getByRole('button', { name: /^Lanes: My view/ }))
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    await user.click(screen.getByRole('button', { name: 'Move Charlie up' }))
+    // Its first move turns the sort into My order, and the list stays.
+    await heard(`Charlie moved to 2nd of 3 lanes in your view. ${NO_CHANGE}`)
+    expect(document.querySelector('[data-toast-id]')).toBeNull()
+    await user.click(screen.getByText('Sort field deleted'))
+    expect(screen.queryByRole('button', { name: /^Move Charlie/ })).not.toBeInTheDocument()
+    expect(saveBoardOrder).not.toHaveBeenCalled()
+  })
+
+  it('keeps the whole sentence in the toast on a phone', async () => {
+    await renderBoard({ view: sortView() })
+    await alt('Charlie', 'ArrowUp')
+    expect(document.querySelector('[data-toast-id] p')?.className).not.toContain('line-clamp')
+  })
+})
+
 describe('Compare with board order and the order-changed notice (#2705)', () => {
   const rows = () => within(screen.getByRole('table')).getAllByRole('row').map((r) => Array.from(r.children)
     // The phone's copy of "For you" is in the lane's own cell; jsdom applies no media query, so both are here.
@@ -284,10 +306,10 @@ describe('Compare with board order and the order-changed notice (#2705)', () => 
 
   it('names who changed the board order; seeing it opens the comparison and ends the notice', async () => {
     const { user } = await renderBoard({ view: manual([3, 1, 2]), change: { changed_by: 'Dana Okafor' } })
-    await heard('Dana Okafor changed the board order. Your view is unchanged.See the new board orderDismiss')
+    await heard('Dana Okafor changed the board order. Your view is unchanged.')
     await user.click(screen.getByRole('button', { name: 'See the new board order' }))
     expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(screen.queryByText(/Your view is unchanged/)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-line="myview-order"]')).toBeNull()
     await waitFor(() => expect(seen.mock.calls.map((c) => c[1])).toEqual([{ board_order: true }]))
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: /^Lanes: My view/ })).toHaveFocus()
@@ -298,7 +320,7 @@ describe('Compare with board order and the order-changed notice (#2705)', () => 
     const { user } = await renderBoard({ view: manual([3, 1, 2]), change: { changed_by: null } })
     expect(screen.getByText('The board order was changed.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(screen.queryByText('The board order was changed.')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-status-line="myview-order"]')).toBeNull()
     expect(screen.getByRole('button', { name: /^Lanes: My view/ })).toHaveFocus()
     expect(seen).toHaveBeenCalledTimes(1)
   })

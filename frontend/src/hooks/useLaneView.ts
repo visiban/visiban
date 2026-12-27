@@ -125,6 +125,14 @@ class LaneViewStore {
   noteBoardOrderChange = (changedBy: string | null) => {
     if (this.snap.view?.is_active) this.set({ boardOrderChange: { changed_by: changedBy } });
   };
+  /** After a reconnect: a reorder missed while offline. Only the notice, so the lanes never move under the viewer. */
+  refreshBoardOrderChange = async () => {
+    const before = this.snap;
+    if (!before.view?.is_active || this.busy) return;
+    const answer = await getLaneView(this.boardId).catch(() => null);
+    // Anything that happened meanwhile is newer than this answer.
+    if (answer && this.snap === before && !this.busy) this.set({ boardOrderChange: answer.board_order_change ?? null });
+  };
   boardOrderSeen = () => {
     if (!this.snap.boardOrderChange) return;
     this.set({ boardOrderChange: null });
@@ -202,6 +210,8 @@ export interface LaneViewApi extends Snapshot {
   ownLane: (id: number) => void;
   /** A teammate's new board order arrived; null when unnamed. */
   noteBoardOrderChange: (changedBy: string | null) => void;
+  /** Asks again whether the board order changed, after the socket was away. */
+  refreshBoardOrderChange: () => Promise<void>;
   /** The user dismissed the notice or looked at the board order. */
   boardOrderSeen: () => void;
 }
@@ -243,7 +253,7 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
   }, [store, notify, write]);
 
   return useMemo(
-    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load(), noticeLanes: store.noticeLanes, ownLane: store.ownLane, noteBoardOrderChange: store.noteBoardOrderChange, boardOrderSeen: store.boardOrderSeen } : null),
+    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load(), noticeLanes: store.noticeLanes, ownLane: store.ownLane, noteBoardOrderChange: store.noteBoardOrderChange, refreshBoardOrderChange: store.refreshBoardOrderChange, boardOrderSeen: store.boardOrderSeen } : null),
     [enabled, snap, waiting, write, reset, store],
   );
 }

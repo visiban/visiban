@@ -193,7 +193,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
   // My view's runs. `before` is the whole record, because the first move may have replaced a sort.
   const myRun = useRef<{ before: LaneViewWrite; after: string; at: number } | null>(null);
   /** Saves `after` as My order and says so. A failed save has its own line, with Try again. */
-  const commitMine = useCallback((laneId: number, after: number[], keepFocus: boolean) => {
+  const commitMine = useCallback((laneId: number, after: number[], keepFocus: boolean, quiet = false) => {
     const view = myViewRef.current;
     if (!view) return;
     if (keepFocus) focusLane.current = laneId;
@@ -210,8 +210,11 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
     const among = visible.has(laneId) ? after.filter((id) => visible.has(id)) : after;
     const title = `${nameOf(laneId)} moved to ${place(among, laneId)} of ${among.length} lanes in your view. The board order did not change.`;
     announce(title);
+    // The Lane order sheet has its own Undo, and a toast would cover the row being moved.
+    if (quiet) return;
     notify({
       key: MY_VIEW_TOAST_KEY,
+      fullText: true,
       variant: "success",
       title,
       durationMs: BOARD_ORDER_UNDO_MS,
@@ -224,8 +227,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
     });
   }, [now, notify, announce]);
 
-  const commit = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean) => {
-    if (mine) commitMine(laneId, after, keepFocus);
+  const commit = useCallback((laneId: number, before: number[], after: number[], keepFocus: boolean, quiet = false) => {
+    if (mine) commitMine(laneId, after, keepFocus, quiet);
     else commitBoard(laneId, before, after, keepFocus);
   }, [mine, commitMine, commitBoard]);
 
@@ -391,11 +394,11 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
    * A new order from a list control: the Lane order popover's Reorder mode and phone Move earlier /
    * later (#2701). The same save, Activity entry, expected order, 409 handling and Undo as a drag.
    */
-  const commitOrder = useCallback((after: number[]) => {
+  const commitOrder = useCallback((after: number[], { inSheet = false } = {}) => {
     const before = currentOrder();
     const laneId = movedLaneId(before, after);
     if (laneId == null) return;
-    commit(laneId, before, after, false);
+    commit(laneId, before, after, false, inSheet);
   }, [commit, currentOrder]);
 
   const field = sort ? laneSort.options.find((o) => o.key === sort.key)?.label ?? "a field" : "";

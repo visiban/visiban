@@ -2965,6 +2965,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 </p>
               </section>
 
+              {isAdmin && board.swimlanes.length > 0 && <BoardSettingsLaneOrderSection boardId={board.id} />}
+
               {viewPrefs && onToggleHiddenColumn && onToggleHiddenSwimlane && (
                 <>
                   <p className="text-xs text-fg-muted">
@@ -3032,8 +3034,6 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       </div>
                     </section>
                   )}
-
-                  {isAdmin && board.swimlanes.length > 0 && <BoardSettingsLaneOrderSection boardId={board.id} />}
 
                 </>
               )}

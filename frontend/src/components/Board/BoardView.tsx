@@ -1749,6 +1749,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const laneView = useLaneViewContext();
   const laneViewRef = useRef(laneView);
   laneViewRef.current = laneView;
+  const insertedOrderRef = useRef<string | null>(null);
   const currentUserIdRef = useRef<number | undefined>(undefined);
   currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
@@ -1757,7 +1758,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       liveLanesRef.current?.noteRemote(laneFrameSubject(event));
       if (origin.boardOrderAuthor !== undefined) {
         liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
-        laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
+        // A lane this user inserted is echoed as a reorder that names nobody.
+        const ids = (event.data as { swimlanes?: { id: number }[] }).swimlanes?.map((l) => l.id).join();
+        if (ids && ids === insertedOrderRef.current) insertedOrderRef.current = null;
+        else laneViewRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
       }
     }
     if (VALUES_EVENT_RE.test(event.event)) refreshValuesRef.current();
@@ -1856,6 +1860,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [reconnectResync, replayFallback, scheduleChildrenRecheck, startReplay]);
   const onReconnected = useCallback(() => {
     reconnectResync();
+    void laneViewRef.current?.refreshBoardOrderChange();
     // After the re-read starts, so its response keeps the frames a dropped replay was holding.
     giveUpReplay();
     noteSocketReconnect();
@@ -4388,6 +4393,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       ];
       // onSwimlanesReordered (useBoard.reorderSwimlanes) does its own optimistic
       // update + rollback on failure and never rejects.
+      insertedOrderRef.current = newOrder.join();
       void onSwimlanesReordered(newOrder);
     }
   }, [board.swimlanes, insertSwimlanePosition, onSwimlaneAdded, onSwimlanesReordered, markLaneLocalEdit, noteOwnWrite]);

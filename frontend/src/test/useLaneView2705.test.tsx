@@ -124,6 +124,36 @@ describe('useLaneView what was looked at', () => {
     expect(seen.mock.calls.map((c) => c[1])).toEqual([{ board_order: true }])
   })
 
+  it('asks again after a reconnect, takes only the notice, and lets anything newer win', async () => {
+    const result = await started()
+    act(() => { result.current!.boardOrderSeen() })
+    await flush()
+    get.mockResolvedValueOnce({ view: manual([2, 1]), board_order_change: change })
+    await act(async () => { await result.current!.refreshBoardOrderChange() })
+    expect(result.current?.boardOrderChange).toEqual(change)
+    expect(result.current?.view?.lane_ids).toEqual([1, 2])
+
+    get.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => { await result.current!.refreshBoardOrderChange() })
+    expect(result.current).toMatchObject({ status: 'ready', boardOrderChange: change })
+
+    const late = deferred<LaneViewState>()
+    get.mockReturnValueOnce(late.promise)
+    let asked: Promise<void>
+    act(() => { asked = result.current!.refreshBoardOrderChange() })
+    act(() => { result.current!.boardOrderSeen() })
+    await flush()
+    await act(async () => { late.resolve({ view: manual([1, 2]), board_order_change: change }); await asked })
+    expect(result.current?.boardOrderChange).toBeNull()
+  })
+
+  it('does not ask after a reconnect while My view is off', async () => {
+    const result = await started({ ...manual([1, 2]), is_active: false })
+    get.mockClear()
+    await act(async () => { await result.current!.refreshBoardOrderChange() })
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('a save under way when it is dismissed does not bring the notice back', async () => {
     const result = await started()
     const d = deferred<LaneViewState>()
