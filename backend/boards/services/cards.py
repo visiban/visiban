@@ -72,9 +72,11 @@ from ..models import (
 from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 from ..serializers import _card_labels
 from ..utils import notify_new_mentions
+from .class_limits import active_class_limits, card_class, class_cards
 from .notifications import create_notifications, quoted_card_verb
 from .errors import (
-    CardAlreadyBlocked, CardCreationNotAllowed, CardNotBlocked, CardNotFound, ColumnNotFound, ContainerChanged, ForceNotPermitted, ObjectNotFound, OverrideReasonRequired,
+    CardAlreadyBlocked, CardCreationNotAllowed, CardNotBlocked, CardNotFound, ClassWipHardBlocked,
+    ClassWipLimitExceeded, ColumnNotFound, ContainerChanged, ForceNotPermitted, ObjectNotFound, OverrideReasonRequired,
     InvalidGatesPassed, InvalidPosition, InvalidVersion, MoveNotPermitted, NotPermitted, SwimlaneNotFound,
     SwimlaneWeightLimitExceeded, SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded,
     UseMoveEndpoint, VersionConflict, WeightLimitExceeded, WipHardBlocked,
@@ -635,17 +637,21 @@ _HARD = "hard"
 _BLOCK = "block"
 
 
+# Limits on a number of cards; every other measured kind is a total weight.
+_COUNTED_KINDS = ("wip", "class_wip")
+
+
 @dataclass(frozen=True)
 class PlacementConstraint:
     """One limit a placement must respect (#1150).
 
     ``enforce_column_limits`` builds a list of these for the target cell and
-    evaluates them in one pass, so a new kind of limit — a per-class-of-service
-    WIP policy (#1103), say — is one more entry in that list rather than a
+    evaluates them in one pass, so a new kind of limit — as the class of
+    service limit (#1103) was — is one more entry in that list rather than a
     third enforcement function. Each entry is self-contained:
 
-    * ``kind`` is ``"wip"`` (count the cards in ``cards``, refuse at
-      ``limit``) or ``"weight"`` (sum their weight, refuse when adding the
+    * ``kind`` is ``"wip"`` or ``"class_wip"`` (#1103; count the cards in
+      ``cards``, refuse at ``limit``) or ``"weight"`` (sum their weight, refuse when adding the
       placed card's weight would pass ``limit``). It also picks the
       ``ForceNotPermitted`` wording.
     * ``mode`` is ``_HARD`` or ``_BLOCK``.
@@ -660,17 +666,18 @@ class PlacementConstraint:
     cards: object
     error: object
     # Where the limit is configured, for the CardOverride ``unmet`` snapshot
-    # (#1923): ``column`` or ``swimlane`` and that row's uid. Never a value.
+    # (#1923): ``column`` or ``swimlane`` and that row's uid, or ``class`` and
+    # its column's uid. Never a value, so not the class name either.
     scope: str = "column"
     scope_uid: str = ""
 
     def measure(self):
-        if self.kind == "wip":
+        if self.kind in _COUNTED_KINDS:
             return self.cards.count()
         return self.cards.aggregate(total=Sum("weight"))["total"] or 0
 
     def is_exceeded(self, measured, card_weight):
-        if self.kind == "wip":
+        if self.kind in _COUNTED_KINDS:
             return measured >= self.limit
         return measured + card_weight > self.limit
 
@@ -778,6 +785,34 @@ def _column_constraints(board, column, card, *, check_wip, check_weight):
             ),
         ))
     return constraints
+
+
+def _class_constraints(board, column, card):
+    """The limit ``column`` sets on ``card``'s class of service (#1103), if any.
+
+    No query when the column has no limit for the board's current class field;
+    otherwise one to read the card's class. A card with no class, or one of a
+    class the column does not limit, is never refused. The limit applies as
+    well as the column's own WIP limit and follows the same mode: with both
+    board flags off it is shown and not enforced.
+    """
+    mode, _weight = _column_limit_modes(board)
+    if mode is None:
+        return []
+    limits = active_class_limits(board, column)
+    if not limits:
+        return []
+    name = card_class(board, card)
+    limit = limits.get(name)
+    if limit is None:
+        return []
+    error = ClassWipHardBlocked if mode == _HARD else ClassWipLimitExceeded
+    return [PlacementConstraint(
+        kind=CardOverride.Kind.CLASS_WIP.value, mode=mode, limit=limit,
+        cards=class_cards(board=board, column=column, name=name, exclude_card_id=card.pk),
+        scope="class", scope_uid=column.uid,
+        error=lambda n: error(column_name=column.name, class_name=name, current_count=n, wip_limit=limit),
+    )]
 
 
 def _swimlane_constraints(board, swimlane, column, card, *, check_wip, check_weight):
@@ -962,7 +997,7 @@ def _evaluate_constraints(
     Hard constraints are evaluated first, before ``force`` is consulted, so no
     role can override one (hard > block). The sort is stable, so among equally
     strict constraints the caller's order decides which one is reported:
-    column before swimlane, WIP before weight — see
+    column before swimlane before class, WIP before weight — see
     ``boards.services.errors`` for why one body names one constraint. A
     tripped soft constraint raises unless ``force`` is set, and ``force`` is
     accepted only from a board admin or site admin (``ForceNotPermitted``
@@ -1014,11 +1049,11 @@ def _evaluate_constraints(
 def enforce_column_limits(
     *, board, column, card, role, force=False, check_wip=True, check_weight=True,
     lock=True, swimlane=None, source=None, check_column=True, actor=None,
-    override_reason=None, check_entry=False,
+    override_reason=None, check_entry=False, check_class=None,
 ):
     """Raise if placing ``card`` in the cell (``column``, ``swimlane``) breaks
-    a placement limit: the column's WIP or weight limit, or, since #1150, the
-    swimlane's.
+    a placement limit: the column's WIP or weight limit, since #1150 the
+    swimlane's, or, since #1103, the column's limit for the card's class.
 
     The one implementation of WIP, hard-WIP and weight enforcement, shared by
     every API write path that puts a card into a cell or grows one inside it:
@@ -1028,8 +1063,8 @@ def enforce_column_limits(
     predates the row limits; it is kept because the lock-order race tests and
     the admin patch this function by name. It builds one list of
     ``PlacementConstraint`` for the cell and evaluates it in one pass
-    (``_evaluate_constraints``); a further kind of limit (#1103) adds entries
-    to that list, not a second function.
+    (``_evaluate_constraints``); a further kind of limit adds entries to that
+    list, as the class limit (#1103) does, not a second function.
 
     ``card`` is the card being placed. It is excluded from the counts — it is
     either somewhere else (move), not yet active (restore), or already saved by
@@ -1039,6 +1074,12 @@ def enforce_column_limits(
     ``check_wip`` / ``check_weight`` exist for the weight-change path, which
     does not change how many cards the cell holds and so must not be refused
     for a column or row that is already over its *WIP* limit.
+
+    ``check_class`` (#1103) defaults to ``check_wip``: a placement that adds a
+    card to the column adds it to its class there. The one caller that sets it
+    is an edit that changes the card's class in place, which adds to a class
+    without adding to the column. Like every column rule it is skipped when
+    ``check_column`` is false.
 
     ``swimlane`` (#1150) is the target row; ``None`` checks the column only.
     ``source`` is ``(column, swimlane_id)`` where the card counts now, or
@@ -1100,16 +1141,21 @@ def enforce_column_limits(
         _column_constraints(board, column, card, check_wip=check_wip, check_weight=check_weight)
         if check_column else []
     )
+    # Built before the lock, evaluated after the row's: the caller holds the
+    # card row, so the class read here cannot change before COMMIT.
+    if check_class is None:
+        check_class = check_wip
+    class_constraints = _class_constraints(board, column, card) if check_column and check_class else []
     lane_applies = swimlane is not None and _swimlane_check_applies(
         board, swimlane, column, check_wip=check_wip, check_weight=check_weight, source=source,
     )
-    if not (constraints or lane_applies or entry):
+    if not (constraints or class_constraints or lane_applies or entry):
         return _NOTHING_FORCED
 
-    # One lock per row covers WIP, weight and entry requirements (whose
+    # One lock per row covers WIP, weight, class and entry requirements (whose
     # replace-all write locks the column too); acquiring it twice on the same
     # row would be a redundant round-trip. Column first, then swimlane.
-    if (constraints or entry) and lock:
+    if (constraints or class_constraints or entry) and lock:
         Column.objects.select_for_update(no_key=True).get(pk=column.pk)
     if lane_applies:
         locked_swimlane = Swimlane.objects.select_for_update(no_key=True).filter(pk=swimlane.pk).first()
@@ -1120,6 +1166,7 @@ def enforce_column_limits(
         constraints += _swimlane_constraints(
             board, locked_swimlane, column, card, check_wip=check_wip, check_weight=check_weight,
         )
+    constraints += class_constraints
 
     return _evaluate_constraints(
         constraints, card=card, role=role, force=force, actor=actor, board=board,
@@ -1528,8 +1575,9 @@ def update_card(
     over ``serializer.save``.
 
     ``force`` is consulted only when the write raises the card's ``weight`` in
-    a column with an enforced ``weight_limit`` (#1428); it then follows the
-    move path's rule — a board admin may override, nobody else.
+    a column with an enforced ``weight_limit`` (#1428), or puts the card in a
+    class of service its column limits (#1103); it then follows the move path's
+    rule — a board admin may override, nobody else.
 
     ``expected_version`` is the optimistic-concurrency guard ``move_card``
     already takes, with the same semantics (#1974): ``None`` skips the check
@@ -1658,6 +1706,10 @@ def update_card(
         # snapshot (#1511). Costs no extra query.
         label_name_by_id = {label.id: label.name for label in old_labels}
         old_due_date = card.due_date.isoformat() if card.due_date else ""
+        # Class of service (#1103): read under the card lock, only when this
+        # edit can change it and the column limits a class.
+        may_change_class = "custom_field_values" in submitted and bool(active_class_limits(board, card.column))
+        old_class = card_class(board, card) if may_change_class else ""
 
         apply()
         # Weight limit (#1428): only a weight *increase* can push the column
@@ -1665,7 +1717,11 @@ def update_card(
         # unchanged weight, or any other field edit is always allowed — even in
         # a column that is already over its WIP or weight limit — because
         # refusing it would trap a card in a state the edit does not worsen.
-        # WIP is not checked: the column holds the same number of cards. The
+        # WIP is not checked: the column holds the same number of cards. Its
+        # class limit is, when the edit moves the card into another class
+        # (#1103): otherwise a card could enter as one class and be relabeled
+        # past the limit. Leaving a class, or saving the same one, adds to no
+        # class and is never refused. The
         # card row is already locked at the top of this block, so locking the column
         # row now keeps the card → column order move_card uses. A refusal
         # raises inside this transaction and rolls the write back.
@@ -1677,20 +1733,26 @@ def update_card(
             card.assigned_by_id = getattr(actor, "pk", None) if card.assignee_id else None
             assigned_by_update = {"assigned_by_id": card.assigned_by_id}
         outcome = None
-        if card.weight > old_weight:
+        weight_rose = card.weight > old_weight
+        class_changed = may_change_class and card_class(board, card) != old_class
+        if weight_rose or class_changed:
+            # One call for both, so one ``force`` covers both.
             # The row's weight limit too (#1150), when the card's column counts
             # toward it: the card grows in place in its swimlane as in its
             # column. Locked column -> swimlane, after the card row.
             outcome = enforce_column_limits(
                 board=board, column=card.column, card=card, role=role, force=force,
-                check_wip=False, swimlane=card.swimlane, actor=actor,
-                override_reason=override_reason,
+                check_wip=False, check_weight=weight_rose, check_class=class_changed,
+                swimlane=card.swimlane, actor=actor, override_reason=override_reason,
             )
         # OCC: bump version on every field update (as move_card does on a move) so
         # stale clients detect conflicts. Archive/unarchive, comments, attachments,
         # checklists and relations do not bump it (see Card.version).
         Card.objects.filter(pk=card.pk).update(version=F("version") + 1, **assigned_by_update)
-        record_overrides(outcome, card=card, actor=actor, trigger=CardOverride.Trigger.WEIGHT_UPDATE)
+        record_overrides(
+            outcome, card=card, actor=actor,
+            trigger=CardOverride.Trigger.WEIGHT_UPDATE if weight_rose else CardOverride.Trigger.CLASS_UPDATE,
+        )
         # Only reload version — scoping fields= prevents clearing the labels
         # prefetch cache, which would make card.labels.all() below re-query.
         card.refresh_from_db(fields=["version"])

@@ -41,7 +41,7 @@ from .services.share_links import record_share_link_updated, revoke_lapsed_share
 from .services.swimlane_team import remove_from_board_teams
 from .services.errors import (
     LinksChanged,
-    LIMIT_ERRORS, CardNotFound, EntryRequirementsUnmet, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
+    LIMIT_ERRORS, CardNotFound, ClassWipHardBlocked, ClassWipLimitExceeded, EntryRequirementsUnmet, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
     SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded, WipHardBlocked, WipLimitExceeded,
 )
 from .views._helpers import (
@@ -127,6 +127,18 @@ def _limit_error_message(exc):
             f'Swimlane "{exc.swimlane_name}" would exceed its weight limit '
             f"({exc.current_weight} + {exc.card_weight} > {exc.weight_limit}). Raise the "
             "limit, or override it as a board admin through the API with ?force=true."
+        )
+    if isinstance(exc, ClassWipHardBlocked):
+        return (
+            f'Column "{exc.column_name}" is at its {exc.class_name} limit ({exc.current_count}/'
+            f"{exc.wip_limit}) and the board enforces hard WIP limits, so no role "
+            "can add a card of that class to it. Move one out or raise the limit first."
+        )
+    if isinstance(exc, ClassWipLimitExceeded):
+        return (
+            f'Column "{exc.column_name}" is at its {exc.class_name} limit ({exc.current_count}/'
+            f"{exc.wip_limit}). Raise the limit, or override it as a board admin "
+            "through the API with ?force=true."
         )
     if isinstance(exc, WipHardBlocked):
         return (
