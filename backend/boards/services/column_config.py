@@ -420,6 +420,7 @@ def update_column_fields(*, actor, board, serializer):
     # Read from the locked, reloaded row (#2913 AC-6), not the body.
     old_staleness = column_staleness_value(instance)
     settings_before = snapshot_column_settings(instance)
+    serializer.recheck_class_limits_under_lock()
     column = serializer.save()
     # On an auto-health board the stored health answered to the old threshold,
     # so recompute it (AC-4 k), as apply_auto_health_change does for the board.

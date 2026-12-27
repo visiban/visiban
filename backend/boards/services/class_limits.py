@@ -16,6 +16,8 @@ twin is ``frontend/src/utils/classLimits.ts``. Enforcement is
 ``boards.services.cards.enforce_column_limits``.
 """
 
+import json
+
 from ..models import Board, BoardSettingChange, Column, CustomFieldDefinition, CustomFieldValue
 
 CLASS_LIMIT_MAX = 2147483647
@@ -83,6 +85,12 @@ def class_cards(*, board, column, name, exclude_card_id=None):
     ).exclude(card_id=exclude_card_id)
 
 
+def same_limits(value, stored):
+    """Whether ``value`` is ``stored`` sent back. Compared as JSON, not with ``==``,
+    which reads ``true`` and ``1.0`` as a stored ``1`` and would save them."""
+    return json.dumps(value, sort_keys=True) == json.dumps(stored, sort_keys=True)
+
+
 def clean_class_limits(value, *, field, stored=None):
     """Validate a submitted value and return what to store (``None`` for no limits).
 
@@ -92,7 +100,7 @@ def clean_class_limits(value, *, field, stored=None):
     a field it does not change. A limit of null, 0 or below means no limit for
     that class, as 0 does for ``wip_limit`` (#3245).
     """
-    if value is None or value == stored:
+    if value is None or same_limits(value, stored):
         return value
     if not isinstance(value, dict) or set(value) != {"field", "limits"} or not isinstance(value["limits"], dict):
         raise ClassLimitsInvalid(MSG_SHAPE)
@@ -184,7 +192,9 @@ def sync_limits_to_choices(*, definition, renames, actor):
             board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:class_wip_limits",
             old_value=old, new_value=column_class_limits_value(column),
         ))
-    if changed:
-        Column.objects.bulk_update(changed, ["class_wip_limits"])
+        # One UPDATE each, not bulk_update: that would write a cleared value as
+        # JSON null instead of SQL NULL.
+        column.save(update_fields=["class_wip_limits"])
+    if rows:
         BoardSettingChange.objects.bulk_create(rows)
     return [column.pk for column in changed]

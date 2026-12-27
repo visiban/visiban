@@ -94,6 +94,18 @@ def record_board_initial_settings(*, board, actor):
     return record_board_setting_changes(board=board, actor=actor, before=defaults)
 
 
+def record_class_field_deleted(*, board_id, name, actor):
+    """Record that deleting the class of service field cleared the setting (#1103).
+
+    The delete nulls ``Board.class_of_service_field`` in the database, so no
+    board save runs and ``record_board_setting_changes`` never sees it. Every
+    class limit stops applying from then on.
+    """
+    return BoardSettingChange.objects.create(
+        board_id=board_id, actor=actor, setting="class_of_service_field", old_value=_as_text(name), new_value="",
+    )
+
+
 def record_swimlane_enforcement_change(*, swimlane, actor, old_value):
     """Record a change to a swimlane's ``limit_enforcement`` (#2584).
 

@@ -15,7 +15,7 @@ from groups.broadcast import broadcast_group_event as _broadcast_group_event
 from . import broadcast as _broadcast
 from .models import (
     Board, BoardHealthChange, BoardMembership, Column, Swimlane, SwimlaneHealthChange, Label, Card, CardMovement,
-    CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardGateTransition, Notification,
+    CardComment, CardActivity, CustomFieldDefinition, CardAttachment, CardBlock, CardChecklist, CardGateTransition, Notification,
 )
 from .serializers import (
     BROADCAST_PAYLOAD_CONTEXT_KEY, BoardMembershipSerializer, BoardSerializer, ColumnSerializer, LabelSerializer,
@@ -737,11 +737,30 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
 
 class ColumnAdminForm(ColorAdminFormMixin, forms.ModelForm):
-    """Column form that applies the API's hex color rule (#2100)."""
+    """Column form that applies the API's hex color rule (#2100) and its class
+    limit rule (#1103)."""
 
     class Meta:
         model = Column
         fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        value, board = cleaned.get("class_wip_limits"), cleaned.get("board")
+        if value is not None:
+            from .services.class_limits import ClassLimitsInvalid, clean_class_limits, current_class_field
+
+            stored = (
+                Column.objects.filter(pk=self.instance.pk).values_list("class_wip_limits", flat=True).first()
+                if self.instance.pk else None
+            )
+            try:
+                cleaned["class_wip_limits"] = clean_class_limits(
+                    value, field=current_class_field(board.pk) if board is not None else None, stored=stored,
+                )
+            except ClassLimitsInvalid as exc:
+                self.add_error("class_wip_limits", str(exc))
+        return cleaned
 
 
 class LabelAdminForm(ColorAdminFormMixin, forms.ModelForm):
@@ -1549,6 +1568,14 @@ class BoardAdminForm(RowVersionFormMixin, forms.ModelForm):
         if "allowed_priorities" in self.fields:
             self.fields["allowed_priorities"].help_text = (
                 "Deprecated. This setting has no effect: card priorities are not restricted."
+            )
+        # #1103: only this board's dropdowns, the API's rule. The stored field
+        # stays selectable after a retype, as the API accepts it unchanged.
+        if "class_of_service_field" in self.fields:
+            self.fields["class_of_service_field"].queryset = CustomFieldDefinition.objects.filter(
+                Q(field_type=CustomFieldDefinition.FieldType.DROPDOWN)
+                | Q(pk=self.instance.class_of_service_field_id),
+                board_id=self.instance.pk,
             )
         # #1725: a stored export_min_role outside the allowed set (only a
         # direct ORM or shell write can leave one) has no matching <option>,
