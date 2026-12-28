@@ -1,6 +1,6 @@
 # Why Visiban, and when to pick something else
 
-> **Reflects 1.3.** Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel and the Swimlanes view are new in 1.3; 1.2 does not have them.
+> **Reflects 1.3.** Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel the Swimlanes view, checks, entry requirements and the Matrix view are new in 1.3; 1.2 does not have them.
 
 <a id="the-one-sentence-answer"></a>
 
@@ -48,6 +48,12 @@ Visiban records every card movement as structured data: from column, to column, 
 In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
 
 **Yes, but:** Visiban can project your recent pace forward, but that is an estimate. It does not commit to delivery dates or recommend actions.
+
+**The board also says what a card still needs** *(new in 1.3)*:
+
+- **[Checks](../features/dimension-fields.md)** track the parts of a stage that finish separately, such as a security review and a legal review. Each choice counts as open, done or not applicable.
+- **[Entry requirements](../features/entry-requirements.md)** say what a card needs before it enters a column. A column can warn or refuse, and a move that was forced past a requirement keeps its reason on the record.
+- **[The Matrix view](../features/dimension-matrix.md)** shows one board's checks in a table: a row per card and a column per check. It is read-only.
 
 See [Card History](../features/card-history.md) and [Analytics](../features/analytics.md)
 
