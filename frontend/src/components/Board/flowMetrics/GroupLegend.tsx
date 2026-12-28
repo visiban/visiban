@@ -25,7 +25,7 @@ export default function GroupLegend({ groups, noun, note, isolated, onIsolate }:
       data-testid="group-legend"
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-surface px-3 py-2 min-w-0"
     >
-      <span className="text-xs text-fg-secondary">Colored by {noun}</span>
+      <span className="min-w-0 text-xs text-fg-secondary">Colored by {noun}</span>
       <ul className="flex flex-wrap items-center gap-2 min-w-0">
         {groups.map((group, index) => {
           const active = isolated === index;

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { nameSites, UNSAFE, type NameSite, type Verdict } from './nameLayoutScan'
 
-// #2883: every render of a name a person can type wraps, clips with another way to read it, or scrolls on purpose.
+// #2883: every render the scan can recognize as a name wraps, clips with another way to read it, or scrolls on
+// purpose. What it cannot recognize is listed in nameLayoutScan.ts; the *-2883 e2e specs measure real pages.
 // `truncatedNames2747.test.ts` owns the names that clip; this owns the ones that could run out of their box.
 const sources = import.meta.glob(['../**/*.tsx', '!../test/**', '!../styleguide/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const css = readFileSync('src/index.css', 'utf8') // from disk: Vitest stubs CSS imports
@@ -26,7 +27,7 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Layout/OverflowMenu.tsx': [1, 'the menu heading; ColumnHeader wraps its name'],
   // A name that does not wrap, on purpose.
   'components/Board/SwimlaneValues.tsx': [1, 'the one-line desktop band; it wraps on phones and in the Details panel, and Summary lists each value name'],
-  'components/Card/CardItem.tsx': [3, 'a choice on the card face (2): ChoiceBadge cuts it with the field in full in Card detail; a due date'],
+  'components/Card/CardItem.tsx': [7, 'a choice on the card face (2): ChoiceBadge cuts it with the field in full in Card detail; a number; a due date; day counts (2); the lead line, on one line only in Dense, which clips it'],
   'components/Common/SingleSelectDropdown.tsx': [1, 'a caller that passes `labelClassName` truncates; opening lists the options'],
   'components/Auth/ProviderButtons.tsx': [2, 'the sign-in provider name, set in the server configuration'],
   'pages/SettingsPage.tsx': [1, 'a sign-in provider name; the prompt is capped from `sm` up and fills the column below it'],
@@ -34,7 +35,7 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Admin/UserActionsSheet.tsx': [1, 'action'],
   'components/Board/BoardSettingsModal.tsx': [1, 'share link setting'],
   'components/Board/BoardSettingsStalenessSection.tsx': [1, 'state tag'],
-  'components/Board/BoardView.tsx': [1, 'view tab'],
+  'components/Board/BoardView.tsx': [2, 'view tab; a built-in preset name'],
   'components/Board/SampleGallery.tsx': [1, 'use-sample button'],
   'components/Card/RichTextEditor.tsx': [1, 'toolbar button icon'],
   'components/Board/BoardViewMenu.tsx': [1, 'segment'],
@@ -44,7 +45,9 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Board/GridOverlay/GridOverlayLegend.tsx': [1, 'legend state'],
   'components/Board/HistoryView.tsx': [1, 'tab'],
   'components/Board/ImportBoardModal.tsx': [1, 'what to import'],
-  'components/Board/LaneOrderControl.tsx': [1, 'notice action'],
+  'components/Board/DimensionMatrixView.tsx': [1, 'needs-attention count'],
+  'components/Board/LaneFilterPopover.tsx': [1, 'All or Any switch'],
+  'components/Board/LaneOrderControl.tsx': [2, 'notice action; direction switch'],
   'components/Board/Lens/LensView.tsx': [1, 'error heading'],
   'components/Board/RowSeparator.tsx': [1, 'drop position'],
   'components/Board/ThresholdFields.tsx': [1, 'threshold direction'],
@@ -54,10 +57,12 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Board/webhooks/WebhookEventTypePicker.tsx': [1, 'event choice'],
   'components/Board/webhooks/WebhookStatusPill.tsx': [1, 'status'],
   'components/Card/ActivityTabPanel.tsx': [1, 'filter'],
+  'components/Card/CardChildrenRollup.tsx': [1, 'idle day count'],
   'components/Card/CardChildrenTab.tsx': [1, 'due date'],
   'components/Card/LinksAndFiles.tsx': [1, 'add button'],
-  'components/Common/Chart.tsx': [1, 'chart title'],
+  'components/Common/Chart.tsx': [2, 'chart title; Chart or Table switch'],
   'components/Common/HealthStatusPopover.tsx': [1, 'health status'],
+  'components/Common/HelpLink.tsx': [1, 'help link text'],
   'components/Common/ToastRegion.tsx': [3, 'toast actions'],
   'components/Dashboard/MyCardsSection.tsx': [1, 'due date'],
   'components/Group/Browser/AccessBadge.tsx': [2, 'access level; a badge with a group name passes `wrap`'],
@@ -119,6 +124,40 @@ describe('a user-entered name stays inside its box (#2883)', () => {
     ['a fixed panel with an inline width', 'wraps', '<div className="fixed" style={{ width: 280 }}>{column.name}</div>'],
   ])('reads %s as %s', (_, verdict, jsx) => {
     expect(verdictOf(jsx)).toBe(verdict)
+  })
+
+  // The three shapes that got past the first version of the scan.
+  it('follows a name into a variable or an object under another word', () => {
+    const inFlex = '<span className="inline-flex">'
+    expect(verdictOf(`${inFlex}{m.text}</span>`, 'const m = { text: `${d.name}: over` };')).toBe('bare')
+    expect(verdictOf('<div className="flex"><span>{`by @${lastUser}`}</span></div>', 'const lastUser = card.created_by?.display_name ?? null;')).toBe('flex-item')
+    // From another file, the word alone is only trusted for a bare string.
+    expect(verdictOf(`${inFlex}<Icon />{status.text}</span>`)).toBe('bare')
+    expect(verdictOf(`${inFlex}<Icon /><span className="min-w-0">{status.text}</span></span>`)).toBeUndefined()
+    // Built from a count in this file: not a name.
+    expect(verdictOf(`${inFlex}{m.text}</span>`, 'const m = { text: `${n} days` };')).toBeUndefined()
+  })
+
+  it('goes on from JSX held in a variable to each place that renders it', () => {
+    const held = 'const meta = <span className="flex flex-wrap"><b className="min-w-0">{row.column_name}</b></span>;'
+    expect(verdictOf('<div className="flex">{meta}</div>', held)).toBe('flex-item')
+    expect(verdictOf('<div>{ok ? <p>{meta}</p> : <div className="flex">{meta}</div>}</div>', held)).toBe('flex-item')
+    expect(verdictOf('<div className="flex">{meta}</div>', held.replace('"flex flex-wrap"', '"min-w-0 flex"'))).toBe('wraps')
+  })
+
+  it('does not take a width wider than a phone as a cap', () => {
+    const item = (cls: string) => `<div className="flex"><p className="${cls}">{b.name}</p></div>`
+    for (const cls of ['max-w-xl', 'max-w-xs', 'w-96', 'max-w-[420px]', 'max-w-[40rem]']) expect(verdictOf(item(cls)), cls).toBe('flex-item')
+    for (const cls of ['max-w-[14rem]', 'w-48', 'max-w-[calc(100vw-2rem)]', 'max-w-[80%]', 'max-w-full', 'max-w-xl min-w-0']) expect(verdictOf(item(cls)), cls).toBe('wraps')
+    // Centered by auto margins, a page block is as wide as its longest word when its parent is a flex column.
+    expect(verdictOf('<div className="mx-auto max-w-xl"><h2>{name}</h2></div>')).toBe('shrink-to-fit')
+    expect(verdictOf('<div className="mx-auto w-full max-w-xl"><h2>{name}</h2></div>')).toBe('wraps')
+  })
+
+  it('excuses a sideways strip only for a name that stays in its own card', () => {
+    const strip = (cls: string) => `<div className="overflow-x-auto"><div className="${cls}"><div className="flex"><b>{c.name}</b></div></div></div>`
+    expect(verdictOf(strip('p-2'))).toBe('scrolls')
+    expect(verdictOf(strip('border p-2'))).toBe('flex-item')
   })
 
   it('reads classes from a constant, and skips app copy and elements', () => {

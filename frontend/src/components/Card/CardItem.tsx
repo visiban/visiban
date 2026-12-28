@@ -965,7 +965,8 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
           {denseRow ? <span data-drop-word="">{status.shortText}</span> : status.shortText}
         </>
       ) : (
-        status.text
+        // A bare string in a flex box cannot shrink, and the stale line names the column (#2883).
+        <span className="min-w-0">{status.text}</span>
       )}
     </span>
   ) : planned ? (

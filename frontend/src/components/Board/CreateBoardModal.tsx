@@ -233,8 +233,8 @@ export default function CreateBoardModal({ onConfirm, onCancel, user, hasNoBoard
               const blankTemplate = templates.find((t) => t.slug === "blank") ?? null;
               return (
                 <>
-                  {/* Named templates — 2-column grid */}
-                  <div className="grid grid-cols-2 gap-2.5">
+                  {/* Named templates: two columns, one on a phone, where half the width cut "Engineering" in two (#2883). */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {namedTemplates.map((t) => {
                       const isSelected = t.slug === selectedSlug;
                       return (

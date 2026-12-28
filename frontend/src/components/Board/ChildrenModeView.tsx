@@ -869,7 +869,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
               </button>
             );
             const meta = (
-              <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
+              <span className="min-w-0 flex flex-wrap items-center gap-1.5 text-xs text-fg-secondary">
                 <span className="min-w-0 rounded-[10px] bg-surface-hover px-2 py-0.5 font-semibold text-fg-secondary">{row.column_name}</span>
                 {row.assignee && <Avatar user={row.assignee} size="sm" />}
                 {/* Blocked is text too, never the left accent alone. */}

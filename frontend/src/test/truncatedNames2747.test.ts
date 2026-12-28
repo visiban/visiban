@@ -621,8 +621,8 @@ function bareTextInWrappingFlex(): string[] {
   return found
 }
 
-// The card status line: words built from dates and day counts (`utils/cardAttention`), never a user's text.
-const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}', 'components/Card/CardItem.tsx {status.text}']
+// The short card status ("41d", "Overdue") is a day count. The long one names the column, so it has its own element.
+const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}']
 
 describe('a wrapping flex box holds no bare text (#2883)', () => {
   it('gives each name in a flex box its own element', () => {

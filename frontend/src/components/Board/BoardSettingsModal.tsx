@@ -1787,7 +1787,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     )}
 
                     {isRemoving && (
-                      <div className="mt-1.5 pl-9 flex items-center gap-2 text-xs">
+                      <div className="mt-1.5 pl-9 flex flex-wrap items-center gap-2 text-xs">
                         <span className="min-w-0 text-fg-tertiary">
                           {allContent ? (
                             <>
@@ -2314,7 +2314,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               {/* #2050 — flow metrics: where cycle time starts */}
               <section aria-labelledby="flow-metrics-heading">
                 <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="flow-metrics-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Flow metrics</h3><HelpLink topic="analytics.definitions" /></div>
-                <div className="flex items-center justify-between gap-3 py-2">
+                <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2">
                   <div className="min-w-0 pr-4">
                     {isAdmin
                       ? <label htmlFor="commitment-column-select" className="text-sm text-fg">Cycle time starts at</label>
@@ -2345,7 +2345,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   )}
                 </div>
                 {/* #2051 — the zone flow-metric days and weeks are dated in */}
-                <div className="flex items-center justify-between gap-3 py-2">
+                <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2">
                   <div className="min-w-0 pr-4">
                     {isAdmin
                       ? <label htmlFor="flow-time-zone-select" className="text-sm text-fg">Time zone for days and weeks</label>

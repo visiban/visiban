@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
-import { openAnalytics } from './fixtures/analytics'
+import { answerMetric, cycleTime, openAnalytics } from './fixtures/analytics'
 import { BOARD_FULL, BOARD_LIST_ITEM, BOARD_USER, CARD, SWIMLANE } from './fixtures/board'
 
 // #2883: the sites that src/test/nameLayout2883.test.ts passes because of a box in another file, and the ones that
@@ -29,21 +29,26 @@ async function fits(root: Locator, swap: string[] = []) {
     for (const n of nodes) {
       const holder = n.parentElement!
       if (!n.data.includes(name) || holder.closest('.sr-only, svg, option, [aria-live]') || !holder.getClientRects().length) continue
-      let limit = window.innerWidth, skip = false, floated = false
+      let limit = window.innerWidth, start = 0, skip = false, floated = false
       for (let p: Element | null = holder; p; p = p.parentElement) {
         const s = getComputedStyle(p)
         if (s.visibility === 'hidden' || s.webkitLineClamp !== 'none' || (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible')) skip = true
         if (p.classList.contains('overflow-x-auto') && p.scrollWidth > p.clientWidth) skip = true
         // Above a floating menu, only a box that clips can cut the name.
         const holds = s.display !== 'inline' && s.display !== 'contents' && (!floated || s.overflowX !== 'visible')
-        if (holds ) limit = Math.min(limit, p.getBoundingClientRect().right)
+        if (holds) {
+          limit = Math.min(limit, p.getBoundingClientRect().right)
+          start = Math.max(start, p.getBoundingClientRect().left)
+        }
         if (s.position === 'absolute' || s.position === 'fixed') floated = true
       }
       if (skip) continue
       const range = document.createRange()
       range.selectNodeContents(n)
       measured += 1
-      const past = Math.round(Math.max(...Array.from(range.getClientRects(), (r) => r.right)) - limit)
+      const rects = Array.from(range.getClientRects())
+      // A row packed to its end (`justify-end`) runs off on the left.
+      const past = Math.round(Math.max(...rects.map((r) => r.right - limit), ...rects.map((r) => start - r.left)))
       if (past > 0) over.push(`${past}px <${holder.tagName.toLowerCase()} ${holder.className}>`)
     }
     return { over, measured: measured > 0 }
@@ -145,6 +150,20 @@ test('Analytics panels, column boxes and the column drawer (#2883)', async ({ pa
   await fitsAt(page, page.getByRole('dialog').last(), names)
 })
 
+test('the Analytics color key names its field (#2883)', async ({ page }) => {
+  const field = def({ id: 3, choices: ['Expedite', 'Standard'] })
+  await openAnalytics(page, { board: { ...BOARD_FULL, custom_field_definitions: [field] } as unknown as typeof BOARD_FULL })
+  answerMetric(page, 'cycle-time', (url) => {
+    if (url.searchParams.get('group_by') !== 'custom_field') return undefined
+    const groups = field.choices.map((name) => ({ key: name, name, member_keys: [name], archived: false, sample_size: 3, percentiles: cycleTime.percentiles }))
+    return { ...cycleTime, grouping: { by: 'custom_field', field_id: 3, excluded: 0, excluded_percentiles: cycleTime.percentiles, groups } }
+  })
+  await page.getByRole('button', { name: `Break down by ${LONG}` }).click()
+  const key = page.getByTestId('group-legend')
+  await expect(key).toBeVisible()
+  await fitsAt(page, key)
+})
+
 test('Moves table (#2883)', async ({ page }) => {
   const row = {
     id: 1, card_uid: 'card-uid-1', card_title: LONG, movement_type: 'move', from_column: 1, from_column_name: named(1), from_column_uid: 'c1',
@@ -226,6 +245,8 @@ test('entry requirements copy (#2883)', async ({ page }) => {
   }
   const lane = { ...SWIMLANE, name: LONG, not_applicable_field_ids: [11] }
   await open(page, { ...ADMIN, columns: [BOARD_FULL.columns[0], column], swimlanes: [lane], custom_field_definitions: DIMS, custom_field_sets: [] })
+  // Picking a column asks for a count of the cards it would refuse; the copy measured here does not wait for it.
+  await page.route('**/entry-requirements-preview/', (r) => r.fulfill({ status: 503, json: {} }))
   const dialog = await settings(page, /^Rules/)
   await dialog.getByRole('radio', { name: new RegExp(LONG) }).check({ force: true })
   await expect(dialog.getByText('Cards created directly in')).toBeVisible()
@@ -361,4 +382,135 @@ test('a group lifted in Organize names itself inside its drag chip (#2883)', asy
   expect(size.width).toBeLessThanOrEqual(384)
   expect(size.right).toBeLessThanOrEqual(0)
   await page.mouse.up()
+})
+
+/** Ordinary words of up to 14 letters that are cut across two lines: the other way a box can be too narrow. */
+async function cutWords(root: Locator) {
+  return root.evaluate((el) => {
+    const cut: string[] = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      if (n.parentElement!.closest('.sr-only')) continue
+      for (const word of n.data.matchAll(/[A-Za-z]{2,14}/g)) {
+        const range = document.createRange()
+        range.setStart(n, word.index)
+        range.setEnd(n, word.index + word[0].length)
+        if (new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size > 1) cut.push(word[0])
+      }
+    }
+    return cut
+  })
+}
+
+test('the card face says how long a card has been in a column (#2883)', async ({ page }) => {
+  const old = new Date(Date.now() - 40 * 86_400_000).toISOString()
+  const card = { ...CARD, is_stale: true, last_moved_at: old, updated_at: old, created_at: old, column_entered_at: old }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { ...ADMIN, columns: BOARD_FULL.columns.map((c, i) => ({ ...c, name: named(i) })), cards: [card] })
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const status = page.getByTestId('card-status-line').first()
+    await expect(status).toContainText(`days in ${LONG}`)
+    await fits(status)
+  }
+  // A desktop card says "Stale 40d" and names no column.
+})
+
+test('the column chip on a parent in the Children view (#2883)', async ({ page }) => {
+  const parent = { ...CARD, title: 'Launch plan' }
+  const lane = BOARD_FULL.swimlanes[0]
+  const view = {
+    board_total: { in_progress: 1, total: 1, blocked: 0, hidden: 0, planned: 0 },
+    lanes: [{ id: lane.id, name: lane.name, position: 0, parents: 1, child_boards: 1, total: 1, in_progress: 1, done: 0, doing: 1, todo: 0, blocked: 0, hidden: 0, folded: 0, planned: 0, planned_only: 0, last_moved_at: null }],
+    rows: [{
+      id: parent.id, title: parent.title, swimlane_id: lane.id, column_id: parent.column, column_name: LONG, assignee: null, in_progress: 1, folded: false, planned: 0,
+      rollup: { visible: true, total: 1, done: 0, doing: 1, todo: 0, blocked: 0, last_moved_at: null }, planned_only: false, child_board_id: 7,
+      children: [{ id: 20, title: 'Spec', column_id: 100, swimlane_id: 1, position: 0, state: 'doing', assignee: null, blocked: false, blocked_at: null, blocked_reason: null, planned: false }],
+    }],
+    child_boards: [{ id: 7, name: 'Delivery', role: 'member', enforce_wip_limits: false, enforce_wip_hard: false, columns: [{ id: 100, name: 'Doing', color: '#6B7280', wip_limit: null, is_done: false, card_count: 1 }] }],
+    next_cursor: null,
+  }
+  await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (r) => r.fulfill({ json: view }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { ...ADMIN, cards_can_have_children: true, cards: [parent] }, '?show=children')
+  // A phone shows one column at a time and draws no chip.
+  await fitsAt(page, page.getByRole('rowheader').filter({ hasText: 'Launch plan' }), [], [768, 1280])
+})
+
+test('the card peek: a crossed threshold and the last activity (#2883)', async ({ page }) => {
+  const spend = def({
+    id: 910, uid: 'cfuid0000910', field_type: 'number', choices: [], show_on_card: true, number_prefix: '$', threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000,
+    threshold_warn_days: null, threshold_alert_days: null,
+  })
+  const card = { ...CARD, created_by: PERSON, last_moved_at: '2026-12-01T00:00:00Z', custom_field_values: [{ field_definition: 910, value: '6500' }] }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { ...ADMIN, cards: [card], custom_field_definitions: [spend] })
+  await page.getByText(CARD.title).first().hover()
+  const peek = page.locator('[data-card-peek]')
+  await expect(peek.getByTestId('card-peek-thresholds')).toContainText(LONG)
+  await expect(peek).toContainText(`by @${LONG}`)
+  await fits(peek)
+})
+
+test('the first-run welcome (#2883)', async ({ page }) => {
+  await routeAuth(page)
+  await page.route('**/api/v1/auth/user/', (r) => r.fulfill({ json: { ...BOARD_USER, first_name: LONG, display_name: LONG } }))
+  await page.route('**/api/v1/auth/me/', (r) => r.fulfill({ json: { ...BOARD_USER, first_name: LONG, display_name: LONG } }))
+  const none = { count: 0, next: null, previous: null, results: [] }
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ json: none }))
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill({ json: none }))
+  await page.goto('/')
+  await expect(page.getByTestId('first-run')).toContainText(`Welcome to Visiban, ${LONG}`)
+  await fitsAt(page, page.getByTestId('first-run'))
+})
+
+test('board templates keep ordinary words whole and long names inside (#2883)', async ({ page }) => {
+  await routeAuth(page)
+  const template = (slug: string, name: string) => ({
+    id: slug, slug, name, description: 'Track the work from request to done', icon: slug, lane_label: '', lane_placeholder: '', columns_json: [{ name: 'To Do', color: '#3B82F6' }], sort_order: 0,
+  })
+  const templates = [template('engineering', 'Engineering'), template('operations', 'Operations'), template('sales', 'Sales'), template('marketing', 'Marketing Campaign'), template('custom', LONG)]
+  await page.route('**/api/v1/boards/templates/', (r) => r.fulfill({ json: templates }))
+  await page.goto('/')
+  await page.getByRole('button', { name: /New board/ }).first().click()
+  const dialog = page.getByRole('dialog')
+  await fitsAt(page, dialog)
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(dialog.getByText('Engineering')).toBeVisible()
+    expect((await cutWords(dialog)).filter((word) => !LONG.includes(word)), `${width}px`).toEqual([])
+  }
+})
+
+test('who changed the board order first (#2883)', async ({ page }) => {
+  const field = def({ id: 7, uid: 'slf0000007x', choices: ['A', 'B'], show_on_row: true, is_admin_only: false })
+  const lanes = [1, 2].map((id) => ({ ...SWIMLANE, id, uid: `swim00000${id}x`, name: `Lane ${id}`, position: id, custom_field_values: [{ field_definition: 7, value: id === 1 ? 'B' : 'A' }] }))
+  await page.route('**/swimlanes/reorder/', (r) => r.fulfill({ status: 409, json: { code: 'board_order_changed', detail: 'x', changed_by: LONG, swimlanes: lanes } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { ...ADMIN, swimlanes: lanes, swimlane_custom_field_definitions: [field] }, '?lsort=f%3A7')
+  await page.getByRole('button', { name: /^Lanes \(only you\): Sorted by/ }).click()
+  await page.getByRole('button', { name: /^Sort lanes by: / }).click()
+  await page.getByRole('button', { name: 'Save as board order…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
+  await dialog.getByRole('button', { name: 'Save board order' }).click()
+  await expect(dialog.getByRole('alert')).toContainText(`${LONG} changed the board order`)
+  await fitsAt(page, dialog)
+})
+
+test('settings rows and prompts keep ordinary words whole on a phone (#2883)', async ({ page }) => {
+  const member = { ...BOARD_FULL.members[0], id: 99, role: 'member', user: { ...BOARD_USER, id: 9, username: 'morgan', display_name: 'Morgan Reyes' } }
+  await open(page, { ...ADMIN, members: [...BOARD_FULL.members, member] }, '?settings=rules')
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  const whole = async (root: Locator) => {
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(root).toBeVisible()
+      await expect.poll(() => cutWords(root), `${width}px`).toEqual([])
+    }
+  }
+  await whole(dialog.getByRole('region', { name: 'Flow metrics' }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await dialog.getByRole('tab', { name: /^Members/ }).click()
+  await dialog.getByRole('button', { name: /^Remove (direct )?board role for Morgan Reyes/ }).click()
+  await whole(dialog.getByText('from this board?').first().locator('..'))
 })

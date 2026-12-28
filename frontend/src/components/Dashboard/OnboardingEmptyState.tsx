@@ -28,7 +28,7 @@ export default function OnboardingEmptyState({ name, onCreateBoard, onJoinGroup,
   const disabledProps = (label: string, reason = disabledReason) =>
     disabled ? { "aria-disabled": true as const, "aria-label": `${label}. ${reason}`, title: reason ?? undefined, className: "opacity-40 cursor-not-allowed" } : {};
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-6 py-6" data-testid="first-run">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6 py-6" data-testid="first-run">
       <div>
         <h2 id="first-run-heading" tabIndex={-1} className="text-2xl font-semibold text-fg focus:outline-none">{name ? `Welcome to Visiban, ${name}` : "Welcome to Visiban"}</h2>
         <p className="mt-1 text-sm text-fg-secondary">You're not on a team yet, and you have no boards of your own.</p>

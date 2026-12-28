@@ -89,7 +89,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
         )}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Always mounted, so the failure and conflict messages are announced when they appear. */}
-          <p role="alert" className={`m-0 flex-1 basis-[220px] text-[13px] ${message?.tone === "warn" ? "text-warning" : "text-danger"}`}>
+          <p role="alert" className={`m-0 min-w-0 flex-1 basis-[220px] text-[13px] ${message?.tone === "warn" ? "text-warning" : "text-danger"}`}>
             {message?.text}
           </p>
           <button type="button" aria-disabled={saving || undefined} className={buttonClasses("quiet", { className: held })} onClick={close}>Cancel</button>
