@@ -23,7 +23,7 @@ class ParseCsrfCookieDomainTests(SimpleTestCase):
     def test_valid_domains(self):
         for raw in ("example.com", ".example.com", " boards.corp.example ", "e2e.localhost"):
             with self.subTest(raw=raw):
-                self.assertEqual(parse_csrf_cookie_domain(raw), raw.strip())
+                self.assertEqual(parse_csrf_cookie_domain(raw), raw.strip().lstrip("."))
 
     def test_rejected_forms(self):
         for raw in (
@@ -102,6 +102,28 @@ class CsrfCookieDomainCookieTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.cookies[name]["domain"], expected)
                 self.assertEqual(response.cookies["sessionid"]["domain"], "")
+
+
+class CsrfCookieDomainRefererTests(TestCase):
+    def test_sibling_referer_without_origin_is_refused(self):
+        """A dotted value would let Django accept any subdomain's Referer."""
+        user = User.objects.create_user(username="ref", password="pw-ref-3579!")
+        client = self.client_class(enforce_csrf_checks=True)
+        client.force_login(user)
+        client.cookies[SHARED] = OLD_TOKEN
+        with override_settings(
+            CSRF_COOKIE_DOMAIN=parse_csrf_cookie_domain(".example.com"),
+            CSRF_COOKIE_NAME=SHARED,
+        ):
+            response = client.patch(
+                "/api/v1/auth/me/",
+                {},
+                content_type="application/json",
+                secure=True,
+                headers={"referer": "https://other.example.com/", "x-csrftoken": OLD_TOKEN},
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Referer", response.json()["detail"])
 
 
 class CsrfCookieDomainCheckTests(SimpleTestCase):

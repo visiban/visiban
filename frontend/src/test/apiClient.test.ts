@@ -86,7 +86,7 @@ describe('API client', () => {
       expect(result.headers['X-CSRFToken']).toBe('abc123')
     })
 
-    it('prefers the shared-domain cookie over an older csrftoken, in either order (#3579)', async () => {
+    it('prefers the shared-domain cookie only when the API is on another hostname (#3579)', async () => {
       const client = await getClient()
       const jar = vi.spyOn(document, 'cookie', 'get')
       for (const cookie of [
@@ -94,14 +94,20 @@ describe('API client', () => {
         'csrftoken_shared=shared; csrftoken=hostonly',
       ]) {
         jar.mockReturnValue(cookie)
-        let sent: unknown
-        await client.get('/x', {
-          adapter: async (config) => {
-            sent = config.headers['X-CSRFToken']
-            return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
-          },
-        })
-        expect(sent).toBe('shared')
+        for (const [baseURL, expected] of [
+          [`http://api.${window.location.hostname}`, 'shared'],
+          [`http://${window.location.hostname}:8000`, 'hostonly'],
+        ]) {
+          let sent: unknown
+          await client.get('/x', {
+            baseURL,
+            adapter: async (config) => {
+              sent = config.headers['X-CSRFToken']
+              return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+            },
+          })
+          expect(sent).toBe(expected)
+        }
       }
       vi.restoreAllMocks()
     })

@@ -23,13 +23,15 @@ _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.IGNORECASE | re.
 def parse_csrf_cookie_domain(raw):
     """Return the cookie domain, or ``None`` (a host-only cookie) when unset.
 
-    Never returns ``""``. A leading dot is accepted and kept: browsers ignore it.
+    Never returns ``""``. A leading dot is accepted and dropped: browsers ignore
+    it, but Django's Referer check would read it as "every subdomain".
     Public suffixes such as ``co.uk`` are not detected here; browsers refuse them.
     """
     value = (raw or "").strip()
     if not value:
         return None
-    labels = value.removeprefix(".").split(".")
+    value = value.removeprefix(".")
+    labels = value.split(".")
     if (
         len(labels) < 2
         or not all(_LABEL.fullmatch(label) for label in labels)

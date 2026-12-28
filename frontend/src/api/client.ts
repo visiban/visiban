@@ -9,10 +9,12 @@ const client = axios.create({
 
 client.interceptors.request.use((config) => {
   // `csrftoken_shared` is the name the server uses with CSRF_COOKIE_DOMAIN
-  // (#3579). It wins: an older `csrftoken` may still sit beside it.
-  const match =
-    document.cookie.match(/(^| )csrftoken_shared=([^;]+)/) ??
-    document.cookie.match(/(^| )csrftoken=([^;]+)/);
+  // (#3579), which is only for an API on another hostname. It wins only there,
+  // so that on one hostname a neighbor's cookie on a parent domain never does.
+  const split = new URL(config.baseURL || "", window.location.href).hostname !== window.location.hostname;
+  const plain = document.cookie.match(/(^| )csrftoken=([^;]+)/);
+  const shared = document.cookie.match(/(^| )csrftoken_shared=([^;]+)/);
+  const match = split ? (shared ?? plain) : (plain ?? shared);
   const csrfToken = match ? match[2] : null;
   if (csrfToken) config.headers["X-CSRFToken"] = csrfToken;
   if (config.data instanceof FormData) {

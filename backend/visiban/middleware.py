@@ -1267,7 +1267,7 @@ class PendingAccountActionMiddleware:
 
 
 class CsrfCookieDomainMiddleware:
-    """Hand a signed-in browser the shared-domain CSRF cookie (#3579).
+    """Send the shared-domain CSRF cookie with the web app's user read (#3579).
 
     With ``CSRF_COOKIE_DOMAIN`` set, a session that began before the setting has
     no shared cookie, only the API host's own, which the web app on the other
