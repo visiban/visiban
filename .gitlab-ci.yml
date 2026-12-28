@@ -3719,7 +3719,11 @@ frontend-lint:
     # tsc gets its own, larger cap: the app project needs about 1.25 GB when
     # unconstrained and hit "heap limit" at 1024 (exit 134) on both dell and nuc
     # runners (!2234). ESLint above stays on the job-wide 1024.
-    - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.app.json --noEmit
+    # 2026-12-28: the app project then outgrew 1536 too (exit 134 on !2697, and on
+    # main in a 2 GB node:22-alpine container). 1792 passes with a 1.66 GiB peak,
+    # so there is little room left under the 2 GB runner: split the project before
+    # raising this again. The e2e project still fits 1536.
+    - NODE_OPTIONS="--max-old-space-size=1792" npx tsc -p tsconfig.app.json --noEmit
     - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.e2e.json --noEmit
     # #1220: the contributor style guide is a separate Vite entry that nothing else
     # builds. A few seconds; its output is thrown away.
