@@ -55,9 +55,11 @@ Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
 
 Re-measure on breach (#2726): after the whole first pass, each scenario whose p95
-breached its budget is measured ONCE more; it fails the job only if it breaches on
-both passes. A breach that passes on re-measure prints a loud WARNING and stays in
-the artifact (first-pass figures kept, the second under "remeasure"). Peak-RSS
+breached its budget is measured again, after waiting for a quiet host. A breach on a
+contended host is retried (MAX_REMEASURE_ATTEMPTS, one HOST_QUIET_WAIT_BUDGET_SECONDS
+for the run) and fails if the host never goes quiet. A breach that passes on
+re-measure prints a loud WARNING and stays in the artifact (first-pass figures kept,
+the last attempt under "remeasure", all under "remeasure_attempts"). Peak-RSS
 violations are never re-measured. Every scenario records the host's load
 ("host_load": 1-minute load average before/after, CPU busy fraction) from
 /proc, which inside the CI container is the whole host's; None where there is no /proc.
@@ -359,13 +361,88 @@ def _format_host_load(host_load):
             f" cpu {'n/a' if cpu is None else f'{cpu:.0%}'}")
 
 
+# --- Waiting for a quiet host before a re-measure -------------------------------------
+# One immediate re-measure (#2726) often ran while the host was still busy: on 2026-12-28
+# (job 19349452356) three scenarios breached twice at 32-98% host CPU and matched their
+# budgets on quiet nights. The signal is the CPU busy fraction, not load1, which is a
+# 1-minute average and lags: it read 2.27 over a window that was still 27% busy.
+#
+# While waiting, the load test sends nothing, so what is busy is somebody else.
+QUIET_CPU_BUSY_FRACTION = 0.15
+# During a measurement the fraction includes the load test's own server and client: 6-7%
+# on the quiet nights of 2026-12-26 and 27. A breach above this is not conclusive; the
+# 27% re-measure of flow_overview_365 (609.9ms against 590) has to count as contended.
+CONTENDED_CPU_BUSY_FRACTION = 0.20
+QUIET_SAMPLE_SECONDS = 15
+# For the whole run, not per scenario: with a normal run of about 27 minutes this and the
+# extra measurements stay inside the job's 3-hour timeout.
+HOST_QUIET_WAIT_BUDGET_SECONDS = 45 * 60
+MAX_REMEASURE_ATTEMPTS = 3
+
+
+class _QuietHost:
+    """Waits for the host to go quiet, within one wait budget for the whole run."""
+
+    def __init__(self, budget_seconds=HOST_QUIET_WAIT_BUDGET_SECONDS, sleep=time.sleep,
+                 snapshot=_host_load_snapshot):
+        self.budget_seconds = budget_seconds
+        self.waited = 0
+        self._sleep = sleep
+        self._snapshot = snapshot
+
+    @property
+    def spent(self):
+        return self.waited >= self.budget_seconds
+
+    def wait(self):
+        """Sample idle windows until one is quiet or the budget is spent; returns seconds waited.
+
+        With no /proc there is nothing to wait for. A caller judges its measurement by that
+        measurement's own host load, never by how this wait ended.
+        """
+        waited = 0
+        while not self.spent:
+            before = self._snapshot()
+            if before.get("cpu_ticks") is None:
+                break
+            seconds = min(QUIET_SAMPLE_SECONDS, self.budget_seconds - self.waited)
+            self._sleep(seconds)
+            waited += seconds
+            self.waited += seconds
+            busy = _host_load_between(before, self._snapshot())["cpu_busy_fraction"]
+            if busy is None or busy < QUIET_CPU_BUSY_FRACTION:
+                break
+            print(f"  host busy (cpu {busy:.0%}), waiting; "
+                  f"{self.waited}/{self.budget_seconds}s of the wait budget used")
+        return waited
+
+
+def _contended(host_load):
+    """Whether a measurement ran on a busy host. Unknown load (no /proc) is not contended."""
+    busy = host_load.get("cpu_busy_fraction")
+    return busy is not None and busy > CONTENDED_CPU_BUSY_FRACTION
+
+
+def _max_remeasure_attempts(name, iterations, warmup):
+    """How many re-measures *name* may have.
+
+    The public share-link read is throttled per IP, so its passes (the first one included,
+    plus one fixture read) must stay under the hourly limit. No credit is taken for requests
+    aging out of the window while the run waits.
+    """
+    if name not in _SHARE_LINK_SCENARIOS:
+        return MAX_REMEASURE_ATTEMPTS
+    passes = (SHARE_LINK_IP_LIMIT_PER_HOUR - 2) // (warmup + iterations)
+    return min(MAX_REMEASURE_ATTEMPTS, passes - 1)
+
+
 def _decide_breaches(p95_first, memory_violations, remeasure):
     """Final violations after one re-measure of each p95 breach (#2726).
 
     *p95_first* maps scenario name -> its first-pass p95 violation message, in
     measurement order. *memory_violations* are the first-pass peak-RSS violations.
     *remeasure(name)* measures that scenario again and returns its p95 violation
-    message, or None when it is within budget.
+    message, or None when it is within budget (see _remeasure_one for its attempts).
 
     A p95 breach fails the job only if it breaches on BOTH passes: a busy host
     (another job on the same NUC) inflates a whole stretch of the run, and a second
@@ -437,37 +514,64 @@ def _gate_scenario(name, sampler, entry, p95, budgets, p95_violations, memory_vi
     return budget_ms, pending_ref
 
 
-def _remeasure_one(name, samplers, results, budgets, timed):
-    """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
+def _remeasure_one(name, samplers, results, budgets, timed, gate):
+    """Re-measure a first-pass p95 breach with the same sample(); p95 only (#2726).
 
-    The scenario's top-level figures stay the first pass; the second goes under
-    ``remeasure`` so a recovered breach is never silently overwritten. Returns the
-    violation message, or None when the second pass is within budget.
+    Each attempt first waits for a quiet host (*gate*). A pass is a pass at any load. A
+    breach on a quiet host is final at once; a breach on a contended host is tried again,
+    up to _max_remeasure_attempts and while the wait budget lasts. Running out of either
+    fails the scenario: contention never turns a breach into a pass.
+
+    The scenario's top-level figures stay the first pass; the last attempt goes under
+    ``remeasure`` and every attempt under ``remeasure_attempts``, so nothing is silently
+    overwritten. Returns the violation message, or None when an attempt was within budget.
     """
     sample, iterations, warmup = samplers[name]
-    print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
-    try:
-        second, p95 = timed(sample)
-    except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
-        # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
-        # overloaded host this exists for, a refusal, a dead server) counts as a second
-        # breach, and the remaining re-measures, the artifact and the summary still run.
-        results[name]["remeasured"] = True
-        results[name]["remeasure"] = {"error": str(exc)}
-        results[name]["remeasure_outcome"] = "error"
-        print(f"  re-measure failed: {exc}")
-        return f"{name}: re-measure failed: {exc}"
-    _budget, within, violation = _evaluate_budget(name, p95, budgets)
-    second["within_budget"] = within
-    results[name]["remeasured"] = True
-    results[name]["remeasure"] = second
-    results[name]["remeasure_outcome"] = "breached" if violation else "recovered"
-    print(f"  p50={second['p50_ms']}ms p95={second['p95_ms']}ms p99={second['p99_ms']}ms "
-          f"(budget {_budget}ms) [{_format_host_load(second['host_load'])}]")
-    return violation
+    result = results[name]
+    result["remeasured"] = True
+    attempts = result["remeasure_attempts"] = []
+    result["remeasure_wait_seconds"] = 0
+    limit = _max_remeasure_attempts(name, iterations, warmup)
+    while True:
+        waited = gate.wait()
+        result["remeasure_wait_seconds"] += waited
+        print(f"Re-measuring {name}, attempt {len(attempts) + 1}/{limit} ({iterations} timed, "
+              f"{warmup} warmup, waited {waited}s) — p95 breached on the first pass...")
+        try:
+            entry, p95 = timed(sample)
+        except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
+            # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
+            # overloaded host this exists for, a refusal, a dead server) counts as a second
+            # breach, and the remaining re-measures, the artifact and the summary still run.
+            attempts.append({"error": str(exc), "waited_seconds": waited})
+            result["remeasure"] = {"error": str(exc)}
+            result["remeasure_outcome"] = "error"
+            print(f"  re-measure failed: {exc}")
+            return f"{name}: re-measure failed: {exc}"
+        _budget, within, violation = _evaluate_budget(name, p95, budgets)
+        entry["within_budget"] = within
+        contended = _contended(entry["host_load"])
+        attempts.append({**entry, "waited_seconds": waited, "contended": contended})
+        result["remeasure"] = entry
+        result["remeasure_outcome"] = "breached" if violation else "recovered"
+        print(f"  p50={entry['p50_ms']}ms p95={entry['p95_ms']}ms p99={entry['p99_ms']}ms "
+              f"(budget {_budget}ms) [{_format_host_load(entry['host_load'])}]")
+        if not violation or not contended:
+            return violation
+        if len(attempts) >= limit or gate.spent:
+            why = "attempt limit reached" if len(attempts) >= limit else "quiet-host wait budget spent"
+            result["remeasure_host_never_quiet"] = True
+            return (f"{violation} (host never went quiet: contended on all {len(attempts)} "
+                    f"re-measure attempt(s), {why})")
+        print("  breached on a contended host, not conclusive; trying again")
 
 
-def _second_pass(p95_first, memory_violations, samplers, results, budgets, write_output):
+def _wait_figures(gate):
+    """The run-wide wait figures of the artifact's top-level ``remeasure`` record."""
+    return {"wait_seconds": gate.waited, "wait_budget_seconds": gate.budget_seconds}
+
+
+def _second_pass(p95_first, memory_violations, samplers, results, budgets, write_output, gate):
     """Re-measure the p95 breaches, apply _decide_breaches and write the artifact (#2726).
 
     The first-pass artifact is written before the second pass ("complete": false), so a
@@ -475,22 +579,23 @@ def _second_pass(p95_first, memory_violations, samplers, results, budgets, write
     Returns (violations, recovered).
     """
     if p95_first:
-        write_output({**_remeasure_summary(p95_first, []), "breached_both": [], "complete": False})
+        write_output({**_remeasure_summary(p95_first, []), **_wait_figures(gate),
+                      "breached_both": [], "complete": False})
     violations, recovered = _decide_breaches(
         p95_first, memory_violations,
-        lambda name: _remeasure_one(name, samplers, results, budgets, _timed),
+        lambda name: _remeasure_one(name, samplers, results, budgets, _timed, gate),
     )
-    write_output({**_remeasure_summary(p95_first, recovered), "complete": True})
+    write_output({**_remeasure_summary(p95_first, recovered), **_wait_figures(gate), "complete": True})
     return violations, recovered
 
 
 def _ws_pass(measure, samples, iterations, warmup, budgets, p95_violations, samplers, results,
-             record, write_output):
+             record, write_output, gate):
     """Measure the WebSocket scenarios after the HTTP second pass (#2008). Returns violations.
 
     While a scenario's budget is pending a failure is a warning recorded in the artifact, so it
     cannot cost the job its HTTP verdict; once the budget is set it is a violation. A p95 breach
-    is re-measured at once, since the second pass is already over.
+    is re-measured right after its scenario, since the second pass is already over.
     """
     violations = []
     for name, sample in samples.items():
@@ -509,12 +614,12 @@ def _ws_pass(measure, samples, iterations, warmup, budgets, p95_violations, samp
                 violations.append(f"{name}: failed: {exc}")
             continue
         if name in p95_violations:
-            violation = _remeasure_one(name, samplers, results, budgets, _timed)
+            violation = _remeasure_one(name, samplers, results, budgets, _timed, gate)
             record["remeasured"].append(name)
             record["breached_both" if violation else "recovered"].append(name)
             if violation:
                 violations.append(violation)
-    write_output({**record, "complete": True})
+    write_output({**record, **_wait_figures(gate), "complete": True})
     return violations
 
 
@@ -663,15 +768,17 @@ _ANALYTICS_USER_SCENARIOS = (
 
 # Public share-link reads are throttled per IP (ShareLinkThrottle, "share_link": 120/hour in
 # backend settings.py, no DEBUG bypass) and per token (240/hour). One run sends the fixture read,
-# the warmup and the timed requests from one IP, and a first-pass breach re-runs the sampler once
-# (#2726 second pass), so the budget is 1 + 2 * (warmup + iterations).
+# the warmup and the timed requests from one IP, and a first-pass breach re-runs the sampler at
+# least once (#2726 second pass), so 1 + 2 * (warmup + iterations) must fit;
+# _max_remeasure_attempts keeps any further attempts under the limit too.
 SHARE_LINK_IP_LIMIT_PER_HOUR = 120
 
 
 def _check_share_throttle_headroom(iterations, warmup, limit=SHARE_LINK_IP_LIMIT_PER_HOUR):
     """Refuse a request count that the per-IP share-link throttle would 429 (#3054)."""
     # The #2726 re-measure re-runs the same sampler from the same IP after a first-pass breach,
-    # so the guard covers the worst case: the fixture read plus two passes.
+    # so there must be room for the fixture read plus two passes. More attempts are only made
+    # when they fit (_max_remeasure_attempts).
     requests_sent = 1 + 2 * (warmup + iterations)
     if requests_sent >= limit:
         raise RuntimeError(
@@ -1198,6 +1305,99 @@ def _count_of(body):
     return len(body) if isinstance(body, list) else None
 
 
+def _quiet_remeasure_failures(contended=None, attempts_for=None, host=None):
+    """Self-test the wait-and-retry rule with a fake clock, host and sampler; [] when it holds.
+
+    The arguments swap in a mutant of _contended, _max_remeasure_attempts or _QuietHost.
+    """
+    import contextlib
+    import io
+
+    failures = []
+    saved = {n: globals()[n] for n in ("_contended", "_max_remeasure_attempts", "_QuietHost")}
+    for name, mutant in zip(saved, (contended, attempts_for, host)):
+        if mutant is not None:
+            globals()[name] = mutant
+
+    def case(passes, idle=(), budget=None, name="s", proc=True, count=(5, 1)):
+        """*passes* are (p95, busy) per attempt, *idle* the busy fraction of each wait window."""
+        ticks = [0, 0]
+        windows, slept, feed = list(idle), [], list(passes)
+
+        def snapshot():
+            return {"loadavg_1m": None, "cpu_ticks": tuple(ticks) if proc else None}
+
+        def sleep(seconds):
+            busy = windows.pop(0) if windows else 0.05
+            slept.append(seconds)
+            ticks[0] += round(busy * 1000)
+            ticks[1] += 1000
+
+        def timed(sample):
+            p95, busy = feed.pop(0)
+            if p95 is None:
+                raise OSError("read timed out")
+            return {"p50_ms": p95, "p95_ms": p95, "p99_ms": p95,
+                    "host_load": {"cpu_busy_fraction": busy}}, p95
+
+        kwargs = {"sleep": sleep, "snapshot": snapshot}
+        if budget is not None:
+            kwargs["budget_seconds"] = budget
+        gate = _QuietHost(**kwargs)
+        results = {name: {}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            message = _remeasure_one(name, {name: (None, *count)}, results,
+                                     {name: {"budget_p95_ms": 600}}, timed, gate)
+        return message, results[name], slept, gate
+
+    def check(label, ok, got):
+        if not ok:
+            failures.append(f"{label}: {got}")
+
+    try:
+        msg, res, slept, gate = case([(900.0, 0.98), (500.0, 0.06)], idle=[0.9, 0.9, 0.05])
+        check("a contended breach then a quiet pass must recover, waiting for quiet first",
+              msg is None and res["remeasure_outcome"] == "recovered" and res["remeasure"]["p95_ms"] == 500.0
+              and len(res["remeasure_attempts"]) == 2 and slept == [QUIET_SAMPLE_SECONDS] * 4
+              and res["remeasure_wait_seconds"] == gate.waited == 4 * QUIET_SAMPLE_SECONDS,
+              (msg, res, slept))
+        msg, res, _, _ = case([(900.0, 0.27)] * 5)
+        check("contended on every attempt must fail closed after the cap",
+              msg is not None and "host never went quiet" in msg and "attempt limit" in msg
+              and res["remeasure_outcome"] == "breached" and res.get("remeasure_host_never_quiet") is True
+              and len(res["remeasure_attempts"]) == MAX_REMEASURE_ATTEMPTS, (msg, res))
+        msg, res, _, _ = case([(900.0, 0.07), (500.0, 0.07)])
+        check("a quiet breach must be final with no retry",
+              msg is not None and "never went quiet" not in msg and len(res["remeasure_attempts"]) == 1,
+              (msg, res))
+        msg, res, _, _ = case([(500.0, 0.99)])
+        check("a pass must be a pass at any load", msg is None, (msg, res))
+        msg, res, slept, gate = case([(900.0, 0.9), (500.0, 0.05)], idle=[0.9] * 9, budget=40)
+        check("a spent wait budget must still measure once, then fail",
+              msg is not None and "wait budget spent" in msg and len(res["remeasure_attempts"]) == 1
+              and slept == [15, 15, 10] and gate.waited == 40, (msg, res, slept))
+        msg, res, slept, _ = case([(900.0, 0.9)], budget=0)
+        check("no wait budget left must measure without waiting and fail",
+              msg is not None and slept == [] and len(res["remeasure_attempts"]) == 1, (msg, slept))
+        msg, res, slept, _ = case([(900.0, None), (500.0, None)], proc=False)
+        check("with no /proc: no wait and one re-measure",
+              msg is not None and "never went quiet" not in msg and slept == []
+              and len(res["remeasure_attempts"]) == 1, (msg, res, slept))
+        msg, res, _, _ = case([(900.0, 0.9), (None, None)])
+        check("an error after a contended breach must fail",
+              msg is not None and "re-measure failed" in msg and res["remeasure_outcome"] == "error"
+              and len(res["remeasure_attempts"]) == 2, (msg, res))
+        for count, limit in (((40, 5), 1), ((25, 4), 3), ((30, 5), 2), ((54, 5), 1)):
+            msg, res, _, _ = case([(900.0, 0.9)] * 5, name="share_link_board", count=count)
+            sent = 1 + (1 + len(res["remeasure_attempts"])) * sum(count)
+            check(f"share_link_board at {count} must stop at {limit} re-measure(s), under the throttle",
+                  msg is not None and len(res["remeasure_attempts"]) == limit
+                  and sent < SHARE_LINK_IP_LIMIT_PER_HOUR, (len(res["remeasure_attempts"]), sent))
+    finally:
+        globals().update(saved)
+    return failures
+
+
 def _self_test():
     """Build known-bad and known-good latency samples and prove the detection
     logic (percentile calculation + budget comparison) still fires correctly.
@@ -1670,7 +1870,8 @@ def _self_test():
     _cleanups = [lambda: _share_state.update(revoked=True)]
     _res = {"share_link_board": {}}
     _msg = _remeasure_one("share_link_board", {"share_link_board": (_share_sample, 5, 1)}, _res,
-                          {"share_link_board": {"budget_p95_ms": 600}}, lambda sample: sample())
+                          {"share_link_board": {"budget_p95_ms": 600}}, lambda sample: sample(),
+                          _QuietHost(snapshot=lambda: {"loadavg_1m": None, "cpu_ticks": None}))
     if _msg is not None or _res["share_link_board"].get("remeasure_outcome") != "recovered":
         failures.append(f"the share sampler must survive until the second pass: {_msg}")
     _run_cleanups(_cleanups)
@@ -2702,7 +2903,29 @@ def _self_test():
         if not _decider_failures(_mut):
             failures.append(f"re-measure self-test is blind to the mutant {_label!r} (#2726)")
 
+    for _f in _quiet_remeasure_failures():
+        failures.append(f"quiet-host re-measure: {_f}")
+    class _NoWait(_QuietHost):
+        def wait(self):
+            return 0
+
+    class _PerCallBudget(_QuietHost):
+        def wait(self):
+            self.waited = 0
+            return super().wait()
+
+    for _label, _kwargs in (
+            ("never retrying a contended breach", {"contended": lambda host_load: False}),
+            ("retrying a quiet breach", {"contended": lambda host_load: True}),
+            ("ignoring the share-link throttle", {"attempts_for": lambda n, i, w: MAX_REMEASURE_ATTEMPTS}),
+            ("not waiting", {"host": _NoWait}),
+            ("a wait budget per scenario wait", {"host": _PerCallBudget})):
+        if not _quiet_remeasure_failures(**_kwargs):
+            failures.append(f"quiet-host re-measure self-test is blind to the mutant {_label!r}")
     # The real second pass with stub samplers: recovered, breached and error (#2726).
+    def _no_proc():
+        return _QuietHost(snapshot=lambda: {"loadavg_1m": None, "cpu_ticks": None})
+
     _budgets = {n: {"budget_p95_ms": 600} for n in ("ok", "over", "err")}
 
     def _raises():
@@ -2714,7 +2937,7 @@ def _self_test():
     _writes = []
     with contextlib.redirect_stdout(io.StringIO()):
         _v, _rec = _second_pass({n: f"{n}: p95=900.0ms exceeds budget 600ms" for n in _budgets},
-                                [], _samplers, _results, _budgets, _writes.append)
+                                [], _samplers, _results, _budgets, _writes.append, _no_proc())
     for _n, _outcome in (("ok", "recovered"), ("over", "breached"), ("err", "error")):
         _r = _results[_n]
         if (_r.get("p95_ms"), _r.get("within_budget")) != (900.0, False):
@@ -2737,7 +2960,8 @@ def _self_test():
         failures.append(f"_gate_scenario must record sampler and both breaches: {_smp}, {_p95v}, {_memv}, {_pend}")
     else:
         with contextlib.redirect_stdout(io.StringIO()):
-            _v, _rec = _second_pass(_p95v, _memv, _smp, {"slow": _entry}, _gb, lambda record: None)
+            _v, _rec = _second_pass(_p95v, _memv, _smp, {"slow": _entry}, _gb, lambda record: None,
+                                    _no_proc())
         if len(_v) != 2 or "peak RSS" not in _v[0] or "re-measure" not in _v[1] or _rec:
             failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
 
@@ -2753,7 +2977,7 @@ def _self_test():
 
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(_err):
             _out = _ws_pass(_measure, {"ws": sample}, 5, 1, {"ws": entry}, _viol, _smps, _res,
-                            _remeasure_summary({}, []), _recs.append)
+                            _remeasure_summary({}, []), _recs.append, _no_proc())
         return _out, _res["ws"], _recs, _err.getvalue()
 
     def _ws_dies():
@@ -2802,6 +3026,9 @@ def _self_test():
                  and n.args and n.args[0] in _calls_to("_ws_pass")]
     if len(_ws_calls) != 1 or not _decisions or _ws_calls[0].lineno <= _decisions[0].lineno:
         failures.append("run() must extend violations with _ws_pass after _second_pass (#2008)")
+    _gates = [ast.unparse(c.args[-1]) for f in ("_second_pass", "_ws_pass") for c in _calls_to(f)]
+    if len(_calls_to("_QuietHost")) != 1 or _gates != ["quiet_host", "quiet_host"]:
+        failures.append(f"run() must share one _QuietHost between _second_pass and _ws_pass: {_gates}")
     if [ast.unparse(c.args[1]) for c in _calls_to("_recovered_warning_lines")] != ["ws_record['recovered']"]:
         failures.append("run() must warn from ws_record['recovered'], which holds the WebSocket recoveries (#2008)")
     _stores = [n.id for n in _nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
@@ -4714,9 +4941,11 @@ def _run_measurements(args, cleanups):
             print(f"Wrote results to {out_path}")
 
     # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
-    # away from whatever contended the first; once per p95 breach, never for memory.
+    # away from whatever contended the first; only p95 breaches, never memory. One
+    # quiet-host wait budget covers it and the WebSocket pass below.
+    quiet_host = _QuietHost()
     violations, recovered = _second_pass(
-        p95_violations, memory_violations, samplers, results, budgets, write_output)
+        p95_violations, memory_violations, samplers, results, budgets, write_output, quiet_host)
 
     # #2008: WebSocket fan-out under the access re-check, sockets as the plain member and the
     # write as the owner. Last of all, after the second pass wrote the artifact: its sockets grow
@@ -4731,7 +4960,8 @@ def _run_measurements(args, cleanups):
         for name in _WS_SCENARIOS
     }
     violations.extend(_ws_pass(measure, ws_samples, args.iterations, args.warmup, budgets,
-                               p95_violations, samplers, results, ws_record, write_output))
+                               p95_violations, samplers, results, ws_record, write_output,
+                               quiet_host))
 
     if args.measure_only:
         print("\n--measure-only: not evaluating budgets. Use these p95 numbers "
