@@ -30,6 +30,9 @@ interface HistoryFilters {
   parentId: number | null;
 }
 
+/** 44px below `sm` and on any coarse pointer, as in All activity (#3558). */
+const TOUCH = "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11";
+
 const EMPTY_FILTERS: HistoryFilters = {
   parentId: null,
   swimlaneId: null,
@@ -145,7 +148,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
         <button type="button"
           ref={closeRef}
           onClick={onClose}
-          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="text-fg-tertiary hover:text-fg hover:bg-surface-hover rounded p-0.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-w-11 inline-flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           aria-label="Close panel"
         >
           <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -443,6 +446,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           <SingleSelectDropdown
             label="Swimlane"
             portalMenu
+            className="[@media(pointer:coarse)]:min-h-11"
             options={swimlaneOptions}
             selected={filters.swimlaneId}
             onChange={(v) => applyFilters({ ...filters, swimlaneId: v })}
@@ -450,6 +454,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           <SingleSelectDropdown
             label="Column"
             portalMenu
+            className="[@media(pointer:coarse)]:min-h-11"
             options={columnOptions}
             selected={filters.columnId}
             onChange={(v) => applyFilters({ ...filters, columnId: v })}
@@ -457,6 +462,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           <SingleSelectDropdown
             label="User"
             portalMenu
+            className="[@media(pointer:coarse)]:min-h-11"
             options={userOptions}
             selected={filters.userId}
             onChange={(v) => applyFilters({ ...filters, userId: v })}
@@ -467,7 +473,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
               type="date"
               value={filters.since}
               onChange={(e) => applyFilters({ ...filters, since: e.target.value })}
-              className="bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-36"
+              className={`bg-surface border border-line rounded px-2 py-1 ${TOUCH} text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-36`}
               aria-label="Since date"
             />
           </div>
@@ -477,7 +483,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
               type="date"
               value={filters.until}
               onChange={(e) => applyFilters({ ...filters, until: e.target.value })}
-              className="bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-36"
+              className={`bg-surface border border-line rounded px-2 py-1 ${TOUCH} text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-36`}
               aria-label="Until date"
             />
           </div>
@@ -491,7 +497,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
           {hasFilters(filters) && (
             <button
               onClick={() => applyFilters(EMPTY_FILTERS)}
-              className="text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className={`${TOUCH} text-xs text-fg-muted hover:text-fg-secondary underline shrink-0 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             >
               Clear filters
             </button>
@@ -501,7 +507,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
               type="button"
               onClick={() => void runExport()}
               aria-disabled={exporting}
-              className="ml-auto max-sm:min-h-11 px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
+              className="ml-auto max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40"
             >
               {exporting ? "Exporting…" : "Export CSV"}
             </button>
@@ -529,7 +535,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                 setLoading(true);
                 setAttempt((n) => n + 1);
               }}
-              className="px-3 py-1.5 max-sm:min-h-11 text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm rounded bg-surface border border-line-strong text-fg hover:border-line-emphasis transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Retry
             </button>
@@ -635,7 +641,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis disabled:opacity-40 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className={`px-3 py-1 ${TOUCH} text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis disabled:opacity-40 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                 >
                   ← Prev
                 </button>
@@ -643,7 +649,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="px-3 py-1 text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis disabled:opacity-40 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className={`px-3 py-1 ${TOUCH} text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis disabled:opacity-40 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                 >
                   Next →
                 </button>

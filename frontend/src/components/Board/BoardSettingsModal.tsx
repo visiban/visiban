@@ -1400,7 +1400,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jumpToSetting(r)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpToSetting(r); } }}
-                  className={`flex items-center justify-between gap-3 px-3 py-1.5 text-sm cursor-pointer max-sm:min-h-11 ${i === findIndex ? "bg-surface-hover text-fg" : "text-fg-secondary hover:bg-surface-hover"}`}
+                  className={`flex items-center justify-between gap-3 px-3 py-1.5 text-sm cursor-pointer max-sm:min-h-11 ${i === findIndex ? "bg-surface-hover text-fg ring-1 ring-inset ring-primary-emphasis" : "text-fg-secondary hover:bg-surface-hover"}`}
                 >
                   <span className="min-w-0 break-words">{r.label}</span>
                   <span className="shrink-0 text-xs text-fg-muted">{SECTION_LABELS[r.section]}</span>

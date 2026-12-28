@@ -188,3 +188,20 @@ test.describe('fine pointer 1280x800 keeps the compact size (#3265)', () => {
     expect((await box(page.getByRole('button', { name: 'Edit Widget 1' }))).height).toBeLessThan(44)
   })
 })
+
+test.describe('computed value list Add button at 390px (#3042)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
+
+  test('is 44px in Summary widgets and Swimlane values', async ({ page }) => {
+    await openSummaryWidgets(page)
+    for (const [tab, name] of [[/^Summary widgets/, 'Add widget'], [/^Swimlane values/, 'Add value']] as const) {
+      // The section is picked at the tablet width; the phone layout keeps it open.
+      await page.setViewportSize({ width: 768, height: 1024 })
+      await page.getByRole('tab', { name: tab }).click()
+      await page.setViewportSize({ width: 390, height: 844 })
+      const add = await box(page.getByRole('button', { name }))
+      expect(add.height).toBeGreaterThanOrEqual(44)
+      expect(add.x + add.width).toBeLessThanOrEqual(390)
+    }
+  })
+})

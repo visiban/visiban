@@ -4,6 +4,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import client from "../api/client";
 import * as api from "../api/computedValues";
+import { buttonClasses } from "../components/Page/buttonClasses";
 import ComputedValueForm from "../components/Board/ComputedValueForm";
 import BoardSettingsSwimlaneValuesSection from "../components/Board/BoardSettingsSwimlaneValuesSection";
 import ModalWrapper from "../components/shared/ModalWrapper";
@@ -225,6 +226,7 @@ describe("Swimlane values section", () => {
     expect(screen.getByTestId("computed-value-count")).toHaveTextContent("8 of 8, at the limit");
     const add = screen.getByRole("button", { name: "Add value" });
     expect(add).toBeDisabled();
+    expect(add).toHaveClass(...buttonClasses("secondary").split(" ")); // #3042
     expect(add).toHaveAccessibleDescription(/Remove one to add another/);
   });
 

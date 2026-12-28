@@ -7,6 +7,7 @@ import { AGING_STAGE_CLASSES, staleBadgeToneClass, urgencyBadgeToneClass } from 
 import { CHOICE_COLORS } from '../constants/choiceColors'
 import { HEALTH_STATUS_STYLES, HEALTH_STATUS_TEXT } from '../constants/healthStatus'
 import { COLUMN_TINT_FILL, DIMMED_CHIP_SURFACES } from '../utils/colorContrast'
+import { trackToneClass } from '../utils/dimensionChips'
 
 // #1550: every on-tint text token must be declared in both theme blocks of index.css and exposed
 // to Tailwind. Read from disk: Vitest stubs CSS imports (`?raw` on a .css file comes back empty).
@@ -1072,5 +1073,114 @@ describe('commitment point bar and glyph contrast (#2931)', () => {
       expect(ratio(rgbOf(darkBlock, 'primary-emphasis'), dark)).toBeGreaterThanOrEqual(3)
       expect(ratio(rgbOf(lightBlock, 'primary'), light)).toBeGreaterThanOrEqual(3)
     }
+  })
+})
+
+// #3569: in light, surface-hover IS the canvas color, so a skeleton block filled with it vanished.
+describe('loading skeleton blocks (#3569)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: surface-active is visible on canvas, sunken and surface', (_n, block) => {
+    for (const ground of ['canvas', 'surface-sunken', 'surface']) {
+      expect(ratio(rgbOf(block, 'surface-active'), rgbOf(block, ground)), ground).toBeGreaterThan(1.1)
+    }
+  })
+
+  it('no pulsing block is filled with surface-hover, or with a borderless surface', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith('test'))
+      .flatMap((f) =>
+        readFileSync(`src/${f}`, 'utf8')
+          .split('\n')
+          .filter((l) => l.includes('animate-pulse') && (/(^|[\s"`])bg-surface-hover\b/.test(l) || (/(^|[\s"`])bg-surface(?![-/\w])/.test(l) && !/[\s"`]border[\s"`-]/.test(l))))
+          .map(() => f),
+      )
+    expect(offenders).toEqual([])
+  })
+
+  // These skeletons put `animate-pulse` on a wrapper, so the line scan above cannot see their blocks.
+  it.each(['Board/DimensionMatrixView', 'Card/CardChildrenTab', 'Card/ChildBoardPreview'])(
+    '%s has no self-closing block filled with surface-hover',
+    (f) => {
+      const src = readFileSync(`src/components/${f}.tsx`, 'utf8')
+      expect(src.match(/<(div|span)\b[^<>]*\brounded bg-surface-hover"\s*\/>/g)).toBeNull()
+    },
+  )
+})
+
+// #3570: card surface, then the stage overlay, then the card body at the stage opacity on top.
+describe('done check chip on an aging-tinted card (#3570)', () => {
+  const over = (top: number[], bottom: number[], a: number) => top.map((v, i) => a * v + (1 - a) * bottom[i])
+  const stages = ['warning', 'stale', 'stale2x', 'stale3x'] as const
+
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: chip text on its opaque fill is at least 4.5:1 on every stage', (_n, block) => {
+    for (const stage of stages) {
+      const { overlayClass, bodyOpacityClass } = AGING_STAGE_CLASSES[stage]
+      const [, token, alpha] = overlayClass!.match(/ bg-([a-z-]+)\/(\d+)$/)!
+      const surface = rgbOf(block, 'surface')
+      const tinted = over(rgbOf(block, token), surface, Number(alpha) / 100)
+      const opacity = Number(bodyOpacityClass.replace('opacity-', '')) / 100
+      const text = over(rgbOf(block, 'success-on-tint'), tinted, opacity)
+      expect(ratio(text, over(surface, tinted, opacity)), stage).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('the chip goes opaque inside the dimmed card body', () => {
+    expect(trackToneClass('done')).toContain('[.card-aging-body_&]:bg-surface')
+    expect(readFileSync('src/components/Card/CardItem.tsx', 'utf8')).toContain('card-aging-body ${bodyOpacityClass}')
+  })
+})
+
+// #3571: a focus ring needs 3:1 (WCAG 1.4.11); amber-500 is 2.15:1 on white.
+describe('warning focus ring (#3571)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: --warning holds 3:1 on surface, sunken and canvas', (_n, block) => {
+    for (const ground of ['surface', 'surface-sunken', 'canvas']) {
+      expect(ratio(rgbOf(block, 'warning'), rgbOf(block, ground)), ground).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('no source file uses the amber-500 token as a focus ring', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[]).filter(
+      (f) => /\.tsx?$/.test(f) && !f.startsWith('test') && /focus(-visible|-within)?:ring-warning-emphasis/.test(readFileSync(`src/${f}`, 'utf8')),
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
+// #3572: white initials on the identity palette, untinted and on every aging stage.
+describe('teal and cyan avatar initials (#3572)', () => {
+  const WHITE = [255, 255, 255]
+  const fill = (name: string) =>
+    tw.split(`"palette-${name}": "rgb(`)[1].split('/')[0].trim().split(' ').map(Number)
+  const over = (top: number[], bottom: number[], a: number) => top.map((v, i) => a * v + (1 - a) * bottom[i])
+
+  it.each(['teal', 'cyan'])('%s: white is at least 4.5:1 untinted', (name) => {
+    expect(ratio(WHITE, fill(name))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each([
+    ['dark', darkBlock, 4.5],
+    // Light stays just under AA on the deepest stages: the stage opacity dims the whole body.
+    ['light', lightBlock, 4.1],
+  ])('%s theme: worst ratio on an aging-tinted card', (_n, block, floor) => {
+    let worst = 21
+    for (const name of ['teal', 'cyan']) {
+      for (const stage of ['warning', 'stale', 'stale2x', 'stale3x'] as const) {
+        const { overlayClass, bodyOpacityClass } = AGING_STAGE_CLASSES[stage]
+        const [, token, alpha] = overlayClass!.match(/ bg-([a-z-]+)\/(\d+)$/)!
+        const tinted = over(rgbOf(block, token), rgbOf(block, 'surface'), Number(alpha) / 100)
+        const opacity = Number(bodyOpacityClass.replace('opacity-', '')) / 100
+        const r = ratio(over(WHITE, tinted, opacity), over(fill(name), tinted, opacity))
+        worst = Math.min(worst, r)
+      }
+    }
+    expect(worst).toBeGreaterThanOrEqual(floor)
   })
 })

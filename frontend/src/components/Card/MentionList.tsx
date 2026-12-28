@@ -84,7 +84,7 @@ const MentionList = forwardRef<MentionListRef, Props>((props, ref) => {
           }}
           className={`w-full text-left px-3 py-1.5 text-sm cursor-pointer transition ${
             i === selectedIndex
-              ? "bg-surface-hover text-fg"
+              ? "bg-surface-hover text-fg ring-1 ring-inset ring-primary-emphasis"
               : "text-fg-secondary hover:bg-surface-hover hover:text-fg"
           }`}
         >

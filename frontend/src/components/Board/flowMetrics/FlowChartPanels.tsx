@@ -316,7 +316,7 @@ function agingColorNote(orange: boolean, red: boolean): string | null {
   return null;
 }
 
-const PULSE = "bg-surface-hover animate-pulse motion-reduce:animate-none";
+const PULSE = "bg-surface-active animate-pulse motion-reduce:animate-none";
 /** The chart frame's height in `ChartFrame` (260px), so a skeleton chart block is as tall as the real one. */
 const CHART_BLOCK = "h-[260px]";
 

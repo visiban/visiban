@@ -73,7 +73,7 @@ export function attentionText(count: number): string {
 /** Fill and border per state, shared by track and dimension chips so they never drift. */
 export function trackToneClass(state: TrackState, notSet = false): string {
   return state === "done"
-    ? "bg-success/20 text-success-on-tint border-transparent"
+    ? "bg-success/20 [.card-aging-body_&]:bg-surface text-success-on-tint border-transparent"
     : state === "open"
       ? `bg-transparent text-fg-secondary border-line-boundary${notSet ? " border-dashed" : ""}`
       : "bg-surface-hover text-fg-secondary border-transparent";

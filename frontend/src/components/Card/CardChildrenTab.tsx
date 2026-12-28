@@ -560,9 +560,9 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         <div className="flex flex-col gap-3">
         {actions}
         <div role="status" aria-label="Loading children" className="flex flex-col gap-3" data-testid="children-skeleton">
-          <div className="h-5 w-40 rounded bg-surface-hover" />
-          <div className="h-2 w-full rounded bg-surface-hover" />
-          <div className="flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-8 flex-1 rounded bg-surface-hover" />)}</div>
+          <div className="h-5 w-40 rounded bg-surface-active" />
+          <div className="h-2 w-full rounded bg-surface-active" />
+          <div className="flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-8 flex-1 rounded bg-surface-active" />)}</div>
         </div>
         </div>
       );

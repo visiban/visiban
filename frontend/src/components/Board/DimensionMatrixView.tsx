@@ -487,8 +487,8 @@ export default function DimensionMatrixView({
 
           {status === "loading" && Array.from({ length: 5 }, (_, i) => (
             <div key={`sk${i}`} role="row" aria-hidden="true" data-testid="matrix-skeleton-row" className="grid border-b border-line-subtle" style={{ gridTemplateColumns: template }}>
-              <div className="sticky left-0 bg-surface px-3 py-3 border-r border-line"><div className="h-3 w-40 rounded bg-surface-hover" /></div>
-              {dims.map((d) => <div key={d.id} className="px-3 py-3"><div className="h-3 w-24 rounded bg-surface-hover" /></div>)}
+              <div className="sticky left-0 bg-surface px-3 py-3 border-r border-line"><div className="h-3 w-40 rounded bg-surface-active" /></div>
+              {dims.map((d) => <div key={d.id} className="px-3 py-3"><div className="h-3 w-24 rounded bg-surface-active" /></div>)}
             </div>
           ))}
 

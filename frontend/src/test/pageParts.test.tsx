@@ -29,7 +29,7 @@ describe("buttonClasses", () => {
       expect(c).toContain("h-9");
       expect(c).toContain("max-sm:h-11");
       expect(c).toMatch(/\brounded\b/);
-      expect(c).toMatch(/focus:ring-(primary|danger|warning)-emphasis/);
+      expect(c).toMatch(/focus:ring-((primary|danger)-emphasis|warning)/);
       expect(c).toContain("disabled:opacity-40");
     }
   });

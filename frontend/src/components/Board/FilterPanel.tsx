@@ -183,6 +183,7 @@ export default function FilterPanel({
   const [saving, setSaving] = useState(false);
   // #2691 — the result rows are one Tab stop with arrows inside (a roving tabindex): the last row focused keeps it.
   const [rovingKey, setRovingKey] = useState<string | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
   // #2692 — what the sections show is fixed when the panel opens and never re-sorts while it is open.
   const [openActive, setOpenActive] = useState<Set<string>>(new Set());
   // #2693 — what the last type-ahead add said ("Deal type: Expansion added. 24 of 61 cards."): shown and announced.
@@ -862,6 +863,8 @@ export default function FilterPanel({
   // changes whenever the result Enter would act on changes. Encoded: a value may hold spaces, an id may not.
   const resultId = (key: string) => `${id}-result-${encodeURIComponent(key)}`;
   const activeResultId = needle && resultKeys.length > 0 ? resultId(resultKeys[0]) : undefined;
+  // #3568 — focus stays in the search input, so the row it names needs its own cue: a ring, not a fill.
+  const cue = (key: string) => (searchFocused && resultId(key) === activeResultId ? "ring-1 ring-inset ring-primary-emphasis" : "");
   const roving = (key: string) => ({
     id: resultId(key),
     "data-fp-result": "",
@@ -909,7 +912,7 @@ export default function FilterPanel({
         aria-describedby={isSwitch ? `${id}-blocked-count` : undefined}
         aria-expanded={row.id === "lanes" || isSwitch ? undefined : isOpen}
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cue(`row:${row.id}`)} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
@@ -1049,6 +1052,8 @@ export default function FilterPanel({
             value={query}
             onChange={(e) => { setQuery(e.target.value); setAddedNote(""); }}
             onKeyDown={onSearchKeyDown}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             aria-activedescendant={activeResultId}
             aria-controls={activeResultId ? `${id}-results` : undefined}
             placeholder={totalFields >= COUNT_PLACEHOLDER_AT ? `Find among ${totalFields} fields or values` : "Search fields and values to filter"}
@@ -1115,7 +1120,7 @@ export default function FilterPanel({
                   type="button"
                   onClick={() => addValue(h)}
                   {...roving(`val:${valueHitKey(h)}`)}
-                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING} ${cue(`val:${valueHitKey(h)}`)}`}
                 >
                   <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                     <ScopeTag scope={h.scope} />
@@ -1143,7 +1148,7 @@ export default function FilterPanel({
                   onClick={() => { close(); onOpenLaneFilters(h.fieldId); }}
                   {...roving(`lane:${h.fieldId}`)}
                   aria-haspopup="dialog"
-                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-[599px]:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cue(`lane:${h.fieldId}`)} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
                 >
                   <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                     <ActiveMark active={!!cur} testId="filter-row-mark" />
@@ -1247,7 +1252,7 @@ export default function FilterPanel({
                   type="button"
                   onClick={addTitle}
                   {...roving("title")}
-                  className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                  className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING} ${cue("title")}`}
                 >
                   <ScopeTag scope="card" />
                   <span className="min-w-[8ch] break-words">Title contains &ldquo;{result.titleQuery}&rdquo;</span>
