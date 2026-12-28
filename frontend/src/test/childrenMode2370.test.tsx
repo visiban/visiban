@@ -515,7 +515,7 @@ describe("the Move dialog's refusal (#1103)", () => {
   })
 
   it('words an entry-requirements refusal from its body, over its detail', async () => {
-    await refuseMove({ code: 'entry_requirements_unmet', detail: 'This card does not meet 1 entry requirement.', column_name: 'To do', unmet: [] })
+    await refuseMove({ code: 'entry_requirements_unmet', detail: 'This card does not meet 1 entry requirement.', column_name: 'To do', mode: 'block', also: [], unmet: [{ requirement_uid: 'r1', operator: 'filled', operand: null, field_uid: 'f1', field_name: 'Design link', field_set_uid: null, field_set_name: null }] })
     expect(await screen.findByText(/^Can't move to To do: /)).toBeInTheDocument()
     expect(screen.queryByText(/does not meet/)).toBeNull()
   })
