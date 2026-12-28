@@ -59,6 +59,7 @@ vi.mock('../api/boards', () => ({
 
 vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-mode-view" /> }))
 vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-view" /> }))
+vi.mock('../components/Board/RelationsView', () => ({ default: () => <div data-testid="relations-view" /> }))
 vi.mock('../components/Board/SummaryView', () => ({
   default: () => <div data-testid="summary-view">Summary</div>,
 }))
@@ -401,6 +402,7 @@ describe('BoardView filter-my-cards only where the filter bar is drawn (#3543)',
     ['Analytics', '/boards/1?view=analytics', 'analytics-view'],
     ['History', '/boards/1?view=history', 'movement-history-view'],
     ['Children', '/boards/1?show=children', 'children-mode-view'],
+    ['Relations', '/boards/1?layout=relations', 'relations-view'],
     ['Lens', '/boards/1', 'lens-view'],
   ])('%s: not offered, the event changes nothing, and no filter bar is open on return', async (name, url, stub) => {
     if (name === 'Lens') vi.mocked(getLensConnection).mockResolvedValue({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
