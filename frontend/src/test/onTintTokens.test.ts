@@ -1087,13 +1087,13 @@ describe('loading skeleton blocks (#3569)', () => {
     }
   })
 
-  it('no pulsing block is filled with surface-hover', () => {
+  it('no pulsing block is filled with surface-hover, or with a borderless surface', () => {
     const offenders = (readdirSync('src', { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && !f.startsWith('test'))
       .flatMap((f) =>
         readFileSync(`src/${f}`, 'utf8')
           .split('\n')
-          .filter((l) => /(^|[\s"`])bg-surface-hover\b/.test(l) && l.includes('animate-pulse'))
+          .filter((l) => l.includes('animate-pulse') && (/(^|[\s"`])bg-surface-hover\b/.test(l) || (/(^|[\s"`])bg-surface(?![-/\w])/.test(l) && !/[\s"`]border[\s"`-]/.test(l))))
           .map(() => f),
       )
     expect(offenders).toEqual([])
