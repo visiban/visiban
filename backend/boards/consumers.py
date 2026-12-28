@@ -21,6 +21,7 @@ from .permissions import (
     invite_field_visible,
     moderator_field_visible,
     per_user_event_visible,
+    role_audience_visible,
     site_admin_field_visible,
     without_actor_scoped_fields,
     without_admin_only_lane_threshold_config,
@@ -334,6 +335,13 @@ class BoardConsumer(AsyncWebsocketConsumer):
         # an absent or malformed audience, or a failed check, drops it.
         gated, audience = audience_gate(payload.get("event"), data, event.get("audience_board_id"))
         if gated and (audience is None or not await self._may_open_audience(audience)):
+            return
+        # A frame gated by role on this board (#2452: card.extension_changed,
+        # gated to the extension's min_role). Judged on the role the access
+        # re-check above resolved, so a demotion applies within the same window
+        # as every other role-gated frame. An absent or malformed audience
+        # drops it.
+        if not role_audience_visible(payload.get("event"), event.get("audience_min_role"), self._role):
             return
         # Strip `is_moderator` from member.added/member.updated payloads when
         # the subscriber is below admin role (#978).  REST responses already

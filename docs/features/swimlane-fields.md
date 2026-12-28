@@ -18,7 +18,7 @@ Up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane 
 
 ### Managing swimlane fields (Board Settings → Swimlane fields)
 
-Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under a lane's open details. Only board admins can create, edit, reorder, or delete fields; order and Show settings apply to every swimlane.
+Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under a lane's open details. Only board admins can create, edit, reorder, or delete fields. Show settings apply to every swimlane, and so does the order unless you [set one per swimlane](#field-order-per-swimlane) (1.3+).
 
 - **Reorder:** drag the `⋮⋮` handle, or with the keyboard: Tab, Space, arrows, Space.
 - **Count:** the header shows, for example, `12 of 30`, warns at **28–29 fields**, and disables **+ Add field** at **30 fields**.
@@ -72,11 +72,41 @@ Nothing is saved when fields don't fit. A shortened name or value shows in full 
 !!! note "Upgrades and mixed versions"
     An older Visiban server rejects a JSON import with 3 or more Band fields. During a rolling upgrade, a server still on the old version answers `400` to a Show change on a board that already has 3 or more. A browser tab opened before the upgrade shows only two Band fields until it is reloaded.
 
+### A different field order for one swimlane
+
+<a id="field-order-per-swimlane"></a>
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Every swimlane lists its fields in the board order until a board admin gives it its own. In **Board Settings → Swimlane fields**:
+
+1. Turn off **Same for all swimlanes**. Nothing moves yet. The setting needs a board with 2 or more swimlanes.
+2. Choose the swimlane in **Field order for**. **Change field order…** in the lane's `⋮` menu (**Field order** on a phone) opens the tab with that swimlane chosen.
+3. Drag a field, or move it with the keyboard. It saves at once, for that swimlane only.
+
+**What follows the swimlane's order:** the lane's **Details**, its **Hidden on band** list, and **Edit swimlane**. The lane details footer then ends with **Own field order**, for every role.
+
+**What does not:**
+
+- **The band** always uses the board order, so the same field sits in the same place in every lane. Band fields that did not fit still come first in **Details**, in the board order.
+- **Show settings** apply to every swimlane. Choose **All swimlanes (board order)** to change them, or to add, edit or delete a field.
+
+**Later changes:** a new field goes to the end of the board order and of every swimlane's own order. A deleted field leaves both. Changing the board order does not move fields in a swimlane that has its own.
+
+**Going back:**
+
+- **One swimlane:** choose it, then **Reset to board order**.
+- **Every swimlane:** turn **Same for all swimlanes** on. This deletes each swimlane's own order.
+
+Both ask first when an order would be lost, because it can't be undone. Field values and Show settings don't change.
+
+Swimlane field orders travel with JSON export and import.
+
 ### Swimlane fields in the lane band
 
 The [band](swimlanes.md#swimlanes) is one line, pinned under the column headers: lane name, `Label value` pairs, **Details**, the overdue and stale counts and the rollup total. Only [swimlane values](computed-values.md) wrap onto more lines.
 
-- **Details** opens a panel: Band fields that did not fit, then one row per Details field (**—** when empty), then **Hidden on band**, and a footer such as `4 in details · 2 hidden on band`. It appears only when there is something to show. Admins also get **Manage swimlane fields**.
+- **Details** opens a panel: Band fields that did not fit, then one row per Details field (**—** when empty), then **Hidden on band**, and a footer such as `4 in details · 2 hidden on band` (plus **Own field order** when the lane has [its own](#field-order-per-swimlane), 1.3+). It appears only when there is something to show. Admins also get **Manage swimlane fields**.
 - **Density:** every card density and the Classic preset show the same fields, collapsed lanes keep them, and the phone layout shows Band fields on the lane header and the rest in one column.
 
 *Changed in 1.3:* swimlane fields are not pinned; **Show** decides the band. The API keeps `show_on_row`, which has no effect.
@@ -104,7 +134,7 @@ The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and 
 
 ### Editing values (Edit Swimlane modal)
 
-Set values in the modal's **Fields** section; they save together on **Save**, not field by field. Editing a swimlane is admin-only, so **only board admins can set swimlane values**. Admin only controls who *reads* a value, not who *writes* it.
+Set values in the modal's **Fields** section, listed in the swimlane's [own field order](#field-order-per-swimlane) if it has one (1.3+); they save together on **Save**, not field by field. Editing a swimlane is admin-only, so **only board admins can set swimlane values**. Admin only controls who *reads* a value, not who *writes* it.
 
 ## Field sets
 

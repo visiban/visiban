@@ -59,7 +59,7 @@ systemctl list-units --all | grep -i gitlab-runner || echo "no gitlab-runner uni
 
 ### 2. NetworkPolicy is enforced on the node
 
-**Why it matters:** The demo egress policy (backend, seed and reset pods may reach DNS and their own
+**Why it matters:** The demo egress policy (backend, analytics, seed and reset pods may reach DNS and their own
 PostgreSQL and Valkey, and nothing else) is only a claim if the CNI enforces it. k3s
 enforces NetworkPolicy with its embedded kube-router controller unless it was installed
 with `--disable-network-policy`.

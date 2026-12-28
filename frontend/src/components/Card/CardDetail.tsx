@@ -25,7 +25,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal } from "../Board/moveBlockedMessages";
 import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
-import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
+import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, CardExtensionField, CardExtensionSection, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
@@ -221,6 +221,8 @@ interface Props {
   refreshSignal?: number;
   /** Bumped by BoardView on a `card.children_changed` ping for this card: re-reads the Children tab only (#2209). */
   childrenRefreshSignal?: number;
+  /** Bumped by BoardView on a `card.extension_changed` ping for this card, and on a reconnect: re-reads the extension sections and the history, which gained a row (#2452). */
+  extensionRefreshSignal?: number;
   /**
    * Opens the block (or unblock) form with its field focused, as requested by
    * the card context menu or the ⌘K palette (#2059). `seq` changes per
@@ -314,7 +316,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, extensionRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
@@ -499,7 +501,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [linksPanelError, setLinksPanelError] = useState(false);
   const [connectedPanelError, setConnectedPanelError] = useState(false);
   // Extension sections (#2212), fetched once and placed by their `group` (#2905). A failed read shows its line in About.
-  const { sections: extensionSections, failed: extensionsFailed, retry: retryExtensions } = useCardExtensionSections(board.id, localCard.id);
+  const { sections: extensionSections, failed: extensionsFailed, retry: retryExtensions, save: saveExtension } = useCardExtensionSections(board.id, localCard.id, extensionRefreshSignal);
   // #2891: the board's card section switches (display only; a missing map is all on).
   const cardSections = useResolvedCardSections(board.card_sections);
   const forcedOpenSection = (key: CardTabSectionKey): boolean => {
@@ -970,7 +972,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [board.id, card.id, card.version, refreshSignal, historyReload]);
+  }, [board.id, card.id, card.version, refreshSignal, extensionRefreshSignal, historyReload]);
 
   // Dismiss confirm overlay before closing the panel so Escape has two stages:
   // first press dismisses the confirm, second press closes the panel.
@@ -1270,7 +1272,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       if (!mountedRef.current) {
         const fieldId = patch.custom_field_values?.[0]?.field_definition;
         const name = board.custom_field_definitions?.find((d) => d.id === fieldId)?.name ?? PATCH_FIELD_LABELS[Object.keys(patch)[0]];
-        toast.notify(lateSaveFailureToast(card, name ?? "Change", err)); // `card`: the saved title, not one typed here.
+        toast.notify(lateSaveFailureToast(card, name ?? "Change", err, viewerIsAdmin)); // `card`: the saved title, not one typed here.
       }
       throw err;
     } finally {
@@ -1278,10 +1280,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
+  // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
+  const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
-    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err)}`);
+    setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
     setFieldSaveFailures((n) => n + 1);
   };
   const reportFieldSaveFailure = (what: string, err: unknown) => {
@@ -1305,11 +1309,25 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
    * The save for such an editor. Once it settles, an older header alert about the same field goes: the save landed,
    * or it failed and the open editor (or a new alert, raised after this) says so.
    */
-  const saveWithOwnError = (key: string, patch: CardPatch) => save(patch).finally(() => {
+  const saveWithOwnError = (key: string, patch: CardPatch) => save(patch).finally(() => clearLateFailure(key));
+  const clearLateFailure = (key: string) => {
     if (lateFailureOf.current !== key) return;
     lateFailureOf.current = null;
     setFieldSaveError(null);
-  });
+  };
+  // Extension fields (#2452) are saved outside the card PATCH, with the same two places for a late failure.
+  const extensionKey = (section: CardExtensionSection, field: CardExtensionField) => `extension:${section.id}:${field.key}`;
+  const extensionEdit = {
+    onSave: (section: CardExtensionSection, field: CardExtensionField, value: string | number | null) =>
+      saveExtension(section.id, field.key, value)
+        .catch((err: unknown) => {
+          if (!mountedRef.current) toast.notify(lateSaveFailureToast(card, field.label, err));
+          throw err;
+        })
+        .finally(() => clearLateFailure(extensionKey(section, field))),
+    onLateFailure: (section: CardExtensionSection, field: CardExtensionField, err: unknown) =>
+      reportLateFailure(extensionKey(section, field), field.label, err),
+  };
   /**
    * A field save that says why it failed (#3364). `save` has already rolled the value back; without
    * this the value flipped back offline, or on a 403 or 429, and nothing explained why.
@@ -1398,7 +1416,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // the shared failureReason stays generic for the bulk toolbar.
   const moveFailureMessage = (err: unknown): string => {
     const reason = failureReason(err);
-    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown } } } | null)?.response?.data;
+    const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown; class_name?: unknown } } } | null)?.response?.data;
     // A swimlane limit (#1150) is named as the swimlane: the column it also
     // carries is only the target cell's.
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
@@ -1410,6 +1428,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       return `Card could not be moved — "${body.column_name}" has entry requirements this card doesn't meet.`;
     }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
+      // #1103: a class limit names the class; the column itself may have room.
+      if (typeof body.class_name === "string") return `Card could not be moved — "${body.column_name}" has reached its ${body.class_name} limit.`;
       return `Card could not be moved — "${body.column_name}" has reached its limit.`;
     }
     return `Card could not be moved — ${reason}.`;
@@ -3794,7 +3814,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     sets={board.custom_field_sets ?? []}
                     values={localCard.custom_field_values}
                     canEdit={canEditContent}
-                    isAdmin={board.current_user_role === "admin"}
+                    isAdmin={viewerIsAdmin}
                     onOpenBoardSettings={onOpenBoardSettings}
                     reveal={revealFieldId}
                     onRevealed={() => setRevealFieldId(null)}
@@ -3842,6 +3862,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                                   disabled={!canEditContent}
                                   userDateFormat={userDateFormat}
                                   userTimezone={userTimezone}
+                                  isAdmin={viewerIsAdmin}
                                   onSave={(v) => saveCustomField(definition.id, v)}
                                   onLateFailure={(err) => reportLateCustomField(definition.id, err)}
                                 />
@@ -3922,7 +3943,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
               {/* Extension sections (#2212, experimental): after Weight, last in About. Each section
                   renders its own trailing divider; with none registered nothing renders at all. */}
-              <CardExtensionSectionList sections={extensionSections} group="about" userDateFormat={userDateFormat} />
+              <CardExtensionSectionList sections={extensionSections} group="about" userDateFormat={userDateFormat} {...extensionEdit} />
               {/* Retry unmounts itself, so focus moves to the About heading first rather than being dropped. */}
               {extensionsFailed && <CardExtensionFailure onRetry={() => {
                 document.getElementById(`card-section-about-${card.id}`)?.closest<HTMLElement>("button")?.focus({ preventScroll: true });
@@ -4168,7 +4189,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               <CardStaleStatus key={card.id} card={card} column={board.columns.find((c) => c.id === card.column)} boardStalenessDays={board.staleness_threshold_days ?? 14} userDateFormat={userDateFormat} canConfigureColumns={board.current_user_role === "admin" || board.current_user_role === "site_admin"} />
               <CardTimePerStage boardId={board.id} card={card} columns={board.columns} userPrefs={currentUser} onErrorChange={setTimePerStageFailed} />
               {/* Extension sections with group "progress" (#2905): last in Progress. */}
-              <CardExtensionSectionList sections={extensionSections} group="progress" userDateFormat={userDateFormat} />
+              <CardExtensionSectionList sections={extensionSections} group="progress" userDateFormat={userDateFormat} {...extensionEdit} />
               </div>
               </section>
 
@@ -4282,12 +4303,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               {/* Add child moved to the Children tab (#2209). */}
 
               {/* Extension sections with group "connected" (#2905): last in Connected. */}
-              {!connectedCollapsed && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
+              {!connectedCollapsed && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} {...extensionEdit} />}
               </div>
               </section>
               )}
               {/* With Relations off there is no Connected section, and an empty one is hidden whole (#3305), so its extension sections stand alone here. */}
-              {(!cardSections.relations || connectedCollapsed) && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} />}
+              {(!cardSections.relations || connectedCollapsed) && <CardExtensionSectionList sections={extensionSections} group="connected" userDateFormat={userDateFormat} {...extensionEdit} />}
 
               {/* "Hidden on this board" (#2905): values kept in switched-off sections; Turn back on for board admins. */}
               <CardHiddenValuesRow card={localCard} sections={cardSections} dimensionIds={dimensionIds} userDateFormat={userDateFormat} onTurnBackOn={onOpenCardSections} />
@@ -4481,7 +4502,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   userDateFormat={userDateFormat}
                   user={currentUser}
                   initialPage={historyPage}
-                  refreshSignal={refreshSignal}
+                  refreshSignal={refreshSignal + extensionRefreshSignal}
                   onFirstPage={(page) => { if (page.counts) setHistoryCounts(page.counts); }}
                   focusFirstEntry={focusFirstHistoryEntry}
                   onFirstEntryFocused={clearHistoryFocusRequest}

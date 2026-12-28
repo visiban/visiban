@@ -58,6 +58,7 @@ Swimlane response objects include the following fields:
 | `health_status_note` | string or null | Read-only note given with the last set or confirm (at most 280 characters), or `null` (since 1.3) |
 | `health_review_due_at` | string or null | Read-only time the lane's pin is due for review (ISO 8601, since 1.3) |
 | `limit_column_ids` | array of integers or null | Ids of the board's columns whose cards count toward the swimlane's limits, sorted (Since 1.3) |
+| `custom_field_order` | array of integers or null | Since 1.3. The swimlane's own field order as [swimlane custom field](#swimlane-custom-fields-since-12) ids, or `null` (the default) to follow the board order |
 | `default_team` | array of integers | Since 1.3. User ids of the swimlane's default team, in team order |
 | `default_team_members` | array of objects | Read-only copy of the same team as `[{"id": <int>, "is_active": <bool>}]`, in team order (Since 1.3) |
 
@@ -104,6 +105,12 @@ Swimlane response objects include the following fields:
     - `null` (the default) means every column whose `is_done` is `false`.
     - An empty list is refused with `400`.
     - Deleting a column removes its id; a list left empty becomes `null`.
+- **`custom_field_order`:**
+    - It orders the fields in the lane details and Edit swimlane. The band always uses the board order.
+    - It applies only while the board's [`per_swimlane_field_order`](board-crud.md#get-apiv1boardsid) is `true`. While that is `false`, writing an order returns `400` with `{"custom_field_order": ["This board uses one field order for all swimlanes."]}`; `null` and `[]` are accepted.
+    - To resolve it, take the listed ids that are still fields of the board, then every other field in board order. Adding or deleting a field does not change the list, so it can hold ids of deleted fields and lack new ones.
+    - At most 30 integers, no duplicates; otherwise `400`. Ids that are not fields of this board are dropped without an error, and a list left empty is stored as `null`.
+    - Every member reads it; only board admins write it. Not on the public share-link payload.
 - **`default_team_members`:**
     - `is_active: false` marks a deactivated person: never pre-assigned, and a `default_team` write that still lists them returns `400` until they are removed.
     - Not on the public share-link payload.
@@ -120,7 +127,7 @@ Swimlane response objects include the following fields:
 | `name` | Yes | At most 255 characters, unique on the board. |
 | `color` | No | `#RRGGBB` or `#RGB`. |
 | `contact_email`, `notes` | No | Admin-only text. |
-| `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `default_team` | No | See the field table above. |
+| `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `custom_field_order`, `default_team` | No | See the field table above. |
 
 **Response** `201 Created`
 
@@ -130,7 +137,7 @@ Swimlane response objects include the following fields:
   "position": 1, "color": "#3B82F6", "is_collapsed": false,
   "created_at": "2026-12-23T21:52:56.445867Z", "custom_field_values": [], "wip_limit": null,
   "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
-  "health_status": null, "effective_health_status": null, "health_status_origin": null,
+  "custom_field_order": null, "health_status": null, "effective_health_status": null, "health_status_origin": null,
   "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
   "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],
   "health_status_changed_at": null, "health_status_changed_by": null, "health_status_note": null,
@@ -179,7 +186,7 @@ History is never imported or exported. These endpoints and fields follow the 1.0
 ### `PUT /api/v1/boards/{id}/swimlanes/{swimlane_id}/` / `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
 Update a swimlane. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2), `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `health_status` (since 1.3), `default_team` (since 1.3)
+**Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2), `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `custom_field_order` (since 1.3), `health_status` (since 1.3), `default_team` (since 1.3)
 
 A `limit_column_ids` entry that is not a column of this board, whether it exists on another board or not at all, returns `400 Bad Request` with the same message either way. So does one deleted while the request was in flight.
 

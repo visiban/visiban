@@ -73,6 +73,21 @@ COLUMN_ENTRY_ENFORCEMENT = (
     "checked."
 )
 
+COLUMN_CLASS_WIP_LIMITS = (
+    "Enforcement: binding on every API card write path except board import. "
+    "Most active cards of each class of service this column holds, over all "
+    "swimlanes (#1103): null, or {field, limits}, where field is the id of the "
+    "board's class_of_service_field and limits maps a choice of that field to a "
+    "whole number. Applied only while field is still the board's class field. "
+    "Checked as well as wip_limit, never instead of it, when a card enters the "
+    "column and when an edit changes its class: 409 class_wip_limit_exceeded "
+    "when enforce_wip_limits is on (a board admin can override with "
+    "?force=true), or class_wip_hard_blocked with no override when "
+    "enforce_wip_hard is on. With both off it is shown and not enforced. A "
+    "limit of null, 0 or below is dropped, and an empty map is stored as null. "
+    "Board import restores a board as exported and is not checked."
+)
+
 # -- Swimlane (#1150) --------------------------------------------------------
 
 SWIMLANE_WIP_LIMIT = (

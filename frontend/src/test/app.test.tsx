@@ -15,6 +15,10 @@ vi.mock('../hooks/useInstanceFlagsState', () => ({
   useInstanceFlagsState: vi.fn(),
 }))
 
+// My view (#2705) loads in a provider of its own; without it the page waits for nothing.
+vi.mock('../contexts/LaneViewContext', () => ({ LaneViewProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
+const laneView = vi.hoisted(() => ({ waiting: false }))
+vi.mock('../contexts/useLaneViewContext', () => ({ useLaneViewContext: () => laneView }))
 vi.mock('../contexts/BoardContext', () => {
   const stubContext = {
     board: null, loading: true, error: null,
@@ -605,6 +609,24 @@ describe('App', () => {
     expect(screen.getByText('Loading board')).toBeInTheDocument()
     // A reload (e.g. a move rollback) with a board present must not bring it back.
     mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board: fakeBoard, loading: true, error: null })
+    view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    expect(screen.getByTestId('board-view')).toBeInTheDocument()
+    expect(screen.queryByText('Loading board')).not.toBeInTheDocument()
+  })
+
+  it('keeps the skeleton until My view is known, so lanes never move after the first paint (#2705)', () => {
+    mockUseAuth.mockReturnValue({ user: fakeUser, loading: false, logout: vi.fn(), updateUser: vi.fn() })
+    const board = {
+      id: 1, name: 'My Board', description: '', group: null, group_name: null,
+      columns: [], swimlanes: [], cards: [], labels: [], members: [],
+      created_at: '', updated_at: '', current_user_role: 'admin' as const,
+    }
+    mockUseBoardContext.mockReturnValue({ ...defaultBoardHook, board, loading: false, error: null })
+    laneView.waiting = true
+    const view = render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    expect(screen.getByText('Loading board')).toBeInTheDocument()
+    expect(screen.queryByTestId('board-view')).not.toBeInTheDocument()
+    laneView.waiting = false
     view.rerender(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
     expect(screen.getByTestId('board-view')).toBeInTheDocument()
     expect(screen.queryByText('Loading board')).not.toBeInTheDocument()

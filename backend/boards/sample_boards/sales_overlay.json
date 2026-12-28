@@ -24,6 +24,7 @@
   "time_zone": "America/New_York",
   "commitment_column": null,
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": "at_risk",
   "health_status_note": "Commercial is over its limit and three of its deals have waited 15 to 24 days, the longest on the board; Keystone has no overlay coverage.",
@@ -39,6 +40,7 @@
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "columns": [
     {
       "name": "Identify",
@@ -55,7 +57,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Discover",
@@ -72,7 +75,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Qualify",
@@ -89,7 +93,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Shape",
@@ -106,7 +111,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Validate",
@@ -129,7 +135,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Commercial",
@@ -165,7 +172,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Commit",
@@ -195,7 +203,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Won",
@@ -212,7 +221,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Lost",
@@ -229,7 +239,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     }
   ],
   "swimlanes": [
@@ -262,7 +273,8 @@
       "limit_columns": null,
       "health_status": "on_track",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Granite Peak Energy",
@@ -293,7 +305,8 @@
       "limit_columns": null,
       "health_status": "on_track",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Copperline Telecom",
@@ -324,7 +337,8 @@
       "limit_columns": null,
       "health_status": "off_track",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Orion State Transit Authority",
@@ -354,7 +368,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Evergreen Health System",
@@ -385,7 +400,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Altair Semiconductor",
@@ -416,7 +432,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Bluefin Insurance",
@@ -447,7 +464,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Halcyon Pharma",
@@ -478,7 +496,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Keystone Logistics",
@@ -508,7 +527,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Summit Retail Holdings",
@@ -539,7 +559,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [

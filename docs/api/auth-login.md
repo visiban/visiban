@@ -46,6 +46,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 | `oauth_failed` | **Added in 1.2** — generic fallback for an OAuth signup that could not complete automatically. |
 | `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. |
 | `account_exists_provider` | **Added in 1.2** — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. |
+| `email_unverified` | **Added in 1.3** — the account must confirm its email address before it can sign in. |
 
 **Yes, but:**
 
@@ -54,14 +55,28 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 - **`invite_not_for_registration`:** that means a shareable group or board link, or an emailed group or board invite whose sender is not a site admin. Only site invites and emailed single-use group or board invites sent by a site admin can create an account.
 - **`signup_closed`:** emitted when an OAuth signup attempt, or a visit or form submission at `/accounts/signup/`, is made while registration mode is `CLOSED`. It redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template.
 - **`oauth_failed`:**
-    - The causes are that the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field).
+    - One cause is that the provider's email collided with an account that can't be used.
+    - It is also sent when a connect or re-authentication returns and the session is no longer signed in.
     - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
-    - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such).
+    - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a collision with a deactivated account (never revealed as such).
+    - *(Changed in 1.3)* a provider that returned no email no longer ends here. The browser goes to the [Welcome step](auth-registration.md#finish-a-provider-sign-up), where the person enters an address.
 - **`account_exists`:**
     - Emails are compared ignoring case only. The redirect also carries `provider=<id>`, the provider that was tried.
     - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
+- **`email_unverified`:** only with `EMAIL_VERIFICATION=mandatory`, when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's address. A new confirmation link is sent, subject to its rate limit.
+
+#### A first sign-in with a provider
+
+> **Changed in 1.3**
+
+A first sign-in that creates an account ends in one of two places on the frontend:
+
+| Provider verified the email | Redirect | State |
+|---|---|---|
+| Yes | `/?signed_up=1` | The account exists and is signed in. A `next` on the login URL is used instead. |
+| No, or it sent none | `/welcome` | No account yet. See [Finish a provider sign-up](auth-registration.md#finish-a-provider-sign-up). |
 
 A connect round trip (see [Connected accounts](auth-connected-accounts.md#connected-accounts)) reports back to the SPA's `/settings` page instead. It returns `?connected=<provider>` on success and `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account. It returns `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
 
@@ -119,6 +134,8 @@ Set a new password using the token from the reset email. **No authentication req
 | `new_password2` | Confirmation — must match `new_password1` |
 
 **Response** `200 OK { "detail": "Password has been reset with the new password." }` on success; `400 Bad Request` on invalid/expired token or mismatched passwords; `429 Too Many Requests` when the per-IP `password_reset_confirm` throttle (10 requests/hour) is exceeded.
+
+When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 

@@ -10,7 +10,7 @@ import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } 
 import { CSS } from "@dnd-kit/utilities";
 import type { BoardFull, CustomFieldDefinition, CustomFieldType, DimensionResolution } from "../../types";
 import { isDimensionField } from "../../utils/stages";
-import { DIMENSION_PIN_CAP } from "../../utils/dimensionChips";
+import { DIMENSION_PIN_CAP, FIELD_PIN_CAP } from "../../utils/dimensionChips";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
@@ -120,7 +120,7 @@ function hasChoices(t: CustomFieldType): boolean {
 
 const PIN_ERROR = "Couldn't change that pin. The list now shows what is pinned.";
 const FIELD_CAP = CARD_FIELD_CAP;
-const PIN_CAP = 2;
+const PIN_CAP = FIELD_PIN_CAP;
 
 interface FormState {
   name: string;
@@ -534,7 +534,9 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           : pinChanged ? { show_on_card: effectivePin } : {};
         // #3489: sent even when no card held the old name at the count, since one may have taken it since.
         const { renames } = choiceRenames(current?.choices ?? [], choices, form.choice_origins);
-        const renamesBody = isDimension && form.update_cards && renames.length > 0
+        // #1103: the class of service field too, or a renamed class would lose its limits and its cards.
+        const renamable = isDimension || (form.field_type === "dropdown" && editingId === board.class_of_service_field);
+        const renamesBody = renamable && form.update_cards && renames.length > 0
           ? { choice_renames: Object.fromEntries(renames.map((r) => [r.from, r.to])) }
           : {};
         // #3489: the choice list and its two maps are sent only when this edit changed them. Another tab or admin may
@@ -717,10 +719,11 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
                     {...dimensionProps}
                     typeLocked={fieldHasValues(def)}
                     isNew={false}
-                    renameOffer={isDimensionDraft && (
+                    renameOffer={(isDimensionDraft || (form.field_type === "dropdown" && def.id === board.class_of_service_field)) && (
                       <ChoiceRenameOffer
                         boardId={board.id}
                         fieldId={def.id}
+                        kind={isDimensionDraft ? "check" : "class"}
                         {...choiceRenames(def.choices, form.choices, form.choice_origins)}
                         checked={form.update_cards}
                         onChange={(next) => setForm((f) => ({ ...f, update_cards: next }))}

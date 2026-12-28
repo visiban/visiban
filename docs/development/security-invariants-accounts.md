@@ -27,7 +27,7 @@ write the same data over MCP, a socket, an invite link or an import.
 | Invite link redemption | `boards/views/invites.py` `JoinBoardView`; `groups/views.py` `JoinGroupView`; the grant at email confirmation | Permission classes at join; an `is_active` check at the confirmation grant |
 | Notification producers | Signals, daily commands, comment mentions, assignment and board invite (listed below) | Membership per producer; active status centrally in `boards/services/notifications.py` `create_notifications` |
 | JSON, CSV and Trello import | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Served by `BoardViewSet`, so its explicit permission list |
-| OAuth signup and connect | `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login`, `save_user` | `visiban.authorization.principal_is_active` and `account_state_denial` |
+| OAuth signup and connect | `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login`, `is_auto_signup_allowed`, `create_account`; `accounts/views.py` `SocialSignupView` (the Welcome step, #1318) | `visiban.authorization.principal_is_active` and `account_state_denial` |
 | allauth session views | `/accounts/` (`visiban/urls.py`, allauth's urlconf and the project's overrides) | `visiban/middleware.py` `PendingAccountActionMiddleware` |
 | Django admin | `/admin/` (`django.contrib.admin.site`); `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardMembershipAdmin` | Django's `AdminSite` active-staff check and `PendingAccountActionMiddleware` |
 | Django admin (email, login identity and API token models) | `accounts/admin.py` `SuperuserOnlyAdminMixin`; admins for allauth `EmailAddress`, `SocialAccount`, `SocialToken`, `SocialApp` and DRF `TokenProxy` | Each stock admin is re-registered with the mixin, so view, add, change, delete and the module entry are limited to active superusers regardless of the model permissions a staff account holds (`accounts/tests/test_admin_third_party_restrictions.py`) |
@@ -114,7 +114,13 @@ write the same data over MCP, a socket, an invite link or an import.
 
 **OAuth signup and connect:**
 
-- Signup creates the account in the same flow. Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
+- Signup creates the account in the same flow only when the provider verified the address (`is_auto_signup_allowed`, a boolean `True` from any provider). Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
+- Any other signup, invited or not, waits on the Welcome step (#1318). `SocialSignupView` (`/api/v1/auth/social-signup/`) is public and acts only on the attempt stashed in the caller's session:
+    - no `authentication_classes`, so `POST` and `DELETE` call `SessionAuthentication().enforce_csrf` themselves
+    - the provider and its account id come from the session, never from the request, and the submitted address is always saved unverified
+    - the registration mode and invite (`require_signup_open`), the linked identity, and the username and address checks run again on submit
+    - an address in use is answered as REST registration answers it (`validators.registration_email_in_use`, `answers_in_use_address_as_new`)
+    - tests: `accounts/tests/test_social_signup_welcome.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
@@ -182,7 +188,8 @@ canonical wording.
 | Group and board invite (grant at email confirmation) | `visiban/invite_recipient.py` `grant_reserved_invites`; `redeem_reserved_board_invites`, `redeem_reserved_group_invites` | Row locks, rules re-applied, then a conditional update |
 | Registration dispatch | `accounts/registration_tokens.py` `registration_token_kind` | Routes to the site, group or board validate and redeem functions above |
 | Email and password signup | `accounts/views.py` `InviteRegisterView.post` | `transaction.atomic` through `registration_token_kind` |
-| OAuth signup | `accounts/adapter.py` `SocialRegistrationAdapter.save_user`, `_redeem_invite` | Validate and redeem in one transaction |
+| OAuth signup | `accounts/adapter.py` `SocialRegistrationAdapter.create_account`, `_redeem_invite` | Validate and redeem in one transaction |
+| Welcome submit (provider signup) | `accounts/views.py` `SocialSignupView.post`; `accounts/adapter.py` `SocialRegistrationAdapter.create_account` | The unique `SocialAccount` (provider, uid) row, inserted in the account's transaction |
 | WebSocket ticket | `accounts/ws_auth.py` `consume_ws_ticket` | Single use decided by the return value of `cache.delete()` |
 | JSON, CSV and Trello import | `boards/views/import_export.py` | No consume-once token on this surface |
 | Admin actions | `accounts/admin_views.py` `AdminInviteLinkRevokeView.delete` | Revocation sets `revoked_at` on the link |
@@ -259,6 +266,13 @@ canonical wording.
 
 - A recipient-binding mismatch at redemption (#1678, #1703; site invites through `consume_invite_token`) rolls the account back and redirects with `auth_error=invite_recipient_mismatch`.
 - Under `EMAIL_VERIFICATION=mandatory`, a group or board invite is granted at sign-up only when the provider reported the invited address as verified. Otherwise it's reserved and granted at confirmation (#1704).
+
+**Welcome submit:**
+
+- The session stash (`accounts/social_signup.py`) isn't the claim: a cache-only session has no row to lock. Two submits of one attempt both reach `create_account`, and the unique identity row lets one commit.
+- The other rolls back its user, address and invite redemption, and gets `410`. It leaves the session unmodified, because the first submit's sign-in replaced that session.
+- A submit that loses only the username gets `400` and keeps its attempt and its invite.
+- Concurrent test: `accounts/tests/test_social_signup_concurrency.py` (PostgreSQL).
 
 **WebSocket ticket:**
 

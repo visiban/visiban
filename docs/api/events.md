@@ -154,12 +154,13 @@ Ids follow insertion order, not commit order, but a page never reaches past an e
 
 ### Pagination shapes
 
-Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has three cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it:
+Besides the standard offset envelope (`{count, offset, page_size, results}`) and bare arrays for small bounded lists, the API has four cursor/link shapes (see [Pagination](index.md#pagination) for the full list). They differ on purpose, and each is frozen by the release that introduced it:
 
 | Endpoint | Shape | Why it stays |
 |---|---|---|
 | Change feed, `GET /boards/{id}/events/` | `{results, next_cursor: int \| null}` (plus deprecated `next`) | The cursor is the exclusive event `id`, so it is an integer rather than an opaque string. |
 | Cross-board `GET /cards/` | `{results, next_cursor: string \| null}` | The cursor is an opaque string the server may re-encode, so clients must not parse it. |
+| Board timeline (1.3), `GET /boards/{id}/timeline/` | `{results, next_cursor: string \| null}` | The same contract as `/cards/`: an opaque string, sent back as `cursor`. |
 | Card timeline (1.1) | `limit`/`offset` with `next` / `previous` as URL strings | A limit/offset shape, not a cursor. |
 
 **Yes, but:**
@@ -230,6 +231,10 @@ Every event type the WebSocket emits on the board channel is persisted:
 readable by every board member like the socket frame). The event pages indexed
 in the [WebSocket event reference](websockets.md#event-reference) list the
 payload shapes for both surfaces.
+
+A frame that carries no `event_id` has no row here: `webhook.changed`,
+`card.extension_changed` and `card.parent_changed` with `siblings: true`
+*(all 1.3+)*.
 
 Two consequences worth knowing:
 

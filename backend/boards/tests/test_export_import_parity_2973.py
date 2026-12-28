@@ -39,7 +39,7 @@ EXPORTER_VERSION = 2
 # not schema, so the snapshot records them as "*".
 _NAME_KEYED = {
     "custom_field_values", "custom_field_values_changed_at", "choice_colors",
-    "choice_resolutions", "dimension_plans",
+    "choice_resolutions", "dimension_plans", "class_wip_limits",
 }
 # Where each model's entry sits in the file ("" = the top level).
 ENTRY_PATH = {
@@ -76,6 +76,7 @@ BOARD_SETTINGS = {
     "show_row_chip_field_names": False,
     "always_show_column_rules": True,
     "lane_details_cap": 12,
+    "per_swimlane_field_order": True,
     "health_status": "at_risk",
     "health_status_note": "Vendor slip",
     "health_review_days": 14,
@@ -92,6 +93,7 @@ BOARD_SETTINGS = {
     "parent_name_plural": "Epics",
     "default_preset": sorted(BoardPresetId.values)[-1],
     "swimlane_rollup_field": "Estimate",
+    "class_of_service_field": "Design review",  # #1103
 }
 
 # The round-trip fixture (#2973). Every EXPORTED key of every model is set to
@@ -114,7 +116,7 @@ BASE_PAYLOAD = {
         },
         {
             "name": "Doing", "position": 1, "wip_limit": 3, "sub_columns": ["Build", "Review"],
-            "last_sub_column_is_work": True,
+            "last_sub_column_is_work": True, "class_wip_limits": {"In review": 2},  # #1103
             "entry_enforcement": "block", "tracks": ["Design review"],
             "entry_requirements": [
                 {"field": "Estimate", "field_set": None, "operator": "gte", "operand": "2"},
@@ -129,6 +131,7 @@ BASE_PAYLOAD = {
             "color": "#22c55e", "wip_limit": 5, "weight_limit": 30, "limit_enforcement": "hard",
             "limit_columns": ["Doing"], "health_status": "at_risk", "default_team": [_ME],
             "not_applicable_tracks": ["Design review"], "custom_field_values": {"Tier": "Gold"},
+            "custom_field_order": ["Budget", "Tier"],
         },
         {"name": "Other", "position": 1},
     ],

@@ -541,6 +541,10 @@ export interface Column {
   /** Time in the last sub-column counts as work, not waiting (#3493). Absent (an older server) reads as
    *  `false`. Read it through `waitSubColumnIndex` in `utils/stages.ts`. Never on `PublicColumn`. */
   last_sub_column_is_work?: boolean;
+  /** Most cards of each class of service this column holds (#1103), or `null`. Applies only while
+   *  `field` is the board's `class_of_service_field`; read it through `utils/classLimits.ts`.
+   *  Always sent by the server since 1.3; optional for older fixtures. Never on `PublicColumn`. */
+  class_wip_limits?: ClassWipLimits | null;
   /** Read-only (#2913): the threshold that applies, from the server's one
    *  resolver. `null` = never stale (see `staleness_source`). Read it through
    *  `effectiveStaleDays` in `utils/staleness.ts`, never directly. */
@@ -652,8 +656,8 @@ export interface CardGateTransition {
 
 /** A column as the anonymous share link serves it (`PublicColumnSerializer`,
  *  nested on `BoardPublic.columns`): every `Column` field except `policy`
- *  (#1101), the entry requirements (#1923) and the four staleness fields
- *  (#2913, security-invariants Rule 10). A dedicated interface rather than `Omit<>`, so the
+ *  (#1101), the entry requirements (#1923), the class limits (#1103) and the four
+ *  staleness fields (#2913, security-invariants Rule 10). A dedicated interface rather than `Omit<>`, so the
  *  serializer-ts-parity gate can compare it (the #1296 `PublicSwimlane`
  *  precedent). */
 export interface PublicColumn {
@@ -730,6 +734,12 @@ export interface Swimlane {
    * null means every column whose `is_done` is false (#1150).
    */
   limit_column_ids: number[] | null;
+  /**
+   * The lane's own field order (#1456): `SwimlaneCustomFieldDefinition` ids, or null to
+   * follow the board order. May hold ids of deleted fields and lack new ones, so read it
+   * through `laneFieldOrder`, never directly. Optional: absent from a server older than 1.3.
+   */
+  custom_field_order?: number[] | null;
   /**
    * The lane's manual health status (#2243), the pin, or null for no pin.
    * Never inherited from the board. On an auto-health board (#2245) the
@@ -1542,7 +1552,7 @@ export interface ParentBoardOption {
 /** Closed field types of a card-detail extension section (#2212, experimental). */
 export type CardExtensionFieldType = 'text' | 'number' | 'date' | 'choice';
 
-/** One read-only field of a card-detail extension section (#2212). */
+/** One field of a card-detail extension section (#2212); read-only unless `editable` is `true` (#2452). */
 export interface CardExtensionField {
   key: string;
   label: string;
@@ -1550,6 +1560,8 @@ export interface CardExtensionField {
   value: string | number | null;
   display?: string;
   choices?: string[];
+  /** Since 1.3 (#2452): `true` when the reader may edit this field; otherwise absent, never `false`. */
+  editable?: boolean;
 }
 
 /** The Card-tab section an extension record renders in (#2905); `about` when the extension declares none. */
@@ -2119,6 +2131,7 @@ export type CardActivityEventType =
   | "next_action_change"
   // #3136 / #3137: comment edits and deletions (no text stored).
   | "comment_edited"
+  | "extension_edited"
   | "comment_deleted"
   // #3137: same-board relations; item_text is the other card's title, the
   // value (to_value added, from_value removed) this card's side.
@@ -2172,6 +2185,21 @@ export interface CardTimelineEntry {
   data: Record<string, unknown>;
   /** See `CardMovement.imported_from_username` (#1675). */
   imported_from_username: string | null;
+}
+
+/** The card a board timeline entry is about (#446); `id` is null once the card is deleted. */
+export interface BoardTimelineCard {
+  id: number | null;
+  uid: string;
+  /** The current title, or the one recorded with the row once the card is deleted. */
+  title: string;
+  archived: boolean;
+  deleted: boolean;
+}
+
+/** One entry of `GET /boards/{id}/timeline/` (#446). Skip a `kind` you do not know. */
+export interface BoardTimelineEntry extends CardTimelineEntry {
+  card: BoardTimelineCard;
 }
 
 export interface CardComment {
@@ -2280,6 +2308,11 @@ export interface Board {
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
+  /**
+   * #1456 — when true, a lane may list its fields in its own order (`Swimlane.custom_field_order`);
+   * turning it off clears every lane's. Default false. Optional: absent from a server older than 1.3.
+   */
+  per_swimlane_field_order?: boolean;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
@@ -2342,6 +2375,9 @@ export interface Board {
    * away from number keeps its id here; the band hides the rollup then.
    */
   swimlane_rollup_field: number | null;
+  /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
+   *  for none. Optional for fixtures and older servers; absent reads as null. */
+  class_of_service_field?: number | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first
@@ -2555,6 +2591,11 @@ export interface BoardFull {
   show_row_chip_field_names: boolean;
   /** #2439 — the most swimlane fields a lane's Details panel holds (4, 6, 9, 12 or 16; default 6); the toggle read "Show N more" before #2926. */
   lane_details_cap: number;
+  /**
+   * #1456 — when true, a lane may list its fields in its own order (`Swimlane.custom_field_order`);
+   * turning it off clears every lane's. Default false. Optional: absent from a server older than 1.3.
+   */
+  per_swimlane_field_order?: boolean;
   export_min_role: BoardExportMinRole;
   card_density: CardDensity;
   is_starred: boolean;
@@ -2626,6 +2667,9 @@ export interface BoardFull {
    * away from number keeps its id here; the band hides the rollup then.
    */
   swimlane_rollup_field: number | null;
+  /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
+   *  for none. Optional for fixtures and older servers; absent reads as null. */
+  class_of_service_field?: number | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first
@@ -4480,4 +4524,115 @@ export interface GroupMoveResult {
   history_entry_id: number;
   undo_expires_at: string;
   cards_unassigned: number;
+}
+
+/** The saved sort rule of My view (#2705): `LaneSort` as the server stores it. Mirrors `LaneViewSortSerializer`. */
+export interface LaneViewSort {
+  /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>` or `sum:<card number field id>`. */
+  key: string;
+  reverse: boolean;
+  then_by: string | null;
+  empty_first: boolean;
+  pins: number[];
+  /** The field's name, or its last saved name once deleted. Null for a built-in key and a field the viewer may not read. */
+  label: string | null;
+  then_by_label: string | null;
+}
+
+/** One user's own lane order on one board. Mirrors `LaneViewSerializer`. */
+export interface LaneView {
+  /** False: the user looks at the board order and keeps this view for later. */
+  is_active: boolean;
+  /** Which of `sort` and `lane_ids` applies; the other one is kept. */
+  kind: "sort" | "manual";
+  sort: LaneViewSort | null;
+  /** The order made by hand. A lane on the board that is not listed was added since and goes last. */
+  lane_ids: number[];
+}
+
+/** Mirrors `BoardOrderChangeSerializer`. `changed_by` is null when it is no longer known who it was. */
+export interface BoardOrderChange {
+  changed_by: string | null;
+}
+
+/** `GET` and `PUT /api/v1/boards/{id}/lane-view/`. Mirrors `LaneViewStateSerializer`. */
+export interface LaneViewState {
+  view: LaneView | null;
+  board_order_change: BoardOrderChange | null;
+}
+
+/**
+ * The body of `PUT /api/v1/boards/{id}/lane-view/`. A full replace, so all four parts are required here: the
+ * server clears a `sort` or `lane_ids` that is left out. It writes the labels itself.
+ */
+export interface LaneViewWrite {
+  is_active: boolean;
+  kind: LaneView["kind"];
+  sort: Omit<LaneViewSort, "label" | "then_by_label"> | null;
+  lane_ids: number[];
+}
+
+/** `POST /api/v1/boards/{id}/lane-view/seen/`. The server refuses a body with neither. */
+export interface LaneViewSeen {
+  lanes?: number[];
+  board_order?: boolean;
+}
+
+/** `GET /api/v1/boards/{id}/lane-order-summary/` (board admin). Counts only. Mirrors `LaneOrderSummarySerializer`. */
+export interface LaneOrderSummary {
+  last_changed_by: string | null;
+  last_changed_at: string | null;
+  member_count: number;
+  own_order_count: number;
+}
+
+/** `Column.class_wip_limits` (#1103): limits per choice of the dropdown whose id is `field`. */
+export interface ClassWipLimits {
+  field: number;
+  limits: Record<string, number>;
+}
+
+/**
+ * `data.parent_move` on a `planned_released` timeline entry (#2551): the parent
+ * card's move that released this child. Sent only to a reader who can open the
+ * parent's board; `null` for every other reader and whenever the move is not
+ * known (an older entry, a column reorder, a deleted parent, a child pulled
+ * early). The cases are not told apart, so never read `null` as "hidden".
+ */
+export interface PlannedReleaseParentMove {
+  card_id: number;
+  /** The parent's current title. */
+  title: string;
+  board_id: number;
+  /** The column's name when the parent moved. */
+  column_name: string;
+  /** Null once the mover's account is deleted. */
+  moved_by: BoardUser | null;
+}
+
+/** Body of `PATCH /boards/{b}/cards/{c}/extensions/{ext_id}/` (#2452): only the fields that change; `null` clears one. */
+export interface CardExtensionUpdate {
+  values: Record<string, string | number | null>;
+}
+
+/** The 200 body of that `PATCH`: the section as the caller now sees it, or `null` when the edit made it disappear. */
+export interface CardExtensionUpdateResult {
+  section: CardExtensionSection | null;
+}
+
+/** `GET /api/v1/auth/social-signup/` (#1318): what the provider sent, to prefill the Welcome page. Mirrors `PendingSocialSignupSerializer`. */
+export interface PendingSocialSignup {
+  signup_id: string;
+  provider: string;
+  name: string;
+  username: string;
+  /** The address the provider sent without verifying it, or "". */
+  email: string;
+  email_verification: "none" | "optional" | "mandatory";
+}
+
+/** `POST /api/v1/auth/social-signup/` (#1318). Mirrors `SocialSignupResultSerializer`. */
+export interface SocialSignupResult {
+  /** `verify_email`: nobody is signed in until the address is confirmed. */
+  status: "signed_in" | "verify_email";
 }

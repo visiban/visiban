@@ -70,7 +70,7 @@ A filter value that fails its type check returns `400` with the field-keyed body
 ### `POST /api/v1/boards/{board_id}/cards/`
 Create a card. Requires member or above. The target column must have `allow_card_creation` enabled.
 
-The target column's WIP and weight limits are enforced exactly as on a [move](card-moves.md#wip-weight-limit-enforcement) into it: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass the optional `?force=true` query parameter to override a soft limit (anyone else gets `403`; hard mode has no override). *Changed in 1.2: creates were not checked before.*
+The target column's WIP and weight limits are enforced exactly as on a [move](card-moves.md#wip-weight-limit-enforcement) into it: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass the optional `?force=true` query parameter to override a soft limit (anyone else gets `403`; hard mode has no override). *Changed in 1.2: creates were not checked before.* Since 1.3 a create with a limited class of service in `custom_field_values` is also checked against the column's [class limit](card-moves.md#class-limits).
 
 `notify_assignee` (optional boolean, default `false`, since 1.3): `true` sends the card's assignee the `assigned` notification ("You were assigned to ..."), once the create commits. It is the same one an assignee change sends.
 
@@ -347,9 +347,11 @@ A PATCH/PUT racing an archive or move is evaluated against the card's state when
 
 Any other field a `PUT` leaves out keeps its current value; it is not reset. Prefer `PATCH` for edits.
 
+> **Class limit (since 1.3):** changing the card's class of service in `custom_field_values` to a class its column limits returns `409` with `class_wip_limit_exceeded` (a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass `?force=true`) or `class_wip_hard_blocked`, and nothing is saved. One `?force=true` covers this and a weight limit in the same request. See [Class limits](card-moves.md#class-limits).
+>
 > **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](card-moves.md#wip-weight-limit-enforcement)) when the column's total would exceed the limit. A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override with the optional `?force=true` query parameter.
 >
-> Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2.*
+> Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit, except a class change, above. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2.*
 
 #### Custom field values (since 1.2)
 
@@ -477,7 +479,7 @@ Unarchive a card. Takes no request body (`force` is a query parameter, below). *
 
 **Response** — full card object with `archived_at: null`.
 
-Archived cards do not count toward a column's limits, so a restore is checked like a [move](card-moves.md#wip-weight-limit-enforcement) into the card's column: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, nothing restored.
+Archived cards do not count toward a column's limits, so a restore is checked like a [move](card-moves.md#wip-weight-limit-enforcement) into the card's column: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, nothing restored. Since 1.3 the column's [class limit](card-moves.md#class-limits) is checked too.
 
 A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override a soft limit with the optional `?force=true` query parameter; hard mode has no override. Restoring a card that is not archived is still a no-op `200`. *Changed in 1.2.*
 

@@ -259,7 +259,7 @@ describe('SwimlaneRow', () => {
     fireEvent.mouseDown(sep, { clientX: 10 })
     expect(onInsertColumn).not.toHaveBeenCalled()
     fireEvent.mouseUp(window)
-    expect(onInsertColumn).toHaveBeenCalledWith(columns[0].id)
+    expect(onInsertColumn).toHaveBeenCalledWith(columns[0].id, expect.objectContaining({ anchor: expect.any(HTMLElement) }))
     fireEvent.mouseUp(window)
     expect(onInsertColumn).toHaveBeenCalledTimes(1)
     // A drag past 4px is not a click (same gesture as the header separator).
@@ -296,7 +296,7 @@ describe('SwimlaneRow', () => {
     fireEvent.mouseMove(window, { clientX: 102 })
     fireEvent.mouseUp(window)
     expect(setColumnWidth).not.toHaveBeenCalled()
-    expect(onInsertColumn).toHaveBeenCalledWith(columns[1].id)
+    expect(onInsertColumn).toHaveBeenCalledWith(columns[1].id, expect.objectContaining({ anchor: expect.any(HTMLElement) }))
   })
 
   it('does not resize a collapsed column from a lane separator: it is a 40px stub (#2300)', () => {
@@ -894,7 +894,7 @@ describe('SwimlaneRow — no matching cards (#2324)', () => {
     await user.click(trigger)
     expect(screen.getByRole('menuitem', { name: 'Edit swimlane…' })).toBeInTheDocument()
     await user.click(screen.getByRole('menuitem', { name: 'Change field order…' }))
-    expect(onEditFieldOrder).toHaveBeenCalledTimes(1)
+    expect(onEditFieldOrder.mock.calls).toEqual([[swimlane.id]]) // the lane, for its own order (#1456)
   })
 
   it('menu: Add swimlane above / below call onInsertSwimlane, and are absent without it (#3026)', async () => {
@@ -1091,6 +1091,21 @@ describe('SwimlaneRow — one-line sticky band and Details (#2926)', () => {
     // The lane wrapper is the band's containing block, so the next lane's band pushes it off.
     expect(band.parentElement).toHaveAttribute('data-swimlane-id', String(swimlane.id))
     expect(band.parentElement!.className).not.toMatch(/overflow-|contain-/)
+  })
+
+  it('Details and Edit swimlane list the lane\'s own field order while the board allows it; the band does not (#1456)', async () => {
+    const user = userEvent.setup()
+    const many = [1, 2, 3, 4, 5].map((id) => ({ id, uid: `sf${id}`, name: `Field ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id, show_on_row: false, is_admin_only: false })) as unknown as SwimlaneCustomFieldDefinition[]
+    const own = { ...swimlane, custom_field_order: [5, 2, 4], custom_field_values: many.map((d) => ({ field_definition: d.id, value: `v${d.id}` })) }
+    const { rerender } = render(<SwimlaneRow {...defaultProps()} swimlane={own} swimlaneFieldDefinitions={many} perSwimlaneFieldOrder />)
+    expect(screen.getByTestId('swimlane-band-fields')).toHaveTextContent(/v1.*v2/)
+    await user.click(screen.getByRole('button', { name: 'Show details for Customer A' }))
+    const terms = () => within(screen.getByTestId('swimlane-details')).getAllByRole('term').map((t) => t.textContent)
+    expect(terms()).toEqual(['Field 5', 'Field 4', 'Field 3'])
+    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('3 in details · Own field order')
+    rerender(<SwimlaneRow {...defaultProps()} swimlane={own} swimlaneFieldDefinitions={many} />)
+    expect(terms()).toEqual(['Field 3', 'Field 4', 'Field 5'])
+    expect(screen.getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('Own field order')
   })
 
   it('Band fields render inline on the one-line band, before Details; the closed panel is absent (#2940)', () => {

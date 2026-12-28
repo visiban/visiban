@@ -6,12 +6,12 @@ Board admins set the order every member sees, by hand or by saving a sort.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Board admins change the board order, for every member, with the reorder handle at the start of each lane band. Members get no handle. The handle is 32 px, 44 px on touch.
+Board admins change the board order, for every member, with the reorder handle at the start of each lane band. Members get a handle only in [My view](swimlane-sorting.md#my-view), where a move changes their own order; an admin's moves there are personal too. The handle is 32 px, 44 px on touch.
 
 - **Drag** the handle. Lanes collapse to their headers while you drag, so a long board fits.
     - A blue line with a label such as "Drop here: 2nd of 5" shows where the lane will land, and a dashed outline marked "Was 3rd" holds its old slot; screen readers hear "Drop here: 2nd of 5 lanes." as the slot changes.
     - Dropping, Escape or letting go outside the board clears both marks.
-    - With a sort on there is no drop line (lanes cannot be dragged then).
+    - With a sort on there is no drop line (lanes cannot be dragged then, except in My view).
 - **Keyboard**, with focus on a handle:
     - <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> (<kbd>⌥</kbd> on macOS) moves the lane one place, and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> to the top or bottom.
     - Or press <kbd>Space</kbd> to pick the lane up, <kbd>↑</kbd> / <kbd>↓</kbd> to move it and <kbd>Space</kbd> to drop it; <kbd>Esc</kbd> puts it back.

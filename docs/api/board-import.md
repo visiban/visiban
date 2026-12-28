@@ -342,6 +342,12 @@ Values (`custom_field_values` on each card and swimlane, keyed by field name) go
 
 Card values follow the `cards` option; swimlane values are structure and always import. Values exported by Visiban are already in stored form and round-trip unchanged.
 
+*(1.3+)* A JSON file also restores each swimlane's own field order:
+
+- The board key `per_swimlane_field_order` must be `true` or `false`. A missing or `null` key imports as `false`.
+- Each swimlane's `custom_field_order` is a list of swimlane field names, or `null`. A value that is not a list of non-empty names, repeats a name, or has more than 30 entries returns `400 Bad Request`.
+- A name the file does not define is dropped. Orders are ignored unless `per_swimlane_field_order` is `true`.
+
 ### Custom fields in a CSV import
 
 > **Added in 1.2**
@@ -499,7 +505,7 @@ The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` 
 - **`import_summary.members`, `added_members`:** a list of `{username, role}` for each person given a membership, with the role actually granted after the cap, sorted by username. Usernames are local to one instance, so check `added_members` after restoring onto another instance or after a rename.
 - **`import_summary.skipped.*`, base keys:** `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`.
 - **`import_summary.skipped.*`, added since 1.3:** `blocks` and `gate_transitions` (block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (card relations, with `cards` off). The three are additive keys, `0` on a CSV import.
-- **`import_summary.skipped.*`, names (since 1.3):** `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped.
+- **`import_summary.skipped.*`, names (since 1.3):** `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column`, `swimlane_rollup_field` or `class_of_service_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped, and each column `class_wip_limits` entry that is not a choice of the class of service field.
 - **`import_summary.skipped.*`, `colors` (since 1.3):** different from the above: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](board-settings.md#color-values)).
 - **`import_summary.skipped.*`, `assignees` (since 1.3):** also different: it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned. Each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items).
 - **`import_summary.skipped.*`, not counted:** items the importer drops regardless of options (a label name with no definition, an activity with an unknown event type).

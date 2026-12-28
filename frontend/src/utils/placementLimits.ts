@@ -14,12 +14,15 @@
  *   or a create/restore). A move between two counted columns never trips it;
  * - modes: a swimlane with `limit_enforcement` null inherits the board flags,
  *   exactly as a column does; weight has no hard mode;
- * - strictest first: hard before block, then column before swimlane, then WIP
+ * - a class limit (#1103) applies only when the card enters a different column,
+ *   follows the column WIP mode, and applies as well as the column's WIP limit;
+ * - strictest first: hard before block, then column, swimlane, class, then WIP
  *   before weight.
  */
 import { entryMode, isForwardMove, unmetRequirements, type EntryContext } from "./entryRequirements";
 import type { Card, Column, Swimlane } from "../types";
 import { activeWipLimit } from "./wipLimit";
+import { activeClassLimits, cardClass } from "./classLimits";
 
 export interface LimitFlags {
   enforce_wip_limits: boolean;
@@ -33,6 +36,8 @@ export interface LimitFlags {
    * absent reads as off (the pre-#2894 behavior).
    */
   weight_limits_suspended?: boolean;
+  /** #1103: the board's class of service field; absent or null means no class limit applies. */
+  class_of_service_field?: number | null;
 }
 
 export type LimitMode = "hard" | "block";
@@ -127,7 +132,8 @@ export function laneLimitState(lane: Swimlane, usage: LaneUsage): LaneLimitReadi
 }
 
 export interface TrippedLimit {
-  scope: "column" | "swimlane";
+  /** `class` (#1103): the target column's limit for the card's class; `name` is the column, `className` the class. */
+  scope: "column" | "swimlane" | "class";
   /** `entry` (#2656): the target column's entry requirements the card does not meet. */
   kind: "wip" | "weight" | "entry";
   mode: LimitMode;
@@ -140,6 +146,8 @@ export interface TrippedLimit {
   /** For `entry` (#3174): the unmet requirements' field (or field set) names, in requirement order, so the
    *  forecast can name what is missing. Absent from an older caller: the wording falls back to the count. */
   fields?: string[];
+  /** Set for scope `class` only. */
+  className?: string;
 }
 
 interface VerdictInput {
@@ -208,8 +216,18 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
     }
   }
 
+  if (card.column !== column.id) {
+    const mode = columnLimitModes(flags).wip;
+    const className = cardClass(card, flags.class_of_service_field);
+    const limit = activeClassLimits(column, flags.class_of_service_field).get(className);
+    if (mode && limit !== undefined) {
+      const current = others.filter((c) => c.column === column.id && cardClass(c, flags.class_of_service_field) === className).length;
+      if (current >= limit) tripped.push({ scope: "class", kind: "wip", mode, name: column.name, className, current, limit, cardWeight: card.weight });
+    }
+  }
+
   // Array.prototype.sort is stable: the push order above (column before
-  // swimlane, WIP before weight) breaks ties, as on the server.
+  // swimlane before class, WIP before weight) breaks ties, as on the server.
   return tripped.sort((a, b) => Number(a.mode !== "hard") - Number(b.mode !== "hard"));
 }
 
@@ -229,6 +247,7 @@ export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: bo
       : viewerCanOverride ? "You can override." : "Admins can override.";
     return `Column "${t.name}" has ${n} this card doesn't meet. ${can}`;
   }
+  if (t.scope === "class") return `${subject} is at its ${t.className} limit (${t.current}/${t.limit}), ${override}.`;
   if (t.kind === "wip") {
     return `${subject} is at its WIP limit (${t.current}/${t.limit}), ${override}.`;
   }
@@ -241,6 +260,7 @@ export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: bo
  */
 export function trippedLimitLabel(t: TrippedLimit): string {
   if (t.kind === "entry") return `${t.current} entry requirement${t.current === 1 ? "" : "s"} unmet · ${t.name}`;
+  if (t.scope === "class") return `${t.className} limit ${t.current}/${t.limit} · ${t.name}`;
   const what = t.kind === "wip" ? "WIP" : "Weight";
   const value = t.kind === "wip" ? `${t.current}/${t.limit}` : `${t.current + t.cardWeight}/${t.limit}`;
   return `${what} limit ${value} · ${t.name}`;

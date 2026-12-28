@@ -205,7 +205,28 @@ The bodies add `swimlane_name`; `column_name` names the target cell's column, an
 { "code": "swimlane_weight_limit_exceeded", "column_name": "Doing", "swimlane_name": "Acme Corp", "current_weight": 8, "weight_limit": 10, "card_weight": 3 }
 ```
 
-When more than one limit trips, the response names the strictest: a hard limit before a soft one, then the column before the swimlane, then WIP before weight. A board with no swimlane limits gets exactly the column bodies above. One `?force=true` from a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) overrides every soft limit the move trips, and none of the hard ones.
+#### Class limits
+
+> **Added in 1.3**
+
+A column can also limit how many cards of a [class of service](board-columns.md#class-limits-since-13) it holds. The limit is checked as well as the column's own WIP limit, and follows the same board settings: with `enforce_wip_limits`, a board admin, or the card's assignee [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923), can override it with `?force=true`; with `enforce_wip_hard`, nobody can; with both off it is not enforced. It is checked:
+
+- on a move into the column, a create and a restore, when the card has a limited class;
+- on a `PATCH` whose `custom_field_values` moves the card into a limited class while it is already in the column. Clearing the class, or moving the card out of a class that is over its limit, is never refused.
+
+A move inside the column, for example to another swimlane, is not checked. The bodies add `class_name`, and `current_count` counts the cards of that class in the column:
+
+```json
+{ "code": "class_wip_limit_exceeded", "column_name": "Proposal", "class_name": "Expedite", "current_count": 1, "wip_limit": 1 }
+```
+
+```json
+{ "detail": "Class WIP limit enforced — move blocked.", "code": "class_wip_hard_blocked", "column_name": "Proposal", "class_name": "Expedite", "current_count": 1, "wip_limit": 1 }
+```
+
+#### When several limits trip
+
+The response names the strictest: a hard limit before a soft one, then the column before the swimlane before the class, then WIP before weight. A board with no swimlane or class limits gets exactly the column bodies above. One `?force=true` from a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) overrides every soft limit the move trips, and none of the hard ones.
 
 The `*_uid` fields in the movement record are permanent: they stay set after the referenced column or swimlane is deleted (the FK `*_id` becomes `null`, the UID is preserved). See [Stable UIDs](stable-uids.md).
 

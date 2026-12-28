@@ -54,6 +54,7 @@ EXEMPT_MODELS = {
     "BoardFavorite": (INSTANCE, "a user's own star"),
     "Notification": (INSTANCE, "per-user inbox of this server"),
     "SavedFilter": (INSTANCE, "a user's own saved view"),
+    "BoardLaneView": (INSTANCE, "a user's own lane order (#2705)"),
     "BoardExportLog": (INSTANCE, "audit of this server's exports"),
     "ImportByteCharge": (INSTANCE, "per-user archive import allowance of this server (#2897)"),
     "BoardPreviewLog": (INSTANCE, "Preview as… history of this server's admins, pruned by an opt-in scheduled job (#3202)"),
@@ -115,6 +116,7 @@ EXPORTED = {
         "show_row_chip_field_names": "show_row_chip_field_names",
         "always_show_column_rules": "always_show_column_rules",  # #3174
         "lane_details_cap": "lane_details_cap",
+        "per_swimlane_field_order": "per_swimlane_field_order",  # #1456
         "health_status": "health_status", "health_status_note": "health_status_note",
         "health_review_days": "health_review_days", "health_auto_enabled": "health_auto_enabled",
         "health_off_track_cards": "health_off_track_cards",
@@ -122,6 +124,7 @@ EXPORTED = {
         "cards_can_have_children": "cards_can_have_children", "card_sections": "card_sections",
         "parent_name_singular": "parent_name_singular", "parent_name_plural": "parent_name_plural",
         "default_preset": "default_preset", "swimlane_rollup_field": "swimlane_rollup_field",
+        "class_of_service_field": "class_of_service_field",  # #1103
     },
     "Column": {
         "name": "name", "position": "position", "color": "color", "wip_limit": "wip_limit",
@@ -129,6 +132,7 @@ EXPORTED = {
         "is_done": "is_done", "policy": "policy", "entry_enforcement": "entry_enforcement",
         "staleness_threshold_days": "staleness_threshold_days", "never_stale": "never_stale",  # #2913
         "last_sub_column_is_work": "last_sub_column_is_work",  # #3493
+        "class_wip_limits": "class_wip_limits",  # #1103
     },
     "SubColumn": {"name": "sub_columns"},
     "StageTrack": {"field_definition": "tracks"},
@@ -140,6 +144,7 @@ EXPORTED = {
         "color": "color", "wip_limit": "wip_limit", "weight_limit": "weight_limit",
         "limit_enforcement": "limit_enforcement", "limit_column_ids": "limit_columns",
         "health_status": "health_status", "default_team": "default_team",
+        "custom_field_order": "custom_field_order",  # #1456
     },
     "SwimlaneTeamMember": {"user": "default_team"},
     "SwimlaneTrackException": {"field_definition": "not_applicable_tracks"},
@@ -354,6 +359,9 @@ EXEMPT = {
     ("CardActivity", "board"): _BOARD_FK,
     ("CardActivity", "card_uid"): _SNAPSHOT,
     ("CardActivity", "card_title"): _SNAPSHOT,
+    ("CardActivity", "cause_movement_id"): (
+        INSTANCE, "the id of another card's move, shown per viewer only (Rule 19, #2551); an import ignores the key"
+    ),
     ("CardBlock", "card"): _CARD_FK,
     ("CardBlock", "board"): _BOARD_FK,
     ("CardBlock", "card_uid"): _SNAPSHOT,

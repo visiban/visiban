@@ -1,12 +1,12 @@
 {{/*
-Backend environment variables — used by every container in the backend pod: the
-`migrate` and `bootstrap` init containers and the app container itself.
+Backend environment variables — used by every container of the backend and
+analytics pods: their init containers and app containers.
 
 All of them read the RUNTIME Secret (visiban.secretName). Until #1117 there was
 a second, hook-managed "bootstrap" copy of that Secret, because migrations ran in
 a Helm pre-upgrade hook Job and Helm reconciles a plain Secret only after hooks
 complete — so the Job would otherwise have read the previous revision's values.
-Migrations now run as an init container in the backend pod, which Helm creates
+Migrations now run as an init container in the pods, which Helm creates
 long after it has applied the Secret, so the one runtime Secret is the only
 source and there is nothing left to keep in sync.
 
@@ -416,8 +416,8 @@ Public demo mode env (#1180). Renders NOTHING unless demo.enabled, so the
 default render is byte-identical to a chart without demo mode.
 
 Included by visiban.backendEnv, so every container that imports Django settings
-gets it: the backend's migrate/collectstatic/bootstrap init containers and app
-container, the scheduled-job pods, and the demo seed and reset pods. That is
+gets it: the backend's and analytics' init and app containers, the
+scheduled-job pods, and the demo seed and reset pods. That is
 deliberate — DEMO_MODE is what arms the write fence, and a pod that serves or
 seeds the demo without it is the #3932 shape in TruePPM (a chart that rendered
 demo mode and set the variable nowhere).

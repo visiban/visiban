@@ -67,6 +67,8 @@ Users with a password-based account can reset their own password from the login 
 
 Nothing changes for SSO sign-in or the reset email sent from the app.
 
+**Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
+
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 
 **Watch out: SMTP requirement.** Password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Email](email.md).
@@ -84,6 +86,40 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 ## OAuth (Google, GitHub, GitLab)
 
 [OAuth Setup](../getting-started/oauth.md) is the one place for provider setup: client registration, environment variables, and callback URLs. This section covers how accounts behave once a provider is on.
+
+### First sign-in with a provider
+
+> **Changed in 1.3**
+
+What happens the first time someone signs in with a provider depends on whether the provider says it verified their email address:
+
+- **Verified:** the account is created and signed in straight away. If the provider's username is taken, Visiban picks a free one. A welcome message names the username and says where to change it.
+- **Not verified, or no address sent:** a **Welcome** page asks the person to check their name, username and email address before the account is created.
+
+| Provider | Welcome page |
+|---|---|
+| Google | Only when Google reports the address as unverified |
+| GitHub | Only when the primary address is unverified, or GitHub shares none |
+| GitLab | Always: GitLab sign-ins never report a verified address to Visiban |
+| Generic OIDC | Unless the provider sends `email_verified` as the boolean `true` |
+
+To let your OIDC users skip the page, have the provider send `email_verified: true`. A missing claim, or the text `"true"`, does not count.
+
+An address entered on the Welcome page is saved as unverified. What follows is set by `EMAIL_VERIFICATION`:
+
+- **`none`:** the person is signed in, and no email is sent.
+- **`optional`** (default): the person is signed in and receives a confirmation link.
+- **`mandatory`:** the person can sign in only after opening the link.
+    - Without working email the account stays locked until an admin marks its address verified, as with password sign-up.
+    - A sign-in before that returns to the login page, which asks them to confirm the address.
+
+**Yes, but:**
+
+- People who already have an account are not asked anything.
+- An invited person sees the Welcome page too, when their address is not verified. The invite stays valid until the account is created.
+- If the address typed there already has an account (`none` or `optional`), the page offers to sign in to that account. Signing in there offers to connect the provider.
+- **Sign in instead** drops the sign-up without creating an account.
+- The page holds the sign-up for 10 minutes. After that, or after anyone signs in or out on that browser, the person starts again.
 
 ### Connected accounts and email collisions
 
@@ -165,7 +201,7 @@ SAML 2.0 and ADFS authentication are planned for the enterprise edition and are 
 
 SCIM 2.0 directory sync (automatic user provisioning and deprovisioning from your IdP) is planned for the enterprise edition, aimed at organizations with centralized identity management at scale, and is not available yet. Smaller teams get onboarding in the OSS edition through invite links.
 
-A first OIDC sign-in already creates an account in the OSS edition when the registration mode allows it. Configurable provisioning and claim mapping is planned for the OSS edition and not built yet.
+A first OIDC sign-in already creates an account in the OSS edition when the registration mode allows it, after the Welcome page if the provider doesn't confirm the email (see [First sign-in with a provider](#first-sign-in-with-a-provider)). Configurable provisioning and claim mapping is planned for the OSS edition and not built yet.
 
 ## Classification rationale
 

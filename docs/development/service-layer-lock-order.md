@@ -39,6 +39,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
     - Turning the switch off locks the board row and then the same definition row.
     - Turning it on locks the board row, then every card with a hidden plan for the field (`services.custom_fields.lock_field_cards`, one pk-ordered statement, `FOR NO KEY UPDATE`), then the definition row (#3488). Cards after the definition could deadlock with a dimension plan write.
     - A save with `choice_renames` takes the same order; the cards are those holding an old choice name (#3489).
+    - A save that changes the choices of a field with class limits (#1103) then locks the board's columns that hold limits (`services.class_limits.sync_limits_to_choices`), in one pk-ordered statement: board -> cards -> definition -> columns. The pk order is rule 2's: a card move and a column reorder lock columns without taking the board row first, so a save that locked them in board order deadlocked with a move on a reordered board. The stage and entry requirement saves lock a column before a definition, and cannot deadlock with it because all of them take the board row first.
     - The entry requirement save locks its fields in pk order too (board -> column -> fields).
     - A dimension plan write locks card -> field.
 
@@ -131,7 +132,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
 | Card and swimlane custom-field definition reorder | board row `FOR NO KEY UPDATE` -> the definition rows `FOR UPDATE` (one pk-ordered statement) -> `bulk_update` |
 | Column reorder | board row `FOR NO KEY UPDATE` -> every column row `FOR UPDATE` (pk order) |
 | Column or swimlane create, custom-field definition create, invite caps | board row `FOR UPDATE` -> its own rows |
-| Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the swimlane rows, `bulk_update` |
+| Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the board's `BoardLaneView` rows it keeps up to date, one `UPDATE` (#2705) -> the swimlane rows, `bulk_update`. The view rows come first because a user delete also takes that user's before the swimlane rows it clears a reference on |
 | Column delete's swimlane cleanup (`prune_swimlane_limit_columns`, #1150) | after the container delete's board -> cards -> column locks, an `UPDATE` of each swimlane row whose `limit_column_ids` named the column, then a `swimlane.updated` event for each (none when a board or user delete started the cascade) |
 | Invite redemption (join view; invite-only registration, REST and OAuth) (#1631) | board row `FOR NO KEY UPDATE` (`lock_board_row_or_404` / `lock_invite_board`) -> invite row `FOR UPDATE` (or the registration claim's conditional `used_at` `UPDATE`) -> membership and redemption inserts |
 | Board invite grant at email confirmation (`redeem_reserved_board_invites`) | board row -> invite row -> claim -> inserts |

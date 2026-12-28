@@ -30,6 +30,9 @@ AUDITED_BOARD_SETTINGS = (
     # but it overrides each member's own setting, so members (and a later
     # admin) need to know who turned it on or off, and when.
     "always_show_column_rules",
+    # #1103: naming, switching or clearing the class of service field turns
+    # every column's class limits on or off. Stored by field name.
+    "class_of_service_field",
 )
 
 # Card section switches (#2891), one audit row per switch that changed, named
@@ -42,12 +45,17 @@ AUDITED_CARD_SECTION_SETTINGS = tuple(f"card_sections.{key}" for key in STORED_C
 def _as_text(value):
     if isinstance(value, bool):
         return "true" if value else "false"
-    return "" if value is None else str(value)
+    return "" if value is None else _fit(str(value))
 
 
 def _current(board, name):
     if name.startswith("card_sections."):
         return stored_card_sections(board.card_sections)[name.split(".", 1)[1]]
+    if name == "class_of_service_field":
+        # The name, not the id: the row must still say which field it was after
+        # that field is deleted. Unique per board, so two fields never compare equal.
+        field = board.class_of_service_field
+        return None if field is None else field.name
     return getattr(board, name)
 
 
@@ -81,9 +89,21 @@ def record_board_initial_settings(*, board, actor):
 
     Only values that differ from the model default, as a change from it.
     """
-    defaults = {name: board._meta.get_field(name).default for name in AUDITED_BOARD_SETTINGS}
+    defaults = {name: board._meta.get_field(name).get_default() for name in AUDITED_BOARD_SETTINGS}
     defaults.update({f"card_sections.{k}": v for k, v in default_card_sections().items()})
     return record_board_setting_changes(board=board, actor=actor, before=defaults)
+
+
+def record_class_field_deleted(*, board_id, name, actor):
+    """Record that deleting the class of service field cleared the setting (#1103).
+
+    The delete nulls ``Board.class_of_service_field`` in the database, so no
+    board save runs and ``record_board_setting_changes`` never sees it. Every
+    class limit stops applying from then on.
+    """
+    return BoardSettingChange.objects.create(
+        board_id=board_id, actor=actor, setting="class_of_service_field", old_value=_as_text(name), new_value="",
+    )
 
 
 def record_swimlane_enforcement_change(*, swimlane, actor, old_value):
@@ -207,6 +227,22 @@ def column_policy_value(column):
     return _fit(f"{mode} · entry {len(entry)} · done {len(done)} · {_digest(policy)}")
 
 
+def column_class_limits_value(column):
+    """The audited text of ``column.class_wip_limits`` (#1103), ``""`` when it has none.
+
+    Names the classes, with a digest when they do not fit, and starts with the
+    field id: the same names under another class field are a different setting.
+    """
+    stored = column.class_wip_limits
+    if not stored:
+        return ""
+    limits = stored.get("limits") if isinstance(stored, dict) else None
+    if not isinstance(limits, dict):
+        return _fit(f"invalid {_digest(stored)}")
+    text = f"field {stored.get('field')}: " + ", ".join(f"{name} {n}" for name, n in sorted(limits.items()))
+    return text if len(text) <= VALUE_MAX else f"{text[:VALUE_MAX - 10]}… {_digest(stored)}"
+
+
 def column_requirements_value(column):
     """The audited text of a column's entry requirements and their mode.
 
@@ -290,15 +326,16 @@ def record_column_requirements_change(*, column, actor, old_value):
 
 
 def snapshot_column_settings(column):
-    """The audited column-row values (``is_done``, policy, the last sub-column) as they are now."""
+    """The audited column-row values (``is_done``, policy, the last sub-column, class limits) as they are now."""
     return {
         "is_done": column.is_done, "policy": column_policy_value(column),
         "last_sub_column_is_work": column.last_sub_column_is_work,
+        "class_wip_limits": column_class_limits_value(column),
     }
 
 
 def record_column_setting_changes(*, column, actor, before):
-    """Audit ``is_done``, policy and ``last_sub_column_is_work`` changes on one column (#3117, #3493).
+    """Audit ``is_done``, policy, ``last_sub_column_is_work`` and class limit changes (#3117, #3493, #1103).
 
     ``before`` is :func:`snapshot_column_settings` of the row read under the
     column lock; call this after the save, in the same transaction.
@@ -331,6 +368,12 @@ def record_column_setting_changes(*, column, actor, before):
         rows.append(BoardSettingChange(
             board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:last_sub_column_is_work",
             old_value=_as_text(before["last_sub_column_is_work"]), new_value=_as_text(column.last_sub_column_is_work),
+        ))
+    class_limits = column_class_limits_value(column)
+    if class_limits != before["class_wip_limits"]:
+        rows.append(BoardSettingChange(
+            board_id=column.board_id, actor=actor, setting=f"column:{column.uid}:class_wip_limits",
+            old_value=before["class_wip_limits"], new_value=class_limits,
         ))
     if rows:
         BoardSettingChange.objects.bulk_create(rows)

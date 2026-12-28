@@ -1,7 +1,8 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardTimelineEntry, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
+import type { LaneOrderSummary, LaneViewSeen, LaneViewState, LaneViewWrite } from "../types";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
 
@@ -353,6 +354,10 @@ export const getBoardAnalytics = (
 
 export const getBoardMovements = (boardId: number, params: Record<string, string> = {}) =>
   client.get<{ results: CardMovement[]; count: number; offset: number; page_size: number }>(`/api/v1/boards/${boardId}/movements/`, { params }).then((r) => r.data);
+
+/** One page of the board's activity (#446). Pass `next_cursor` back as `cursor`, with the same filters. */
+export const getBoardTimeline = (boardId: number, params: Record<string, string> = {}) =>
+  client.get<{ results: BoardTimelineEntry[]; next_cursor: string | null }>(`/api/v1/boards/${boardId}/timeline/`, { params }).then((r) => r.data);
 
 /**
  * The movement-history CSV for the current History filters. Served only when an
@@ -785,3 +790,25 @@ export const listBoardFlows = () =>
   // The timeout makes a hung request fail: the open drawer reads one at a time, so one that never settled
   // would stop the poll (#2871).
   client.get<BoardFlows>("/api/v1/boards/flows/", { timeout: FLOWS_TIMEOUT_MS }).then((r) => (Array.isArray(r.data?.links) ? r.data.links : []));
+
+// ------------------------------------------------------------------
+// My view: the caller's own lane order (#2705)
+// ------------------------------------------------------------------
+
+/** `view` is null when the caller has none. */
+export const getLaneView = (boardId: number) =>
+  client.get<LaneViewState>(`/api/v1/boards/${boardId}/lane-view/`).then((r) => r.data);
+
+/** A full replace: send both `sort` and `lane_ids`, or the one left out is cleared. */
+export const saveLaneView = (boardId: number, view: LaneViewWrite) =>
+  client.put<LaneViewState>(`/api/v1/boards/${boardId}/lane-view/`, view).then((r) => r.data);
+
+export const deleteLaneView = (boardId: number) =>
+  client.delete(`/api/v1/boards/${boardId}/lane-view/`).then(() => undefined);
+
+export const markLaneViewSeen = (boardId: number, seen: LaneViewSeen) =>
+  client.post(`/api/v1/boards/${boardId}/lane-view/seen/`, seen).then(() => undefined);
+
+/** Board admins only: who last changed the board order, and how many members use their own. */
+export const getLaneOrderSummary = (boardId: number) =>
+  client.get<LaneOrderSummary>(`/api/v1/boards/${boardId}/lane-order-summary/`).then((r) => r.data);

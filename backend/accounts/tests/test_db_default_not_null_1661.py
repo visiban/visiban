@@ -24,6 +24,7 @@ COLUMNS = [
     (SiteSetting, "maintenance_message"),
     (Board, "show_wip_at_limit"),
     (Board, "always_show_column_rules"),  # #3174
+    (Board, "per_swimlane_field_order"),  # #1456
 ]
 
 

@@ -34,6 +34,7 @@ from visiban.permissions import (
 from visiban.request_shape import is_json_id, require_json_object
 
 from ..services.card_links import announce_child_board_shown_changed
+from ..services.class_limits import is_class_field, sync_limits_to_choices
 from ..services.cards import _fire_hooks, record_cards_updated_or_reload
 from ..services.custom_fields import lock_field_cards, rename_choice_values
 from ..services.stages import record_lane_updates
@@ -232,6 +233,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                     is_dimension=serializer.validated_data.get(
                         "is_dimension", serializer.instance.is_dimension
                     ),
+                    is_class_field=is_class_field(serializer.instance),
                 )
             assert_definition_caps(
                 board,
@@ -245,6 +247,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             )
             was_dimension = serializer.instance.is_dimension
             old_name = serializer.instance.name
+            old_choices = (serializer.instance.field_type, serializer.instance.choices_json)
             if was_dimension and not serializer.validated_data.get("is_dimension", True):
                 # Again under the board and definition locks (#2831). The entry
                 # requirement save takes the board lock, and the stage save and
@@ -302,6 +305,15 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 record_cards_updated_or_reload(
                     board, live_renamed, self.request.user.id, render_card_payloads,
                 )
+            if (definition.field_type, definition.choices_json) != old_choices:
+                # Class limits are keyed by choice name (#1103): a renamed
+                # class keeps its limit and a removed one loses it, with a
+                # column.updated for each column whose limits changed.
+                self._broadcast_tracks_removed(
+                    board_id,
+                    sync_limits_to_choices(definition=definition, renames=renames, actor=self.request.user),
+                    [],
+                )
             for card_id in live_renamed:
                 _fire_hooks("card.updated", card_id, board_id, self.request.user.id)
             record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
@@ -356,6 +368,8 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             was_rollup_field = Board.objects.filter(
                 pk=board_id, swimlane_rollup_field_id=instance.pk,
             ).exists()
+            # The same for the class of service field (#1103).
+            was_class_field = is_class_field(instance)
             # Read under the same lock, before the CASCADE removes them (#2361):
             # the stages showing this dimension as a track and the lanes that
             # mark it not applicable. custom_field.deleted names only the field,
@@ -388,7 +402,9 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             )
             # #3117: the cascade changes those columns' stage (tracks and lane
             # exceptions) and entry requirements; audit them like a save would.
-            from ..services.setting_changes import record_column_cascade_changes, snapshot_column_cascade
+            from ..services.setting_changes import (
+                record_class_field_deleted, record_column_cascade_changes, snapshot_column_cascade,
+            )
 
             column_audit = snapshot_column_cascade(track_column_ids)
             instance.delete()
@@ -403,7 +419,9 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             computed_values.record_cascade_deleted(
                 board_id, computed_rows, self.request.user.id,
             )
-            if was_rollup_field:
+            if was_class_field:
+                record_class_field_deleted(board_id=board_id, name=instance.name, actor=self.request.user)
+            if was_rollup_field or was_class_field:
                 self._broadcast_board_updated(board_id)
             self._broadcast_tracks_removed(board_id, track_column_ids, exception_lane_ids)
             # #3244: the removed requirements leave each parent board's
@@ -413,6 +431,8 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
 
     def _broadcast_tracks_removed(self, board_id, column_ids, lane_ids):
         """Existing ``column.updated`` / ``swimlane.updated`` frames for the cascade (#2361).
+
+        Also sends the columns whose class limits a choice save changed (#1103).
 
         The server sends what changed rather than leaving every client to know
         that a dimension's delete cascades to its tracks and lane exceptions: a
@@ -451,7 +471,8 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
     def _broadcast_board_updated(self, board_id):
         """Persist ``board.updated`` and send it on commit (#2275).
 
-        Deleting the board's rollup field nulls ``Board.swimlane_rollup_field``;
+        Deleting the board's rollup field nulls ``Board.swimlane_rollup_field``
+        (and deleting its class field, ``class_of_service_field``, #1103);
         without this frame every open client, the deleting admin's included,
         keeps the stale id and the settings dialog reads it as a field retyped
         away from number. Same shape and channels as a board edit's

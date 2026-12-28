@@ -31,7 +31,8 @@ Since 1.3 the payload also carries the staleness keys, followed by these keys:
 - `allowed_priorities` (list of priority values, deprecated like the board field);
 - `enforce_wip_limits`, `enforce_wip_hard`;
 - `card_density` (`comfortable`, `standard` or `dense`);
-- `show_wip_at_limit` and `show_row_chip_field_names`, then `always_show_column_rules` (since 1.3).
+- `show_wip_at_limit` and `show_row_chip_field_names`, then `always_show_column_rules` (since 1.3);
+- `per_swimlane_field_order` (since 1.3), and on each swimlane `custom_field_order`: that swimlane's own field order as swimlane field **names**, or `null`. A non-admin's file leaves out the names of admin-only fields. Import drops a name the file does not define, and ignores the orders unless `per_swimlane_field_order` is `true`.
 
 The staleness keys are `staleness_threshold_days` (1 to 36500 with a stored `0` kept) and `stale_warning_pct` (0 to 100); see the Staleness paragraph under [Export and import](board-custom-fields.md#export-and-import). That section also covers what the export carries for entry requirements, `allow_assignee_override` and column staleness. The additions are additive: `schema_version` stays `2`.
 
@@ -178,6 +179,7 @@ Since 1.3, the payload also carries these board settings, all additive (`schema_
 | `default_preset` | `"classic"`, `"default"` or `null` | Anything else is `400`. |
 | `commitment_column` | the column's **name** or `null` | Re-keyed to the new column's uid |
 | `swimlane_rollup_field` | the custom field's **name** or `null` | Re-keyed to the new field |
+| `class_of_service_field` | the custom field's **name** or `null` | Re-keyed to the new field |
 | `health_status`, `health_status_note` | the manual pin and its note | Same rules as `POST health-status/` |
 | `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
 | `health_auto_enabled`, `health_off_track_cards` | boolean, `1` to `1000` | Otherwise `400` |
@@ -189,6 +191,7 @@ Limits and exceptions:
     - A name that is not one of the file's columns, or names a done column (the `PATCH` refuses it), is left unset and counted in `import_summary.skipped.board_settings`.
     - A name that resolves is recorded in `BoardSettingChange` with the importer as actor (since 1.3).
 - **`swimlane_rollup_field`:** a name that is not a number field of the file's `custom_fields` is left unset and counted in `skipped.board_settings`.
+- **`class_of_service_field`:** a name that is not a dropdown field of the file's `custom_fields` is left unset and counted in `skipped.board_settings`, and so is each column `class_wip_limits` entry that is not one of its choices.
 - **`health_status`, `health_status_note`:**
     - The note is whitespace-flattened and at most 280 characters (`400` otherwise), and is dropped when `health_status` is `null`.
     - The pin is attributed to the importing user and time; no health history is imported.
@@ -272,6 +275,7 @@ This covers the JSON export and does not promise byte-identical files.
   "time_zone": "America/Los_Angeles",
   "commitment_column": "Backlog",
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": null,
   "health_status_note": null,
@@ -287,8 +291,9 @@ This covers the JSON export and does not promise byte-identical files.
   "show_wip_at_limit": true,
   "show_row_chip_field_names": false,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
-  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "last_sub_column_is_work": false, "sub_columns": [], "tracks": [] }],
+  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "staleness_threshold_days": null, "never_stale": false, "last_sub_column_is_work": false, "class_wip_limits": null, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
       "name": "Acme Corp",
@@ -302,7 +307,8 @@ This covers the JSON export and does not promise byte-identical files.
       "limit_enforcement": null,
       "limit_columns": null,
       "default_team": ["alice"],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [{ "name": "Bug", "color": "#EF4444" }],

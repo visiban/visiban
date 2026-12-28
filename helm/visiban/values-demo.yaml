@@ -29,7 +29,7 @@
 # Around the fence, and NOT a substitute for it:
 #   - the seed hook and the hourly reset EMPTY EVERY TABLE and reseed, which
 #     bounds how long anything a visitor did stays visible (containment);
-#   - an egress NetworkPolicy limits the backend, seed and reset pods to DNS and
+#   - an egress NetworkPolicy limits the backend, analytics, seed and reset pods to DNS and
 #     the release's own PostgreSQL and Valkey;
 #   - optional ResourceQuota/LimitRange for sharing a node.
 #
@@ -185,7 +185,7 @@ demo:
       memory: 768Mi
   # try.visiban.com shares a node with try.trueppm.com: cap this namespace so a
   # runaway pod here cannot starve the other demo. The limits leave room for a
-  # rolling update (a second backend pod), a reset Job and the two `helm test`
+  # rolling update (a second backend and analytics pod), a reset Job and the two `helm test`
   # pods at once. Only valid because the release has its own namespace.
   resourceQuota:
     enabled: true

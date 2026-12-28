@@ -35,6 +35,15 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 - **A list row's text column needs a width floor (#3326).** `md:` measures the viewport, not the row: the settings nav takes part of it. A zero-basis column (`flex-1 min-w-0` beside fixed columns) with `break-all` shrinks to one character wide. Give it a basis and let the trailing controls wrap below it (`flex-wrap`), with fixed widths on the trailing columns so rows stay aligned (from `sm:`, where the phone layout ends, so 640 to 767 is covered); on phones, put static tags and notes under the identity, not beside it. Assert it with bounding boxes in Playwright (`e2e/admin-users-row-width-3326.spec.ts`).
 - **A sideways scroller that can hold `sr-only` or absolute content is `relative` (#3454).** `overflow-x-auto` alone does not clip an `absolute` child (`sr-only` is one): it keeps its static position past the screen edge and widens the document, unless a positioned ancestor inside an `overflow-hidden` box already contains it. A phone then lays out `fixed` layers (dialogs) at the widened size. Test with `isMobile: true`; a narrow desktop viewport does not show it.
 
+- **Welcome page and sign-up toast (#1318).** `/welcome` (`pages/WelcomePage.tsx`) is a public Centered page, shown when a first provider sign-in needs a person to check their email address.
+  - **One view at a time:** loading, form, or a `StatusCard` (didn't load, expired, check your email). The heading takes focus on every change. "Expired" is only for a `410`; any other failure is "This page didn't load" with Try again and Back to sign in.
+  - **Reload and Back:** "Expired" says "If you didn't finish it, no account was created", because the page cannot know whether one was (another tab, blocked storage, signed out since). A reload after "Check your email" shows that card again: `sessionStorage` remembers that it got there, never the address.
+  - **Disclosure:** "Already have an account? Sign in instead" is always shown, never only when the address is in use. "Check your email" says "If … can be used for a new account", because the server answers the same for a free address and a used one.
+  - **Errors:** field errors go through `Field`'s `error`, and focus moves to the first invalid field; typed values stay. A failure with no field is one `role="alert"` line above the button. A refusal that ends the sign-up goes to the sign-in page as `?auth_error=<code>`, so add its copy to `AUTH_ERROR_MESSAGES` in `LoginPage`.
+  - **Long values wrap:** the email and the provider's configured name use `[overflow-wrap:anywhere]`, at 320px too.
+  - **After it:** the page calls `updateUser`, not `handleLogin`. `App`'s OAuth-return effect then opens the remembered link or redeems the invite, as for a sign-up without this page. A `401` on `/welcome` keeps both (`useAuth`); the expired card drops them, because the next sign-in may be someone else's.
+  - **Toast:** both sign-up paths raise the same `success` toast (key `signup-welcome`, 8 s) from `utils/signupWelcome.tsx`. It names the username, because Visiban may have picked it; that line is `details`, which a phone never clamps, with the full sentence in `announceText`. The silent path returns with `?signed_up=1`, which `App` reads on its first render and `SignupWelcomeToast` removes.
+
 ## Home status page (#2474)
 
 Home (`pages/Dashboard.tsx`) is the reference Overview page. Pure copy and ordering rules live in `components/Dashboard/homeModel.ts` (unit-tested), not in the JSX.
@@ -195,6 +204,19 @@ One line under the toolbar says that this viewer's board differs from the shared
 - **Clear is one URL write.** `setFilters(next, toView, alsoView)` writes filters, sort and quick filters together: two `setSearchParams` calls in one tick each start from the same old URL and the second wins. It goes through `useFilterUndo`, so it shares the one `filters-undo` toast. The stale chip is a glance: cleared, not restored.
 - **Focus.** Clear unmounts its own button: focus goes to the Lanes trigger when the sort was the only reason, else to Filters. Undo moves no focus.
 - **Links.** "Opened from a link" is read once, on the first render: a view param in the URL and `location.key === "default"`. A board link opened while signed out counts too, but only after a password sign-in by a user with no default board, which keeps the URL and its key (`app.test.tsx`). With a default board, `handleLogin` (`App.tsx`) goes to that board, and an OAuth sign-in returns to `LOGIN_REDIRECT_URL`: the link is lost (existing behavior, #3341). It drops at the first change. An always-mounted `sr-only` status (`LinkedViewAnnouncer`) says it once; the line itself is not a live region.
+
+## Needs attention strip (#1358)
+
+`AttentionStrip` is the last child of the board toolbar `<nav>`: Board tab, Cards mode, off until turned on in View. It is a labeled `role="group"`, never a landmark, a toolbar control or a drawer tab. It adds nothing to "Your view", because it changes no card on the board.
+
+- **One height in every state.** 40px, 44px with a coarse pointer or below `sm`, and one 44px button in a phone row. Loading, empty, failed and out of date all fit that line, so turning it on moves the board once and nothing it says moves it again.
+- **How many items:** three from 1024px, two from 768px, one from 600px, and none on a phone, where the button opens the list. The title keeps at least 30% of an item and the reason 35%; "+1 more reason" shows from 1280px. The item's `title` has the card's name and every reason.
+- **The list floats** over the grid (`z-50`, 420px, `min(30rem, visible height)`) and never pushes it. On a phone it is a sheet from `PhoneSheetHeader`. At most 25 rows, with "Showing 25 of N." for the rest.
+- **The server ranks.** Items keep the order of `metrics/attention`; never sort, filter or add to them on the client ([ADR 0038](../../docs/adr/0038-attention-queue-ranking.md)). A card that has left keeps its place at `opacity-75` (60 fails text contrast in light) with "Now in Done" or "No longer on the board" until the next answer.
+- **What may send a request** is `useAttentionQueue`'s closed list: shown, or its tab visible again, with no attempt in 15 minutes; Update; Retry. A card event, a reconnect or a render never does: they show "Cards changed" and **Update**. An automatic refresh waits while the pointer or focus is on it, and an answer that arrives then is shown when they leave.
+- **Words, not only color:** `text-danger` for blocked and past the 85th percentile, `text-warning` for stalled, always beside the reason in words, on resting surfaces only.
+- **Focus:** opening a card first focuses the control it was opened from, so the card gives focus back there. Update is `aria-disabled` while it runs, because a disabled button drops focus.
+- **One live region:** the answer to a press, and once when the list goes out of date. On a phone it is inside the sheet while that is open, because a modal hides the rest of the page. The rows are not live.
 
 ## Avatar chips
 

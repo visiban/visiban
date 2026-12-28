@@ -15,7 +15,7 @@ The hooks, settings and seams an enterprise install registers against, and their
 | `PENDING_ACTION_EXTRA_GATED_PREFIXES` setting (`visiban/settings.py`) | Extension packages that mount their own session-based HTML pages (for example `/sso/`) | ✅ Implemented, **stable** |
 | `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting (`visiban/settings.py`) | Extension views a user with a pending forced change must still reach (for example an SSO callback) | ✅ Implemented, **stable** |
 | `TicketAuthMiddleware` (`accounts/ws_auth.py`) | WebSocket routing, including `enterprise.routing.enterprise_websocket_urlpatterns` | ✅ Implemented, **stable** |
-| `accounts.E001`–`E009` and `accounts.W001`–`W004` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented, **stable IDs** |
+| `accounts.E001`–`E009`, `accounts.E011` and `accounts.W001`–`W004` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented, **stable IDs** |
 | Enterprise WebSocket routing extension point (`enterprise.routing.enterprise_websocket_urlpatterns`) | All enterprise WebSocket URL registrations | ✅ Implemented in `visiban/asgi.py` |
 | `post_board_created/deleted/member_added/removed` signals | Enterprise audit log (enterprise #28) | Not yet implemented — tracked in #367 |
 | Forecast service function (`boards.services.forecast.forecast_throughput(sample, target, window, seed)`, with `seed_for`) | Enterprise group and workspace forecasts, which call it with their own pooled sample (#1100) | ✅ Implemented in 1.3, **stable** — standard library only. The signature, the target types and the meaning of the percentiles are stable; the run count, the history floor and exact values may change in a minor release with a changelog entry. Pinned by `boards/tests/test_forecast_1100.py` |
@@ -57,10 +57,11 @@ The hooks, settings and seams an enterprise install registers against, and their
     - Pinned by `boards/tests/test_analytics_admission_2428.py` (`AbsentTicketTests`, and the `422` rendering in `AnalyticsGateViewTests`) and `boards/tests/test_analytics_request_bound.py` (the deadline, outside a slot too).
     - These codes and settings follow the 1.0+ compatibility rules.
 - **Card-detail extension sections:**
-    - Read-only. The shape may change until the first real extension ships, then it is stable.
+    - The shape may change until the first real extension ships, then it is stable.
     - Object protocol: `id`, `min_role` (fail closed to admin), optional `group`, and `section(card, user, role) -> dict | None`.
+    - Optional editing (#2452): `edit_min_role` (fail closed to admin, never below member), `update(card, user, role, values)`, and `"editable": True` per field. OSS owns the endpoint, the role and value checks, the history row and the live update; the extension stores the values.
     - `group` is `about`, `progress` or `connected` (default `about`): the Card-tab section the record renders in. Any other value drops the section uncalled.
-    - Sections are filtered by role before the call (Security Invariants Rule 12), validated against a closed field set (text, number, date, choice), isolated per extension, and served only by `GET /boards/{b}/cards/{c}/extensions/`.
+    - Sections are filtered by role before the call (Security Invariants Rule 12), validated against a closed field set (text, number, date, choice), isolated per extension, and served only by `GET /boards/{b}/cards/{c}/extensions/` and the `PATCH` below it.
     - The `group` set and its default are pinned by `boards/tests/test_card_extension_group_2905.py` (`SectionGroupPinnedTests`, which also checks the browser parser's copy).
     - The slot is OSS; the domain records and their models are not. See [Card-detail extensions](../development/card-detail-extensions.md).
 - **Parent-item naming:** plain terminology, no schema. Empty means "Parent" / "Parents". Not on the public share or MCP.
@@ -93,6 +94,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - `E007`: exempt view that is OSS-gated.
     - `E008`: `changepassword` command no longer provided by `operator_commands`.
     - `E009`: the same for `createsuperuser` ([security invariants](../development/security-invariants-revocation.md#rule-3-anything-that-grants-access-declares-what-revokes-it) Rule 3).
+    - `E011`: `HeadAsGetMiddleware` missing from `MIDDLEWARE` or placed after a middleware that reads the request method (since 1.3).
     - `W002`: wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS`.
     - `W003`: a certificate in the extra CA file has expired or isn't a CA certificate.
     - `W004`: allauth login by code enabled (unsupported).
@@ -187,6 +189,10 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - Dropping the key falls back to DRF's stock parsers, which let Django answer those bodies with an undocumented HTML `400`, and lets a lone UTF-16 surrogate in a JSON body reach PostgreSQL as an unhandled `500`.
     - The same holds for an enterprise view or `@action` that pins `parser_classes`: it must use the `visiban.parsers` classes, not DRF's `JSONParser`, `FormParser` or `MultiPartParser`.
 - `DEFAULT_PAGINATION_CLASS` (`visiban.pagination.OffsetCountPagination`; the default page size of 50 is hardcoded there, `PAGE_SIZE` is not read), `DEFAULT_VERSIONING_CLASS`, `DEFAULT_VERSION`, `ALLOWED_VERSIONS` and `DEFAULT_SCHEMA_CLASS` are part of the public API contract.
+
+- `MIDDLEWARE` must keep `visiban.middleware.HeadAsGetMiddleware`, after WhiteNoise and before any middleware that reads the request method (since 1.3).
+    - It hands a `HEAD` request to everything after it as the `GET` of the same URL, extension views included ([Rule 29](../development/security-invariants-reads.md#rule-29-a-head-request-is-the-get-of-the-same-url)).
+    - System check `accounts.E011` stops startup otherwise.
 
 - `MIDDLEWARE` must keep `visiban.middleware.RequestCharsetMiddleware`, after `CorsMiddleware` and before anything reads `request.GET` or `request.POST`.
     - It answers a request whose `Content-Type` declares a denied charset (`utf-7`, `unicode-escape`, `raw-unicode-escape`, `punycode`, `idna`, `undefined`, or a non-text codec such as `hex`) with a JSON `400`; every other charset passes.
