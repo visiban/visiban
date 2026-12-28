@@ -113,7 +113,7 @@ Most card, comment, attachment and checklist actions split into an "own" row (an
 
 **†** `move` = Members can freely move unassigned cards, cards assigned to themselves, and cards they created. Moving a card assigned to another member that the moving user did not create requires the moderator entitlement or Admin role. When blocked, the card snaps back to its original position and an amber toast displays: "Moving a card assigned to another member requires Moderator or Admin access — ask a board admin."
 
-**‡** The ownership gate on adding, editing, checking/unchecking, and deleting checklist items was added in 1.1.
+**‡** The ownership gate on adding, editing, checking/unchecking, and deleting checklist items was added in 1.1 ([background](https://gitlab.com/visiban/visiban/-/issues/692)).
 
 **§** Every role can export by default — a board admin can raise the minimum required role with the `export_min_role` board setting. See the "Board export default and per-board threshold" note below.
 
@@ -121,7 +121,7 @@ Most card, comment, attachment and checklist actions split into an "own" row (an
     Any authenticated user can create a personal board regardless of their group-level role. The "Create personal board" row above reflects this — personal boards aren't scoped to a group, so group-level permissions don't apply. The permission table above reflects group-level permissions for all other rows.
 
 !!! note "Viewer boundary enforced since 1.0"
-    Every write operation, including posting comments, uploading attachments and modifying checklist items, returns `403 Forbidden` for Viewers.
+    Every write operation, including posting comments, uploading attachments and modifying checklist items, returns `403 Forbidden` for Viewers ([background](https://gitlab.com/visiban/visiban/-/issues/248)).
 
 !!! note "Board export default and per-board threshold"
     By default, any board member (including Viewers and Collaborators) can export the full CSV or JSON dump. A role that can already read every card via the paginated API can reconstruct the board, so an unrestricted default is consistent.

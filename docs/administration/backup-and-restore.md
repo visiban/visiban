@@ -299,7 +299,7 @@ If the backup PVC survived (`helm uninstall` keeps it; see below), skip the copy
 
 ### What `helm uninstall` keeps
 
-- **The media PVC is kept** (`helm.sh/resource-policy: keep`, on by default through `backend.mediaPersistence.keepOnUninstall`). `helm uninstall` keeps it since 1.3.
+- **The media PVC is kept** (`helm.sh/resource-policy: keep`, on by default through `backend.mediaPersistence.keepOnUninstall`).
 - **The backup PVC is kept** (`backup.persistence.keepOnUninstall`), so uninstalling never deletes the data and its backups together.
 - **The bundled PostgreSQL PVC is kept.** It comes from the StatefulSet's `volumeClaimTemplates`, and Kubernetes never deletes those with the StatefulSet.
 
