@@ -194,6 +194,11 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - It hands a `HEAD` request to everything after it as the `GET` of the same URL, extension views included ([Rule 29](../development/security-invariants-reads.md#rule-29-a-head-request-is-the-get-of-the-same-url)).
     - System check `accounts.E011` stops startup otherwise.
 
+- `MIDDLEWARE` must keep `visiban.middleware.SignInMethodsMiddleware`, before `CsrfViewMiddleware` (since 1.3).
+    - allauth's views accept `GET`, `HEAD` and `POST`; any other method gets `405`. This includes extension subclasses of them and added providers built on allauth's view classes.
+    - DRF views are not affected, even where one inherits from an allauth view.
+    - There is no system check for it.
+
 - `MIDDLEWARE` must keep `visiban.middleware.RequestCharsetMiddleware`, after `CorsMiddleware` and before anything reads `request.GET` or `request.POST`.
     - It answers a request whose `Content-Type` declares a denied charset (`utf-7`, `unicode-escape`, `raw-unicode-escape`, `punycode`, `idna`, `undefined`, or a non-text codec such as `hex`) with a JSON `400`; every other charset passes.
     - Dropping it (an enterprise settings include can replace `MIDDLEWARE` wholesale) lets `charset=utf-7` turn plain ASCII in a multipart field or file name (and, under WSGI, the query string) into a lone UTF-16 surrogate, which PostgreSQL rejects as an unhandled `500`.
