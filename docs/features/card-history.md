@@ -163,8 +163,6 @@ The [timeline endpoint](../api/card-history.md#timeline) merges both, plus (1.3+
 
 ## Board-level movement history
 
-> **Added in 1.0**
-
 The board's **Full history** (in the Activity drawer, the **Board actions ⋮** menu, or <kbd>H</kbd>) shows movements of every type, including archive and restore; see [History view](board-presets.md#history-view).
 
 <a id="api"></a>

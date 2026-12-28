@@ -12,8 +12,6 @@ A group holds up to **5 active shareable links**. Emailed invites are counted se
 
 ## Create a link
 
-> **Added in 1.0**
-
 Create links on the group page. Each is configured independently:
 
 | Setting | Options |

@@ -198,7 +198,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
     - Under `optional` or `none`, the account's email address also counts; those modes never ask anyone to prove an address, so the check is only as strong as the verification setting.
 - **Creating an account from the invite** (invite-only instances, see above): the sign-up address, or the address the OAuth provider reports, must be the invited one. The new account still goes through the normal email-verification setting.
 - **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
-    - Only invites bound to an address that is not yet verified are held. Emailed invites sent before the upgrade, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up.
+    - Only invites bound to an address that is not yet verified are held. Emailed invites sent before upgrading to 1.2, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up.
     - Until then the invite is held for that account: it is not used up and it lists as pending.
     - The person sees the usual "verify your email" step; confirming the invited address adds them with the invite's role and uses up the invite.
     - **What the binding guarantees:** the membership is granted to the account that registered the invited address, once that address is confirmed. Completing the grant requires control of the invited mailbox; the binding does not by itself verify who chose the account's password.
@@ -213,10 +213,10 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
     - The message never reveals the invited address.
     - The invite is **not** used up, so the person it was sent to can still use it.
 - **Shareable links are unchanged.** They are not tied to anyone and work for whoever holds them, within their role, expiry and single-use settings. Use a shareable link when you want "link, not email" behavior.
-- **Invites emailed before the upgrade** carry no fingerprint and keep working for whoever holds them until they are used, expire or are revoked. Revoke and resend any you want tied to an address.
+- **Invites emailed before upgrading to 1.2** carry no fingerprint and keep working for whoever holds them until they are used, expire or are revoked. Revoke and resend any you want tied to an address.
 - **Changing `DJANGO_SECRET_KEY`** makes pending emailed site, group and board invites unusable, because their fingerprints no longer match. Resend them after a key change.
     - Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
-- **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way: the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
+- **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way: the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before upgrading to 1.2.
 
 Site admins can also have Visiban **email an invite** straight to an address. Under **Site admin → Users**, select **Invite people**, enter the address in **Invite by email** and select **Send invite** (also available as `POST /api/v1/admin/invite-links/send/`; see the [Admin API](../api/admin-invites.md#post-apiv1admininvite-linkssend)).
 

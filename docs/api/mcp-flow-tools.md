@@ -146,7 +146,7 @@ The board's [computed values](../features/computed-values.md) with their numbers
 - `lanes`: one `{swimlane_id, value, cards, without_number}` per swimlane.
 - `groups`: one `{kind, id, choice, value, cards, without_number}` per group of the definition's `group_by`.
 
-Both are as `GET /boards/{id}/computed-values/results/` returns them. `placement` is `"swimlane"` or `"summary"` (a Summary widget). Both follow the 1.0+ compatibility rules from 1.3.0 GA.
+Both are as `GET /boards/{id}/computed-values/results/` returns them. `placement` is `"swimlane"` or `"summary"` (a Summary widget). The tool follows the 1.0+ compatibility rules from 1.3.0 GA.
 
 There is no filter argument: every definition counts every unarchived card in its scope, whatever its `filter_mode`. `value` is `null` when no card in scope has a number (a count is never `null`). `field`, `scope_label` and `scope_column_ids` are integer ids; use `label` to name a value, and `list_swimlanes` / `list_columns` to name the lanes and columns.
 

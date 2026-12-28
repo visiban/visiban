@@ -107,7 +107,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>C</kbd> | Collapse or expand the hovered swimlane |
 | <kbd>J</kbd> | Go to the next lane *(1.3+)* |
 | <kbd>K</kbd> | Go to the previous lane *(1.3+)* |
-| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
+| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+)* |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer (brings back the [tabs row](board-toolbar.md#the-tabs-row-tucks-away-while-you-scroll) first if it is folded away) |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](rbac/roles.md#permission-table)) |

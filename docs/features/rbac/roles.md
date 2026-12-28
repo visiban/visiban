@@ -120,8 +120,8 @@ Most card, comment, attachment and checklist actions split into an "own" row (an
 !!! note "Personal boards"
     Any authenticated user can create a personal board regardless of their group-level role. The "Create personal board" row above reflects this — personal boards aren't scoped to a group, so group-level permissions don't apply. The permission table above reflects group-level permissions for all other rows.
 
-!!! note "Viewer boundary enforced since 1.0"
-    Every write operation, including posting comments, uploading attachments and modifying checklist items, returns `403 Forbidden` for Viewers.
+!!! note "Viewer boundary"
+    Every write to board content, including posting comments, uploading attachments and modifying checklist items, returns `403 Forbidden` for Viewers. Viewers can still save their own [lane view](../../api/board-lane-view.md) and [saved filters](../../api/board-saved-filters.md).
 
 !!! note "Board export default and per-board threshold"
     By default, any board member (including Viewers and Collaborators) can export the full CSV or JSON dump. A role that can already read every card via the paginated API can reconstruct the board, so an unrestricted default is consistent.
