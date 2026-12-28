@@ -596,7 +596,7 @@ function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url
         <input className={INPUT} value={description} maxLength={500} placeholder="Why it matters to this card"
           onChange={(e) => setDescription(e.target.value)} />
       </label>
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
       <div className="flex gap-2">
         <button type="submit" className={BUTTON_PRIMARY} disabled={busy || !url.trim()}>Add link</button>
         <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>
@@ -672,7 +672,7 @@ function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplace
           Two items already show on the first screen. This one will be listed under &quot;+{pinnedElsewhere - 1} pinned&quot; there.
         </p>
       )}
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={BUTTON_PRIMARY} disabled={busy}>Save</button>
         <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>

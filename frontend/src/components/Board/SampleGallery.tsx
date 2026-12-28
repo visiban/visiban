@@ -276,14 +276,16 @@ export default function SampleGallery({
                     </p>
                     {s.includes.join() !== commonKey && <IncludesBadges includes={s.includes} />}
                     <div className="mt-auto pt-2">
-                      {isError && (
-                        <p role="alert" className="text-xs text-danger mb-2">
-                          Couldn&rsquo;t load this sample.
-                          <span className="sr-only">
-                            {" "}The {s.title} sample didn&rsquo;t load. Try again, pick another sample, or upload your own file.
-                          </span>
-                        </p>
-                      )}
+                      <p role="alert" className={isError ? "text-xs text-danger mb-2" : "sr-only"}>
+                        {isError ? (
+                          <>
+                            Couldn&rsquo;t load this sample.
+                            <span className="sr-only">
+                              {" "}The {s.title} sample didn&rsquo;t load. Try again, pick another sample, or upload your own file.
+                            </span>
+                          </>
+                        ) : null}
+                      </p>
                       <button
                         ref={(el) => {
                           if (el) buttons.current.set(s.id, el);

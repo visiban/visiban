@@ -529,15 +529,17 @@ export default function DimensionMatrixView({
 
         {emptyStates}
 
-        {status === "error" && (
-          <div role="alert" data-testid="matrix-error" className="flex flex-col items-center gap-2 p-8 text-center">
-            <p className="text-sm font-semibold text-fg">Couldn&apos;t load the matrix</p>
-            <div className="flex gap-2">
-              <button type="button" className={SECONDARY} onClick={retry}>Try again</button>
-              <button type="button" className={QUIET} onClick={onBackToCards}>Back to Cards view</button>
-            </div>
-          </div>
-        )}
+        <div role="alert" data-testid={(status === "error") ? "matrix-error" : undefined} className={(status === "error") ? "flex flex-col items-center gap-2 p-8 text-center" : "sr-only"}>
+          {(status === "error") ? (
+            <>
+              <p className="text-sm font-semibold text-fg">Couldn&apos;t load the matrix</p>
+              <div className="flex gap-2">
+                <button type="button" className={SECONDARY} onClick={retry}>Try again</button>
+                <button type="button" className={QUIET} onClick={onBackToCards}>Back to Cards view</button>
+              </div>
+            </>
+          ) : null}
+        </div>
 
         {status === "ready" && data?.next_cursor && (
           <div className="sticky left-0 flex flex-col items-start gap-1 px-3 py-3">
@@ -929,12 +931,14 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
         <p className="px-4 py-1 text-xs text-fg-secondary break-words">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
       )}
       {status === "loading" && <p className="px-4 py-3 text-sm text-fg-secondary">Loading cards…</p>}
-      {status === "error" && (
-        <div role="alert" className="px-4 py-3 flex items-center gap-2 text-sm text-fg">
-          Couldn&apos;t load the matrix
-          <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>
-        </div>
-      )}
+      <div role="alert" className={(status === "error") ? "px-4 py-3 flex items-center gap-2 text-sm text-fg" : "sr-only"}>
+        {(status === "error") ? (
+          <>
+            Couldn&apos;t load the matrix
+            <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>
+          </>
+        ) : null}
+      </div>
       <ul className="px-4 pb-4 space-y-2">
         {status === "ready" && rows.map((r) => {
           const g = groupOf(r);

@@ -869,9 +869,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           )}
         </div>
 
-        {renameError && (
-          <p className="absolute left-2.5 top-full mt-1 z-30 rounded bg-surface px-1 text-xs text-danger" role="alert">{renameError}</p>
-        )}
+        <p className={renameError ? "absolute left-2.5 top-full mt-1 z-30 rounded bg-surface px-1 text-xs text-danger" : "sr-only"} role="alert">{renameError}</p>
 
         {/* Meter (#2270): 3px. Column color while at or under the limit, warning when over. role="meter" so
             the proportion is not color-only. #2926: the 3px slot is always reserved, so every header in a row

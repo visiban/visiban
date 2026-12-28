@@ -336,7 +336,7 @@ export default function ComputedValueListSection({ board, isAdmin, values, place
             </p>
             {removed && isAdmin && <button type="button" onClick={undo} className={ACTION}>Undo</button>}
           </div>
-          {listError && <p role="alert" className="text-xs text-danger">{listError}</p>}
+          <p role="alert" className={listError ? "text-xs text-danger" : "sr-only"}>{listError}</p>
 
           {isAdmin && (
             <>

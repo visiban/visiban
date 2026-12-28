@@ -163,7 +163,7 @@ export default function UsersBulkDialog({
           <h3 ref={summaryRef} tabIndex={-1} className="text-fg font-medium focus:outline-none">
             {bulkSummary(action, results)}
           </h3>
-          {halted && <p role="alert" className="text-danger">{HALTED_REASON}</p>}
+          <p role="alert" className={halted ? "text-danger" : "sr-only"}>{halted ? HALTED_REASON : null}</p>
           {results.some((r) => r.outcome !== "ok") && (
             <ul aria-label="Accounts not changed" className="max-h-64 relative overflow-y-auto divide-y divide-line border border-line rounded">
               {results.filter((r) => r.outcome !== "ok").map((r) => (

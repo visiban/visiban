@@ -1254,7 +1254,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     {moreParentsLabel(remaining, phone)}
                   </button>
                 )}
-                {moreError === lane.id && <p role="alert" className="mx-2 mt-1 text-sm text-danger">Couldn&apos;t load more parents. Try again.</p>}
+                <p role="alert" className={(moreError === lane.id) ? "mx-2 mt-1 text-sm text-danger" : "sr-only"}>{(moreError === lane.id) ? <>Couldn&apos;t load more parents. Try again.</> : null}</p>
                 {drawn.length === 0 && rowsHere.some((r) => r.rollup.visible) && (options.blockedOnly || options.planned === "only") && !foldShown && (
                   <p className="px-3 py-2 text-sm text-fg-secondary">{options.blockedOnly ? "No blocked children in this lane." : "No planned children in this lane."} Change it in View.</p>
                 )}

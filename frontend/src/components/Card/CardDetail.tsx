@@ -2982,7 +2982,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 <button type="button" aria-disabled={movesPaused || reordering || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move later</button>
               </div>
             )}
-            {reorderError && <p role="alert" className="mt-2 text-sm text-danger px-1">{reorderError}</p>}
+            <p role="alert" className={reorderError ? "mt-2 text-sm text-danger px-1" : "sr-only"}>{reorderError}</p>
           </div>
   );
 
@@ -3195,9 +3195,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             fact has nothing to open for someone who cannot move the card. */}
         {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
         {!keyFactsInBody && keyFactsRow}
-        {!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null && <p role="alert" data-testid="card-assign-me-error" className="px-5 pt-1 text-xs text-danger">Couldn't assign you.</p>}
+        <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
-        {fieldSaveError && <p key={fieldSaveFailures} role="alert" data-testid="card-field-save-error" className="px-5 pt-1 text-xs text-danger break-words">{fieldSaveError}</p>}
+        <p key={fieldSaveFailures} role="alert" data-testid={fieldSaveError ? "card-field-save-error" : undefined} className={fieldSaveError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{fieldSaveError}</p>
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -4038,9 +4038,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                         rows={6}
                         className="max-sm:min-h-11 w-full text-sm bg-surface border border-line rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent resize-none text-fg-secondary placeholder-fg-muted"
                       />
-                      {checklistError && (
-                        <p role="alert" className="text-xs text-danger -mt-2">{checklistError}</p>
-                      )}
+                      <p role="alert" className={checklistError ? "text-xs text-danger -mt-2" : "sr-only"}>{checklistError}</p>
                       <div className="flex justify-end gap-3">
                         <button onClick={() => { setShowBulkAdd(false); setChecklistError(null); }} className="max-sm:min-h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Cancel</button>
                         <button onClick={() => void handleBulkAdd()} className="max-sm:min-h-11 text-sm bg-button-primary text-on-primary px-4 py-1.5 rounded hover:bg-button-primary-hover transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Add items</button>

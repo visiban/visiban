@@ -7,6 +7,7 @@ import { patchDimensionPlan, updateCard, type CardPatch } from "../api/cards";
 import client from "../api/client";
 import { fieldSaveFailureReason } from "../utils/fieldSaveFailure";
 import type { BoardFull, Card, CustomFieldDefinition } from "../types";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 /**
  * Two quick saves of the same part (#3509), through the real API layer and a small stand-in for the server: a
@@ -528,7 +529,7 @@ describe("the card sheet (#3509)", () => {
           await act(async () => { vi.runAllTimers(); });
           expect(requests).toHaveLength(2);
           await land(1);
-          expect(screen.queryByRole("alert")).toBeNull();
+          expect((filledAlerts()[0] ?? null)).toBeNull();
           view.unmount();
           server = structuredClone(START);
         }
@@ -603,7 +604,7 @@ describe("the card sheet (#3509)", () => {
     hide();
     await refuse(1);
     await land(0);
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change the value to Rejected, so it is back to Cleared.");
+    expect(filledAlert()).toHaveTextContent("Couldn't change the value to Rejected, so it is back to Cleared.");
   });
 
   it.each([["owner", owner, "Ana", "Unassigned"], ["value", value, "Cleared", "Pending"]] as const)(
@@ -614,7 +615,7 @@ describe("the card sheet (#3509)", () => {
       hide();
       await refuse(0);
       await refuse(1);
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect((filledAlerts()[0] ?? null)).toBeNull();
       expect(box()).toHaveTextContent(back);
     },
   );
@@ -626,7 +627,7 @@ describe("the card sheet (#3509)", () => {
     hide();
     await refuse(0);
     await land(1);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(value()).toHaveTextContent("Rejected");
   });
 
@@ -659,6 +660,6 @@ describe("the card sheet (#3509)", () => {
     expect(bodies().slice(1)).toEqual([{ owner_id: 1 }]);
     await land(1);
     expect(server.plan.owner_id).toBe(1);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 });

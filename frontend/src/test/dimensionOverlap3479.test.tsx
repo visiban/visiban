@@ -3,6 +3,7 @@ import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import type { BoardFull, Card, CustomFieldDefinition } from "../types";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 /**
  * Overlapping and failing dimension plan saves (#3479, #3483, #3484, #3505), against a small stand-in for the
@@ -85,7 +86,7 @@ describe("a refused owner (#3505)", () => {
     await refuse(0, { response: { status: 400, data: { owner_id: ["Invalid pk"] } } });
     await land(1);
     expect(server.next_action).toBe("Call Ana");
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
+    expect(filledAlert()).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
   });
 
   it("still names the person when they leave the board before the retry", async () => {
@@ -95,7 +96,7 @@ describe("a refused owner (#3505)", () => {
     view.rerender(<Sheet members={board.members.slice(0, 1)} />);
     await retry();
     await refuse(1);
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
+    expect(filledAlert()).toHaveTextContent("Couldn't change owner to Ana, so it is back to Unassigned.");
   });
 
   it("is retried on its own, so refusing it again still saves the text", async () => {
@@ -104,7 +105,7 @@ describe("a refused owner (#3505)", () => {
     saveText("Call Ana");
     await refuse(0);
     await refuse(1);
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(filledAlert()).toHaveTextContent(
       "Couldn't change owner to Ana, so it is back to Unassigned. Couldn't save. Your text is kept here.",
     );
     await retry();
@@ -112,7 +113,7 @@ describe("a refused owner (#3505)", () => {
     await refuse(2);
     await land(3);
     expect(server.next_action).toBe("Call Ana");
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Couldn't change owner to Ana, so it is back to Unassigned\.Retry$/);
+    expect(filledAlert()).toHaveTextContent(/^Couldn't change owner to Ana, so it is back to Unassigned\.Retry$/);
   });
 });
 
@@ -127,11 +128,11 @@ describe("two separate failed saves (#3483)", () => {
     await refuse(0);
     steps[second]();
     await refuse(1);
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text and date are kept here.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save. Your text and date are kept here.");
     await retry();
     expect(bodies()[2]).toEqual({ next_action: "Call Ana", target_date: "2026-12-10" });
     await land(2);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(server).toMatchObject({ next_action: "Call Ana", target_date: "2026-12-10" });
   });
 
@@ -141,7 +142,7 @@ describe("two separate failed saves (#3483)", () => {
     await refuse(0);
     saveOwner("Ana");
     await refuse(1);
-    expect(screen.getByRole("alert")).toHaveTextContent("Your text is kept here.");
+    expect(filledAlert()).toHaveTextContent("Your text is kept here.");
   });
 
   it("retries the other part when someone else changed one of them", async () => {
@@ -162,7 +163,7 @@ describe("two separate failed saves (#3483)", () => {
     saveText("Call Ana");
     await refuse(0);
     saveText("Old");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(requests).toHaveLength(1);
   });
 });
@@ -200,7 +201,7 @@ describe("the saved value put back while another is on its way (#3484)", () => {
     saveText("Old");
     await land(1);
     await refuse(0);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("holds for an owner put back just before the card closes", async () => {
@@ -223,7 +224,7 @@ describe("the saved value put back while another is on its way (#3484)", () => {
     saveDate("2026-12-10");
     await refuse(0);
     saveDate("2026-12-01");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(requests).toHaveLength(1);
   });
 
@@ -244,7 +245,7 @@ describe("a refused save of the value the server still holds", () => {
     await refuse(1);
     await land(0);
     expect(text().value).toBe("Old");
-    expect(screen.getByRole("alert")).toHaveTextContent("Your text is kept here.");
+    expect(filledAlert()).toHaveTextContent("Your text is kept here.");
     await retry();
     await land(2);
     expect(server.next_action).toBe("Old");

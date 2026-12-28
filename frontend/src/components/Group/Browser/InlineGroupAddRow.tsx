@@ -91,7 +91,7 @@ export default function InlineGroupAddRow({ depth, level, parentName, value, err
           </>
         )}
       </span>
-      {error && <span role="alert" className="basis-full text-xs text-danger">{error}</span>}
+      <span role="alert" className={error ? "basis-full text-xs text-danger" : "sr-only"}>{error}</span>
     </div>
   );
 }

@@ -1949,11 +1949,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                                   </button>
                                 </div>
                               </div>
-                              {stagedErrors[s.user.id] && (
-                                <p id={`staged-error-${s.user.id}`} role="alert" className="text-xs text-danger mt-1 pl-8 break-words">
-                                  <span className="sr-only">{userDisplayName(s.user)}: </span>{stagedErrors[s.user.id]}
-                                </p>
-                              )}
+                              <p id={`staged-error-${s.user.id}`} role="alert" className={stagedErrors[s.user.id] ? "text-xs text-danger mt-1 pl-8 break-words" : "sr-only"}>
+                                {stagedErrors[s.user.id] ? (
+                                  <>
+                                    <span className="sr-only">{userDisplayName(s.user)}: </span>{stagedErrors[s.user.id]}
+                                  </>
+                                ) : null}
+                              </p>
                             </div>
                           ))}
                         </div>

@@ -9,6 +9,7 @@ import SwimlaneFieldEditRow from '../components/Board/SwimlaneFieldEditRow'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { BoardFull, CardDensity, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
 import { pickOption } from "./pickOption";
+import { filledAlert } from "./findAlert";
 
 const fakeUser: User = {
   id: 1, username: 'admin', display_name: 'Admin', avatar_url: '',
@@ -1350,7 +1351,7 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     await user.type(screen.getByPlaceholderText('e.g. Account owner'), 'ARR')
     await user.click(screen.getByRole('button', { name: /# Number/ }))
     await user.type(screen.getByLabelText('Decimals'), '-1')
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter 0 to 10.')
+    expect(filledAlert()).toHaveTextContent('Enter 0 to 10.')
     await user.click(screen.getByRole('button', { name: 'Save field' }))
     expect(mockApi.createSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
   })
@@ -1588,7 +1589,7 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     await userEvent.click(band)
     expect(mockApi.updateSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Details' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Lane details hold 6 fields'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Lane details hold 6 fields'))
     expect(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Band' })).toHaveAttribute('aria-checked', 'true')
   })
 

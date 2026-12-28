@@ -5,7 +5,7 @@ import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition, User } from "../types";
 import * as boardsApi from "../api/boards";
 import { announced, expectNoLiveRegionAncestor } from "./confirmAnnouncer";
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 
 vi.mock("../api/boards", () => ({
   createCustomFieldDefinition: vi.fn(),
@@ -300,7 +300,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("button", { name: /Pin Cost/ }));
       await user.click(screen.getAllByRole("button", { name: /Replace/ })[0]);
 
-      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't finish replacing the pinned field/));
+      await waitFor(() => expect(filledAlert()).toHaveTextContent(/Couldn't finish replacing the pinned field/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(onFieldsUpdated).toHaveBeenCalledWith(serverState);
       expect(screen.getByRole("button", { name: /Pin Sprint/ })).toBeInTheDocument();
@@ -349,7 +349,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       render(<BoardSettingsFieldsTab board={makeBoard(d)} isAdmin onFieldsUpdated={vi.fn()} />);
       await user.click(screen.getByRole("button", { name: /Pin Sprint/ }));
 
-      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't change that pin/));
+      await waitFor(() => expect(filledAlert()).toHaveTextContent(/Couldn't change that pin/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(screen.getByRole("button", { name: /Pin Sprint/ })).toBeInTheDocument();
     });
@@ -369,7 +369,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
       await user.click(screen.getByRole("button", { name: "Save field" }));
 
-      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't change that pin/));
+      await waitFor(() => expect(filledAlert()).toHaveTextContent(/Couldn't change that pin/));
       expect(boardsApi.listCustomFieldDefinitions).toHaveBeenCalledWith(1);
       expect(onFieldsUpdated).toHaveBeenLastCalledWith([...defs, created]);
       expect(screen.getByRole("button", { name: /Pin Region/ })).toBeInTheDocument();
@@ -891,7 +891,7 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
     // All defaults: the number exactly as typed.
     expect(screen.getByText("Preview: 1234.5")).toBeInTheDocument();
     // Only the error is announced; the preview is not an alert.
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Prefix")).toHaveAttribute("maxLength", "10");
     expect(screen.getByLabelText("Suffix")).toHaveAttribute("maxLength", "10");
 
@@ -962,7 +962,7 @@ describe("BoardSettingsFieldsTab — number format (#1391)", () => {
     await user.type(screen.getByPlaceholderText("e.g. Sprint"), "Budget");
     await user.click(screen.getByRole("button", { name: "# Number" }));
     await user.type(screen.getByLabelText("Decimals"), "11");
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter 0 to 10.");
+    expect(filledAlert()).toHaveTextContent("Enter 0 to 10.");
     expect(screen.getByLabelText("Decimals")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByText(/^Preview:/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save field" }));
@@ -1156,15 +1156,15 @@ describe("BoardSettingsFieldsTab — thresholds (#1122)", () => {
 
     await user.click(screen.getByRole("radio", { name: "Above" }));
     await user.click(screen.getByRole("button", { name: "Save field" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a warning or an alert threshold.");
+    expect(filledAlert()).toHaveTextContent("Enter a warning or an alert threshold.");
     expect(boardsApi.createCustomFieldDefinition).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText("Warn at"), "5000");
     await user.type(screen.getByLabelText("Alert at"), "4000");
-    expect(screen.getByRole("alert")).toHaveTextContent("The alert threshold must be above the warning threshold.");
+    expect(filledAlert()).toHaveTextContent("The alert threshold must be above the warning threshold.");
     await user.clear(screen.getByLabelText("Alert at"));
     await user.type(screen.getByLabelText("Alert at"), "6000");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save field" }));
     await waitFor(() => {

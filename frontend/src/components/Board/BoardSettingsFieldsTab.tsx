@@ -669,7 +669,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         </p>
       </div>
 
-      {swapError && <p role="alert" className="text-xs text-danger mb-2">{swapError}</p>}
+      <p role="alert" className={swapError ? "text-xs text-danger mb-2" : "sr-only"}>{swapError}</p>
 
       {fields.length === 0 && editingId === null ? (
         <EmptyState isAdmin onAdd={startAdd} />

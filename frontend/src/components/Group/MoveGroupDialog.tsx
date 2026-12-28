@@ -171,7 +171,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </div>
             ) : (
               <>
-                {preview.guard_refusal && <p id={`${labelId}-why`} role="alert" className="text-sm text-danger-on-tint">{preview.guard_refusal.detail}</p>}
+                <p id={`${labelId}-why`} role="alert" className={preview.guard_refusal ? "text-sm text-danger-on-tint" : "sr-only"}>{preview.guard_refusal ? preview.guard_refusal.detail : null}</p>
                 <section aria-label="Moves with it" className="flex flex-col gap-1.5">
                   <h3 className="text-xs font-semibold text-fg-secondary">Moves with it</h3>
                   <p className="text-sm text-fg">
@@ -246,7 +246,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                 )}
               </>
             )}
-            {moveError && <p role="alert" className="text-sm text-danger-on-tint">{moveError}</p>}
+            <p role="alert" className={moveError ? "text-sm text-danger-on-tint" : "sr-only"}>{moveError}</p>
             {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, which carries this id. */}
             {!canMove && !saving && !preview?.guard_refusal && !preview && (
               <p id={`${labelId}-why`} className="text-xs text-fg-secondary">

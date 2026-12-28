@@ -513,7 +513,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
           {/* In the pinned footer, so a phone sees it beside Save, not below the fold; role="alert"
               announces it when it appears. */}
           <p className="text-xs min-h-4 mt-2">
-            {saveError && <span role="alert" className="text-danger">{saveError}</span>}
+            <span role="alert" className={saveError ? "text-danger" : "sr-only"}>{saveError}</span>
           </p>
 
           {/* Phone: Delete on its own row above Cancel and Save, every button 44px tall (#2206 rule 6). */}

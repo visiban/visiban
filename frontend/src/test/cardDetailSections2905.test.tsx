@@ -286,7 +286,7 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     if (heading().getAttribute('aria-expanded') !== 'true') await userEvent.click(heading())
     await pick('Signed')
     await act(async () => {})
-    expect(alert).not.toBeInTheDocument()
+    expect(alert).toBeEmptyDOMElement()
   })
 
   // The edit wrote a history row and bumped nothing on the card, so this signal has to bring the row in.

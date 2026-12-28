@@ -83,9 +83,8 @@ export function HealthRecomputeButton({ onRecompute, autoEnabled, className = ""
       <span role="status" aria-live="polite" className="sr-only">{announcement}</span>
       {/* Always rendered so an error or the success cue never shifts the layout. */}
       <p className="text-xs min-h-4" data-testid="health-recompute-feedback">
-        {error
-          ? <span role="alert" className="text-danger">{error}</span>
-          : done && <span aria-hidden="true" className="text-success">Recomputed</span>}
+        <span role="alert" className={error ? "text-danger" : "sr-only"}>{error}</span>
+        {!error && done && <span aria-hidden="true" className="text-success">Recomputed</span>}
       </p>
     </div>
   );

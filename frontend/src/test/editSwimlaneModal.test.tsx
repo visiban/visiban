@@ -12,6 +12,7 @@ vi.mock('../api/boards', () => ({
 }))
 
 import { updateSwimlane, deleteSwimlane } from '../api/boards'
+import { filledAlert, filledAlerts } from "./findAlert";
 
 const mockUpdateSwimlane = updateSwimlane as ReturnType<typeof vi.fn>
 const mockDeleteSwimlane = deleteSwimlane as ReturnType<typeof vi.fn>
@@ -341,7 +342,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(mockUpdateSwimlane).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a web address starting with http:// or https://')
+    expect(filledAlert()).toHaveTextContent('Enter a web address starting with http:// or https://')
     expect(input).toHaveValue('javascript:alert(1)')
     expect(input).toHaveFocus()
   })
@@ -385,7 +386,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText("Couldn't save this swimlane. Try again.")).toBeInTheDocument()
     // No field slot: the only alert is the footer's save error (role="alert" since #2211).
-    expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(["Couldn't save this swimlane. Try again."])
+    expect(filledAlerts().map((a) => a.textContent)).toEqual(["Couldn't save this swimlane. Try again."])
   })
 
   it('Escape closes an open multi-select field menu before the modal (#1391)', async () => {

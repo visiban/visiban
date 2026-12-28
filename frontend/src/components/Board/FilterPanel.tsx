@@ -1334,7 +1334,7 @@ export default function FilterPanel({
                 {saving ? "Saving…" : "Save"}
               </button>
             </div>
-            {saveError && <p id={`${id}-save-error`} role="alert" className="text-xs text-danger mt-1">{saveError}</p>}
+            <p id={`${id}-save-error`} role="alert" className={saveError ? "text-xs text-danger mt-1" : "sr-only"}>{saveError}</p>
           </div>
         )}
       </div>

@@ -112,7 +112,7 @@ test('Change role shows the below-inherited-admin refusal', async ({ page }) => 
   await page.getByRole('combobox', { name: /, Role for Jordan Tran$/ }).click()
   await page.getByRole('option', { name: 'Viewer', exact: true }).click()
   await page.getByRole('button', { name: 'Save role for Jordan Tran' }).click()
-  await expect(page.getByTestId('group-access-tab').getByRole('alert')).toHaveText(REFUSAL)
+  await expect(page.getByTestId('group-access-tab').getByRole('alert').filter({ hasText: /\S/ })).toHaveText(REFUSAL)
 })
 
 for (const width of [390, 320]) {
