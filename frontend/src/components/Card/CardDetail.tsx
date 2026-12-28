@@ -3109,7 +3109,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           onClick={handleArchive}
           aria-disabled={loading || undefined}
           title={loading ? "Available once the card has loaded" : undefined}
-          className={`max-sm:min-h-11 phone-land:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
+          className={`max-sm:min-h-11 phone-land:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
         >
           Archive card
         </button>
@@ -4773,7 +4773,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             </div>
             <div className="flex gap-3 justify-end">
               <button onClick={closeCardAction} disabled={cardActionBusy} className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40">Cancel</button>
-              <button onClick={executeArchive} aria-disabled={cardActionBusy} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed bg-warning-bg hover:bg-warning-bg-hover text-on-warning text-sm px-4 py-1.5 rounded font-medium transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis">{cardActionBusy ? "Archiving…" : "Archive"}</button>
+              <button onClick={executeArchive} aria-disabled={cardActionBusy} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed bg-warning-bg hover:bg-warning-bg-hover text-on-warning text-sm px-4 py-1.5 rounded font-medium transition focus:outline-none focus:ring-2 focus:ring-warning">{cardActionBusy ? "Archiving…" : "Archive"}</button>
             </div>
           </>
         ) : null}

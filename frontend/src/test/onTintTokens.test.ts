@@ -1125,3 +1125,22 @@ describe('done check chip on an aging-tinted card (#3570)', () => {
     expect(readFileSync('src/components/Card/CardItem.tsx', 'utf8')).toContain('card-aging-body ${bodyOpacityClass}')
   })
 })
+
+// #3571: a focus ring needs 3:1 (WCAG 1.4.11); amber-500 is 2.15:1 on white.
+describe('warning focus ring (#3571)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: --warning holds 3:1 on surface, sunken and canvas', (_n, block) => {
+    for (const ground of ['surface', 'surface-sunken', 'canvas']) {
+      expect(ratio(rgbOf(block, 'warning'), rgbOf(block, ground)), ground).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('no source file uses the amber-500 token as a focus ring', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[]).filter(
+      (f) => /\.tsx?$/.test(f) && !f.startsWith('test') && /focus(-visible|-within)?:ring-warning-emphasis/.test(readFileSync(`src/${f}`, 'utf8')),
+    )
+    expect(offenders).toEqual([])
+  })
+})
