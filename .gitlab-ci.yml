@@ -4150,6 +4150,7 @@ frontend-test:
         - backend/boards/tests/fixtures/lane_field_tiers.json
         - backend/boards/tests/fixtures/overdue_rule_cases.json
         - backend/boards/tests/fixtures/waiting_rule_cases.json
+        - docs/maintainers/security-scanners.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
     - cd frontend

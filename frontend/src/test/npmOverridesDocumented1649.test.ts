@@ -3,7 +3,6 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // #1649: `package.json` holds no comments, so each npm `overrides` entry is recorded on a docs page.
-const root = resolve(__dirname, '../../..')
 const SECTION = '## npm `overrides` pins in `frontend/package.json`'
 
 /** The override names with no `### \`name\`` heading inside the section. */
@@ -15,8 +14,8 @@ function undocumented(names: string[], page: string): string[] {
 }
 
 describe('npm overrides are documented (#1649)', () => {
-  const overrides = JSON.parse(readFileSync(resolve(root, 'frontend/package.json'), 'utf8')).overrides ?? {}
-  const page = readFileSync(resolve(root, 'docs/maintainers/security-scanners.md'), 'utf8')
+  const overrides = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')).overrides ?? {}
+  const page = readFileSync(resolve(__dirname, '../../../docs/maintainers/security-scanners.md'), 'utf8')
 
   it('has an entry for every override', () => {
     expect(undocumented(Object.keys(overrides), page)).toEqual([])
