@@ -7,6 +7,7 @@ import { AGING_STAGE_CLASSES, staleBadgeToneClass, urgencyBadgeToneClass } from 
 import { CHOICE_COLORS } from '../constants/choiceColors'
 import { HEALTH_STATUS_STYLES, HEALTH_STATUS_TEXT } from '../constants/healthStatus'
 import { COLUMN_TINT_FILL, DIMMED_CHIP_SURFACES } from '../utils/colorContrast'
+import { trackToneClass } from '../utils/dimensionChips'
 
 // #1550: every on-tint text token must be declared in both theme blocks of index.css and exposed
 // to Tailwind. Read from disk: Vitest stubs CSS imports (`?raw` on a .css file comes back empty).
@@ -1096,5 +1097,31 @@ describe('loading skeleton blocks (#3569)', () => {
           .map(() => f),
       )
     expect(offenders).toEqual([])
+  })
+})
+
+// #3570: card surface, then the stage overlay, then the card body at the stage opacity on top.
+describe('done check chip on an aging-tinted card (#3570)', () => {
+  const over = (top: number[], bottom: number[], a: number) => top.map((v, i) => a * v + (1 - a) * bottom[i])
+  const stages = ['warning', 'stale', 'stale2x', 'stale3x'] as const
+
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: chip text on its opaque fill is at least 4.5:1 on every stage', (_n, block) => {
+    for (const stage of stages) {
+      const { overlayClass, bodyOpacityClass } = AGING_STAGE_CLASSES[stage]
+      const [, token, alpha] = overlayClass!.match(/ bg-([a-z-]+)\/(\d+)$/)!
+      const surface = rgbOf(block, 'surface')
+      const tinted = over(rgbOf(block, token), surface, Number(alpha) / 100)
+      const opacity = Number(bodyOpacityClass.replace('opacity-', '')) / 100
+      const text = over(rgbOf(block, 'success-on-tint'), tinted, opacity)
+      expect(ratio(text, over(surface, tinted, opacity)), stage).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('the chip goes opaque inside the dimmed card body', () => {
+    expect(trackToneClass('done')).toContain('[.card-aging-body_&]:bg-surface')
+    expect(readFileSync('src/components/Card/CardItem.tsx', 'utf8')).toContain('card-aging-body ${bodyOpacityClass}')
   })
 })
