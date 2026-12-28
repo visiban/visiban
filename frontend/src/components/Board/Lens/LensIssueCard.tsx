@@ -141,7 +141,7 @@ export default function LensIssueCard({
             <Lifted
               key={label.name}
               onActivate={openUnlessSelecting}
-              className={`cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none`}
+              className="cf-choice-badge max-w-full border text-xs font-semibold px-1 py-0.5 rounded leading-none"
               style={colorChipStyle(`#${label.color}`)}
               title={label.name}
             >

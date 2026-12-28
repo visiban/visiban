@@ -18,7 +18,7 @@ export default function MeasuredFrom({ columnName }: { columnName: string | null
   return (
     <p className="text-xs text-fg-tertiary flex items-center gap-1" data-testid="measured-from">
       <CommitmentGlyph size={12} className="shrink-0" />
-      <span>Measured from {columnName}, the commitment point.</span>
+      <span className="min-w-0">Measured from {columnName}, the commitment point.</span>
     </p>
   );
 }

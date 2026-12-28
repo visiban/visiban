@@ -449,7 +449,7 @@ function ConnectedAccountRow({
         <ProviderIcon id={provider} className="w-5 h-5 shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm text-fg break-words">{label}</span>
+            <span className="min-w-0 text-sm text-fg break-words">{label}</span>
             {connected ? (
               <span className="h-6 inline-flex items-center px-2.5 text-xs font-medium rounded-full bg-success/15 text-success-on-tint">Connected</span>
             ) : (

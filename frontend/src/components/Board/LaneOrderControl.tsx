@@ -585,7 +585,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
                 {main.directions.map((label, i) => (
                   <label key={label} className="flex items-center gap-2 min-h-8 max-[599px]:min-h-11 text-fg">
                     <input type="radio" name={`${popoverId}-dir`} className={`accent-primary ${focusRing}`} checked={sort.reverse === (i === 1)} onChange={() => apply({ ...sort, reverse: i === 1 })} />
-                    {label}
+                    <span className="min-w-0">{label}</span>
                   </label>
                 ))}
               </fieldset>
@@ -802,7 +802,7 @@ function SortFieldPicker({ options, selected, emptyKeys, mine, onSelect }: {
             {items.map((o) => (
               <label key={o.key} className="flex items-center gap-2 min-h-8 max-[599px]:min-h-11 text-fg">
                 <input type="radio" name={`${id}-field`} className={`accent-primary ${focusRing}`} checked={current === o.key} onChange={() => choose(o.key)} />
-                <span>{o.label}</span>
+                <span className="min-w-0">{o.label}</span>
                 {o.hint && <span className="text-xs text-fg-tertiary">{o.hint}</span>}
               </label>
             ))}
@@ -842,7 +842,7 @@ function SortFieldPicker({ options, selected, emptyKeys, mine, onSelect }: {
       </span>
       {q && flat.length === 0 ? (
         <div className="flex items-center gap-2 text-xs text-fg-secondary">
-          <span>{`No field matches "${query.trim()}".`}</span>
+          <span className="min-w-0">{`No field matches "${query.trim()}".`}</span>
           <button type="button" className={linkButton} onClick={() => { setQuery(""); setActive(0); }}>Clear search</button>
         </div>
       ) : (
@@ -863,7 +863,7 @@ function SortFieldPicker({ options, selected, emptyKeys, mine, onSelect }: {
                   className={`flex items-center gap-2 px-2 min-h-8 max-[599px]:min-h-11 rounded cursor-pointer hover:bg-surface-hover ${o.key === activeKey ? "bg-surface-hover ring-1 ring-primary-emphasis" : ""} ${current === o.key ? "font-medium text-fg" : "text-fg-secondary"}`}
                 >
                   <span aria-hidden="true" className="w-3">{current === o.key ? <CheckIcon size={12} /> : null}</span>
-                  <span>{o.label}</span>
+                  <span className="min-w-0">{o.label}</span>
                   {current === o.key && <span className="sr-only">, selected</span>}
                   {o.hint && <span className="text-xs text-fg-tertiary">{o.hint}</span>}
                 </div>

@@ -597,10 +597,10 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                             : <span className="text-fg-muted italic">Unknown</span>}
                           <ImportedNoteText importedFrom={m.imported_from_username} className="block break-all text-fg-muted" />
                         </td>
-                        <td className="px-4 py-2 text-xs text-fg align-top">
+                        <td className="px-4 py-2 min-w-[5rem] sm:min-w-[9rem] text-xs text-fg align-top [overflow-wrap:anywhere]">
                           {m.card_title}
                         </td>
-                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top">
+                        <td className="px-4 py-2 min-w-[5rem] sm:min-w-[9rem] text-xs text-fg-tertiary align-top [overflow-wrap:anywhere]">
                           {m.movement_type === 'archived' ? (
                             <span className="text-fg-tertiary italic">Archived</span>
                           ) : m.movement_type === 'unarchived' ? (

@@ -192,7 +192,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                       <div key={row.key} className="flex flex-col">
                         <div className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
-                          <span className="flex-1">
+                          <span className="flex-1 min-w-0">
                             {row.words}
                             {row.reason && <span className="text-fg-secondary"> · {row.reason}</span>}
                           </span>

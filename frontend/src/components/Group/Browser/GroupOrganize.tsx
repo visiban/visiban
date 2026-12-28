@@ -86,8 +86,8 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
       </OrganizeContext.Provider>
       <DragOverlay dropAnimation={null}>
         {active && (
-          <div className="inline-flex items-center gap-2 px-3 min-h-9 py-1 rounded-lg bg-surface text-sm font-semibold text-fg shadow-lg border border-primary-emphasis -rotate-1">
-            <span className="flex flex-col leading-tight">
+          <div className="inline-flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 px-3 min-h-9 py-1 rounded-lg bg-surface text-sm font-semibold text-fg shadow-lg border border-primary-emphasis -rotate-1">
+            <span className="min-w-0 flex flex-col leading-tight">
               {active.name}
               {ghostSubgroupsCaption(height) && <span className="text-xs font-normal text-fg-secondary">{ghostSubgroupsCaption(height)}</span>}
             </span>

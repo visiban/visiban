@@ -1788,7 +1788,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
                     {isRemoving && (
                       <div className="mt-1.5 pl-9 flex items-center gap-2 text-xs">
-                        <span className="text-fg-tertiary">
+                        <span className="min-w-0 text-fg-tertiary">
                           {allContent ? (
                             <>
                               Remove this board role? Full access is not affected.
@@ -2338,7 +2338,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       ]}
                     />
                   ) : (
-                    <p className="text-sm text-fg-secondary shrink-0">
+                    <p className="min-w-0 text-sm text-fg-secondary">
                       <span className="sr-only">Cycle time starts at: </span>
                       {commitmentColumn ? commitmentColumn.name : "First move (default)"}
                     </p>

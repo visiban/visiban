@@ -589,7 +589,7 @@ function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url
           onChange={(e) => setTitle(e.target.value)} />
       </label>
       {suggestion && !title && (
-        <button type="button" className="self-start rounded border border-line-strong px-2.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+        <button type="button" className="self-start max-w-full text-left rounded border border-line-strong px-2.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
           onClick={() => setTitle(suggestion)}>Suggestion: {suggestion}</button>
       )}
       <label className="text-xs font-medium text-fg-secondary">Description <span className="font-normal text-fg-muted">(optional, one line)</span>

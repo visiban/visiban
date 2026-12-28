@@ -688,7 +688,7 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   ],
   'components/Board/FilterRowEditor.tsx': ['{label}', '{label}'], // entry and planned choices, app copy
   'components/Board/HistoryView.tsx': ['{label}'], // Moves / All activity, app copy
-  'components/Board/LaneOrderControl.tsx': ['{label}', '{label}'], // sort directions, app copy
+  'components/Board/LaneOrderControl.tsx': ['{label}'], // where lanes with no value go, app copy
   'components/Board/StageSettingsPanel.tsx': ['{label}'], // last sub-column choices, app copy
   'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy
   'components/Board/webhooks/WebhookStatusPill.tsx': ['{style.label}'], // status words, app copy

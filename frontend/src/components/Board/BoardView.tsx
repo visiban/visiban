@@ -7535,7 +7535,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             {reapplied.length > 0 && (
               <ul id="delete-column-reapplied-list" data-testid="delete-column-reapplied-requirements" className="mb-1 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
                 {reapplied.map((w) => (
-                  <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span>{reappliedRequirementLine(w)}</span></li>
+                  <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span className="min-w-0">{reappliedRequirementLine(w)}</span></li>
                 ))}
               </ul>
             )}

@@ -199,7 +199,7 @@ export default function Tooltip({ content, children, position = "bottom", delay 
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           className={`bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg z-50 ${
-            wrap ? "w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-normal break-words" : "whitespace-nowrap"
+            wrap ? "w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-normal break-words" : "w-max max-w-[calc(100vw-1rem)]"
           }`}
           style={{
             position: "fixed",

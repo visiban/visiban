@@ -549,7 +549,7 @@ export default function WebhookDetail(props: Props) {
           {errLine ? <span className="block font-mono text-fg break-words" title={errLine}>{errLine}</span> : <span className="text-fg-tertiary">None</span>}
         </dd>
         <dt className="text-fg-tertiary">Created by</dt>
-        <dd className="text-fg">
+        <dd className="min-w-0 text-fg">
           {webhookPersonLabel(sub.created_by)}{sub.created_at ? ` · ${dateLabel(sub.created_at)}` : ""}
           {sub.configured_by?.id !== sub.created_by?.id && (
             <span className="block text-fg-tertiary">Owner now: {webhookPersonLabel(sub.configured_by)}.</span>

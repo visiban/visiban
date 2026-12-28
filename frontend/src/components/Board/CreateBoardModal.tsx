@@ -261,7 +261,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user, hasNoBoard
                             <span className={isSelected ? "text-info" : "text-fg-tertiary"}>
                               {ICONS[t.slug] ?? FALLBACK_ICON}
                             </span>
-                            <span className="text-fg text-sm font-medium leading-tight">{t.name}</span>
+                            <span className="min-w-0 text-fg text-sm font-medium leading-tight">{t.name}</span>
                             {/* Non-color selection cue (#2171): the card's border and tint alone fail WCAG 1.4.1. */}
                             {/* Reserved slot so selecting never rewraps a long name. */}
                             <SelectedCheck selected={isSelected} testId="template-selected-mark" slotClassName="ml-auto w-3.5 h-3.5 shrink-0 flex items-center justify-center text-info" iconClassName="w-3.5 h-3.5" />

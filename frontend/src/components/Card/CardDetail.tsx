@@ -4677,7 +4677,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             <MoveRefusalNote id={`${moveErrorId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
             <PlannedMoveWarning text={plannedMoveWarningText(localCard, board.columns.find((c) => c.id === moveTargetColumn && c.id !== localCard.column), firstColumnId(board.columns), todayInTimezone(userTimezone))} />
             <div className="flex flex-col items-start gap-1">
-              <p id={moveErrorId} role="alert" className="text-xs min-h-4 self-stretch">
+              <p id={moveErrorId} role="alert" className="max-w-full text-xs min-h-4 self-stretch">
                 {movePopoverError && <span className="text-danger">{movePopoverError}</span>}
                 {movePopoverError && moveRefusal && (
                   <span className="block mt-0.5 text-fg-tertiary">{limitCounts(moveRefusal)}</span>

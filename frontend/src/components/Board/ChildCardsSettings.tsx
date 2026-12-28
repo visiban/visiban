@@ -339,7 +339,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
                   </button>
                 )}
                 {r.change && (() => {
-                  const cls = "mt-1 inline-flex max-sm:min-h-11 items-center text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
+                  const cls = "mt-1 inline-flex max-w-full max-sm:min-h-11 items-center [overflow-wrap:anywhere] text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
                   const to = `/boards/${r.change.id}?settings=rules`;
                   return inRouter
                     ? <Link to={to} className={cls}>Change on {r.change.name}</Link>

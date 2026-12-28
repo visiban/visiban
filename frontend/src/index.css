@@ -223,6 +223,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: rgb(var(--canvas));
   color: rgb(var(--fg));
+  /* A name typed without spaces wraps instead of leaving its box (#2883). Inherited everywhere, and it changes
+     nothing that already fits. It does not lower min-content width, so a flex item still needs `min-w-0`:
+     `src/test/nameLayout2883.test.ts` checks that. */
+  overflow-wrap: break-word;
+}
+
+/* Browsers keep a fieldset as wide as its longest word, so a long name inside it could not wrap (#2883). */
+fieldset {
+  min-width: 0;
 }
 
 /*

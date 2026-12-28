@@ -230,8 +230,8 @@ export function CenteredHeader({ title, subtitle, headingRef }: { title: ReactNo
   return (
     <div className="mb-6 flex flex-col items-center gap-3 text-center">
       <BrandTile />
-      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-xl font-semibold text-fg focus:outline-none">{title}</h1>
-      {subtitle && <div className="text-sm text-fg-secondary">{subtitle}</div>}
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="max-w-full text-xl font-semibold text-fg focus:outline-none">{title}</h1>
+      {subtitle && <div className="max-w-full text-sm text-fg-secondary">{subtitle}</div>}
     </div>
   );
 }
@@ -257,8 +257,8 @@ export function StatusCard({ title, tone = "neutral", children, actions, heading
     <div data-testid={testId} data-tone={tone} className="flex flex-col items-center gap-3 text-center">
       <BrandTile />
       <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${mark}`}>{glyph}</span>
-      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-xl font-semibold text-fg focus:outline-none">{title}</h1>
-      {children && <div className="text-sm text-fg-secondary">{children}</div>}
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="max-w-full text-xl font-semibold text-fg focus:outline-none">{title}</h1>
+      {children && <div className="max-w-full text-sm text-fg-secondary">{children}</div>}
       {actions && <div className="mt-2 flex w-full flex-col gap-2">{actions}</div>}
     </div>
   );

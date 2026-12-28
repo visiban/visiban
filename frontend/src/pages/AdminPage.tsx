@@ -93,7 +93,7 @@ function LoadError({ message, onRetry, headingRef }: {
 }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[10px] border border-danger/40 bg-danger/10 px-4 py-3">
-      <p className="text-sm text-danger-on-tint">{message}</p>
+      <p className="min-w-0 text-sm text-danger-on-tint">{message}</p>
       <Button variant="secondary" onClick={() => { headingRef.current?.focus(); onRetry(); }}>Retry</Button>
     </div>
   );

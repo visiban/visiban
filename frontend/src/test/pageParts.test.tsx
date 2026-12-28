@@ -144,7 +144,7 @@ describe("FilterPill", () => {
     const mine = screen.getByRole("button", { name: "Mine 0" });
     expect(mine).toHaveAttribute("aria-pressed", "false");
     expect(mine.className).toContain("bg-surface border-line-strong font-medium");
-    expect(mine.className).toContain("h-[34px]");
+    expect(mine.className).toContain("min-h-[34px]");
     expect(mine).toHaveClass("[@media(pointer:coarse)]:min-h-11", "[@media(pointer:coarse)]:min-w-11");
     fireEvent.click(mine);
     expect(onClick).toHaveBeenCalledTimes(1);

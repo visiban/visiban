@@ -293,7 +293,7 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                         </td>
                         <td className="px-3 py-2 text-fg-muted">{formatDate(row.expires_at)}</td>
                         <td className="px-3 py-2 text-fg-secondary">
-                          {row.created_by_username ?? (
+                          {row.created_by_username ? <div className="max-w-[14rem]">{row.created_by_username}</div> : (
                             <span className="text-fg-secondary">Account removed</span>
                           )}
                         </td>

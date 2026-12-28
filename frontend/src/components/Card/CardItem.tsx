@@ -1520,7 +1520,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           drawn: label.name,
           sr: `Label: ${label.name}`,
           node: (
-            <span data-testid="card-label-chip" className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-xs leading-tight text-fg-secondary">
+            <span data-testid="card-label-chip" className="inline-flex max-w-full items-center gap-1 [overflow-wrap:anywhere] rounded border border-line px-1.5 py-0.5 text-xs leading-tight text-fg-secondary">
               <span aria-hidden="true" data-testid="card-label-dot" className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
               {label.name}
             </span>

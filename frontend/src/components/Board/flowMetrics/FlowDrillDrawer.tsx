@@ -218,7 +218,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
               </span>
               {row.note && <span className="text-xs text-fg-tertiary">{row.note}</span>}
             </span>
-            <span className="text-xs text-fg-tertiary sm:shrink-0">
+            <span className="min-w-[8ch] text-xs text-fg-tertiary">
               {formatDate(row.ts, timeZone)}
               {row.actor ? ` · ${row.actor.display_name || row.actor.username}` : ""}
             </span>
@@ -250,11 +250,11 @@ function CardBody({
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-fg-tertiary">Owner</dt>
-        <dd className="text-fg-secondary">{ownerName(card)}</dd>
+        <dd className="min-w-0 text-fg-secondary">{ownerName(card)}</dd>
         {selection.facts.map((fact) => (
           <div key={fact.label} className="contents">
             <dt className="text-fg-tertiary">{fact.label}</dt>
-            <dd className="font-mono text-fg-secondary">{fact.value}</dd>
+            <dd className="min-w-0 font-mono text-fg-secondary">{fact.value}</dd>
           </div>
         ))}
       </dl>
@@ -444,7 +444,7 @@ function ColumnBody({
             <tbody>
               {selection.subColumns.map((sub) => (
                 <tr key={sub.name} className="border-t border-line">
-                  <th scope="row" className="font-normal text-left py-1 text-fg-secondary">
+                  <th scope="row" className="font-normal text-left py-1 text-fg-secondary [overflow-wrap:anywhere]">
                     {sub.name}
                     {sub.isWait && <span className="ml-2 text-xs font-medium text-fg-tertiary uppercase tracking-wide">Wait</span>}
                   </th>

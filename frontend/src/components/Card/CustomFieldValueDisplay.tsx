@@ -116,14 +116,15 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // with no border or pill, label in tertiary text and value in the body color.
     const band = variant === "band";
     const wrapFull = band && !!full;
-    const clip = wrapFull ? "break-words" : "truncate min-w-0";
+    // #2883: the pair wraps too, so a long name takes its own line instead of squeezing a short value.
+    const clip = wrapFull ? "break-words min-w-0" : "truncate min-w-0";
     const bandText = (max: number) => (wrapFull ? displayText : chipValueText(definition, displayText, max));
     // Same neutral bordered chip as the card face — not a fourth pill
     // treatment. Two deviations the surface forces: the swimlane header band
     // (#2271) has room, so a value gets max-w-full and 20 characters rather than 16.
     // overflow-hidden is a backstop, not the truncation mechanism: every child
     // keeps min-w-0 + truncate, and py-0.5 must stay >= the 2px focus ring.
-    const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
+    const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${wrapFull ? "flex-wrap " : ""}${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
     // #2217: a crossed threshold, on the band only. The words go in the title, the reveal's tooltip and an sr-only suffix.
     const { level, phrase } = band ? laneThreshold(definition, value, valid, userTimezone) : { level: "none" as const, phrase: "" };
     const marked = level !== "none";

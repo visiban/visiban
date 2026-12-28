@@ -18,7 +18,7 @@ export default function PhoneSheetHeader({ title, onClose, titleId }: { title: s
     <div className="sticky top-0 z-10 bg-surface pt-2 pb-1" data-testid="phone-sheet-header">
       <div aria-hidden="true" data-testid="phone-sheet-handle" className="mx-auto mb-1 h-1 w-10 rounded-full bg-line-strong" />
       <div className="flex items-center justify-between gap-2">
-        <h2 id={titleId} className="text-base font-semibold text-fg">{title}</h2>
+        <h2 id={titleId} className="min-w-0 text-base font-semibold text-fg">{title}</h2>
         <button
           type="button"
           aria-label="Close"

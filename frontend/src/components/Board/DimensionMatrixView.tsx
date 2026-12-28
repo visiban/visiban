@@ -501,8 +501,8 @@ export default function DimensionMatrixView({
               <Fragment key={row.id}>
                 {gh && (
                   <div role="row" data-testid="matrix-group-row" className="flex sticky left-0 w-full bg-surface border-b border-line px-3 py-1.5 text-sm">
-                    <div role="rowheader" className="flex flex-wrap gap-x-3">
-                      <span className="font-semibold text-fg">{gh.title}</span>
+                    <div role="rowheader" className="min-w-0 flex flex-wrap gap-x-3">
+                      <span className="min-w-0 font-semibold text-fg">{gh.title}</span>
                       {gh.note && <span className={gh.warning ? "text-warning font-semibold" : "text-fg-secondary"}>{gh.note}</span>}
                     </div>
                   </div>
@@ -682,7 +682,7 @@ const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focus
         data-r={rowIndex}
         data-c={0}
         onClick={() => onOpen(rowIndex, 0)}
-        className="sticky left-0 z-10 bg-surface px-3 py-2 border-r border-line cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+        className="sticky left-0 z-10 min-w-0 bg-surface px-3 py-2 border-r border-line cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
       >
         <p className="text-sm font-medium text-fg break-words">{row.title}</p>
         <p className="text-xs text-fg-secondary flex items-center gap-2 flex-wrap">
@@ -864,7 +864,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
         Checks {shown.length} of {all.length}
       </button>
       {open && (
-        <div role="dialog" aria-label="Checks" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
+        <div role="dialog" aria-label="Checks" className="absolute left-0 top-full mt-1 z-40 w-72 max-[599px]:fixed max-[599px]:inset-x-4 max-[599px]:top-auto max-[599px]:w-auto bg-surface border border-line-strong rounded-lg shadow-lg py-1">
           {ordered.map((d) => {
             const on = shownIds.has(d.id);
             const idx = shown.findIndex((x) => x.id === d.id);
@@ -977,7 +977,7 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
                         const c = r.dimensions[String(d.id)];
                         if (!c) return null;
                         return (
-                          <span key={d.id} className="mr-3 whitespace-nowrap">
+                          <span key={d.id} className="mr-3 inline-block max-w-full">
                             {c.resolution === "done" ? <><CheckIcon size={12} className="mr-1" /><span className="sr-only">Done: </span></> : `${TEXT_MARK[c.resolution]} `}{d.name}
                           </span>
                         );

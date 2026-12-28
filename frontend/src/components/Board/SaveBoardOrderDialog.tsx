@@ -63,7 +63,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
         {cardFilters && (
           <p className="m-0 flex items-start gap-2 rounded-md border border-line-strong px-2.5 py-2 text-fg" data-card-filter-line>
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="mt-0.5 shrink-0 text-fg-secondary"><path d="M2 4h12M4.5 8h7M6.5 12h3" /></svg>
-            <span>{cardFilters.field} is counting only cards that match your filters: <span className="font-semibold">{cardFilters.filters.join(", ")}</span>.</span>
+            <span className="min-w-0">{cardFilters.field} is counting only cards that match your filters: <span className="font-semibold">{cardFilters.filters.join(", ")}</span>.</span>
           </p>
         )}
         <div className="flex flex-col gap-1">

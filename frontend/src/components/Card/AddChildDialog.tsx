@@ -403,7 +403,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               type="submit"
               disabled={!ready}
               aria-describedby={parentArchived ? archivedReasonId : undefined}
-              className="bg-button-primary hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed text-on-primary text-sm px-4 py-1.5 max-sm:min-h-11 rounded font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="min-w-0 bg-button-primary hover:bg-button-primary-hover disabled:opacity-40 disabled:cursor-not-allowed text-on-primary text-sm px-4 py-1.5 max-sm:min-h-11 rounded font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {submitting ? "Adding…" : targetName ? `Add to ${targetName}` : "Add child"}
             </button>

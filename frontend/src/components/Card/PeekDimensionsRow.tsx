@@ -18,7 +18,7 @@ export default function PeekDimensionsRow({ data, className = "mt-3" }: { data: 
           {data.attention.map((line) => (
             <li key={line} className="flex items-start gap-1 text-warning-on-tint">
               <WarningIcon size={12} className="mt-px" />
-              <span>{line}</span>
+              <span className="min-w-0">{line}</span>
             </li>
           ))}
         </ul>

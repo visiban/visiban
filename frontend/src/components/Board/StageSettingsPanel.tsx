@@ -603,7 +603,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           {reapplied.length > 0 && (
             <ul id={reappliedId} data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
               {reapplied.map((w) => (
-                <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span>{reappliedRequirementLine(w)}</span></li>
+                <li key={w.fieldId} className="flex gap-2"><WarningIcon size={12} className="mt-1" /><span className="min-w-0">{reappliedRequirementLine(w)}</span></li>
               ))}
             </ul>
           )}
@@ -652,7 +652,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
             <ul className="mt-2 flex flex-col gap-1.5">
               {exceptions.map((e) => (
                 <li key={exKey(e)} className="flex items-center gap-2">
-                  <span className="flex-1 text-sm text-fg-secondary">{laneName(e.swimlaneId)}: {trackName(e.fieldKey)} is not applicable</span>
+                  <span className="flex-1 min-w-0 text-sm text-fg-secondary">{laneName(e.swimlaneId)}: {trackName(e.fieldKey)} is not applicable</span>
                   <button
                     type="button"
                     className={REMOVE}
