@@ -24,8 +24,8 @@ export function seed(): Seed {
   return JSON.parse(line.slice('SEED='.length)) as Seed
 }
 
-/** Sign in through the real login form and open the seeded board. */
-export async function openBoardAs(page: Page, data: Seed, who: Who) {
+/** Sign in through the real login form. */
+export async function signIn(page: Page, data: Seed, who: Who) {
   await page.goto('/')
   await page.getByLabel('Username or email').fill(data.users[who].username)
   await page.getByLabel('Password', { exact: true }).fill(data.password)
@@ -33,6 +33,11 @@ export async function openBoardAs(page: Page, data: Seed, who: Who) {
   // The button reads "Please wait…" while the request is in flight, so wait for
   // the whole form to go: navigating earlier would cancel the sign-in.
   await expect(page.getByRole('heading', { name: 'Sign in to Visiban' })).toHaveCount(0, { timeout: 30_000 })
+}
+
+/** Sign in and open the seeded board. */
+export async function openBoardAs(page: Page, data: Seed, who: Who) {
+  await signIn(page, data, who)
   await page.goto(`/boards/${data.boardId}`)
   await expect(cardFace(page, data.card.title)).toBeVisible()
 }
