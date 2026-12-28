@@ -69,6 +69,87 @@ describe('useLaneView load', () => {
     expect(result.current).toMatchObject({ status: 'failed', view: null })
   })
 
+  const givenUp = async (id: number) => {
+    const first = deferred<LaneViewState>()
+    get.mockReturnValueOnce(first.promise)
+    const hook = renderHook(() => useLaneView(id, true, true))
+    act(() => { vi.advanceTimersByTime(LANE_VIEW_WAIT_MS) })
+    return { first, result: hook.result }
+  }
+
+  it.each([
+    ['no view', 20, null],
+    ['a view that is off', 21, { ...manual([2, 1]), is_active: false }],
+  ])('takes a late answer with %s, which moves no lane', async (_name, id, view) => {
+    const { first, result } = await givenUp(id)
+    expect(result.current?.status).toBe('failed')
+    first.resolve(answer(view))
+    await flush()
+    expect(result.current).toMatchObject({ status: 'ready', view })
+  })
+
+  it.each([
+    ['a failed request', 22, (d: ReturnType<typeof deferred<LaneViewState>>) => d.reject(new Error('500'))],
+    ['an answer without a view', 23, (d: ReturnType<typeof deferred<LaneViewState>>) => d.resolve({} as LaneViewState)],
+  ])('does not count %s twice after giving up, and still refuses writes', async (_name, id, end) => {
+    const { first, result } = await givenUp(id)
+    end(first)
+    await flush()
+    expect(result.current).toMatchObject({ status: 'failed', loadFailures: 1 })
+    act(() => { result.current!.write(manual([1, 2])) })
+    await flush()
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('after giving up on a view that is on, Try again brings it and says it is working', async () => {
+    const { first, result } = await givenUp(24)
+    first.resolve(answer(manual([2, 1])))
+    await flush()
+    expect(result.current).toMatchObject({ status: 'failed', view: null, retrying: false })
+    const second = deferred<LaneViewState>()
+    get.mockReturnValueOnce(second.promise)
+    act(() => { result.current!.retryLoad() })
+    expect(result.current).toMatchObject({ status: 'failed', retrying: true, waiting: false })
+    // A retry is asked for, so the 2 second limit does not apply to it.
+    act(() => { vi.advanceTimersByTime(LANE_VIEW_WAIT_MS * 3) })
+    second.resolve(answer(manual([2, 1])))
+    await flush()
+    expect(result.current).toMatchObject({ status: 'ready', retrying: false, view: manual([2, 1]) })
+  })
+
+  it.each([
+    ['while the retry runs', 25, true],
+    ['after the retry answered', 26, false],
+  ])('ignores the first answer when it arrives %s', async (_name, id, whileRunning) => {
+    const { first, result } = await givenUp(id)
+    const second = deferred<LaneViewState>()
+    get.mockReturnValueOnce(second.promise)
+    act(() => { result.current!.retryLoad() })
+    await flush()
+    if (whileRunning) {
+      first.resolve(answer(null))
+      await flush()
+      expect(result.current).toMatchObject({ status: 'failed', retrying: true })
+    }
+    second.resolve(answer(manual([2, 1])))
+    await flush()
+    first.resolve(answer(null))
+    await flush()
+    expect(result.current).toMatchObject({ status: 'ready', view: manual([2, 1]) })
+  })
+
+  it('a late answer for a board that was left changes nothing on the next one', async () => {
+    const old = deferred<LaneViewState>()
+    get.mockReturnValueOnce(old.promise).mockResolvedValueOnce(answer(manual([2, 1])))
+    const hook = renderHook(({ id }) => useLaneView(id, true, true), { initialProps: { id: 27 } })
+    act(() => { vi.advanceTimersByTime(LANE_VIEW_WAIT_MS) })
+    hook.rerender({ id: 28 })
+    await flush()
+    old.resolve(answer(null))
+    await flush()
+    expect(hook.result.current).toMatchObject({ status: 'ready', view: manual([2, 1]) })
+  })
+
   it('a failed load refuses every write, counts each failure, and a retry brings the record', async () => {
     get.mockRejectedValueOnce(new Error('500')).mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce(answer(manual([2, 1])))
     const { result } = renderHook(() => useLaneView(3, true, true))

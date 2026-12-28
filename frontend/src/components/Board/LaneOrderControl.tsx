@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type FocusEvent as ReactFocusEvent } from "react";
 import { SECTION_LABEL } from "../shared/sectionLabel";
 import PhoneSheetHeader from "../shared/PhoneSheetHeader";
 import { createPortal } from "react-dom";
@@ -42,7 +42,9 @@ export const LANE_PIN_CHIPS_MAX = 8;
 const BOARD_ORDER = "__board__";
 const ONLY_YOU = "Only you see this order.";
 const MINE_HELP = "Only you see this order. It follows you to every device. Teammates still see the board order.";
-const NOT_LOADED = "Your view didn't load. Showing the board order.";
+// The app does not know whether there is a view, so neither text says there is one (#3580).
+const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
+const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
 const NOT_SAVED = "Your view wasn't saved. It will be lost when you leave this board.";
 const NOTHING = "__nothing__";
 
@@ -250,6 +252,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const shownIds = () => (live?.displayed ?? state.ordered).map((l) => l.id);
   const chooseMyOrder = () => { myView?.myOrder(shownIds()); announce(`My order. ${ONLY_YOU}`); };
   const loadFailed = myView?.status === "failed";
+  // Different words after Try again, so a second failure can be seen as well as heard.
+  const notLoaded = (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
   const unsaved = !!myView?.saveFailures;
   // Said for every way it comes on: the switch, Undo, a load that worked on the second try, a link's sort cleared.
   const wasMine = useRef(!!mine);
@@ -257,8 +261,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
     if (mine && !wasMine.current) announce(ONLY_YOU);
     wasMine.current = !!mine;
   }, [mine, announce]);
-  // Reset and Try again remove their own line, some time after the press. Focus then goes to the Lanes control,
-  // unless the person has moved on.
+  // Reset and Try again remove their own line, some time after the press, and a slow load can remove it under a
+  // focused Try again. Focus then goes to the Lanes control, unless the person has moved on.
   const pressedMyView = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     const b = pressedMyView.current;
@@ -432,7 +436,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           ))}
         </div>
       ))}
-      {loadFailed && <MyViewFailure line="myview-load" text={NOT_LOADED} count={myView.loadFailures} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(myView.retryLoad)} />}
+      {loadFailed && <MyViewFailure line="myview-load" text={notLoaded} count={myView.loadFailures} busy={myView.retrying} onFocus={(e) => { pressedMyView.current = e.currentTarget; }} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(myView.retryLoad)} />}
       {unsaved && <MyViewFailure line="myview-save" text={NOT_SAVED} count={myView!.saveFailures} className={lineCls("myview-save", "max-[599px]:sr-only")} onRetry={myViewAction(myView?.retrySave)} />}
     </>
   );
@@ -528,7 +532,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           {myView && mode !== "reorder" && (
             <ScopeSwitch
               mine={!!mine}
-              blocked={myView.status === "ready" ? null : NOT_LOADED}
+              blocked={myView.status === "ready" ? null : notLoaded}
               onChange={(on) => { if (on) myView.justForMe(shownIds()); else apply(null); }}
             />
           )}
@@ -671,11 +675,12 @@ function ScopeSwitch({ mine, blocked, onChange }: { mine: boolean; blocked: stri
 }
 
 /** My view did not load or save (#2705). Keyed by `count`, so a retry that fails again is said again. */
-function MyViewFailure({ line, text, count, className, onRetry }: { line: string; text: string; count: number; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
+function MyViewFailure({ line, text, count, busy = false, className, onRetry, onFocus }: { line: string; text: string; count: number; busy?: boolean; onFocus?: (e: ReactFocusEvent<HTMLButtonElement>) => void; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
   return (
     <div data-status-line={line} className={`flex flex-wrap items-center gap-x-2 text-xs ${className}`}>
       <span role="alert" className="min-w-0 text-danger"><span key={count}>{text}</span></span>
-      <button type="button" className={linkButton} onClick={onRetry}>Try again</button>
+      {/* aria-disabled, not disabled: focus stays on the button while it runs. */}
+      <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${linkButton} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:no-underline`} onFocus={onFocus} onClick={(e) => { if (!busy) onRetry(e); }}>{busy ? "Retrying…" : "Try again"}</button>
     </div>
   );
 }

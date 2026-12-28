@@ -143,7 +143,7 @@ describe('Save as board order (#2699)', () => {
       .mockResolvedValueOnce({ data: lanesInOrder([1, 2, 3]) })
     const write = vi.fn()
     const api = (on: boolean) => ({
-      status: 'ready', view: on ? { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 2, 1] } : null, loadFailures: 0, saveFailures: 0,
+      status: 'ready', view: on ? { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 2, 1] } : null, loadFailures: 0, retrying: false, saveFailures: 0,
       boardOrderChange: null, newLanes: new Set(), waiting: false, write, reset: vi.fn(), retryLoad: vi.fn(), noticeLanes: vi.fn(), ownLane: vi.fn(),
       noteBoardOrderChange: vi.fn(), refreshBoardOrderChange: vi.fn(), boardOrderSeen: vi.fn(),
     }) as LaneViewApi

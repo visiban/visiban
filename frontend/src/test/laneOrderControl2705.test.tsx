@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
-import type { LaneView, LaneViewWrite, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
+import type { LaneView, LaneViewState, LaneViewWrite, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { useLaneSort } from '../hooks/useLaneSort'
 import { useLaneView } from '../hooks/useLaneView'
@@ -12,6 +12,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 
 // #2705 — "Who sees this order": what My view shows, saves and says in the Lane order popover.
 
+import { LANE_VIEW_WAIT_MS } from '../hooks/useLaneView'
 vi.mock('../api/boards', () => ({ getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn(), markLaneViewSeen: vi.fn(async () => undefined) }))
 const get = vi.mocked(getLaneView)
 const put = vi.mocked(saveLaneView)
@@ -207,16 +208,55 @@ describe('Who sees this order (#2705)', () => {
   it('says a failed load, blocks Just for me, and Try again brings the view', async () => {
     get.mockRejectedValueOnce(new Error('500'))
     const { user } = await renderControl({ view: { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] } })
-    expect(await failure()).toHaveTextContent("Your view didn't load. Showing the board order.")
+    expect(await failure()).toHaveTextContent("Couldn't check for a saved view. Showing the board order.")
     const dialog = await open(user)
     const me = dialog.getByRole('button', { name: 'Just for me' })
     expect(me).toHaveAttribute('aria-disabled', 'true')
-    expect(me).toHaveAccessibleDescription("Your view didn't load. Showing the board order.")
+    expect(me).toHaveAccessibleDescription("Couldn't check for a saved view. Showing the board order.")
     await user.click(me)
     expect(put).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo']))
     expect(document.querySelector('[data-status-line^="myview-"]')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('shows Try again working, keeps focus on it, and words a second failure differently', async () => {
+    get.mockRejectedValueOnce(new Error('500'))
+    const { user } = await renderControl()
+    await failure()
+    let fail!: (e: Error) => void
+    get.mockReturnValueOnce(new Promise((_res, rej) => { fail = rej }))
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    await user.click(retry)
+    expect(retry).toHaveTextContent('Retrying…')
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
+    expect(retry).toHaveAttribute('aria-busy', 'true')
+    expect(retry).toHaveFocus()
+    const calls = get.mock.calls.length
+    await user.click(retry)
+    expect(get).toHaveBeenCalledTimes(calls)
+    const before = (await failure()).firstChild
+    await act(async () => { fail(new Error('500')) })
+    const after = await failure()
+    expect(after).toHaveTextContent("Still couldn't check for a saved view. Showing the board order.")
+    // A new node inside the alert, so it is announced again.
+    expect(after.firstChild).not.toBe(before)
+    expect(retry).toHaveTextContent('Try again')
+    expect(retry).not.toHaveAttribute('aria-disabled')
+    expect(retry).toHaveFocus()
+    const dialog = await open(user)
+    expect(dialog.getByRole('button', { name: 'Just for me' })).toHaveAccessibleDescription("Still couldn't check for a saved view. Showing the board order.")
+  })
+
+  it('keeps focus in place when a slow answer removes the line under a focused Try again', async () => {
+    let answer!: (v: LaneViewState) => void
+    get.mockReturnValueOnce(new Promise((res) => { answer = res }))
+    await renderControl()
+    await waitFor(() => expect(document.querySelector('[data-status-line="myview-load"]')).not.toBeNull(), { timeout: LANE_VIEW_WAIT_MS + 1000 })
+    act(() => { screen.getByRole('button', { name: 'Try again' }).focus() })
+    await act(async () => { answer({ view: null, board_order_change: null }) })
+    expect(document.querySelector('[data-status-line="myview-load"]')).toBeNull()
     expect(trigger()).toHaveFocus()
   })
 
