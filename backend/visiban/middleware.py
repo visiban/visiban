@@ -137,10 +137,11 @@ class SignInMethodsMiddleware:
     """Accept GET, HEAD and POST on allauth's views; answer 405 to any other method.
 
     Covers the provider login and callback URLs of every provider (OIDC
-    included) and the other allauth pages under ``/accounts/``, including
-    subclasses of them and providers installed later. Those pages are links and
-    HTML forms, so they need no other method. HEAD reaches this as GET
-    (``HeadAsGetMiddleware``).
+    included) and the pages allauth's own views render under ``/accounts/``,
+    including subclasses of those views and providers installed later. Those
+    pages are links and HTML forms, so they need no other method. HEAD reaches
+    this as GET (``HeadAsGetMiddleware``). Pages that only redirect are
+    unchanged.
 
     DRF views are left to DRF's own method handling, even where one inherits
     from an allauth view (the REST email verification endpoint does).

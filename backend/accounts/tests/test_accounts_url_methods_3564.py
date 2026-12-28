@@ -1,6 +1,8 @@
-"""Sign-in URLs under ``/accounts/`` accept GET, HEAD and POST only (#3564).
+"""Request methods on the URLs under ``/accounts/`` (#3564).
 
-Every other method gets a 405.
+Provider sign-in and callback URLs, and the pages allauth's own views render,
+accept GET, HEAD and POST; every other method gets a 405. Pages that only
+redirect are unchanged.
 The URL list comes from the resolver, so a view added under ``accounts/`` later
 is exercised here without editing a hand-written list.
 """
@@ -88,7 +90,7 @@ class AccountsUrlMethodTests(TestCase):
             self.assertIn(url, ALLAUTH_URLS)
         self.assertIn("/accounts/email/", ALLAUTH_URLS)
 
-    def test_other_methods_are_refused_on_every_sign_in_url(self):
+    def test_other_methods_are_refused_on_every_allauth_view_url(self):
         for url in ALLAUTH_URLS:
             for method in REFUSED:
                 for signed_in in (False, True):
@@ -97,7 +99,7 @@ class AccountsUrlMethodTests(TestCase):
                         self.assertEqual(response.status_code, 405)
                         self.assertEqual(response["Allow"], ALLOW)
 
-    def test_options_and_trace_under_accounts(self):
+    def test_accounts_urls_leave_state_unchanged(self):
         for url in ALL_ACCOUNTS_URLS:
             for method in ("OPTIONS", "TRACE"):
                 for signed_in in (False, True):

@@ -64,7 +64,7 @@ Users with a password-based account can reset their own password from the login 
 - A reset link already in an inbox (`/accounts/password/reset/key/<uid>-<key>/`) redirects to the app's reset page with the same uid and key and works until it expires.
 - A malformed link under `/accounts/password/reset/key/` redirects to `/forgot-password`.
 - The other pages under `/accounts/` stay mounted on purpose: `login/`, `login/code/confirm/`, `logout/`, `inactive/` and `reauthenticate/` (sign-in, sign-out and the inactive-account flow), `signup/`, `email/` and `confirm-email/` (project overrides or redirects to the app), and the social pages (`3rdparty/*`, its `social/*` aliases, and each configured provider's login and callback routes), which SSO needs.
-- *Changed in 1.3.* Provider sign-in URLs, and the other sign-in pages allauth serves under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. A CORS preflight is answered as before.
+- *Changed in 1.3.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before.
 
 Nothing changes for SSO sign-in or the reset email sent from the app.
 
