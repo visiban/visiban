@@ -122,7 +122,7 @@ The backend reads the password as `REDIS_URL_PASSWORD` and percent-encodes it in
 
 **Existing installs keep working unchanged.** With `existingSecret` empty (the default), a password embedded in `externalRedis.url` is used exactly as before. To move it into a Secret, create the Secret, then in one `helm upgrade` set `externalRedis.existingSecret` and remove the password from both URLs. If the password contains `/`, `@`, `%`, or other reserved characters, put the plain value in the Secret, not the percent-encoded form from your old URL, or it is encoded twice.
 
-**Rotating it:** As with the bundled Valkey, changing the password in the Secret restarts nothing by itself. After you rotate it, run `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend`. Scheduled jobs pick up the new value on their next run.
+**Rotating it:** As with the bundled Valkey, changing the password in the Secret restarts nothing by itself. After you rotate it, run `kubectl -n <namespace> rollout restart deployment -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (backend,analytics)'`. Scheduled jobs pick up the new value on their next run.
 
 ## Bundled Valkey
 
@@ -193,12 +193,12 @@ Set `valkey.auth.enabled=true` and **exactly one** password source. The install 
 
 ```bash
 kubectl -n <namespace> rollout restart statefulset,deployment \
-  -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (valkey,backend)'
+  -l 'app.kubernetes.io/instance=<release>,app.kubernetes.io/component in (valkey,backend,analytics)'
 ```
 
-That label selector matches the Valkey StatefulSet (`<release>-valkey`) and the backend Deployment (`<fullname>-backend`: `visiban-backend` for a release named `visiban`, `my-release-visiban-backend` for `my-release`), and nothing else, whatever the release is called.
+That label selector matches the Valkey StatefulSet (`<release>-valkey`), the backend Deployment (`<fullname>-backend`: `visiban-backend` for a release named `visiban`, `my-release-visiban-backend` for `my-release`) and the analytics Deployment (`<fullname>-analytics`), and nothing else, whatever the release is called.
 
-**Watch out:** Until both restart, the backend can't reach Valkey, so do this at a quiet moment. Scheduled jobs pick up the new password on their next run. Turning auth on or off, or switching between the two sources, changes the pod specs, so that `helm upgrade` restarts both without this step.
+**Watch out:** Until they restart, the backend and analytics can't reach Valkey, so do this at a quiet moment. Scheduled jobs pick up the new password on their next run. Turning auth on or off, or switching between the two sources, changes the pod specs, so that `helm upgrade` restarts them without this step.
 
 **Where the password goes:** It can contain any character, including `/`, `@`, `:`, and `$`. It never appears in a ConfigMap, a plain environment value, or a URL the chart renders.
 
@@ -213,6 +213,7 @@ For a password-protected Valkey or Redis outside the cluster, see [Password for 
 Every pod the chart renders runs non-root, read-only, and with no capabilities. That covers every long-running or scheduled workload:
 
 - the backend Deployment, including its `migrate`, `collectstatic`, and `bootstrap` init containers
+- the analytics Deployment, including its init containers
 - the frontend (nginx) Deployment
 - the bundled PostgreSQL and Valkey StatefulSets
 - the [scheduled jobs](#scheduled-jobs) CronJobs
@@ -236,12 +237,12 @@ Each of them runs:
 
 The bundled Valkey needs no `/tmp` mount. It only ever writes to `/data` and `/etc/valkey`, which are already `emptyDir`/`ConfigMap` mounts.
 
-**What you can override:** The bundled Valkey's hardening (chart 0.5.0) is fixed. You can override the backend Deployment's, the bundled PostgreSQL StatefulSet's (chart 0.6.0), and the frontend Deployment's (chart 0.7.0):
+**What you can override:** The bundled Valkey's hardening (chart 0.5.0) is fixed. You can override the backend and analytics Deployments' (one setting for both), the bundled PostgreSQL StatefulSet's (chart 0.6.0), and the frontend Deployment's (chart 0.7.0):
 
 | Key | Default | Purpose |
 |---|---|---|
-| `backend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 1001`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the backend Deployment. |
-| `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
+| `backend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 1001`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the backend and analytics Deployments. |
+| `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend and analytics container (init and app). |
 | `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. |
 | `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
 | `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment |
@@ -292,12 +293,12 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-versi
 
 - Ingress controller → frontend (port 8080, the frontend container's own listen port; the frontend Service itself still fronts port 80 by default)
 - Frontend (and the `helm test` probe) → backend (port 8000)
-- Frontend → backend analytics container (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
-- The peers you list in `metrics.networkPolicy.from` → the metrics ports (9464 and 9465), only while [operational metrics](monitoring.md#operational-metrics) are on. The list is empty by default, which admits nobody
-- Backend → PostgreSQL (port 5432)
-- Backend → Valkey (port 6379)
+- Frontend → analytics pods (port 8001, only while `backend.analyticsProcess.enabled`; see [Analytics process](configuration-network.md#analytics-process))
+- The peers you list in `metrics.networkPolicy.from` → the metrics port (9464) on the backend and analytics pods, only while [operational metrics](monitoring.md#operational-metrics) are on. The list is empty by default, which admits nobody
+- Backend and analytics → PostgreSQL (port 5432)
+- Backend and analytics → Valkey (port 6379)
 
-The backend entry covers migrations too, because they run as an init container of the backend pod and carry its labels. All other ingress to Visiban pods is denied.
+The backend and analytics entries cover migrations too, because they run as an init container of those pods and carry their labels. All other ingress to Visiban pods is denied.
 
 !!! warning "Your CNI must *enforce* NetworkPolicy, not just accept it"
     You need Calico, Cilium, or a managed equivalent.
@@ -345,7 +346,7 @@ To use an `emptyDir` instead (data lost on pod restart):
 
 ## Scaling
 
-Each backend pod runs two server processes by default (the `backend` container and the `analytics` container, see [Analytics process](configuration-network.md#analytics-process)); replicas multiply both.
+Analytics runs as its own Deployment by default (see [Analytics process](configuration-network.md#analytics-process)); its replica count follows the backend's unless you set it.
 
 The chart defaults to one replica of each workload. Before you raise `backendReplicaCount`, work through [Scaling](../architecture/scaling.md#application-server-daphne-asgi): media storage, rollouts, and disruption budgets all need attention.
 
@@ -405,7 +406,7 @@ On Ubuntu 26.04, a fresh install can stay unready for good. AppArmor denies sign
 **What you see:**
 
 - The PostgreSQL pod restarts in a loop, because its liveness probe keeps killing it.
-- The backend pod stays in `Init:0/3`.
+- The backend pod stays in `Init:0/3` (analytics pods in `Init:0/2`).
 - The PostgreSQL log shows these lines:
 
 ```text
@@ -483,7 +484,7 @@ The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `
 
 No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install.
 
-Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each.
+Their shutdown and restart paths were checked on 2026-12-17 on the same Ubuntu 26.04.1 node, on a second release of the chart. The backend Deployment (both its containers: analytics ran beside the backend then) and the frontend Deployment were restarted with `kubectl rollout restart`, and the Valkey pod was deleted, once each.
 
 All of them came back, the Valkey pod finished shutting down in under a second, and the kernel log showed no `operation="signal"` denials. The webhook dispatcher was not deployed on that release, so it was not checked.
 
@@ -555,14 +556,17 @@ Coming from a release that used PostgreSQL 16, export your data first: major ver
 
 The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
 
-1. **Set the names once, and stop the writers:** remove the backend HorizontalPodAutoscaler if you enabled it (it would scale the backend back up), scale the backend and the webhook dispatcher to zero, and suspend the scheduled-job CronJobs if you enabled them:
+1. **Set the names once, and stop the writers:** remove the backend HorizontalPodAutoscaler if you enabled it (it would scale the backend back up), scale the backend, analytics and the webhook dispatcher to zero, and suspend the scheduled-job CronJobs if you enabled them:
    ```bash
    NS=visiban
    RELEASE=visiban
    BACKEND=visiban-backend   # the backend Deployment (kubectl -n "$NS" get deploy)
+   ANALYTICS=visiban-analytics   # the analytics Deployment, if enabled
    DISPATCHER=visiban-webhook-dispatcher   # the webhook dispatcher Deployment, if enabled
    kubectl -n "$NS" delete hpa "$BACKEND" --ignore-not-found
    kubectl -n "$NS" scale deployment/"$BACKEND" --replicas=0
+   # The analytics Deployment (1.3+); NotFound is fine
+   kubectl -n "$NS" scale deployment/"$ANALYTICS" --replicas=0
    # NotFound is fine if you don't run the dispatcher
    kubectl -n "$NS" scale deployment/"$DISPATCHER" --replicas=0
    for cj in $(kubectl -n "$NS" get cronjob -o name); do
@@ -592,7 +596,7 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    kubectl -n "$NS" delete pvc "data-$RELEASE-postgresql-0"
    ```
 
-5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. Both keys were added in 1.3, and a 1.2 chart rejects them, so leave those two `--set` lines out there.
+5. **Upgrade the Helm release with the backend still at zero** and the autoscaler and webhook dispatcher off, whatever your values file says. These keys were added in 1.3, and a 1.2 chart rejects them, so leave those three `--set` lines out there.
 
     This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
    ```bash
@@ -600,11 +604,12 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
      --set-string postgresql.auth.password="$PG_PASSWORD" \
      --set backendReplicaCount=0 \
      --set backendAutoscaling.enabled=false \
+     --set backend.analyticsProcess.enabled=false \
      --set webhooks.dispatcher.enabled=false
    kubectl -n "$NS" rollout status statefulset/"$RELEASE-postgresql" --timeout=180s
    ```
 
-6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without the three overrides from step 5, so your values file applies again) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
+6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without the overrides from step 5, so your values file applies again) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
    ```bash
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- dropdb -U visiban --force --if-exists visiban
    kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- createdb -U visiban visiban

@@ -50,9 +50,9 @@ One Analytics request's memory grows with the movement rows it holds, so the siz
 baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_MAX_MOVEMENTS) < the pod's memory limit
 ```
 
-- **Two server processes by default:** since 1.3 the bundled proxies send board analytics to a second `daphne` process, the [analytics process](configuration-network.md#analytics-process) (Compose: the `backend-analytics` service; Helm: the `analytics` container in the backend pod, with its own memory limit). The limits are counted in each process, not across them.
+- **Two server processes by default:** since 1.3 the bundled proxies send board analytics to a second `daphne` process, the [analytics process](configuration-network.md#analytics-process) (Compose: the `backend-analytics` service; Helm: the `<fullname>-analytics` Deployment, with its own memory limit). The limits are counted in each process, not across them.
     - Apply the formula to the analytics process on its own: it serves the REST analytics requests, so its baseline plus `ANALYTICS_MAX_CONCURRENT` requests must fit its own limit (Helm: `backend.analyticsProcess.resources`).
-    - The main process still serves the MCP analytics tools, which take slots from its own counter. So in the worst case a pod computes `2 × ANALYTICS_MAX_CONCURRENT` analytics requests at once, one set in each process, and one user can have `2` requests in flight in each.
+    - The main process still serves the MCP analytics tools, which take slots from its own counter. So in the worst case one of each process computes `2 × ANALYTICS_MAX_CONCURRENT` analytics requests at once, one set in each, and one user can have `2` requests in flight in each.
     - With the analytics process turned off, or behind a proxy that does not carry its route, everything runs in one process and the formula applies to it as before.
     - Replicas each get their own pod, so they need no change to the formula.
 
@@ -88,7 +88,7 @@ On a board with 11,990 active and 143,880 archived cards (about 3 years), one cu
 
 Each Analytics computation (REST or MCP), served or refused by these limits, writes one line to the console of the process that ran it, from the `boards.services.analytics_admission` logger.
 
-- With the [analytics process](configuration-network.md#analytics-process) on (the default), REST lines come from that process: `docker compose -f docker-compose.prod.yml logs backend-analytics` on Compose, `kubectl logs <backend pod> -c analytics` on Helm.
+- With the [analytics process](configuration-network.md#analytics-process) on (the default), REST lines come from that process: `docker compose -f docker-compose.prod.yml logs backend-analytics` on Compose, `kubectl logs deploy/<fullname>-analytics -c analytics` on Helm.
 - MCP lines stay in the main process (`backend`, or `-c backend` on Helm), as do REST lines when the analytics process is off or a custom proxy sends all of `/api/` to the main process:
 
 ```

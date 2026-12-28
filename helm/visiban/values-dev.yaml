@@ -56,8 +56,8 @@ backend:
     limits:
       cpu: 500m
       memory: 512Mi
-  # Keep the analytics container inside the same small footprint as the
-  # backend container; the chart default would let it use 1Gi.
+  # Keep the analytics pod inside the same small footprint as the
+  # backend pod; the chart default would let it use 1Gi.
   analyticsProcess:
     resources:
       requests:
