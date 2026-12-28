@@ -87,7 +87,7 @@ Open the Lane order popover. Under **Who sees this order**, choose **Just for me
     - When the last change does not name its author, for example one made through the API, the message reads "The board order was changed."
 - **If a change can't be saved**, it stays on screen with a warning and **Try again**.
 - **If My view can't be loaded**, the board order shows with "Couldn't check for a saved view. Showing the board order." and **Try again**. **Just for me** is unavailable until it loads, so a saved view is never overwritten.
-    - The board waits 2 seconds for it. A slower answer that would not move any lane, because you have no view or yours is off, clears the message by itself. A slower answer with a view that is on does not move the lanes; the message changes to "Your saved view is ready. Showing the board order until you apply it." and **Apply my view** applies it. If **Try again** gets no answer in 10 seconds, you can press it again.
+    - The board waits 2 seconds for it. A slower answer that would not move any lane, because you have no view or yours is off, clears the message by itself. A slower answer with a view that is on does not move the lanes; the message changes to "Your saved view is ready. Showing the board order until you apply it." and **Apply my view** applies it, turning off any sort that is on just for you. If **Try again** gets no answer in 10 seconds, you can press it again.
 
 An admin's moves in My view change only that admin's view. To change the board for everyone, choose **Board order** first.
 
