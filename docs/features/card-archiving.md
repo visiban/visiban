@@ -2,8 +2,6 @@
 
 <a id="card-archiving"></a>
 
-> **Added in 1.0**
-
 Click **Archive card** in the card detail panel to hide a card from the board. Its history stays, and you can unarchive it any time.
 
 Archiving is a soft-delete and is reversible; deletion is not. Archive a card that is complete or on hold but may be referenced later. Delete a card you no longer need at all.
@@ -26,7 +24,7 @@ Archived cards vanish from the board grid and drag-and-drop but still count in a
 
 **Yes, but:**
 
-- **View:** *(1.3+: opens the **Archived** tab of the Activity drawer, which you can also open from **Activity** in the board header; earlier versions open a separate panel)*
+- **View:** *(1.3+: opens the **Archived** tab of the Activity drawer, which you can also open from **Activity** in the board header)*
 
 **Permission:** member role or higher, for both archiving and unarchiving. Viewers and collaborators cannot.
 

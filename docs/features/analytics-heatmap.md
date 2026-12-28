@@ -61,7 +61,7 @@ A column with no card in any swimlane reads **No cards** in Current mode. CSV ex
 - The yellow boundary compares the unrounded average the same way: with a 14-day threshold at 50%, an average of 6.96 days shows as `7.0d` but stays uncolored. A threshold of `0` counts as 1 day for the colors.
 
 !!! note "Changed in 1.2"
-    The boundary is the share of the threshold used, as the setting says. A board on any value other than the default 50% has its yellow band in a different place than before 1.2.
+    The boundary is the share of the threshold used, as the setting says. It was inverted before, so a board on a value other than the default 50% sees its yellow band move; see [1.2 behavior changes](../administration/upgrade/1.2-behavior.md).
 
 | Color | Marker | Condition |
 |---|---|---|

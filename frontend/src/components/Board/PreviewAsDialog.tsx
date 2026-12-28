@@ -82,11 +82,9 @@ export function PreviewAsDialog({
       {rows.length === 0 && (
         <p className="mt-2 text-sm text-fg-muted">No one else on this board can be previewed. Admins and the owner can't be.</p>
       )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <p role="alert" className={error ? "mt-3 text-sm text-danger" : "sr-only"}>
+        {error}
+      </p>
     </ModalWrapper>
   );
 }

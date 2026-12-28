@@ -123,7 +123,7 @@ ws.onmessage = (event) => {
 
 ws.onclose = (event) => {
   // Since 1.3 a refused handshake arrives here as 4001 or 4003 too, right
-  // after onopen (#2145). A handshake 1011 (a server outage) still arrives as
+  // after onopen. A handshake 1011 (a server outage) still arrives as
   // a failed connection, 1006, and is retried like any other drop.
   if (event.code === 4001) {
     // not authenticated — redirect to login

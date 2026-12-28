@@ -290,7 +290,7 @@ Creating the board broadcasts `board.created` on the same channels as the native
 |---|---|---|
 | `400 Bad Request` | `{"detail": "...", "code": "..."}` | The request, the file or the `mapping` is invalid (causes below) |
 | `401 Unauthorized` | `{"detail": "Authentication credentials were not provided.", "code": "not_authenticated"}` | Caller is not authenticated. |
-| `403 Forbidden` | `{"detail": "...", "code": "permission_denied"}` | `group_id` was supplied for a group the caller can see but is not an admin of (since 1.2), or the account has a pending password or username change |
+| `403 Forbidden` | `{"detail": "...", "code": "permission_denied"}` | `group_id` was supplied for a group the caller can see but is not an admin of, or the account has a pending password or username change |
 | `404 Not Found` | `{"detail": "...", "code": "not_found"}` | `group_id` does not match a group that exists and is visible to the caller |
 | `413 Content Too Large` | `{"detail": "File too large. The maximum size for a Trello import is 25 MB.", "code": "file_too_large"}` | The file is larger than `IMPORT_MAX_SIZE_BYTES` |
 | `429 Too Many Requests` | `{"detail": "Request was throttled. ...", "code": "throttled"}` | Rate limit exceeded; see **Rate limits** above. |
@@ -300,7 +300,7 @@ Creating the board broadcasts `board.created` on the same channels as the native
 - **`400 Bad Request`, request and file:** neither or both of `dry_run` / `confirm` given; `file` missing; the file is not valid UTF-8 JSON or is nested too deeply; it is not a Trello export (`lists` and `cards` are required); a schema or type error (the message names the offending field); or an [import cap](#post-apiv1boardsimporttrello) is exceeded.
 - **`400 Bad Request`, `mapping`:** `mapping` is not a JSON object, has an unknown key, has a wrong type, lists a label that is not a named label in the export, or uses a `default_swimlane_name` that collides with a mapped label.
 - **`400 Bad Request`, on `confirm`:** `file_sha256` does not match the uploaded file, or there are no lists to import (for example, every list is archived and `include_archived_lists` is `false`).
-- **`404 Not Found`:** *(1.2+)* also returned, with nothing created, when the group is deleted while the import runs. A group delete that arrives while an import into it is in flight waits for it and then detaches the new board from the group.
+- **`404 Not Found`:** also returned, with nothing created, when the group is deleted while the import runs. A group delete that arrives while an import into it is in flight waits for it and then detaches the new board from the group.
 - **`413 Content Too Large`:** the native import endpoint returns `400` for an oversized file.
 
 ---

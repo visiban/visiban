@@ -472,9 +472,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                   >
                     <span aria-hidden="true">×</span>
                   </button>
-                  {pasteError?.key === r.key && (
-                    <p role="alert" className="basis-full ml-10 text-xs text-danger">{pasteError.message}</p>
-                  )}
+                  <p role="alert" className={(pasteError?.key === r.key) ? "basis-full ml-10 text-xs text-danger" : "sr-only"}>{(pasteError?.key === r.key) ? pasteError.message : null}</p>
                   {field?.is_dimension && r.operator === "satisfied" && (
                     <p className="basis-full ml-10 text-xs text-fg-tertiary">Not applicable in a swimlane counts as done.</p>
                   )}

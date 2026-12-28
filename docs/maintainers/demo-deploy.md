@@ -4,7 +4,7 @@ An operator must check the hosted demo's preconditions by hand, because no CI jo
 
 **Why it matters:** CI proves the chart on kind, not the real node or Cloudflare, so an unchecked precondition fails only in production.
 
-**The big picture:** This page covers how the public demo is deployed. The chart side (values, guards, seed and reset, egress policy,
+This page covers how the public demo is deployed. The chart side (values, guards, seed and reset, egress policy,
 `helm test`) is documented for everyone in
 [Public demo mode](../administration/demo-mode.md); what follows is
 the one real deployment.
@@ -28,16 +28,15 @@ the one real deployment.
 | Exposure | The node's existing Cloudflare Tunnel (`cloudflared`, TruePPM ADR-0658 D9) |
 | Values | `helm/visiban/values-demo.yaml` plus an uncommitted secrets file |
 
-**Yes, but:**
-
 - **Exposure:** there is no Ingress, no ingress controller and no cert-manager.
 
-**The big picture:** Nothing is shared with TruePPM's release except the node and the tunnel.
+Nothing is shared with TruePPM's release except the node and the tunnel.
 
 - The frontend NetworkPolicy admits port 8080 from any peer, so the tunnel reaches it.
 - The backend and the datastores admit only this release's own components, so TruePPM's namespace cannot reach them.
 
-**Watch out:** Keep it that way: do not widen those policies for convenience.
+!!! warning "Keep TruePPM isolated"
+    Keep it that way: do not widen those policies for convenience.
 
 ## Preconditions
 

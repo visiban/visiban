@@ -6,8 +6,8 @@ Events for board members, invite links, the public share link, Git Lens connecti
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `member.added` | User added to board — by an admin, or by redeeming a [board invite](boards.md#board-invites) (since 1.2) | Full `BoardMembershipSerializer` object |
-| `member.updated` | Member role or moderator flag changed | Full `BoardMembershipSerializer` object |
+| `member.added` | User added to board — by an admin, or by redeeming a [board invite](boards.md#board-invites) (since 1.2) | Full [board membership object](board-members.md#members) |
+| `member.updated` | Member role or moderator flag changed | Full board membership object |
 | `member.removed` | User removed from board | `{ "user_id": <int> }` |
 
 Limits and exceptions:
@@ -179,7 +179,7 @@ These two events and their payloads are part of the frozen 1.x WebSocket contrac
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `lens_connection.configured` | Lens connection created or reconfigured on this board (admin only) | Full `LensConnectionSerializer` object (its `created_by` is `null` if the configuring user has since been deleted) |
+| `lens_connection.configured` | Lens connection created or reconfigured on this board (admin only) | Full [`LensConnection` object](git-lens.md#lensconnection) (its `created_by` is `null` if the configuring user has since been deleted) |
 | `lens_connection.removed` | Lens connection deleted from this board (admin only) | `{ "board_uid": <string>, "board_id": <int> }` |
 
 **Yes, but:**

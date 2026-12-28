@@ -94,8 +94,6 @@ A **class of service** says how a card should be treated, for example Expedite, 
 
 **See it:** a column with class limits shows the **Policy** button to everyone. It lists each limited class with its count, such as **Expedite 1/1 · At limit** or **Over WIP · 2/1**, and the button has a warning icon while a class is over its limit.
 
-**How it works:**
-
 - **A class limit applies as well as the column's WIP limit.** An Expedite card can still be stopped by a full column.
 - **It follows the board's WIP enforcement.** With **Enforce WIP limits** off, class limits are shown and never enforced. With it on, a board admin can still use **Move anyway**. In **Hard mode** no one can.
 - **All swimlanes count together.** Archived cards and cards with no class are never counted, and a card with no class is never stopped.

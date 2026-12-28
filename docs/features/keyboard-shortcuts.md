@@ -107,7 +107,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>C</kbd> | Collapse or expand the hovered swimlane |
 | <kbd>J</kbd> | Go to the next lane *(1.3+)* |
 | <kbd>K</kbd> | Go to the previous lane *(1.3+)* |
-| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
+| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+)* |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer (brings back the [tabs row](board-toolbar.md#the-tabs-row-tucks-away-while-you-scroll) first if it is folded away) |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](rbac/roles.md#permission-table)) |
@@ -231,8 +231,6 @@ These keys apply to the **Lanes** field picker ([lane sort](swimlanes.md#sort-sw
 The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command palette; it adds no key of its own.
 
 ### Reorder lanes
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 With focus on a lane's reorder handle (board admins, and everyone in [My view](swimlane-sorting.md#my-view), where only your own order changes; see [Reorder lanes by hand](swimlane-order.md#reorder-lanes-by-hand)). <kbd>Alt</kbd> is <kbd>⌥</kbd> (Option) on macOS.
 

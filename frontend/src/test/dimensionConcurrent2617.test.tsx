@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import { changedAgo, planEditFor, shortDate } from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 import { pickOption } from "./pickOption";
 
 /**
@@ -230,10 +230,10 @@ describe("Retry on reconnect", () => {
     const box = screen.getByLabelText("Next action");
     fireEvent.change(box, { target: { value: "Later" } });
     fireEvent.blur(box);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't save. Your text is kept here."));
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull());
   });
 });
 
@@ -281,7 +281,7 @@ describe("retry after a teammate's newer change", () => {
     reconnect();
     expect(await screen.findByTestId(testId)).toBeInTheDocument();
     expect(putPlan).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("Keep mine and Use theirs settle a failed owner change", async () => {
@@ -299,7 +299,7 @@ describe("retry after a teammate's newer change", () => {
     act(() => push(theirs({ owner: priya })));
     fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
     expect(screen.queryByTestId("dimension-conflict-owner-1")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(document.activeElement).toBe(select);
     reconnect();
     expect(putPlan).toHaveBeenCalledTimes(1);
@@ -309,7 +309,7 @@ describe("retry after a teammate's newer change", () => {
     await failedSave("Next action", "Mine");
     act(() => push(theirs({ next_action: "Theirs" })));
     fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     reconnect();
     expect(fetchCard).not.toHaveBeenCalled();
     expect(putPlan).toHaveBeenCalledTimes(1);
@@ -433,7 +433,7 @@ describe("retry after a teammate's newer change", () => {
   ])("drops the %s failure line once someone saves that very value", async (label, value, change) => {
     await failedSave(label, value);
     act(() => push(theirs(change)));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("does not read the echo of its own save, ahead of the response, as someone else's", async () => {
@@ -488,7 +488,7 @@ describe("retry after a teammate's newer change", () => {
     retry();
     await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).not.toHaveAttribute("aria-disabled"));
     expect(fetchCard).toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save. Your text is kept here.");
     expect(putPlan).toHaveBeenCalledTimes(1);
   });
 });
@@ -528,7 +528,7 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     const succeed = () => act(async () => { one.resolve(at(2, { [key]: first })); });
     const fail = () => act(async () => { two.reject(new Error("offline")); });
     if (secondFailsFirst) { await fail(); await succeed(); } else { await succeed(); await fail(); }
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save.");
     expectValue(control, second);
     fetchCard.mockResolvedValue(at(2, { [key]: first }));
     putPlan.mockResolvedValue(at(3, { [key]: second }));
@@ -549,7 +549,7 @@ describe("overlapping saves, superseded failures and stale re-reads", () => {
     await findFilledAlert();
     act(() => push(at(2, same)));
     act(() => push(at(3, back)));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expectValue(control, shown);
     await reconnect();
     fireEvent.blur(control);
@@ -602,10 +602,10 @@ describe("history read states", () => {
   it("shows the error with its icon and re-reads when the browser comes back online", async () => {
     getActivities.mockRejectedValueOnce(new Error("offline"));
     render(<CardDimensionsSection {...props} card={card(plan())} />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent('The "To finish" section didn\'t load.'));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('The "To finish" section didn\'t load.'));
     expect(screen.getByTestId("dimension-history-error-icon").querySelector('[data-status-icon="warning"]')).not.toBeNull();
     act(() => { window.dispatchEvent(new Event("online")); });
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull());
     expect(getActivities).toHaveBeenCalledTimes(2);
   });
 });

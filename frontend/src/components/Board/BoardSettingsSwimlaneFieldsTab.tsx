@@ -562,7 +562,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           </div>
         </div>
       )}
-      {!lane && tierError && <p role="alert" className="text-xs text-danger-on-tint mb-2">{tierError}</p>}
+      <p role="alert" className={!lane && tierError ? "text-xs text-danger-on-tint mb-2" : "sr-only"}>{lane ? null : tierError}</p>
 
       {/* Surfaced once here rather than repeated per field: with the default
           being admin-only, a board can quietly end up with nothing visible to

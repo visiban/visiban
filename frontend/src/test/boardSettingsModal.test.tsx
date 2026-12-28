@@ -73,7 +73,7 @@ import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
 import { EXPORT_FORMAT_HELP } from '../components/Board/exportFormatHelp'
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 
 const mockSetBoardMember = setBoardMember as ReturnType<typeof vi.fn>
 const mockRemoveBoardMember = removeBoardMember as ReturnType<typeof vi.fn>
@@ -1405,7 +1405,7 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
       const carolRow = screen.getByText('Carol Danvers').closest('div.py-2\\.5') as HTMLElement
       expect(within(carolRow).getByRole('combobox')).toHaveTextContent('Member')
       expect(within(carolRow).getByTitle('Remove from invite list')).not.toHaveAttribute('aria-describedby')
-      expect(within(carolRow).queryByRole('alert')).toBeNull()
+      expect((filledAlerts(carolRow)[0] ?? null)).toBeNull()
       const aliceRow = alert.closest('div.py-2\\.5') as HTMLElement
       expect(within(aliceRow).getByTitle('Remove from invite list')).toHaveAttribute('aria-describedby', alert.id)
       expect(within(aliceRow).getByRole('combobox')).toHaveAttribute('aria-describedby', alert.id)
@@ -1422,7 +1422,7 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
       const aliceRow = alert.closest('div.py-2\\.5') as HTMLElement
       await act(async () => { within(aliceRow).getByRole('combobox').click() })
       await act(async () => { screen.getByRole('option', { name: 'Viewer' }).click() })
-      expect(screen.queryByRole('alert')).toBeNull()
+      expect((filledAlerts()[0] ?? null)).toBeNull()
       expect(screen.queryByText(/could not be added/i)).toBeNull()
     })
 
@@ -3955,7 +3955,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
     const field = screen.getByPlaceholderText('Sprint Board')
     await user.type(field, 'Sprint Board')
     await user.click(screen.getByRole('button', { name: 'Delete board' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(text))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent(text))
     expect(onBoardDeleted).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(onBoardDeleteFailed).toHaveBeenCalledTimes(1)
@@ -4001,7 +4001,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
     }
     render(<Host />)
     await user.click(screen.getByRole('button', { name: 'Delete board' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("You can't delete this board"))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("You can't delete this board"))
     expect(screen.queryByRole('button', { name: /Delete board/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Only the board owner/)).toHaveFocus()
   })

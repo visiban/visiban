@@ -123,8 +123,6 @@ A number or date swimlane field takes the same [thresholds](custom-fields.md#thr
 
 #### Hiding field names on row chips
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
 The band shows names before values (`AD Diane Foster`). A board admin can turn off **Show field names on row chips** in **Board Settings → Swimlane fields**, for everyone, live.
 
 The name stays in the tooltip (`Field name: value`, on hover, focus or tap) and for screen readers. **Checkbox fields always show their name**, and card chips are unaffected.

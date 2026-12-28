@@ -9,6 +9,7 @@ import {
   formatCustomFieldValue, isValidForType, mergeMultiSelect, parseMultiSelect, serializeMultiSelect,
 } from "../utils/customFieldValue";
 import type { Card, CustomFieldDefinition, FieldDefinitionShape } from "../types";
+import { filledAlert } from "./findAlert";
 
 /**
  * #1391 — the multi_select custom field type: value helpers, the editor's
@@ -280,7 +281,7 @@ describe("multi-select editor (#1391)", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Done" }));
     });
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Platforms. Try again.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save Platforms. Try again.");
     expect(screen.getByRole("button", { name: "web, Platforms" })).toBeInTheDocument();
   });
 
@@ -307,7 +308,7 @@ describe("CustomFieldEditRow — multi-select (#1391)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Done" }));
     });
     expect(onSave).toHaveBeenCalledWith('["web","android"]');
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Platforms. Try again.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save Platforms. Try again.");
     expect(screen.getByText("Couldn't save")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "web, Platforms" })).toBeInTheDocument();
   });

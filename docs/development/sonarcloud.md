@@ -123,7 +123,7 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 
 `no-floating-promises` needs type information, so ESLint has to build the TypeScript program for all of `src/` (`parserOptions.projectService`). That costs several times the memory of the untyped lint. With the rule in `eslint.config.js`, `npm run lint` died with `Reached heap limit` under `frontend-lint`'s `--max-old-space-size=1024`, and `frontend-lint` cannot raise its ESLint cap: a 1500 MB job-wide cap was already OOM-killed (exit 137) on the 2 GB runner.
 
-Only that job's two `tsc` steps run at 1536 MB, because the app project outgrew 1024. So the rule lives in `eslint.typeaware.config.js`, which enables only that rule, and runs in `frontend-lint-typeaware` with its own heap. `npm run lint` and editors keep the fast untyped parse and never see the rule.
+Its two `tsc` steps have their own, larger caps: 1792 MB for the app project and 1536 MB for the e2e project. So the rule lives in `eslint.typeaware.config.js`, which enables only that rule, and runs in `frontend-lint-typeaware` with its own heap. `npm run lint` and editors keep the fast untyped parse and never see the rule.
 
 `npm run lint:typeaware` is four ESLint processes, one after the other, so each heap is freed before the next starts (#2532). Peak heap tracks how many files the rule asks for types on, and the 420-odd files in `src/test` dominate it:
 

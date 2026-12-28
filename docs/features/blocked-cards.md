@@ -38,8 +38,6 @@ Both events appear in the card's *Activity* tab ("Blocked: Waiting on customer",
 
 ### Internal or external blocks
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 A block can carry a **Category**: **Internal** (waiting on your team or another team in your organization) or **External** (waiting on someone outside, such as a customer).
 
 Pick it in the block form under Reason, or change it later from the **Block category** menu in the blocked banner. Choose **Uncategorized** in either menu to leave it unset or to clear it. Leaving it unset keeps the block **Uncategorized**, which is how every block from before 1.3 reads, and how it behaves.
@@ -52,8 +50,6 @@ The API takes an optional `category` on `POST .../cards/{id}/block/` and changes
 
 ### Waiting until a date
 <a id="waiting-until"></a>
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 When you know when the wait ends (a customer's maintenance window, a vendor's delivery date), set **Waiting until** in the block form, under Reason. Until that date the card stays blocked but does not turn stale. Alerts resume on this date: the wait ends at the start of that day, so the last day it shows is "1 day left".
 

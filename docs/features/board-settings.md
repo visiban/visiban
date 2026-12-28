@@ -22,7 +22,7 @@ If nothing matches, the box says so. Escape clears the search.
 
 **Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, checks) on or off for the whole board; see [Card sections](board-card-sections.md#card-sections).
 
-**Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
+**Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone** are their own sections.
 
 **Stale card threshold.** The board default applies to every column that has no number of its own; a column can override it or never go stale, shown as a pill on its header (see [Column stale threshold](board-column-limits.md#column-stale-threshold)).
 
@@ -42,7 +42,7 @@ Each column row is tagged with where its number comes from (**Board default**, *
 - On a phone each column is its own card with its days field, a **Never** checkbox and a status line.
 - Members who cannot edit see the same tags, sentences and counts.
 
-**Always show column rules on this board** <span class="vb-version" title="Added in 1.3">1.3+</span> sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker.
+**Always show column rules on this board** sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker.
 
 - Board admins always see them.
 - Members, collaborators and viewers see them only when they turn on **View → Show column rules** (saved on their account; local to the tab in the public demo), except that an entry-requirement marker with unmet cards always shows.

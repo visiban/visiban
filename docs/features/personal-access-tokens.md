@@ -2,8 +2,6 @@
 
 <a id="personal-access-tokens"></a>
 
-> **Added in 1.0**
-
 Open **Settings → Account → Access tokens**, fill in the **New token** form, and click **Generate token**. Then send it as `Authorization: Token vbn_...` on API requests.
 
 Each token acts on your behalf, limited to your own access rights and narrowed by its [scopes](#scopes). Scripts, CI pipelines, and integrations never need your password or a browser session cookie.

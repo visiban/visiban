@@ -5,9 +5,8 @@ Enable the shipped scheduler (Compose `scheduler` profile or Helm `scheduledJobs
 Visiban has no task queue, and nothing runs these commands on a web request. Without a schedule, opted-in users never get due-date or stale-card notifications. The due-soon window and its once-per-card rule follow [`INSTANCE_TIMEZONE`](configuration-features.md#instance-time-zone) (UTC by default).
 
 !!! note "Added in 1.2"
-    Before 1.2, Visiban documented these commands but shipped nothing to run
-    them — each needed a hand-written host cron line. 1.2 ships an opt-in
-    scheduler for Docker Compose and native CronJobs for Kubernetes.
+    Visiban ships an opt-in scheduler for Docker Compose and native CronJobs
+    for Kubernetes.
 
 Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
 

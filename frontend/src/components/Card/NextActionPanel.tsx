@@ -184,7 +184,7 @@ export function NextActionPanel({ action, typed, canEdit, canCheck, loading, onS
             placeholder="What happens next?"
             className="mt-1 w-full rounded border border-line bg-surface px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent max-sm:min-h-11"
           />
-          {error && <p id={errorId} role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+          <p id={errorId} role="alert" className={error ? "mt-1 text-xs text-danger" : "sr-only"}>{error}</p>
           <p role="status" className={changedElsewhere ? "mt-1 break-words text-xs text-warning-on-tint" : "sr-only"}>
             {changedElsewhere ? `${typed ? `Changed elsewhere to "${typed}".` : "Cleared elsewhere."} Saving replaces it.` : ""}
           </p>

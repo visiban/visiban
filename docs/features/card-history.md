@@ -50,7 +50,7 @@ Each movement shows how long the card stayed in that column ("Spent 3h here"), e
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Each checklist row has an assignee button and a due-date button. Changes appear under **Field changes**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new". Quick changes to one item's assignee or due date are saved in order, and the last one stays. If you close the page while both are still being sent, the older one can still win ([#3522](https://gitlab.com/visiban/visiban/-/issues/3522)).
+Each checklist row has an assignee button and a due-date button. Changes appear under **Field changes**, for example "Checklist item "Write tests" assignee: old → new" or "... due: old → new". Quick changes to one item's assignee or due date are saved in order, and the last one stays. If you close the page while both are still being sent, the older one can still win (tracked in [#3522](https://gitlab.com/visiban/visiban/-/issues/3522)).
 
 - The entry keeps the item's wording from that time (over 40 characters: cut with "…", hover for all). Older entries read "Checklist item assignee: old → new".
 - The card face adds one suffix to its checklist count (a check mark and "3/7"): `· ⚑ 1` in red when unchecked items are past due in your timezone, otherwise `· mine 2` when unchecked items are yours. Overdue items don't change the status line or border.
@@ -162,8 +162,6 @@ GET /api/v1/boards/{board_id}/cards/{card_id}/activities/
 The [timeline endpoint](../api/card-history.md#timeline) merges both, plus (1.3+) sub-column moves.
 
 ## Board-level movement history
-
-> **Added in 1.0**
 
 The board's **Full history** (in the Activity drawer, the **Board actions ⋮** menu, or <kbd>H</kbd>) shows movements of every type, including archive and restore; see [History view](board-presets.md#history-view).
 

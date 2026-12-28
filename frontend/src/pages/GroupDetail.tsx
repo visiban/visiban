@@ -1885,7 +1885,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               {sgOffset < sgCount && (
                 // One button for Load more, Loading and Retry, so focus never leaves it (it stays mounted).
                 <>
-                  {sgMoreError && <p role="alert" className="text-sm text-danger">Couldn&apos;t load more boards.</p>}
+                  <p role="alert" className={sgMoreError ? "text-sm text-danger" : "sr-only"}>{sgMoreError ? <>Couldn&apos;t load more boards.</> : null}</p>
                   <button
                     type="button"
                     aria-disabled={sgLoadingMore || undefined}

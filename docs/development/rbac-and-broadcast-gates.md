@@ -3,7 +3,7 @@
 
 Run `python3 scripts/check-rbac-coverage.py` and `python3 scripts/check-broadcast-deferral.py` to run what `rbac-coverage` and `broadcast-deferral` run in CI. They assert statically what the `rbac-check` and `broadcast-check` agent gates previously asserted by reading the diff and reasoning about it (#1143).
 
-**Why it matters:** They run on every push, in well under a second, instead of when someone remembers to invoke an agent.
+They run on every push, in well under a second, instead of when someone remembers to invoke an agent.
 
 **Yes, but:** The scripts cover the mechanical conditions **only**. Judgment calls stay with the agents; see [What still belongs to the agents](#what-still-belongs-to-the-agents).
 

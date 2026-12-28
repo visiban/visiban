@@ -11,7 +11,7 @@ Size and count limits for board imports. Other limits are linked from [Set uploa
 **Yes, but:**
 
 - It applies to the [Trello import wizard](../features/trello-import.md). Oversized uploads get `413`.
-- Since 1.3 it also applies to [native board imports](../features/export-import.md), which accept the **larger** of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB by default). Oversized files get `400` with code `file_too_large`. Before 1.3 a native import was capped by `MAX_UPLOAD_SIZE_BYTES` alone (10 MB by default); an install that raised it keeps that higher limit.
+- Since 1.3 it also applies to [native board imports](../features/export-import.md), which accept the **larger** of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB by default). Oversized files get `400` with code `file_too_large`. An install that raised `MAX_UPLOAD_SIZE_BYTES` keeps that higher limit for native imports.
 - The import dialog reads the native limit from the server (`board_import_max_bytes` on [`GET /api/v1/auth/site-config/`](../api/auth-registration.md#get-apiv1authsite-config)), states it, and refuses a larger file before uploading it.
 - Helm: `backend.settings.importMaxSizeBytes`.
 - Deprecated alias: `VISIBAN_IMPORT_MAX_SIZE` (see [Deprecated names](configuration-env-vars.md#deprecated-environment-variable-names)).
@@ -20,9 +20,9 @@ Size and count limits for board imports. Other limits are linked from [Set uploa
 
 | Import | Cards | Columns / lists | Swimlanes | Rows written | File size |
 |---|---|---|---|---|---|
-| Native JSON | 5,000 (500 before 1.3) | 50 | 100 | 50,000 | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
+| Native JSON | 5,000 | 50 | 100 | 50,000 | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB) |
 | Group export file (1.3+) | 5,000 on each board, 20 boards | 50 on each board | 100 on each board | 50,000 across the file | As native JSON |
-| Native CSV | 5,000 rows | 50 | 100 | 50,000 (1.3+) | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB; 10 MB before 1.3) |
+| Native CSV | 5,000 rows | 50 | 100 | 50,000 (1.3+) | Larger of `IMPORT_MAX_SIZE_BYTES` and `MAX_UPLOAD_SIZE_BYTES` (25 MB) |
 | Trello | 5,000 | 50 lists | — | — | `IMPORT_MAX_SIZE_BYTES` (25 MB) |
 
 Other native import caps:

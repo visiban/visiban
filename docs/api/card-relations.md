@@ -403,7 +403,7 @@ registered or visible to you.
 | `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |
 | `value` | Typed as above, or `null` (not set). |
 | `display` | Optional preformatted read string, at most 200 characters, shown instead of `value`. |
-| `editable` | *(#2452)* `true` when you may edit this field on this card; otherwise the key is omitted, never `false`. |
+| `editable` | `true` when you may edit this field on this card; otherwise the key is omitted, never `false`. |
 
 Limits and exceptions:
 
@@ -417,7 +417,7 @@ on the card payload, `/full/`, the card list, MCP, export or the public share.
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/extensions/{ext_id}/`
 
-*Since 1.3 (#2452).* **Experimental**, like the read above. Edits one section's fields.
+*Since 1.3.* **Experimental**, like the read above. Edits one section's fields.
 
 **Minimum role:** the extension's own `edit_min_role`, never below `member` and
 never below its `min_role`. As for the card itself, a `member` may edit only on a card they
@@ -530,12 +530,12 @@ Any role on this card's board.
 Empty lists and `null`s when this card's board cannot have children.
 
 - **Needed**: `needed_at_column` omitted or `null` is
-  "Needed: Now", as before. A column id plans the child for when this card
+  "Needed: Now". A column id plans the child for when this card
   reaches that column: it must be a column on this card's board after the
   one this card is in, else `400` keyed `needed_at_column` (also for a
   non-integer). See [Planned children](#planned-children-since-13).
 - **Due date**: `due_date` omitted or `null` stores no
-  date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
+  date. Otherwise a `YYYY-MM-DD` date (the same rule as a card
   edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
   planned child the date is stored but inactive until the child is released.
 

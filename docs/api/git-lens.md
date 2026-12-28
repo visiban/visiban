@@ -33,7 +33,7 @@ Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** c
 
 **Yes, but:** everything else on this page (the REST endpoints, query parameters, and the issue grid response) remains experimental.
 
-The compatibility gate enforces this split: the REST endpoints are listed in `scripts/compat-baseline/experimental.json`, so they stay out of the frozen OpenAPI baseline. See [Experimental operations](../development/api-compat-gate.md#experimental-operations).
+The compatibility gate enforces this split: the REST endpoints stay out of the frozen OpenAPI baseline. See [Experimental operations](../development/api-compat-gate.md#experimental-operations).
 
 The feature is flag-gated: all endpoints below return `404 Not Found` unless the server is started with `GIT_LENS_ENABLED=true`.
 
@@ -295,7 +295,7 @@ Fetch live issue data from the remote provider for a board, pivoted into columns
     - Applied **server-side** on both providers. Max 255 characters.
     - Deliberately single-valued, because neither the GitLab nor the GitHub API can express "assigned to any of N" in one call.
 - **`closed_limit`:** values are `"0"`, `"20"`, `"50"`, `"100"` or `"all"`. With a number, open issues are read first with the whole fetch budget, then that many of the **most recently updated** closed issues are read in one extra request, so closed issues never take budget from open ones (`"0"` hides closed issues).
-- **`closed_limit`, `"all"`:** the single all-states read of earlier releases, where closed issues share the budget. It is the default, so a request without this parameter is unaffected; any other value is treated as `"all"`.
+- **`closed_limit`, `"all"`:** a single all-states read, where closed issues share the budget. It is the default, so a request without this parameter is unaffected; any other value is treated as `"all"`.
 - **`closed_limit`:** the web app sends `"50"` unless the user picks another value. Ignored when `state` is set.
 - **`refresh`:**
     - It gets past the ~60s server cache, so the response carries a fresh `fetched_at`.
@@ -337,7 +337,7 @@ The synthetic `"__none__"` value needs no resolution on either provider — GitL
 
 > **Changed in 1.2**
 
-GitHub `milestone` filtering was applied client-side in earlier releases, which silently dropped matching issues outside the 300-issue budget. It is now server-side. No request or response shape changed — only the completeness of the result.
+GitHub `milestone` filtering is applied server-side, so matching issues outside the 300-issue budget are not dropped.
 
 **Text search** — there is no `q` or text-search query parameter. Full-text filtering (by title or issue number) is performed client-side by the SPA over the issues already in the response. Do not pass a text-search value to this endpoint; it is silently ignored.
 

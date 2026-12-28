@@ -27,7 +27,7 @@ Branch on `code`, not on `detail`, which may be reworded. That covers naming a l
 
 Setting the owner to `admin` is accepted, and so is a request that names no `role` for an owner who already has a row (it keeps the stored role, so it is not a demotion). The owner holds `admin` through board ownership whatever the row says. The other `400`s from this endpoint carry `detail` only.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 a `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too: a non-integer value used to answer `404` and an out-of-range one `500`. An omitted `user_id` still answers `404`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. Since 1.2 a `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too. An omitted `user_id` still answers `404`.
 
 **Request** `{ "user_id": 42, "role": "member", "is_moderator": true }`
 

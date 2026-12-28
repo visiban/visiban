@@ -282,8 +282,6 @@ Grants or revokes site admin status.
 
 #### Grant all-content / Revoke all-content
 
-> **Added in 1.0**
-
 Controls the `can_access_all_content` flag independently of admin status (for accounts that are not superusers). When enabled, the user can read and write every board and group on the instance regardless of membership.
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
@@ -319,8 +317,6 @@ Clears the per-account login lockout immediately, so the user can log in again w
 **Yes, but:** a successful password reset already clears the lockout. Use **Clear lockout** when that isn't an option, for example the user contacts support instead of using the reset flow, or reset emails aren't arriving. It is safe at any time: if the account isn't locked out, nothing happens.
 
 ## Invite links section
-
-> **Added in 1.0**
 
 Create and manage invite links for instance-wide registration. Links matter only when registration mode is **Invite-only** (see [General and Email sections](#general-and-email-sections)), but you can create them in any mode and activate them later.
 

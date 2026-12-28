@@ -54,7 +54,7 @@ The separators between columns and between swimlane rows are interactive inserti
 - **Row separators** (between swimlane rows): hover for a **+** at each column's center; click to name a new swimlane there; drag up/down to resize the swimlane above.
 - **Far-left separator** (before the first column): click only, adds a column at the first position.
 
-A click on a **+** opens a name field at that spot <span class="vb-version" title="Added in 1.3">1.3+</span>. Earlier versions open the Add dialog.
+A click on a **+** opens a name field at that spot <span class="vb-version" title="Added in 1.3">1.3+</span>.
 
 - <kbd>Enter</kbd> or **Add** creates the column or swimlane at exactly that position.
 - <kbd>Esc</kbd>, **Cancel**, or clicking away while the field is empty closes it and returns to the **+**, where <kbd>Enter</kbd> opens the field again. A typed name is kept when you click away.

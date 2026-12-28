@@ -24,7 +24,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 - `window_days` (integer 1 to 365, default `90`, the REST `days` default).
 - `from_date`, `to_date` (`YYYY-MM-DD` strings, optional): an inclusive date range in the board's [`time_zone`](boards.md#boards) instead of a rolling window.
 - `swimlane_id` (integer, optional, must belong to the board).
-- `label_id` (integer, optional, must belong to the board; *new in 1.3*): only cards now carrying that label, the REST `label_id` filter.
+- `label_id` (integer, optional, must belong to the board): only cards now carrying that label, the REST `label_id` filter.
 
 **Date range rules:**
 
@@ -40,11 +40,11 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 | Key | Shape |
 |---|---|
-| `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*) |
+| `window_days`, `swimlane_id`, `label_id` | The arguments applied |
 | `from_date`, `to_date` | The date range applied |
 | `window` | `{start, end}`, ISO 8601 UTC timestamps |
 | `cycle_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`, in days |
-| `lead_time` | *New in 1.3.* `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}` |
+| `lead_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}` |
 | `split_work_days`, `split_wait_days`, `split_finished` | The board-level work/wait split of In-period visits to columns with sub-columns |
 | `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}` |
 | `wip` | `{definition, columns: [{column_id, column_uid, column_name, count}]}` |
@@ -85,7 +85,7 @@ Cards that have been in their current column longer than the given percentile of
 - Done columns and archived cards never appear.
 - All board roles; `mcp:read`; compute bucket.
 
-**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`); `swimlane_id` and `label_id` (integers, optional, each must belong to the board; *new in 1.3*).
+**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`); `swimlane_id` and `label_id` (integers, optional, each must belong to the board).
 
 - A swimlane or label of another board and a nonexistent one get the same `validation_error` message.
 - A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
@@ -93,7 +93,7 @@ Cards that have been in their current column longer than the given percentile of
 
 **Errors:** besides `board_not_found` and `validation_error` `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
-**Returns:** `{percentile, swimlane_id, label_id, history_days, excluded_incomplete_history, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
+**Returns:** `{percentile, swimlane_id, label_id, history_days, excluded_incomplete_history, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given).
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
 - `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`.
@@ -109,7 +109,7 @@ Cards that have been in their current column longer than the given percentile of
 
 > **Added in 1.3**
 
-The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold, 1.3+; items add `column_age_days` and `stale_threshold_days`).
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (in its current column longer than that column's stale threshold; items add `column_age_days` and `stale_threshold_days`).
 
 - A card waiting until a date is left out until that date, unless an active blocking relation blocks it.
 - It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order.
@@ -146,7 +146,7 @@ The board's [computed values](../features/computed-values.md) with their numbers
 - `lanes`: one `{swimlane_id, value, cards, without_number}` per swimlane.
 - `groups`: one `{kind, id, choice, value, cards, without_number}` per group of the definition's `group_by`.
 
-Both are as `GET /boards/{id}/computed-values/results/` returns them. `placement` is `"swimlane"` or `"summary"` (a Summary widget). Added in 1.3; follows the 1.0+ compatibility rules from 1.3.0 GA.
+Both are as `GET /boards/{id}/computed-values/results/` returns them. `placement` is `"swimlane"` or `"summary"` (a Summary widget). The tool follows the 1.0+ compatibility rules from 1.3.0 GA.
 
 There is no filter argument: every definition counts every unarchived card in its scope, whatever its `filter_mode`. `value` is `null` when no card in scope has a number (a count is never `null`). `field`, `scope_label` and `scope_column_ids` are integer ids; use `label` to name a value, and `list_swimlanes` / `list_columns` to name the lanes and columns.
 

@@ -3716,10 +3716,14 @@ frontend-lint:
     # from eslint loading the full working tree. --max-warnings 15 matches the
     # sast job allowance for pre-existing react-hooks/exhaustive-deps warnings.
     - npm run lint -- src/ --max-warnings 15
-    # tsc gets its own, larger cap: the app project needs about 1.25 GB when
+    # tsc gets its own, larger cap: the app project needed about 1.25 GB when
     # unconstrained and hit "heap limit" at 1024 (exit 134) on both dell and nuc
     # runners (!2234). ESLint above stays on the job-wide 1024.
-    - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.app.json --noEmit
+    # 2026-12-28: the app project then outgrew 1536 too (exit 134 on !2697, and on
+    # main in a 2 GB node:22-alpine container). 1792 passes with a 1.66 GiB peak,
+    # so there is little room left under the 2 GB runner: split the project before
+    # raising this again. The e2e project still fits 1536.
+    - NODE_OPTIONS="--max-old-space-size=1792" npx tsc -p tsconfig.app.json --noEmit
     - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.e2e.json --noEmit
     # #1220: the contributor style guide is a separate Vite entry that nothing else
     # builds. A few seconds; its output is thrown away.
@@ -4406,8 +4410,8 @@ playwright-e2e:
 
 # ─── Frontend — E2E against a real backend (#1422) ──────────────────────────
 #
-# Five golden journeys in frontend/e2e-real/ with nothing mocked: the browser,
-# daphne, Postgres and Valkey. Kept off the required MR path: it runs by itself
+# Six golden journeys in frontend/e2e-real/ (one also runs on Firefox and
+# WebKit) with nothing mocked: the browser, daphne, Postgres and Valkey. Kept off the required MR path: it runs by itself
 # only when the suite changes and on the nightly (the load-test schedule, so no
 # new schedule is needed), and is a manual job on other merge requests. See
 # docs/development/testing.md.

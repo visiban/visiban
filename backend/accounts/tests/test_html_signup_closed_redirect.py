@@ -62,12 +62,13 @@ class HtmlSignupClosedRedirectTests(TestCase):
         )
         self._assert_redirect(resp, "signup_closed")
 
-    def test_other_methods_redirect_and_create_no_user(self):
+    def test_head_redirects_and_other_methods_are_refused(self):
         _set_mode(SiteSetting.RegistrationMode.CLOSED)
-        for method in ("head", "options", "put", "delete"):
+        self._assert_redirect(self.client.head("/accounts/signup/"), "signup_closed")
+        for method in ("options", "put", "delete"):
             with self.subTest(method=method):
                 resp = getattr(self.client, method)("/accounts/signup/")
-                self._assert_redirect(resp, "signup_closed")
+                self.assertEqual(resp.status_code, 405)
         self.assertFalse(User.objects.filter(username="newperson").exists())
 
     def test_open_mode_unchanged(self):

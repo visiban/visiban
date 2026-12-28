@@ -10,14 +10,12 @@ Users are identified by username and display name, matching the REST API. Every 
 
 The `assignee` argument of `list_cards`, `create_card`, and `update_card` takes a username, matched case-insensitively.
 
-*Changed in 1.2 (before GA): the 1.2 pre-releases reported these fields as email address strings and took the `create_card`/`update_card` assignee as `assignee_email`; that argument is now `assignee`. The `list_cards` `assignee` filter kept its name but now matches a username instead of an email address, so an email value returns no cards rather than an error.*
+*Changed in 1.2 (before GA):* the `list_cards` `assignee` filter matches a username, so an email value returns no cards rather than an error.
 
-*Changed in 1.2 (before GA): `assignee_email` is no longer listed in the `create_card`/`update_card` input schema.*
+*Changed in 1.2 (before GA): `assignee_email` is not listed in the `create_card`/`update_card` input schema.*
 
-- A call that passes it with any non-null value, including an empty string, is rejected with an `isError: true` [tool error](mcp.md#tool-errors), code `validation_error`, `errors` `` {"assignee_email": ["This argument was replaced by `assignee` (a username)."]} ``, and nothing is created or changed.
+- A call that passes it with any non-null value, including an empty string, is rejected with an `isError: true` [tool error](mcp.md#tool-errors), code `validation_error`, `errors` `` {"assignee_email": ["This argument was replaced by `assignee` (a username)."]} ``, and nothing is created or changed. Send `assignee` instead.
 - An explicit `"assignee_email": null` is ignored, and the call runs as if the argument were absent.
-- For clients of v1.2.0-beta.2 through rc.1, which already rejected a non-null value and ignored `null` the same way, only `isError` changed.
-- For clients of v1.2.0-beta.1 and earlier, where `assignee_email` was the working email-based assignee argument, it no longer assigns anyone: send `assignee` (a username) instead.
 - Other arguments a tool does not declare are ignored by the MCP SDK (`mcp` 2.3.0), not rejected.
 
 ## Stable identifiers (`uid`)

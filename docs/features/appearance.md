@@ -57,4 +57,4 @@ Other desktops (KDE Plasma, XFCE, Cinnamon) expose the same `prefers-color-schem
 
 ## What's next
 
-A custom color scheme option is under discussion in [#251](https://gitlab.com/visiban/visiban/-/issues/251), with no committed timing.
+A custom color scheme option is under discussion (tracked in [#251](https://gitlab.com/visiban/visiban/-/issues/251)), with no committed timing.

@@ -175,6 +175,20 @@ def flag_flip_refusal(board, new_value: bool):
     return None
 
 
+def turning_on_refused(board) -> bool:
+    """True when the server would refuse to turn ``board``'s flag ON right now (#3502).
+
+    The ``cards_can_have_children_blocked`` field of ``/full/``, which every
+    board role reads. It is :func:`flag_flip_refusal` reduced to one bit on
+    purpose: it says neither which rule refuses nor which board is behind it,
+    because the other board may be one the reader cannot open (Rule 8). The
+    reasons stay on the admin-only ``children-setting-blockers`` read.
+    ``False`` with no query while the flag is already on; at most two queries
+    otherwise, whatever the number of cards.
+    """
+    return flag_flip_refusal(board, True) is not None
+
+
 def check_flag_flip(board, new_value: bool) -> None:
     """Raise a 400 when changing the flag to ``new_value`` would break existing links.
 

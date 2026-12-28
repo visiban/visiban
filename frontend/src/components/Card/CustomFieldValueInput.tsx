@@ -407,11 +407,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
             there is one and otherwise the `Open link ↗` helper for the saved
             value. min-h-4 because the scheme error can wrap. */}
         <p className="text-xs min-h-4 mt-1">
-          {shownError ? (
-            <span id={slotId} role="alert" className="text-danger">{shownError}</span>
-          ) : (
-            showHelper ? <CustomFieldLink value={value!} variant="action" /> : null
-          )}
+          <span id={slotId} role="alert" className={shownError ? "text-danger" : "sr-only"}>{shownError}</span>
+          {!shownError && showHelper ? <CustomFieldLink value={value!} variant="action" /> : null}
         </p>
         {renderChangedElsewhere(() => commitUrl())}
       </div>
@@ -521,7 +518,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
       const withPasteError = (control: ReactNode) => (
         <div className={fullWidthOnPhone ? "max-sm:w-full" : undefined}>
           {control}
-          <p className="text-xs min-h-4 mt-1 text-danger">{pasteError && <span id={pasteErrorId} role="alert">{pasteError}</span>}</p>
+          <p className="text-xs min-h-4 mt-1 text-danger"><span className={pasteError ? undefined : "sr-only"} id={pasteErrorId} role="alert">{pasteError}</span></p>
           {renderChangedElsewhere(saveConflictedDraft)}
         </div>
       );

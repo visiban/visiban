@@ -2,8 +2,6 @@
 
 Two supported paths: Docker Compose for a single server, Helm for Kubernetes. Both run the same images and the same daphne/ASGI backend.
 
-**Why it matters:** Docker Compose is the recommended path for self-hosting a single server; Helm is the path for Kubernetes.
-
 **The minimum (Compose):** fill in `DJANGO_SECRET_KEY` and `DATABASE_URL` in `.env` (leave the default for bundled Postgres), then start the stack:
 
 ```bash
@@ -14,7 +12,7 @@ docker compose up --build
 
 **Yes, but:** this is the development stack. For production use `docker-compose.prod.yml` ([below](#docker-compose-recommended-for-self-hosting)) or Helm.
 
-**Go deeper:** [Kubernetes (Helm)](../getting-started/kubernetes.md) for clusters, [Scaling](scaling.md) for load, [Rate limiting](#rate-limiting) for API limits.
+See [Kubernetes (Helm)](../getting-started/kubernetes.md) for clusters, [Scaling](scaling.md) for load, [Rate limiting](#rate-limiting) for API limits.
 
 ## Docker Compose (recommended for self-hosting)
 
@@ -58,7 +56,7 @@ Each `main` merge also pushes a short-SHA tag (e.g. `registry.gitlab.com/visiban
 !!! warning "GitLab-registry `:main` and short-SHA tags are amd64-only and unvetted"
     The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi).
 
-    GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](../maintainers/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
+    GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. To track `main` builds from the GitLab registry, use `:main`. See [Container image retention](../maintainers/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
 
 To build images manually:
 
@@ -132,8 +130,6 @@ If a single server shows latency under load, follow the sequence in [Scaling](sc
 ## Rate limiting
 
 With `DEBUG=False` (production) the API enforces the per-client limits below.
-
-**By the numbers:**
 
 - **Development (`DEBUG=True`):** most scopes rise to 9999/hour, a finite budget rather than true disabling. The public share-link scopes (`share_link`, `share_link_token`) have no development bypass.
 - **`VISIBAN_DISABLE_THROTTLING=True`:** a CI-only switch (used by the schema-fuzz job) that lifts every throttle rate. It requires `DEBUG=True`; the app refuses to start otherwise.

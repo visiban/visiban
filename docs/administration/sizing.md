@@ -23,7 +23,7 @@ Opening Analytics on a big board is the request that pushes the backend past its
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Since 1.3 a second `daphne` process serves the board analytics routes, so a CPU-heavy Analytics request cannot slow the interactive requests (cards, boards, notifications) the main process serves. It is on by default; see [Analytics process](configuration-network.md#analytics-process) for the routes and the opt-out.
+A second `daphne` process serves the board analytics routes, so a CPU-heavy Analytics request cannot slow the interactive requests (cards, boards, notifications) the main process serves. It is on by default; see [Analytics process](configuration-network.md#analytics-process) for the routes and the opt-out.
 
 Limits:
 
@@ -184,7 +184,7 @@ A transaction that writes [change feed](../api/events.md) events holds one Postg
 
 - An ordinary write uses one or two entries.
 - The largest case in the product is deactivating or deleting an account that has pending invite links on many boards, which uses one entry per such board.
-- Deleting boards, including a bulk delete in the Django admin, uses none for the deleted boards themselves, plus one per other board where a deleted card was blocking a card (that card gets a `card.updated`, or since 1.3 that board gets one `card.bulk_updated` when it has more than 100 such cards).
+- Deleting boards, including a bulk delete in the Django admin, uses none for the deleted boards themselves, plus one per other board where a deleted card was blocking a card (that card gets a `card.updated`, or that board gets one `card.bulk_updated` when it has more than 100 such cards).
 
 A single transaction therefore only nears the limit when it writes events on thousands of boards. If a write fails with `out of shared memory` and the hint `You might need to increase max_locks_per_transaction`, raise `max_locks_per_transaction` in `postgresql.conf` (or the chart's PostgreSQL configuration) and restart PostgreSQL.
 

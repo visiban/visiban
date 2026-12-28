@@ -6,7 +6,7 @@ import { isCardSheetKey } from '../utils/keyboard'
 import { ToastProvider } from '../contexts/ToastContext'
 import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 import { pickOption, optionTexts } from './pickOption'
 
 const updateCard = vi.fn()
@@ -243,11 +243,11 @@ describe('CardSummary', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
     pickOption(screen.getByLabelText(/, Swimlane$/), 'APAC')
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved'))
     pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved'))
     expect(p.onMoveCard).toHaveBeenCalledTimes(2)
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   })
@@ -374,9 +374,9 @@ describe('CardSummary', () => {
   it('shows a refused or thrown reorder inline', async () => {
     setup({ cellOrder: { index: 1, count: 2, earlier: 0, later: null }, onMoveCard: vi.fn().mockResolvedValueOnce({ ok: false, error: new Error('limit') }).mockRejectedValueOnce(new Error('boom')) })
     await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved'))
     await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved'))
   })
 
   it('hides Move for a viewer', () => {
@@ -524,8 +524,8 @@ describe('CardSummary', () => {
           error: axiosRefusal({ code: 'entry_requirements_unmet', column_name: 'Proposal', unmet: [] }),
         }),
       })
-      expect(screen.getByRole('alert')).toHaveTextContent('"Proposal" has entry requirements this card doesn\'t meet.')
-      expect(screen.getByRole('alert')).not.toHaveTextContent(/has reached its limit/)
+      expect(filledAlert()).toHaveTextContent('"Proposal" has entry requirements this card doesn\'t meet.')
+      expect(filledAlert()).not.toHaveTextContent(/has reached its limit/)
     })
 
     describe('entry refusal parity with the Move popover (#2571 item 4)', () => {
@@ -601,7 +601,7 @@ describe('CardSummary', () => {
     it('offers Move anyway to an admin, forcing the form target, and closes on success', async () => {
       const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
       await refuse({ onForceMoveCard })
-      expect(screen.getByRole('alert')).toHaveTextContent('"Prospect" has reached its limit')
+      expect(filledAlert()).toHaveTextContent('"Prospect" has reached its limit')
       await userEvent.click(screen.getByRole('button', { name: /Move anyway/ }))
       expect(onForceMoveCard).toHaveBeenCalledWith(9, 1, 5, 9999)
       await waitFor(() => expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument())
@@ -626,7 +626,7 @@ describe('CardSummary', () => {
       if (openReason) await userEvent.click(override)
       else override.focus()
       rerender(<CardSummary {...props} card={{ ...mine, version: 4, ...moved } as Card} />)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Move card' })).toHaveFocus()
@@ -647,7 +647,7 @@ describe('CardSummary', () => {
       if (which === 'forced move') await userEvent.click(await screen.findByRole('button', { name: /^Move anyway/ }))
       rerender(<CardSummary {...props} card={{ ...card, version: 4, swimlane: 6 } as Card} />)
       await act(async () => { answer(refused) })
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()
       expect(screen.getByTestId('card-summary-move-form')).toBeInTheDocument()
     })
@@ -659,7 +659,7 @@ describe('CardSummary', () => {
       pickOption(screen.getByLabelText(/, Column$/), 'Prospect')
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       rerender(<CardSummary {...props} card={{ ...card, version: 4, title: 'Renamed' } as Card} />)
-      expect(screen.getByRole('alert')).toHaveTextContent('has reached its limit')
+      expect(filledAlert()).toHaveTextContent('has reached its limit')
       expect(screen.getByRole('button', { name: /^Move anyway/ })).toBeInTheDocument()
     })
 
@@ -1009,7 +1009,7 @@ describe('CardSummary — editable pinned fields', () => {
     updateCard.mockRejectedValue(new Error('boom'))
     setup({ board: editBoard, card: editCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId('summary-edit-12'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not save/))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent(/Could not save/))
   })
 
   it.each([
@@ -1028,7 +1028,7 @@ describe('CardSummary — editable pinned fields', () => {
     })
     await userEvent.click(screen.getByTestId('summary-edit-11'))
     await userEvent.click(await screen.findByRole('option', { name: 'B' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent(message))
   })
 
   it('offers no in-place edit to a viewer or on an unpinned field', () => {
@@ -1139,7 +1139,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(screen.getByTestId('quick-edit-notice')).toHaveTextContent('Notes changed while you were editing; it is now "theirs". Your entry is kept.')
     // One channel: the popover's role="alert" notice speaks it; there is no second live region repeating it.
     expect(screen.queryByTestId('card-summary-edit-status')).toBeNull()
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(filledAlerts()).toHaveLength(1)
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('quick-edit-save'))
     await waitFor(() => expect(updateCard).toHaveBeenCalledWith(1, 9, { custom_field_values: [{ field_definition: 21, value: 'mine' }] }))
@@ -1212,7 +1212,7 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(await screen.findByTestId('quick-edit-notice')).toHaveTextContent('Your entry is kept')
     expect(screen.getByDisplayValue('old!')).toBeInTheDocument()
     // The popover's alert is the only one: the summary's own "Could not save: ..." alert stays silent.
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(filledAlerts()).toHaveLength(1)
   })
 
   it.each([
@@ -1381,7 +1381,7 @@ describe('CardSummary stale Move pick (#3471)', () => {
     swap({ ...board, current_user_role: 'admin', columns: board.columns.slice(1) } as unknown as BoardFull)
     expect(document.activeElement).toBe(column())
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect((filledAlerts()[0] ?? null)).toBeNull()
   })
 })
 

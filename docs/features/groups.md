@@ -2,11 +2,7 @@
 
 <a id="groups"></a>
 
-> **Added in 1.0**
-
 Create a group, add people with a role, and they get that role on every board in it and in its subgroups.
-
-**Why it matters:** A manager can onboard a whole team by adding one group instead of every board.
 
 Groups organize boards and users into a hierarchy.
 
@@ -118,8 +114,6 @@ Group admins also get page tabs: **Overview** (the content above), **Access**, *
 - Members who are not admins see only the Overview.
 
 ### History
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 **History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member.
 
@@ -241,8 +235,6 @@ A current group you can't use shows **Current group**, so you can switch back. I
 **API:** `POST /api/v1/boards/{id}/move-group/` with `{ "group_id": 5 }`, or `{ "group_id": null }` for personal.
 
 ## Group shared labels
-
-> **Added in 1.0**
 
 Admins keep a shared label library in **Group settings → Shared labels**, and new boards in the group start with these labels. Each color is a preset swatch or a [custom color](board-states.md#custom-colors).
 

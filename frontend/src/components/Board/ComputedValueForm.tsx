@@ -220,7 +220,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
               options={dropdownFields.map((f) => ({ value: String(f.id), label: f.name }))}
             />
           )}
-          {groupFieldGone && <p role="alert" className="text-xs text-warning-on-tint mt-1">{GROUP_FIELD_GONE}</p>}
+          <p role="alert" className={groupFieldGone ? "text-xs text-warning-on-tint mt-1" : "sr-only"}>{groupFieldGone ? GROUP_FIELD_GONE : null}</p>
         </fieldset>
       )}
 
@@ -345,7 +345,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
         </p>
       )}
 
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
       {/* The preview already says what is missing; without a lane to preview on, say it here. */}
       {missing && !lane && <p id={`${id}-missing`} className="text-xs text-fg-muted">{missing}</p>}
       <div className="flex gap-2">

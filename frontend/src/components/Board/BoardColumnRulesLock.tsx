@@ -61,7 +61,7 @@ export default function BoardColumnRulesLock({ checked, isAdmin, onChange }: {
         {value ? "Members can't hide them here. " : `Off, each person chooses with ${switchPath} › Show column rules${switchPath === "View" ? " (in Cards view)" : " (on the Board tab, in Cards view)"}. `}
         What decides this: this board&apos;s lock if set, otherwise each person&apos;s own switch.
       </p>
-      {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+      <p role="alert" className={error ? "mt-1 text-xs text-danger" : "sr-only"}>{error}</p>
     </section>
   );
 }
