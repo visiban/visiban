@@ -354,6 +354,8 @@ describe('CardItem — card_density (#961)', () => {
       // jsdom has no layout: the metadata cluster is `width.px` wide (the planner's read), the row around it four
       // times that (so the field's value reservation, #2910, still fits), and each item is as wide as its kind here. The gap is 4 px: lead 60 · callout 40 · glyph 12 · field 50 · `+1` 16.
       const width = { px: 400 }
+      // 0: the lead's word is not measured, so the lead counts as one 60 px item.
+      const word = { px: 0 }
       const layout = (px = 400) => {
         width.px = px
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
@@ -362,6 +364,7 @@ describe('CardItem — card_density (#961)', () => {
         vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
           const id = this.dataset.dropId
           if (this.dataset.dropFixed !== undefined) return 60
+          if (this.tagName === 'SPAN' && this.parentElement?.dataset.dropFixed !== undefined) return word.px
           if (id === 'v1') return 50
           if (id === 'more') return 16
           if (id === 'callout') return 40
@@ -385,7 +388,7 @@ describe('CardItem — card_density (#961)', () => {
         })
         return observers
       }
-      beforeEach(() => { resetSharedResizeObserverForTests() })
+      beforeEach(() => { word.px = 0; resetSharedResizeObserverForTests() })
       afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); resetSharedResizeObserverForTests() })
 
       it('a drawn slot keeps the chip-height row (rem) and the 44 px touch row', () => {
@@ -418,6 +421,29 @@ describe('CardItem — card_density (#961)', () => {
         expect(meta.className).toContain('[&>[data-drop-id=callout]]:order-[10]')
         expect(meta.className).toContain('[&>[data-drop-id=sec-overdue]]:order-[10]')
         expect(screen.getByTestId('card-dense-field-more').className).not.toContain('order-')
+      })
+
+      it("the lead's word gives way before the +1, stays in the DOM, and comes back with the room (#2924)", () => {
+        layout(200)
+        word.px = 44 // the lead is a 12 px glyph and a 44 px word (4 px apart)
+        vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 12 } as DOMRect)
+        const observers = stubObserver()
+        const { container } = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        const dropped = '[&_[data-drop-word]]:sr-only'
+        expect(metaOf(container).className).not.toContain(dropped)
+        const resize = (px: number) => { width.px = px; act(() => observers[0].fire()) }
+        resize(80) // glyph 12 + word 44 + +1 16 with two gaps
+        expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+        expect(metaOf(container).className).not.toContain(dropped)
+        resize(40)
+        expect(metaOf(container).className).toContain(dropped)
+        expect(screen.getByTestId('card-dense-field-more')).toHaveAttribute('title', 'Account: Acme')
+        const lead = screen.getByTestId('card-status-line')
+        expect(lead).toHaveTextContent('Overdue')
+        // The read put the word's attribute back.
+        expect(lead.querySelector('[data-drop-word]')).toHaveTextContent('Overdue')
+        resize(200)
+        expect(metaOf(container).className).not.toContain(dropped)
       })
 
       it('the glyphs drop before the age (last first), and the age stays when there is room for it', () => {

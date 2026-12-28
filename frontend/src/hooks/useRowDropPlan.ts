@@ -11,13 +11,23 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
  * Items are found by `data-drop-id` (droppable; Reassign's short form is `data-drop-id="reassign-short"`) and
  * `data-drop-fixed` (never drops), among the children of the row, or of `itemsSelector` inside it (#3329, Dense).
  * A `data-drop-alt` child is one of two alternatives that is not drawn: it is out of flow, and is put back in flow
- * for the read, so the width found never depends on the current plan. `signature` is anything that changes what the
+ * for the read, so the width found never depends on the current plan. A `[data-drop-word]` inside a `data-drop-fixed`
+ * lead is the lead's word (#2924): the plan's `signalWord`, with only the lead's glyph left fixed; it is likewise put
+ * back in flow for the read. `signature` is anything that changes what the
  * row holds (each item's drawn text, not only its key; density; pointer): a re-render that changes it re-measures,
  * one that does not measures nothing. Without a `signature`, the row's own markup is the signature (#3473): a render
  * that changed nothing in the row measures nothing, so it forces no reflow. A width change is the observer's job.
  */
 /** The card's own padding around the Compact row (9 px a side): the card is the row plus this. */
 const CARD_ROW_INSET = 18;
+
+/** The width of an element's text as laid out on one line, even where its box is narrower or clipped. */
+export function textPx(el: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  // jsdom has no Range geometry.
+  return range.getBoundingClientRect?.().width || el.offsetWidth;
+}
 
 interface RowDropPlanOptions {
   enabled: boolean;
@@ -55,6 +65,9 @@ export function useRowDropPlan(
     if ((Math.floor(row.getBoundingClientRect().width) || row.clientWidth) <= 0) return;
     const alts = Array.from(line.querySelectorAll<HTMLElement>(":scope > [data-drop-alt]"));
     for (const el of alts) el.style.position = "static";
+    // The row hides a dropped word through this attribute; without it the word is back in flow.
+    const words = Array.from(line.querySelectorAll<HTMLElement>(":scope > [data-drop-fixed] > [data-drop-word]"));
+    for (const el of words) el.removeAttribute("data-drop-word");
     const style = getComputedStyle(line);
     // A title row: fractional widths, rounded against the row, since offsetWidth rounds each item to the nearest
     // pixel, and half a pixel short on each of five items is enough to push the owner (last on the line) onto the
@@ -71,9 +84,15 @@ export function useRowDropPlan(
     for (const el of Array.from(line.children) as HTMLElement[]) {
       const id = el.dataset.dropId;
       if (id) widths.set(id, px(el));
-      else if (el.dataset.dropFixed !== undefined) fixed.push(px(el));
+      else if (el.dataset.dropFixed !== undefined) {
+        const word = words.find((w) => w.parentElement === el);
+        const wordPx = word ? textPx(word) : 0;
+        if (word) widths.set("signalWord", wordPx);
+        fixed.push((wordPx > 0 && el.querySelector("svg")?.getBoundingClientRect().width) || px(el));
+      }
     }
     for (const el of alts) el.style.position = "";
+    for (const el of words) el.setAttribute("data-drop-word", "");
     // Taken after the alternatives are restored, so it matches what the next render compares against.
     if (!bySignature) measuredRef.current = { measure, markup: row.outerHTML };
     const v1Out = v1FitsRef.current?.() === false;

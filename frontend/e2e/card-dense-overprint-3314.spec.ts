@@ -114,6 +114,50 @@ test('the field or its +1 is on the first line whenever anything besides the lea
   expect(outranked).toBeGreaterThan(0)
 })
 
+// #2924 (owner ruling): a pinned field that cannot fit always leaves its count, beside the lead's glyph. A 155 px card,
+// and the 139 px card of a 155 px column.
+const LONG = 'Al Rajhi Capital and Investments Holding'
+const day = 86_400_000
+const LEADS: Record<string, { card: Record<string, unknown>; says: string; glyph: boolean }> = {
+  overdue: { card: { due_date: '2020-01-01' }, says: 'Overdue', glyph: true },
+  'due soon': { card: { due_date: new Date(Date.now() + day).toISOString().slice(0, 10) }, says: 'Due', glyph: true },
+  stale: { card: { is_stale: true, last_moved_at: new Date(Date.now() - 45 * day).toISOString() }, says: 'Stale 45d', glyph: true },
+  'overdue and stale': { card: { due_date: '2020-01-01', is_stale: true, last_moved_at: new Date(Date.now() - 45 * day).toISOString() }, says: 'Overdue', glyph: true },
+  blocked: { card: { is_blocked: true, blocked_at: new Date(Date.now() - 5 * day).toISOString(), blocked_reason: 'Legal review' }, says: 'Blocked', glyph: true },
+  waiting: { card: { is_blocked: true, blocked_at: new Date(Date.now() - 5 * day).toISOString(), blocked_until: '2099-05-04' }, says: 'Waiting', glyph: true },
+  planned: { card: { planned: true, parent: { hidden: false, column_name: 'Negotiation and legal' }, needed_at_column: 5, needed_at_column_name: 'Negotiation and legal' }, says: 'Planned', glyph: false },
+}
+for (const [name, lead] of Object.entries(LEADS)) {
+  test(`the +1 stays visible beside the lead: ${name}`, async ({ page }) => {
+    const theCard = { ...CARD, title: CARD_3314.title, due_date: null, assignee: BOARD_USER, custom_field_values: [{ field_definition: 940, value: LONG }], ...lead.card }
+    const card = await openDense(page, 1440, 0, 155, { card: theCard, reassign: false })
+    for (const w of [155, 139, 180, 155]) {
+      await setWidth(card, w)
+      const res = await card.getByTestId('card-dense-row').evaluate(measure, 48)
+      // A lead with no glyph is a column name: it ellipsizes, so its cut text is not a defect.
+      expect(res.issues.filter((i) => lead.glyph || !i.startsWith('card-status-line')), `${w}px`).toEqual([])
+      expect(res.shown, `${w}px`).toContain('card-dense-field-more')
+      const more = card.getByTestId('card-dense-field-more')
+      await expect(more).toHaveAttribute('title', `Account: ${LONG}`)
+      const leadEl = card.locator('[data-testid="card-status-line"], [data-testid="card-blocked-indicator"]')
+      const [m, l, row] = [(await more.boundingBox())!, (await leadEl.boundingBox())!, (await card.getByTestId('card-metadata-row').boundingBox())!]
+      expect(m.width, `${w}px`).toBeGreaterThan(8)
+      expect(m.x + m.width, `${w}px: whole`).toBeLessThanOrEqual(row.x + row.width + 0.5)
+      expect(m.y, `${w}px: same line as the lead`).toBeLessThan(l.y + l.height)
+      // The lead keeps its glyph, whole, and its words for a screen reader.
+      expect((await leadEl.getAttribute('aria-label')) ?? (await leadEl.textContent())).toContain(lead.says)
+      if (lead.glyph) {
+        const g = (await leadEl.locator('svg').boundingBox())!
+        expect(g.width, `${w}px glyph`).toBeGreaterThanOrEqual(12)
+        expect(g.x + g.width, `${w}px glyph clear of the +1`).toBeLessThanOrEqual(m.x)
+      }
+    }
+    // The word comes back with the room for it.
+    await setWidth(card, 420)
+    if (lead.glyph) expect(await card.locator('[data-drop-word]').evaluate((el) => getComputedStyle(el).position)).not.toBe('absolute')
+  })
+}
+
 test('an unset pinned field narrowed 688 -> 120 px becomes a +1 (nothing focusable out of view) and comes back at 688', async ({ page }) => {
   const ghost = { ...CARD_3314, custom_field_values: [] }
   const card = await openDense(page, 1440, 0, 688, { card: ghost })
@@ -150,6 +194,17 @@ test.describe('coarse pointer (touch)', () => {
       const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
       expect(res.issues).toEqual([])
       await expect(card.getByTestId('card-status-line')).toBeVisible()
+    })
+  }
+
+  for (const width of [320, 390]) {
+    test(`a phone at ${width}px shows the field or its +1 beside an Overdue lead (#2924)`, async ({ page }) => {
+      const theCard = { ...CARD, title: CARD_3314.title, due_date: '2020-01-01', assignee: BOARD_USER, custom_field_values: [{ field_definition: 940, value: LONG }] }
+      const card = await openDense(page, width, 0, 0, { card: theCard, reassign: false })
+      const res = await card.getByTestId('card-dense-row').evaluate(measure, 48)
+      expect(res.issues).toEqual([])
+      expect(res.shown.some((id) => id === 'card-dense-field' || id === 'card-dense-field-more'), `${JSON.stringify(await card.boundingBox())} ${res.shown.join(', ')}`).toBe(true)
+      await expect(card.getByTestId('card-status-line').locator('svg')).toBeVisible()
     })
   }
 

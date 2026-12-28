@@ -57,10 +57,11 @@ export const TOUCH_ORDER: readonly RowDropId[] = ["v2", "signalWord", "v1", "rea
 
 /**
  * #3329: the Dense row's right-hand cluster (lead · stale callout · secondary glyphs · field or `+1`). The lead is
- * `fixed`. The field gives way to `+1` first, then the glyphs (last first) and the callout, and the `+1` last: it
- * outranks the age (#3314). The lead's word, the Reassign short form and the title yield in CSS.
+ * `fixed`: its glyph alone, when it has one. The field gives way to `+1` first, then the glyphs (last first), the
+ * callout and the lead's word (#2924: a pinned field that does not fit always leaves its count), and the `+1` last.
+ * The Reassign short form and the title yield in CSS.
  */
-export const DENSE_ORDER: readonly RowDropId[] = ["v1", "sec-entry", "sec-stale", "sec-due-soon", "sec-overdue", "callout", "more"];
+export const DENSE_ORDER: readonly RowDropId[] = ["v1", "sec-entry", "sec-stale", "sec-due-soon", "sec-overdue", "callout", "signalWord", "more"];
 
 /** Owner decision 1: from this card width, a card with at most one signal keeps both values (fine pointer; see below). */
 export const GUARANTEE_CARD_WIDTH = 320;

@@ -31,6 +31,7 @@ export function measure(rowEl: Element, minTitle: number) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const parent = (n as Text).parentElement!
       if (parent.closest('.sr-only') || !n.textContent!.trim()) continue
+      if (parent.closest('[data-drop-word]') && getComputedStyle(parent).position === 'absolute') { droppedText.add(it.id); continue } // #2924: the lead's word, sr-only
       const range = document.createRange(); range.selectNodeContents(n)
       for (const r of Array.from(range.getClientRects())) {
         if (r.width < 1) continue
