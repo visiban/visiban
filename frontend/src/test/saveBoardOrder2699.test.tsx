@@ -144,7 +144,7 @@ describe('Save as board order (#2699)', () => {
     const write = vi.fn()
     const api = (on: boolean) => ({
       status: 'ready', view: on ? { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 2, 1] } : null, loadFailures: 0, retrying: false, saveFailures: 0,
-      boardOrderChange: null, newLanes: new Set(), waiting: false, write, reset: vi.fn(), retryLoad: vi.fn(), noticeLanes: vi.fn(), ownLane: vi.fn(),
+      boardOrderChange: null, newLanes: new Set(), waiting: false, write, reset: vi.fn(), retryLoad: vi.fn(), lateView: false, applyLate: vi.fn(), noticeLanes: vi.fn(), ownLane: vi.fn(),
       noteBoardOrderChange: vi.fn(), refreshBoardOrderChange: vi.fn(), boardOrderSeen: vi.fn(),
     }) as LaneViewApi
     const url: { params?: URLSearchParams } = {}

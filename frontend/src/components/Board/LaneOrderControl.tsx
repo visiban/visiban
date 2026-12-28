@@ -45,6 +45,8 @@ const MINE_HELP = "Only you see this order. It follows you to every device. Team
 // The app does not know whether there is a view, so neither text says there is one (#3580).
 const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
 const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
+// It arrived, but only after the board was shown without it (#3589).
+const READY_LATE = "Your saved view is ready. Showing the board order until you apply it.";
 const NOT_SAVED = "Your view wasn't saved. It will be lost when you leave this board.";
 const NOTHING = "__nothing__";
 
@@ -252,8 +254,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const shownIds = () => (live?.displayed ?? state.ordered).map((l) => l.id);
   const chooseMyOrder = () => { myView?.myOrder(shownIds()); announce(`My order. ${ONLY_YOU}`); };
   const loadFailed = myView?.status === "failed";
+  const lateView = !!myView?.lateView;
   // Different words after Try again, so a second failure can be seen as well as heard.
-  const notLoaded = (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
+  const notLoaded = lateView ? READY_LATE : (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
   const unsaved = !!myView?.saveFailures;
   // Said for every way it comes on: the switch, Undo, a load that worked on the second try, a link's sort cleared.
   const wasMine = useRef(!!mine);
@@ -316,6 +319,17 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const lineKeys = [...active].sort((a, b) => lineSeq.current.get(b)! - lineSeq.current.get(a)!);
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-[599px]:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
+  // On a phone a newer line collapses the older ones. A focused button there is no longer drawn, and the browser
+  // would drop focus to <body>: "N more" takes it first (#3588). Narrowing the window onto such a button is not
+  // covered, because the board's phone layout mounts a new `statusHost` and these lines with it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  // A layout effect: it has to run before the browser notices that the button is gone.
+  useLayoutEffect(() => {
+    if (!isPhone || linesOpen) return;
+    const line = document.activeElement?.closest<HTMLElement>("[data-status-line]");
+    // The lines may be portaled into `statusHost`, outside this element.
+    if (line && line.dataset.statusLine !== lineKeys[0] && (toolbar ? statusHost : rootRef.current)?.contains(line)) moreRef.current?.focus();
+  });
   // A live notice action (Re-sort now, Sort again, Dismiss, Reset to board order) usually replaces or
   // removes its own line, unmounting the pressed button; focus then goes to the Lanes control, not the page.
   const pressedLiveAction = useRef<HTMLButtonElement | null>(null);
@@ -438,8 +452,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           ))}
         </div>
       ))}
-      {loadFailed && <MyViewFailure line="myview-load" text={notLoaded} count={myView.loadFailures} busy={myView.retrying} onFocus={(e) => { pressedMyView.current = e.currentTarget; }} onBlur={(e) => forgetIfStillThere(e.currentTarget)} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(myView.retryLoad)} />}
-      {unsaved && <MyViewFailure line="myview-save" text={NOT_SAVED} count={myView!.saveFailures} className={lineCls("myview-save", "max-[599px]:sr-only")} onRetry={myViewAction(myView?.retrySave)} />}
+      {loadFailed && <MyViewFailure line="myview-load" text={notLoaded} count={myView.loadFailures} busy={myView.retrying} ready={lateView} buttonClass={lineCls("myview-load")} onFocus={(e) => { pressedMyView.current = e.currentTarget; }} onBlur={(e) => forgetIfStillThere(e.currentTarget)} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(lateView ? myView.applyLate : myView.retryLoad)} />}
+      {unsaved && <MyViewFailure line="myview-save" text={NOT_SAVED} count={myView!.saveFailures} buttonClass={lineCls("myview-save")} className={lineCls("myview-save", "max-[599px]:sr-only")} onRetry={myViewAction(myView?.retrySave)} />}
     </>
   );
   // Phones show one status line; "N more" reveals the rest (#2702). In the toolbar and the Lanes menu (#3124) the lines
@@ -470,7 +484,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const hasStatus = !!(viewLine || filterNotice || noticeText || liveLines.length > 0 || mine || loadFailed || unsaved);
 
   return (
-    <div data-lane-order data-variant={variant} className={menu ? "relative flex flex-col" : toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
+    <div ref={rootRef} data-lane-order data-variant={variant} className={menu ? "relative flex flex-col" : toolbar ? "relative inline-flex shrink-0" : "relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0"}>
       {toolbar ? (
         <>
           {triggerEl}
@@ -676,13 +690,16 @@ function ScopeSwitch({ mine, blocked, onChange }: { mine: boolean; blocked: stri
   );
 }
 
-/** My view did not load or save (#2705). Keyed by `count`, so a retry that fails again is said again. */
-function MyViewFailure({ line, text, count, busy = false, className, onRetry, onFocus, onBlur }: { line: string; text: string; count: number; busy?: boolean; onFocus?: (e: ReactFocusEvent<HTMLButtonElement>) => void; onBlur?: (e: ReactFocusEvent<HTMLButtonElement>) => void; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
+/**
+ * My view did not load or save (#2705). Keyed by `count`, so a retry that fails again is said again.
+ * `ready`: it loaded too late instead (#3589). Not an error, and the same button applies it, so focus stays on it.
+ */
+function MyViewFailure({ line, text, count, busy = false, ready = false, className, buttonClass, onRetry, onFocus, onBlur }: { line: string; text: string; count: number; busy?: boolean; ready?: boolean; buttonClass: string; onFocus?: (e: ReactFocusEvent<HTMLButtonElement>) => void; onBlur?: (e: ReactFocusEvent<HTMLButtonElement>) => void; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
   return (
     <div data-status-line={line} className={`flex flex-wrap items-center gap-x-2 text-xs ${className}`}>
-      <span role="alert" className="min-w-0 text-danger"><span key={count}>{text}</span></span>
+      <span role="alert" className={`min-w-0 ${ready ? "text-fg-secondary" : "text-danger"}`}><span key={`${count}-${ready}`}>{text}</span></span>
       {/* aria-disabled, not disabled: focus stays on the button while it runs. */}
-      <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${linkButton} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:no-underline`} onFocus={onFocus} onBlur={onBlur} onClick={(e) => { if (!busy) onRetry(e); }}>{busy ? "Retrying…" : "Try again"}</button>
+      <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${linkButton} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:no-underline ${buttonClass}`} onFocus={onFocus} onBlur={onBlur} onClick={(e) => { if (!busy) onRetry(e); }}>{busy ? "Retrying…" : ready ? "Apply my view" : "Try again"}</button>
     </div>
   );
 }

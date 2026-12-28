@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
 import type { LaneView, LaneViewState, LaneViewWrite, Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
@@ -33,16 +33,22 @@ let board = 500
 let server: LaneView | null = null
 const bodies = () => put.mock.calls.map((c) => c[1])
 
+/** A newer status line arriving, without a press that would move focus. */
+let addFilterLine: () => void = () => {}
+
 function Harness({ id, defs, isAdmin, variant }: { id: number; defs: SwimlaneCustomFieldDefinition[]; isAdmin: boolean; variant: 'row' | 'menu' }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const personal = useLaneView(id, true, true)
   const [host, setHost] = useState<HTMLElement | null>(null)
   const state = useLaneSort({ personal, swimlanes: lanes, laneFieldDefs: defs, cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const loc = useLocation()
+  const [filtered, setFiltered] = useState(false)
+  useEffect(() => { addFilterLine = () => setFiltered(true) }, [])
+  const filterNotice = filtered ? { text: 'Lane filters hide 1 lane.', onEdit: () => {}, onDismiss: () => setFiltered(false) } : null
   return (
     <>
       <div ref={setHost} />
-      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} variant={variant} statusHost={host} onReorderLanes={() => {}} onSaveAsBoardOrder={() => {}} />
+      <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} variant={variant} statusHost={host} filterNotice={filterNotice} onReorderLanes={() => {}} onSaveAsBoardOrder={() => {}} />
       <ol aria-label="order">{state.ordered.map((l) => <li key={l.id}>{l.name}</li>)}</ol>
       <span data-testid="search">{loc.search}</span>
       <button type="button" onClick={() => setSearchParams({})}>Clear link sort</button>
@@ -270,6 +276,81 @@ describe('Who sees this order (#2705)', () => {
     await act(async () => { answer({ view: null, board_order_change: null }) })
     expect(retry).not.toBeInTheDocument()
     expect(document.body).toHaveFocus()
+  })
+
+  it('offers a view that arrived too late with an Apply button, on the same button, and moves no lane until pressed (#3589)', async () => {
+    let answer!: (v: LaneViewState) => void
+    get.mockReturnValueOnce(new Promise((res) => { answer = res }))
+    const { user } = await renderControl()
+    await waitFor(() => expect(document.querySelector('[data-status-line="myview-load"]')).not.toBeNull(), { timeout: LANE_VIEW_WAIT_MS + 1000 })
+    const button = screen.getByRole('button', { name: 'Try again' })
+    act(() => { button.focus() })
+    const before = (await failure()).firstChild
+    await act(async () => { answer({ view: { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }, board_order_change: null }) })
+    const ready = 'Your saved view is ready. Showing the board order until you apply it.'
+    const alert = await failure()
+    expect(alert).toHaveTextContent(ready)
+    expect(alert).not.toHaveClass('text-danger')
+    // A new node inside the alert, so it is announced, and only there.
+    expect(alert.firstChild).not.toBe(before)
+    expect(screen.getAllByText(ready)).toHaveLength(1)
+    expect(button).toHaveTextContent('Apply my view')
+    expect(button).toHaveFocus()
+    expect(order()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    const dialog = await open(user)
+    expect(dialog.getByRole('button', { name: 'Just for me' })).toHaveAccessibleDescription(ready)
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Apply my view' }))
+    expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo'])
+    expect(document.querySelector('[data-status-line="myview-load"]')).toBeNull()
+    expect(trigger()).toHaveFocus()
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  describe('below 600px (#3588)', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)', addEventListener: () => {}, removeEventListener: () => {} }))
+    })
+    afterEach(() => { vi.unstubAllGlobals() })
+
+    const failedLoad = async () => {
+      get.mockRejectedValueOnce(new Error('500'))
+      await renderControl()
+      await failure()
+      return screen.getByRole('button', { name: 'Try again' })
+    }
+    const failedSave = async () => {
+      put.mockRejectedValueOnce(new Error('500'))
+      const { user } = await renderControl()
+      const dialog = await open(user)
+      await user.click(dialog.getByRole('button', { name: 'Just for me' }))
+      await failure()
+      await user.keyboard('{Escape}')
+      return screen.getByRole('button', { name: 'Try again' })
+    }
+    const more = () => screen.getByRole('button', { name: /more status message/ })
+
+    it.each([['load', failedLoad], ['save', failedSave]] as const)('takes the button of a collapsed %s line away, keeps its text, and moves focus to "N more"', async (name, fail) => {
+      const retry = await fail()
+      const line = document.querySelector(`[data-status-line="myview-${name}"]`)!
+      expect(retry).not.toHaveClass('max-[599px]:hidden')
+      act(() => { retry.focus() })
+      act(() => { addFilterLine() })
+      expect(retry).toHaveClass('max-[599px]:hidden')
+      expect(line).toHaveClass('max-[599px]:sr-only')
+      expect(more()).toHaveFocus()
+      await userEvent.setup().click(more())
+      expect(retry).not.toHaveClass('max-[599px]:hidden')
+      act(() => { retry.focus() })
+      expect(retry).toHaveFocus()
+    })
+
+    it('leaves focus alone when it is not on a collapsed line', async () => {
+      await failedLoad()
+      act(() => { trigger().focus() })
+      act(() => { addFilterLine() })
+      expect(trigger()).toHaveFocus()
+    })
   })
 
   it('says a failed save, keeps the order, never claims it was saved, and Try again sends it', async () => {
