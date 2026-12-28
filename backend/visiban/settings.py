@@ -462,7 +462,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    # A no-op unless CSRF_COOKIE_DOMAIN is set (#3579).
+    # A no-op unless CSRF_COOKIE_DOMAIN is, or recently was, set (#3579).
     "visiban.middleware.CsrfCookieDomainMiddleware",
     # Instance-wide read-only mode (#783). Must come AFTER
     # AuthenticationMiddleware, because the site-admin exemption reads

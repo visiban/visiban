@@ -3,8 +3,8 @@
  * app.e2e.localhost and api.e2e.localhost, with CSRF_COOKIE_DOMAIN=e2e.localhost
  * on the backend. Configured for Chromium and Firefox; WebKit only with
  * E2E_SPLIT_DOMAIN=lvh.me (see playwright.real.config.ts). Passed locally in
- * Chromium and WebKit; Firefox has not run yet. These are Playwright's builds.
- * TLS and Secure cookies are not covered.
+ * Chromium, WebKit and Firefox (the last from the playwright:v1.59.1-noble
+ * image). These are Playwright's builds. TLS and Secure cookies are not covered.
  *
  * Both hosts start with the host-only `csrftoken` cookie an existing browser may
  * hold from before the setting was turned on. The shared cookie has its own

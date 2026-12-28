@@ -136,6 +136,7 @@ Mock API calls at the module boundary with Vitest (`vi.mock('../api/boards')`). 
 | Realtime | A move in one browser appears in another over the WebSocket |
 | Archive | An archived card is gone after a reload |
 | Connect account | Connecting a sign-in provider works with the SPA and API on different origins (#3146) |
+| Two hostnames | With the SPA and API on two hostnames of one site, Connect account and creating a card save (#3579) |
 
 No spec in that directory calls `page.route()`.
 
@@ -144,7 +145,7 @@ No spec in that directory calls `page.route()`.
 The journeys run on Chromium. Connect account also runs on Firefox and WebKit, because it depends on browser behavior: CORS, cookies, the CSRF header and referrer policy. These are Playwright's builds. WebKit is not Safari.
 
 - **Covered:** the SPA and the API on the same hostname and different ports, so different origins on the same site. The SPA document is served with `Referrer-Policy: same-origin`, as the bundled nginx configs send it.
-- **Two hostnames:** `split-hostnames.spec.ts` is configured for Chromium and Firefox on `app.e2e.localhost` and `api.e2e.localhost` with [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) set: Connect account and creating a card, in a browser that already holds host-only `csrftoken` cookies. It uses a second backend (port 8113) and a second build (port 5274); override with `E2E_SPLIT_BACKEND_PORT` and `E2E_SPLIT_FRONTEND_PORT`. Playwright's WebKit sends no session cookie between two `*.localhost` hosts, so it joins only with another domain that resolves to loopback, such as `E2E_SPLIT_DOMAIN=lvh.me` (needs DNS). So far it has passed locally in Chromium and in WebKit (with `lvh.me`); the `firefox-split` project has not run yet.
+- **Two hostnames:** `split-hostnames.spec.ts` is configured for Chromium and Firefox on `app.e2e.localhost` and `api.e2e.localhost` with [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) set: Connect account and creating a card, in a browser that already holds host-only `csrftoken` cookies. It uses a second backend (port 8113) and a second build (port 5274); override with `E2E_SPLIT_BACKEND_PORT` and `E2E_SPLIT_FRONTEND_PORT`. Playwright's WebKit sends no session cookie between two `*.localhost` hosts, so it joins only with another domain that resolves to loopback, such as `E2E_SPLIT_DOMAIN=lvh.me` (needs DNS). It has passed locally in Chromium, in WebKit (with `lvh.me`) and in Firefox, with that browser served from the `playwright:v1.59.1-noble` image.
 - **Not covered:** hostnames on two different sites, and TLS.
 - **Preflight:** not asserted directly, because Playwright does not report it in every engine. The cross-origin `POST` with `X-CSRFToken` and credentials cannot succeed unless the preflight passed.
 

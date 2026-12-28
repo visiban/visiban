@@ -104,7 +104,67 @@ class CsrfCookieDomainCookieTests(TestCase):
                 self.assertEqual(response.cookies["sessionid"]["domain"], "")
 
 
+@override_settings(CSRF_COOKIE_DOMAIN=None, CSRF_COOKIE_NAME="csrftoken")
+class CsrfCookieDomainTurnedOffTests(TestCase):
+    """A browser left with only the shared cookie after the setting is removed."""
+
+    def setUp(self):
+        user = User.objects.create_user(username="off", password="pw-off-3579!")
+        self.client = self.client_class(enforce_csrf_checks=True)
+        self.client.force_login(user)
+        self.client.cookies[SHARED] = OLD_TOKEN
+
+    def _sign_out(self, token):
+        return self.client.post("/api/v1/auth/logout/", headers={"x-csrftoken": token})
+
+    def test_user_read_issues_a_cookie_that_can_sign_out(self):
+        """Fails without the middleware branch: no cookie, so sign-out is a 403."""
+        self.assertEqual(self._sign_out(OLD_TOKEN).status_code, 403)
+        response = self.client.get(USER_URL)
+        self.assertEqual(response.cookies["csrftoken"]["domain"], "")
+        self.assertNotIn(SHARED, response.cookies)
+        # What the web app sends on one hostname: the csrftoken cookie.
+        self.assertEqual(self._sign_out(response.cookies["csrftoken"].value).status_code, 200)
+        self.assertEqual(self.client.get(USER_URL).status_code, 401)
+
+    def test_nothing_is_sent_when_the_browser_already_has_csrftoken(self):
+        self.client.cookies["csrftoken"] = "b" * 32
+        response = self.client.get(USER_URL)
+        self.assertNotIn("csrftoken", response.cookies)
+
+
 class CsrfCookieDomainRefererTests(TestCase):
+    @override_settings(
+        ALLOWED_HOSTS=["api.example.com"],
+        CSRF_TRUSTED_ORIGINS=["https://app.example.com"],
+    )
+    def test_over_https_the_api_referer_alone_is_refused_with_a_domain_set(self):
+        """The documented limit: Django matches a Referer against the domain."""
+        user = User.objects.create_user(username="api-ref", password="pw-ref-3579!")
+        referer = {"referer": "https://api.example.com/"}
+        cases = (
+            (None, "csrftoken", referer, 200),
+            ("example.com", SHARED, referer, 403),
+            ("example.com", SHARED, {"origin": "https://api.example.com"}, 200),
+            ("example.com", SHARED, {"origin": "https://app.example.com"}, 200),
+        )
+        for domain, name, headers, status in cases:
+            with (
+                self.subTest(domain=domain, headers=headers),
+                override_settings(CSRF_COOKIE_DOMAIN=domain, CSRF_COOKIE_NAME=name),
+            ):
+                client = self.client_class(enforce_csrf_checks=True)
+                client.force_login(user)
+                client.cookies[name] = OLD_TOKEN
+                response = client.patch(
+                    "/api/v1/auth/me/",
+                    {},
+                    content_type="application/json",
+                    secure=True,
+                    headers={"host": "api.example.com", "x-csrftoken": OLD_TOKEN, **headers},
+                )
+                self.assertEqual(response.status_code, status, response.content)
+
     def test_sibling_referer_without_origin_is_refused(self):
         """A dotted value would let Django accept any subdomain's Referer."""
         user = User.objects.create_user(username="ref", password="pw-ref-3579!")
