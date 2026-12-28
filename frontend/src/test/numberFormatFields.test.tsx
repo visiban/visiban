@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import NumberFormatFields from '../components/Board/NumberFormatFields'
 import { EMPTY_NUMBER_FORMAT, applyNumberStyle, numberFormatDraftFrom, numberFormatPayload, type NumberFormatDraft } from '../utils/customFieldValue'
+import { filledAlert, filledAlerts } from "./findAlert";
 
 function setup(draft: Partial<NumberFormatDraft> = {}) {
   const onChange = vi.fn()
@@ -35,15 +36,15 @@ describe('NumberFormatFields (#1391)', () => {
     setup({ number_decimals: '11' })
     const input = screen.getByLabelText('Decimals')
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter 0 to 10.')
+    expect(filledAlert()).toHaveTextContent('Enter 0 to 10.')
     expect(screen.queryByText(/^Preview:/)).toBeNull()
-    expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').parentElement?.id)
+    expect(input.getAttribute('aria-describedby')).toBe(filledAlert().parentElement?.id)
   })
 
   it('does not flag a valid value', () => {
     setup({ number_decimals: '10' })
     expect(screen.getByLabelText('Decimals')).not.toHaveAttribute('aria-invalid')
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect((filledAlerts()[0] ?? null)).toBeNull()
   })
 })
 

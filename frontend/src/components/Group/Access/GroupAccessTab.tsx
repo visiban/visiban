@@ -120,7 +120,7 @@ export default function GroupAccessTab({
             </div>
           </div>
           <p role="status" className="sr-only">{loading ? "Loading people" : loadFailed ? "Couldn't load people" : `Showing ${rows.length} of ${total} people`}</p>
-          {error && <p role="alert" className="mx-4 mt-3 text-sm text-danger">{error}</p>}
+          <p role="alert" className={error ? "mx-4 mt-3 text-sm text-danger" : "sr-only"}>{error}</p>
           <table role="table" aria-busy={loading || undefined} className="w-full text-sm sm:table-fixed max-sm:block" data-testid="access-people-table">
             <caption className="sr-only">People with access to this group</caption>
             <thead role="rowgroup" className="max-sm:sr-only">
@@ -199,12 +199,14 @@ export default function GroupAccessTab({
               })}
             </tbody>
           </table>
-          {loadFailed && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 px-4 py-6 text-sm text-danger" data-testid="access-load-error">
-              <span>Couldn&apos;t load people.</span>
-              {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
-            </div>
-          )}
+          <div role="alert" className={loadFailed ? "flex flex-wrap items-center gap-3 px-4 py-6 text-sm text-danger" : "sr-only"} data-testid={loadFailed ? "access-load-error" : undefined}>
+            {loadFailed ? (
+              <>
+                <span>Couldn&apos;t load people.</span>
+                {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
+              </>
+            ) : null}
+          </div>
           {!loading && !loadFailed && rows.length === 0 && (
             <p className="px-4 py-6 text-sm text-fg-secondary">
               {hasMore ? `No match among the ${members.length} loaded. Load more to search the rest.` : "No people match."}

@@ -15,7 +15,7 @@ Group access decides which boards a user sees, and the default member role no lo
 
 See [Members](group-members.md#members), [Boards](group-boards.md#boards), [Invite links](group-invites.md#invite-links), [Shared labels](group-crud.md#group-shared-labels), [Board defaults](group-crud.md#board-defaults), [Join](group-invites.md#join-public).
 
-Groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels are copied onto boards created in the group. `allowed_priorities` is also copied but is deprecated and not enforced ([#1429](https://gitlab.com/visiban/visiban/-/issues/1429)), and the default member role is deprecated and has no effect ([#1430](https://gitlab.com/visiban/visiban/-/issues/1430)).
+Groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels are copied onto boards created in the group. `allowed_priorities` is also copied but is deprecated and not enforced, and the default member role is deprecated and has no effect.
 
 <a id="groups"></a>
 <a id="get-apiv1groups"></a>

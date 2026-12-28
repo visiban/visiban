@@ -103,6 +103,9 @@ beforeEach(() => {
   api.patchSwimlane.mockImplementation((_b: number, id: number, data: { custom_field_order: number[] | null }) => Promise.resolve({ id, ...data }))
 })
 
+// Every slot stays mounted (#3453), so only the filled ones count.
+const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent).filter(Boolean)
+
 describe('Same for all swimlanes (#1456)', () => {
   it('is on by default, with no picker and the list as before', () => {
     open(board([ACME, NORTHWIND], false))
@@ -149,10 +152,10 @@ describe('Same for all swimlanes (#1456)', () => {
     setPerLane.mockRejectedValueOnce(new Error('500'))
     open(board([ACME, lane(21, 'Northwind Traders')], false))
     await userEvent.click(toggle())
-    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t change this setting. Try again.')
+    await waitFor(() => expect(alerts().join()).toContain('Couldn’t change this setting. Try again.'))
     expect(toggle()).toBeChecked()
     await userEvent.click(toggle())
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(alerts()).toEqual([])
     expect(toggle()).not.toBeChecked()
   })
 
@@ -247,11 +250,11 @@ describe('Field order for (#1456)', () => {
     api.updateSwimlaneCustomFieldDefinition.mockRejectedValueOnce(new Error('500'))
     open(board([ACME, NORTHWIND]))
     await userEvent.click(within(screen.getByTestId('swimlane-tier-3')).getByRole('radio', { name: 'Hidden' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change where this field shows.")
+    await waitFor(() => expect(alerts().join()).toContain("Couldn't change where this field shows."))
     pickOption(picker(), 'Acme Corp')
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(alerts()).toEqual([])
     pickOption(picker(), /^All swimlanes/)
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(alerts()).toEqual([])
   })
 
   it('a Show change that fails while a lane is picked is reported on the way back', async () => {
@@ -262,7 +265,7 @@ describe('Field order for (#1456)', () => {
     pickOption(picker(), 'Acme Corp')
     await act(async () => { d.reject(new Error('500')) })
     pickOption(picker(), /^All swimlanes/)
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't change where this field shows.")
+    expect(alerts().join()).toContain("Couldn't change where this field shows.")
   })
 
   it('the first drop gives the lane its own order, saved at once, and leaves the board order', async () => {
@@ -292,10 +295,10 @@ describe('Field order for (#1456)', () => {
     open(board([ACME, NORTHWIND]))
     pickOption(picker(), 'Acme Corp')
     await drop(4, 3)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save this swimlane’s field order. Try again.')
+    await waitFor(() => expect(alerts().join()).toContain('Couldn’t save this swimlane’s field order. Try again.'))
     expect(listed()).toEqual(NAMES)
     pickOption(picker(), /^Northwind/)
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(alerts()).toEqual([])
   })
 
   it('opens on the lane it was asked for only while lanes can have their own order', () => {

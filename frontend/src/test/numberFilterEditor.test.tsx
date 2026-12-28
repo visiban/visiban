@@ -6,6 +6,7 @@ import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER, countActiveFilters } from '../components/Board/FilterBar'
 import type { FilterState } from '../components/Board/FilterBar'
 import type { BoardFull } from '../types'
+import { filledAlert, filledAlerts } from "./findAlert";
 
 // #3176 — Advanced (custom fields, Lane filters, tracks, sub-columns) opens at once here; its closed default is tested in filterPanelAdvanced3176.test.tsx.
 
@@ -71,7 +72,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     setup()
     await openEstimate(u)
     fireEvent.paste(screen.getByRole('textbox', { name: 'Estimate' }), { clipboardData: { getData: () => 'lots' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('Paste a number, like 1,234.50.')
+    expect(filledAlert()).toHaveTextContent('Paste a number, like 1,234.50.')
   })
 
   it('carries the equals value into between and writes equals: ""', async () => {
@@ -153,7 +154,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     expect(screen.getByRole('textbox', { name: 'Estimate maximum' })).toBeInTheDocument()
     await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '3')
     expect(last()).toEqual({ kind: 'number', equals: '', op: 'between', min: '8', max: '3' })
-    const alert = screen.getByRole('alert')
+    const alert = filledAlert()
     expect(alert).toHaveTextContent('Minimum is greater than maximum, so no cards will match.')
     for (const name of ['Estimate minimum', 'Estimate maximum']) {
       const input = screen.getByRole('textbox', { name })
@@ -163,7 +164,7 @@ describe('NumberFilterEditor in the Filter panel (#2357)', () => {
     }
     await u.clear(screen.getByRole('textbox', { name: 'Estimate maximum' }))
     await u.type(screen.getByRole('textbox', { name: 'Estimate maximum' }), '9')
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect((filledAlerts()[0] ?? null)).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Estimate minimum' })).not.toHaveAttribute('aria-invalid')
   })
 })

@@ -65,7 +65,7 @@ Create a board.
     - A template with no columns (`blank`) gets no example cards, and `example_card_uids` stays `null`.
     - Ignored on `PUT` and `PATCH`.
 
-Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error keyed to `swimlane_name` (it returned `500` before).
+Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error keyed to `swimlane_name`.
 
 **Errors**
 
@@ -240,7 +240,7 @@ Get board summary. Response includes:
     - Column rules are entry requirements and stale thresholds. They show whatever each person's own [`show_column_rules`](authentication.md#get-apiv1authme) says.
     - Display only, because rules are in every payload either way. Admin-only when writing, and every change is audited.
 
-        It is on `GET /boards/{id}/full/` too, and rides `board.updated`. See [`always_show_column_rules`](board-columns.md#always_show_column_rules-since-13-3174).
+        It is on `GET /boards/{id}/full/` too, and rides `board.updated`. See [`always_show_column_rules`](board-columns.md#always_show_column_rules-since-13).
 
 - **`show_row_chip_field_names`:**
     - When `false`, the chips show the value alone. The name stays in the chip's tooltip, for screen readers, and, when the lane has more than two fields, in the row's field grid.
@@ -286,7 +286,7 @@ Get board summary. Response includes:
     - A member's own choice and a `?preset=` link take precedence over it. Admin-only when writing; any other value (including `""`) returns `400 Bad Request`.
     - On every board payload, including `/full/` (read-only there), the group board lists and the `board.created` / `board.updated` [WebSocket events](websockets.md).
 - **`health_auto_enabled`:**
-    - `false` is exactly the behavior before 1.3. Board admins write it (`403` otherwise).
+    - With `false`, health status is not computed. Board admins write it (`403` otherwise).
     - Turning it on computes at once, in the same request. Turning it off clears every computed value (`computed_health_status`, `health_computed_at`, `health_computed_counts` on the board and its lanes) and records a `computed` history row when a computed value existed.
 - **`health_off_track_cards`:**
     - An absolute count, not a share of the lane's open cards. Default `3`, `1` to `1000` (`400` otherwise). Changing it on an auto board recomputes at once.
@@ -319,7 +319,7 @@ Get board summary. Response includes:
     - Changing it re-measures the board's history and the `definition` the [metrics endpoints](board-flow-metrics.md) return for cycle time and age. Every change is recorded in `BoardSettingChange` (since 1.3).
     - Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload.
 - **`time_zone`:**
-    - An [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), for example `America/Los_Angeles`, used by [flow metrics](../features/flow-metrics.md#flow-metric-definitions). `null` is the rule every board had before.
+    - An [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), for example `America/Los_Angeles`, used by [flow metrics](../features/flow-metrics.md#flow-metric-definitions). `null` means UTC.
     - It moves the throughput and cumulative-flow buckets, `from_date`/`to_date`, the cumulative-flow `date` drill-down, the [movements](board-analytics.md#get-apiv1boardsidmovements) `moved_after`/`moved_before` days and "today". Durations and the rolling `days=N` sample window are elapsed time and do not change.
     - Must be a name in the server's tz database, spelled exactly (case matters); anything else returns `400 Bad Request`. Send `null` or `""` to clear (stored as `null`). `UTC` is stored as sent and counts exactly as `null` does.
     - Changing it re-buckets the board's past; no card data changes. Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload.
@@ -374,6 +374,12 @@ Since 1.2, each card in the payload also carries `external_ref` (`{ provider, re
 
 Since 1.2, also includes `custom_field_definitions` (the board's card custom field schema) and `swimlane_custom_field_definitions` (the board's [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) schema) — both read-only lists, available to every board role. Definition schemas disclose nothing a board reader does not already have; which of a swimlane's *values* a given role may read is decided per-definition by `is_admin_only`, not by this field.
 
+*(1.3+)* `cards_can_have_children_blocked` (boolean) is `true` when [turning `cards_can_have_children` on](#get-apiv1boardsid) would be refused right now.
+
+- It does not say why. A board admin reads the reasons from [`children-setting-blockers`](board-parents.md#children-setting-blockers-since-13).
+- It is `false` while `cards_can_have_children` is on.
+- Only `/full/` carries it, and no event does. A client that needs the current value reads `/full/` again.
+
 *(1.3+)* `event_cursor` (integer or `null`) is this snapshot's position on the board's [change feed](events.md), for the caller's role.
 
 - Pass it as `after` to [`GET /api/v1/boards/{id}/events/`](board-health-events.md#get-apiv1boardsidevents) to receive everything committed after the snapshot, including what was committed before your WebSocket joined. `0` is a valid cursor.
@@ -385,7 +391,7 @@ Since 1.2, also includes `custom_field_definitions` (the board's card custom fie
 - **All-content users:** for a site-admin requester (board role `site_admin`, or an instance site admin) it also lists every user with all-content access who holds no other role on the board, so they appear in @mention autocomplete and member management. For every other requester it lists the board's own members only (since 1.2). Mentioning a user with all-content access by typing their `@username` notifies them either way.
 - **`id` and `role`:** only direct members have a `BoardMembership` row on the board, so for the other rows `id` is `null`. All-content rows carry `role: "site_admin"`, which is not a membership role.
 - **Schema component:** in the OpenAPI schema this is the `EffectiveBoardMember` component (role enum `EffectiveBoardRoleEnum`). It is distinct from the strict `BoardMembership` component returned by `POST /api/v1/boards/{id}/members/`, whose `id` is never `null` and whose `role` never includes `site_admin`.
-- **`BoardFull`:** since 1.2 the schema documents `/full/` as its own `BoardFull` component; before that it was documented as `Board`. This was a schema-only correction that did not change the response body.
+- **`BoardFull`:** since 1.2 the schema documents `/full/` as its own `BoardFull` component. The response body is the same as under `Board`, its earlier schema name.
 
 **`?expand=group`:** populates `group_detail` with a `GroupBrief` object: `id`, `name`, `parent` (parent group FK ID or `null`), `parent_name` (or `null`), and `ancestors` (root-first `[{ id, name }]`). Without it, `group_detail` is `null`.
 
@@ -488,7 +494,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
     "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
     "pull_requests": true, "dimensions": true, "child_cards": false
   },
-  "weight_limits_suspended": false,
+  "weight_limits_suspended": false, "cards_can_have_children_blocked": false,
   "example_card_uids": null
 }
 ```

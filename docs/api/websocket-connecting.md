@@ -74,8 +74,6 @@ A `1011` refusal at the handshake ([Handshake during an outage](#handshake-durin
 
 So those reach a client as a refused upgrade: browsers report a failed connection with close code `1006`, and other WebSocket libraries report an HTTP `403` handshake failure. A `1011` can't be sent after the upgrade instead: Daphne refuses it in a server close, which is also why an open connection's failed access re-check closes with `4503`.
 
-Before 1.3 every handshake refusal, `4001` and `4003` included, reached a client as HTTP `403`.
-
 What a client sees:
 
 | When | What the client receives |
@@ -104,9 +102,9 @@ A handshake whose authentication or access check cannot complete because a serve
 | Handshake | Failure | Result |
 |---|---|---|
 | Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` | The cache holding the session is unavailable | `1011`. Reconnect; the session is still valid once the cache recovers. |
-| Session cookie, any session engine | The session is absent or expired (the cache, if any, is healthy), or it no longer matches the account's password | `4001`, as before. |
+| Session cookie, any session engine | The session is absent or expired (the cache, if any, is healthy), or it no longer matches the account's password | `4001`. |
 | Ticket | The ticket cache, the database, or the cache-only session backend that holds the minting session fails while the ticket is redeemed | `1011`. |
-| Ticket | The ticket is expired, already spent, or tampered with, or its minting credential is revoked | `4001`, as before. |
+| Ticket | The ticket is expired, already spent, or tampered with, or its minting credential is revoked | `4001`. |
 | Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cached_db` | The cache is unavailable (the session lookup falls back to the database, then writing the session back to the cache fails) | `1011`. |
 | Session cookie, with the `db` session engine (the default) | The database is unavailable | `1011`. |
 | Any | The board or group membership lookup fails because the database is unavailable, whichever way the connection was authenticated | `1011`. This also covers consumers an extension registers on the WebSocket router. |
@@ -118,9 +116,9 @@ A handshake whose authentication or access check cannot complete because a serve
 
 The `1011` refusals in this table reach a client as a refused upgrade (HTTP `403`) through the bundled server, while the `4001` rows arrive as `4001`; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client). The `1011` is still the server's answer, and it keeps an outage from being recorded as a failed authentication.
 
-Each of these refusals logs a `WARNING` that names at most the error class (for example `websocket handshake could not complete: error=OperationalError`), never the error message, which can include a database, cache or channel-layer host. Before 1.3 the `cached_db`, `db`, membership-lookup and channel-layer rows failed the upgrade with HTTP `500` and the server logged the full error. An error that isn't a database, cache or channel-layer connection failure (a bug, for example) still fails the upgrade with HTTP `500`, and the connection is not admitted.
+Each of these refusals logs a `WARNING` that names at most the error class (for example `websocket handshake could not complete: error=OperationalError`), never the error message, which can include a database, cache or channel-layer host. An error that isn't a database, cache or channel-layer connection failure (a bug, for example) still fails the upgrade with HTTP `500`, and the connection is not admitted.
 
-REST requests made with the session cookie during the same cache-only session outage, to any endpoint that authenticates with or reads the session, answer a retryable `503` with `code: "session_unavailable"` and keep the session cookie, so the web app keeps the user signed in and retries (*1.3+*); see [Session unavailable (503)](index.md#session-unavailable-503). Before 1.3 they answered `401`, which signed the web app user out and deleted the session cookie.
+REST requests made with the session cookie during the same cache-only session outage, to any endpoint that authenticates with or reads the session, answer a retryable `503` with `code: "session_unavailable"` and keep the session cookie, so the web app keeps the user signed in and retries (*1.3+*); see [Session unavailable (503)](index.md#session-unavailable-503).
 
 ---
 

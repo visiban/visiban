@@ -645,7 +645,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             </span>
             {nameShown && <HoverEscape onDismiss={() => setNameShown(false)} />}
             {nameShown && (
-              <span id={nameTipId} role="tooltip" data-testid="swimlane-name-tooltip" className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs font-semibold text-fg break-words pointer-events-none">{swimlane.name}</span>
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop bubbling; the box is not a control
+              <span id={nameTipId} role="tooltip" data-testid="swimlane-name-tooltip" className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs font-semibold text-fg break-words" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => { e.stopPropagation(); if (e.pointerType === "touch") setNameShown(false); }} onDoubleClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>{swimlane.name}</span>
             )}
             </span>
           )}
@@ -727,7 +728,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           >
             {copied === "ok" ? "Link copied" : "Copy link"}
           </button>
-          {copied === "fail" && <span className="text-xs text-danger-on-tint" role="alert">Couldn&apos;t copy the link</span>}
+          <span className={(copied === "fail") ? "text-xs text-danger-on-tint" : "sr-only"} role="alert">{(copied === "fail") ? <>Couldn&apos;t copy the link</> : null}</span>
           {childrenAction && (
             // Visible text leads the name (WCAG 2.5.3); the lane name tells the bands' buttons apart.
             <button
@@ -769,7 +770,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             />
           </span>
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}{copied === "ok" ? `Link to ${swimlane.name} copied` : ""}</span>
-          {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
+          <span className={renameError ? "text-xs text-danger-on-tint" : "sr-only"} role="alert">{renameError}</span>
 
           {/* #2940 — the Band fields as "Label value" pairs, after the name and health and before Details.
               The same count on every lane (`bandSlots`, #2663). The group takes the free space and clips, so

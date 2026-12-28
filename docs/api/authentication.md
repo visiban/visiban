@@ -37,7 +37,7 @@ Log in with a username or email and password to get an API token.
 
 ### 1. Obtain a token
 
-> **Changed in 1.2** — the `username` field (and the optional `email` field) now also accepts an account's email address; earlier releases accepted the exact-case username only.
+> **Changed in 1.2** — the `username` field (and the optional `email` field) now also accepts an account's email address.
 
 Log in to get your API token. The token is permanent until you log out or it is revoked.
 

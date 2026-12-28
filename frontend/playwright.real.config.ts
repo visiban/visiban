@@ -17,6 +17,9 @@ if (!DATABASE_URL) {
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT) || 5273
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT) || 8111
 const BACKEND_URL = `http://localhost:${BACKEND_PORT}`
+// The stub identity provider connect-account.spec.ts signs in against (#3146).
+const IDP_PORT = Number(process.env.E2E_IDP_PORT) || 8112
+const IDP_URL = `http://localhost:${IDP_PORT}`
 const PYTHON = process.env.E2E_PYTHON || 'python'
 
 // Set on this process too, so the per-journey seed (journeys.ts) reaches the
@@ -40,7 +43,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
-  // One worker: five journeys, one daphne process.
+  // One worker: a few journeys, one daphne process.
   workers: 1,
   reporter: [
     ['list', {}],
@@ -48,11 +51,27 @@ export default defineConfig({
   ],
   outputDir: 'test-results-real',
   use: { baseURL: `http://localhost:${FRONTEND_PORT}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The journeys run on Chromium. Only the browser-dependent spec (CORS, CSRF,
+  // cookies and referrer policy, #3146) also runs on Firefox and WebKit.
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'connect-account.spec.ts' },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'connect-account.spec.ts' },
+  ],
   webServer: [
+    {
+      command: 'node e2e-real/stub-idp.mjs',
+      env: { E2E_IDP_PORT: String(IDP_PORT) },
+      url: `${IDP_URL}/.well-known/openid-configuration`,
+      reuseExistingServer: false,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
     {
       command: `${PYTHON} manage.py migrate --noinput && ${PYTHON} -m daphne -b 127.0.0.1 -p ${BACKEND_PORT} visiban.asgi:application`,
       cwd: '../backend',
+      // Configures the generic OIDC provider, for this server only.
+      env: { OIDC_CLIENT_ID: 'e2e-client', OIDC_CLIENT_SECRET: 'e2e-not-a-secret', OIDC_SERVER_URL: IDP_URL },
       url: `${BACKEND_URL}/api/health/liveness/`,
       reuseExistingServer: false,
       timeout: 240_000,
@@ -62,7 +81,7 @@ export default defineConfig({
     {
       // A production build, not the dev server: the dev server compiles on
       // first load, which alone can outlast a journey on a busy machine.
-      command: `npx vite build && npx vite preview --port ${FRONTEND_PORT} --strictPort`,
+      command: `npx vite build && npx vite preview --config e2e-real/vite.preview.config.ts --port ${FRONTEND_PORT} --strictPort`,
       env: { VITE_API_URL: BACKEND_URL },
       url: `http://localhost:${FRONTEND_PORT}`,
       reuseExistingServer: false,

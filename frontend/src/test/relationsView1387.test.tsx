@@ -4,6 +4,7 @@ import RelationsView from "../components/Board/RelationsView";
 import { relationCardStatus } from "../components/Board/relationsText";
 import * as boardsApi from "../api/boards";
 import type { BoardRelation, BoardRelations, Card, Column } from "../types";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 // #1387: Relations view, the map and the list, its states, announcements and focus.
 
@@ -246,7 +247,7 @@ describe("states", () => {
     const empty = screen.getByTestId("relations-empty");
     expect(within(empty).getByText("No relations on this board")).toBeInTheDocument();
     expect(within(empty).getByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(said()).toBe("No relations on this board.");
     expect(screen.queryByTestId("relations-count")).toBeNull();
     fireEvent.click(within(empty).getByRole("button", { name: "Back to Cards view" }));
@@ -257,7 +258,7 @@ describe("states", () => {
     read.mockRejectedValue(new Error("nope"));
     const { onBackToCards } = setup();
     await flush();
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load relations");
+    expect(filledAlert()).toHaveTextContent("Couldn't load relations");
     fireEvent.click(screen.getByRole("button", { name: "Back to Cards view" }));
     expect(onBackToCards).toHaveBeenCalled();
     let land!: (v: BoardRelations) => void;
@@ -273,7 +274,7 @@ describe("states", () => {
     expect(read).toHaveBeenCalledTimes(calls);
     land(page(BASIC));
     await flush();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(screen.getByRole("region", { name: "Board" })).toHaveFocus();
   });
 
@@ -283,12 +284,12 @@ describe("states", () => {
     read.mockRejectedValue(new Error("nope"));
     view.update({ refreshKey: 1 });
     await flush();
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh relations. This may be out of date.");
+    expect(filledAlert()).toHaveTextContent("Couldn't refresh relations. This may be out of date.");
     expect(node(/Usage export/)).toBeInTheDocument();
     read.mockResolvedValue(page(BASIC));
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await flush();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("says so when some relations were left out, in each form", async () => {

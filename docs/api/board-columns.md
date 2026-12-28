@@ -21,7 +21,7 @@ Paginated: the standard [envelope](index.md#pagination) `{ "count", "offset", "p
 Get a single column. Available to all board members.
 
 ### `POST /api/v1/boards/{id}/columns/`
-Create a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Create a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
 **Request** `{ "name": "Review", "color": "#8B5CF6", "wip_limit": 3, "weight_limit": null, "allow_card_creation": false, "is_done": false }`
 
@@ -112,7 +112,7 @@ Column objects returned by all endpoints include the following fields:
 | `404 Not Found` | The board does not exist or you have no access to it. |
 
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
-Update a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Update a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3), `class_wip_limits` (object or `null`, since 1.3)
 
@@ -157,7 +157,7 @@ Every change writes a board setting-change row named `column:<column uid>:stalen
 - It belongs to the last position, whichever sub-column is there after an add, a removal or a reorder.
 - A column with no sub-columns accepts and stores it, and ignores it.
 - Board admins and site admins only (a member gets `403`). A value that is not a boolean, including `null`, returns `400` keyed to the field. Left out of the anonymous share-link payload, and not a value of `ordering`.
-- A change writes a `column:<column uid>:last_sub_column_is_work` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923) and broadcasts the existing `column.updated` event.
+- A change writes a `column:<column uid>:last_sub_column_is_work` [setting-change row](board-settings.md#allow_assignee_override-since-13) and broadcasts the existing `column.updated` event.
 
 #### Class limits (since 1.3)
 
@@ -169,12 +169,12 @@ A board can name one of its dropdown card fields as its class of service ([`clas
 
 - **What is counted:** the active cards in the column, in every swimlane, whose value for that field is the class. A card with no class is never counted and never refused.
 - **As well as `wip_limit`, never instead of it.** An Expedite card is refused by a full column even when its class has room.
-- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
+- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
 - **`field`** must be the board's current `class_of_service_field`, and each key of `limits` one of its choices, spelled exactly. The limits apply only while `field` is the board's class field: after the board names another field they are inactive, and they apply again if it names this one again. An inactive value still reads back, and sending it back unchanged is accepted.
 - **Values** are whole numbers. `null`, `0` or a negative number means no limit for that class and is not stored, and a value with no limits left is stored as `null`. Anything else is a `400` keyed `class_wip_limits`.
 - **Renaming a class** with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) moves its limit to the new name. Removing a choice removes its limit, and so does changing the field away from `dropdown`. Each changed column gets a `column.updated` event.
 - Board admins and site admins only (a member gets `403`). Left out of the anonymous share-link payload, and not a value of `ordering`.
-- A change writes a `column:<column uid>:class_wip_limits` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
+- A change writes a `column:<column uid>:class_wip_limits` [setting-change row](board-settings.md#allow_assignee_override-since-13).
 
 #### Column policy (since 1.3)
 
@@ -204,7 +204,7 @@ Criteria are stored trimmed, and a policy whose two lists are both empty is stor
 
 The `column.updated` socket event carries the column with its `policy`, like every other field.
 
-Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](board-settings.md#allow_assignee_override-since-13-1923). Every other `is_done` change writes a `column:<column uid>:is_done` row (the commitment column being marked done writes only the `commitment_column_uid` row), and a `policy` change writes a `column:<column uid>:policy` row.
+Setting `is_done` to `true` on the board's commitment column (or deleting it) also writes a `BoardSettingChange` row for `commitment_column_uid`, old uid to an empty string, because the stored uid then reads as unset; see [Board setting changes](board-settings.md#allow_assignee_override-since-13). Every other `is_done` change writes a `column:<column uid>:is_done` row (the commitment column being marked done writes only the `commitment_column_uid` row), and a `policy` change writes a `column:<column uid>:policy` row.
 
 A change of `is_done` also sends `card.children_bulk_changed` to each parent board whose cards have live children in this column, so their child progress refreshes; nothing is sent when `is_done` is unchanged.
 
@@ -224,9 +224,9 @@ Since 1.2, if cards keep being created in, or moved into, the column during the 
 ### `POST /api/v1/boards/{id}/columns/reorder/`
 Reorder columns. Requires board admin.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 an entry beyond the 64-bit integer range is a `400` (it returned `500` before).
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. Since 1.2 an entry beyond the 64-bit integer range is a `400`.
 
-Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
 **Request** `{ "order": [3, 1, 4, 2] }`. `order` must be **exactly** this board's current column IDs: every column once, no duplicates, no ID from another board.
 
@@ -239,13 +239,15 @@ rule as checklist-item reorder.)*
 
 ---
 
-### `PUT /api/v1/boards/{id}/columns/{col_id}/entry-requirements/` (since 1.3, #1923)
+<a id="put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923"></a>
+
+### `PUT /api/v1/boards/{id}/columns/{col_id}/entry-requirements/` (since 1.3)
 
 Replace a column's entry requirements. **Board admin or site admin only**
 (`403` otherwise).
 
 Replace-all: the `requirements` list becomes the column's
-whole list, in order (at most 10). Emits `column.updated`. A save that changes the requirements or `entry_enforcement` writes a `column:<column uid>:entry_requirements` [board setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
+whole list, in order (at most 10). Emits `column.updated`. A save that changes the requirements or `entry_enforcement` writes a `column:<column uid>:entry_requirements` [board setting-change row](board-settings.md#allow_assignee_override-since-13).
 
 ```json
 {
@@ -278,7 +280,7 @@ whole list, in order (at most 10). Emits `column.updated`. A save that changes t
     - `set_complete` applies to a field set.
     - Checkbox fields can't be required.
 
-Returns the column. `ColumnSerializer` gains two read-only fields:
+Returns the column. The column object gains two read-only fields:
 `entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
 operator, operand, position}]`; `operand` is a decimal string or `null`).
 
@@ -306,7 +308,9 @@ lists the set's own `set_complete` requirements (`field_uid` and `field_name`
 `null`, `field_set_name` set), because the set survives it. A delete does not
 list them, since they are deleted with the set.
 
-### `POST /api/v1/boards/{id}/columns/{col_id}/entry-requirements-preview/` (since 1.3, #2649)
+<a id="post-apiv1boardsidcolumnscol_identry-requirements-preview-since-13-2649"></a>
+
+### `POST /api/v1/boards/{id}/columns/{col_id}/entry-requirements-preview/` (since 1.3)
 
 A dry run of the PUT above: it takes the same body (`entry_enforcement` and
 `requirements`, as in the PUT's field table), validates it the same way and
@@ -441,12 +445,14 @@ One atomic write, recorded in the board's setting changes.
 
 Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children view](board-parents.md#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
 
-## `always_show_column_rules` (since 1.3, #3174)
+<a id="always_show_column_rules-since-13-3174"></a>
+
+## `always_show_column_rules` (since 1.3)
 
 Boolean, default `false`. The board lock for column rules: when `true`, everyone on the board sees each column's rules (its entry requirements and stale threshold) all the time. When `false`, each person's own [`show_column_rules`](authentication.md#get-apiv1authme) decides, and a person who has not chosen sees a column's rules when a card is headed into it.
 
 - Only board admins can change it, through `PATCH /api/v1/boards/{id}/` (or `POST /api/v1/boards/` when creating); members, collaborators and viewers get `403`.
 - Display only: it changes no rule, and column rules are in every role's payload whatever it says.
 - It is on `GET /boards/{id}/` and `/full/`, and on the `board.updated` event, so members pick up a change live.
-- Every change is recorded as a [board setting change](board-settings.md#allow_assignee_override-since-13-1923).
+- Every change is recorded as a [board setting change](board-settings.md#allow_assignee_override-since-13).
 - Carried by JSON export and import. Not on the public share payload.

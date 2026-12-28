@@ -11,6 +11,7 @@ vi.mock("../api/cards", () => ({
   getCard: vi.fn(),
 }));
 import { getCard } from "../api/cards";
+import { filledAlert } from "./findAlert";
 
 /** #3472: a typed Next action survives the card closing and the page being hidden. */
 const board = {
@@ -120,7 +121,7 @@ describe("dimension Next action (#3472)", () => {
     await settle();
     expect(text().value).toBe("Call Ana");
     expect(date().value).toBe("2026-12-10");
-    expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
+    expect(filledAlert()).toHaveTextContent("Your text and date are kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
     expect(sent()[1]).toEqual({ next_action: "Call Ana", target_date: "2026-12-10" });
@@ -140,7 +141,7 @@ describe("dimension Next action (#3472)", () => {
     };
     const dateIsOwed = async () => {
       expect(date().value).toBe("2026-12-10");
-      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your date is kept here.");
+      expect(filledAlert()).toHaveTextContent("Couldn't save. Your date is kept here.");
       putPlan.mockClear();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await settle();
@@ -184,7 +185,7 @@ describe("dimension Next action (#3472)", () => {
       putPlan.mockRejectedValueOnce(new Error("offline"));
       fireEvent.blur(text());
       await settle();
-      expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
+      expect(filledAlert()).toHaveTextContent("Your text and date are kept here.");
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await settle();
       expect(sent().at(-1)).toEqual({ next_action: "Call Ana", target_date: "2026-12-10" });
@@ -208,7 +209,7 @@ describe("dimension Next action (#3472)", () => {
     view.rerender(section(landed));
     expect(text().value).toBe("Call Ana");
     expect(date().value).toBe("2026-12-10");
-    expect(screen.getByRole("alert")).toHaveTextContent(`Your ${textFails ? "text" : "date"} is kept here.`);
+    expect(filledAlert()).toHaveTextContent(`Your ${textFails ? "text" : "date"} is kept here.`);
     vi.mocked(getCard).mockResolvedValue(landed);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
@@ -225,7 +226,7 @@ describe("dimension Next action (#3472)", () => {
     await settle();
     fireEvent.blur(date());
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save. Your text is kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
     expect(sent().at(-1)).toEqual({ next_action: "Call Ana" });
@@ -246,7 +247,7 @@ describe("dimension Next action (#3472)", () => {
     pick("2026-12-11");
     await act(async () => saveDate(landed));
     view.rerender(section(landed));
-    expect(screen.getByRole("alert")).toHaveTextContent("Your text and date are kept here.");
+    expect(filledAlert()).toHaveTextContent("Your text and date are kept here.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await settle();
     expect(sent().at(-1)).toEqual({ next_action: "Call Ana", target_date: "2026-12-11" });

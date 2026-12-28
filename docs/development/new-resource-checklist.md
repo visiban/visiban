@@ -113,7 +113,7 @@ These live in backend code and tests, not in `scripts/check-*.py`. When the firs
 
 | Registry | Where | Add an entry when | Verify |
 |---|---|---|---|
-| Export parity | `EXPORTED`, `EXPORT_ONLY`, `EXEMPT`, `EXEMPT_MODELS` and `EXEMPT_FOREIGN_MODELS` in `backend/boards/tests/export_parity_registry.py`; `backend/boards/tests/fixtures/board_export_schema_keys.json` | A field or model is added to the `boards` app: carry it in the JSON export and import, or exempt it with a category and reason (#2973). Set a non-default value for a new exported key in the test's `BASE_PAYLOAD`; a `pending` reason cites its issue as `SUPPRESSED-UNTIL(#NNNN)`. A new export key regenerates the snapshot with `UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`; a removed, renamed or re-meant key bumps `schema_version` and adds a `board_export_v<N>.json` fixture | `cd backend && pytest boards/tests/test_export_import_parity_2973.py -q` (or `bash scripts/pre-push-guards.sh --only export-import-parity`) |
+| Export parity | `EXPORTED`, `EXPORT_ONLY`, `EXEMPT`, `EXEMPT_MODELS` and `EXEMPT_FOREIGN_MODELS` in `backend/boards/tests/export_parity_registry.py`; `backend/boards/tests/fixtures/board_export_schema_keys.json` | A field or model is added to the `boards` app: carry it in the JSON export and import, or exempt it with a category and reason (#2973). Set a non-default value for a new exported key in the test's `BASE_PAYLOAD`; a `pending` reason cites its issue as `SUPPRESSED-UNTIL(#NNNN)`. A new export key regenerates the snapshot with `UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`; a removed, renamed or re-meant key bumps `schema_version` and adds a `board_export_v<N>.json` fixture in `backend/boards/tests/fixtures/` (the test suite imports one of each version; every earlier version stays importable) | `cd backend && pytest boards/tests/test_export_import_parity_2973.py -q` (or `bash scripts/pre-push-guards.sh --only export-import-parity`) |
 | Webhook subscribable types | `backend/webhooks/tests/test_dispatch.py::SubscribableTypesTests` and the "Event coverage" list in `docs/api/events.md` | A new event type on the board channel that webhooks may subscribe to | `cd backend && pytest webhooks/tests/test_dispatch.py -q` |
 | Schemathesis real-id hooks | `backend/boards/tests/test_schemathesis_hooks.py` (`LoadRealIdsTests` expected keys) | A new resource with an id path parameter | `cd backend && pytest boards/tests/test_schemathesis_hooks.py -q` |
 | Serializer and TS parity | `frontend/src/types/index.ts` | A new serializer field or TS type alias | `python3 scripts/check-serializer-ts-parity.py` |
@@ -146,6 +146,10 @@ The checker also requires every module-level `*ALLOWLIST*` or `*EXEMPT*` assignm
 - `EXTENSION_ALLOWLIST_MODULE`: the module name an extension package registers its auth entries in.
 - `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` (`visiban/settings.py`): the extension setting, empty in OSS.
 - `_COMPOSE_BACKEND_ONLY_ALLOWLIST`: docs pages allowed to restart only `backend`; a new view or write path never extends it.
+
+## Actor fields in a new response
+
+A new board-scoped actor field is a nested `BoardUser`. A new invite-link serializer uses `created_by_username`, so the invite family stays uniform. No other resource gains a new `*_username` field. The shapes are listed in the [API overview](../api/index.md).
 
 ## Not a registry
 

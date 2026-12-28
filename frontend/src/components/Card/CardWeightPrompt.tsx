@@ -31,7 +31,7 @@ export default function CardWeightPrompt({ stageName, usage, suggested, onAccept
         How big this is compared with other cards.
         {stageName && usage ? ` ${stageName} counts weight toward its limit (${usage} used).` : ""}
       </p>
-      {error && <p role="alert" data-testid="card-weight-prompt-error" className="basis-full text-danger">{error}</p>}
+      <p role="alert" data-testid={error ? "card-weight-prompt-error" : undefined} className={error ? "basis-full text-danger" : "sr-only"}>{error}</p>
       {suggested !== null && (
         <button type="button" className={btn} onClick={() => onAccept(suggested)} aria-label={`Suggested ${suggested}, use it`}>
           Suggested {suggested}

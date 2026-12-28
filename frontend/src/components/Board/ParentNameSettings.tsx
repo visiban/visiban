@@ -151,7 +151,7 @@ export default function ParentNameSettings({ board, onUpdate }: Props) {
       <p id={helpId} className="text-sm text-fg-muted">
         Starts empty, so the board says &ldquo;Parent&rdquo;. Suggestions fill both fields. Any text works, up to 24 characters.
       </p>
-      {error && <p id={errorId} role="alert" className="text-sm text-danger" data-testid="parent-name-error">{error}</p>}
+      <p id={errorId} role="alert" className={error ? "text-sm text-danger" : "sr-only"} data-testid={error ? "parent-name-error" : undefined}>{error}</p>
     </fieldset>
   );
 }

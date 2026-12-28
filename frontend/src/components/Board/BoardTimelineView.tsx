@@ -318,12 +318,10 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
       </div>
       <p role="status" className="sr-only">{announcement}</p>
       {/* Above the scroller, so it shows however far down the list is; it stays while Retry runs, so focus does too. */}
-      {status === "ready" && refreshFailed && (
-        <div className="flex items-center justify-center gap-2 px-4 py-2 border-b border-line-subtle shrink-0">
-          <p role="alert" className="text-xs text-danger">Couldn't refresh.</p>
-          <button type="button" onClick={() => runRefresh(true)} aria-disabled={refreshing} className={SMALL_BUTTON}>Retry</button>
-        </div>
-      )}
+      <div className={status === "ready" && refreshFailed ? "flex items-center justify-center gap-2 px-4 py-2 border-b border-line-subtle shrink-0" : "sr-only"}>
+        <p role="alert" className="text-xs text-danger">{status === "ready" && refreshFailed ? "Couldn't refresh." : null}</p>
+        {status === "ready" && refreshFailed && <button type="button" onClick={() => runRefresh(true)} aria-disabled={refreshing} className={SMALL_BUTTON}>Retry</button>}
+      </div>
 
       {status === "loading" ? (
         <div className="flex items-center justify-center flex-1 py-16">
@@ -356,7 +354,7 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
           )}
           {cursor !== null && (
             <div className="flex items-center justify-center gap-2 px-4 py-3">
-              {more === "error" && <p role="alert" className="text-xs text-danger">Couldn't load more.</p>}
+              <p role="alert" className={(more === "error") ? "text-xs text-danger" : "sr-only"}>{(more === "error") ? <>Couldn't load more.</> : null}</p>
               <button ref={moreRef} type="button" onClick={loadMore} aria-disabled={more === "loading" || refreshing} className={SMALL_BUTTON}>
                 {more === "loading" ? "Loading…" : more === "error" ? "Retry" : "Load more"}
               </button>

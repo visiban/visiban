@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useHoverGrace } from "../../hooks/useHoverGrace";
 import { FirstMeetTip } from "./FirstMeetMessage";
 import HoverEscape from "../Card/HoverEscape";
 import type { BoardColor } from "../../utils/boardColors";
@@ -152,6 +153,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const [renaming, setRenaming] = useState(false);
   // Full name shown (wrapped) while the name has keyboard focus or a tap toggled it: `title` is hover-only (#2646).
   const [nameShown, setNameShown] = useState(false);
+  const { cancel: cancelTipHide, later: hideTipLater } = useHoverGrace();
   const [draft, setDraft] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -584,8 +586,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           className={`relative h-5 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-1 min-w-0 ${onAddCard ? "[@media(pointer:coarse)]:-mr-2.5" : ""}`}
           data-testid="column-header-line"
           ref={lineRef}
-          onMouseEnter={() => setNameShown(true)}
-          onMouseLeave={() => setNameShown(false)}
+          onMouseEnter={() => { cancelTipHide(); setNameShown(true); }}
+          // #3452: late, so the pointer can cross the gap onto the tooltip (a child of this line).
+          onMouseLeave={() => hideTipLater(() => setNameShown(false))}
           // Pressing a control on the line ends the tooltip, so it never holds Escape over that control's menu (#3155).
           onClickCapture={(e) => { if ((e.target as Element).closest("button")) setNameShown(false); }}
         >
@@ -677,7 +680,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 ref={renameTriggerRef}
                 data-testid="column-name"
                 className="flex-1 font-semibold text-fg text-[13px] leading-5 min-w-0 [@media(pointer:coarse)]:min-w-8 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left cursor-text truncate hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                onFocus={() => setNameShown(true)}
+                onFocus={() => { cancelTipHide(); setNameShown(true); }}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
@@ -692,7 +695,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <span
                 tabIndex={0}
                 ref={nameSpanRef}
-                onFocus={() => setNameShown(true)}
+                onFocus={() => { cancelTipHide(); setNameShown(true); }}
                 onBlur={() => setNameShown(false)}
                 aria-describedby={nameShown ? tooltipId : undefined}
                 data-testid="column-name"
@@ -850,20 +853,24 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               masks the name's ellipsis beneath it. right = 24px "+" + 6px gap (relative to line 1). */}
           {nameShown && !renaming && <HoverEscape onDismiss={() => setNameShown(false)} />}
           {nameShown && !renaming && (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop bubbling; the box is not a control
             <div
               id={tooltipId}
               role="tooltip"
               data-testid="column-header-tooltip"
-              className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs text-fg pointer-events-none"
+              // A press or double-click in the box must not drag the column or open its edit dialog.
+              onClick={(e) => e.stopPropagation()}
+              // A tap fires mouseenter, which holds the box open over what it covers: a touch press closes it.
+              onPointerDown={(e) => { e.stopPropagation(); if (e.pointerType === "touch") setNameShown(false); }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs text-fg"
             >
               {tooltipLines.map((line, i) => <p key={i} className={i === 0 ? "font-semibold break-words" : "text-fg-secondary"}>{line}</p>)}
             </div>
           )}
         </div>
 
-        {renameError && (
-          <p className="absolute left-2.5 top-full mt-1 z-30 rounded bg-surface px-1 text-xs text-danger" role="alert">{renameError}</p>
-        )}
+        <p className={renameError ? "absolute left-2.5 top-full mt-1 z-30 rounded bg-surface px-1 text-xs text-danger" : "sr-only"} role="alert">{renameError}</p>
 
         {/* Meter (#2270): 3px. Column color while at or under the limit, warning when over. role="meter" so
             the proportion is not color-only. #2926: the 3px slot is always reserved, so every header in a row

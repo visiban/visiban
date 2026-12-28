@@ -36,7 +36,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 
 **Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
 
-`body_format` is optional (*since 1.3*): omit it and the comment is `"plain"`, exactly as before. Any other value than `"plain"` or `"markdown"` is a `400` on `body_format`.
+`body_format` is optional (*since 1.3*): omit it and the comment is `"plain"`. Any other value than `"plain"` or `"markdown"` is a `400` on `body_format`.
 
 #### Rich comments
 
@@ -620,7 +620,7 @@ Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the
 
 A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns `200 OK` with the reordered list (same shape as `GET`). Other errors: `401`, `403` (viewer, or token without `write`), `404` (no such card, or no access to the board).
 
-Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
 **Checklist item response shape**
 

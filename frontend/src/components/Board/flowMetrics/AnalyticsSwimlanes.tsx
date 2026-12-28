@@ -303,14 +303,16 @@ export default function AnalyticsSwimlanes({
         </div>
       ) : (
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-          {failed && (
-            <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && ((fetched.filters.fromDate ?? null) !== (fromDate ?? null) || (fetched.filters.toDate ?? null) !== (toDate ?? null) || fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || (fetched.filters.excludeExternalBlocks === true) !== excludeExternalBlocks || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
-              {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
-                Retry
-              </button>}
-            </div>
-          )}
+          <div role="alert" className={failed ? "text-sm text-fg-secondary flex flex-wrap items-center gap-3" : "sr-only"}>
+            {failed ? (
+              <>
+                {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && ((fetched.filters.fromDate ?? null) !== (fromDate ?? null) || (fetched.filters.toDate ?? null) !== (toDate ?? null) || fetched.filters.days !== days || fetched.filters.labelId !== labelId || (fetched.filters.parentId ?? null) !== parentId || (fetched.filters.excludeExternalBlocks === true) !== excludeExternalBlocks || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
+                {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                  Retry
+                </button>}
+              </>
+            ) : null}
+          </div>
           <section
             className={`bg-surface border rounded-lg p-4 ${data.swimlanes.some((s) => s.status === "slower") ? "border-warning" : "border-line"}`}
             data-testid="swimlanes-finding"

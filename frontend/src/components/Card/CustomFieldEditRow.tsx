@@ -108,7 +108,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-muted mt-1">{definition.help_text}</p>
       )}
-      {!disabled && limitReason && <p role="alert" data-testid="field-limit-reason" className="text-xs text-danger mt-1 break-words">{limitReason}</p>}
+      <p role="alert" data-testid={(!disabled && limitReason) ? "field-limit-reason" : undefined} className={(!disabled && limitReason) ? "text-xs text-danger mt-1 break-words" : "sr-only"}>{(!disabled && limitReason) ? limitReason : null}</p>
       {!disabled && <AutosaveIndicator status={status} fadingOut={fadingOut} />}
     </div>
   );
