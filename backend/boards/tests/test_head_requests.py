@@ -50,6 +50,10 @@ FIXED_ANSWER_VIEWS = ("UnsupportedVersionView", "ApiNotFoundView")
 # fails here instead of quietly proving nothing.
 WRITE_BODIES = {
     _BOARD + "invite-links/": lambda world: {"role": "viewer", "expiry_days": 7},
+    _BOARD + "lane-view/": lambda world: {
+        "is_active": True, "kind": "manual",
+        "lane_ids": [world.board.swimlanes.values_list("pk", flat=True)[0]],
+    },
     _BOARD + "saved-filters/": lambda world: {"name": "new filter", "state_json": {}},
     _BOARD + "weight-limits/": lambda world: {"action": "remove"},
     _CARD + "attachments/": lambda world: {"file": SimpleUploadedFile("a.txt", b"text", "text/plain")},
@@ -62,6 +66,9 @@ WRITE_BODIES = {
     _GROUP + "labels/": lambda world: {"name": "new label", "color": "#123456"},
     _GROUP + "invite-links/": lambda world: {"role": "viewer"},
 }
+
+# The write method of the handlers above that take no POST.
+WRITE_METHOD = {_BOARD + "lane-view/": "PUT"}
 
 
 def view_name(callback):
@@ -156,7 +163,8 @@ class HeadOnSharedHandlersTests(TestCase):
                 before = stored_rows()
 
                 def write(template=template, body=body, before=before):
-                    response = send(client, "POST", self._url(template), body(self.world))
+                    method = WRITE_METHOD.get(template, "POST")
+                    response = send(client, method, self._url(template), body(self.world))
                     return response, stored_rows() != before
 
                 response, changed = run_rolled_back(write)
