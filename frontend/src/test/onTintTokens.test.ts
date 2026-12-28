@@ -1098,6 +1098,15 @@ describe('loading skeleton blocks (#3569)', () => {
       )
     expect(offenders).toEqual([])
   })
+
+  // These skeletons put `animate-pulse` on a wrapper, so the line scan above cannot see their blocks.
+  it.each(['Board/DimensionMatrixView', 'Card/CardChildrenTab', 'Card/ChildBoardPreview'])(
+    '%s has no self-closing block filled with surface-hover',
+    (f) => {
+      const src = readFileSync(`src/components/${f}.tsx`, 'utf8')
+      expect(src.match(/<(div|span)\b[^<>]*\brounded bg-surface-hover"\s*\/>/g)).toBeNull()
+    },
+  )
 })
 
 // #3570: card surface, then the stage overlay, then the card body at the stage opacity on top.
