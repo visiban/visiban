@@ -228,6 +228,9 @@ describe('Dense re-measure on context changes (#2910)', () => {
     width.px = 300
     render(<CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />)
     expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    // #2924: the slot is capped at the room the value was fitted in (the owner, 5 px, and its 4 px gap are the others),
+    // so a long name ellipsizes instead of costing the value its place. Widths themselves are pinned in the e2e.
+    expect(screen.getByTestId('card-dense-field').getAttribute('style')).toMatch(/60cqw - 9px/)
     spy.mockRestore()
   })
 })

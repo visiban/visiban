@@ -287,6 +287,9 @@ const DENSE_DROPPED: readonly (readonly [RowDropId, string])[] = [
 const DENSE_WORD_DROPPED = " [&_[data-drop-word]]:sr-only [&>[data-drop-fixed]]:content-center";
 // #2924: a lead with no glyph (planned, entry requirements) ellipsizes a little earlier, beside the `+1`.
 const DENSE_TEXT_LEAD_CAP = " [&>[data-drop-text]]:max-w-[calc(100%-1.25rem)]";
+// #2924: in a row this narrow the lead's glyph, the `+1`, a three-digit weight and the owner can need more than the
+// wrapper's 60%; they may have all the title's 3rem (and its 4 px gap) leaves.
+const DENSE_NARROW_WRAP = " [@container(min-width:6.5rem)_and_(max-width:8.5rem)]:max-w-[max(60%,calc(100%-3.25rem))]";
 // #3329: the field or `+1` that is not drawn: out of flow, unseen, unfocusable, still measurable.
 const DENSE_ALT_CLASS = " absolute left-0 top-0 invisible";
 
@@ -650,14 +653,18 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     if (!row || !wrap) return null;
     const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.dropId !== "v1" && el.dataset.dropId !== "more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
-    // A dropped lead word (#2924) still counts, rounded as `offsetWidth` rounds the whole lead, so the sum is the
+    // Rounded up: the sum caps the field slot, and one rounded down lets the slot out by a fraction the row has not
+    // got, so the drop plan would swap the field for its `+1`. (0.01: float noise on a whole width.)
+    const up = (px: number) => Math.ceil(px - 0.01);
+    const width = (el: HTMLElement) => Math.max(el.offsetWidth, up(el.getBoundingClientRect().width));
+    // A dropped lead word (#2924) still counts, rounded as the whole lead is, so the sum is the
     // same whether the word shows or not and a resize that drops it costs one commit.
     const word = row.querySelector<HTMLElement>("[data-drop-word]");
     const lead = word && getComputedStyle(word).position === "absolute" ? word.parentElement : null;
     const wordPx = word && lead
-      ? Math.round(lead.getBoundingClientRect().width + (parseFloat(getComputedStyle(lead).columnGap) || 0) + textPx(word)) - lead.offsetWidth
+      ? up(lead.getBoundingClientRect().width + (parseFloat(getComputedStyle(lead).columnGap) || 0) + textPx(word)) - width(lead)
       : 0;
-    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
+    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + width(el), 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = wordPx + sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
     // Compared against a ref: a setter called with the current value right after an update still costs a commit (#3329).
@@ -1828,7 +1835,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {/* Description exists — indicator only; full content shown in card detail */}
 
         {hasMetadataRow && (
-          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 max-w-[60%] ${denseRow ? "min-w-0" : "shrink-0"}` } : {})}>
+          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 max-w-[60%] ${denseRow ? "min-w-0" : "shrink-0"}${denseField && !reassignReason ? DENSE_NARROW_WRAP : ""}` } : {})}>
           {/* metaClass (#1844): on a tinted card, `card-aging-meta` rescopes every
           // metadata text token in this row to its on-tint value, so the row
           // clears 4.5:1 on every aging stage. Empty on an untinted card, where
@@ -1892,7 +1899,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     the row's drop plan can measure both (#3329). */}
                 {denseRow && denseField && (
                   <>
-                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}>
+                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}
+                      // The same cap `pinnedValueFits` reserves the value in, so the field's NAME ellipsizes when the row is short
+                      // of room (#2910); without it the slot kept its full name's width and the plan dropped a value that fits.
+                      style={denseOthersPx > 0 ? { maxWidth: `min(30cqw, calc(60cqw - ${denseOthersPx}px))` } : undefined}>
                       {renderPinnedChip(denseField)}
                     </span>
                     {denseSlotDrawn ? (

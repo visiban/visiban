@@ -225,11 +225,53 @@ test('a Blocked, overdue and stale lead keeps the +1 at 255 px, with a plan that
   }
 })
 
-// 139 px is the card of a 155 px column. Each digit of the weight takes about 7 px more.
-for (const [weight, widths] of [[3, [139, 142, 155, 223]], [13, [145, 148, 155, 229]], [100, [153, 155, 183, 242]]] as const) {
+/**
+ * The narrowest card that has room for the `+1`: the ruled minimums and fixed sizes, plus the widths of the text drawn.
+ * Text widths follow the platform's system font (the `+1` is 13.1 px on macOS, 14.4 px in the CI image), so the exact
+ * width differs by a pixel or two between them and is computed here, never written down. `chrome` is what the card
+ * takes beside the row: 22 px (padding and border), 76 px at a coarse pointer (the checkbox and the ⋯ as well).
+ */
+async function narrowestWithCount(card: import('@playwright/test').Locator, { chrome = 22, chip = false } = {}) {
+  const need = await card.getByTestId('card-dense-row').evaluate((row, chip) => {
+    const w = (s: string) => row.querySelector(s)?.getBoundingClientRect().width ?? 0
+    const ruler = document.createElement('span')
+    ruler.style.cssText = 'position:absolute;width:8ch'
+    row.querySelector('p')!.appendChild(ruler)
+    const eightCh = ruler.getBoundingClientRect().width
+    ruler.remove()
+    const weight = w('[data-testid="card-weight"]')
+    // glyph 12, the +1, the weight and the 20 px owner, 4 px apart
+    const right = 12 + 4 + w('[data-drop-id="more"]') + (weight && 4 + weight) + 4 + 20
+    // the title: 3rem and a 4 px gap, or with the Reassign chip 8ch, the chip and two 8 px gaps
+    return right + (chip ? eightCh + 8 + w('[data-testid="card-needs-reassignment"]') + 8 : 48 + 4)
+  }, chip)
+  return Math.ceil(need - 0.01) + chrome
+}
+
+/** The owner's ruling below that width: the `+1` drops whole; the title's 3rem, the lead and the weight stay. */
+async function expectCountGivesWay(card: import('@playwright/test').Locator, w: number, minTitle: number) {
+  await setWidth(card, w)
+  const res = await card.getByTestId('card-dense-row').evaluate(measure, minTitle)
+  expect(res.issues, `${w}px`).toEqual([])
+  expect(res.shown, `${w}px`).not.toContain('card-dense-field-more')
+  expect(res.shown, `${w}px`).not.toContain('card-dense-field')
+  expect(res.shown, `${w}px`).toContain('card-status-line')
+  await expect(card.getByTestId('card-dense-field-sr')).toHaveText(`Account: ${LONG}`)
+}
+
+// 139 px is the card of a 155 px column. Each digit of the weight takes about 7 px more. `about` is the narrowest
+// width in macOS's font (ui-conventions/cards.md); any other font may move it by 2 px at most.
+for (const { weight, about, widths } of [
+  { weight: 3, about: 139, widths: [142, 155, 223] },
+  { weight: 13, about: 145, widths: [148, 155, 229] },
+  { weight: 100, about: 153, widths: [155, 183, 242] },
+]) {
   test(`the +1 stays beside a lead and a weight of ${weight} (#2924)`, async ({ page }) => {
     const card = await openDense(page, 1440, 0, 155, { card: overdueCard(LONG, { weight }), reassign: false, weightLimit: true })
-    await expectFieldOrCount(card, [...widths])
+    const first = await narrowestWithCount(card)
+    expect(Math.abs(first - about), `narrowest ${first}px`).toBeLessThanOrEqual(2)
+    await expectFieldOrCount(card, [first, first + 1, first + 2, ...widths])
+    await expectCountGivesWay(card, first - 1, 48)
     await expect(card.getByTestId('card-weight')).toBeVisible()
   })
 }
@@ -237,16 +279,25 @@ for (const [weight, widths] of [[3, [139, 142, 155, 223]], [13, [145, 148, 155, 
 // Owner ruling 2026-12-28 (#2924): with the Reassign chip, the chip and the title's 8ch (#3314) win over the +1.
 test('with the Reassign chip, the chip and the title keep their room and the +1 gives way (#2924, ruled exception)', async ({ page }) => {
   const card = await openDense(page, 1440, 0, 148, { card: overdueCard(LONG) })
-  for (const w of [148, 183, 220]) {
-    await setWidth(card, w)
-    const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
-    expect(res.issues, `${w}px`).toEqual([])
-    expect(res.shown, `${w}px`).toContain('card-needs-reassignment')
-    expect(res.shown, `${w}px`).not.toContain('card-dense-field-more')
-    await expect(card.getByTestId('card-dense-field-sr')).toHaveText(`Account: ${LONG}`)
+  // Twice: with the chip's short form (cards up to 213 px), and again where it has just grown to its word (from 214 px).
+  // The narrowest width with the +1 follows the font's 8ch, so it is computed; `to` is a width that has room in any font.
+  for (const { from, to } of [{ from: 148, to: 190 }, { from: 214, to: 240 }]) {
+    await setWidth(card, from)
+    const first = await narrowestWithCount(card, { chip: true })
+    expect(first, `narrowest from ${from}px`).toBeGreaterThan(from)
+    expect(first, `narrowest from ${from}px`).toBeLessThanOrEqual(to)
+    for (const w of [from, Math.floor((from + first) / 2), first - 1]) {
+      await expectCountGivesWay(card, w, 56)
+      await expect(card.getByTestId('card-needs-reassignment')).toBeVisible()
+    }
+    for (const w of [first, to]) {
+      await setWidth(card, w)
+      const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
+      expect(res.issues, `${w}px`).toEqual([])
+      expect(res.shown, `${w}px`).toContain('card-needs-reassignment')
+      expect(res.shown, `${w}px`).toContain('card-dense-field-more')
+    }
   }
-  await setWidth(card, 240)
-  expect((await card.getByTestId('card-dense-row').evaluate(measure, 56)).shown).toContain('card-dense-field-more')
 })
 
 test('an unset pinned field narrowed 688 -> 120 px becomes a +1 (nothing focusable out of view) and comes back at 688', async ({ page }) => {
@@ -303,9 +354,12 @@ test.describe('coarse pointer (touch)', () => {
     })
   }
 
-  test('the +1 stays beside a lead and a weight from 193 px up (#2924)', async ({ page }) => {
+  test('the +1 stays beside a lead and a weight from about 193 px up (#2924)', async ({ page }) => {
     const card = await openDense(page, 1024, 0, 193, { card: overdueCard(LONG, { weight: 3 }), reassign: false, weightLimit: true })
-    await expectFieldOrCount(card, [193, 206, 287])
+    const first = await narrowestWithCount(card, { chrome: 76 })
+    expect(Math.abs(first - 193), `narrowest ${first}px`).toBeLessThanOrEqual(2)
+    await expectFieldOrCount(card, [first, first + 1, 206, 287])
+    await expectCountGivesWay(card, first - 1, 48)
   })
 
   test('a short field value actually drawn takes the 44 px row, with the lead still on the title center', async ({ page }) => {
@@ -314,6 +368,24 @@ test.describe('coarse pointer (touch)', () => {
     const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
     expect(res.issues).toEqual([])
     expect(res.metaHeight).toBe(44)
+  })
+
+  test('a field once drawn stays drawn as the card grows: its name gives way, not the value (#2924, #2910)', async ({ page }) => {
+    // The slot once kept the full name's width, so a wider card (420-430 px on Linux, 440 px and up on macOS) swapped a
+    // value that fits for the +1.
+    const card = await openDense(page, 700, 0, 340, { reassign: false })
+    let drawn = 0
+    for (let w = 340; w <= 520; w += 10) {
+      await setWidth(card, w)
+      const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
+      // The name ellipsizes, and its text is read at its uncut width; the value is checked on its own below.
+      expect(res.issues.filter((m) => m !== 'card-dense-field: text overflows its box'), `${w}px`).toEqual([])
+      if (!res.shown.includes('card-dense-field')) { expect(drawn, `${w}px lost the field`).toBe(0); continue }
+      drawn++
+      const [slot, value] = [(await card.getByTestId('card-dense-field').boundingBox())!, (await card.getByTestId('card-dense-field').getByText('Acme', { exact: true }).boundingBox())!]
+      expect(value.x + value.width, `${w}px: value whole`).toBeLessThanOrEqual(slot.x + slot.width + 0.5)
+    }
+    expect(drawn).toBeGreaterThan(5)
   })
 
   // 151 px is the 420 px viewport's track; its row content is 75 px after the touch reserves (pl-5 box, 34 px for the ⋯), under
