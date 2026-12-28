@@ -18,6 +18,7 @@ export function measure(rowEl: Element, minTitle: number) {
     if (!IDS.test(id) || id.endsWith('-sr')) return
     const r = el.getBoundingClientRect()
     if (r.width < 1) return
+    if (getComputedStyle(el).visibility === 'hidden') return // #2924: a dropped `+1` is hidden, not drawn
     if (el.closest('[data-testid="card-metadata-row"]') && r.top >= clipRect.bottom - 0.5) return // dropped whole
     items.push({ id, el: el as HTMLElement, r })
   })

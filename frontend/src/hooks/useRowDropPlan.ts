@@ -22,10 +22,10 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
 const CARD_ROW_INSET = 18;
 
 /**
- * Float error allowed when exact widths are summed: a few of the browser's 1/64 px layout units. No more, because the
- * browser wraps an item that is 0.1 px too wide: at 0.5 the plan kept a field that then dropped with no `+1` (#2924).
+ * Float error allowed when exact widths are summed: less than one of the browser's 1/64 px layout units (0.0156), because
+ * the browser wraps an item that is one unit too wide: at 0.05 the plan kept a `+1` that then wrapped out of view (#2924).
  */
-const EXACT_SLACK_PX = 0.05;
+const EXACT_SLACK_PX = 0.01;
 
 /** The width of an element's text as laid out on one line, even where its box is narrower or clipped. */
 export function textPx(el: HTMLElement): number {

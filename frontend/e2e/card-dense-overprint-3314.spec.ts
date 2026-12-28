@@ -130,6 +130,8 @@ const LEADS: Record<string, { card: Record<string, unknown>; says: string; glyph
   'overdue and stale': { card: { due_date: '2020-01-01', is_stale: true, last_moved_at: new Date(Date.now() - 45 * day).toISOString() }, says: 'Overdue', glyph: true },
   blocked: { card: { is_blocked: true, blocked_at: new Date(Date.now() - 5 * day).toISOString(), blocked_reason: 'Legal review' }, says: 'Blocked', glyph: true },
   waiting: { card: { is_blocked: true, blocked_at: new Date(Date.now() - 5 * day).toISOString(), blocked_until: '2099-05-04' }, says: 'Waiting', glyph: true },
+  // No signal at all: the `+1` is the row's first item, so it cannot wrap out of view; when dropped it is hidden.
+  'no lead': { card: {}, says: '', glyph: false },
   planned: { card: { planned: true, parent: { hidden: false, column_name: 'Negotiation and legal' }, needed_at_column: 5, needed_at_column_name: 'Negotiation and legal' }, says: 'Planned', glyph: false },
 }
 for (const [name, lead] of Object.entries(LEADS)) {
@@ -145,6 +147,7 @@ for (const [name, lead] of Object.entries(LEADS)) {
       const more = card.getByTestId('card-dense-field-more')
       await expect(more).toHaveAttribute('title', `Account: ${LONG}`)
       const leadEl = card.locator('[data-testid="card-status-line"], [data-testid="card-blocked-indicator"]')
+      if (!lead.says) { await expect(leadEl).toHaveCount(0); continue }
       const [m, l, row] = [(await more.boundingBox())!, (await leadEl.boundingBox())!, (await card.getByTestId('card-metadata-row').boundingBox())!]
       expect(m.width, `${w}px`).toBeGreaterThan(8)
       expect(m.x + m.width, `${w}px: whole`).toBeLessThanOrEqual(row.x + row.width + 0.5)
@@ -155,6 +158,18 @@ for (const [name, lead] of Object.entries(LEADS)) {
         const g = (await leadEl.locator('svg').boundingBox())!
         expect(g.width, `${w}px glyph`).toBeGreaterThanOrEqual(12)
         expect(g.x + g.width, `${w}px glyph clear of the +1`).toBeLessThanOrEqual(m.x)
+      }
+    }
+    // With no lead, a `+1` with no room gives way whole (never cut by the row edge); the value is still spoken.
+    if (!lead.says) {
+      for (const w of [112, 104, 96]) {
+        await setWidth(card, w)
+        const res = await card.getByTestId('card-dense-row').evaluate(measure, 0)
+        expect(res.issues, `${w}px`).toEqual([])
+        expect(res.shown, `${w}px`).not.toContain('card-dense-field-more')
+        const sr = card.getByTestId('card-dense-field-sr')
+        await expect(sr).toHaveText(`Account: ${LONG}`)
+        expect(await sr.evaluate((el) => getComputedStyle(el).visibility), `${w}px`).toBe('visible')
       }
     }
     // The word comes back with the room for it.
@@ -191,6 +206,24 @@ for (const [name, theCard, from, to] of [
     await expectFieldOrCount(card, Array.from({ length: to - from + 1 }, (_, i) => to - i))
   })
 }
+
+// The planner's float slack must stay under one layout unit (1/64 px): at 255 px these items need about 0.03 px more
+// than the row has, and a plan that accepted it wrapped the `+1` out of view.
+test('a Blocked, overdue and stale lead keeps the +1 at 255 px, with a plan that settles (#2924)', async ({ page }) => {
+  const theCard = overdueCard(LONG, { ...LEADS.blocked.card, is_stale: true, last_moved_at: new Date(Date.now() - 45 * day).toISOString() })
+  const card = await openDense(page, 1440, 0, 255, { card: theCard, reassign: false })
+  for (const w of [255.25, 255, 254.75]) {
+    await expectFieldOrCount(card, [w])
+    // No resize loop: once laid out, the row's markup stays put.
+    const mutations = await card.getByTestId('card-dense-row').evaluate((row) => new Promise<number>((resolve) => {
+      let n = 0
+      const mo = new MutationObserver((list) => { n += list.length })
+      mo.observe(row, { subtree: true, childList: true, attributes: true, characterData: true })
+      setTimeout(() => { mo.disconnect(); resolve(n) }, 500)
+    }))
+    expect(mutations, `${w}px`).toBe(0)
+  }
+})
 
 // 139 px is the card of a 155 px column. Each digit of the weight takes about 7 px more.
 for (const [weight, widths] of [[3, [139, 142, 155, 223]], [13, [145, 148, 155, 229]], [100, [153, 155, 183, 242]]] as const) {

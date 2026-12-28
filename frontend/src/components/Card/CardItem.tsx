@@ -1328,6 +1328,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   // same box as before #3314, so a plain Dense card keeps its height. The row gap is larger than the row, so the
   // second (wrapped) line is never in view.
   const denseSlotDrawn = !!denseField && denseFieldFits && (densePlan?.shown.includes("v1") ?? true);
+  // #2924: a `+1` the plan drops is hidden, not left to wrap: with no lead it is the row's first item and would be cut.
+  const denseMoreDropped = !!densePlan && !densePlan.shown.includes("more") && !densePlan.shown.includes("v1");
   // #3314: the title keeps 8ch while the row has room for it next to the owner and, when shown, the weight and the
   // Reassign chip's short form (owner decision: the chip never drops at Dense). Only in a row narrower than that (a
   // sub-column card under about 125 px, or about 160 px with the chip) does the title yield, last of all, so the owner
@@ -1896,9 +1898,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     {denseSlotDrawn ? (
                       <span data-drop-id="more" data-drop-alt="" aria-hidden="true" className={`text-xs shrink-0 whitespace-nowrap before:content-['+1']${DENSE_ALT_CLASS}`} />
                     ) : (
-                      <span data-drop-id="more" className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
+                      <span data-drop-id="more" data-drop-alt={denseMoreDropped ? "" : undefined} className={`text-xs text-fg-tertiary shrink-0 whitespace-nowrap${denseMoreDropped ? DENSE_ALT_CLASS : ""}`} data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
                         <span aria-hidden="true">+1</span>
-                        <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                        {/* `visible`: still spoken when the `+1` around it is hidden. */}
+                        <span className={`sr-only${denseMoreDropped ? " visible" : ""}`} data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
                       </span>
                     )}
                   </>

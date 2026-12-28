@@ -146,6 +146,7 @@ The selector that picks movement and block records also picks the card's [change
 - the `next_action` of each `dimension_plans` entry (`field_id`, `owner`, `target_date` and `updated_at` stay);
 - the `ref` and `url` of `external_ref` (`provider` stays);
 - in `card.moved`, the movement's `card_title` and `notes`, and the same card fields inside `card`;
+- in `card.moved`, the `card_title` and `reason` of each `gate_transitions` entry;
 - the `reason` of the `override` object, on a `card.created`, `card.unarchived` or `card.moved` event that carries one.
 
 **What stays:** every key, and these values:
@@ -154,6 +155,7 @@ The selector that picks movement and block records also picks the card's [change
 - its `is_blocked`, `blocked_at` and `blocked_until`
 - its assignee and creator
 - in `card.moved`, the movement's columns, swimlanes, mover and time
+- in `card.moved`, each `gate_transitions` entry itself, with its sub-column, who and when
 - the event's ID, type, actor and time
 
 The event's `redacted_at` field shows when it was redacted. `card.deleted` and `card.archived` events carry only the card UID and are not changed. A block's `resolution` is never in an event; it is only in the block record, which the purge deletes.
