@@ -1,0 +1,20 @@
+{{- if include "visiban.analyticsEnabled" . }}
+# The analytics process (analytics-deployment.yaml). Only the chart's nginx
+# targets it; the NetworkPolicy admits it from the frontend only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "visiban.analytics.fullname" . }}
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8001
+      targetPort: analytics
+      protocol: TCP
+      name: analytics
+  selector:
+    {{- include "visiban.analytics.selectorLabels" . | nindent 4 }}
+{{- end }}

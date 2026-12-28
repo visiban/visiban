@@ -60,10 +60,10 @@ A well-tuned 8 vCPU / 16 GB server comfortably doubles these numbers. The single
 
 Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets run asynchronously (coroutines). REST requests are async-capable but go through synchronous Django views today.
 
-**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: the `analytics` container in the backend pod) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration-network.md#analytics-process).
+**Analytics runs in its own process (1.3+).** A CPU-heavy Analytics request holds its process's interpreter, so the bundled proxies send the board analytics routes to a second `daphne` process (Compose: `backend-analytics`; Helm: its own `<fullname>-analytics` Deployment) and the interactive requests stay responsive while it runs. See [Analytics process](../administration/configuration-network.md#analytics-process).
 
 - Each process has its own analytics slots, connection pool and memory; caches, throttles and the Channels layer are shared through Valkey.
-- A HorizontalPodAutoscaler on the backend averages CPU over both containers, so analytics load now counts toward scaling out.
+- A HorizontalPodAutoscaler on the backend measures the backend pods only, so analytics load does not count toward scaling out. On Helm, set `backend.analyticsProcess.replicaCount` to scale analytics.
 
 **What limits it:** the synchronous REST views. Under high concurrent HTTP load, requests queue behind each other. Symptom: rising p95 latency on the card list and board endpoints before the database shows any stress.
 
@@ -81,7 +81,7 @@ Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets 
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
 - **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class (see [Attachment storage](#attachment-storage)).
-- **Graceful rollout.** Each backend container is one daphne process (two per pod with the analytics process), so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
+- **Graceful rollout.** Each backend and analytics pod is one daphne process, so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
     - `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish.
     - `backend.startupProbe.enabled` guards a slow start.
 - **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.
@@ -106,7 +106,7 @@ PostgreSQL holds all persistent state: boards, cards, movements, memberships, co
 
 To avoid the per-request connect and authentication cost, set `DATABASE_POOL=true` to use a [psycopg connection pool](../administration/sizing.md#database-connection-pool) in each backend process.
 
-- Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas stays under `max_connections`.
+- Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x (backend replicas + analytics replicas) stays under `max_connections`.
 - A busy process can exhaust its pool: more than `DATABASE_POOL_MAX_SIZE` concurrent requests queue, then raise `PoolTimeout` after the 30-second default timeout of psycopg_pool's `ConnectionPool`.
 - Init containers, CronJobs and the scheduler inherit the pool settings and each open up to `DATABASE_POOL_MIN_SIZE` connections.
 

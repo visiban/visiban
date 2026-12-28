@@ -27,10 +27,10 @@ Since 1.3 a second `daphne` process serves the board analytics routes, so a CPU-
 
 Limits:
 
-- **Helm:** the `analytics` container has its own `backend.analyticsProcess.resources`: `requests: 50m / 192Mi`, `limits: 500m / 1Gi`. The backend container keeps `backend.resources` (`100m / 256Mi`, `500m / 1Gi`). The pod therefore requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`.
+- **Helm:** each analytics pod (Deployment `<fullname>-analytics`) has `backend.analyticsProcess.resources`: `requests: 50m / 192Mi`, `limits: 500m / 1Gi`. Each backend pod keeps `backend.resources` (`100m / 256Mi`, `500m / 1Gi`). One of each therefore requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Analytics replicas follow the backend unless `backend.analyticsProcess.replicaCount` is set.
 - **Compose:** the `backend-analytics` service has no limit of its own, like `backend`. Plan host memory for two idle baselines (about 115 MB each, above) plus the Analytics peaks below, which now land in `backend-analytics`. Measured on a board with a year of history under 1 to 8 concurrent Overview opens, the two processes peaked at about 120 MB (main) and 163-166 MB (analytics), against 165-168 MB for a single process ([Analytics process](configuration-network.md#analytics-process)).
 - **Which limit to raise:** the Analytics peaks in this section now land in the analytics process. On Helm, size `backend.analyticsProcess.resources.limits.memory` with the tiers below; the backend container's limit can stay at `1Gi` unless your instance uses the MCP analytics tools heavily, which the main process still serves.
-- **Turned off:** with the analytics process off, the pod is the single container of earlier releases and everything in this section applies to `backend.resources`, as before.
+- **Turned off:** with the analytics process off, there is no analytics Deployment and everything in this section applies to `backend.resources`, as before.
 
 **Yes, but:** the separation is measured on the overview and the full Analytics response. The other routed actions take the same code path and admission gate, so they are expected to behave the same; measure your own instance before relying on that for a specific chart.
 
@@ -73,16 +73,16 @@ If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autosca
 
 **Watch out:**
 
-- **Namespace quotas:** if the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the `analytics` container too), raise it. See [Upgrading to 1.3.x](upgrade/1.3-deployment.md).
+- **Namespace quotas:** if the namespace has a ResourceQuota on `limits.memory`, or a LimitRange max below `1Gi` (it must admit the analytics pod too), raise it. See [Upgrading to 1.3.x](upgrade/1.3-deployment.md).
     - The default `limits.memory` of `1Gi` means the `backend` container may use up to 1 GiB before it is OOM-killed.
-    - With the analytics process on (the default) the pod also runs the 1 GiB `analytics` container, so the pod's requests are `150m` / `448Mi` and its memory limit is up to `2Gi` (see [the analytics process](#the-analytics-process)).
-    - Setting `backend.resources.limits.memory: 512Mi` changes only the `backend` container.
+    - With the analytics process on (the default) there is also a 1 GiB analytics pod, so the two together request `150m` / `448Mi` and may use up to `2Gi` (see [the analytics process](#the-analytics-process)).
+    - Setting `backend.resources.limits.memory: 512Mi` changes only the `backend` pod.
 - **Fewer malloc arenas:** since 1.3 the backend images set `MALLOC_ARENA_MAX=2` (Helm: `backend.settings.mallocArenaMax`; Compose: `MALLOC_ARENA_MAX` in `.env`), because much of the memory a request frees otherwise stays resident. Set `0` for glibc's default.
     - In a local reproduction of the 3-year board (Linux container, `daphne`, PostgreSQL 17) the concurrent Overview step peaked at 537-539 MB with it against 577-672 MB without, and the date drill-down at 655-657 MB against 688-722 MB.
     - These are laptop numbers, neither is under 512 MB, and request latency with it has not been measured. The other figures on this page were measured without it.
 - **Per process:** these tiers are for one server process. Since 1.3 the REST Analytics requests run in the [analytics process](#the-analytics-process), so on Helm apply them to `backend.analyticsProcess.resources.limits.memory`; with the analytics process off, apply them to `backend.resources.limits.memory` as before. The Analytics limits are counted per process (see [Sizing analytics for your pod](limits-analytics.md#sizing-analytics-for-your-pod)).
 - **Refused requests:** a request that would hold more than `ANALYTICS_MAX_MOVEMENTS` movement rows is refused with `analytics_too_large`, and each process computes at most `ANALYTICS_MAX_CONCURRENT` Analytics requests at once (see [Analytics limits](limits-analytics.md#analytics-limits)). If you raise `limits.memory` for a large board, raise `ANALYTICS_MAX_MOVEMENTS` with it, or that board's Analytics stays refused.
-- **Restarts:** `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the backend pods on a schedule, for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend` (in-flight requests can be cut and WebSocket clients reconnect). `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
+- **Restarts:** `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the analytics or backend pods on a schedule, for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend` for the backend, `component=analytics` for analytics (in-flight requests can be cut and WebSocket clients reconnect). `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
 
 ### Measured on a 3-year board
 
@@ -128,8 +128,8 @@ See [Helm chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visi
 
 ## Database connection pool
 
-!!! note "Two processes per backend pod since 1.3"
-    With connection pooling on (`DATABASE_POOL=true`), each server process holds its own pool. The [analytics process](configuration-network.md#analytics-process) is a second process, so the most connections the backend can open is `DATABASE_POOL_MAX_SIZE × 2 × replicas` (Compose: `× 2`, for `backend` and `backend-analytics`), plus the scheduler and other one-off commands.
+!!! note "A separate analytics process since 1.3"
+    With connection pooling on (`DATABASE_POOL=true`), each server process holds its own pool. The [analytics process](configuration-network.md#analytics-process) is a separate process, so the most connections the backend and analytics can open is `DATABASE_POOL_MAX_SIZE x (backend replicas + analytics replicas)` (Compose: `x 2`, for `backend` and `backend-analytics`), plus the scheduler and other one-off commands.
 
     Keep that below PostgreSQL's `max_connections`. Behind PgBouncer, keep session pooling (`pool_mode = session`); transaction pooling is not supported ([why](../architecture/scaling.md#postgresql)).
 
@@ -153,7 +153,7 @@ By default each HTTP request opens and closes its own PostgreSQL connection. Set
 
 **Health checks:** with the pool on, Visiban also enables Django's `CONN_HEALTH_CHECKS`, so a connection that died (PostgreSQL restart or failover) is replaced instead of being handed to a request.
 
-**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions. To stay under it, lower `DATABASE_POOL_MAX_SIZE` or raise `max_connections`; a session-mode pooler does not reduce the connections these pools hold.
+**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x (backend replicas + analytics replicas). Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions. To stay under it, lower `DATABASE_POOL_MAX_SIZE` or raise `max_connections`; a session-mode pooler does not reduce the connections these pools hold.
 
 - The migrate init container, the CronJobs and the scheduler inherit the same environment, so each of them also opens up to `DATABASE_POOL_MIN_SIZE` connections while it runs; count them too.
 - The migration lock connection deliberately bypasses the pool.
