@@ -39,8 +39,8 @@ meeting the gate:
 | Stage | Entry gate | Meaning |
 |---|---|---|
 | `alpha` | (none — this is where active development lives) | Active development. Committed features (`release::committed`) and/or named GA-blocker features are still being built. Breaking changes are possible between alphas. "Expect bugs." |
-| `beta` | Every `release::committed` feature, and every feature named as a GA blocker in the milestone description, is merged to `main`. Committed bugs, verification checks and docs may still be open; the release notes list the ones a user would notice | Feature-complete for the milestone's committed scope. No new features land in a beta — only bugfixes, verification and docs for what's already there. Safe-ish for self-hosters to trial on non-production instances. |
-| `rc` | Every `release::committed` issue is closed or moved out of the milestone, except GA-only work (below), **and** the beta build has been run through `/pre-release full` with every 🔴 blocking finding resolved | Release candidate. Only regression fixes from here; the next green build ships as GA. |
+| `beta` | Every `release::committed` feature, and every feature named as a GA blocker in the milestone description, is merged to `main`. Committed bugs, verification checks and docs may still be open | Feature-complete for the milestone's committed scope. No new features land in a beta — only bugfixes, verification and docs for what's already there. Safe-ish for self-hosters to trial on non-production instances. Its release lists the known issues (Step 3). |
+| `rc` | Every `release::committed` issue is closed, demoted or moved out of the milestone, except GA-only work (below), **and** the beta build has been run through `/pre-release full` with every 🔴 blocking finding resolved | Release candidate. Only regression fixes and the listed GA-only work from here; the next green build ships as GA. |
 | GA (stable) | `rc` pipeline green, no new 🔴 finding since the last `/pre-release full`, and (GA tags only) no open `security::deferred` issue in any milestone without a valid accepted-risk note — re-checked by `release.sh` right before the tag | Stable release. |
 
 A milestone can skip `alpha` and/or `beta` and cut straight to `rc` if the
@@ -49,14 +49,20 @@ when cutting the first pre-release build — that's what 1.0 and 1.1 did. Don't 
 retroactively just because a build already shipped under that label; fix the
 label on the next cut instead.
 
-**The `rc` deadline for committed issues:**
+**What counts as a feature, and the `rc` deadline:**
+
+- **A committed feature** is a `release::committed` issue that adds or changes
+  user-visible behavior, other than by fixing a defect. Verification, docs and
+  announcement issues are not features. If in doubt, the maintainer decides and
+  records it on the issue.
 
 - **GA-only work** is work that cannot be done before GA, such as docs that must
   describe the released version. Name each such issue, with the reason, in the
-  milestone description. It stays open at `rc`.
-- **Moving an issue out** of the milestone is a decision for the maintainer.
-  Record the reason in a comment on the issue. Changing only the label to get
-  past the gate does not count.
+  milestone description. It may stay open at `rc`, and is closed at or right
+  after the GA tag.
+- **Demoting an issue** to `release::stretch`, or moving it out of the
+  milestone, is a decision for the maintainer. It counts only with the reason
+  recorded in a comment on the issue.
 
 ## Step 1 — Pre-flight checks
 
@@ -377,6 +383,9 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
 ## Step 3 — Post-release verification
 
 - [ ] Confirm `APP_VERSION` in the running stack matches the new version
+- [ ] **For a beta:** add a `### Known issues` section to the GitLab and GitHub release
+      descriptions, listing the open `release::committed` bugs a user would notice. Never
+      list a confidential issue.
 - [ ] Confirm docs.visiban.com shows the new version:
   - Stable releases publish under the `latest` alias
   - Pre-releases publish under the `next` alias
