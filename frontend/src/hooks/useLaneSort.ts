@@ -206,7 +206,8 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
       saveFailures: personal.saveFailures,
       retryLoad: personal.retryLoad,
       lateView: personal.lateView,
-      applyLate: personal.applyLate,
+      // A sort in the URL comes before My view, so it has to go or Apply would change nothing on screen.
+      applyLate: () => { setNotice(null); if (fromUrl) writeSort(null); personal.applyLate(); },
       retrySave: () => saveView(saved),
       reset: () => { setNotice(null); void personal.reset(usableBody); },
       justForMe: (shown) => show(personal.view ? saved

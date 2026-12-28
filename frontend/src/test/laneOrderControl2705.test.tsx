@@ -307,6 +307,19 @@ describe('Who sees this order (#2705)', () => {
     expect(put).not.toHaveBeenCalled()
   })
 
+  it('Apply my view also clears a sort in the URL, which would otherwise hide the view (#3589)', async () => {
+    let answer!: (v: LaneViewState) => void
+    get.mockReturnValueOnce(new Promise((res) => { answer = res }))
+    const { user } = await renderControl({ url: '/b?lsort=f:7' })
+    await waitFor(() => expect(document.querySelector('[data-status-line="myview-load"]')).not.toBeNull(), { timeout: LANE_VIEW_WAIT_MS + 1000 })
+    await act(async () => { answer({ view: { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }, board_order_change: null }) })
+    expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])
+    await user.click(screen.getByRole('button', { name: 'Apply my view' }))
+    expect(search()).toBe('')
+    expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo'])
+    expect(put).not.toHaveBeenCalled()
+  })
+
   describe('below 600px (#3588)', () => {
     beforeEach(() => {
       vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 599px)', addEventListener: () => {}, removeEventListener: () => {} }))
