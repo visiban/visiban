@@ -887,8 +887,9 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
         <ul className="flex flex-col gap-0.5">
           {pinned.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-2 text-fg">
-              <span className="min-w-[8ch] break-words">{l.name}</span>
-              <button type="button" className={linkButton} onClick={() => onToggle(l)}>{`Unpin ${l.name}`}</button>
+              <span className="flex-1 min-w-[8ch] break-words">{l.name}</span>
+              {/* #2883: the name is beside the button, so only the accessible name repeats it. */}
+              <button type="button" className={linkButton} aria-label={`Unpin ${l.name}`} onClick={() => onToggle(l)}>Unpin</button>
             </li>
           ))}
         </ul>

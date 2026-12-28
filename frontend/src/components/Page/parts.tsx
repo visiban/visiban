@@ -393,7 +393,7 @@ export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", on
   const messageId = useId();
   return (
     <div role="group" aria-label={actionLabel} aria-describedby={messageId} className={`rounded-[10px] border p-3 ${tone === "warning" ? "border-warning/40 bg-warning/10" : "border-danger/40 bg-danger/10"}`}>
-      <p id={messageId} className="text-sm text-fg">{message}</p>
+      <p id={messageId} className="text-sm text-fg break-words">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}
         <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{cancelLabel}</Button>

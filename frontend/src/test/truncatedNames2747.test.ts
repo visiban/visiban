@@ -406,6 +406,20 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/Lens/LensSwimlaneRow.tsx', 'flex-1 min-w-[min(8ch,100%)] text-sm', 'flex-1 min-w-0 text-sm text-fg-secondary break-words'],
   ['pages/GroupDetail.tsx', 'flex flex-wrap items-center gap-x-2 mb-1', 'flex items-center gap-2 mb-1'],
   ['pages/GroupDetail.tsx', 'flex-1 min-w-[8ch] text-fg font-medium break-words">{sg.name}', 'min-w-0 break-words">{sg.name}'],
+  ['components/Board/BoardView.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'text-sm text-fg-secondary truncate">{confirmDeleteColumn'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'block text-xs text-fg-muted mb-1 break-words', 'truncate">{deleteTarget.name}'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'block text-xs text-fg-muted mb-1 break-words', 'truncate">{deleteTarget.name}'],
+  ['components/Board/BoardSettingsModal.tsx', 'text-sm text-fg-tertiary mb-3 break-words', 'truncate">{board.name}</span> and all'],
+  ['components/Board/BoardDeleteImpact.tsx', 'text-xs text-fg-secondary break-words', 'text-xs text-fg-secondary truncate'],
+  ['components/Board/EditSwimlaneModal.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{swimlane.name}'],
+  ['components/Page/parts.tsx', 'text-sm text-fg break-words">{message}', 'text-sm text-fg">{message}'],
+  ['pages/Dashboard.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{board?.name}'],
+  ['pages/GroupDetail.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{boardToDelete?.name}'],
+  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n              Transfer ownership', 'text-sm text-fg">\n              Transfer ownership'],
+  ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
+  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0"', 'panel ? "break-words min-w-0"'],
+  ['pages/ShareBoardPage.tsx', 'min-w-0 max-w-full text-sm text-fg-secondary break-words', '"min-w-0 text-sm text-fg-secondary break-words"'],
+  ['components/Group/Access/GroupAccessTab.tsx', 'sm:inline-block sm:max-w-full', 'underline rounded sm:whitespace-nowrap'],
 ]
 
 

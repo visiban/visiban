@@ -2779,7 +2779,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     </p>
                   ) : (
                   <>
-                  <p className="text-sm text-fg-tertiary mb-3">
+                  <p className="text-sm text-fg-tertiary mb-3 break-words">
                     Permanently delete <span className="text-fg font-medium">{board.name}</span> and all its cards (including archived cards), columns, and history. This cannot be undone.
                   </p>
                   {/* Archived cards are not in board.cards but cascade with the
@@ -2794,7 +2794,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             This board has {board.archived_card_count} archived card{board.archived_card_count !== 1 ? "s" : ""}, which will also be permanently deleted.
                           </p>
                         )}
-                        <p id="board-delete-confirm-hint" className="text-xs text-fg-muted">
+                        <p id="board-delete-confirm-hint" className="text-xs text-fg-muted break-words">
                           Type <span className="text-fg-secondary font-mono">{board.name}</span> to confirm deletion.
                         </p>
                         <input

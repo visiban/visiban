@@ -103,7 +103,7 @@ function StaticSwimlaneSidebar({ swimlane, values }: { swimlane: PublicSwimlane;
       className="bg-surface flex flex-col justify-center items-start gap-1.5 px-3 py-2 min-w-0"
       style={{ borderLeft: `4px solid ${swimlane.color}` }}
     >
-      <span className="min-w-0 text-sm text-fg-secondary break-words">{swimlane.name}</span>
+      <span className="min-w-0 max-w-full text-sm text-fg-secondary break-words">{swimlane.name}</span>
       <PublicLaneValues lane={swimlane} values={values} />
     </div>
   );

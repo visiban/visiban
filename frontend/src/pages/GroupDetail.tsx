@@ -2277,7 +2277,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         </div>
         {showTransfer && group.owner.id === user.id && (
           <div id="group-transfer-panel" role="group" aria-label="Transfer ownership details" className="mt-4 flex flex-col gap-4 max-w-md rounded-[10px] border border-danger/40 bg-danger/10 p-3">
-            <p className="text-sm text-fg">
+            <p className="text-sm text-fg break-words">
               Transfer ownership of <span className="font-medium">{group.name}</span> to another admin.
               You will remain as an admin after the transfer.
             </p>
@@ -2303,7 +2303,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               )}
             </div>
             <div>
-              <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1">
+              <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1 break-words">
                 Type the group name to confirm: <span className="text-fg font-medium">{group.name}</span>
               </label>
               <input
@@ -2527,7 +2527,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         title="Delete board?"
         maxWidth="max-w-sm"
       >
-        <p className="text-fg-tertiary text-sm mb-1">
+        <p className="text-fg-tertiary text-sm mb-1 break-words">
           <span className="text-fg font-medium">{boardToDelete?.name}</span> and all its data, including archived cards, will be permanently deleted.
         </p>
         <p className="text-danger text-sm mb-4">This cannot be undone.</p>

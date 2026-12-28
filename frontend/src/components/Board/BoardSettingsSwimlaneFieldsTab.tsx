@@ -681,13 +681,13 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
 
       {deleteTarget && (
         <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback}>
-          <p className="text-fg-tertiary text-sm mb-1">
+          <p className="text-fg-tertiary text-sm mb-1 break-words">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
           <p className="text-danger text-sm mb-1">This removes the field and any values stored on swimlanes for it.</p>
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
           <div className="mb-5">
-            <label htmlFor="delete-swimlane-field-confirm-input" className="block text-xs text-fg-muted mb-1">
+            <label htmlFor="delete-swimlane-field-confirm-input" className="block text-xs text-fg-muted mb-1 break-words">
               Type <span className="text-fg-secondary font-mono">{deleteTarget.name}</span> to confirm deletion.
             </label>
             <input

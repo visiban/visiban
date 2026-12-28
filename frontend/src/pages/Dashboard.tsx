@@ -963,7 +963,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
             labelId="delete-board-title"
             restoreFocusTo={focusAnchor}
           >
-            <p className="text-fg-tertiary text-sm mb-1">
+            <p className="text-fg-tertiary text-sm mb-1 break-words">
               <span className="text-fg font-medium">{board?.name}</span> and all its data, including archived cards, will be permanently deleted.
             </p>
             <p className="text-danger text-sm mb-4">This cannot be undone.</p>

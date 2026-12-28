@@ -7520,7 +7520,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // to the stable board scroll region (tabIndex -1) instead of <body>.
             restoreFocusTo={() => scrollEl}
           >
-            <p className="text-fg-tertiary text-sm mb-1">
+            <p className="text-fg-tertiary text-sm mb-1 break-words">
               <span className="text-fg font-medium">{confirmDeleteColumn.name}</span> will be permanently deleted.
             </p>
             {cardCount > 0 && (
@@ -7548,7 +7548,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
             {requireType && (
               <div className="mb-5">
-                <label htmlFor="delete-column-confirm-input" className="block text-xs text-fg-muted mb-1">
+                <label htmlFor="delete-column-confirm-input" className="block text-xs text-fg-muted mb-1 break-words">
                   Type <span className="text-fg-secondary font-mono">{confirmDeleteColumn.name}</span> to confirm deletion.
                 </label>
                 <input

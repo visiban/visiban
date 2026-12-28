@@ -285,7 +285,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
         <div className="px-6 pb-6">
         {cardCount > 0 ? (
           <>
-            <p className="text-sm text-fg-tertiary mb-5">
+            <p className="text-sm text-fg-tertiary mb-5 break-words">
               <span className="font-medium text-fg">{swimlane.name}</span> has {cardCount} card{cardCount !== 1 ? "s" : ""}. Move or delete all cards before removing this swimlane.
             </p>
             <div className="flex justify-end">
@@ -296,7 +296,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
           </>
         ) : (
           <>
-            <p className="text-fg-tertiary text-sm mb-1">
+            <p className="text-fg-tertiary text-sm mb-1 break-words">
               <span className="text-fg font-medium">{swimlane.name}</span> will be permanently deleted.
             </p>
             <p className="text-danger text-sm mb-1">

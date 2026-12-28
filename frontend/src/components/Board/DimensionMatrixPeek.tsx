@@ -66,7 +66,7 @@ export default function DimensionMatrixPeek({
       role="complementary"
       aria-label={`Card peek: ${title}`}
       data-testid="matrix-peek"
-      className="absolute top-0 right-0 bottom-0 z-30 w-96 max-w-full bg-surface border-l border-line shadow-xl overflow-y-auto flex flex-col"
+      className="absolute top-0 right-0 bottom-0 z-30 w-96 max-w-full bg-surface border-l border-line shadow-xl overflow-y-auto flex flex-col break-words"
     >
       <div className="flex items-center gap-1 px-3 py-2 border-b border-line">
         <button type="button" className={QUIET} onClick={onClose}>Back to matrix</button>
@@ -120,7 +120,7 @@ function ExpandedBlock({ block: b, laneName, today }: { block: DimensionBlock; l
   return (
     <div>
       <p className="text-sm font-semibold text-fg">{b.def.name}</p>
-      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+      <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
         <dt className="text-fg-secondary">In this state</dt>
         <dd className="text-fg">{stateText(b, laneName)}</dd>
         <dt className="text-fg-secondary">Owner</dt>

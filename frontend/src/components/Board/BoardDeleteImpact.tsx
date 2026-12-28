@@ -43,7 +43,7 @@ function ImpactBody({ impact }: { impact: BoardDeleteImpact }) {
   ];
 
   return (
-    <div data-testid="board-delete-impact" className="mb-3 flex flex-col gap-1 text-xs text-fg-secondary">
+    <div data-testid="board-delete-impact" className="mb-3 flex flex-col gap-1 text-xs text-fg-secondary break-words">
       {impact.child_cards > 0 && (
         <p>
           <span className="text-danger font-medium">

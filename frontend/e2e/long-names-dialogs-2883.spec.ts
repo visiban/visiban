@@ -1,0 +1,234 @@
+import type { Locator, Page } from '@playwright/test'
+import { test, expect } from './fixtures/test'
+import { routeAuth, routeBoard, openToolbarAction } from './helpers'
+import { BOARD_FULL, BOARD_LIST_ITEM, BOARD_USER, CARD } from './fixtures/board'
+
+// #2883 — delete confirmations and the other sites that ran an unbroken 70-character name past its box. Each is
+// MEASURED: jsdom has no layout, and the shell is overflow-hidden, so a page-level scrollWidth check could not fail.
+const LONG = 'Extraordinarilylongunbrokennamethatkeepsgoingonandonwithoutanybreaks12'
+const ok = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+const ADMIN = { ...BOARD_FULL, current_user_role: 'admin' }
+const asBoard = (b: unknown) => b as typeof BOARD_FULL
+const LANE = { ...BOARD_FULL.swimlanes[0], name: LONG }
+const COL = { ...BOARD_FULL.columns[0], name: LONG }
+const def = (over: Record<string, unknown> = {}) => ({
+  id: 21, uid: 'cfuid0000021', name: LONG, field_type: 'dropdown', choices: ['A'], position: 0, show_on_card: false,
+  is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+  created_at: '2026-01-01T00:00:00Z', ...over,
+})
+
+/** Every line of the long name inside `root` ends inside each box that holds it, and inside the screen. */
+async function fits(root: Locator) {
+  await expect(root).toBeVisible()
+  const found = () => root.evaluate((el, name) => {
+    let over = 0, named = false
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const holder = n.parentElement!
+      if (!n.textContent!.includes(name) || holder.closest('.sr-only') || !holder.getClientRects().length) continue
+      let limit = window.innerWidth
+      for (let p: Element | null = holder; p; p = p === el ? null : p.parentElement) {
+        if (getComputedStyle(p).display !== 'inline') limit = Math.min(limit, p.getBoundingClientRect().right)
+      }
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      named = true
+      over = Math.max(over, Math.round(Math.max(...Array.from(range.getClientRects(), (r) => r.right)) - limit))
+    }
+    return { over, named }
+  }, LONG)
+  await expect.poll(found).toEqual({ over: 0, named: true })
+}
+
+async function open(page: Page, board: unknown, path = '') {
+  await routeAuth(page)
+  await routeBoard(page, asBoard(board))
+  await page.goto(`/boards/${BOARD_FULL.id}${path}`)
+}
+
+async function settings(page: Page, section: RegExp) {
+  await openToolbarAction(page, 'Settings')
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  if (page.viewportSize()!.width < 600) {
+    await dialog.getByRole('combobox', { name: /Section/ }).click()
+    await page.getByRole('listbox', { name: 'Section' }).getByRole('option', { name: section }).click()
+  } else await dialog.getByRole('tab', { name: section }).click()
+  return dialog
+}
+
+const group = (extra: Record<string, unknown> = {}) => ({
+    id: 1, name: LONG, parent: null, parent_name: null, owner: BOARD_USER, description: '', member_preview: [], member_count: 1,
+    board_count: 1, subgroup_count: 0, navigation_only: false, is_starred: false, can_place_boards: true,
+    health_status: null, effective_health_status: 'on_track', health_status_source: null,
+    health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null,
+    health_review_due_at: null, shared_labels: [], allowed_priorities: [], default_board_member_role: 'member',
+    created_at: '2026-01-01T00:00:00Z', current_user_role: 'admin', current_user_role_source: null, custom_direct_count: 0,
+    ...extra,
+})
+
+async function openGroup(page: Page, path: string, extra: Record<string, unknown> = {}) {
+  const own = group(extra)
+  const boards = [{ ...BOARD_LIST_ITEM, id: 101, name: LONG, card_count: 12, current_user_role: 'admin', owner: BOARD_USER }]
+  const members = [{ id: 1, user: BOARD_USER, role: 'admin', joined_at: '2026-01-01T00:00:00Z' }]
+  await routeAuth(page)
+  await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(ok({ count: 1, results: [own] })))
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(ok({ count: 1, next: null, previous: null, results: boards })))
+  await page.route(/\/api\/v1\/groups\/\d+\/boards\/$/, (r) => r.fulfill(ok(boards)))
+  await page.route('**/api/v1/groups/1/', (r) => r.fulfill(ok(own)))
+  await page.route('**/api/v1/groups/1/subgroups/', (r) => r.fulfill(ok([])))
+  await page.route('**/api/v1/groups/1/descendant-boards/paged/**', (r) => r.fulfill(ok({ count: 0, offset: 0, page_size: 50, results: [] })))
+  await page.route('**/api/v1/groups/1/members/', (r) => r.fulfill(ok(members)))
+  await page.route('**/api/v1/groups/1/members/paged/**', (r) => r.fulfill(ok({ count: 0, offset: 0, page_size: 50, results: [] })))
+  await page.route('**/api/v1/groups/1/invite-links/**', (r) => r.fulfill(ok([])))
+  await page.route('**/api/v1/groups/1/labels/', (r) => r.fulfill(ok([])))
+  await page.goto(path)
+}
+
+for (const width of [320, 1280]) {
+  test.describe(`names in delete confirmations at ${width}px (#2883)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('delete column', async ({ page }) => {
+      await open(page, { ...ADMIN, columns: [COL, ...BOARD_FULL.columns.slice(1)] })
+      await expect(page.getByText(CARD.title).first()).toBeVisible()
+      if (width < 600) {
+        await page.getByRole('button', { name: new RegExp(`^(Column actions|Actions).*${LONG}|${LONG}.*actions`, 'i') }).first().click()
+        await page.getByTestId('phone-column-delete').click()
+      } else {
+        await page.getByRole('button', { name: new RegExp(`(actions|menu).*${LONG}|${LONG}.*(actions|menu)`, 'i') }).first().click({ force: true })
+        await page.getByRole('menuitem', { name: /Delete column/ }).click()
+      }
+      await fits(page.getByRole('dialog', { name: 'Delete column?' }))
+    })
+
+    test('delete swimlane', async ({ page }) => {
+      await open(page, { ...ADMIN, swimlanes: [LANE, ...BOARD_FULL.swimlanes.slice(1)], cards: [] })
+      if (width < 600) {
+        await page.getByRole('button', { name: /^Lane actions for / }).first().click()
+        await page.getByRole('button', { name: /^Edit swimlane/ }).click()
+      } else {
+        await page.getByRole('button', { name: /^Actions for swimlane/ }).first().click({ force: true })
+        await page.getByRole('menuitem', { name: 'Edit swimlane…' }).click()
+      }
+      await page.getByRole('button', { name: 'Delete swimlane' }).click()
+      await fits(page.getByRole('dialog', { name: 'Delete swimlane?' }))
+    })
+
+    for (const [section, key] of [[/^Card fields/, 'custom_field_definitions'], [/^Swimlane fields/, 'swimlane_custom_field_definitions']] as const) {
+      test(`delete field (${key})`, async ({ page }) => {
+        await open(page, { ...ADMIN, [key]: [def({ show_on_row: false, is_admin_only: false })] })
+        const dialog = await settings(page, section)
+        await dialog.getByRole('button', { name: `Delete ${LONG}` }).first().click()
+        await fits(page.getByRole('dialog', { name: 'Delete field?' }))
+      })
+    }
+
+    test('delete board in settings', async ({ page }) => {
+      await open(page, { ...ADMIN, name: LONG, owner: BOARD_USER })
+      const dialog = await settings(page, /^Danger/)
+      await dialog.getByText('to confirm deletion').scrollIntoViewIfNeeded()
+      // The header subtitle cuts the board name by design; the panel is measured.
+      await fits(dialog.locator('.overflow-y-auto').filter({ hasText: 'Permanently delete' }).last())
+    })
+
+    test('delete board on Home', async ({ page }) => {
+      await routeAuth(page)
+      const row = { ...BOARD_LIST_ITEM, name: LONG, current_user_role: 'admin', card_count: 3, owner: BOARD_USER }
+      await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill(ok(r.request().url().includes('starred=true') ? { count: 0, results: [] } : { count: 1, results: [row] })))
+      await page.goto('/')
+      await page.getByRole('button', { name: new RegExp(`(actions|options|more).*${LONG}|${LONG}.*(actions|options)`, 'i') }).first().click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await fits(page.getByRole('dialog', { name: 'Delete board?' }))
+    })
+
+    test('delete a board on the group page', async ({ page }) => {
+      await openGroup(page, '/groups/1')
+      await page.getByRole('button', { name: new RegExp(`(actions|options|more).*${LONG}|${LONG}.*(actions|options)`, 'i') }).first().click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await fits(page.getByRole('dialog', { name: 'Delete board?' }))
+    })
+
+    test('transfer and delete a group', async ({ page }) => {
+      await openGroup(page, '/groups/1?tab=settings')
+      if (width < 600) {
+        await page.getByRole('combobox').first().click()
+        await page.getByRole('option', { name: /Danger zone/ }).click()
+      } else await page.getByRole('button', { name: 'Danger zone' }).click()
+      await page.getByRole('button', { name: 'Transfer ownership' }).click()
+      await fits(page.locator('#group-transfer-panel'))
+      await page.getByRole('button', { name: 'Delete group', exact: true }).first().click()
+      await fits(page.getByRole('dialog', { name: /^Delete "/ }))
+    })
+  })
+}
+
+// Below 600px the pinned lanes are a list: the button says "Unpin" and its accessible name carries the lane's.
+for (const width of [320, 390]) {
+  test(`pinned lane names leave room for Unpin at ${width}px (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    const lanes = [1, 2].map((i) => ({ ...BOARD_FULL.swimlanes[0], id: i, uid: `swim00000${i}x`, name: `${LONG}${i}`, position: i }))
+    const field = def({ id: 7, uid: 'slf0000007x', name: 'Tier', show_on_row: true, is_admin_only: false })
+    await open(page, { ...ADMIN, swimlanes: lanes, swimlane_custom_field_definitions: [field] }, '?lsort=f%3A7&lsort_pins=1')
+    await page.getByRole('button', { name: /^Lanes/ }).click()
+    await page.getByRole('button', { name: /^Sort lanes by/ }).click()
+    const pins = page.getByRole('group', { name: /^Pinned to the top/ })
+    await pins.scrollIntoViewIfNeeded()
+    await fits(pins)
+    await expect(pins.getByRole('button', { name: `Unpin ${LONG}1` })).toHaveText('Unpin')
+    expect((await pins.getByRole('listitem').first().locator('span').boundingBox())!.width).toBeGreaterThan(150)
+  })
+}
+
+test('matrix peek wraps unbroken check, owner and next action at 1280px (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const who = { id: 9, username: 'p', display_name: LONG, avatar_url: null }
+  const d1 = def({ id: 11, choices: ['In review', 'Passed'], is_dimension: true, choice_resolutions: { Passed: 'satisfied' } })
+  const d2 = { ...d1, id: 12, uid: 'cfuid0000012', position: 1 }
+  const card = {
+    ...CARD,
+    custom_field_values: [11, 12].map((id) => ({ field_definition: id, value: 'In review' })),
+    dimension_plans: [11, 12].map((id) => ({ field_id: id, owner: who, next_action: LONG, target_date: null, updated_at: '2026-12-01T00:00:00Z' })),
+  }
+  const dim = { value: 'In review', resolution: 'open', changed_at: '2026-12-01T00:00:00Z', owner_id: null, target_date: null, needs_attention: false, lane_rule: false, blocks_column_id: null }
+  const matrix = {
+    dims: [11, 12],
+    rows: [{ id: CARD.id, title: CARD.title, column: BOARD_FULL.columns[0].id, swimlane: BOARD_FULL.swimlanes[0].id, assignee: null, priority: 'medium', due_date: null, is_blocked: false, column_entered_at: '2026-12-01T00:00:00Z', needs_attention: 0, sitting_days: 3, child_count: null, dimensions: { '11': dim, '12': dim } }],
+    counts: { '11': { open: 1, done: 0, na: 0, unset: 0 }, '12': { open: 1, done: 0, na: 0, unset: 0 } }, groups: [], total: 1, next_cursor: null,
+  }
+  await page.route(/\/api\/v1\/boards\/\d+\/dimension-matrix\/\?/, (r) => r.fulfill(ok(matrix)))
+  await page.route(new RegExp(`/cards/${CARD.id}/$`), (r) => r.fulfill(ok(card)))
+  await open(page, { ...ADMIN, custom_field_definitions: [d1, d2], cards: [card] }, '?layout=matrix')
+  await page.getByTestId('matrix-cell').first().click()
+  await fits(page.locator('aside').filter({ has: page.getByRole('heading', { name: 'Checks' }) }))
+})
+
+test('a long swimlane value name wraps on a 320px phone (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const value = { id: 1, uid: 'cv1', position: 0, label: LONG, aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+  await page.route(/computed-values\/results\//, (r) => r.fulfill(ok([{ id: 1, uid: 'cv1', shown_only: false, group_by: 'swimlane', groups: [], lanes: [{ swimlane_id: BOARD_FULL.swimlanes[0].id, value: 1234567, cards: 1, without_number: 0 }] }])))
+  await page.route(/computed-values\/(\?.*)?$/, (r) => r.fulfill(ok([value])))
+  await open(page, { ...ADMIN, custom_field_definitions: [def({ id: 5, field_type: 'number', choices: [] })] })
+  await fits(page.getByTestId('phone-lane-values').first())
+})
+
+test('shared board lane label wraps in the 1280px lane panel (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await routeAuth(page)
+  const share = { name: 'Public', card_scoring_enabled: false, show_wip_at_limit: false, commitment_column_id: null, columns: [{ id: 1, name: 'Doing', position: 0, color: '#3B82F6', wip_limit: null, is_done: false, column_type: 'standard', sub_columns: [] }], swimlanes: [{ id: 1, uid: 'swim00000001', name: LONG, position: 0, color: '#10B981' }], labels: [], cards: [], computed_values: [] }
+  // A fake token for a mocked route, not a credential. gitleaks:allow
+  await page.route('**/api/share/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b/', (r) => r.fulfill({ json: share }))
+  await page.goto('/share/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b')
+  await fits(page.locator('body'))
+})
+
+test('Access tab "Change on" link wraps an unbroken group name at 1280px (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const row = { id: 2, user: { ...BOARD_USER, id: 99 }, role: 'member', joined_at: '2026-01-01T00:00:00Z', is_inherited: true, inherited_from: LONG, inherited_from_group: { id: 2, name: LONG }, inherited_role: null }
+  await openGroup(page, '/groups', { name: 'Sales' })
+  const parent = group()
+  await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(ok({ count: 2, results: [{ ...parent, name: 'Sales' }, { ...parent, id: 2, name: LONG, parent: 1 }] })))
+  await page.route('**/api/v1/groups/1/members/paged/**', (r) => r.fulfill(ok({ count: 1, offset: 0, page_size: 50, results: [row] })))
+  await page.goto('/groups/1?tab=access')
+  await fits(page.getByTestId('group-access-tab').getByRole('cell').filter({ has: page.getByRole('link', { name: `Change on ${LONG}` }) }))
+})
