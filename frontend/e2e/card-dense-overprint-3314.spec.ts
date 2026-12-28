@@ -88,7 +88,7 @@ test('at a 150% root font size (24 px) every item stays inside the row (the row 
 
 test('the field or its +1 is on the first line whenever anything besides the lead shows (+1 outranks the age)', async ({ page }) => {
   // Without the Reassign chip, so the row has room for the lead and one more item at these widths (with it, the title's
-  // 8ch and the chip leave the row room for the lead alone below ~220 px, and the lead's word drops after the +1).
+  // 8ch and the chip leave the row room for the lead alone below ~220 px, and the +1 drops too: #2924 leaves that row to the chip).
   const card = await openDense(page, 390, 0, 320, { reassign: false })
   const NOT_EXTRA = /^(card-status-line|card-blocked-indicator|card-needs-reassignment|card-weight)$/
   for (const w of [320, 260, 200, 160, 140, 110]) {

@@ -650,9 +650,13 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     if (!row || !wrap) return null;
     const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.dropId !== "v1" && el.dataset.dropId !== "more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
-    // A dropped lead word (#2924) still counts, so the sum never depends on the current plan (4 px: the lead's gap).
-    const droppedWord = row.querySelector<HTMLElement>("[data-drop-word]");
-    const wordPx = droppedWord && getComputedStyle(droppedWord).position === "absolute" ? textPx(droppedWord) + 4 : 0;
+    // A dropped lead word (#2924) still counts, rounded as `offsetWidth` rounds the whole lead, so the sum is the
+    // same whether the word shows or not and a resize that drops it costs one commit.
+    const word = row.querySelector<HTMLElement>("[data-drop-word]");
+    const lead = word && getComputedStyle(word).position === "absolute" ? word.parentElement : null;
+    const wordPx = word && lead
+      ? Math.round(lead.getBoundingClientRect().width + (parseFloat(getComputedStyle(lead).columnGap) || 0) + textPx(word)) - lead.offsetWidth
+      : 0;
     const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = wordPx + sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
@@ -927,7 +931,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       data-drop-fixed={denseRow ? "" : undefined}
       data-status-kind={status.kind}
       className={`inline-flex items-center gap-1 text-xs font-semibold max-w-full ${denseRow ? DENSE_ITEM_CLASS : "min-w-0 break-words"} ${statusToneClass}`}
-      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
+      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : denseRow ? status.shortText : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
       {oneRow ? (
