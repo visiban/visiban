@@ -255,10 +255,10 @@ Change the password in the database first, then give the pods the new one. Betwe
     CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://staging.yourdomain.com
     ```
 
-2. If you also need `CSRF_TRUSTED_ORIGINS` to differ (e.g. you use a separate API subdomain), set it explicitly:
+2. If you also need `CSRF_TRUSTED_ORIGINS` to differ from `CORS_ALLOWED_ORIGINS`, set it explicitly. The web app and the API must still use [the same hostname](configuration-env-vars.md#split-origin-hostnames):
 
     ```bash
-    CSRF_TRUSTED_ORIGINS=https://api.yourdomain.com
+    CSRF_TRUSTED_ORIGINS=https://yourdomain.com
     ```
 
 3. Recreate the services:
