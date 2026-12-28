@@ -102,7 +102,7 @@ Each statement ran under `EXPLAIN (ANALYZE)` with the two forms interleaved; med
 - **Selective terms** are far faster with `ILIKE`, which is what #1809 was for.
 - **One-board viewers** were unaffected for `the`, `a` and `th`: about 0.1ms under both forms, walking `card_board_updated_idx`.
 - **Limit of the figure:** real descriptions are longer than this fixture's, which raises the per-row cost of both forms. The issue's 184ms against 112ms was not reproduced in absolute terms.
-- Whether search should require a minimum term length is not decided here.
+- **No minimum term length (owner ruling 2026-12-27, #2063).** Card search enforces none, in the web app or in `GET /api/v1/cards/?search=`. Every broad or 1-2 character read measured here was under 40ms at about 62,000 cards.
 
 !!! note "Since #3076"
     The plans above are those of the one-statement card read. The page is now picked by a lean id read and only the page's cards are read in full, so the per-card joins and subqueries never run for every match. See [the `card_search` plan flip](nightly-load-test-card-search-history.md#the-card_search-plan-flip--3076).
