@@ -550,7 +550,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       setReloadTick((n) => n + 1);
     } catch (err) {
       const detail = axios.isAxiosError(err) ? (err.response?.data as { detail?: unknown } | undefined)?.detail : undefined;
-      // A limit refusal carries a code and no `detail`, so it is worded from the body (#1103).
+      // A limit refusal carries a code and no `detail`, so it is worded from the body; an entry-requirements refusal is too (#1103).
       setMoveError(limitBlockedMessage(err, undefined, true, board.role === "admin" || board.role === "site_admin") ?? (typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`));
     }
   };
