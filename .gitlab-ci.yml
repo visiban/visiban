@@ -3804,10 +3804,9 @@ renovate-config-check:
 # it. Every test under scripts/tests/ now runs in a job: most in their own gate's
 # job above, the rest here. `check-script-tests-wired.sh` fails when a new test
 # file is added without wiring it (or an entry in
-# scripts/tests/unwired-allowlist.txt with a reason). wt-list/wt-prune are
-# allowlisted: #1648 owns wiring them; wt-forge-timeout runs in the Debian-based
-# `script-tests-glibc` job below because it needs glibc/procps process-group
-# semantics (#2189).
+# scripts/tests/unwired-allowlist.txt with a reason). wt-forge-timeout runs in the
+# Debian-based `script-tests-glibc` job below because it needs glibc/procps
+# process-group semantics (#2189).
 #
 # rules fire on any change under scripts/ (the scripts and their tests), the
 # backend/frontend trees some tests read as fixtures, and this file.
@@ -3843,7 +3842,7 @@ script-tests:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *script-tests-paths
   before_script:
-    - apk add --no-cache bash git python3 py3-yaml jq nodejs npm perl perl-utils coreutils grep gawk patch  # py3-yaml: check-ci-retry.sh
+    - apk add --no-cache bash git python3 py3-yaml jq nodejs npm perl perl-utils coreutils grep gawk patch openssh-keygen  # py3-yaml: check-ci-retry.sh; openssh-keygen: wt-prune.test.sh signing case
     - git config --global --add safe.directory '*'
     - git config --global user.email ci@example.invalid
     - git config --global user.name ci
@@ -3888,6 +3887,8 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/resolve-docs-version.sh --self-test  # gate-selftest-parity (#2019)
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-list.test.sh  # #1648
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-prune.test.sh  # #1648
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-sweep.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
