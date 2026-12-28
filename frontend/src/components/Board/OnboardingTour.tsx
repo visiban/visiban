@@ -1,11 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { PHONE_LANDSCAPE_QUERY } from "../../hooks/usePhoneLandscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
-import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
+import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
 function visibleTarget(selector: string): HTMLElement | null {
@@ -30,7 +31,12 @@ function cardTarget(): HTMLElement | null {
 }
 
 function stepTarget(step: TourStep): HTMLElement | null {
-  return step.selector === CARD_SELECTOR ? cardTarget() : visibleTarget(step.selector);
+  if (step.selector === CARD_SELECTOR) return cardTarget();
+  const el = visibleTarget(step.selector);
+  // #3561: on a phone in landscape the comment box ends the scrolling body instead of sticking to its foot, so bring
+  // it on screen before it is measured. Only there: elsewhere the box is pinned. jsdom has no scrollIntoView.
+  if (el && step.selector === COMPOSER_SELECTOR && window.matchMedia?.(PHONE_LANDSCAPE_QUERY).matches && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  return el;
 }
 
 /** The open card sheet around the comment box, for placing the "Add a comment" tooltip beside it. */

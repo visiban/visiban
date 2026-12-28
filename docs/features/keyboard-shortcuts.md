@@ -145,7 +145,7 @@ Every control that gives way keeps its button, its accessible name and its toolt
 | <kbd>Home</kbd> / <kbd>End</kbd> | *(1.3+)* Go to the first or last card in its column and lane |
 | <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards-actions.md#card-actions-menu) |
 | <kbd>V</kbd> | *(1.3+)* Open the focused card's [actions menu](cards-actions.md#card-actions-menu) with **Move to…** open |
-| <kbd>R</kbd> | *(1.3+)* In an open card, on the **Card** tab: put the cursor in the comment box pinned at its foot |
+| <kbd>R</kbd> | *(1.3+)* In an open card, on the **Card** tab: put the cursor in the comment box pinned at its foot (on a phone held sideways, it shows the box first) |
 | <kbd>V</kbd> | *(1.3+)* In an open card: open the **Move** list from the card's column button (for people who can move the card) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
