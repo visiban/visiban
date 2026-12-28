@@ -2367,8 +2367,6 @@ export interface Board {
   /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
    *  for none. Optional for fixtures and older servers; absent reads as null. */
   class_of_service_field?: number | null;
-  /** #970 — uids of the example cards a new board started with, or null once they are cleared (or never added). */
-  example_card_uids?: string[] | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first
@@ -2668,8 +2666,6 @@ export interface BoardFull {
   /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
    *  for none. Optional for fixtures and older servers; absent reads as null. */
   class_of_service_field?: number | null;
-  /** #970 — see `Board.example_card_uids`. */
-  example_card_uids?: string[] | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first

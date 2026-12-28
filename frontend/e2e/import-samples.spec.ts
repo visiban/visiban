@@ -129,7 +129,7 @@ test.describe('import board — sample gallery', () => {
     await routeSamples(page)
     await openImport(page)
     // The button's ::after stretches over the card; click the job line's center like a pointer would.
-    const box = await page.getByText(SETUPS.find((s) => s.id === 'sales_pipeline')!.recipe!.job).boundingBox()
+    const box = await page.getByText(SETUPS.find((s) => s.id === 'sales_pipeline')!.recipe!.job, { exact: true }).boundingBox()
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
     await expect(page.getByText(/From sample:/)).toBeVisible()
     await expect(page.getByText('Sales Pipeline', { exact: true })).toBeVisible()

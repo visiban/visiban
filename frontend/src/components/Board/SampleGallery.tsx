@@ -30,6 +30,9 @@ interface Props {
   onGoToUpload: () => void;
 }
 
+/** A recipe's parts are phrases that hold commas themselves, so each ends as a sentence. */
+const asSentences = (parts: string[]) => parts.map((p) => `${p}.`).join(" ");
+
 const INCLUDE_LABELS: Record<SampleBoardInclude, string> = {
   labels: "Labels",
   checklists: "Checklists",
@@ -252,9 +255,9 @@ export default function SampleGallery({
           {recipe ? (
             <>
               <p id={id("job")} className="text-xs text-fg-secondary mt-0.5">{recipe.job}</p>
-              <p id={id("uses")} className="text-xs text-fg-tertiary mt-0.5">Uses: {recipe.uses.join(", ")}</p>
+              <p id={id("uses")} className="text-xs text-fg-tertiary mt-0.5">Uses: {asSentences(recipe.uses)}</p>
               {recipe.leaves_out.length > 0 && (
-                <p id={id("leaves")} className="text-xs text-fg-tertiary mt-0.5">Leaves out: {recipe.leaves_out.join(", ")}</p>
+                <p id={id("leaves")} className="text-xs text-fg-tertiary mt-0.5">Leaves out: {asSentences(recipe.leaves_out)}</p>
               )}
               {linked && <p className="text-xs text-fg-tertiary mt-0.5">{linked}</p>}
             </>

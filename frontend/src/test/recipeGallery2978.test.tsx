@@ -15,12 +15,12 @@ const sample = (id: string, over: Partial<SampleBoardSummary> = {}): SampleBoard
   includes: ['labels', 'history'], order: 1, schema_version: 2, date_anchor: '2026-03-15', child_sample_id: null, recipe: null, ...over,
 })
 const recipe = (id: string, over: Partial<SampleBoardSummary> = {}) =>
-  sample(id, { recipe: { job: `Run ${id}.`, uses: ['swimlanes', 'WIP limits'], leaves_out: ['checks'] }, ...over })
+  sample(id, { recipe: { job: `Run ${id}.`, uses: ['A lane per team, with its lead', 'WIP limits'], leaves_out: ['Checks'] }, ...over })
 
 // Manifest order, so the two kinds are interleaved. Three recipes: the last recipe row is short.
 const LIST = [
   sample('o1'), recipe('r1'), recipe('r2', { child_sample_id: 'o2' }), sample('o2'),
-  recipe('r3', { recipe: { job: 'Run r3.', uses: ['labels'], leaves_out: [] } }), sample('o3', { includes: ['labels'] }),
+  recipe('r3', { recipe: { job: 'Run r3.', uses: ['Labels'], leaves_out: [] } }), sample('o3', { includes: ['labels'] }),
 ]
 const card = (id: string) => {
   const title = id.toUpperCase()
@@ -62,14 +62,14 @@ describe('Recipe gallery (#2978)', () => {
     await open()
     const r1 = within(card('r1').closest('li')!)
     expect(r1.getByText('Run r1.')).toBeInTheDocument()
-    expect(r1.getByText('Uses: swimlanes, WIP limits')).toBeInTheDocument()
+    expect(r1.getByText('Uses: A lane per team, with its lead. WIP limits.')).toBeInTheDocument()
     expect(r1.queryByText(/Swimlanes by|description\.|linked boards/)).toBeNull()
     expect(r1.queryByRole('group', { name: 'Includes' })).toBeNull()
     expect(card('r1')).toHaveTextContent('Use this setup')
-    expect(card('r1')).toHaveAccessibleDescription('Run r1. Uses: swimlanes, WIP limits Leaves out: checks')
-    expect(card('r2')).toHaveAccessibleDescription(/Leaves out: checks 2 linked boards ?: R2 and O2$/)
+    expect(card('r1')).toHaveAccessibleDescription('Run r1. Uses: A lane per team, with its lead. WIP limits. Leaves out: Checks.')
+    expect(card('r2')).toHaveAccessibleDescription(/Leaves out: Checks\. 2 linked boards ?: R2 and O2$/)
     // An empty "leaves out" has no line.
-    expect(card('r3')).toHaveAccessibleDescription('Run r3. Uses: labels')
+    expect(card('r3')).toHaveAccessibleDescription('Run r3. Uses: Labels.')
   })
 
   it('expanding focuses the first other sample; hiding keeps focus on the toggle', async () => {

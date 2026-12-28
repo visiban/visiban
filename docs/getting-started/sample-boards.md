@@ -1,6 +1,6 @@
 # Get a fully populated board in seconds
 
-In the app, open **Import** on the Dashboard and pick a board under **Start from a sample** (see [How to import](#how-to-import)). You'll have a fully populated board in a few seconds.
+In the app, open **Import** on the Dashboard and click **Use this setup** on a board under **Set up for a job** (see [How to import](#how-to-import)). You'll have a fully populated board in a few seconds.
 
 **Why it matters:** An empty board teaches you nothing about analytics or history. Each sample has real columns, swimlanes, labels, and cards, plus typed custom fields, a full audit trail, and enough movement history to fill the analytics charts.
 
@@ -41,7 +41,7 @@ The samples are a set of templates. The in-app gallery needs no download. The se
 
 ## Recipes
 
-*(1.3+)* Six samples are recipes: a board set up for one job. Each one uses only what the job needs, and says what it deliberately leaves out. Import one, look at how it works with the example cards, then change it to fit. The [API](../api/board-crud.md#get-apiv1boardssamples) lists the same facts in each sample's `recipe`.
+*(1.3+)* Six samples are recipes: a board set up for one job. Each one uses only what the job needs, and says what it deliberately leaves out. In the app they are the boards under **Set up for a job**, and each card there says what the setup uses and leaves out. Import one, look at how it works with the example cards, then change it to fit. The [API](../api/board-crud.md#get-apiv1boardssamples) lists the same facts in each sample's `recipe`.
 
 ### Engineering flow
 
@@ -113,11 +113,14 @@ The sample gallery in the Import Board dialog:
 
 1. Log in to your Visiban instance.
 2. From the **Dashboard** (or a group page), click **Import**.
-3. Under **Start from a sample**, click **Use this sample** on a card. **Show all** lists the rest.
-4. Choose what to include (cards, labels, comments, checklists, history) and click **Import**. Use **Change** to go back and pick a different sample.
+3. Pick a board:
+    - **A setup for one job:** under **Set up for a job**, click **Use this setup** on a card. These are the six [recipes](#recipes).
+    - **Any other sample:** click **Show 18 other samples**, then **Use this sample** on a card.
+4. Choose what to include (cards, labels, comments, checklists, history) and click **Import**. To set up the board without its example cards, clear **Cards**. Use **Change** to go back and pick a different board. A board with a child board has [its own choice](#import-a-board-with-its-child-board) first.
 
 **How it works:**
 
+- **Have a file instead?** **Go to upload**, above the setups, jumps to the file field.
 - **It works offline.** The sample comes from your own Visiban server, so it matches your installed version and needs no internet access.
 - **Dates move to today,** so the board doesn't open mostly overdue (see [Dates on import](#dates-on-import)).
 - **A board imported on its own is named "Imported: \<sample title\>".** A second import of the same sample gets a number.

@@ -556,7 +556,7 @@ Deletes the board's example cards, archived ones included, and sets `example_car
 
 > **Added in 1.2**
 
-Read-only endpoints behind the **Start from a sample** gallery on the Import Board screen. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. All of them set `Cache-Control: private, max-age=3600`.
+Read-only endpoints behind the sample gallery on the Import Board screen: **Set up for a job** lists the samples with a `recipe`, and **Other samples** the rest. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. All of them set `Cache-Control: private, max-age=3600`.
 
 The files ship in the backend image, so a sample always matches the same release's importer. To use one, fetch it and post it to [`POST /api/v1/boards/import/`](board-import.md#post-apiv1boardsimport) like any other export file; group access and the import rate limit are enforced there.
 
