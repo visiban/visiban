@@ -36,6 +36,13 @@ describe('keyboard highlight cue (#3568)', () => {
     expect(src.match(ROW)).toHaveLength(rows)
   })
 
+  it('Board/FilterPanel rings every result kind aria-activedescendant can name', () => {
+    const src = readFileSync('src/components/Board/FilterPanel.tsx', 'utf8')
+    expect(src).toContain('? "ring-1 ring-inset ring-primary-emphasis" : ""')
+    // Value, field, lane field and Text search rows; "adv" and recent rows are never named (they need an empty query).
+    expect(src.match(/\$\{cue\(/g)).toHaveLength(4)
+  })
+
   it.each(Object.entries(blocks))('%s theme: the ring holds 3:1 against the panel around the row', (_n, block) => {
     expect(ratio(rgbOf(block, 'primary-emphasis'), rgbOf(block, 'surface'))).toBeGreaterThanOrEqual(3)
   })
