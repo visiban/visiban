@@ -197,7 +197,7 @@ test('a view that does not load says so, shows the board order, and Try again br
   await openBoard(page, server)
   await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
   const failed = line(page, 'myview-load')
-  await expect(failed.getByRole('alert')).toHaveText("Your view didn't load. Showing the board order.")
+  await expect(failed.getByRole('alert')).toHaveText("Couldn't check for a saved view. Showing the board order.")
   const popover = await openPopover(page)
   await expect(popover.getByRole('button', { name: 'Just for me' })).toHaveAttribute('aria-disabled', 'true')
   await shoot(page, 'not-loaded')
@@ -211,6 +211,24 @@ test('a view that does not load says so, shows the board order, and Try again br
   await expect(failed).toHaveCount(0)
   await expect(trigger(page)).toBeFocused()
   expect(server.puts).toEqual([])
+})
+
+test('a slow answer with no view leaves no message on the board', async ({ page }) => {
+  await openBoard(page, newServer())
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  // Registered after openBoard, so it answers instead of the stand-in server.
+  await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/`, async (route) => {
+    await held
+    await route.fulfill({ json: { view: null, board_order_change: null } })
+  })
+  await page.reload()
+  const failed = line(page, 'myview-load')
+  await expect(failed.getByRole('alert')).toBeVisible()
+  release()
+  await expect(failed).toHaveCount(0)
+  const popover = await openPopover(page)
+  await expect(popover.getByRole('button', { name: 'Just for me' })).not.toHaveAttribute('aria-disabled')
 })
 
 test('a change that is not saved stays on screen with a warning, is stored nowhere, and Try again saves it', async ({ page }) => {

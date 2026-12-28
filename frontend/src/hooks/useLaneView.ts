@@ -6,6 +6,8 @@ import { laneViewBody } from "../utils/laneView";
 
 /** How long the board's skeleton waits for My view once the board itself is there (#2705). */
 export const LANE_VIEW_WAIT_MS = 2000;
+/** How long Try again stays busy before it can be pressed again: a request that never ends must not lock it. */
+export const LANE_VIEW_RETRY_WAIT_MS = 10000;
 /** Every My view toast shares it: the next change to the view replaces or removes the one before. */
 export const MY_VIEW_TOAST_KEY = "my-view";
 
@@ -18,6 +20,8 @@ interface Snapshot {
   view: LaneView | null;
   /** Failed loads so far: a retry that fails again is a new message. */
   loadFailures: number;
+  /** Try again was pressed and has not been answered. `status` stays "failed": the board keeps showing. */
+  retrying: boolean;
   /** Failed saves since the last one that worked; 0 means everything is saved. */
   saveFailures: number;
   /** Someone else changed the board order since this user last looked at it; null once they have. */
@@ -56,13 +60,15 @@ function localView(body: LaneViewWrite, prev: LaneView | null): LaneView | null 
  * that arrives late. It is a class rather than hook state so that the queue drains after the board is left.
  */
 class LaneViewStore {
-  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, saveFailures: 0, boardOrderChange: null, newLanes: new Set() };
+  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, retrying: false, saveFailures: 0, boardOrderChange: null, newLanes: new Set() };
   /** Lanes this user added during the visit: never "new" to them. */
   private readonly ownLanes = new Set<number>();
   /** What to tell the server was looked at, once no change to the view is waiting. */
   private seen: LaneViewSeen | null = null;
   private listeners = new Set<() => void>();
   private loadSeq = 0;
+  /** The request the board stopped waiting for. */
+  private gaveUpSeq = 0;
   private queued: Op | null = null;
   private busy = false;
 
@@ -78,21 +84,26 @@ class LaneViewStore {
 
   load = async () => {
     const seq = ++this.loadSeq;
+    if (this.snap.status === "failed") this.set({ retrying: true });
     try {
       await writing.get(this.boardId);
       const { view, board_order_change } = await getLaneView(this.boardId);
       // An answer without the key is not "no view": taking it for one would let the next change overwrite the record.
       if (view === undefined) throw new Error("not a lane view");
-      if (seq === this.loadSeq) this.set({ status: "ready", view, boardOrderChange: board_order_change ?? null });
+      if (seq !== this.loadSeq) return;
+      // Too late for a view that is on: lanes must not move under the viewer. Any other answer moves nothing.
+      if (seq === this.gaveUpSeq && view?.is_active) return;
+      this.set({ status: "ready", retrying: false, view, boardOrderChange: board_order_change ?? null });
     } catch {
-      if (seq === this.loadSeq) this.fail();
+      // A request given up on has been counted already.
+      if (seq === this.loadSeq && seq !== this.gaveUpSeq) this.fail();
     }
   };
-  private fail() { this.set({ status: "failed", loadFailures: this.snap.loadFailures + 1 }); }
-  /** The board is shown without it. The answer is dropped if it still comes: lanes must not move under the viewer. */
+  private fail() { this.set({ status: "failed", retrying: false, loadFailures: this.snap.loadFailures + 1 }); }
+  /** Stops waiting: the board is shown without it, or Try again is offered again. */
   giveUp = () => {
-    if (this.snap.status !== "loading") return;
-    this.loadSeq += 1;
+    if (this.snap.status !== "loading" && !this.snap.retrying) return;
+    this.gaveUpSeq = this.loadSeq;
     this.fail();
   };
 
@@ -239,6 +250,11 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
     const t = setTimeout(store.giveUp, LANE_VIEW_WAIT_MS);
     return () => clearTimeout(t);
   }, [store, enabled, waiting, boardReady]);
+  useEffect(() => {
+    if (!snap.retrying) return;
+    const t = setTimeout(store.giveUp, LANE_VIEW_RETRY_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [store, snap.retrying]);
 
   // Undo belongs to the board it was offered on, and to the state the reset left.
   const shown = useRef<LaneViewStore | null>(null);

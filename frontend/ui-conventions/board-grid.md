@@ -441,6 +441,7 @@ The "Lane over limit" row of § System signals reserves the signal; this section
   - **Live regions never live inside the closed Lanes menu:** it is `hidden`, so nothing in it is announced. `LaneOrderControl variant="menu"` portals its announcers to `document.body` while its popover is closed, and keeps them inside while it is open (on a phone that sheet is `aria-modal`).
   - **A move toast never covers the list it came from.** Moves in the phone's Reorder lanes list raise none (the sheet has Undo). Elsewhere the My view toast sets `fullText`, so "The board order did not change." is not clamped away on a phone.
   - **The Reorder lanes list closes when My view turns on or off under it,** so a tap meant for one order never moves the other.
+- **A My view read that failed or is late (#3580)** never says the user has a view ("Couldn't check for a saved view. Showing the board order.", then "Still couldn't..."). Try again stays mounted and focusable while it runs (`aria-disabled`, `aria-busy`, "Retrying…") and is offered again after 10 seconds. A late answer never moves lanes.
 
 ## Commitment point (#2931)
 
