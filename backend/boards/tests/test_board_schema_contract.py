@@ -439,6 +439,8 @@ class BoardFullMembersSchemaTests(TestCase):
             "weight_limits_suspended",
             # Additive (#1103): the class of service field.
             "class_of_service_field",
+            # Additive (#970): the example cards of a first board, read-only.
+            "example_card_uids",
         ])
         self.assertIsInstance(body["allowed_priorities"], list)
         self.assertEqual(body["current_user_role"], "admin")
