@@ -48,6 +48,29 @@ async function openSortControl(page: Page, name: RegExp) {
   return control
 }
 
+// The board itself, under the sheet: it used to stay in board order whatever the sort said (#2705).
+const phoneLanes = (page: Page) =>
+  page.getByTestId('phone-lane').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+
+for (const width of [390, 320]) {
+  test(`the lanes on a ${width}px board follow the sort, and moving one is offered only in board order (#2705)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await setupFields(page, 'lsort=f%3A7')
+    await expect(page.getByTestId('phone-lane')).toHaveCount(3, { timeout: 15_000 })
+    // Priority, Critical first; the board order is Acme, Globex, Initech.
+    await expect.poll(() => phoneLanes(page)).toEqual(['Initech', 'Globex', 'Acme'])
+    await page.getByRole('button', { name: 'Lane actions for Globex' }).click()
+    await expect(page.getByRole('button', { name: 'Edit swimlane Globex' })).toBeVisible()
+    await expect(page.getByTestId('phone-lane-earlier')).toHaveCount(0)
+    await expect(page.getByTestId('phone-lane-later')).toHaveCount(0)
+
+    await setupFields(page, 'view=board')
+    await expect.poll(() => phoneLanes(page)).toEqual(['Acme', 'Globex', 'Initech'])
+    await page.getByRole('button', { name: 'Lane actions for Globex' }).click()
+    await expect(page.getByRole('button', { name: 'Move swimlane Globex earlier' })).toBeVisible()
+  })
+}
+
 test.describe('lane order on a phone (#2702)', () => {
   test('keeps focus on the pressed Move down button, even at the edge', async ({ page }) => {
     await setup(page)

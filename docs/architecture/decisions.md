@@ -171,3 +171,7 @@ This page used to hold every architecture decision in one running log. Since #13
 ## Classes of service
 
 [ADR 0039](../adr/0039-classes-of-service.md)
+
+## Personal swimlane order
+
+[ADR 0040](../adr/0040-my-view-own-record.md)

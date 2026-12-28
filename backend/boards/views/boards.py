@@ -61,11 +61,12 @@ from ..serializers import (
     BoardPreviewDescriptorSerializer, BoardPreviewLogSerializer, BoardPreviewStartSerializer,
     BoardMembershipSerializer, BoardRelationsSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
+    LaneOrderSummarySerializer, LaneViewSeenSerializer, LaneViewStateSerializer, LaneViewWriteSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
 from ..services import board_relations, card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
-from ..services import board_preview as _board_preview
+from ..services import board_preview as _board_preview, lane_view as _lane_view
 from ..services.lane_field_order import clear_lane_orders
 from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
@@ -2385,6 +2386,89 @@ class BoardViewSet(
                 actor_id=user_id,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        methods=["GET"],
+        summary="Get your own swimlane order on this board",
+        description=(
+            "My view (#2705): the caller's own lane order, any board role. `view` is null when the caller has "
+            "none; that is a 200, not a 404."
+        ),
+        responses={200: LaneViewStateSerializer},
+    )
+    @extend_schema(
+        methods=["PUT"],
+        summary="Save your own swimlane order on this board",
+        description=(
+            "Replaces the caller's own My view, any board role; 200 on create too. Nobody else's order changes, "
+            "nothing is broadcast and no event is recorded. Lane ids that are not on this board are dropped. "
+            "A sort field that does not exist here, or that the caller may not read, is one 400. A view that is "
+            "inactive and holds neither a sort nor lanes is deleted."
+        ),
+        request=LaneViewWriteSerializer,
+        responses={200: LaneViewStateSerializer},
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        summary="Delete your own swimlane order on this board",
+        description="Deletes the caller's own My view. 204 also when there is none.",
+        request=None,
+        responses={204: None},
+    )
+    @action(detail=True, methods=["get", "put", "delete"], url_path="lane-view")
+    def lane_view(self, request, pk=None):
+        """The requesting user's own lane order. Every query is keyed on request.user."""
+        board, role = get_board_for_user(pk, request.user, slim=True)
+        # HEAD answers like GET.
+        if request.method in ("GET", "HEAD"):
+            return Response(LaneViewStateSerializer(_lane_view.state(board, request.user, role)).data)
+        if request.method == "PUT":
+            body = LaneViewWriteSerializer(data=require_json_object(request))
+            body.is_valid(raise_exception=True)
+            data = body.validated_data
+        with transaction.atomic():
+            # Board row first (#1602), for the same reason as star(). It also
+            # queues two saves by one user, so the second updates the first's row.
+            lock_board_row_or_404(board, no_key=True)
+            if request.method == "DELETE":
+                _lane_view.clear_own_view(board, request.user)
+                return Response(status=status.HTTP_204_NO_CONTENT)
+            _lane_view.save_own_view(board, request.user, role, data)
+        return Response(LaneViewStateSerializer(_lane_view.state(board, request.user, role)).data)
+
+    @extend_schema(
+        summary="Mark new swimlanes or the board order as seen in your own view",
+        description=(
+            "Updates the caller's own My view, any board role. 204, also when the caller has none. "
+            "Send `lanes`, `board_order` or both."
+        ),
+        request=LaneViewSeenSerializer,
+        responses={204: None},
+    )
+    @action(detail=True, methods=["post"], url_path="lane-view/seen")
+    def lane_view_seen(self, request, pk=None):
+        board, _ = get_board_for_user(pk, request.user, slim=True)
+        body = LaneViewSeenSerializer(data=require_json_object(request))
+        body.is_valid(raise_exception=True)
+        with transaction.atomic():
+            lock_board_row_or_404(board, no_key=True)
+            _lane_view.mark_seen(board, request.user, **body.validated_data)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        summary="Summarize how the board's swimlanes are ordered",
+        description=(
+            "Who last changed the board order and when, and how many members use their own lane order. Counts "
+            "only: it never says which members. Board admins and site admins; other members get 403."
+        ),
+        responses={200: LaneOrderSummarySerializer},
+    )
+    @action(detail=True, methods=["get"], url_path="lane-order-summary")
+    def lane_order_summary(self, request, pk=None):
+        board, role = get_board_for_user(pk, request.user, slim=True)
+        if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            raise PermissionDenied
+        return Response(LaneOrderSummarySerializer(_lane_view.summary(board, request.user, role)).data)
 
     @extend_schema(
         summary="Add a member to the board, or update an existing member's role",

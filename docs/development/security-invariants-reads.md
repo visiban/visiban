@@ -299,6 +299,7 @@ fails closed.
 | Board relations read (#1387) | `boards/services/board_relations.py` `relations_for_board`; `boards/views/boards.py` `BoardViewSet.relations` | Any role on the board; both ends same-board and live; ids only. Absent from share links and MCP |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver`, `send_test` | A delivery is one change-feed row as a viewer reads it |
 | Board timeline (#446) | `boards/views/analytics.py` `BoardAnalyticsMixin.timeline`; `boards/services/timeline.py` `board_timeline_page` | Any board role, as each card's timeline. Entries come from `build_entries`, which the card timeline also uses; a deleted card shows its movements only. Tests: `boards/tests/test_board_timeline_446.py` |
+| My view, a user's own lane order (#2705) | `boards/services/lane_view.py`; `boards/views/boards.py` `BoardViewSet.lane_view` | REST only, keyed on `request.user`. No event, webhook, MCP tool or export carries it; admins read a count from `lane_order_summary` |
 | Override reason (#1923) | `boards/services/cards.py` `record_overrides`; `CardActivity` `override_used` | Same exposure as `Card.blocked_reason` |
 
 **WebSocket (group), Rule 10:**
@@ -607,6 +608,7 @@ The shared implementation is `boards/permissions.py`
 | Broadcast writers | `boards/views/swimlane_custom_fields.py` `perform_create`, `perform_update`, `reorder`; `boards/services/lane_field_tiers.py` `materialize` | Opt in to the unfiltered row with `BROADCAST_PAYLOAD_CONTEXT_KEY`, so admins' open tabs keep the config; the consumer and the feed redact it |
 | Board and group export | `boards/views/import_export.py` `_json_export_sections`, read by `_write_json_export` (`BoardImportExportMixin.export`) and `_json_export_document` (`boards/views/group_bundle.py` `export_group_bundle`) | An admin-only definition is left out of a non-admin's file whole |
 | Public share link | `boards/views/share.py` | Carries no swimlane field definitions |
+| My view sort (#2705) | `boards/services/lane_view.py` `_fields` | Carries no thresholds. An admin-only field is refused as a sort below admin, with the same `400` as a missing field; its name is not stored in the row, and is not returned after a demotion |
 | MCP | `mcp_server/tools.py` | Returns no swimlane field definitions |
 
 **REST list, retrieve and write responses:**

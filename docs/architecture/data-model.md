@@ -125,6 +125,7 @@ Board
  ├── default_preset (str, nullable — classic | default; null = no board default; presets are code-defined, #1146; 1.3+)
  ├── BoardMembership → User  (role: admin | member | collaborator | viewer)
  ├── BoardFavorite → User  (unique per user+board)
+ ├── BoardLaneView → User  (unique per user+board — the user's own swimlane order; 1.3+, #2705)
  ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy, class_wip_limits)
  ├── Swimlane  (uid, position, color, is_collapsed; custom_field_order — the lane's own swimlane field order as field ids, null = the board order, 1.3+, #1456)
  ├── Label  (uid, name, color)
@@ -344,6 +345,14 @@ Pre-configured board layouts seeded via a data migration; not user-editable. Sel
 ### SavedFilter
 
 Saved filters are private to the owning user; there is no sharing across board members. Each stores the full frontend `FilterState` object as JSON. The schema is intentionally unvalidated at the model layer; the frontend validates on load.
+
+### BoardLaneView *(1.3+)*
+
+"My view": one user's own swimlane order on one board, at most one row per pair. Private to the user, and never broadcast or written to `Swimlane.position`. See [ADR 0040](../adr/0040-my-view-own-record.md).
+
+- `sort` (a rule that names fields by id) and `lane_ids` (an order made by hand) are both kept; `kind` says which applies.
+- `is_active` is false while the user looks at the board order.
+- `seen_board_order` is the shared order the user last looked at, so a change made while they were away is noticed after its `BoardEvent` row is pruned. It also moves with the user's own reorders, and takes in new lanes, while no change by someone else is unseen.
 
 ### Notification
 

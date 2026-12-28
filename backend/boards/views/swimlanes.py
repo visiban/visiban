@@ -33,6 +33,7 @@ from ..serializers import (
 from ..services.board_order import (
     board_order_payload, last_order_changer, parse_board_order, parse_expected_order,
 )
+from ..services import lane_view as _lane_view
 from ..services.card_links import announce_cards_removal
 from ..services.custom_fields import apply_swimlane_custom_field_values
 from ..services.lane_field_order import resolve_order_under_lock
@@ -776,6 +777,10 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 )
             order_ints = validate_full_reorder_order(
                 order, existing_ids, item_label="swimlane", scope_label="this board",
+            )
+            # Before the swimlane rows: see its docstring for the lock order (#2705).
+            _lane_view.note_reorder(
+                board, request.user, previous_order, order_ints, has_reason=board_order_meta is not None,
             )
             # bulk_update replaces N single-row UPDATEs with one query regardless of
             # swimlane count.  Swimlane has no unique_together on position so a single

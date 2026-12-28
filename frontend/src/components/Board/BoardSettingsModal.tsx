@@ -50,6 +50,7 @@ import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSetting
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
+import BoardSettingsLaneOrderSection from "./BoardSettingsLaneOrderSection";
 import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
 import BoardColumnRulesLock from "./BoardColumnRulesLock";
 import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
@@ -3043,6 +3044,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   Members who have not picked a preset in the board toolbar see this one. Their own choice, or a link with a preset, comes first.
                 </p>
               </section>
+
+              {isAdmin && board.swimlanes.length > 0 && <BoardSettingsLaneOrderSection boardId={board.id} />}
 
               {viewPrefs && onToggleHiddenColumn && onToggleHiddenSwimlane && (
                 <>

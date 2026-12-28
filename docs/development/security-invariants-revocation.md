@@ -20,6 +20,7 @@ re-checks.
 | REST | `boards/permissions.py` `get_board_role`; `groups/models.py` `user_has_group_access`, `group_access_resolver` | Role resolved from current membership on every request |
 | REST board list, detail, star, update/destroy, cross-board card query, Home's My checks and attention counts | `boards/views/_helpers.py` `get_accessible_boards_queryset` and its predicate `board_access_q`; `groups/models.py` `get_group_ids_for_board_access` | Group-derived access from current `GroupMembership` rows only |
 | REST needs-reassignment queue, bulk assign and the in-board cue | `boards/views/reassignment.py` `administered_boards`, `bulk_assign`, `BoardNeedsReassignmentView` | `get_board_roles`, re-read on every request |
+| REST My view and the lane order summary (#2705) | `boards/views/boards.py` `BoardViewSet.lane_view`, `lane_view_seen`, `lane_order_summary` | `get_board_for_user` on every request; the row of a removed member stays but is neither served nor counted |
 | REST authentication | `PATAuthentication`; DRF `SessionAuthentication`, `TokenAuthentication` | Each checks `user.is_active` on every request |
 | Login and session issuance | `accounts/views.py` `ThrottledLoginView`; `accounts/backends.py` `EmailBackend` | `user_can_authenticate` refuses inactive users at login; allauth `respond_user_inactive` handles existing social accounts |
 | Personal access tokens and DRF auth token | `accounts/admin_views.py` `AdminUserDeactivateView._revoke_invite_links` | Deletes the user's PATs and DRF auth `Token` |

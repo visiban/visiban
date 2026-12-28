@@ -1,6 +1,6 @@
 # Sort your swimlanes
 
-Sort lanes for yourself from the Lanes menu, without changing the board for anyone else.
+Sort lanes for yourself, or keep your own lane order, without changing the board for anyone else.
 
 ## Sort swimlanes
 
@@ -9,7 +9,7 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
 - The control always says what you are looking at: **Lanes (shared): Board order**, or for example **Lanes (only you): Sorted by Priority ↓** or **Lanes (only you): Sorted by Name A→Z**.
     - While a sort is on, the control is tinted and the [Your view](filter-reference.md#your-view) line under the toolbar names it, for example "Your view: sorted by Priority, Critical to Low", with **Clear sort** to go back to the board order.
     - When extra rules apply (a tie-breaker, pinned lanes, or lanes with no value shown first), the summary ends with **+N**; hover it, or listen to its name with a screen reader, for the full rule.
-- **Applying, changing or clearing a sort never changes the board order.** Nothing is saved to the server or to your browser. The sort is part of the board's address, so it survives a reload and switching between Board, Summary and History, and a copied link opens the same sorted view for whoever opens it, still personal to them. Opening the board from the board list starts on the board order.
+- **Applying, changing or clearing a sort never changes the board order.** With **Board order** chosen, nothing is saved to the server or to your browser. To keep a sort, use [My view](#my-view). The sort is part of the board's address, so it survives a reload and switching between Board, Summary and History, and a copied link opens the same sorted view for whoever opens it, still personal to them. Opening the board from the board list starts on the board order.
 - **Sort lanes by** offers the lane's **Name** and **Health**, the board's swimlane fields (text, number, date, single select, multi-select and checkbox), and computed values: **Card count**, **WIP usage** and **Sum of** any number card field. A field no lane has a value for yet is marked "No values yet". With more than eight choices the list becomes a search box: type to narrow it, use the arrow keys to move and **Enter** to choose.
 - **Direction** is named for the field: A → Z, Highest first, Newest first, the field's first option → last option, Option order, Checked first, Off track → On track, Most first or Fullest first, each with its reverse. Text sorts ignore case and accents and put "Team 2" before "Team 10". A multi-select sorts by the lane's first selected option.
 - **Then by** picks one tie-breaker, in its own default direction; after it, ties keep the board order.
@@ -23,13 +23,14 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
     - While lanes are sorted by Card count or a Sum, each band shows that value ("11 cards", or "4 cards shown" with a filter on; a whole-lane value's number is not "shown"), unless the expanded band already shows the same count or sum as a swimlane value. A collapsed band folds those away, so it shows the sorted value.
     - A Health sort names the status ("Health: At risk") on a collapsed band, which draws the shape only.
 - **On a phone** (below 600 px) the **Lanes** control is a full-width row, and the Lane order popover is a bottom sheet with the same controls in the same order. It dims the board, keeps **Done** pinned at the bottom, and returns focus to the Lanes control when you close it with **Done**, **Escape**, a tap outside, or by swiping down on the sheet's title. **Clear sort** in the [Your view](filter-reference.md#your-view) line is shortened to **Clear** (its accessible name stays "Clear sort").
+    - The lanes on the board follow the sort there too. While it is on, **Move earlier** and **Move later** are not in a lane's actions, as lanes cannot be dragged on a wider screen. In [My view](#my-view) they stay, and move the lane in your own order.
 - **One status line on a phone.** Several sentences can sit above the first lane: the lane-filter notice, a notice about your sort (a deleted field, for example), a live re-sort message and the [Your view](filter-reference.md#your-view) line.
     - On a phone only the most recent shows; the rest open in place from a button such as **2 more** under it, which becomes **Show less**.
     - Each is still announced once by screen readers, and opening the list announces nothing.
     - If a line stops applying and only one is left, the list closes by itself, and focus moves to the Lanes control if the button had it.
     - Pins are always a list with a **Pin a lane** picker.
-- **Reorder lanes** (board admins, while the board order is showing, phone only) opens a list of the lanes with **Move *Lane* up** and **Move *Lane* down** buttons, an alternative to dragging a lane.
-    - Moving a lane changes the board order for every member.
+- **Reorder lanes** (phone only; board admins while the board order is showing, and everyone in [My view](#my-view)) opens a list of the lanes with **Move *Lane* up** and **Move *Lane* down** buttons, an alternative to dragging a lane.
+    - Moving a lane changes the board order for every member. In My view it changes only your order.
     - The moved row keeps an outline, focus stays on the button you pressed, and the result is announced ("Partner API moved up. Now 2nd of 6 lanes.").
     - The first lane's up button and the last lane's down button are disabled and say so.
     - **Undo** reverts the last move; **Back to lane order** returns to the sort controls.
@@ -43,7 +44,7 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
     - **Go to lane** finds a lane by name without changing the order.
 - Collapsing a lane never changes where it sorts. Lanes hidden by lane filters keep their sorted place.
 - If the field you sort by is deleted, lanes go back to the board order and the control says so; a deleted tie-breaker just stops breaking ties. A link that sorts by a field you can't use opens in board order and says so.
-- While a sort is on, dragging a lane does not change the board order.
+- While a sort is on and **Board order** is chosen, dragging a lane does not change the board order.
     - Members and admins see the same popover; members see "Only board admins can change the board order for everyone."
     - *(1.3+)* Pressing a lane's reorder handle while a sort is on opens "Lanes are sorted by Priority, so they can't be dragged. To move Partner API:" with **Pin to the top** and **Turn off the sort and reorder** ("Turning off the sort shows the board order. Dragging there changes it for everyone.").
     - Nothing changes for anyone until you choose.
@@ -64,6 +65,37 @@ Swimlanes appear in one shared **board order** for everyone. To see them another
 
 The filter strip's lane filter trigger is named **Lane filters**, so it is never confused with this control.
 
+## My view
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+**My view** is your own lane order on a board. Everyone who can open the board can have one, viewers included, and nobody else sees it. It is saved to your account, so it follows you to every device.
+
+Open the Lane order popover. Under **Who sees this order**, choose **Just for me**. The button then reads, for example, **Lanes: My view · Priority ↓** or **Lanes: My view · My order**, and a line under the toolbar says "Only you see this order."
+
+- **Sort it.** Every choice in the popover is saved as you make it: field, direction, tie-breaker, pins and lanes with no value.
+- **Or put lanes in your own order.** Drag a lane by its handle, or use the [handle's keys](swimlane-order.md#reorder-lanes-by-hand). On a phone use **Reorder lanes**, or **Move earlier** / **Move later** in a lane's actions.
+    - The first move in a sorted view starts **My order** from the order on screen. Choosing a sort again keeps My order for later.
+    - Each move says "Partner API moved to 1st of 6 lanes in your view. The board order did not change." and offers **Undo** for 10 seconds.
+- **Switch back and forth.** **Board order** shows the shared order and keeps your view for next time.
+- **Compare with board order** lists both orders side by side and says how far each lane moved for you: "2 higher", "1 lower" or "Same place".
+- **Reset to board order** deletes your view in one click. **Undo** brings it back.
+- **New lanes** join the end of My order with a **New lane** tag until your next visit. A lane you add yourself gets no tag.
+- **When someone changes the board order**, My order stays as it is: "Dana Okafor changed the board order. Your view is unchanged." **See the new board order** opens the comparison, and **Dismiss** clears the message.
+    - A sorted view keeps its sort, but tied lanes and pinned lanes follow the board order, so they can change places. The message then leaves out "Your view is unchanged." To settle ties another way, choose a tie-breaker.
+    - Adding or deleting a lane is not a change of the board order, and shows no message.
+    - When the last change does not name its author, for example one made through the API, the message reads "The board order was changed."
+- **If a change can't be saved**, it stays on screen with a warning and **Try again**. If your view can't be loaded, the board order shows and says so.
+
+An admin's moves in My view change only that admin's view. To change the board for everyone, choose **Board order** first.
+
+Good to know:
+
+- A second tab that is already open shows your change after a reload.
+- A copied link does not carry My view: each person sees their own.
+- The public demo board has no My view.
+- Board admins see how many members use their own order, never whose or what it is. See [Lane order in board settings](board-settings.md#lane-order).
+
 ## The Lanes menu
 
 *(1.3+)* The board toolbar's **Lanes** menu, between **Filters** and **View**, is the one home for the lane controls. It opens attached to its button and lists, top to bottom:
@@ -71,7 +103,7 @@ The filter strip's lane filter trigger is named **Lane filters**, so it is never
 - A line with the board's lane, card and in-progress counts, for example "3 lanes · 29 cards · 12 in progress".
 - **Go to lane** (`J` / `K`): a **Find a lane** box and the lanes in the order the board draws them, each with its color and card count. See [Go to a lane](swimlanes.md#go-to-a-lane).
 - **Filter by lane…** opens the **Filters** panel at the lane filters. The lane filter itself stays in Filters.
-- **Sort lanes by**: the [lane sort](#sort-swimlanes) picker. "Everyone on this board sees this order. Choose a field to sort lanes for yourself."
+- **Sort lanes by**: the [lane sort](#sort-swimlanes) picker, with the choice between **Just for me** ([My view](#my-view)) and **Board order**. "Everyone on this board sees this order. Choose a field to sort lanes for yourself."
     - Board admins also read "Admins can [save a sort as the board order](swimlane-order.md#reorder-lanes-by-hand)."
     - While a sort of your own is on, the menu's button reads, for example, **Lanes (only you): Sorted by Priority ↓**, and the [Your view](filter-reference.md#your-view) line with **Clear sort** shows under the toolbar.
 - **All lanes** (`E`): **Collapse all** and **Expand all**. `C` collapses the lane under the pointer.
