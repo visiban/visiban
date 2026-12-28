@@ -37,6 +37,7 @@ const SAMPLES: SampleBoardSummary[] = [
   schema_version: 2,
   date_anchor: '2026-03-15',
   child_sample_id: null,
+  recipe: null,
 }))
 
 /** A promise the test settles by hand, so a sample can be "in flight". */

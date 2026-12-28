@@ -10,6 +10,7 @@ import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 import MenuNotch from "../Common/MenuNotch";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import Tooltip from "../Common/Tooltip";
+import { LANES_EXPLAINED } from "../../utils/firstMeetCopy";
 
 /** The canvas's Lanes panel width (#3124). */
 export const LANES_PANEL_WIDTH = 320;
@@ -159,6 +160,8 @@ export default function LanesMenu(props: Props) {
         <p data-testid="lanes-menu-summary" className="text-xs text-fg-secondary">
           {plural(props.laneCount, "lane", "lanes")} · {plural(props.cardCount, "card", "cards")}{props.inProgress != null && ` · ${props.inProgress} in progress`}
         </p>
+        {/* No help link: the panel's focus trap does not count links (#3260). */}
+        <p className={CAPTION}>{LANES_EXPLAINED}</p>
 
         {(props.renderJump || props.onFilterByLane) && (
           <div role="group" aria-labelledby={`${id}-jump`} className="flex flex-col gap-1.5">

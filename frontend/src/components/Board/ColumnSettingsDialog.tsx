@@ -26,6 +26,7 @@ import { activeClassLimits, CLASS_LIMITS_SHOWN_ONLY, classFieldOf, classLimitsFr
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { CHECKS_EXPLAINED, SUB_COLUMNS_EXPLAINED } from "../../utils/firstMeetCopy";
 
 /** Column settings' sections (#3115). Deep links open on one: the policy popover's Edit policy opens Entering. */
 export type ColumnSettingsSection = DraftSection;
@@ -498,10 +499,11 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     </div>
   );
 
-  const readOnlyRow = (label: string, value: React.ReactNode) => (
-    <div key={label} className="flex justify-between gap-3">
+  const readOnlyRow = (label: string, value: React.ReactNode, help?: string) => (
+    <div key={label} className={help ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5" : "flex justify-between gap-3"}>
       <dt className="text-xs text-fg-tertiary">{label}</dt>
       <dd className="text-sm text-fg-secondary text-right break-words min-w-0">{value}</dd>
+      {help && <dd className="col-span-2 text-xs text-fg-tertiary">{help}</dd>}
     </div>
   );
   const criteriaList = (items: { key: number; text: string }[], empty: string) => {
@@ -716,12 +718,18 @@ export default function ColumnSettingsDialog({ boardId, column, onUpdated, onClo
     // Stage: read-only for members, without the panel (and its card-count request).
     if (readOnly) {
       const subs = stageSubColumns(column);
+      const checks = [...(column.tracks ?? [])].sort((a, b) => a.position - b.position);
       return (
-        <dl className="flex flex-col gap-2">
-          {readOnlyRow("Sub-columns", subs.length ? subs.map((s) => s.name).join(", ") : "None")}
-          {subs.length > 0 && readOnlyRow("Time in the last sub-column", waitSubColumnIndex(column) === null ? "Counts as work" : "Counts as waiting")}
-          {readOnlyRow("Checks", (column.tracks ?? []).length ? [...(column.tracks ?? [])].sort((a, b) => a.position - b.position).map((t) => t.name).join(", ") : "None")}
-        </dl>
+        <>
+          <dl className="flex flex-col gap-2">
+            {readOnlyRow("Sub-columns", subs.length ? subs.map((s) => s.name).join(", ") : "None", subs.length ? SUB_COLUMNS_EXPLAINED : undefined)}
+            {subs.length > 0 && readOnlyRow("Time in the last sub-column", waitSubColumnIndex(column) === null ? "Counts as work" : "Counts as waiting")}
+            {readOnlyRow("Checks", checks.length ? checks.map((t) => t.name).join(", ") : "None", checks.length ? CHECKS_EXPLAINED : undefined)}
+          </dl>
+          {(subs.length > 0 || checks.length > 0) && (
+            <p className="mt-3"><HelpLink topic="stage.sub-columns" variant="text" className="text-xs" /></p>
+          )}
+        </>
       );
     }
     return null;
