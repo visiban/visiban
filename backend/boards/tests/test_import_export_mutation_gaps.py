@@ -1771,6 +1771,7 @@ class ExportJsonShapeTests(ExportBase):
                 "allowed_priorities", "enforce_wip_limits",
                 "enforce_wip_hard", "card_density", "show_wip_at_limit", "show_row_chip_field_names",
                 "always_show_column_rules",  # #3174, additive
+                "per_swimlane_field_order",  # #1456, additive
                 "columns",
                 "swimlanes",
                 "labels",
@@ -1858,6 +1859,7 @@ class ExportJsonShapeTests(ExportBase):
                 "default_team",  # #2761
                 # #1921, additive.
                 "not_applicable_tracks",
+                "custom_field_order",  # #1456, additive.
             ],
         )
         self.assertEqual(
@@ -1876,6 +1878,7 @@ class ExportJsonShapeTests(ExportBase):
                 "health_status": None,
                 "default_team": [],
                 "not_applicable_tracks": [],
+                "custom_field_order": None,
             },
         )
         self.assertEqual(data["labels"], [{"name": "Bug", "color": "#FF0000"}])

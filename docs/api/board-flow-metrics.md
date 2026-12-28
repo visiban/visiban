@@ -58,7 +58,7 @@ A bad value, or a swimlane or label that is not on this board, returns `400` wit
 
 A non-integer, or a value below `1`, is also a `400` with `code: "invalid_query_param"`. A parent you can open, archived ones included, with no matching cards in the range returns `200` with empty results. This differs from [`movements/`](board-analytics.md#get-apiv1boardsidmovements), whose `parent_id` returns an empty page instead.
 
-**Analytics limits** (*added in 1.3*). These ten endpoints, [`summary`](board-analytics.md#get-apiv1boardsidsummary) and [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) can also return:
+**Analytics limits**. These ten endpoints, [`summary`](board-analytics.md#get-apiv1boardsidsummary) and [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) can also return:
 
 - `503` `analytics_busy` (with `Retry-After: 10`) when no analytics slot comes free in time;
 - `503` `analytics_timeout` (no `Retry-After`) when an admitted request runs past `ANALYTICS_MAX_SECONDS`;
@@ -69,7 +69,7 @@ On `cumulative-flow` and `overview` the cards that rest outside the range are re
 All three bodies are constant; see [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large). These codes and settings follow the 1.0+ compatibility rules.
 
 <a id="flow-metric-limit"></a>
-**Capped lists** (`limit`, *added in 1.3*). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list.
+**Capped lists** (`limit`). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list.
 
 - **Taken by:** `cycle-time`, `throughput`, `wip-age`, `attention`, `overview`, [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) and, with `date` only, [`cumulative-flow`](#flow-metric-day-cards).
 - **Value:** a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change.

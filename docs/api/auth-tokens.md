@@ -281,7 +281,7 @@ Every Personal Access Token created from 1.2 onward carries an explicit scope li
 
 | Scope | Required for |
 |---|---|
-| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API |
+| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API. A `HEAD` request is answered as the `GET` of the same URL, without a body |
 | `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API. `POST /api/v1/auth/ws-ticket/` also needs `read` (1.3+) |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |

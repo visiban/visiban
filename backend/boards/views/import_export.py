@@ -1288,6 +1288,8 @@ _IMPORT_BOARD_BOOL_SETTINGS = (
     # #3174: the column-rules lock. Additive: a file without it imports with
     # the lock off, which is how every earlier export behaves.
     "always_show_column_rules",
+    # #1456. Additive: a file without it imports with one order for all lanes.
+    "per_swimlane_field_order",
 )
 _IMPORT_CARD_DENSITIES = ("comfortable", "standard", "dense")
 
@@ -2708,6 +2710,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         ("default_team", _default_team_error),
         # Dimensions marked not applicable for this lane (#1921), by name.
         ("not_applicable_tracks", _name_list_error),
+        # The lane's own field order (#1456), by swimlane field name. Additive.
+        ("custom_field_order", _name_list_error),
     )
     label_specs = (
         ("name", _text(_field_max_length(Label, "name"))),
@@ -4624,6 +4628,20 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             for i, attrs in enumerate(swimlane_field_defs)
         ])
     }
+    # Each lane's own field order (#1456), by field name. A second write because
+    # the lanes exist before their fields. A name this file does not define is
+    # dropped, as the API drops an unknown id; without the board setting no lane
+    # may hold an order, so the key is ignored.
+    if board.per_swimlane_field_order:
+        _ordered = []
+        for sw, obj in zip(sw_data, sw_objs):
+            obj.custom_field_order = [
+                swimlane_field_map[name].pk
+                for name in sw.get("custom_field_order") or () if name in swimlane_field_map
+            ] or None
+            if obj.custom_field_order:
+                _ordered.append(obj)
+        Swimlane.objects.bulk_update(_ordered, ["custom_field_order"])
     # Swimlane rollup field (#2761), by name. Only a number field of
     # this file can be summed (the API's rule); anything else is left
     # unset and counted.
@@ -5669,6 +5687,22 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
         cards, custom_field_definitions, swimlane_field_definitions,
         _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
     ) = _export_sources(board, role)
+    # The definitions are already the ones this exporter may see.
+    _swimlane_field_names = {d.pk: d.name for d in swimlane_field_definitions}
+
+    def _swimlane_field_order_by_name(swimlane):
+        """One lane's own field order as names, or ``None`` when it has none (#1456).
+
+        Only fields the exporter may see: an admin-only field's name would
+        otherwise reach a non-admin's file, which leaves out its definition.
+        """
+        if not board.per_swimlane_field_order:
+            return None
+        return [
+            _swimlane_field_names[pk]
+            for pk in swimlane.custom_field_order or () if pk in _swimlane_field_names
+        ] or None
+
     # Prefetch columns and swimlanes onto the export-bound board in a
     # single trip so ``.all()`` reads from the prefetch cache instead
     # of issuing one ORDER BY query each (#994).  ``Meta.ordering``
@@ -5917,6 +5951,8 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
         "show_row_chip_field_names": board.show_row_chip_field_names,
         # #3174. Additive; an older importer ignores it.
         "always_show_column_rules": board.always_show_column_rules,
+        # #1456. Additive; an older importer ignores it.
+        "per_swimlane_field_order": board.per_swimlane_field_order,
         "columns": [
             {
                 "name": col.name,
@@ -5996,6 +6032,8 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "not_applicable_tracks": sorted(
                     exc.field_definition.name for exc in sw.track_exceptions.all()
                 ),
+                # The lane's own field order (#1456), by field name.
+                "custom_field_order": _swimlane_field_order_by_name(sw),
             }
             for sw in swimlanes
         ],
@@ -7106,6 +7144,8 @@ class BoardImportExportMixin:
                         "show_row_chip_field_names": drf_serializers.BooleanField(),
                         # #3174, additive.
                         "always_show_column_rules": drf_serializers.BooleanField(),
+                        # #1456, additive.
+                        "per_swimlane_field_order": drf_serializers.BooleanField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),

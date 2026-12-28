@@ -54,7 +54,7 @@ export default function CardSectionChips({ chips, active, onJump, onFocusLeave }
       aria-orientation="horizontal"
       data-testid="card-section-chips"
       onBlur={onFocusLeave ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onFocusLeave(); } : undefined}
-      className="sticky -top-4 z-10 -mx-5 -my-3 px-5 py-2 flex gap-1.5 overflow-x-auto bg-surface border-b border-line"
+      className="sticky -top-4 z-10 -mx-5 -my-3 px-5 py-2 phone-land:py-0.5 flex gap-1.5 overflow-x-auto bg-surface border-b border-line"
     >
       {chips.map((c, i) => {
         const on = c.key === current;
@@ -68,7 +68,7 @@ export default function CardSectionChips({ chips, active, onJump, onFocusLeave }
             tabIndex={on ? 0 : -1}
             onClick={() => onJump(c.key)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+            className={`max-sm:min-h-11 phone-land:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
               on ? "border-info bg-primary-emphasis/20 font-semibold text-info-on-tint" : "border-line font-medium text-fg-secondary hover:bg-surface-hover hover:text-fg"
             }`}
           >

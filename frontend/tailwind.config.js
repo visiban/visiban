@@ -133,5 +133,12 @@ export default {
       },
     },
   },
-  plugins: [require("@tailwindcss/typography")],
+  plugins: [
+    require("@tailwindcss/typography"),
+    // #3561: a phone in landscape. The same string as PHONE_LANDSCAPE_QUERY in src/hooks/usePhoneLandscape.ts (a test
+    // compares them). It sorts before the `[@media(pointer:coarse)]:` arbitrary variants, so it cannot override one.
+    function ({ addVariant }) {
+      addVariant("phone-land", "@media (min-width: 640px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse)")
+    },
+  ],
 }

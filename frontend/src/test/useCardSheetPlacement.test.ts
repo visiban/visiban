@@ -37,6 +37,34 @@ describe('computeCardSheetPlacement docked input (#1915)', () => {
   })
 })
 
+// #3561 — a phone in landscape is wider than the full-screen width but gets the full screen.
+describe('computeCardSheetPlacement phoneLandscape input (#3561)', () => {
+  const landscape = (viewportWidth: number, docked = false, phoneLandscape?: boolean) =>
+    computeCardSheetPlacement({ viewportWidth, viewportHeight: 390, geometry: geometry(), docked, phoneLandscape })
+
+  it('is full-screen at every phone width in landscape, above the dock preference', () => {
+    for (const vw of [667, 844, 932]) {
+      expect(landscape(vw, false, true).mode).toBe('fullscreen')
+      expect(landscape(vw, true, true).mode).toBe('fullscreen')
+    }
+  })
+
+  it('still docks the same size without it (the card peek, a short desktop window)', () => {
+    expect(landscape(844).mode).toBe('docked')
+    expect(landscape(844, false, false).mode).toBe('docked')
+  })
+
+  it('re-places the open sheet when the hook argument flips, and defaults to docked', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 844 })
+    const { result, rerender } = renderHook(({ land }: { land?: boolean }) => useCardSheetPlacement(1, 'a', false, undefined, land), { initialProps: { land: undefined as boolean | undefined } })
+    expect(result.current.placement.mode).toBe('docked')
+    rerender({ land: true })
+    expect(result.current.placement.mode).toBe('fullscreen')
+    rerender({ land: false })
+    expect(result.current.placement.mode).toBe('docked')
+  })
+})
+
 describe('computeCardSheetPlacement (#1914)', () => {
   it('is full-screen at <= 640px, whatever the geometry', () => {
     expect(place(640).mode).toBe('fullscreen')

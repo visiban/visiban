@@ -111,7 +111,7 @@ Limits and exceptions:
   "enforce_wip_limits": true, "enforce_wip_hard": false, "enforce_weight_limits": true,
   "allow_assignee_override": false, "export_min_role": "viewer", "card_density": "comfortable",
   "show_wip_at_limit": false, "always_show_column_rules": false,
-  "show_row_chip_field_names": true, "lane_details_cap": 6,
+  "show_row_chip_field_names": true, "lane_details_cap": 6, "per_swimlane_field_order": false,
   "created_at": "2026-12-23T21:52:56.401988Z", "updated_at": "2026-12-23T21:52:56.401994Z",
   "last_activity_at": "2026-12-23T21:52:56.401994Z", "is_starred": false, "health_status": null,
   "effective_health_status": null, "health_status_source": null,
@@ -156,6 +156,7 @@ Get board summary. Response includes:
 | `always_show_column_rules` | boolean | When `true`, everyone on the board sees each column's rules all the time (default `false`; Added in 1.3) |
 | `show_row_chip_field_names` | boolean | When `true` (the default), pinned swimlane field chips in a row's header band show `Field name: value` (Added in 1.2) |
 | `lane_details_cap` | integer | The most swimlane fields a lane's details hold: one of `4`, `6`, `9`, `12`, `16` (default `6`; *Since 1.3*) |
+| `per_swimlane_field_order` | boolean | When `true`, a swimlane can list its fields in its own order (default `false`; *Since 1.3*) |
 | `stale_warning_pct` | integer | Percentage (0--100) of `staleness_threshold_days` a card has used before the warning step |
 | `is_starred` | boolean | Whether the requesting user has starred this board |
 | `created_at`, `updated_at` | string | ISO 8601 timestamps |
@@ -244,6 +245,10 @@ Get board summary. Response includes:
     - The details are behind the band's **Details** toggle (**Show N more** on a phone). Admin-only when writing.
     - Changing it materializes the board's [band visibility](board-swimlanes.md#band-visibility-since-13). Lowering it below the number of `"details"` fields is a `400` keyed `lane_details_cap`.
     - Announced with `board.updated`. It is exported and imported with the board JSON; an older export without it imports as `6`.
+- **`per_swimlane_field_order`:**
+    - Each swimlane's order is its [`custom_field_order`](board-swimlanes.md#swimlanes). It applies to the lane details and Edit swimlane; the band always uses the board order. Admin-only when writing.
+    - Changing it to `false` clears every swimlane's own order in the same write. That sends one `swimlane.updated` for each swimlane that had one, then `board.updated`. It cannot be undone by turning the setting on again.
+    - It is exported and imported with the board JSON; an older export without it imports as `false`.
 - **`stale_warning_pct`:** it sets where the Near band begins in the analytics heatmap (cells below it are uncolored) and the yellow step of the card aging tint. `0` turns the warning step off.
 - **`updated_at`:** the last edit of the board itself (its name and settings); card changes do not move it.
 - **`last_activity_at`:**
@@ -406,6 +411,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
       "position": 0, "color": "#6B7280", "is_collapsed": false,
       "created_at": "2026-12-23T21:52:56.403615Z", "custom_field_values": [], "wip_limit": null,
       "weight_limit": null, "limit_enforcement": null, "limit_column_ids": null,
+      "custom_field_order": null,
       "health_status": null, "effective_health_status": null, "health_status_origin": null,
       "computed_health_status": null, "health_computed_at": null, "health_computed_counts": null,
       "not_applicable_field_ids": [], "default_team": [], "default_team_members": [],
@@ -458,7 +464,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
   "stale_warning_pct": 50, "allowed_priorities": [], "enforce_wip_limits": true,
   "enforce_wip_hard": false, "enforce_weight_limits": true, "allow_assignee_override": false,
   "export_min_role": "viewer", "card_density": "comfortable", "show_wip_at_limit": false,
-  "always_show_column_rules": false, "show_row_chip_field_names": true, "lane_details_cap": 6,
+  "always_show_column_rules": false, "show_row_chip_field_names": true, "lane_details_cap": 6, "per_swimlane_field_order": false,
   "created_at": "2026-12-23T21:52:56.401988Z", "updated_at": "2026-12-23T21:52:56.401994Z",
   "current_user_role": "admin", "is_starred": false, "share_token": null,
   "share_token_expires_at": null, "capabilities": {"movement_export": false},

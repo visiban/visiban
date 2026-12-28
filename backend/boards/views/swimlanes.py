@@ -33,8 +33,10 @@ from ..serializers import (
 from ..services.board_order import (
     board_order_payload, last_order_changer, parse_board_order, parse_expected_order,
 )
+from ..services import lane_view as _lane_view
 from ..services.card_links import announce_cards_removal
 from ..services.custom_fields import apply_swimlane_custom_field_values
+from ..services.lane_field_order import resolve_order_under_lock
 from ..services.swimlane_team import eligible_ids, set_team, team_access, team_prefetch
 from ._helpers import (
     CONTAINER_CHANGED_409, blocked_peers_of, get_board_for_user, lock_board_and_row_or_404,
@@ -304,6 +306,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 # this read.
                 _require_live_swimlane_definitions(field_pairs)
                 _require_live_limit_columns(board, serializer.validated_data)
+                resolve_order_under_lock(board, serializer.validated_data)
                 _max = board.swimlanes.aggregate(m=Max("position"))["m"]
                 max_pos = 0 if _max is None else _max + 1
                 swimlane = serializer.save(board=board, position=max_pos)
@@ -376,6 +379,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 # 400 and nothing is written.
                 _require_live_swimlane_definitions(field_pairs)
                 _require_live_limit_columns(board, serializer.validated_data)
+                resolve_order_under_lock(board, serializer.validated_data)
                 old_name = serializer.instance.name
                 old_enforcement = serializer.instance.limit_enforcement
                 # Read after the refresh under the lock, so concurrent writers
@@ -773,6 +777,10 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 )
             order_ints = validate_full_reorder_order(
                 order, existing_ids, item_label="swimlane", scope_label="this board",
+            )
+            # Before the swimlane rows: see its docstring for the lock order (#2705).
+            _lane_view.note_reorder(
+                board, request.user, previous_order, order_ints, has_reason=board_order_meta is not None,
             )
             # bulk_update replaces N single-row UPDATEs with one query regardless of
             # swimlane count.  Swimlane has no unique_together on position so a single

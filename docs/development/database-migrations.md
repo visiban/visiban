@@ -7,7 +7,7 @@ Build every new index and constraint with `visiban.db_operations`, because `migr
 
 **Why it matters:** An index or constraint added the default Django way takes an `ACCESS EXCLUSIVE` lock on its table for the *entire* build. On `cards` — the table every board read and every card move goes through — that's a full outage lasting as long as the build takes, which on a large instance with trigram indexes is minutes, not milliseconds.
 
-**The big picture:** PostgreSQL offers a way out, and Visiban requires it. Everything below follows from the rule that `migrate` must never block the product.
+PostgreSQL offers a way out, and Visiban requires it. Everything below follows from the rule that `migrate` must never block the product.
 
 !!! info "Related rules"
     This page covers **index and constraint** safety and the

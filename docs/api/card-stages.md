@@ -142,7 +142,7 @@ Every custom field value set, changed or cleared, on any transport, writes a car
 
 ### Card activity: dimension plan edits (since 1.3)
 
-*Added in 1.3*. Each [dimension plan](card-moves.md#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
+Each [dimension plan](card-moves.md#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
 
 | `event_type` | `from_value` / `to_value` |
 |---|---|

@@ -4,7 +4,7 @@ Copy `.env.example` and fill in the values below. For Docker Compose, the copy i
 
 **Why it matters:** A wrong `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` or `VITE_API_URL` is the usual reason a fresh checkout loads but can't reach the API.
 
-**Go deeper:** [production settings](../administration/configuration.md), [CI variables](../maintainers/ci-variables.md), [testing](testing.md).
+[production settings](../administration/configuration.md), [CI variables](../maintainers/ci-variables.md), [testing](testing.md).
 
 ## Environment variables
 

@@ -67,7 +67,7 @@ interface Props {
   /** Admin ⋮ "Edit swimlane…"; absent for a non-admin, which hides the menu. */
   onEditLane?: (laneId: number) => void;
   /** Admin ⋮ "Change field order…", when the board has lane fields to order. */
-  onEditFieldOrder?: () => void;
+  onEditFieldOrder?: (laneId: number) => void;
   /** For the Move picker's assignee override and planned-date "today" (item 11). */
   currentUserId?: number | null;
   userTimezone?: string;
@@ -1100,7 +1100,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           ...(onFocusLane ? [{ id: "focus", label: focused ? "Exit focus" : "Focus lane", onSelect: () => onFocusLane(focused ? null : lane.id) }] : []),
           { id: "copy-link", label: "Copy link", onSelect: () => void copyLink(lane) },
           ...(onEditLane ? [{ id: "edit", label: "Edit swimlane…", separatorBefore: true, onSelect: () => onEditLane(lane.id) }] : []),
-          ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", separatorBefore: !onEditLane, onSelect: onEditFieldOrder }] : []),
+          ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", separatorBefore: !onEditLane, onSelect: () => onEditFieldOrder(lane.id) }] : []),
         ];
         const actions = (
           <>

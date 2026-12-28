@@ -5,7 +5,7 @@ Add a board-channel or group-channel event name freely. Renaming or removing one
 
 **Why it matters:** Visiban's `{event, data}` WebSocket envelope is a public API contract from 1.0, and the `ws-event-reachability` CI job fails when a name is missing from any of the three places below.
 
-**The big picture:** Every event name lives in three places:
+Every event name lives in three places:
 
 | Place | Where |
 |---|---|

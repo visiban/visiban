@@ -152,6 +152,11 @@ The check only fires when *both* sides name something comparable:
 | `PublicColumn` | `PublicColumn` | no |
 | `PublicSwimlane` | `PublicSwimlane` | no |
 | `SavedFilter` | `SavedFilter` | no |
+| `LaneView` | `LaneView` | yes |
+| `LaneViewSort` | `LaneViewSort` | yes |
+| `LaneViewState` | `LaneViewState` | yes |
+| `BoardOrderChange` | `BoardOrderChange` | yes |
+| `LaneOrderSummary` | `LaneOrderSummary` | yes |
 | `ShareBoardResponse` | `ShareActionResponse` | no |
 | `SiteConfig` | `SiteConfig` | no |
 | `SiteEmailSettingsResponse` | `SiteEmailSettings` | no |

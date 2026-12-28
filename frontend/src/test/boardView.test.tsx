@@ -11,7 +11,7 @@ import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
 import CustomFieldQuickEditPopover from '../components/Card/CustomFieldQuickEditPopover'
 import InlineBoardName from '../components/Board/InlineBoardName'
-import type { BoardFull, User } from '../types'
+import type { BoardFull, LaneView, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import * as dndCore from '@dnd-kit/core'
@@ -131,6 +131,8 @@ vi.mock('../api/boards', () => ({
   saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
   // Preview as… a member (#3202).
   startBoardPreview: vi.fn(),
+  // My view (#2705).
+  getLaneView: vi.fn(), saveLaneView: vi.fn(), deleteLaneView: vi.fn(), markLaneViewSeen: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({
@@ -185,10 +187,10 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 // The card callbacks BoardView hands its rows, for the viewer's own create or quick edit (#3508).
-const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined }))
+const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined, perSwimlaneFieldOrder: undefined as boolean | undefined }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ onCardAdded, onCardUpdated, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; onInsertColumn?: (colId: number, spot: unknown) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
-    Object.assign(rowCardProps, { onCardAdded, onCardUpdated })
+  default: ({ onCardAdded, onCardUpdated, perSwimlaneFieldOrder, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onManageSwimlaneFields, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; perSwimlaneFieldOrder?: boolean; onInsertColumn?: (colId: number, spot: unknown) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: (laneId: number) => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+    Object.assign(rowCardProps, { onCardAdded, onCardUpdated, perSwimlaneFieldOrder })
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
@@ -199,7 +201,8 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-above-${swimlane.id}`} onClick={() => onInsertSwimlane('above')}>AddAboveMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-below-${swimlane.id}`} onClick={() => onInsertSwimlane('below')}>AddBelowMock</button>}
-        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={onEditFieldOrder}>EditOrderMock</button>}
+        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={() => onEditFieldOrder(swimlane.id)}>EditOrderMock</button>}
+        {onManageSwimlaneFields && <button data-testid={`manage-fields-${swimlane.id}`} onClick={onManageSwimlaneFields}>ManageFieldsMock</button>}
         {onToggleCardSelection && <button data-testid={`select-card-1-${swimlane.id}`} onClick={() => onToggleCardSelection(1)}>SelectCardMock</button>}
         {onOpenCardMenu && (cards ?? []).map((c) => (
           <button key={c.id} data-testid={`open-menu-${c.id}`} onClick={() => onOpenCardMenu(c as never, { top: 10, bottom: 10, left: 10 })}>OpenMenuMock</button>
@@ -274,7 +277,7 @@ vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
 }))
 // Captures the props BoardView hands the settings modal (#1290).
 let capturedSettingsProps: {
-  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; focusFirstStoppedWebhook?: boolean
+  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean
   webhookTakeOverReturn?: { webhookId: number; error: string | null } | null
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
@@ -282,7 +285,7 @@ let capturedSettingsProps: {
   initialStaleColumnId?: number; initialSetting?: string
 } = {}
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
+  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
     capturedSettingsProps = props
     if (crash.settings) throw new Error('settings blew up')
     return (
@@ -421,7 +424,9 @@ vi.mock('../api/cards', async (importOriginal) => {
 })
 
 import { archiveCard, deleteCard, getCardChildrenRollup, getCardParentState, getCardStatus, moveCard, updateCard } from '../api/cards'
-import { startBoardPreview } from '../api/boards'
+import { getLaneView, saveLaneView, startBoardPreview } from '../api/boards'
+import { LaneViewContext } from '../contexts/useLaneViewContext'
+import { useLaneView } from '../hooks/useLaneView'
 import { getLensConnection } from '../api/gitLens'
 import { LENS_ONLY_BOARD_TOOLTIP } from '../components/Board/lensTabState'
 import { flagsWrapper } from './instanceFlagsWrapper'
@@ -1057,6 +1062,16 @@ describe('BoardView', () => {
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
 
+    it('hands each row the per-swimlane field order setting (#1456)', () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ per_swimlane_field_order: true }) })
+      const { unmount } = render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBe(true)
+      unmount()
+      mockBoardContextValue = defaultContext({ board: makeBoard() })
+      render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBeFalsy()
+    })
+
     it('opens settings on Swimlane fields via the shortcut; closing resets so a reopen is on the default tab', async () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
       const user = userEvent.setup()
@@ -1069,6 +1084,21 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
       await user.click(settingsBtn())
       expect(capturedSettingsProps.initialTab).toBeUndefined()
+    })
+
+    it('opens the shortcut on its lane, and Manage swimlane fields on all lanes (#1456)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
+      const user = userEvent.setup()
+      render(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByTestId('edit-order-20'))
+      expect(capturedSettingsProps.initialSwimlaneId).toBe(20)
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(settingsBtn())
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(screen.getByTestId('manage-fields-20'))
+      expect(capturedSettingsProps.initialTab).toBe('swimlane-fields')
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
     })
 
     it('onShowChildCards closes settings and applies the Parent filter "any" (#2448)', async () => {
@@ -7917,5 +7947,174 @@ describe('BoardView dialog crash containment (#3370)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByText('Board settings failed to load')).not.toBeInTheDocument()
     expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+  })
+})
+
+describe('BoardView and My view (#2705)', () => {
+  const priority = { id: 7, uid: 'slf00000007x', name: 'Priority', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0, is_admin_only: true } as unknown as SwimlaneCustomFieldDefinition
+  const lane = (id: number, name: string, value?: string) => ({
+    ...makeBoard().swimlanes[0], id, uid: `laneuid000${id}`, name, position: id, custom_field_values: value ? [{ field_definition: 7, value }] : [],
+  }) as unknown as Swimlane
+  // Board order Alpha, Bravo, Charlie; by Priority Bravo, then Alpha and Charlie, which are tied.
+  const ALPHA = lane(20, 'Alpha', 'Low'), BRAVO = lane(21, 'Bravo', 'Critical'), CHARLIE = lane(22, 'Charlie', 'Low'), DELTA = lane(23, 'Delta')
+  const sorted = (extra = {}): LaneView => ({ is_active: true, kind: 'sort', lane_ids: [], sort: { key: 'f:7', reverse: false, then_by: null, empty_first: false, pins: [], label: 'Priority', then_by_label: null, ...extra } })
+  const MINE: LaneView = { is_active: true, kind: 'manual', sort: null, lane_ids: [22, 21, 20] }
+  let rerenderBoard = () => {}
+
+  function Page() {
+    const [, setTick] = React.useState(0)
+    React.useEffect(() => { rerenderBoard = () => setTick((n) => n + 1) }, [])
+    const personal = useLaneView(1, true, true)
+    return <LaneViewContext.Provider value={personal}><BoardView currentUser={fakeUser} /></LaneViewContext.Provider>
+  }
+  // The frames change the lanes, as useBoard does.
+  const setLanes = (change: (lanes: Swimlane[]) => Swimlane[]) => {
+    const board = mockBoardContextValue.board!
+    mockBoardContextValue = { ...mockBoardContextValue, board: { ...board, swimlanes: change(board.swimlanes) } }
+    rerenderBoard()
+  }
+  const renderPage = async (view: LaneView, change: { changed_by: string | null } | null = null) => {
+    vi.mocked(getLaneView).mockReset().mockResolvedValue({ view, board_order_change: change })
+    vi.mocked(saveLaneView).mockReset().mockImplementation(async (_id, body) => ({ view: { ...view, ...body, sort: view.sort }, board_order_change: null }))
+    mockSearchParams = new URLSearchParams()
+    mockBoardContextValue = defaultContext({
+      board: makeBoard({ swimlanes: [ALPHA, BRAVO, CHARLIE], swimlane_custom_field_definitions: [priority] }),
+      addSwimlane: vi.fn((l: Swimlane) => setLanes((lanes) => (lanes.some((x) => x.id === l.id) ? lanes : [...lanes, l]))),
+      applySwimlaneOrder: vi.fn((lanes: Swimlane[]) => setLanes(() => lanes)),
+      evictSwimlane: vi.fn((uid: string) => setLanes((lanes) => lanes.filter((l) => l.uid !== uid))),
+    })
+    render(<ToastProvider><Page /></ToastProvider>)
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Lanes: My view/ })).toBeInTheDocument())
+  }
+  const send = (event: string, data: unknown) => act(() => { capturedSocketEvent!({ event, data }) })
+  const created = (l: Swimlane) => send('swimlane.created', l)
+  const reordered = (lanes: Swimlane[], by?: string) => send('swimlane.reordered', { swimlanes: lanes, ...(by && { board_order: { reason: 'manual', actor_id: 99, actor_name: by } }) })
+  const notice = () => document.querySelector('[data-status-line="myview-order"] span')?.textContent ?? null
+  const shown = () => Array.from(document.querySelectorAll('[data-testid^="swim-"]')).map((el) => Number(el.getAttribute('data-swimlane-id')))
+
+  it('a lane a teammate inserts is not a new board order, whichever frame comes first', async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    reordered([ALPHA, DELTA, BRAVO, CHARLIE])
+    expect(notice()).toBeNull()
+    const echo = lane(24, 'Echo')
+    reordered([ALPHA, echo, DELTA, BRAVO, CHARLIE])
+    created(echo)
+    expect(notice()).toBeNull()
+    // Both are in place now, so moving either one is a new order.
+    reordered([echo, ALPHA, DELTA, BRAVO, CHARLIE])
+    expect(notice()).toBe('The board order was changed.')
+    reordered([DELTA, echo, ALPHA, BRAVO, CHARLIE], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+  })
+
+  it('a lane added earlier and then moved by hand is a new board order', async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    reordered([DELTA, ALPHA, BRAVO, CHARLIE], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+  })
+
+  it("the viewer's own reorder is no news, and leaves a lane added before it in its place", async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    send('swimlane.reordered', { swimlanes: [BRAVO, ALPHA, CHARLIE, DELTA], board_order: { reason: 'manual', actor_id: fakeUser.id, actor_name: 'Me' } })
+    expect(notice()).toBeNull()
+    reordered([DELTA, BRAVO, ALPHA, CHARLIE])
+    expect(notice()).toBe('The board order was changed.')
+  })
+
+  it.each(['created', 'reordered'])("the viewer's own insert is no news either (%s frame first)", async (first) => {
+    await renderPage(MINE)
+    // The board shows it in its place before either frame comes back.
+    const placed = [ALPHA, DELTA, BRAVO, CHARLIE]
+    act(() => setLanes(() => placed))
+    const frames = [() => created(DELTA), () => reordered(placed)]
+    for (const frame of first === 'created' ? frames : frames.reverse()) frame()
+    expect(notice()).toBeNull()
+  })
+
+  it('neither is a deleted lane, or an insert sent before the deletion', async () => {
+    await renderPage(MINE)
+    reordered([ALPHA, CHARLIE])
+    expect(notice()).toBeNull()
+    send('swimlane.deleted', { swimlane_uid: ALPHA.uid })
+    reordered([ALPHA, DELTA, CHARLIE])
+    expect(notice()).toBeNull()
+  })
+
+  it('a lane moved while another was added is a new order, and My order stays', async () => {
+    await renderPage(MINE)
+    created(DELTA)
+    reordered([BRAVO, ALPHA, CHARLIE, DELTA], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+    expect(shown()).toEqual([22, 21, 20, 23])
+  })
+
+  it('in a sorted view the notice says the view is unchanged only while no tied lane moved', async () => {
+    await renderPage(sorted())
+    expect(shown()).toEqual([21, 20, 22])
+    reordered([BRAVO, ALPHA, CHARLIE], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+    reordered([CHARLIE, BRAVO, ALPHA], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order.')
+    await waitFor(() => expect(shown()).toEqual([21, 22, 20]), { timeout: 4000 })
+    // One notice, not also the one for a sort that is not saved.
+    expect(document.querySelector('[data-status-line="order"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Your sort is still on.')
+    // The message covers both changes: one more that moves nothing does not take it back.
+    reordered([BRAVO, CHARLIE, ALPHA], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order.')
+  })
+
+  it('pinned lanes follow the board order too, unless a tie-breaker or a single pin leaves nothing to move', async () => {
+    await renderPage(sorted({ pins: [20, 21], then_by: 'name' }))
+    reordered([BRAVO, ALPHA, CHARLIE], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order.')
+    cleanup()
+    await renderPage(sorted({ pins: [20], then_by: 'name' }))
+    reordered([CHARLIE, BRAVO, ALPHA], 'Dana Okafor')
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+  })
+
+  it('for a change made while away it says so only when no board order could move a lane', async () => {
+    await renderPage(sorted(), { changed_by: 'Dana Okafor' })
+    expect(notice()).toBe('Dana Okafor changed the board order.')
+    cleanup()
+    await renderPage(sorted({ then_by: 'name' }), { changed_by: 'Dana Okafor' })
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
+  })
+
+  it('Preview as… shows the board order without the switch, and saves nothing over a view sorted by an admin-only field', async () => {
+    vi.mocked(startBoardPreview).mockResolvedValue({
+      subject: null, subject_kind: 'default', effective_role: 'member', can_move_others: false, can_assign: false,
+      show_column_rules: false, deciding_layer: 'site_default', advanced_open: null,
+    })
+    await renderPage(sorted())
+    expect(shown()).toEqual([21, 20, 22])
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Preview as a member/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /A member with default settings/ }))
+    expect(await screen.findByText(/Previewing as a member with default settings/)).toBeInTheDocument()
+    await waitFor(() => expect(shown()).toEqual([20, 21, 22]))
+    fireEvent.click(screen.getByTestId('lanes-menu-trigger'))
+    fireEvent.click(screen.getByRole('button', { name: /^Sort lanes by: / }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Lane order' }))
+    expect(dialog.queryByRole('group', { name: 'Who sees this order' })).toBeNull()
+    expect(dialog.queryByRole('button', { name: 'Just for me' })).toBeNull()
+    await act(async () => {})
+    expect(saveLaneView).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Exit preview' }))
+    await waitFor(() => expect(shown()).toEqual([21, 20, 22]))
+    expect(saveLaneView).not.toHaveBeenCalled()
+  })
+
+  it('asks once more for the view after the socket reconnects', async () => {
+    await renderPage(MINE)
+    expect(getLaneView).toHaveBeenCalledTimes(1)
+    vi.mocked(getLaneView).mockResolvedValue({ view: MINE, board_order_change: { changed_by: 'Dana Okafor' } })
+    await act(async () => { (socketOptionsSpy.mock.calls.at(-1)![0] as { onReconnected: () => void }).onReconnected() })
+    expect(getLaneView).toHaveBeenCalledTimes(2)
+    expect(notice()).toBe('Dana Okafor changed the board order. Your view is unchanged.')
   })
 })
