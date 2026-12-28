@@ -207,7 +207,7 @@ The other flags shown are the script's defaults. The CI job provisions five toke
 
 - Per endpoint: 5 warmup requests (discarded), then 40 timed requests.
 - Percentiles use nearest-rank (no interpolation), so every reported number was an actually-observed latency.
-- The job fails (`sys.exit(1)`) if an endpoint's measured p95 exceeds its budget on both the first pass and the re-measure, or if any peak-RSS budget is exceeded (see [Re-measure on breach](#re-measure-on-breach-2726) below).
+- The job fails (`sys.exit(1)`) if an endpoint's measured p95 exceeds its budget on the first pass and on every re-measure attempt, or if any peak-RSS budget is exceeded (see [Re-measure on breach](#re-measure-on-breach-2726) below).
 - Every scenario records the host's load during its measurement (`host_load`, below) and prints it on its output line.
 - It always writes the full per-endpoint results as a CI artifact (`nightly-load-test-results.json`, kept 90 days), pass or fail.
 - The Django `runserver` output isn't written to the job log (a noisy run could hit GitLab's 16 MB log cap). It goes to the `nightly-load-test-server.log` artifact, which shares the results file's 90-day expiry and is restricted to developers. On failure the job log prints the last 200 lines of it.

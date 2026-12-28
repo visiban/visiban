@@ -437,7 +437,7 @@ def _max_remeasure_attempts(name, iterations, warmup):
 
 
 def _decide_breaches(p95_first, memory_violations, remeasure):
-    """Final violations after one re-measure of each p95 breach (#2726).
+    """Final violations after the re-measure of each p95 breach (#2726).
 
     *p95_first* maps scenario name -> its first-pass p95 violation message, in
     measurement order. *memory_violations* are the first-pass peak-RSS violations.
@@ -4699,7 +4699,7 @@ def _run_measurements(args, cleanups):
             budgets = json.load(fh).get("endpoints", {})
 
     results = {}
-    p95_violations = {}     # name -> first-pass p95 violation; re-measured once (#2726)
+    p95_violations = {}     # name -> first-pass p95 violation; re-measured (#2726)
     memory_violations = []  # peak-RSS violations; never re-measured (see _decide_breaches)
     samplers = {}           # name -> the exact sample() the first pass ran, for the re-measure
     pending = []
