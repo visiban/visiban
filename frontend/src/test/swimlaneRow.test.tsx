@@ -137,6 +137,16 @@ describe('SwimlaneRow', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('a touch press on the lane name tooltip closes it, a mouse press does not (#3452)', () => {
+    render(<SwimlaneRow {...defaultProps()} />)
+    fireEvent.focus(screen.getByTitle('Customer A (click to rename)'))
+    const tip = screen.getByTestId('swimlane-name-tooltip')
+    fireEvent.pointerDown(tip, { pointerType: 'mouse' })
+    expect(tip).toBeInTheDocument()
+    fireEvent.pointerDown(tip, { pointerType: 'touch' })
+    expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
+  })
+
   it('renders swimlane name', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     expect(screen.getByText('Customer A')).toBeInTheDocument()

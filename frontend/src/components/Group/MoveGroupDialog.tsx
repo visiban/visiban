@@ -161,7 +161,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </div>
             </div>
             {/* Outside the branches below, so it exists before the preview brings a refusal (#3453). */}
-            <p id={`${labelId}-why`} role="alert" className={preview?.guard_refusal ? "text-sm text-danger-on-tint" : "sr-only"}>{preview?.guard_refusal ? preview.guard_refusal.detail : null}</p>
+            <p id={`${labelId}-refusal`} role="alert" className={preview?.guard_refusal ? "text-sm text-danger-on-tint" : "sr-only"}>{preview?.guard_refusal ? preview.guard_refusal.detail : null}</p>
             {previewError ? (
               <div role="alert" className="flex items-center justify-between gap-2 text-sm text-danger-on-tint">
                 <span>{previewError}</span>
@@ -248,7 +248,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </>
             )}
             <p role="alert" className={moveError ? "text-sm text-danger-on-tint" : "sr-only"}>{moveError}</p>
-            {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, which carries this id. */}
+            {/* Why Move group is unavailable (#1692); a guard refusal is already the alert above, whose own id the button points at. */}
             {!canMove && !saving && !preview?.guard_refusal && !preview && (
               <p id={`${labelId}-why`} className="text-xs text-fg-secondary">
                 Move group is available once the access impact has loaded.
@@ -262,7 +262,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
             </p>
             <div className="flex gap-2">
               <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
-              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} aria-describedby={!canMove && !saving ? `${labelId}-why` : undefined} onClick={submit}>
+              <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed" aria-disabled={!canMove || undefined} aria-describedby={!canMove && !saving ? `${labelId}-${preview?.guard_refusal ? "refusal" : "why"}` : undefined} onClick={submit}>
                 {saving ? "Moving…" : "Move group"}
               </Button>
             </div>
