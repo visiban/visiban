@@ -47,7 +47,7 @@ const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
 const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
 // It arrived, but only after the board was shown without it (#3589).
 const READY_LATE = "Your saved view is ready. Showing the board order until you apply it.";
-// A link's sort is what the lanes show then, not the board order.
+// A sort in the URL is what the lanes show then, not the board order.
 const READY_LATE_SORTED = "Your saved view is ready. Showing your sort until you apply it.";
 const NOT_SAVED = "Your view wasn't saved. It will be lost when you leave this board.";
 const NOTHING = "__nothing__";
