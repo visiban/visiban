@@ -338,6 +338,20 @@ class Board(models.Model):
             "Fields beyond it are Hidden: listed last, under Hidden on band."
         ),
     )
+    # Per-swimlane field order (#1456). False: every lane lists its fields in the
+    # board order, and no lane stores its own (a write that turns this off clears
+    # them). A stored flag rather than "any lane has an order", so an admin can
+    # turn it on before arranging a lane. ``db_default`` for the rolling-deploy
+    # reason above (#1661).
+    per_swimlane_field_order = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "When enabled, a swimlane can list its fields in its own order in the "
+            "lane details and Edit swimlane (#1456). The band always uses the board "
+            "order. Turning it off clears every swimlane's own order."
+        ),
+    )
     # Health status (#1133): null = inherit from the nearest group above the
     # board that sets one (groups.health resolves it on read; never stored).
     # Values are limited to HealthStatus by the serializer; no index and no
@@ -1052,6 +1066,11 @@ class Swimlane(models.Model):
     # so a rename or reorder never changes what counts. A column delete
     # removes its id (``boards.signals.prune_swimlane_limit_columns``).
     limit_column_ids = models.JSONField(null=True, blank=True, default=None)
+    # This lane's own field order (#1456): swimlane custom field ids, or NULL for
+    # "follows the board order". May hold ids of deleted fields and lack new ones;
+    # readers resolve it (``boards.services.lane_field_order``), so a field create
+    # or delete writes no lane.
+    custom_field_order = models.JSONField(null=True, blank=True, default=None)
     # Lane health status (#2243): the lane's manual pin, same HealthStatus
     # enum as Board.health_status. Unlike a board, null here means "no
     # status", NOT "inherit": a lane's status is independent of its board's

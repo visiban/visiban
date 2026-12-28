@@ -31,7 +31,7 @@ import { laneRollup } from "../../utils/laneRollup";
 import SwimlaneValues, { type BandComputedValues } from "./SwimlaneValues";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
 import { loadLaneDetailsOpen, saveLaneDetailsOpen } from "../../utils/laneDetailsOpen";
-import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneHasOwnFieldOrder, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
@@ -74,6 +74,8 @@ interface Props {
   isAdmin: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers`. */
   laneDetailsCap?: number;
+  /** #1456 — `Board.per_swimlane_field_order`: lane details and Edit swimlane use the lane's own field order. */
+  perSwimlaneFieldOrder?: boolean;
   /** #2663 — Band fields this screen shows (`useBoardViewWidthVar`). Omitted: the default two. */
   bandSlots?: number;
   canEdit: boolean;
@@ -165,7 +167,7 @@ interface Props {
   hideRowChipFieldNames?: boolean;
   /** Admin-only shortcut from the open field grid to Board settings -> Swimlane
    *  fields (#1458). BoardView omits it when there is no order to edit. */
-  onEditFieldOrder?: () => void;
+  onEditFieldOrder?: (laneId: number) => void;
   /** #3026 — Add swimlane above / below in the admin lane menu. Omitted (phone, matrix, read-only): no items. */
   onInsertSwimlane?: (where: "above" | "below") => void;
   /** "Manage swimlane fields" in the tiered details footer (#2439): admin-only, no field-count gate. */
@@ -240,7 +242,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
 const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100";
 const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, moveRefusedIds, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, moveRefusedIds, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -285,7 +287,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(null), 4000);
   };
-  const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
+  const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots, perSwimlaneFieldOrder);
   // #2211: the lane's default team is the first row behind "+N"; it is not on the band itself.
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
   const prevByColumn = useRef<ReturnType<typeof groupLaneCardsByColumn>>(undefined);
@@ -750,7 +752,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 { id: "copy-link", label: "Copy link", onSelect: () => void copyLaneLink() },
                 ...(isAdmin ? [
                   { id: "edit", label: "Edit swimlane…", separatorBefore: true, onSelect: () => setEditing(true) },
-                  ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", onSelect: onEditFieldOrder }] : []),
+                  ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", onSelect: () => onEditFieldOrder(swimlane.id) }] : []),
                   ...(onInsertSwimlane ? [
                     { id: "add-lane-above", label: "Add swimlane above…", separatorBefore: true, onSelect: () => onInsertSwimlane("above") },
                     { id: "add-lane-below", label: "Add swimlane below…", onSelect: () => onInsertSwimlane("below") },
@@ -855,7 +857,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               </div>
             )}
             {/* The aligned field grid (#2354). */}
-            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
+            <LaneTierDetails id={`${extraFieldsId}-grid`} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} userTimezone={userTimezone} ownOrder={laneHasOwnFieldOrder(swimlane, swimlaneFieldDefinitions, perSwimlaneFieldOrder)} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
           </div>
         )}
 
@@ -1084,6 +1086,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           onDeleted={(id) => { onSwimlaneDeleted(id); setEditing(false); }}
           onClose={() => setEditing(false)}
           swimlaneFieldDefinitions={swimlaneFieldDefinitions}
+          perSwimlaneFieldOrder={perSwimlaneFieldOrder}
           userDateFormat={userDateFormat}
           userTimezone={userTimezone}
         />

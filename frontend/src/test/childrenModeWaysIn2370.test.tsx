@@ -140,7 +140,7 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
     expect(onEditLane).toHaveBeenCalledWith(3)
     await userEvent.click(menu)
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Change field order…' }))
-    expect(onEditFieldOrder).toHaveBeenCalled()
+    expect(onEditFieldOrder).toHaveBeenCalledWith(3) // the lane, for its own order (#1456)
   })
 
   it('Home and End move to the row ends; with Ctrl, to the grid ends', async () => {
