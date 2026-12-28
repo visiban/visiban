@@ -82,7 +82,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - **Trade-off:** every subdomain of that domain can read or overwrite the CSRF token. Do not set it if you do not control every one of them. Two Visiban installs under one parent domain would share the cookie and break each other's saves. Only the CSRF cookie is shared: the session cookie stays on the API hostname.
     - **Cookie name:** with the setting on, the CSRF cookie is named `csrftoken_shared`. A client of your own that signs in with a session must read that name.
     - **Existing sign-ins:** no need to clear cookies. The web app's next page load gets the shared cookie.
-    - **Turning it off again:** browsers keep the `csrftoken_shared` cookie, and saving fails until each user clears the site's cookies.
+    - **Turning it off again:** the server goes back to the `csrftoken` cookie. A browser that has only `csrftoken_shared` cannot save until its user clears the site's cookies.
     - Helm: `backend.settings.csrfCookieDomain`.
 - **`EMAIL_VERIFICATION`:**
     - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the email is verified.
