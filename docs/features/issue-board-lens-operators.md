@@ -32,7 +32,7 @@ backend:
 
 Pass the values file on every install and upgrade (`helm upgrade --install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> -f my-values.yaml`). Chart versions before 0.8.0 reject this key.
 
-The chart renders `GIT_LENS_ENABLED=true` on every backend pod. Turning it on adds the `git_lens` tables, so the backend pod's `migrate` init container applies them on rollout.
+The chart renders `GIT_LENS_ENABLED=true` on every backend and analytics pod. Turning it on adds the `git_lens` tables, so the backend pod's `migrate` init container applies them on rollout.
 
 When the variable isn't set, or is `false`, the feature is completely absent from the UI and API. No frontend restart is needed: the UI reads a capability flag from the backend on load.
 
