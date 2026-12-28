@@ -69,7 +69,9 @@
       "is_done": false,
       "policy": null,
       "sub_columns": [],
-      "tracks": [],
+      "tracks": [
+        "Finance approval"
+      ],
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
@@ -205,6 +207,35 @@
       "threshold_alert_days": null,
       "is_dimension": false,
       "choice_resolutions": {}
+    },
+    {
+      "name": "Finance approval",
+      "field_type": "dropdown",
+      "choices": [
+        "Not needed",
+        "Waiting",
+        "Approved"
+      ],
+      "position": 1,
+      "show_on_card": false,
+      "is_required": false,
+      "help_text": "Does finance have to agree, and has it?",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null,
+      "is_dimension": true,
+      "choice_resolutions": {
+        "Approved": "satisfied",
+        "Not needed": "not_applicable",
+        "Waiting": "open"
+      }
     }
   ],
   "swimlane_custom_fields": [
@@ -270,10 +301,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Atlas Retail Group"
+        "Customer": "Atlas Retail Group",
+        "Finance approval": "Approved"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-11T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -359,6 +392,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -397,10 +441,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Brightwave Systems"
+        "Customer": "Brightwave Systems",
+        "Finance approval": "Waiting"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -491,6 +537,17 @@
           "created_at": "2026-03-08T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -749,10 +806,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Atlas Retail Group"
+        "Customer": "Atlas Retail Group",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-05T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -883,6 +942,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-05T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -932,10 +1002,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Summit Financial"
+        "Customer": "Summit Financial",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1137,6 +1209,17 @@
           "created_at": "2026-03-14T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -1401,10 +1484,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Brightwave Systems"
+        "Customer": "Brightwave Systems",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-03T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1479,6 +1564,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1509,10 +1605,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Avon Insurance"
+        "Customer": "Avon Insurance",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1623,6 +1721,17 @@
           "created_at": "2026-03-11T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         },
@@ -1984,10 +2093,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Avon Insurance"
+        "Customer": "Avon Insurance",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-07T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2062,6 +2173,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2091,10 +2213,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Cirrus Cloud"
+        "Customer": "Cirrus Cloud",
+        "Finance approval": "Approved"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-15T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2163,6 +2287,17 @@
           "created_at": "2026-03-10T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Approved",
+          "actor": "demo3",
+          "created_at": "2026-03-15T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -2425,10 +2560,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Cirrus Cloud"
+        "Customer": "Cirrus Cloud",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-09T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2514,6 +2651,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-09T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2543,10 +2691,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Iberian Software"
+        "Customer": "Iberian Software",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2685,6 +2835,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2787,10 +2948,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Outback Mining"
+        "Customer": "Outback Mining",
+        "Finance approval": "Waiting"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2859,6 +3022,17 @@
           "created_at": "2026-03-09T18:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo3",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -3117,10 +3291,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Frankfurt Finance"
+        "Customer": "Frankfurt Finance",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3189,6 +3365,17 @@
           "created_at": "2026-03-11T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -3359,10 +3546,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Vanguard Logistics"
+        "Customer": "Vanguard Logistics",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3442,6 +3631,17 @@
           "created_at": "2026-03-10T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }
@@ -3579,10 +3779,12 @@
       "created_by": "demo3",
       "archived_at": null,
       "custom_field_values": {
-        "Customer": "Coral Coast Health"
+        "Customer": "Coral Coast Health",
+        "Finance approval": "Not needed"
       },
       "custom_field_values_changed_at": {
-        "Customer": null
+        "Customer": null,
+        "Finance approval": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3673,6 +3875,17 @@
           "created_at": "2026-03-05T21:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Finance approval",
           "assigned_by": null,
           "column_name": null
         }

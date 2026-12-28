@@ -67,9 +67,9 @@ Usage:
         Hosted demo instance (#1034, try.visiban.com). Seeds the boards of
         ``_demo_site_data.BOARDS`` instead of the normal demo board (#3507):
         the same boards, under the same names, as the import dialog's samples.
-        Eight are the showcase boards, each with a different swimlane entity
+        Seven are the showcase boards, each with a different swimlane entity
         (#1389, #1412, #1406): Software Team, Property Management, Construction,
-        Sales Territory, Sales Territory (Overlay), Content Moderation,
+        Sales Territory (Overlay), Content Moderation,
         Logistics Exceptions and Rollout Waves (a hand-written core of 16-20
         cards each, with comments, assignees, labels,
         movement history, checklists, card and swimlane custom fields, card

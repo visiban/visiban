@@ -29,7 +29,7 @@ Full guide: [docs/getting-started/sample-boards.md](../docs/getting-started/samp
 | `software_team.json` | Software Team | Service area | 90 |
 | `property_management.json` | Property Management | Property | 71 |
 | `construction.json` | Construction | Project | 76 |
-| `sales_territory.json` | Sales Territory | Account | 66 |
+| `product_launch.json` | Product Launch | Product | 25 |
 | `content_moderation.json` | Content Moderation | Content queue | 86 |
 | `logistics_exceptions.json` | Logistics Exceptions | Shipment | 66 |
 | `rollout_waves.json` | Rollout Waves | Rollout wave | 16 |

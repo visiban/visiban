@@ -23,38 +23,84 @@ The samples are a set of templates. The in-app gallery needs no download. The se
 | `content_production.json` | Content Production | Channel | 119 | Content type, publish date, word count, channels |
 | `hiring_recruiting.json` | Hiring & Recruiting | Department | 118 | Level, source, interview loop, admin-only comp budget |
 | `infra_devops.json` | Infrastructure & DevOps | System | 117 | Severity, environments, SLO and tier per system, merge request links |
-| `legal_compliance.json` | Legal & Compliance | Practice area | 108 | Risk, deadline, jurisdictions, admin-only privilege note |
+| `legal_compliance.json` | Legal & Compliance | Practice area | 108 | Risk, deadline, jurisdictions, a document required before approval, override history, admin-only privilege note |
 | `software_team.json` | Software Team | Service area | 90 | Story points, target release, a QA sign-off check, merge and pull request links |
 | `property_management.json` | Property Management | Property | 71 | Unit, vendor, cost estimate, a Tenant notified check |
 | `construction.json` | Construction | Project | 76 | Subcontractor, permit number and portal links, an Inspection status check |
-| `sales_territory.json` | Sales Territory | Account | 66 | Deal value, CRM record, stage, a Next step booked check |
+| `product_launch.json` | Product Launch | Product | 25 | A check per sign-off (QA, security, docs, support), a column that blocks a release with an open sign-off, version and launch date |
 | `content_moderation.json` | Content Moderation | Content queue | 86 | Report reason, reporter count, a Legal review check |
 | `logistics_exceptions.json` | Logistics Exceptions | Shipment | 66 | Exception type, ETA, tracking links, a Customer notified check |
 | `rollout_waves.json` | Rollout Waves | Rollout wave | 16 | Workstream, waiting on, runbook links, a Site readiness check, health per wave |
-| `customer_implementation.json` | Customer Implementation | Customer | 21 | Go-live date, customer sponsor, environment, a Customer sign-off check, entry requirements on UAT and Live |
+| `customer_implementation.json` | Customer Implementation | Customer | 21 | Go-live date, customer sponsor, environment, a delivery lead and contact per customer, checks for scope, data and customer sign-off, entry requirements on UAT and Live |
 | `platform_program.json` | Platform Program | Initiative theme | 8 | Target quarter, executive sponsor, design doc links, a Funding check |
 | `simple_kanban_one_lane.json` | Simple Kanban | Team | 10 | One swimlane, no custom fields, no limits |
 | `deal_support.json` | Deal Support | Kind of help | 32 | Four plain columns, an owner on every request that was picked up, and a contact per kind of help |
-| `deal_desk.json` | Deal Desk | Kind of review | 24 | Four plain columns, a comment on every request that was sent back, and a contact per kind of review |
+| `deal_desk.json` | Deal Desk | Kind of review | 24 | Four plain columns, a Finance approval check, a comment on every request that was sent back, and a contact per kind of review |
 
 [//]: # "END sample-table"
+
+## Recipes
+
+*(1.3+)* Six samples are recipes: a board set up for one job. Each one uses only what the job needs, and says what it deliberately leaves out. Import one, look at how it works with the example cards, then change it to fit. The [API](../api/board-crud.md#get-apiv1boardssamples) lists the same facts in each sample's `recipe`.
+
+### Engineering flow
+
+**Board:** Software Development. A swimlane per squad.
+
+- **Uses:** WIP limits on In Progress and In Review. In Review is split into Code review, Changes requested and Approved to merge. A Security review check, and Testing blocks a change with no environment.
+- **Leaves out:** sprints, because work moves when there is room for it. A child board, because a card here is the smallest piece of work.
+
+### Sales pipeline
+
+**Board:** Sales Pipeline, with Deal Desk as its [child board](#import-a-board-with-its-child-board). A swimlane per sales region.
+
+- **Uses:** a column per deal stage. Negotiation blocks a deal without a deal value and an expected close date, and has a Security questionnaire check. The discounts, contract terms and questionnaires a deal waits for are cards on Deal Desk.
+- **Leaves out:** contacts and accounts. Keep them in your CRM and link the opportunity. Forecast totals, because Forecast and Win probability are fields that somebody fills in.
+
+### Compliance review
+
+**Board:** Legal & Compliance. A swimlane per practice area.
+
+- **Uses:** Approved blocks a matter that has no link to its document. A Privacy review check on Under Review. Fields for the evidence: document link, risk, deadline, counterparty and jurisdictions. Two cards show the override history: who moved them past the limit on Under Review, and why.
+- **Leaves out:** the documents themselves, because a card links to your document system. Legal holds and retention rules.
+
+### Release readiness
+
+**Board:** Product Launch, with Software Development as its [child board](#import-a-board-with-its-child-board). A swimlane per product and a card per release.
+
+- **Uses:** four checks on Sign-offs, one each for QA, security, docs and support. Ready to ship blocks a release until every sign-off is done or not needed. The engineering work a release waits for is a card on Software Development.
+- **Leaves out:** a second child board, because a board has one default child board. Docs and support work is a check here, not a card. Deployment, because the board records the go-ahead and does not ship anything.
+
+### Customer onboarding
+
+**Board:** Customer Implementation. A swimlane per customer, with its delivery lead, its contact and the day it signed.
+
+- **Uses:** three checks: Scope agreed on Kickoff, Data received on Build and Customer sign-off on UAT. UAT blocks work without a go-live date and an environment. Live warns when the implementation fields are incomplete.
+- **Leaves out:** a child board, because one team does all the work. Add one when another team takes requests. Contract terms and invoices, which belong in your CRM or finance system.
+
+### Procurement and work intake
+
+**Board:** Deal Desk. A swimlane per kind of review.
+
+- **Uses:** four columns (Submitted, In review, Needs changes and Approved), one check (Finance approval) and a checklist on a request that takes several steps.
+- **Leaves out:** entry requirements, sub-columns and field sets. Add them when requests arrive incomplete. A request form, because somebody with access to the board adds each card.
 
 ## The same boards as the demo
 
 *(1.3+)* Every sample is a board on the hosted demo at try.visiban.com, under the same name. If you liked a board there, look for its name in the gallery.
 
-> **Changed in 1.3** — two samples were renamed to match the demo: **Sales Overlay** is now **Sales Territory (Overlay)**, and the ten-team **Simple Kanban** is now **Team Board**. The new **Simple Kanban** is the one-lane board. The file names of the first twelve samples did not change.
+> **Changed in 1.3** — two samples were renamed to match the demo: **Sales Overlay** is now **Sales Territory (Overlay)**, and the ten-team **Simple Kanban** is now **Team Board**. The new **Simple Kanban** is the one-lane board. The file names of the first twelve samples did not change. The **Sales Territory** sample of the 1.3 alphas is gone: use **Sales Territory (Overlay)** or **Sales Pipeline**.
 
 ### What differs from the demo
 
 A sample carries what its board shows, except for what one board's file cannot hold:
 
-- **Links to cards on other boards, when you import one board alone.** Four boards have child cards on another board. [Imported as a pair](#import-a-board-with-its-child-board), the two keep their links, the links' history and the default child board. A parent board imported alone has none of these: it still allows child cards, but has no default child board until you choose one in the board's settings.
+- **Links to cards on other boards, when you import one board alone.** Five boards have child cards on another board. [Imported as a pair](#import-a-board-with-its-child-board), the two keep their links, the links' history and the default child board. A parent board imported alone has none of these: it still allows child cards, but has no default child board until you choose one in the board's settings.
 - **People and group.** The demo's accounts become `demo1` to `demo3`, and a sample lists no members. A demo board can also belong to a group under Acme Co; its sample does not carry the group.
 - **Dates.** They count from the day you import, not from the demo's last reset.
 - **History of attached files and references.** Board exports do not carry it.
 - **Health history and swimlane health notes.** The board's health status and note and each swimlane's status are in the sample; the earlier changes and the swimlane notes are not.
-- **Override records.** On the demo, a card forced past a limit or an entry requirement has a record of who did it and why. In the sample the card is in the same column without that record, for example one card in **Commercial** of Sales Territory (Overlay) that has no next step.
+- **Override records.** On the demo, a card forced past a limit or an entry requirement has a record of who did it and why. In the sample the card is in the same column without that record, for example one card in **Commercial** of Sales Territory (Overlay) that has no next step. The card's history still says who used the override and why.
 - **Saved filters and notifications.** They belong to the demo's visitor account, not to a board.
 
 ## How to import
@@ -79,7 +125,7 @@ The sample gallery in the Import Board dialog:
 
 ### Import a board with its child board
 
-*(1.3+)* Four samples come with a second board that holds their child cards. Their gallery card says **2 linked boards**:
+*(1.3+)* Five samples come with a second board that holds their child cards. Their gallery card says **2 linked boards**:
 
 | Sample | Child board |
 |---|---|
@@ -87,6 +133,7 @@ The sample gallery in the Import Board dialog:
 | Platform Program | Software Team |
 | Product Roadmap | Software Development |
 | Sales Pipeline | Deal Desk |
+| Product Launch | Software Development |
 
 The columns of a child board don't follow the parent's stages. They show how the work on a child card is going, which the parent card can't:
 
@@ -95,7 +142,7 @@ The columns of a child board don't follow the parent's stages. They show how the
 - **Software Development:** is it built and tested?
 - **Software Team:** is it live? Rollout holds work that is merged and being released in stages, but not live everywhere yet.
 
-Pick one of the four and click **Import group**. Visiban creates a new group that you own, with both boards in it and their cards linked.
+Pick one of the five and click **Import group**. Visiban creates a new group that you own, with both boards in it and their cards linked.
 
 - **The group is named "Imported: \<parent\> and \<child\>",** unless you type a name. The two boards keep their own names.
 - **Both boards are imported whole,** with dates moved to today. A pair has no include or date choices.
@@ -183,13 +230,13 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 - **Typed custom fields on cards.** Up to 13 per template; Simple Kanban has none. Together the templates use every field type: number (with `$`, `%`, or unit formatting), dropdown and multi-select (with choice colors), date, URL, checkbox, and text.
 
     Sales Territory (Overlay) uses all of them on one board. At most two per template are pinned to the card face.
-- **Swimlane fields.** (Not on Customer Implementation, Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
-- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban, Deal Support and Deal Desk splits one or more columns into sub-columns, shows a check on a column and groups its card fields into sets. For example, Software Development has a Security review check, with some cards cleared, some waiting and some that don't need it.
+- **Swimlane fields.** (Not on Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.
+- **Sub-columns, checks and field sets.** *(1.3+)* Every template except Simple Kanban, Deal Support and Deal Desk splits one or more columns into sub-columns, shows one or more checks and groups its card fields into sets. For example, Software Development has a Security review check, with some cards cleared, some waiting and some that don't need it. Deal Desk has a check, but no sub-columns or field sets.
 - **Entry requirements.** *(1.3+)* Every template except Simple Kanban, Deal Support and Deal Desk names fields a card needs before it enters a column. Some block the move and some only warn; a card that came in without a field keeps the warning in its history.
 - **Health.** *(1.3+)* A status for the board, with a note that says why. Simple Kanban has none.
 - **Column limits.** WIP and weight limits on the busy columns. On most templates a column is deliberately just over its limit, so you can see how that's flagged. Rollout Waves, Customer Implementation, Platform Program and Simple Kanban have none over.
 - **A full audit trail on every card.** Creation, assignments and reassignments, labels added and removed, priority escalations, due-date changes, renames, description edits, checklist items added, checked, unchecked, and deleted, and comments. Each entry has the user and time it happened, written in the same form the app writes it. So every label, assignee, and checked item on a card traces back to the entry that set it.
-- **Block history on Team Board, Sales Territory (Overlay), Customer Implementation, Deal Support, Deal Desk and Software Team.** Blocked and unblocked entries in the activity trail; the first five each have a card that is still blocked.
+- **Block history on Team Board, Sales Territory (Overlay), Customer Implementation, Product Launch, Deal Support, Deal Desk and Software Team.** Blocked and unblocked entries in the activity trail; all but Software Team each have a card that is still blocked.
 - **Card relations.** *(1.3+)* Most templates have a card that blocks another, both still in progress, so the card face shows an open dependency, and a pair of related cards. They travel in the JSON file's `relations` list and are restored on import.
 - **Movement history.** Cards move through the workflow, sometimes skipping a column or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first.
 
@@ -216,10 +263,11 @@ Every sample is also a board on the hosted demo. The demo board definitions are 
 
 | File | Contains |
 |------|----------|
-| `backend/boards/management/commands/_demo_site_data.py` | The board list, and ten of the board definitions |
+| `backend/boards/management/commands/_demo_site_data.py` | The board list, and nine of the board definitions |
 | `backend/boards/management/commands/_demo_site_gallery.py` | The other twelve board definitions |
 | `backend/boards/management/commands/_demo_site_deal_support.py` | The Deal Support board definition |
 | `backend/boards/management/commands/_demo_site_deal_desk.py` | The Deal Desk board definition |
+| `backend/boards/management/commands/_demo_site_product_launch.py` | The Product Launch board definition |
 | `backend/boards/management/commands/_demo_site_structure.py` | Sub-columns, checks, field sets, entry requirements and health of the hand-written boards |
 | `backend/boards/management/commands/_demo_site_connected.py` | The overlay board's extra deals, and the links between boards |
 | `backend/boards/management/commands/_analytics_plan.py` | The finished-card history planner |
@@ -227,8 +275,8 @@ Every sample is also a board on the hosted demo. The demo board definitions are 
 
 Limits and exceptions:
 
-- **`_demo_site_gallery.py`:** each definition is its `gallery` entry (id, order, title, summary, highlights), columns, lanes, cards, fields, checklists and links. Sales Territory (Overlay) is `SALES_OVERLAY`.
-- **`_demo_site_data.py`:** its ten definitions keep their gallery entries in one table, `_GALLERY`. The order of `BOARDS` is each board's id on the demo.
+- **`_demo_site_gallery.py`:** each definition is its `gallery` entry (id, order, title, summary, highlights, and `recipe` on a recipe), columns, lanes, cards, fields, checklists and links. Sales Territory (Overlay) is `SALES_OVERLAY`.
+- **`_demo_site_data.py`:** its nine definitions keep their gallery entries in one table, `_GALLERY`. The order of `BOARDS` is each board's id on the demo.
 - **`_demo_site_structure.py`:** it names cards by title, and fails on a title that matches no card.
 - **`_analytics_plan.py`:** it plans lane profiles, finish dates, blocks and gate passes. `_analytics_history.py` writes its plans on every demo board, so the samples and the demo share one history path.
 

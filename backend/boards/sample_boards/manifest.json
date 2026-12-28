@@ -13,7 +13,20 @@
     ],
     "file": "software_development.json",
     "order": 1,
-    "sha256": "df0660609f611e78b0a404005cdb20f4fa54481723d44d518adaf645b1a41f30",
+    "recipe": {
+      "job": "Engineering flow",
+      "uses": [
+        "A swimlane per squad, with its tech lead and who is on call",
+        "In Review split into Code review, Changes requested and Approved to merge",
+        "WIP limits on In Progress and In Review",
+        "A Security review check, and Testing blocks a change with no environment"
+      ],
+      "leaves_out": [
+        "Sprints: work moves when there is room for it",
+        "A child board: a card here is the smallest piece of work"
+      ]
+    },
+    "sha256": "d57d926886e38e22b2dc292348920048f272f9269c56aa4fa04902b7390f5cc9",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -32,6 +45,7 @@
     ],
     "file": "sales_overlay.json",
     "order": 2,
+    "recipe": null,
     "sha256": "8983519dbbb6b21feeb192c1553543fa1034056fb287137e2e926e763b3cbd1a",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -1561,6 +1575,7 @@
     ],
     "file": "simple_kanban.json",
     "order": 3,
+    "recipe": null,
     "sha256": "940b88617bcd74cf3bc0d87aca568007aa1b69b4086a377edfc5c31b5b882a89",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -1580,6 +1595,19 @@
     ],
     "file": "sales_pipeline.json",
     "order": 4,
+    "recipe": {
+      "job": "Sales pipeline",
+      "uses": [
+        "A column per deal stage and a swimlane per sales region",
+        "Negotiation blocks a deal without a deal value and an expected close date",
+        "A Security questionnaire check on Negotiation",
+        "A child board, Deal Desk, for the discounts, contract terms and questionnaires a deal waits for"
+      ],
+      "leaves_out": [
+        "Contacts and accounts: keep them in your CRM and link the opportunity",
+        "Forecast totals: Forecast and Win probability are fields that somebody fills in"
+      ]
+    },
     "sha256": "91d857b02211916688b2f1ba900daac3c03ae365cae4764e1fc52a394a7d0b57",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -2665,7 +2693,7 @@
           ]
         }
       ],
-      "sha256": "36e8c9ce6f7537c1295340171771ded928e91c5cf59b8eeacd5550f24162189b"
+      "sha256": "3966bbc57b2d8aab441012f163c00669a2ff03b8986e8fd4300139b74bca6247"
     }
   },
   {
@@ -2682,6 +2710,7 @@
     ],
     "file": "product_roadmap.json",
     "order": 5,
+    "recipe": null,
     "sha256": "d6e85ec9073dfe0167d9e092ec81a35ec3e61ce8919168186ffc495904bf000d",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3314,7 +3343,7 @@
           ]
         }
       ],
-      "sha256": "a78629e34408b58528c37a29910a85b5ba4e104ac48e4e825d71f1f43643bf7a"
+      "sha256": "25ec7dc004d46ffd60dac52e3d58e040447b3eb9f7952f82574ee5cbc0e79d55"
     }
   },
   {
@@ -3331,6 +3360,7 @@
     ],
     "file": "customer_support.json",
     "order": 6,
+    "recipe": null,
     "sha256": "29862ba041a14f2598b119b89018b161114f09c3a5182f26014121b98a72b44d",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3350,6 +3380,7 @@
     ],
     "file": "customer_success.json",
     "order": 7,
+    "recipe": null,
     "sha256": "9a04f7ff1ebe1e36c21376ef27e28acc12cc4df9f98c969d3e8e4aca80dcc019",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3369,6 +3400,7 @@
     ],
     "file": "project_delivery.json",
     "order": 8,
+    "recipe": null,
     "sha256": "50f47a96c236e27de16fe4814ef80a2fca1d7bdc25731012ad25344230cc22c9",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3388,6 +3420,7 @@
     ],
     "file": "content_production.json",
     "order": 9,
+    "recipe": null,
     "sha256": "248a77ba5acfe2f2d2671cb189d161f4a0b89565a3cf401f98706f2deb708d5d",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3407,6 +3440,7 @@
     ],
     "file": "hiring_recruiting.json",
     "order": 10,
+    "recipe": null,
     "sha256": "b5978de1b8177f03c244621e7d46d62304a0203e3cd13377a5daf72158a21fb0",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3426,6 +3460,7 @@
     ],
     "file": "infra_devops.json",
     "order": 11,
+    "recipe": null,
     "sha256": "a23fe8a0ab29498343c4829204058cdee64aa6dab0bdd19f9609a8651c4a46fa",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3445,7 +3480,20 @@
     ],
     "file": "legal_compliance.json",
     "order": 12,
-    "sha256": "2acf0e82d7abaa9ab7b2cf8a70c9fb3a7834161938d0e2a07d42ad0416bd8777",
+    "recipe": {
+      "job": "Compliance review",
+      "uses": [
+        "Approved blocks a matter that has no link to its document",
+        "A Privacy review check on Under Review",
+        "Evidence fields: document link, risk, deadline, counterparty and jurisdictions",
+        "Override history: who moved a matter past the limit on Under Review, and why"
+      ],
+      "leaves_out": [
+        "The documents themselves: a card links to your document system",
+        "Legal holds and retention rules: the board records the work, not the records policy"
+      ]
+    },
+    "sha256": "625c94f0e52a7dfeb8795d5703f6d07ed04c8f378e489b13f0792baaf674ff13",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3464,6 +3512,7 @@
     ],
     "file": "software_team.json",
     "order": 13,
+    "recipe": null,
     "sha256": "7f218dff962d14169a696398b549556ff823101faf67214be0fa8fe7dc69b5e4",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3483,6 +3532,7 @@
     ],
     "file": "property_management.json",
     "order": 14,
+    "recipe": null,
     "sha256": "559f22aee7f93a8b245abda38b1e1bd0049bfc3a58db1e9ab229b0bc02e66201",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3502,29 +3552,427 @@
     ],
     "file": "construction.json",
     "order": 15,
+    "recipe": null,
     "sha256": "cb3a4022f965f097257b05959248ee0536770f638a1e490ec7e6641ccd3b010b",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
   },
   {
-    "id": "sales_territory",
-    "title": "Sales Territory",
-    "description": "Keep every account in one territory moving, with its next step on the card.",
-    "swimlane_theme": "account",
-    "card_count": 66,
+    "id": "product_launch",
+    "title": "Product Launch",
+    "description": "Take each release from plan to launch, with a check for every sign-off.",
+    "swimlane_theme": "product",
+    "card_count": 25,
     "includes": [
       "labels",
       "checklists",
       "comments",
       "history"
     ],
-    "file": "sales_territory.json",
+    "file": "product_launch.json",
     "order": 16,
-    "sha256": "e14e96839afb5564368ef2d85f29fb1f6ffa736e3928dd89f7a8eb061ff6cf08",
+    "recipe": {
+      "job": "Release readiness",
+      "uses": [
+        "A swimlane per product and a card per release",
+        "Four checks on Sign-offs, one per sign-off: QA, security, docs and support",
+        "Ready to ship blocks a release until every sign-off is done or not needed",
+        "A child board, Software Development, for the engineering work a release waits for"
+      ],
+      "leaves_out": [
+        "A second child board: docs and support work is a check here, not a card",
+        "Deployment: the board records the go-ahead, it does not ship anything"
+      ]
+    },
+    "sha256": "b28831bcc6986377753e872eb8ba8a7f1f39b90b4695804fe2292de5c9f05312",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
-    "bundle": null
+    "bundle": {
+      "child": "software_development",
+      "group": {
+        "name": "Product Launch and Software Development",
+        "description": "Two sample boards. Cards on Product Launch have child cards on Software Development."
+      },
+      "default_child_boards": [
+        {
+          "board": 0,
+          "child_board": 1
+        }
+      ],
+      "links": [
+        {
+          "parent": [
+            0,
+            11
+          ],
+          "child": [
+            1,
+            14
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            1
+          ],
+          "child": [
+            1,
+            19
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            4
+          ],
+          "child": [
+            1,
+            23
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            2
+          ],
+          "child": [
+            1,
+            28
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            6
+          ],
+          "child": [
+            1,
+            36
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            6
+          ],
+          "child": [
+            1,
+            75
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            7
+          ],
+          "child": [
+            1,
+            84
+          ],
+          "needed_at_column": null,
+          "planned_released_at": null
+        },
+        {
+          "parent": [
+            0,
+            11
+          ],
+          "child": [
+            1,
+            89
+          ],
+          "needed_at_column": "Sign-offs",
+          "planned_released_at": null
+        }
+      ],
+      "activities": [
+        {
+          "board": 0,
+          "card": 1,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-08T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 0,
+          "card": 2,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo3",
+              "created_at": "2026-03-05T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 0,
+          "card": 4,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-02-26T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 0,
+          "card": 6,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo3",
+              "created_at": "2026-03-04T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            },
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-03-07T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 0,
+          "card": 7,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-05T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 0,
+          "card": 11,
+          "rows": [
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-11T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            },
+            {
+              "event_type": "child_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-03-11T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 14,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-11T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 19,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-08T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 23,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-02-26T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 28,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo3",
+              "created_at": "2026-03-05T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 36,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-03-07T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 75,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo3",
+              "created_at": "2026-03-04T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 84,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo1",
+              "created_at": "2026-03-05T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        },
+        {
+          "board": 1,
+          "card": 89,
+          "rows": [
+            {
+              "event_type": "parent_linked",
+              "from_value": "",
+              "to_value": "",
+              "actor": "demo2",
+              "created_at": "2026-03-11T02:00:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            },
+            {
+              "event_type": "needed_changed",
+              "from_value": "manual",
+              "to_value": "planned",
+              "actor": "demo2",
+              "created_at": "2026-03-11T02:10:00+00:00",
+              "imported_from_username": null,
+              "item_text": null,
+              "assigned_by": null,
+              "column_name": null
+            }
+          ]
+        }
+      ],
+      "sha256": "904f65ccfc4e5d6e111816bd898770bc49ee54db2edd018af724a2fed0860b17"
+    }
   },
   {
     "id": "content_moderation",
@@ -3540,6 +3988,7 @@
     ],
     "file": "content_moderation.json",
     "order": 17,
+    "recipe": null,
     "sha256": "1bc617ee1c1fbe18d9e5411b3952f2e9b869b63fd8d9e2cd5a986c2ddb82edf5",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3559,6 +4008,7 @@
     ],
     "file": "logistics_exceptions.json",
     "order": 18,
+    "recipe": null,
     "sha256": "a3ee685c8ef9b348184530a1c67b5dba60b29e4ec6684410653fb5476de7c096",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3578,6 +4028,7 @@
     ],
     "file": "rollout_waves.json",
     "order": 19,
+    "recipe": null,
     "sha256": "02a4ce5162c1a70a9a8e334ca59b62d63ee68c415747c0300b35db3764eff56a",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -3597,7 +4048,20 @@
     ],
     "file": "customer_implementation.json",
     "order": 20,
-    "sha256": "fea662b6f548d095f234f0addad308cea1b0188f9275d3aeb426b794f858af0c",
+    "recipe": {
+      "job": "Customer onboarding",
+      "uses": [
+        "A swimlane per customer, with its delivery lead, its contact and the day it signed",
+        "Three checks: Scope agreed on Kickoff, Data received on Build and Customer sign-off on UAT",
+        "UAT blocks work without a go-live date and an environment",
+        "Live warns when the implementation fields are incomplete"
+      ],
+      "leaves_out": [
+        "A child board: one team does all the work here. Add one when another team takes requests",
+        "Contract terms and invoices: keep them in your CRM or finance system"
+      ]
+    },
+    "sha256": "d4efd61935a0d811cd4a995591d1918140c30229a943bbf6f3fb2eda3e7b8e09",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3615,6 +4079,7 @@
     ],
     "file": "platform_program.json",
     "order": 21,
+    "recipe": null,
     "sha256": "ea211697b5b40887f8e8b4af20072619c78a1dfffd6dbca8196645c38894f516",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -4096,6 +4561,7 @@
     ],
     "file": "simple_kanban_one_lane.json",
     "order": 22,
+    "recipe": null,
     "sha256": "c879effc128c43b9cc79b87c85b5d974767457caa904ad7c0454ebf0e3227d3c",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -4115,6 +4581,7 @@
     ],
     "file": "deal_support.json",
     "order": 23,
+    "recipe": null,
     "sha256": "6d23af5e710eda545fda5f27786db03d092aa9c7a193bb85fd18fcb85c8779df",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
@@ -4134,7 +4601,20 @@
     ],
     "file": "deal_desk.json",
     "order": 24,
-    "sha256": "9a205628a47a81e0b209fb2b05bf59d34323ab9b7b883fbe39169798f536393a",
+    "recipe": {
+      "job": "Procurement and work intake",
+      "uses": [
+        "Four columns: Submitted, In review, Needs changes and Approved",
+        "One check, Finance approval, on In review",
+        "A checklist on a request that takes several steps",
+        "A swimlane per kind of review, with a lead and a backup"
+      ],
+      "leaves_out": [
+        "Entry requirements, sub-columns and field sets: add them when requests arrive incomplete",
+        "A request form: somebody with access to the board adds each card"
+      ]
+    },
+    "sha256": "e278c08154901165c76974521b80e6e9e970a556613f844c7a21880edb2e1108",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null

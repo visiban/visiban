@@ -28,7 +28,7 @@ MANIFEST_NAME = "manifest.json"
 # two files (of which the list names only the child, as ``child_sample_id``).
 SUMMARY_FIELDS = (
     "id", "title", "description", "swimlane_theme", "card_count",
-    "includes", "order", "schema_version", "date_anchor",
+    "includes", "order", "schema_version", "date_anchor", "recipe",
 )
 
 

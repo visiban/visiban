@@ -69,7 +69,9 @@
       "is_done": false,
       "policy": null,
       "sub_columns": [],
-      "tracks": [],
+      "tracks": [
+        "Scope agreed"
+      ],
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
@@ -91,7 +93,9 @@
         "Integrate",
         "Verify"
       ],
-      "tracks": [],
+      "tracks": [
+        "Data received"
+      ],
       "entry_enforcement": null,
       "entry_requirements": [],
       "staleness_threshold_days": null,
@@ -169,7 +173,11 @@
       "color": "#3B82F6",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Rosa Delgado",
+        "Customer contact": "Helen Marsh, reporting manager",
+        "Contract signed": "2026-01-04"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -184,7 +192,11 @@
       "color": "#8B5CF6",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Ian Whitfield",
+        "Customer contact": "Luis Ferrer, network operations",
+        "Contract signed": "2026-01-10"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -199,7 +211,11 @@
       "color": "#22C55E",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Mina Park",
+        "Customer contact": "Dana Whitlock, digital services",
+        "Contract signed": "2025-12-15"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -214,7 +230,11 @@
       "color": "#F97316",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Theo Adeyemi",
+        "Customer contact": "Amy Castellan, clinical informatics",
+        "Contract signed": "2025-12-23"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -229,7 +249,11 @@
       "color": "#EC4899",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Clara Voss",
+        "Customer contact": "Jonas Weber, research IT",
+        "Contract signed": "2025-12-10"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -244,7 +268,11 @@
       "color": "#14B8A6",
       "contact_email": "",
       "notes": "",
-      "custom_field_values": {},
+      "custom_field_values": {
+        "Delivery lead": "Ben Okafor",
+        "Customer contact": "Nora Quist, claims operations",
+        "Contract signed": "2026-01-16"
+      },
       "wip_limit": null,
       "weight_limit": null,
       "limit_enforcement": null,
@@ -346,6 +374,64 @@
       "choice_resolutions": {}
     },
     {
+      "name": "Scope agreed",
+      "field_type": "dropdown",
+      "choices": [
+        "Not needed",
+        "Pending",
+        "Agreed"
+      ],
+      "position": 3,
+      "show_on_card": false,
+      "is_required": false,
+      "help_text": "Do we and the customer agree on what is included?",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null,
+      "is_dimension": true,
+      "choice_resolutions": {
+        "Agreed": "satisfied",
+        "Not needed": "not_applicable",
+        "Pending": "open"
+      }
+    },
+    {
+      "name": "Data received",
+      "field_type": "dropdown",
+      "choices": [
+        "Not needed",
+        "Waiting",
+        "Received"
+      ],
+      "position": 4,
+      "show_on_card": false,
+      "is_required": false,
+      "help_text": "Has the customer sent the data this work needs?",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null,
+      "is_dimension": true,
+      "choice_resolutions": {
+        "Not needed": "not_applicable",
+        "Received": "satisfied",
+        "Waiting": "open"
+      }
+    },
+    {
       "name": "Customer sign-off",
       "field_type": "dropdown",
       "choices": [
@@ -353,7 +439,7 @@
         "Pending",
         "Signed"
       ],
-      "position": 3,
+      "position": 5,
       "show_on_card": false,
       "is_required": false,
       "help_text": "Has the customer accepted this piece of work?",
@@ -375,7 +461,71 @@
       }
     }
   ],
-  "swimlane_custom_fields": [],
+  "swimlane_custom_fields": [
+    {
+      "name": "Delivery lead",
+      "field_type": "text",
+      "choices": [],
+      "position": 0,
+      "show_on_row": true,
+      "is_admin_only": false,
+      "is_required": false,
+      "help_text": "Who runs this implementation for us.",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
+    },
+    {
+      "name": "Customer contact",
+      "field_type": "text",
+      "choices": [],
+      "position": 1,
+      "show_on_row": true,
+      "is_admin_only": false,
+      "is_required": false,
+      "help_text": "Who to call on the customer's side.",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
+    },
+    {
+      "name": "Contract signed",
+      "field_type": "date",
+      "choices": [],
+      "position": 2,
+      "show_on_row": false,
+      "is_admin_only": false,
+      "is_required": false,
+      "help_text": "The day the customer signed.",
+      "number_prefix": "",
+      "number_suffix": "",
+      "number_decimals": null,
+      "number_style": "plain",
+      "choice_colors": {},
+      "band_visibility": null,
+      "threshold_direction": "",
+      "threshold_warn": null,
+      "threshold_alert": null,
+      "threshold_warn_days": null,
+      "threshold_alert_days": null
+    }
+  ],
   "field_sets": [
     {
       "name": "Implementation",
@@ -392,11 +542,13 @@
     },
     {
       "name": "Acceptance",
-      "description": "Customer sign-off before go-live",
+      "description": "What the customer agreed, sent and accepted",
       "position": 1,
       "default_size": "summary",
       "scope": "all",
       "fields": [
+        "Scope agreed",
+        "Data received",
         "Customer sign-off"
       ],
       "swimlanes": []
@@ -424,12 +576,16 @@
       "custom_field_values": {
         "Go-live date": "2026-03-29",
         "Customer sponsor": "VP Operations",
-        "Environment": "Staging"
+        "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Received"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-11T12:00:00+00:00",
+        "Data received": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -537,6 +693,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -544,6 +711,17 @@
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Received",
+          "actor": "demo1",
+          "created_at": "2026-03-14T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
           "assigned_by": null,
           "column_name": null
         }
@@ -591,12 +769,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-30",
         "Customer sponsor": "VP Operations",
-        "Environment": "Sandbox"
+        "Environment": "Sandbox",
+        "Scope agreed": "Agreed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-13T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -678,6 +858,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-03-13T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -710,12 +901,16 @@
         "Go-live date": "2026-03-25",
         "Customer sponsor": "Director of Data",
         "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Received",
         "Customer sign-off": "Pending"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-06T12:00:00+00:00",
+        "Data received": "2026-03-11T12:00:00+00:00",
         "Customer sign-off": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -850,6 +1045,28 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Received",
+          "actor": "demo2",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -902,12 +1119,16 @@
         "Go-live date": "2026-03-14",
         "Customer sponsor": "Head of IT",
         "Environment": "Production",
+        "Scope agreed": "Agreed",
+        "Data received": "Not needed",
         "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-06T12:00:00+00:00",
+        "Data received": "2026-03-09T12:00:00+00:00",
         "Customer sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -1022,6 +1243,28 @@
           "created_at": "2026-03-03T10:33:36+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo1",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-09T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
           "assigned_by": null,
           "column_name": null
         },
@@ -1179,11 +1422,15 @@
       "archived_at": null,
       "custom_field_values": {
         "Customer sponsor": "Director of Data",
-        "Environment": "Staging"
+        "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-07T00:00:00+00:00",
+        "Data received": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -1365,6 +1612,28 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -1424,12 +1693,16 @@
         "Go-live date": "2026-03-23",
         "Customer sponsor": "Head of IT",
         "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Not needed",
         "Customer sign-off": "Pending"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-04T00:00:00+00:00",
+        "Data received": "2026-03-08T00:00:00+00:00",
         "Customer sign-off": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -1535,6 +1808,28 @@
         {
           "event_type": "custom_field_changed",
           "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
           "to_value": "Pending",
           "actor": "demo2",
           "created_at": "2026-03-12T12:00:00+00:00",
@@ -1588,12 +1883,16 @@
         "Go-live date": "2026-03-15",
         "Customer sponsor": "Finance Director",
         "Environment": "Production",
+        "Scope agreed": "Agreed",
+        "Data received": "Received",
         "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-02-28T00:00:00+00:00",
+        "Data received": "2026-03-06T00:00:00+00:00",
         "Customer sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
@@ -1714,6 +2013,28 @@
         {
           "event_type": "custom_field_changed",
           "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-02-28T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Received",
+          "actor": "demo2",
+          "created_at": "2026-03-06T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
           "to_value": "Signed",
           "actor": "demo2",
           "created_at": "2026-03-12T00:00:00+00:00",
@@ -1752,17 +2073,32 @@
       "custom_field_values": {
         "Go-live date": "2026-04-01",
         "Customer sponsor": "Finance Director",
-        "Environment": "Sandbox"
+        "Environment": "Sandbox",
+        "Scope agreed": "Pending"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
       "comments": [],
-      "checklist": [],
+      "checklist": [
+        {
+          "text": "Agree the roles to train",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        },
+        {
+          "text": "Book the rooms",
+          "is_checked": false,
+          "assignee": null,
+          "due_date": null
+        }
+      ],
       "movements": [
         {
           "from_column": null,
@@ -1837,6 +2173,39 @@
           "created_at": "2026-03-07T10:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Agree the roles to train",
+          "actor": "demo1",
+          "created_at": "2026-03-07T12:57:36+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "checklist_item_added",
+          "from_value": "",
+          "to_value": "Book the rooms",
+          "actor": "demo1",
+          "created_at": "2026-03-07T17:16:48+00:00",
+          "imported_from_username": null,
+          "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Pending",
+          "actor": "demo1",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
           "assigned_by": null,
           "column_name": null
         }
@@ -1973,12 +2342,16 @@
       "custom_field_values": {
         "Go-live date": "2026-03-31",
         "Customer sponsor": "Finance Director",
-        "Environment": "Staging"
+        "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Received"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-06T12:00:00+00:00",
+        "Data received": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2143,6 +2516,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo1",
+          "created_at": "2026-03-06T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -2150,6 +2534,17 @@
           "created_at": "2026-03-09T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Received",
+          "actor": "demo1",
+          "created_at": "2026-03-12T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
           "assigned_by": null,
           "column_name": null
         }
@@ -2198,12 +2593,16 @@
         "Go-live date": "2026-03-13",
         "Customer sponsor": "Director of Data",
         "Environment": "Production",
+        "Scope agreed": "Agreed",
+        "Data received": "Not needed",
         "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-03T00:00:00+00:00",
+        "Data received": "2026-03-07T00:00:00+00:00",
         "Customer sign-off": "2026-03-11T00:00:00+00:00"
       },
       "dimension_plans": {},
@@ -2329,6 +2728,28 @@
           "created_at": "2026-02-26T22:04:48+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo3",
+          "created_at": "2026-03-03T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo3",
+          "created_at": "2026-03-07T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
           "assigned_by": null,
           "column_name": null
         },
@@ -2465,12 +2886,14 @@
       "custom_field_values": {
         "Go-live date": "2026-03-27",
         "Customer sponsor": "Director of Data",
-        "Environment": "Sandbox"
+        "Environment": "Sandbox",
+        "Scope agreed": "Agreed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-14T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2541,6 +2964,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-03-14T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
         }
       ],
       "blocked_at": null,
@@ -2573,12 +3007,16 @@
         "Go-live date": "2026-04-01",
         "Customer sponsor": "VP Operations",
         "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Received",
         "Customer sign-off": "Signed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-08T12:00:00+00:00",
+        "Data received": "2026-03-11T12:00:00+00:00",
         "Customer sign-off": "2026-03-14T00:00:00+00:00"
       },
       "dimension_plans": {},
@@ -2691,6 +3129,28 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo1",
+          "created_at": "2026-03-08T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Received",
+          "actor": "demo1",
+          "created_at": "2026-03-11T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -2769,12 +3229,16 @@
       "custom_field_values": {
         "Go-live date": "2026-03-27",
         "Customer sponsor": "Director of Data",
-        "Environment": "Staging"
+        "Environment": "Staging",
+        "Scope agreed": "Agreed",
+        "Data received": "Waiting"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-03T12:00:00+00:00",
+        "Data received": "2026-03-10T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -2904,6 +3368,17 @@
           "column_name": null
         },
         {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Agreed",
+          "actor": "demo2",
+          "created_at": "2026-03-03T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
@@ -2911,6 +3386,17 @@
           "created_at": "2026-03-06T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Waiting",
+          "actor": "demo2",
+          "created_at": "2026-03-10T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
           "assigned_by": null,
           "column_name": null
         }
@@ -3071,12 +3557,16 @@
         "Go-live date": "2026-03-14",
         "Customer sponsor": "VP Operations",
         "Environment": "Production",
+        "Scope agreed": "Not needed",
+        "Data received": "Not needed",
         "Customer sign-off": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
         "Environment": null,
+        "Scope agreed": "2026-03-04T00:00:00+00:00",
+        "Data received": "2026-03-08T00:00:00+00:00",
         "Customer sign-off": "2026-03-12T00:00:00+00:00"
       },
       "dimension_plans": {},
@@ -3210,6 +3700,28 @@
           "from_value": "",
           "to_value": "Not needed",
           "actor": "demo1",
+          "created_at": "2026-03-04T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
+          "created_at": "2026-03-08T00:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Data received",
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo1",
           "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": "Customer sign-off",
@@ -3246,12 +3758,14 @@
       "custom_field_values": {
         "Go-live date": "2026-04-02",
         "Customer sponsor": "VP Operations",
-        "Environment": "Sandbox"
+        "Environment": "Sandbox",
+        "Scope agreed": "Not needed"
       },
       "custom_field_values_changed_at": {
         "Go-live date": null,
         "Customer sponsor": null,
-        "Environment": null
+        "Environment": null,
+        "Scope agreed": "2026-03-12T12:00:00+00:00"
       },
       "dimension_plans": {},
       "external_ref": null,
@@ -3331,6 +3845,17 @@
           "created_at": "2026-03-04T21:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
+          "assigned_by": null,
+          "column_name": null
+        },
+        {
+          "event_type": "custom_field_changed",
+          "from_value": "",
+          "to_value": "Not needed",
+          "actor": "demo2",
+          "created_at": "2026-03-12T12:00:00+00:00",
+          "imported_from_username": null,
+          "item_text": "Scope agreed",
           "assigned_by": null,
           "column_name": null
         }

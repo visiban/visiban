@@ -9,8 +9,8 @@ checklist item on the deal. Every card names its customer.
 
 Card tuples have the layout ``_demo_site_data`` documents. **The order of the
 cards is load-bearing**, as in ``_demo_site_deal_support``. ``DealDeskTests`` and
-``LinkedCardsAgreeTests`` hold these rules. No sub-columns, checks, field sets or
-entry requirements, on purpose.
+``LinkedCardsAgreeTests`` hold these rules. It is the work-intake recipe (#2978), so it
+stays small on purpose: one check, and no sub-columns, field sets or entry requirements.
 """
 
 DEAL_DESK_BOARD_NAME = "Deal Desk"
@@ -24,7 +24,20 @@ DEAL_DESK = {
         "title": DEAL_DESK_BOARD_NAME,
         "summary": "Follow discounts, contract terms and security questionnaires from request to approval.",
         "swimlane_theme": "kind of review",
-        "highlights": "Four plain columns, a comment on every request that was sent back, and a contact per kind of review",
+        "highlights": "Four plain columns, a Finance approval check, a comment on every request that was sent back, and a contact per kind of review",
+        "recipe": {
+            "job": "Procurement and work intake",
+            "uses": [
+                "Four columns: Submitted, In review, Needs changes and Approved",
+                "One check, Finance approval, on In review",
+                "A checklist on a request that takes several steps",
+                "A swimlane per kind of review, with a lead and a backup",
+            ],
+            "leaves_out": [
+                "Entry requirements, sub-columns and field sets: add them when requests arrive incomplete",
+                "A request form: somebody with access to the board adds each card",
+            ],
+        },
     },
     "columns": [
         ("Submitted", "#6B7280", False),
@@ -89,32 +102,35 @@ DEAL_DESK = {
         ("Agree a data residency clause with Coral Coast Health", "They need a clause that names the region where patient data stays.",
          1, 1, "high", "jordan", ("Non-standard terms", "Closing soon"), [], 4, 3),
     ],
-    "card_fields": [("Customer", "text", [], False, "The customer whose deal waits for this.")],
+    "card_fields": [("Customer", "text", [], False, "The customer whose deal waits for this."), (
+        "Finance approval", "dropdown", ["Not needed", "Waiting", "Approved"], False, "Does finance have to agree, and has it?",
+        {"is_dimension": True, "choice_resolutions": {"Not needed": "not_applicable", "Waiting": "open", "Approved": "satisfied"}},
+    )],
     "card_field_values": {
-        "Approve a 200-store discount for Atlas Retail Group": {"Customer": "Atlas Retail Group"},
-        "Agree one contract for all Atlas Retail Group stores": {"Customer": "Atlas Retail Group"},
-        "Approve a volume discount for Brightwave Systems": {"Customer": "Brightwave Systems"},
-        "Answer Brightwave Systems' security questionnaire": {"Customer": "Brightwave Systems"},
-        "Answer Summit Financial's security questionnaire": {"Customer": "Summit Financial"},
+        "Approve a 200-store discount for Atlas Retail Group": {"Customer": "Atlas Retail Group", "Finance approval": "Approved"},
+        "Agree one contract for all Atlas Retail Group stores": {"Customer": "Atlas Retail Group", "Finance approval": "Not needed"},
+        "Approve a volume discount for Brightwave Systems": {"Customer": "Brightwave Systems", "Finance approval": "Waiting"},
+        "Answer Brightwave Systems' security questionnaire": {"Customer": "Brightwave Systems", "Finance approval": "Not needed"},
+        "Answer Summit Financial's security questionnaire": {"Customer": "Summit Financial", "Finance approval": "Not needed"},
         "Agree multi-year terms with Summit Financial": {"Customer": "Summit Financial"},
-        "Settle the flagged contract clause with Avon Insurance": {"Customer": "Avon Insurance"},
-        "Answer Avon Insurance's security questionnaire": {"Customer": "Avon Insurance"},
+        "Settle the flagged contract clause with Avon Insurance": {"Customer": "Avon Insurance", "Finance approval": "Not needed"},
+        "Answer Avon Insurance's security questionnaire": {"Customer": "Avon Insurance", "Finance approval": "Not needed"},
         "Approve a multi-year discount for Jeddah Retail": {"Customer": "Jeddah Retail"},
-        "Answer Cirrus Cloud's security questionnaire": {"Customer": "Cirrus Cloud"},
-        "Approve a prepayment discount for Cirrus Cloud": {"Customer": "Cirrus Cloud"},
+        "Answer Cirrus Cloud's security questionnaire": {"Customer": "Cirrus Cloud", "Finance approval": "Not needed"},
+        "Approve a prepayment discount for Cirrus Cloud": {"Customer": "Cirrus Cloud", "Finance approval": "Approved"},
         "Answer Coral Coast Health's security questionnaire": {"Customer": "Coral Coast Health"},
         "Approve a 200-user discount for Iberian Software": {"Customer": "Iberian Software"},
-        "Review Iberian Software's license terms": {"Customer": "Iberian Software"},
-        "Approve a competitive discount for Outback Mining": {"Customer": "Outback Mining"},
+        "Review Iberian Software's license terms": {"Customer": "Iberian Software", "Finance approval": "Not needed"},
+        "Approve a competitive discount for Outback Mining": {"Customer": "Outback Mining", "Finance approval": "Waiting"},
         "Review the liability cap Outback Mining asked for": {"Customer": "Outback Mining"},
         "Draft Acme Corp's annual license contract": {"Customer": "Acme Corp"},
         "Approve a three-year discount for Celtic Insurance": {"Customer": "Celtic Insurance"},
         "Answer Celtic Insurance's security questionnaire": {"Customer": "Celtic Insurance"},
         "Approve a package discount for Nordic Finance Group": {"Customer": "Nordic Finance Group"},
-        "Review Frankfurt Finance's data processing agreement": {"Customer": "Frankfurt Finance"},
-        "Review Vanguard Logistics' renewal and expansion terms": {"Customer": "Vanguard Logistics"},
+        "Review Frankfurt Finance's data processing agreement": {"Customer": "Frankfurt Finance", "Finance approval": "Not needed"},
+        "Review Vanguard Logistics' renewal and expansion terms": {"Customer": "Vanguard Logistics", "Finance approval": "Not needed"},
         "Approve a renewal discount for Vanguard Logistics": {"Customer": "Vanguard Logistics"},
-        "Agree a data residency clause with Coral Coast Health": {"Customer": "Coral Coast Health"},
+        "Agree a data residency clause with Coral Coast Health": {"Customer": "Coral Coast Health", "Finance approval": "Not needed"},
     },
     "swimlane_fields": [
         ("Lead", "text", [], True, False, "Who reviews these requests."),
@@ -140,7 +156,7 @@ DEAL_DESK = {
         ("Settle the flagged contract clause with Avon Insurance", "admin", "Waiting for the customer's counsel to answer.", None, "external", None, 2),
     ],
     "structure": {
-        "wip": {}, "sub_columns": {}, "placement": {}, "tracks": {}, "field_sets": [], "entry_requirements": {},
+        "wip": {}, "sub_columns": {}, "placement": {}, "tracks": {"In review": ["Finance approval"]}, "field_sets": [], "entry_requirements": {},
         "health": ("at_risk", "In review is one over its limit, four requests are back with the rep for changes, and one waits on a customer's counsel."),
     },
 }

@@ -527,7 +527,8 @@ List the sample boards in gallery order.
     "order": 2,
     "schema_version": 2,
     "date_anchor": "2026-03-15",
-    "child_sample_id": "deal_support"
+    "child_sample_id": "deal_support",
+    "recipe": null
   }
 ]
 ```
@@ -544,6 +545,7 @@ List the sample boards in gallery order.
 | `schema_version` | The export schema version of the file. |
 | `date_anchor` | The day the board's dates are measured from |
 | `child_sample_id` | *(1.3+)* The sample whose board holds this board's child cards, or `null`. When it is set, [`GET /boards/samples/{id}/bundle/`](#get-apiv1boardssamplesidbundle) returns the two boards linked. |
+| `recipe` | *(1.3+)* Set when the sample is a [ready setup for one job](../getting-started/sample-boards.md#recipes), or `null`. An object with `job` (string), `uses` and `leaves_out` (lists of strings: what the setup uses and what it deliberately leaves out). |
 
 **Yes, but:**
 
