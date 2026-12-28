@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { LaneViewProvider } from '../contexts/LaneViewContext'
 import { useLaneViewContext } from '../contexts/useLaneViewContext'
 import { DEFAULT_INSTANCE_FLAGS, InstanceFlagsContext } from '../contexts/InstanceFlagsContext'
-import { LANE_VIEW_WAIT_MS, useLaneView } from '../hooks/useLaneView'
+import { LANE_VIEW_RETRY_WAIT_MS, LANE_VIEW_WAIT_MS, useLaneView } from '../hooks/useLaneView'
 import { laneViewBody, lanesInMyOrder, withUsableSort } from '../utils/laneView'
 
 // #2705 — loading and saving My view: the wait before the first paint, the serial queue, and reset with Undo.
@@ -115,6 +115,17 @@ describe('useLaneView load', () => {
     second.resolve(answer(manual([2, 1])))
     await flush()
     expect(result.current).toMatchObject({ status: 'ready', retrying: false, view: manual([2, 1]) })
+  })
+
+  it('offers Try again once more when a retry never ends', async () => {
+    const { result } = await givenUp(29)
+    get.mockReturnValueOnce(deferred<LaneViewState>().promise)
+    act(() => { result.current!.retryLoad() })
+    await flush()
+    act(() => { vi.advanceTimersByTime(LANE_VIEW_RETRY_WAIT_MS - 1) })
+    expect(result.current?.retrying).toBe(true)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(result.current).toMatchObject({ status: 'failed', retrying: false, loadFailures: 2 })
   })
 
   it.each([

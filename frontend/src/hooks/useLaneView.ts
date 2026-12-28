@@ -6,6 +6,8 @@ import { laneViewBody } from "../utils/laneView";
 
 /** How long the board's skeleton waits for My view once the board itself is there (#2705). */
 export const LANE_VIEW_WAIT_MS = 2000;
+/** How long Try again stays busy before it can be pressed again: a request that never ends must not lock it. */
+export const LANE_VIEW_RETRY_WAIT_MS = 10000;
 /** Every My view toast shares it: the next change to the view replaces or removes the one before. */
 export const MY_VIEW_TOAST_KEY = "my-view";
 
@@ -98,9 +100,9 @@ class LaneViewStore {
     }
   };
   private fail() { this.set({ status: "failed", retrying: false, loadFailures: this.snap.loadFailures + 1 }); }
-  /** The board is shown without it. */
+  /** Stops waiting: the board is shown without it, or Try again is offered again. */
   giveUp = () => {
-    if (this.snap.status !== "loading") return;
+    if (this.snap.status !== "loading" && !this.snap.retrying) return;
     this.gaveUpSeq = this.loadSeq;
     this.fail();
   };
@@ -248,6 +250,11 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
     const t = setTimeout(store.giveUp, LANE_VIEW_WAIT_MS);
     return () => clearTimeout(t);
   }, [store, enabled, waiting, boardReady]);
+  useEffect(() => {
+    if (!snap.retrying) return;
+    const t = setTimeout(store.giveUp, LANE_VIEW_RETRY_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [store, snap.retrying]);
 
   // Undo belongs to the board it was offered on, and to the state the reset left.
   const shown = useRef<LaneViewStore | null>(null);

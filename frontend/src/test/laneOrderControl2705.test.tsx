@@ -260,6 +260,18 @@ describe('Who sees this order (#2705)', () => {
     expect(trigger()).toHaveFocus()
   })
 
+  it('does not pull focus back after it left Try again', async () => {
+    let answer!: (v: LaneViewState) => void
+    get.mockReturnValueOnce(new Promise((res) => { answer = res }))
+    await renderControl()
+    await waitFor(() => expect(document.querySelector('[data-status-line="myview-load"]')).not.toBeNull(), { timeout: LANE_VIEW_WAIT_MS + 1000 })
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    await act(async () => { retry.focus(); retry.blur() })
+    await act(async () => { answer({ view: null, board_order_change: null }) })
+    expect(retry).not.toBeInTheDocument()
+    expect(document.body).toHaveFocus()
+  })
+
   it('says a failed save, keeps the order, never claims it was saved, and Try again sends it', async () => {
     put.mockRejectedValueOnce(new Error('500'))
     const { user } = await renderControl()

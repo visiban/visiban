@@ -271,6 +271,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
     if (document.activeElement && document.activeElement !== document.body) return;
     reachableTrigger(triggerRef.current)?.focus();
   });
+  // Focus that leaves a button which stays was moved by the person. A removal blurs it too, so look a moment later.
+  const forgetIfStillThere = (b: HTMLButtonElement) => queueMicrotask(() => { if (b.isConnected && pressedMyView.current === b) pressedMyView.current = null; });
   const myViewAction = (run?: () => void) => (e: ReactMouseEvent<HTMLButtonElement>) => { pressedMyView.current = e.currentTarget; run?.(); };
 
   // #2705 — "Compare with board order", also where "See the new board order" lands. The button that opened it can be
@@ -436,7 +438,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
           ))}
         </div>
       ))}
-      {loadFailed && <MyViewFailure line="myview-load" text={notLoaded} count={myView.loadFailures} busy={myView.retrying} onFocus={(e) => { pressedMyView.current = e.currentTarget; }} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(myView.retryLoad)} />}
+      {loadFailed && <MyViewFailure line="myview-load" text={notLoaded} count={myView.loadFailures} busy={myView.retrying} onFocus={(e) => { pressedMyView.current = e.currentTarget; }} onBlur={(e) => forgetIfStillThere(e.currentTarget)} className={lineCls("myview-load", "max-[599px]:sr-only")} onRetry={myViewAction(myView.retryLoad)} />}
       {unsaved && <MyViewFailure line="myview-save" text={NOT_SAVED} count={myView!.saveFailures} className={lineCls("myview-save", "max-[599px]:sr-only")} onRetry={myViewAction(myView?.retrySave)} />}
     </>
   );
@@ -675,12 +677,12 @@ function ScopeSwitch({ mine, blocked, onChange }: { mine: boolean; blocked: stri
 }
 
 /** My view did not load or save (#2705). Keyed by `count`, so a retry that fails again is said again. */
-function MyViewFailure({ line, text, count, busy = false, className, onRetry, onFocus }: { line: string; text: string; count: number; busy?: boolean; onFocus?: (e: ReactFocusEvent<HTMLButtonElement>) => void; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
+function MyViewFailure({ line, text, count, busy = false, className, onRetry, onFocus, onBlur }: { line: string; text: string; count: number; busy?: boolean; onFocus?: (e: ReactFocusEvent<HTMLButtonElement>) => void; onBlur?: (e: ReactFocusEvent<HTMLButtonElement>) => void; className: string; onRetry: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
   return (
     <div data-status-line={line} className={`flex flex-wrap items-center gap-x-2 text-xs ${className}`}>
       <span role="alert" className="min-w-0 text-danger"><span key={count}>{text}</span></span>
       {/* aria-disabled, not disabled: focus stays on the button while it runs. */}
-      <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${linkButton} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:no-underline`} onFocus={onFocus} onClick={(e) => { if (!busy) onRetry(e); }}>{busy ? "Retrying…" : "Try again"}</button>
+      <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${linkButton} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:no-underline`} onFocus={onFocus} onBlur={onBlur} onClick={(e) => { if (!busy) onRetry(e); }}>{busy ? "Retrying…" : "Try again"}</button>
     </div>
   );
 }
