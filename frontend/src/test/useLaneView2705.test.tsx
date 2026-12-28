@@ -129,6 +129,21 @@ describe('useLaneView load', () => {
   })
 
   it.each([
+    ['takes no late view that is on from', 30, (d: ReturnType<typeof deferred<LaneViewState>>) => d.resolve(answer(manual([2, 1])))],
+    ['does not count twice a late failure from', 31, (d: ReturnType<typeof deferred<LaneViewState>>) => d.reject(new Error('500'))],
+  ])('%s a retry that was given up on', async (_name, id, end) => {
+    const { result } = await givenUp(id)
+    const second = deferred<LaneViewState>()
+    get.mockReturnValueOnce(second.promise)
+    act(() => { result.current!.retryLoad() })
+    await flush()
+    act(() => { vi.advanceTimersByTime(LANE_VIEW_RETRY_WAIT_MS) })
+    end(second)
+    await flush()
+    expect(result.current).toMatchObject({ status: 'failed', view: null, retrying: false, loadFailures: 2 })
+  })
+
+  it.each([
     ['while the retry runs', 25, true],
     ['after the retry answered', 26, false],
   ])('ignores the first answer when it arrives %s', async (_name, id, whileRunning) => {
