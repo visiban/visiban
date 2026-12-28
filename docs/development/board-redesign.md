@@ -273,7 +273,7 @@ Shift+click, Shift+Enter or the card menu's Summary item opens the **editable su
 - pinned fields of every type edit in place (a checkbox as a switch, the others in a popover with **Save**, #2921); the per-column time and history moved to the opened card;
 - actions: Open card (primary), **Move to…** (with the admin override).
 
-The read-only mode (the pointer resting 600 ms, or a touch long-press, #2920) is a non-modal dialog that shows the same signals in words, the hint "Shift+Enter to edit · Enter to open" and one control, **Edit**, which switches it to the editable mode. It was `role="tooltip"` until #2920; a tooltip may not contain a button.
+The read-only mode (the pointer resting 600 ms, or a touch long-press on a tablet, #2920) is a non-modal dialog that shows the same signals in words, the hint "Shift+Enter to edit · Enter to open" and one control, **Edit**, which switches it to the editable mode. It was `role="tooltip"` until #2920; a tooltip may not contain a button.
 
 Placement, focus return and Escape follow § Card detail sheet placement. Clicking another card swaps the peek (§ Swapping the open card).
 

@@ -102,6 +102,8 @@ describe('PhoneBoard (#2277)', () => {
       fireEvent.pointerUp(face, touch)
       expect(onCardClick).toHaveBeenCalledTimes(1)
       expect(onCardClick).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), undefined)
+      // The sheet returns focus to its opener, so the held card must be the one focused.
+      expect(document.activeElement).toBe(face)
     } finally {
       vi.useRealTimers()
     }

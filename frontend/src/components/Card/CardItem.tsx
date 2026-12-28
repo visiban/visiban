@@ -1638,6 +1638,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         if (openOnHold) {
           longPressOpenedAt.current = Date.now();
           holdOpened.current = true;
+          // The canceled touchend never focuses the card, as a tap would: without this, closing the
+          // sheet returns focus to whatever held it before.
+          e.currentTarget.focus({ preventScroll: true });
           onClick?.();
           return;
         }
