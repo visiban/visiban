@@ -163,7 +163,7 @@ export default function GroupAccessTab({
                         ? <AccessBadge wrap variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
                         : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "lowers"} inherited role` : "Direct"} />}
                     </td>
-                    <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full max-sm:min-w-0 text-right max-sm:text-left">
+                    <td role="cell" className="px-4 sm:pl-0 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full max-sm:min-w-0 text-right max-sm:text-left">
                       {!m.is_inherited ? (
                         locked ? null : editing === m.user.id ? (
                           <span
