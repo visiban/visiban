@@ -102,6 +102,8 @@ export const moveCard = (boardId: number, cardId: number, data: {
   version?: number;
   /** Gated stages (#1102): omitted keeps the sub-column within a column and starts at 0 in a new one. */
   gates_passed?: number;
+  /** Why the card goes back a sub-column (#1102); the server ignores it when the move reopens no step. */
+  gate_reason?: string;
   /** Required by the server on the assignee override (#1923). */
   override_reason?: string;
 }, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo; entry_unmet?: EntryUnmetItem[] }>(

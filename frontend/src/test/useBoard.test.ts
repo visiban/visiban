@@ -1875,6 +1875,18 @@ describe('useBoard', () => {
     expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 11, swimlane_id: 20, position: 0, override_reason: 'Again' }, true)
   })
 
+  it('sends gate_reason only when given one (#1102)', async () => {
+    const board = makeBoard()
+    mockGetBoardFull.mockResolvedValue(board)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], position: 0 } })
+    await act(async () => { await result.current.moveCard(100, 11, 20, 0, 0) })
+    expect(mockMoveCard.mock.lastCall![2]).not.toHaveProperty('gate_reason')
+    await act(async () => { await result.current.moveCard(100, 11, 20, 0, 0, 'Rework') })
+    expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ gates_passed: 0, gate_reason: 'Rework' })
+  })
+
   it('forceMoveCard rolls back and surfaces a generic move_failed when the retry fails with an unknown code', async () => {
     const board = makeBoard()
     mockGetBoardFull.mockResolvedValue(board)

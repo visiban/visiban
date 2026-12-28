@@ -100,6 +100,71 @@ class MoveGateTests(_StageBase):
         reopened = CardGateTransition.objects.filter(kind="reopen").order_by("id")
         self.assertEqual([(r.from_index, r.to_index) for r in reopened], [(2, 1), (1, 0)])
 
+    def test_gate_reason_is_stored_on_every_reopened_gate_and_broadcast(self):
+        self.move(self.stage, gates_passed=2)
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.move(self.stage, gates_passed=0, gate_reason="  Legal asked for changes ")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        reopened = CardGateTransition.objects.filter(kind="reopen")
+        self.assertEqual([r.reason for r in reopened], ["Legal asked for changes"] * 2)
+        self.assertEqual([t["reason"] for t in resp.data["gate_transitions"]], ["Legal asked for changes"] * 2)
+        frames = [c.args[2] for c in self.broadcast.call_args_list if c.args[1] == "card.moved"]
+        self.assertEqual(
+            [t["reason"] for t in frames[-1]["gate_transitions"]], ["Legal asked for changes"] * 2,
+        )
+        timeline = self.client.get(f"/api/v1/boards/{self.board.pk}/cards/{self.card.pk}/timeline/")
+        self.assertEqual(
+            [e["data"]["reason"] for e in timeline.json()["results"] if e["event_type"] == "gate_reopened"],
+            ["Legal asked for changes"] * 2,
+        )
+
+    def test_going_back_without_a_reason_still_works(self):
+        for sent in ({}, {"gate_reason": None}, {"gate_reason": "   "}):
+            with self.subTest(sent=sent):
+                self.move(self.stage, gates_passed=1)
+                resp = self.move(self.stage, gates_passed=0, **sent)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(resp.data["gate_transitions"][0]["reason"], "")
+
+    def test_gate_reason_is_ignored_when_the_move_reopens_nothing(self):
+        # Entering a stage passes gates; so does a step forward. A plain column has none.
+        self.assertEqual(self.move(self.stage, gates_passed=1, gate_reason="x").status_code, 200)
+        self.assertEqual(self.move(self.stage, gates_passed=2, gate_reason="x").status_code, 200)
+        self.assertEqual(self.move(self.stage, gate_reason="x").status_code, 200)
+        # Leaving a stage for an earlier column reopens no gate either.
+        self.assertEqual(self.move(self.plain, gate_reason="x").status_code, 200)
+        self.assertEqual(set(CardGateTransition.objects.values_list("kind", "reason")), {("pass", "")})
+        self.assertEqual(set(CardMovement.objects.values_list("notes", flat=True)), {""})
+
+    def test_a_bad_gate_reason_is_a_400_and_moves_nothing(self):
+        self.move(self.stage, gates_passed=2)
+        for bad in (5, ["x"], {"a": 1}, True, "x" * 501, "a\x00b"):
+            with self.subTest(bad=str(bad)[:20]):
+                resp = self.move(self.stage, gates_passed=0, gate_reason=bad)
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.data["code"], "invalid_gate_reason")
+                self.assertTrue(resp.data["detail"].startswith("gate_reason: "))
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.gates_passed, 2)
+        self.assertEqual(self.move(self.stage, gates_passed=0, gate_reason="x" * 500).status_code, 200)
+
+    def test_a_caller_who_may_not_move_never_gets_a_400_about_the_reason(self):
+        for role, status in (("viewer", 403), ("collaborator", 403), (None, 404)):
+            with self.subTest(role=role):
+                caller = User.objects.create_user(username=f"caller1102{role}", password="pass")
+                if role:
+                    BoardMembership.objects.create(board=self.board, user=caller, role=role)
+                self.client.force_authenticate(caller)
+                self.assertEqual(self.move(self.stage, gate_reason=5).status_code, status)
+
+    def test_the_share_view_never_carries_a_gate_reason(self):
+        self.move(self.stage, gates_passed=1)
+        self.move(self.stage, gates_passed=0, gate_reason="share-leak-1102.x")
+        token = self.client.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        resp = APIClient().get(f"/api/share/{token}/")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertNotIn("share-leak-1102.x", resp.content.decode())
+
     def test_reorder_and_lane_change_keep_gates_passed(self):
         self.move(self.stage, gates_passed=1)
         other = Swimlane.objects.create(board=self.board, name="Other", position=1)

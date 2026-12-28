@@ -24,8 +24,8 @@ export interface BoardContextType {
   getLastFullFetchAt?: () => number | null;
   /** Re-reads the archived-card count, even when the one on screen is 0 (#2089). */
   recountArchivedCards?: () => void;
-  /** `gatesPassed` (#1102): the target sub-column of a gated stage; omitted = server default. */
-  moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome>;
+  /** `gatesPassed` (#1102): the target sub-column of a gated stage; omitted = server default. `gateReason`: the optional reason for going back. */
+  moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, gateReason?: string) => Promise<MoveOutcome>;
   forceMoveCard: (reason?: string) => Promise<MoveOutcome | void>;
   forceMoveCardTo: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
   /** "Fill in and move" (#2571): the refused move again, without force. Optional so test mocks need not provide it. */

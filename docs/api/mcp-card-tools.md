@@ -239,6 +239,7 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 - `position` (default `0`)
 - `version` (integer, optional, *added in 1.3*): the card's `version` from a prior read, which makes the move fail with `version_conflict` if the card changed since (see [Optimistic concurrency](#optimistic-concurrency)).
 - `gates_passed` (integer, optional, *added in 1.3*): the sub-column of the target column to put the card in, `0` for the first. Omitted, the card keeps its sub-column within the same column and starts at `0` in a new one.
+- `gate_reason` (string, optional, *added in 1.3*): why the card goes back a sub-column, at most 500 characters. Stored as `reason` on each `reopen` in `gate_transitions`, and visible to everyone on the board. Ignored when the move does not go back.
 
 **Returns:** `{"card": <card>, "movement": <movement-or-null>}`, plus `gate_transitions` (*added in 1.3*) when the move crosses a sub-column gate.
 

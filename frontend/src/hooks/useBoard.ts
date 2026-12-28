@@ -1044,6 +1044,7 @@ export function useBoard() {
     swimlaneId: number,
     position: number,
     gatesPassed?: number,
+    gateReason?: string,
   ): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
 
@@ -1085,6 +1086,7 @@ export function useBoard() {
       const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position, version: cardVersion,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
+        ...(gateReason ? { gate_reason: gateReason } : {}),
       });
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).

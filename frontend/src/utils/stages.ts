@@ -64,6 +64,16 @@ export function splitCellBySubColumn<T extends Pick<Card, "gates_passed" | "posi
   return out.map((list) => list.sort((a, b) => a.position - b.position));
 }
 
+/** Whether moving `card` to sub-column `gatesPassed` of `column` sends it back within its own column, which reopens steps (#1102). */
+export function movesBackWithinColumn(
+  card: Pick<Card, "column" | "gates_passed">,
+  column: Pick<Column, "id" | "sub_columns"> | undefined,
+  gatesPassed: number | undefined,
+): boolean {
+  if (!column || gatesPassed === undefined || column.id !== card.column) return false;
+  return gatesPassed < cardSubColumnIndex(card, column);
+}
+
 /** Gates still open on a card in this stage: the sub-columns after its own. */
 export function gatesOpen(card: Pick<Card, "gates_passed">, column: Pick<Column, "sub_columns">): number {
   const n = stageSubColumns(column).length;

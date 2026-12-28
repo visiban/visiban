@@ -18,6 +18,7 @@ export function measure(rowEl: Element, minTitle: number) {
     if (!IDS.test(id) || id.endsWith('-sr')) return
     const r = el.getBoundingClientRect()
     if (r.width < 1) return
+    if (getComputedStyle(el).visibility === 'hidden') return // #2924: a dropped `+1` is hidden, not drawn
     if (el.closest('[data-testid="card-metadata-row"]') && r.top >= clipRect.bottom - 0.5) return // dropped whole
     items.push({ id, el: el as HTMLElement, r })
   })
@@ -31,6 +32,7 @@ export function measure(rowEl: Element, minTitle: number) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const parent = (n as Text).parentElement!
       if (parent.closest('.sr-only') || !n.textContent!.trim()) continue
+      if (parent.closest('[data-drop-word]') && getComputedStyle(parent).position === 'absolute') { droppedText.add(it.id); continue } // #2924: the lead's word, sr-only
       const range = document.createRange(); range.selectNodeContents(n)
       for (const r of Array.from(range.getClientRects())) {
         if (r.width < 1) continue

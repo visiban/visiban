@@ -1,6 +1,6 @@
 import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
-import { cardSubColumnIndex, currentStopIndex, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { useToast } from "../../contexts/useToast";
@@ -19,6 +19,7 @@ import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
@@ -72,6 +73,8 @@ interface Props {
     position: number,
     /** The target sub-column on a gated stage (#2278); omitted on a plain column. */
     gatesPassed?: number,
+    /** Why the card goes back a sub-column (#1102). */
+    gateReason?: string,
   ) => Promise<{ ok?: boolean; error?: unknown } | void>;
   /**
    * Admin override for a soft-limit refusal (useBoard.forceMoveCardTo). The
@@ -187,6 +190,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const gateArg = targetGates === undefined ? [] as [] : [targetGates] as [number];
   const [pickedSwimlane, setTargetSwimlane] = useState<number | null>(null);
   const targetSwimlane = pickedSwimlane ?? card.swimlane;
+  // #1102: offered, and sent, only while the chosen place sends the card back within its column and lane. A lane
+  // change is a movement, whose history entry has no place for the reason.
+  const [gateReason, setGateReason] = useState("");
+  const movesBack = targetSwimlane === card.swimlane && movesBackWithinColumn(card, board.columns.find((c) => c.id === targetColumn), targetGates);
+  const sentGateReason = movesBack ? gateReason.trim() : "";
   // #2956: which columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open form pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -593,7 +601,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const sent = placeRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
-      const result = await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
+      const result = sentGateReason
+        ? await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
+        : await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
       if (result && result.ok === false) {
         if (outdatedRefusal(sent, result.error)) return;
         setMoveError(moveFailureMessage(result.error));
@@ -924,6 +934,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                 options={board.swimlanes.map((s) => ({ value: String(s.id), label: s.name }))}
               />
             </div>
+            {movesBack && <GateReasonField value={gateReason} onChange={setGateReason} disabled={moving} />}
             <MoveRefusalNote id={`${refusalId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
             <div id={refusalId} role="alert" className={moveError ? "text-sm" : "sr-only"}>
               {moveError ? (
@@ -999,7 +1010,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
               aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined}
-              onClick={movesPaused ? undefined : () => { setTargetKey(null); setTargetSwimlane(null); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
+              onClick={movesPaused ? undefined : () => { setTargetKey(null); setGateReason(""); setTargetSwimlane(null); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
               className="focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent rounded-md px-4 py-2 text-sm min-h-[44px] sm:min-h-0"
             >
               Move to…

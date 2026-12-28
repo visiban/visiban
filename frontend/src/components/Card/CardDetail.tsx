@@ -49,7 +49,7 @@ import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, add
 import type { AttachmentUploadOptions } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
-import { cardSubColumnIndex, currentStopIndex, isGatedStage, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
+import { cardSubColumnIndex, currentStopIndex, isGatedStage, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
 import { PALETTE_COLORS, PRIORITY_COLORS, readableTextOn } from "../../constants/colors";
 import ColorSwatchPicker from "../Common/ColorSwatchPicker";
@@ -112,6 +112,7 @@ import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds, entryMode, entryNeedLabel } from "../../utils/entryRequirements";
+import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { importedNote } from "../../utils/importedHistory";
@@ -184,7 +185,7 @@ interface Props {
   onUpdated: (card: Card, opts?: { patched?: boolean }) => void;
   onArchived: (cardId: number) => void;
   /** `gatesPassed` only for a chosen sub-column stop of a split stage (#1102); omitted is the server default. */
-  onMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome | void>;
+  onMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, gateReason?: string) => Promise<MoveOutcome | void>;
   // Admin override for a limit-refused move, with the popover's own target
   // (useBoard.forceMoveCardTo). The Move-blocked toast's override is outside
   // this panel's focus trap (#1732), so keyboard users cannot reach it while
@@ -784,6 +785,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Undefined for a plain column.
   const moveTargetGates = moveTarget?.gatesPassed;
   const [moveTargetSwimlane, setMoveTargetSwimlane] = useState<number | null>(null);
+  // #1102: offered, and sent, only while the chosen place sends the card back within its column and lane. A lane
+  // change is a movement, whose history entry has no place for the reason.
+  const [gateReason, setGateReason] = useState("");
+  const movesBack = moveTargetSwimlane === localCard.swimlane
+    && movesBackWithinColumn(localCard, board.columns.find((c) => c.id === moveTargetColumn), moveTargetGates);
+  const sentGateReason = movesBack ? gateReason.trim() : "";
   // #2956: the columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open popover pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -1463,7 +1470,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // (limit wording only for limit codes, #1761).
       const gates = moveTargetGates;
       // The fifth argument only for a sub-column stop, so plain moves keep their call shape.
-      const result = gates === undefined
+      const result = sentGateReason
+        ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates, sentGateReason)
+        : gates === undefined
         ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
@@ -2233,6 +2242,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setMovePopoverAnchor({ top: rect.bottom + 4, left });
     }
     setMoveTargetKey(ownMoveKey);
+    setGateReason("");
     setMoveTargetSwimlane(localCard.swimlane);
     setMovePopoverError(null);
     setMoveRefusalFrom(null);
@@ -4663,6 +4673,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 disabled={moveForcing}
               />
             </div>
+            {movesBack && <GateReasonField value={gateReason} onChange={setGateReason} disabled={moveForcing || moveSubmitting} />}
             <MoveRefusalNote id={`${moveErrorId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveTargetColumn !== null && !movePopoverError ? moveRefusals?.get(moveTargetColumn) : undefined} emptyOffset="empty:-mb-3" />
             <PlannedMoveWarning text={plannedMoveWarningText(localCard, board.columns.find((c) => c.id === moveTargetColumn && c.id !== localCard.column), firstColumnId(board.columns), todayInTimezone(userTimezone))} />
             <div className="flex flex-col items-start gap-1">
@@ -4727,7 +4738,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               )}
             </div>
             {/* One Cancel and one submit at a time: the reason box has its own (#1923). */}
-            {!overrideReasonOpen && <div className="flex gap-3 justify-end">
+            {!overrideReasonOpen && <div className="sticky -bottom-4 -mb-4 pb-4 pt-1 bg-surface flex gap-3 justify-end">
               <button
                 onClick={() => closeMovePopover()}
                 disabled={moveForcing}

@@ -80,7 +80,7 @@ from .errors import (
     InvalidGatesPassed, InvalidPosition, InvalidVersion, MoveNotPermitted, NotPermitted, SwimlaneNotFound,
     SwimlaneWeightLimitExceeded, SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded,
     UseMoveEndpoint, VersionConflict, WeightLimitExceeded, WipHardBlocked,
-    WipLimitExceeded, clean_override_reason, EntryRequirementsUnmet,
+    WipLimitExceeded, clean_gate_reason, clean_override_reason, EntryRequirementsUnmet,
 )
 
 logger = logging.getLogger(__name__)
@@ -1892,7 +1892,7 @@ KEEP_COLUMN = object()
 def move_card(
     *, actor, board, card_id, target_column_id, target_swimlane_id, position,
     render, expected_version=None, force=False, role=None, gates_passed=None,
-    override_reason=None,
+    override_reason=None, gate_reason=None,
 ):
     """Move a card to a column/swimlane/position, writing a ``CardMovement``.
 
@@ -1945,6 +1945,12 @@ def move_card(
     which is the lock the stage settings save holds while it rewrites them,
     so a move never sees a half-edited stage.
 
+    ``gate_reason`` (#1102) is the mover's optional reason for sending the card
+    back. It is stored on every gate this move reopens. A move that reopens
+    none ignores it, as ``override_reason`` is ignored when no limit was
+    overridden, so a client need not predict the outcome; a malformed value is
+    still a 400.
+
     ``force`` only ever relaxes a *soft* limit, and only for a board admin.
     Hard WIP mode is evaluated before ``force`` is consulted at all, so no role
     can override it.
@@ -1980,7 +1986,7 @@ def move_card(
                 target_column_id=target_column_id, target_swimlane_id=target_swimlane_id,
                 position=position, render=render, expected_version=expected_version,
                 force=force, role=role, gates_passed=gates_passed,
-                override_reason=override_reason,
+                override_reason=override_reason, gate_reason=gate_reason,
             )
         except _CardChangedBeforeLock as exc:
             current_version = exc.current_version
@@ -2601,6 +2607,7 @@ def _read_card_for_move(card_id, board):
 def _move_card_attempt(
     *, actor, board, card_id, target_column_id, target_swimlane_id, position,
     render, expected_version, force, role, gates_passed=None, override_reason=None,
+    gate_reason=None,
 ):
     """One locked attempt at ``move_card``; see its docstring for the contract."""
     board_id = board.id
@@ -2668,6 +2675,7 @@ def _move_card_attempt(
         target_swimlane = _board_scoped(Swimlane, target_swimlane_id, board, SwimlaneNotFound)
         # After the role, assignment and lookup checks (#1923).
         override_reason = clean_override_reason(override_reason)
+        gate_reason = clean_gate_reason(gate_reason)
 
         cells = {
             (card.column_id, card.swimlane_id),
@@ -2852,10 +2860,13 @@ def _move_card_attempt(
         card.refresh_from_db(fields=["version"])
         # On entering a stage the card starts at 0, so the gates it passes are
         # counted from 0, not from its position in the stage it left.
+        gates_start = 0 if column_changed else from_gates
         transitions = write_gate_transitions(
             card=card, column=target_column, sub_columns=target_subs,
-            from_index=0 if column_changed else from_gates, to_index=to_gates,
+            from_index=gates_start, to_index=to_gates,
             actor=actor, cause=CardGateTransition.Cause.MOVE, movement=movement,
+            # The reason explains sending the card back; a pass has none (#1102).
+            reason=gate_reason if to_gates < gates_start else "",
         )
         sibling_positions = _shifted_sibling_positions(
             board=board, card_id=card.pk, cells=cells, positions_before=positions_before,

@@ -10,6 +10,13 @@ describe("gateTransitionLabel (#2365)", () => {
     expect(gateTransitionLabel({ ...gate, kind: "reopen", sub_column_name: "Doing", to_index: 0 })).toBe("Moved back to Doing in Build");
   });
 
+  it("adds the reason given for going back, and never one on a pass or a remap (#1102)", () => {
+    const back = { ...gate, kind: "reopen" as const, sub_column_name: "Doing", to_index: 0, reason: "Legal asked for changes" };
+    expect(gateTransitionLabel(back)).toBe("Moved back to Doing in Build. Reason: Legal asked for changes");
+    expect(gateTransitionLabel({ ...back, kind: "pass" })).toBe("Moved to Doing in Build");
+    expect(gateTransitionLabel({ ...back, cause: "stage_edited" })).toBe("Now in Doing in Build (column edited)");
+  });
+
   it("falls back to the 1-based position and drops a missing stage name", () => {
     expect(gateTransitionLabel({ ...gate, sub_column_name: "", column_name: "" })).toBe("Moved to sub-column 2");
   });

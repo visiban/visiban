@@ -25,7 +25,7 @@ At Dense:
 
 - Labels, checklist, attachments, the reference link and the full due date are not drawn, and weight shows only under an active weight limit. A screen reader hears each in the card's name. The hover peek shows the due date, labels, checklist progress, weight, attachments and reference link; the summary and detail panel show the labels and due date.
 - Priority, the description icon, the moved-N-days text and the recently-moved dot are not drawn.
-- When the row is too narrow, items give way whole, never overlapping or wrapping: the pinned field turns into `+1`, then the secondary marks and idle days (*· 43d*) drop, then the `+1`, then the status word (its symbol stays). The title keeps at least 8 characters and the assignee avatar is always whole and last; only in a sub-column too narrow for both does the title shorten further.
+- When the row is too narrow, items give way whole, never overlapping or wrapping: the pinned field turns into `+1`, then the secondary marks and idle days (*· 43d*) drop, then the status word (its symbol stays, and screen readers still hear the word). The assignee avatar is always whole and last. The title keeps at least 8 characters, and shortens further only in a very narrow column, to leave room for the status symbol, the `+1` and the avatar.
 
 With [Card layout](#card-layout) set to **Compact**, density also sets each one-line card's height and narrowest width, so it decides how many cards sit across a cell: Comfortable 36 px tall and at least 20rem wide, Standard 30 px and 17.5rem, Dense 26 px and 12rem. On a touch screen a Compact card is at least 46 px tall and 4rem wider.
 
@@ -41,7 +41,7 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 - If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips. Hover `+N` to read every hidden field in full (screen readers hear them too).
 - At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`.
-- In a narrow column the `+1` drops too, so a narrow Dense card can show no field mark at all. The value is still in the card's name for screen readers, and in the card summary and detail panel.
+- The `+1` stays in a narrow column, beside the status symbol. Two kinds of card can lose it: one that shows **Reassign**, because the chip and the title come first, and one too narrow for a readable title beside the marks (under about 130 px, or 180 px on a touch screen; 10 to 25 px more when the card shows a weight). The value is then still in the card's name for screen readers, and in the card summary and detail panel.
 
 **Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 

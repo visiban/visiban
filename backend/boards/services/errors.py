@@ -179,24 +179,48 @@ class InvalidOverrideReason(CardServiceError):
         return {"override_reason": [self.detail]}
 
 
-def clean_override_reason(value):
+class InvalidGateReason(CardServiceError):
+    """``gate_reason`` is not a string, too long, or holds a NUL byte (#1102).
+
+    ``code`` and ``detail``, like the move's other gate field
+    (``InvalidGatesPassed``), so both transports carry one machine-readable code.
+    """
+
+    status = 400
+
+    def __init__(self, detail: str):
+        self.detail = detail
+        super().__init__(detail)
+
+    def body(self) -> dict:
+        return {"code": "invalid_gate_reason", "detail": f"gate_reason: {self.detail}"}
+
+
+def clean_override_reason(value, *, error=InvalidOverrideReason):
     """Validate the optional ``override_reason`` transport field (#1923).
 
     The boundary check every transport shares: ``None``/absent is "no reason";
     otherwise a string, stripped, at most 500 characters, no NUL byte.
+    ``gate_reason`` (#1102) follows the same rule through ``clean_gate_reason``,
+    which only differs in its 400.
     """
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise InvalidOverrideReason("Not a valid string.")
+        raise error("Not a valid string.")
     if "\x00" in value:
-        raise InvalidOverrideReason("Null characters are not allowed.")
+        raise error("Null characters are not allowed.")
     value = value.strip()
     if len(value) > OVERRIDE_REASON_MAX_LENGTH:
-        raise InvalidOverrideReason(
+        raise error(
             f"Ensure this field has no more than {OVERRIDE_REASON_MAX_LENGTH} characters."
         )
     return value
+
+
+def clean_gate_reason(value):
+    """Validate the optional ``gate_reason`` of a move (#1102)."""
+    return clean_override_reason(value, error=InvalidGateReason)
 
 
 # ---------------------------------------------------------------------------

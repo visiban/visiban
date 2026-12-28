@@ -785,6 +785,35 @@ describe('CardSummary on a gated stage (#2278)', () => {
     expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 1)
   })
 
+  it('offers an optional reason only for a move back a sub-column, and sends it trimmed (#1102)', async () => {
+    const p = setup({ board: gatedBoard, card: { ...gatedCard, gates_passed: 1 } as unknown as Card })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    const select = screen.getByLabelText(/, Column$/)
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(select, 'Qualified: Doing')
+    await userEvent.type(screen.getByLabelText('Reason (optional)'), ' Budget not confirmed ')
+    // A place that reopens nothing hides the box and never sends what was typed.
+    pickOption(select, 'Discovery')
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(select, 'Qualified: Doing')
+    // Another lane too: that is a movement, whose history entry could not show the reason.
+    const lane = screen.getByLabelText(/, Swimlane$/)
+    const own = lane.textContent!
+    pickOption(lane, optionTexts(lane).find((t) => t !== own)!)
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(lane, own)
+    await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+    expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 0, 'Budget not confirmed')
+  })
+
+  it('moves back with no reason in one press (#1102)', async () => {
+    const p = setup({ board: gatedBoard, card: { ...gatedCard, gates_passed: 1 } as unknown as Card })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    pickOption(screen.getByLabelText(/, Column$/), 'Qualified: Doing')
+    await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+    expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 0)
+  })
+
   it('marks the current sub-column with aria-current only, in a list (G7)', () => {
     setup({ board: gatedBoard, card: gatedCard })
     const list = screen.getByTestId('card-summary-sub-columns')

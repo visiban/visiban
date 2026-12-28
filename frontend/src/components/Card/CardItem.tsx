@@ -55,7 +55,7 @@ import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../.
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { contentWidth, useContentWidth } from "../../hooks/useContentWidth";
-import { useRowDropPlan } from "../../hooks/useRowDropPlan";
+import { textPx, useRowDropPlan } from "../../hooks/useRowDropPlan";
 import { DENSE_ORDER, type RowDropId } from "./rowDrop";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { BlockedFilledIcon, CheckIcon } from "../Common/StatusIcons";
@@ -270,8 +270,8 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 
 // #3314: the lead of the Dense one-row face's metadata cluster. `shrink-0 whitespace-nowrap` keeps its text on one line
 // and its box at content width, so neighbors never overprint it; the row (`flex-wrap overflow-hidden`, one line tall)
-// wraps an item that does not fit onto a second, clipped line, so items drop whole, last first. Inside the lead,
-// `flex-wrap h-4` (with the lead's `max-w-full`) does the same to the word (glyph stays, word drops; the word and its
+// wraps an item that does not fit onto a second, clipped line, so items drop whole, last first. With a pinned field the
+// drop plan drops the lead's word itself (#2924, DENSE_WORD_DROPPED); without one, inside the lead `flex-wrap h-4` (with the lead's `max-w-full`) does the same to the word (glyph stays, word drops; the word and its
 // sr-only twin stay in the DOM for the accessible name).
 // #3317: the Compact row's vertical padding per density, so the card is 36 / 30 / 26 px with its 1 px borders.
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
@@ -284,6 +284,13 @@ const DENSE_DROPPED: readonly (readonly [RowDropId, string])[] = [
   ["sec-stale", "[&>[data-drop-id=sec-stale]]:order-[10]"],
   ["sec-entry", "[&>[data-drop-id=sec-entry]]:order-[10]"],
 ];
+// #2924: the lead's word drops so the `+1` stays; only its glyph is drawn, and the word is still spoken.
+const DENSE_WORD_DROPPED = " [&_[data-drop-word]]:sr-only [&>[data-drop-fixed]]:content-center";
+// #2924: a lead with no glyph (planned, entry requirements) ellipsizes a little earlier, beside the `+1`.
+const DENSE_TEXT_LEAD_CAP = " [&>[data-drop-text]]:max-w-[calc(100%-1.25rem)]";
+// #2924: in a row this narrow the lead's glyph, the `+1`, a three-digit weight and the owner can need more than the
+// wrapper's 60%; they may have all the title's 3rem (and its 4 px gap) leaves.
+const DENSE_NARROW_WRAP = " [@container(min-width:6.5rem)_and_(max-width:8.5rem)]:max-w-[max(60%,calc(100%-3.25rem))]";
 // #3329: the field or `+1` that is not drawn: out of flow, unseen, unfocusable, still measurable.
 const DENSE_ALT_CLASS = " absolute left-0 top-0 invisible";
 
@@ -661,9 +668,20 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     if (!row || !wrap) return null;
     const inRow = Array.from(row.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.dropId !== "v1" && el.dataset.dropId !== "more" && !el.classList.contains("sr-only"));
     const inWrap = Array.from(wrap.children).filter((el): el is HTMLElement => el !== row && el instanceof HTMLElement);
-    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + el.offsetWidth, 0);
+    // Rounded up: the sum caps the field slot, and one rounded down lets the slot out by a fraction the row has not
+    // got, so the drop plan would swap the field for its `+1`. (0.01: float noise on a whole width.)
+    const up = (px: number) => Math.ceil(px - 0.01);
+    const width = (el: HTMLElement) => Math.max(el.offsetWidth, up(el.getBoundingClientRect().width));
+    // A dropped lead word (#2924) still counts, rounded as the whole lead is, so the sum is the
+    // same whether the word shows or not and a resize that drops it costs one commit.
+    const word = row.querySelector<HTMLElement>("[data-drop-word]");
+    const lead = word && getComputedStyle(word).position === "absolute" ? word.parentElement : null;
+    const wordPx = word && lead
+      ? up(lead.getBoundingClientRect().width + (parseFloat(getComputedStyle(lead).columnGap) || 0) + textPx(word)) - width(lead)
+      : 0;
+    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + width(el), 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
-    const next = sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
+    const next = wordPx + sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
     // Compared against a ref: a setter called with the current value right after an update still costs a commit (#3329).
     if (denseOthersRef.current !== next) {
       denseOthersRef.current = next;
@@ -683,7 +701,10 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // mouse press focuses the card (it has tabIndex), and a reserve there would shift the title 20px on every press and
   // re-wrap it (#2892 rule). So the hover-revealed box is transient and may overlap the first letters of the title.
   // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
-  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // #2924: the Dense row sits inside the body's 10 px padding, so 34 px clears the 44 px ⋯ exactly (44 from the card's
+  // inner edge); the other faces keep the full `pr-11`.
+  const menuPad = !menuEnabled ? "" : denseRow ? " [@media(pointer:coarse)]:pr-[34px]" : " [@media(pointer:coarse)]:pr-11";
+  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuPad}`;
   // The title's and parent line's room for the menu on a selected or focused card: 7rem, but never so much that less
   // than about 6rem is left (#3498). On a ~150 px card the fixed 7rem left no text width, one letter per line. The
   // floor is the 44 px ⋯ itself. % resolves against the card body, so cards from ~228 px up keep the full 7rem.
@@ -935,13 +956,13 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       data-drop-fixed={denseRow ? "" : undefined}
       data-status-kind={status.kind}
       className={`inline-flex items-center gap-1 text-xs font-semibold max-w-full ${denseRow ? DENSE_ITEM_CLASS : "min-w-0 break-words"} ${statusToneClass}`}
-      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
+      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : denseRow ? status.shortText : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
       {oneRow ? (
         <>
           {status.shortSrPrefix && <span className="sr-only">{status.shortSrPrefix}</span>}
-          {status.shortText}
+          {denseRow ? <span data-drop-word="">{status.shortText}</span> : status.shortText}
         </>
       ) : (
         status.text
@@ -951,6 +972,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     <span
       data-testid="card-status-line"
       data-drop-fixed={denseRow ? "" : undefined}
+      data-drop-text={denseRow ? "" : undefined}
       data-status-kind={planned.kind}
       // A column name is user text of any length: the line truncates and carries the full text in `title`, and
       // Dense shows the short form (#2371 ux-review).
@@ -965,6 +987,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     <span
       data-testid="card-entry-unmet"
       data-drop-fixed={denseRow ? "" : undefined}
+      data-drop-text={denseRow ? "" : undefined}
       data-overridden={card.entry_override_at ? "true" : undefined}
       className={`min-w-0 ${oneRow ? "truncate" : "break-words"} text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
       title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
@@ -988,10 +1011,10 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       title={blockedLabel}
       data-testid="card-blocked-indicator"
       data-drop-fixed={denseRow ? "" : undefined}
-      className={`inline-flex gap-1 text-xs font-semibold ${lead.kind === "waiting" ? "text-fg-secondary" : "text-danger"} ${denseRow ? `items-center ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
+      className={`inline-flex gap-1 text-xs font-semibold ${lead.kind === "waiting" ? "text-fg-secondary" : "text-danger"} ${denseRow ? `items-center max-w-full ${DENSE_ITEM_CLASS}` : "items-start min-w-0 break-words"}`}
     >
       <BlockedFilledIcon size={12} className="mt-0.5" />
-      <span className="min-w-0">{oneRow ? lead.shortText : lead.text}</span>
+      <span className="min-w-0" data-drop-word={denseRow ? "" : undefined}>{oneRow ? lead.shortText : lead.text}</span>
     </span>
   ) : null;
   // The lead, as words (#2892): the one place the status shows at every tier.
@@ -1320,18 +1343,28 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       return pinnedValueFits(denseField, contentWidth(row), syncDenseOthers() ?? denseOthersPx);
     },
   });
-  const denseDroppedClasses = DENSE_DROPPED.filter(([id]) => densePlan && !densePlan.shown.includes(id)).map(([, c]) => ` ${c}`).join("");
+  const denseDroppedClasses = DENSE_DROPPED.filter(([id]) => densePlan && !densePlan.shown.includes(id)).map(([, c]) => ` ${c}`).join("")
+    + (densePlan && !densePlan.shown.includes("signalWord") ? DENSE_WORD_DROPPED : "");
   // The row's height follows the drawn slot: one chip line (22 px at 16 px root, in rem so it scales with the root size)
   // and the 44 px touch target only when the chip is actually drawn. Otherwise the row is at most one text line, the
   // same box as before #3314, so a plain Dense card keeps its height. The row gap is larger than the row, so the
   // second (wrapped) line is never in view.
   const denseSlotDrawn = !!denseField && denseFieldFits && (densePlan?.shown.includes("v1") ?? true);
+  // #2924: a `+1` the plan drops is hidden, not left to wrap: with no lead it is the row's first item and would be cut.
+  const denseMoreDropped = !!densePlan && !densePlan.shown.includes("more") && !densePlan.shown.includes("v1");
   // #3314: the title keeps 8ch while the row has room for it next to the owner and, when shown, the weight and the
   // Reassign chip's short form (owner decision: the chip never drops at Dense). Only in a row narrower than that (a
   // sub-column card under about 125 px, or about 160 px with the chip) does the title yield, last of all, so the owner
   // stays whole inside the card. The reserve: the title's gap and the owner with its gap (2rem), the short chip and
   // its gap (2.25rem), the weight and its gap (1.25rem). `cqw` is the row's own container (`[container-type:inline-size]`).
-  const denseTitleMin = reassignReason
+  // #2924 (owner ruling): with a pinned field, the title also gives way to the `+1` and the lead's glyph (1rem each,
+  // gap included), down to 3rem. Not with the Reassign chip, which leaves the title too little already. In a row
+  // of 6.5 to 8.5rem the title's gap is 4 px, like the gaps right of it, which keeps the `+1` on 4 px narrower cards.
+  const denseTitleMin = denseField && !reassignReason
+    ? (showWeight
+      ? (lead ? "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-5.75rem))]" : "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-4.75rem))]")
+      : (lead ? "min-w-[min(8ch,max(min(3rem,100cqw-2rem),100cqw-4rem))]" : "min-w-[min(8ch,max(min(3rem,100cqw-2rem),100cqw-3rem))]"))
+    : reassignReason
     ? (showWeight ? "min-w-[min(8ch,calc(100cqw-5.5rem))]" : "min-w-[min(8ch,calc(100cqw-4.25rem))]")
     : (showWeight ? "min-w-[min(8ch,calc(100cqw-3.25rem))]" : "min-w-[min(8ch,calc(100cqw-2rem))]");
   // One-row faces: Dense and the compact layout. The full faces use the slots below.
@@ -1782,8 +1815,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           />
         ) : (
         <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row", ref: denseRowRef } : {})}>
-        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
-          // #3314: at Dense the row's own `pr-11` (selectionPad) already clears the 44 px ⋯ at coarse pointers, and the
+        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ${denseField && !reassignReason ? "[@container(min-width:6.5rem)_and_(max-width:8.5rem)]:-mr-1 " : ""}` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
+          // #3314: at Dense the row's own reserve (`menuPad`) already clears the 44 px ⋯ at coarse pointers, and the
           // Reassign chip, weight and owner sit right of the title, so a title reserve would only push the owner out.
           menuEnabled && !denseRow ? menuReserve : ""
         }${oneRow ? "" : selectionPad}`}>
@@ -1829,7 +1862,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         {/* Description exists — indicator only; full content shown in card detail */}
 
         {hasMetadataRow && (
-          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 max-w-[60%] ${denseRow ? "min-w-0" : "shrink-0"}` } : {})}>
+          <AvatarWrap {...(avatarInRow ? { className: `flex items-center gap-1 max-w-[60%] ${denseRow ? "min-w-0" : "shrink-0"}${denseField && !reassignReason ? DENSE_NARROW_WRAP : ""}` } : {})}>
           {/* metaClass (#1844): on a tinted card, `card-aging-meta` rescopes every
           // metadata text token in this row to its on-tint value, so the row
           // clears 4.5:1 on every aging stage. Empty on an untinted card, where
@@ -1839,7 +1872,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             data-testid="card-metadata-row"
             // #3314: a dropped (wrapped-away) pinned chip is still focusable; the browser would scroll this clipped row to show it and hide the lead.
             onScroll={denseRow ? (e) => { if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0; } : undefined}
-            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? (denseRow ? " flex-auto" : " flex-1") : ""}${denseRow ? ` flex-wrap content-start gap-y-2 ${denseSlotDrawn ? "h-[1.375rem] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:gap-y-11" : "max-h-4"}${denseDroppedClasses}` : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
+            className={`flex items-center gap-1 ${avatarInRow || denseRow ? "min-w-0" : "mt-1.5"}${avatarInRow ? (denseRow ? " flex-auto" : " flex-1") : ""}${denseRow ? ` flex-wrap content-start gap-y-2 ${denseSlotDrawn ? "h-[1.375rem] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:gap-y-11" : "max-h-4"}${denseDroppedClasses}${denseField && !denseSlotDrawn ? DENSE_TEXT_LEAD_CAP : ""}` : ""} overflow-hidden ${card.assignee && !avatarInRow ? "min-h-5 pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {/* Blocked indicator (#449) — FIRST in the row, and deliberately
                 outside the `!compact` branch and every density gate.
@@ -1893,15 +1926,19 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     the row's drop plan can measure both (#3329). */}
                 {denseRow && denseField && (
                   <>
-                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}>
+                    <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}
+                      // The same cap `pinnedValueFits` reserves the value in, so the field's NAME ellipsizes when the row is short
+                      // of room (#2910); without it the slot kept its full name's width and the plan dropped a value that fits.
+                      style={hasPinnedValue && denseOthersPx > 0 ? { maxWidth: `min(30cqw, calc(60cqw - ${denseOthersPx}px))` } : undefined}>
                       {renderPinnedChip(denseField)}
                     </span>
                     {denseSlotDrawn ? (
                       <span data-drop-id="more" data-drop-alt="" aria-hidden="true" className={`text-xs shrink-0 whitespace-nowrap before:content-['+1']${DENSE_ALT_CLASS}`} />
                     ) : (
-                      <span data-drop-id="more" className="text-xs text-fg-tertiary shrink-0 whitespace-nowrap" data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
+                      <span data-drop-id="more" data-drop-alt={denseMoreDropped ? "" : undefined} className={`text-xs text-fg-tertiary shrink-0 whitespace-nowrap${denseMoreDropped ? DENSE_ALT_CLASS : ""}`} data-testid="card-dense-field-more" title={pinnedChipText(denseField)}>
                         <span aria-hidden="true">+1</span>
-                        <span className="sr-only" data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
+                        {/* `visible`: still spoken when the `+1` around it is hidden. */}
+                        <span className={`sr-only${denseMoreDropped ? " visible" : ""}`} data-testid="card-dense-field-sr">{pinnedChipText(denseField)}</span>
                       </span>
                     )}
                   </>

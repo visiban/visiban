@@ -223,11 +223,27 @@ describe('Dense re-measure on context changes (#2910)', () => {
     spy.mockRestore()
   })
 
+  // #2924: nothing re-measures a card with no pinned value, so a cap left from before the value was cleared would cut
+  // the "not set" chip instead of letting the row swap it for the `+1`.
+  it('drops the slot cap when the value is cleared on a live card', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(5)
+    width.px = 300
+    const tree = (values: Parameters<typeof makeCard>[0]) => <CardItem density="dense" card={makeCard(values)} customFieldDefinitions={[def(1, 'Customer')]} />
+    const { rerender, container } = render(tree([{ field_definition: 1, value: SEVEN }]))
+    expect(container.querySelector('[data-drop-id="v1"]')!.getAttribute('style')).toMatch(/60cqw/)
+    rerender(tree([]))
+    expect(container.querySelector('[data-drop-id="v1"]')!.getAttribute('style') ?? '').not.toMatch(/60cqw/)
+    spy.mockRestore()
+  })
+
   it('settles: a stable row does not re-measure forever', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(5)
     width.px = 300
     render(<CardItem density="dense" card={makeCard([{ field_definition: 1, value: SEVEN }])} customFieldDefinitions={[def(1, 'Customer')]} />)
     expect(screen.getByTestId('card-dense-field')).toHaveTextContent(SEVEN)
+    // #2924: the slot is capped at the room the value was fitted in (the owner, 5 px, and its 4 px gap are the others),
+    // so a long name ellipsizes instead of costing the value its place. Widths themselves are pinned in the e2e.
+    expect(screen.getByTestId('card-dense-field').getAttribute('style')).toMatch(/60cqw - 9px/)
     spy.mockRestore()
   })
 })
