@@ -442,6 +442,31 @@ describe('the status lines under the toolbar when the window crosses 600px (#359
     expect(lanesTrigger()).toHaveFocus()
   })
 
+  // The media query hides the button before React hears of the new width, so Chrome often blurs it first.
+  it('hands focus on, both ways, when the browser dropped it before the layout changed', () => {
+    mount(inApp('?lsort=f:999&f_labels=5'))
+    const older = document.querySelector<HTMLElement>('[data-status-line][class*="max-[599px]:sr-only"] button')!
+    act(() => { older.focus() })
+    act(() => { older.blur() }) // jsdom draws nothing, so getClientRects() is empty, as for a hidden button.
+    expect(document.body).toHaveFocus()
+    cross('phone')
+    const more = screen.getByRole('button', { name: '1 more status message' })
+    expect(more).toHaveFocus()
+    act(() => { more.blur() })
+    cross('desktop')
+    expect(lanesTrigger()).toHaveFocus()
+  })
+
+  it('does not take focus back when the person left a button that is still drawn', () => {
+    mount(inApp('?lsort=f:999&f_labels=5'))
+    const older = document.querySelector<HTMLElement>('[data-status-line][class*="max-[599px]:sr-only"] button')!
+    older.getClientRects = () => [new DOMRect(0, 0, 40, 24)] as unknown as DOMRectList
+    act(() => { older.focus() })
+    act(() => { older.blur() })
+    cross('phone')
+    expect(document.body).toHaveFocus()
+  })
+
   it('leaves focus alone when it is not in a status line', () => {
     mount(inApp('?lsort=f:999&f_labels=5'))
     const outside = document.body.appendChild(document.createElement('button'))

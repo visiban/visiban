@@ -332,11 +332,31 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   // would drop focus to <body>: "N more" takes it first (#3588), also when narrowing the window is what collapses the
   // line. Widening it takes "N more" itself away, and the Lanes control takes the focus (#3590).
   const rootRef = useRef<HTMLDivElement>(null);
-  // A layout effect: it has to run before the browser notices that the button is gone.
+  // Crossing 600px, the media query hides the button before React hears of the new width, so the browser may already
+  // have dropped the focus. The blurred button is kept only if it is no longer drawn: a person leaving it is not this.
+  const undrawnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      const ours = el === moreRef.current || !!el.closest("[data-status-line]");
+      undrawnFocus.current = ours && !e.relatedTarget && el.getClientRects().length === 0 ? el : null;
+    };
+    const onFocusIn = () => { undrawnFocus.current = null; };
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, []);
+  // A layout effect: when a newer line is what hides the button, it runs before the browser notices.
   useLayoutEffect(() => {
-    if (!isPhone && moreRef.current && document.activeElement === moreRef.current) reachableTrigger(triggerRef.current)?.focus();
+    const active = document.activeElement;
+    const held = active && active !== document.body ? active : undrawnFocus.current;
+    if (!held) return;
+    if (!isPhone && held === moreRef.current) reachableTrigger(triggerRef.current)?.focus();
     if (!isPhone || linesOpen) return;
-    const line = document.activeElement?.closest<HTMLElement>("[data-status-line]");
+    const line = held.closest<HTMLElement>("[data-status-line]");
     // The lines may be portaled into `statusHost`, outside this element.
     if (line && line.dataset.statusLine !== lineKeys[0] && (toolbar ? statusHost : rootRef.current)?.contains(line)) moreRef.current?.focus();
   });
