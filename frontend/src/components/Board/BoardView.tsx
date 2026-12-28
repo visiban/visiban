@@ -1532,7 +1532,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (open != null && (wanted.includes(open) || boardChanged)) setChildrenRefreshTick((t) => t + 1);
       }
     } else if (event.event === "card.deleted") {
-      evictCardByUid((d as { card_uid: string }).card_uid);
+      const { card_uid } = d as { card_uid: string };
+      // A card the board does not hold may be an archived one, so the archived count is read again.
+      if (!boardRef.current?.cards.some((c) => c.uid === card_uid)) recountArchivedCards?.();
+      evictCardByUid(card_uid);
     } else if (event.event === "card.archived") {
       archiveCardByUid((d as { card_uid: string }).card_uid);
     } else if (event.event === "card.unarchived") {
@@ -2840,10 +2843,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const id = idByUid.get(uid);
         if (id !== undefined) onCardDeleted(id);
       }
+      // A deleted example that was not on the board was archived.
+      if (result.deleted_card_uids.some((uid) => !idByUid.has(uid))) recountArchivedCards?.();
       mergeBoardState({ example_card_uids: null });
     }
     notifyToast({ key: "example-cards-cleared", variant: result.deleted_card_uids.length === 0 && result.kept_card_uids.length > 0 ? "info" : "success", title: clearedExamplesMessage(result) });
-  }, [board.id, board.cards, onCardDeleted, mergeBoardState, notifyToast]);
+  }, [board.id, board.cards, onCardDeleted, mergeBoardState, notifyToast, recountArchivedCards]);
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -6509,7 +6514,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {!canEdit && !blockedByMaintenance && !previewing && <ViewOnlyNotice />}
       {cardActionNotice}
       {/* #970: from board.cards, not the filtered set, so a filter that hides the examples does not hide the way out. */}
-      {view === "board" && cardsShown && isAdmin && hasExampleCards && <ExampleCardsStrip paused={movesPaused} onClear={clearExamples} />}
+      {view === "board" && cardsShown && isAdmin && !blockedByMaintenance && hasExampleCards && <ExampleCardsStrip paused={movesPaused} onClear={clearExamples} />}
 
       {/* Collapsed swimlanes strip — shows count and "Expand all swimlanes" button */}
       {/* Grid-only controls are absent in Children mode, which never honors them (#2370 regression-check). */}

@@ -116,7 +116,7 @@ test.describe('import board — sample gallery', () => {
     await page.getByRole('button', { name: `Use this setup: ${SINGLE.title}` }).click()
     await expect(page.getByText(/From sample:/)).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Cards' })).toBeFocused()
-    await expect(page.getByText('To set up the board without example cards, clear Cards.')).toBeVisible()
+    await expect(page.getByText('To set up the board without sample cards, clear Cards.')).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click()
 
     await expect(page).toHaveURL(new RegExp(`/boards/${BOARD_FULL.id}$`))

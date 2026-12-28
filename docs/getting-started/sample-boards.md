@@ -116,7 +116,7 @@ The sample gallery in the Import Board dialog:
 3. Pick a board:
     - **A setup for one job:** under **Set up for a job**, click **Use this setup** on a card. These are the six [recipes](#recipes).
     - **Any other sample:** click **Show 18 other samples**, then **Use this sample** on a card.
-4. Choose what to include (cards, labels, comments, checklists, history) and click **Import**. To set up the board without its example cards, clear **Cards**. Use **Change** to go back and pick a different board. A board with a child board has [its own choice](#import-a-board-with-its-child-board) first.
+4. Choose what to include (cards, labels, comments, checklists, history) and click **Import**. To set up the board without its sample cards, clear **Cards**. Use **Change** to go back and pick a different board. A board with a child board has [its own choice](#import-a-board-with-its-child-board) first.
 
 **How it works:**
 

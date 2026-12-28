@@ -305,7 +305,7 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
       return Array.from(screen.getByTestId('column-header-tooltip').children).map((p) => p.textContent)
     }
     renderHeader({ column: split, showSubColumns: true })
-    expect(lines().slice(-3)).toEqual([expect.stringMatching(/^Sub-columns are steps/), expect.stringMatching(/^Checks are things/), 'Click to rename'])
+    expect(lines().slice(-3)).toEqual(['Click to rename', expect.stringMatching(/^Sub-columns are steps/), expect.stringMatching(/^Checks are things/)])
     cleanup()
     renderHeader({ column: split, showSubColumns: false })
     expect(lines().some((l) => l?.startsWith('Sub-columns are'))).toBe(false)

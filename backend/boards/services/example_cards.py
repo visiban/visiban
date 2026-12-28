@@ -12,7 +12,8 @@ board, and "never come back" is then simply "the marker is null".
 from django.db.models import Exists, OuterRef, Q
 
 from .. import broadcast as _broadcast
-from ..models import Card, CardActivity
+from ..models import BoardMembership, Card, CardActivity
+from ..permissions import SITE_ADMIN
 
 DEFAULT_LANE_NAME = "General"
 
@@ -122,13 +123,22 @@ def clear_example_cards(board, *, actor, role=None):
     to another board or already deleted (neither is reported). Movements and
     activity of the deleted cards stay, as for any deleted card.
 
+    Only a board admin or site admin may clear: the archived examples are
+    deleted below without ``delete_card``, so its role checks cannot be relied
+    on. ``role`` is believed only as ``_resolve_role`` allows.
+
     The caller sends ``board.updated``, and only when the board was marked.
     """
-    from .cards import _broadcast_after_commit, _fire_hooks, delete_card, lock_cards_for_cascade
+    from .cards import (
+        NotPermitted, _broadcast_after_commit, _fire_hooks, _resolve_role, delete_card, lock_cards_for_cascade,
+    )
 
     uids = board.example_card_uids
     if uids is None:
         return [], []
+    role = _resolve_role(actor, board, role) if actor is not None else None
+    if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+        raise NotPermitted()
     examples = Card.objects.filter(board=board, uid__in=uids)
     # Card rows before the check: a comment or an edit in flight commits first
     # and is then seen, and one that starts later waits and finds the card gone.

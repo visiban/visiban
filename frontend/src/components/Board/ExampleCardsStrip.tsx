@@ -49,7 +49,7 @@ export default function ExampleCardsStrip({ paused, onClear }: Props) {
         onClick={() => void handleClear()}
         aria-disabled={blocked ? true : undefined}
         aria-describedby={textId}
-        className={`text-info underline rounded max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${blocked ? "opacity-40 cursor-not-allowed" : ""}`}
+        className={`text-info underline hover:text-info-on-tint rounded max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${blocked ? "opacity-40 cursor-not-allowed" : ""}`}
       >
         {clearing ? "Clearing…" : "Clear examples"}
       </button>

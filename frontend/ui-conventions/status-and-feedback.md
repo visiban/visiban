@@ -158,6 +158,10 @@ When surfacing a feature that users may not discover on their own, use a static 
 - **Session-scoped exception (#2927):** the Board ▾ first-collapse ring and its "Board tabs moved here" note are stored in `sessionStorage`, not `user:prefs:*` localStorage, because the collapse re-teaches itself on each visit (owner design, canvas Stack 5d). It is a static `ring-[3px] ring-primary-emphasis` plus a `role="note"` callout, never pulsing, cleared when the menu opens or the row expands; reads and writes are wrapped in try/catch and blocked storage counts as seen. See shell-and-navigation.md § Tabs row collapse
 - **Gate it on the same condition as the button** — if the button is hidden for viewers (`canEdit && onMoveCard`), the dot must be hidden too
 
+**In-place explanations (#3260, #2978).** A word the board invented (sub-column, check, lane) is explained where it is used, with a sentence kept in `utils/firstMeetCopy.ts`. In a tooltip it comes after the state and action lines. Where a focus trap skips links, it is a plain sentence with no help link.
+
+**"Example cards" and "sample cards".** "Example cards" means only the clearable cards of #970 (dashed border, **Clear examples**). Cards that come with a sample or a setup are "sample cards".
+
 ## Mode indicator banners
 
 **Post-join confirmation (#1444, #2107).** `useJoinedToast` (`Common/useJoinedToast.ts`) raises the single post-join confirmation as a persistent `success` toast (key `joined`, no auto-dismiss), used by `GroupDetail` (#998) and `BoardView` (#1444). It is the only confirmation the join produced, so it has no timer and stays until dismissed or the page is left. It is a `success` toast and so the lowest priority and not protected from eviction; that is accepted (decided #2107): it is raised on landing, when the region is almost always empty, and only a fourth toast arriving while three are visible could evict it. The title is captured once in `useState`, because a tab click navigates without `location.state`. Any new invite surface that lands the user on a destination page reuses it rather than hand-rolling a banner.

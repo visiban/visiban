@@ -345,7 +345,7 @@ export default function SampleGallery({
         {listState !== "unavailable" && (
           <p className="text-xs text-fg-tertiary">
             {hasRecipes
-              ? "Each setup is a ready-made board with example cards. You’ll choose what to include next."
+              ? "Each setup is a ready-made board with sample cards. You’ll choose what to include next."
               : "No file? Pick a sample to get a ready-made board with realistic cards. You’ll choose what to include next."}
           </p>
         )}
@@ -354,7 +354,7 @@ export default function SampleGallery({
             type="button"
             onClick={onGoToUpload}
             disabled={disabled}
-            className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-info underline rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-xs text-info underline hover:text-info-on-tint rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Have a file? Go to upload
           </button>

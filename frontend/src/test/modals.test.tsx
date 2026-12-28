@@ -215,7 +215,7 @@ describe('CreateBoardModal', () => {
   describe('example cards (#970)', () => {
     const HINT = 'They show how to move, open, and archive a card. You can clear them in one click.'
     const BLANK_HINT = 'Pick a template with columns to add example cards.'
-    const LANE_HELP = 'Example cards need a swimlane. Leave this blank to add one named General.'
+    const LANE_HELP = "Example cards need a swimlane. If you leave this blank, we'll add one named General."
     const openModal = async (props: { hasNoBoards?: boolean } = {}) => {
       const onConfirm = vi.fn().mockResolvedValue(undefined)
       render(<CreateBoardModal onConfirm={onConfirm} onCancel={vi.fn()} {...props} />)

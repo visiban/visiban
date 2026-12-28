@@ -1605,7 +1605,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
         ${isExample && !current ? "border-dashed" : ""}
-        ${!current && (compact || !isOverdueCard) ? (isExample ? "border-line-boundary" : "border-line hover:border-line-strong") : ""}
+        ${!current && (compact || !isOverdueCard) ? (isExample ? "border-line-boundary hover:border-line-emphasis" : "border-line hover:border-line-strong") : ""}
         ${compact && card.archived_at ? "!bg-sunken" : ""}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? (compact ? "!border-dashed !border-line-boundary !shadow-none !translate-y-0" : "opacity-25 !shadow-none !translate-y-0") : ""}

@@ -50,7 +50,7 @@ describe('Recipe gallery (#2978)', () => {
     await open()
     expect(titles()).toEqual(['R1', 'R2', 'R3'])
     expect(screen.getByText('3 setups')).toBeInTheDocument()
-    expect(screen.getByText('Each setup is a ready-made board with example cards. You’ll choose what to include next.')).toBeInTheDocument()
+    expect(screen.getByText('Each setup is a ready-made board with sample cards. You’ll choose what to include next.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Learn more about sample boards, opens docs' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Other samples' })).toBeNull()
     expect(screen.queryByText(/samples? includes?$/i)).toBeNull()
@@ -158,13 +158,13 @@ describe('Recipe gallery (#2978)', () => {
     expect(screen.getAllByRole('button', { name: 'Have a file? Go to upload' })[1]).toBeDisabled()
   })
 
-  it('imports a setup like any sample, and says how to leave the example cards out', async () => {
+  it('imports a setup like any sample, and says how to leave the sample cards out', async () => {
     const user = await open()
     await user.click(card('r1'))
     await screen.findByText(/From sample:/)
     expect(getSampleBoardFile).toHaveBeenCalledWith('r1', expect.any(AbortSignal))
     expect(screen.getByRole('group', { name: 'Include' })).toHaveAccessibleDescription(
-      'Board structure (name, columns, swimlanes, custom fields) is always imported. To set up the board without example cards, clear Cards.')
+      'Board structure (name, columns, swimlanes, custom fields) is always imported. To set up the board without sample cards, clear Cards.')
   })
 
   it('a linked setup fetches both boards and never shows that line; nor does an ordinary sample', async () => {

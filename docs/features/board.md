@@ -74,7 +74,7 @@ The board is a CSS grid with columns on the x-axis and swimlane rows on the y-ax
 | Over the limit | Warning text and a full warning-colored meter |
 | With a weight budget | `W 14/10` on the same line (`13/23 · W 45/81`) |
 
-- The word "over", the weight label and entry-requirements text are not on the line: hover or focus the column name to read them in a tooltip (screen readers hear them as a sentence). For a board admin the tooltip ends with "Click to rename"; clicking the name renames the column.
+- The word "over", the weight label and entry-requirements text are not on the line: hover or focus the column name to read them in a tooltip (screen readers hear them as a sentence). For a board admin the tooltip also says "Click to rename"; clicking the name renames the column.
 - The header row is 56px tall when any column is split into sub-columns or shows a stale count ("3 stale cards", on its own line under the name), otherwise 36px, the same for every column.
 - When enforcement is enabled, moves into a full column are blocked (`409` error); board admins (or the card's assignee, when enabled) can override with `?force=true` (soft), or are denied under hard mode.
 

@@ -371,7 +371,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user, hasNoBoard
             />
             <p className="text-fg-muted text-xs mt-1">
               {exampleCards && !swimlaneName.trim()
-                ? "Example cards need a swimlane. Leave this blank to add one named General."
+                ? "Example cards need a swimlane. If you leave this blank, we'll add one named General."
                 : "Leave blank to start with no swimlanes — you can add them later."}
             </p>
           </div>

@@ -57,6 +57,8 @@ vi.mock('react-router-dom', () => ({
   Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => <a href={to} className={className}>{children}</a>,
 }))
 
+import { flagsWrapper } from './instanceFlagsWrapper'
+
 const mockGetGroup = vi.hoisted(() => vi.fn())
 vi.mock('../api/groups', () => ({ getGroup: mockGetGroup }))
 
@@ -624,5 +626,29 @@ describe('BoardView example cards (#970, #262)', () => {
     render(ui())
     act(() => socketState.onEvent({ event: 'board.updated', data: { example_card_uids: null } }))
     expect(mockBoardContextValue.mergeBoardState).toHaveBeenCalledWith({ example_card_uids: null })
+  })
+
+  it('reads the archived count again, once, when Clear deletes an archived example', async () => {
+    const recountArchivedCards = vi.fn()
+    mockBoardContextValue = defaultContext({ board: withExamples({ cards: [EX1] }), recountArchivedCards })
+    mockClearExamples.mockResolvedValue({ deleted_card_uids: [EX1.uid, EX2.uid, 'exuid0000003'], kept_card_uids: [] })
+    render(ui())
+    await userEvent.click(clearButton())
+    await waitFor(() => expect(recountArchivedCards).toHaveBeenCalledTimes(1))
+  })
+
+  it('reads the archived count again for a card.deleted frame only when the board does not hold the card', () => {
+    const recountArchivedCards = vi.fn()
+    mockBoardContextValue = defaultContext({ board: withExamples(), recountArchivedCards })
+    render(ui())
+    act(() => socketState.onEvent({ event: 'card.deleted', data: { card_uid: EX1.uid } }))
+    expect(recountArchivedCards).not.toHaveBeenCalled()
+    act(() => socketState.onEvent({ event: 'card.deleted', data: { card_uid: 'archived0001' } }))
+    expect(recountArchivedCards).toHaveBeenCalledTimes(1)
+  })
+
+  it('is not shown under maintenance, when the server would refuse the write', () => {
+    render(ui(), { wrapper: flagsWrapper({ maintenance_mode: true }) })
+    expect(strip()).not.toBeInTheDocument()
   })
 })

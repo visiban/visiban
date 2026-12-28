@@ -859,7 +859,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
                 {isCsv
                   ? "Board structure (name, columns, swimlanes) is always imported."
                   : "Board structure (name, columns, swimlanes, custom fields) is always imported."}
-                {source?.recipe && !pairInfo && " To set up the board without example cards, clear Cards."}
+                {source?.recipe && !pairInfo && " To set up the board without sample cards, clear Cards."}
               </p>
               <div className="space-y-2 bg-sunken border border-line rounded-lg px-3 py-2.5">
                 {renderRow(CARDS_ROW, false)}

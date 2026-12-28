@@ -401,6 +401,21 @@ class ClearExampleCardsTests(_HookRecorder, APITestCase):
         self.assertEqual(self.board.example_card_uids, self.uids)
         self.assertEqual(self.board.cards.count(), 3)
 
+    def test_the_service_refuses_a_non_admin_with_no_role_supplied(self):
+        """The absent-role branch: an archived example is deleted without ``delete_card``."""
+        self._post(self.archive, "archive/")
+        member = User.objects.create_user(username="svcmember970", password="pass")
+        BoardMembership.objects.create(board=self.board, user=member, role="member")
+        outsider = User.objects.create_user(username="svcoutsider970", password="pass")
+        for actor, role in ((member, None), (outsider, None), (None, None), (member, "admin")):
+            with self.subTest(actor=actor, role=role):
+                board = Board.objects.get(pk=self.board.pk)
+                with self.assertRaises(card_services.NotPermitted):
+                    clear_example_cards(board, actor=actor, role=role)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.example_card_uids, self.uids)
+        self.assertEqual(self.board.cards.count(), 3)
+
     def test_an_admin_who_does_not_own_the_board_can_clear(self):
         admin = User.objects.create_user(username="coadmin970", password="pass")
         BoardMembership.objects.create(board=self.board, user=admin, role=BoardMembership.Role.ADMIN)
