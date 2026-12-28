@@ -102,6 +102,9 @@ interface Props {
    *  would cover the fields being edited. Not folded into `readOnly`: hover lift,
    *  `hovered` styling, click-to-swap and the aging tooltip all stay live. */
   peekSuppressed?: boolean;
+  /** #2104: a touch hold, then lift, opens the card as a tap does, without waiting for the browser's click.
+   *  Only PhoneBoard sets it. Not keyed off `peekSuppressed`, which the grid also sets while a card is open. */
+  openOnHold?: boolean;
   /** When true, renders a compact single-line card with reduced padding (per-user layout pref, distinct from density). */
   compact?: boolean;
   staleness_threshold_days?: number;
@@ -190,6 +193,7 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.readOnly === next.readOnly &&
     prev.moveRefused === next.moveRefused &&
     prev.peekSuppressed === next.peekSuppressed &&
+    prev.openOnHold === next.openOnHold &&
     prev.compact === next.compact &&
     prev.staleness_threshold_days === next.staleness_threshold_days &&
     prev.stale_warning_pct === next.stale_warning_pct &&
@@ -247,6 +251,9 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "C
 // swallows the click the browser sends after the release.
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_CLICK_GUARD_MS = 700;
+// #2104: a hold that starts on one of these belongs to the control, not the card. Quick-edit chips are
+// `role="button"` spans that let pointerdown bubble, so stopping propagation cannot be relied on.
+const HOLD_EXCLUDED = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="link"]';
 
 const isTypingTarget = (t: EventTarget | null) =>
   t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable="true"]');
@@ -331,7 +338,7 @@ const CardItem = memo(function CardItem(props: Props) {
   return <CardFace {...props} dragAttributes={attributes} dragListeners={listeners} setNodeRef={setNodeRef} isDragging={isDragging} />;
 }, arePropsEqual);
 
-const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds, isExample = false }: FaceProps) {
+const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, openOnHold = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds, isExample = false }: FaceProps) {
   // Re-reads the clock below when the board's coarse tick moves (#3371); the value itself is not used.
   const faceClock = useContext(CardFaceClockContext);
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
@@ -480,6 +487,9 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // also dnd-kit's drag start (TOUCH_ACTIVATION, 250 ms), so the summary opens on release, and only when the finger
   // stayed within LONG_PRESS_SLOP_PX for LONG_PRESS_MS: a real drag moves and never opens it, and a tap is too short.
   // The click the browser sends after that release must not also open the card.
+  // #2104: with `openOnHold` (phone layout) the same release opens the card instead. Real iOS Safari and Android
+  // Chrome likely send no click after a long hold, so it cannot wait for one (not reproduced on a device).
+  const holdOpened = useRef(false);
   const longPress = useRef<{ x: number; y: number; t: number } | null>(null);
   const longPressOpenedAt = useRef(0);
   const longPressMoved = (lp: { x: number; y: number }, e: React.PointerEvent) =>
@@ -1611,20 +1621,41 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       }}
       onPointerDown={(e) => {
         if (menuEnabled) lastPointerType.current = e.pointerType;
-        longPress.current = e.pointerType === "touch" && peekAllowed ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+        holdOpened.current = false;
+        let armed = peekAllowed;
+        if (openOnHold) {
+          // `contains`: a press in a portaled child (a quick-edit popover) bubbles here through React.
+          const target = e.target as Element;
+          armed = !readOnly && !overlay && !!onClick && e.currentTarget.contains(target) && !target.closest(HOLD_EXCLUDED);
+        }
+        longPress.current = e.pointerType === "touch" && armed ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
       }}
       onPointerMove={(e) => { if (longPress.current && longPressMoved(longPress.current, e)) longPress.current = null; }}
       onPointerUp={(e) => {
         const lp = longPress.current;
         longPress.current = null;
+        if (!lp || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
+        if (openOnHold) {
+          longPressOpenedAt.current = Date.now();
+          holdOpened.current = true;
+          onClick?.();
+          return;
+        }
         // peekAllowed again at release: the menu or the card sheet may have opened during the hold.
-        if (!lp || !peekAllowed || e.pointerType !== "touch" || longPressMoved(lp, e) || Date.now() - lp.t < LONG_PRESS_MS) return;
+        if (!peekAllowed) return;
         longPressOpenedAt.current = Date.now();
         // Only while dnd-kit's held drag is still live: that is the drag whose end remounts the card.
         if (isDragging) { longPressPeekPending.id = card.id; longPressPeekPending.at = Date.now(); }
         openPeekNow();
       }}
       onPointerCancel={() => { longPress.current = null; }}
+      // #2104: the card is already open. Cancel the touch's mouse events and click, which the browser
+      // aims at whatever is under the finger now: the new sheet, not this card.
+      onTouchEnd={(e) => {
+        if (!holdOpened.current) return;
+        holdOpened.current = false;
+        if (e.cancelable) e.preventDefault();
+      }}
       // The card owns right-click (#2059): it stops here, so the cell's
       // add-card shortcut fires only from empty cell space (BoardCell also
       // ignores a contextmenu from inside a card face).
@@ -1644,7 +1675,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         onOpenMenu?.(card, fromKeyboard ? rectAnchor(e.currentTarget) : { top: e.clientY, bottom: e.clientY, left: e.clientX });
       } : undefined}
       onClick={readOnly || !onClick ? undefined : (e) => {
-        // #2920: the release that ended a long-press opened the summary; its click must not open the card on top.
+        // #2920: the release that ended a long-press opened the summary (or the card, #2104); its click must not open the card on top.
         if (Date.now() - longPressOpenedAt.current < LONG_PRESS_CLICK_GUARD_MS) return;
         onClick(e.shiftKey ? { peek: true } : undefined);
       }}
@@ -1737,10 +1768,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           )}
         </div>
       )}
-      {/* ⋯ More actions (#2059): the guaranteed touch path to the context menu,
-          on the selected or focused card at coarse pointer only. Never a
-          hover reveal on its own: it shows on hover or focus at fine pointers and always, 44px, at coarse ones. Presses stop
-          here so they neither open the card nor start a drag (#1287). */}
+      {/* ⋯ More actions (#2059): the guaranteed touch path to the context menu.
+          It shows on hover or focus at fine pointers and always, 44px, at coarse ones.
+          Presses stop here so they neither open the card nor start a drag (#1287). */}
       {menuEnabled && (
         <button
           type="button"
