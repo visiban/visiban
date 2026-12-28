@@ -503,7 +503,7 @@ re-tagging. If the release has to be abandoned instead:
 | `could not read the main pipeline ... (a definitive API error)` | A 401/403/404 (any 4xx but 408/429) | Rotate the token, then retry the guard job |
 | `could not read the main pipeline ... (N consecutive API failures)` | gitlab.com 5xx, 429 or a network error on `MAIN_PIPELINE_GUARD_MAX_API_ERRORS` (default 5) polls in a row | Retry the guard job. |
 
-If a job is not green:
+More on some of these refusals:
 
 - **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped.
 - **Jobs `canceled`:**

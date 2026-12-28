@@ -44,7 +44,7 @@ Read the "fixable" column with care. Zero on a Debian or Red Hat image means the
 - **OSS or enterprise:** an extra image variant is a packaging choice that needs an `enterprise-check` if requested.
 - **Compatibility:** any variant must keep tags, entrypoints, the UID and GID (1001 for the backend, 101 for the frontend), and the ports (8000 for the backend, 8080 for the frontend). A variant would need new tags, never a change under the existing ones.
 
-## Decision (proposed)
+## Decision
 
 **No-go** for replacing the default images. The measured gain is fewer high findings in the backend base (6 against 51). The costs are a larger backend base, a much larger frontend base, a second registry, and unverified wheel and build behavior.
 
