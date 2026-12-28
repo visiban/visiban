@@ -30,6 +30,7 @@ import { instanceTimezone } from "../../utils/instanceTimezone";
 import CardPeekPopover from "./CardPeekPopover";
 import { CARD_ACTIVITY_EVENT, type CardActivityRequest } from "../../utils/cardActivityRequest";
 import HoverEscape from "./HoverEscape";
+import { useHoverGrace } from "../../hooks/useHoverGrace";
 import { CardFaceClockContext } from "./cardFaceClock";
 import { sameJson } from "../../utils/sameJson";
 import { useArrivalCue } from "../../utils/arrivalCue";
@@ -378,6 +379,9 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // local state rather than wrapping the card in <Tooltip> (a sibling overlay
   // keeps the draggable root's ref={setNodeRef} untouched and needs no wrapper).
   const [showTooltip, setShowTooltip] = useState(false);
+  // #3452: the tooltip is hoverable, so the hover ends a beat after the pointer leaves the card or the tooltip.
+  const { cancel: cancelHoverEnd, later: endHoverLater } = useHoverGrace();
+  const tooltipRef = useRef<HTMLDivElement>(null);
 
   // #2892: someone else moved this card a moment ago: a ring and the word "Moved" for 4 s.
   const arrived = useArrivalCue(card.id) && !overlay;
@@ -454,9 +458,11 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     setPeekVisible(true);
   };
   const handleMouseEnter = () => {
+    cancelHoverEnd();
     setHovered(true);
     setShowTooltip(true);
     if (!peekAllowed) return;
+    if (peekTimer.current !== null) clearTimeout(peekTimer.current);
     peekTimer.current = setTimeout(openPeekNow, 600);
   };
 
@@ -474,6 +480,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // it, the peek's mouseleave hid the peek but left the timer and `hovered`
   // alone, so the two ends of a hover disagreed about what was still live.
   const endHover = useCallback(() => {
+    cancelHoverEnd();
     longPressPeekPending.id = 0;
     setHovered(false);
     setShowTooltip(false);
@@ -482,8 +489,14 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       peekTimer.current = null;
     }
     setPeekVisible(false);
-  }, []);
-  const handleMouseLeave = endHover;
+  }, [cancelHoverEnd]);
+  // With the aging tooltip up, the pointer may be on its way to it: end late. A summary still waiting on its
+  // timer is canceled now, so it cannot open after the pointer has left the card.
+  const handleMouseLeave = useCallback(() => {
+    if (!tooltipRef.current) { endHover(); return; }
+    if (peekTimer.current !== null) { clearTimeout(peekTimer.current); peekTimer.current = null; }
+    endHoverLater(endHover);
+  }, [endHover, endHoverLater]);
 
   // #2508 — a hover (the aging tooltip and the hover peek)
   // must never outlive the pointer. React's onMouseLeave is synthesized from a
@@ -516,10 +529,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     const inCard = (t: EventTarget | null) => t instanceof Node && !!cardRef.current?.contains(t);
     const inPeek = (t: EventTarget | null) =>
       t instanceof Element ? !!t.closest("[data-card-peek]") : t instanceof Node && !!t.parentElement?.closest("[data-card-peek]");
-    const onPointerMove = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
+    const inTip = (t: EventTarget | null) => t instanceof Node && !!tooltipRef.current?.contains(t);
+    const inHover = (t: EventTarget | null) => inCard(t) || inPeek(t) || inTip(t);
+    const onPointerMove = (e: Event) => { if (!inHover(e.target)) handleMouseLeave(); };
     // #2920: a press inside the summary keeps it (its Edit button must receive the click).
-    const onPointerDown = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
-    const onScroll = (e: Event) => { if (!inCard(e.target) && !inPeek(e.target)) endHover(); };
+    const onPointerDown = (e: Event) => { if (!inHover(e.target)) endHover(); };
+    const onScroll = (e: Event) => { if (!inHover(e.target)) endHover(); };
     // The card's own quick-edit list (#371) takes arrow keys while the pointer
     // may still rest on the card; collapsing the card under it would be wrong.
     // #3155: with the summary or aging tooltip up, Escape is left to its Escape stack entry. Ending the hover here
@@ -547,7 +562,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("blur", endHover);
     };
-  }, [hoverLive, peekVisible, quickEditOpen, endHover, card.uid, card.title]);
+  }, [hoverLive, peekVisible, quickEditOpen, endHover, handleMouseLeave, card.uid, card.title]);
 
   // When dragging starts, clear the timer and hide peek immediately.
   // Using useEffect so we never call setState during render.
@@ -1510,9 +1525,18 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           draggable root keeps ref={setNodeRef} untouched. */}
       {hoverContentShown && <HoverEscape onDismiss={endHover} />}
       {overlayClass && showTooltip && agingTooltip && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop bubbling; the box is not a control
         <div
+          ref={tooltipRef}
           role="tooltip"
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg w-max max-w-[16rem] text-center pointer-events-none"
+          onMouseEnter={cancelHoverEnd}
+          onMouseLeave={handleMouseLeave}
+          // The box sits over the card above: a press in it must not reach the cell behind.
+          data-no-pan
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg w-max max-w-[16rem] text-center"
         >
           {agingTooltip}
         </div>
@@ -1949,7 +1973,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         card={card}
         anchorRect={anchorRect}
         minTop={peekMinTop}
-        onMouseEnter={() => setPeekVisible(true)}
+        onMouseEnter={() => { cancelHoverEnd(); setPeekVisible(true); }}
         onMouseLeave={endHover}
         // The full list: the preview counts dimension fields and leaves them out of its own field rows (#3510).
         customFieldDefinitions={allFieldDefinitions}

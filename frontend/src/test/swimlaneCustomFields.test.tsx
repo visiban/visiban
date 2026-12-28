@@ -1713,6 +1713,19 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(onLower).not.toHaveBeenCalled()
   })
 
+  it('#3452 — the lane name tooltip takes the pointer, and a press in it keeps focus and opens nothing', async () => {
+    renderRow(makeSwimlane({ name: 'Acme' }), [], false, { isAdmin: true, keepClosed: true })
+    await act(async () => { within(screen.getByTestId('swimlane-name')).getByRole('button').focus() })
+    const tip = screen.getByTestId('swimlane-name-tooltip')
+    expect(tip.className).not.toContain('pointer-events-none')
+    expect(fireEvent.mouseDown(tip)).toBe(false)
+    fireEvent.pointerDown(tip)
+    fireEvent.click(tip)
+    fireEvent.doubleClick(tip)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByTestId('swimlane-name-tooltip')).toBeInTheDocument()
+  })
+
   it.each([true, false])('focusing a 60-character lane name shows it in full in a tooltip (isAdmin=%s)', async (isAdmin) => {
     const name = 'N'.repeat(30) + '-' + 'M'.repeat(29)
     renderRow(makeSwimlane({ name }), [], false, { isAdmin, keepClosed: true })

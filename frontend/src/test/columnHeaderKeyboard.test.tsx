@@ -294,6 +294,30 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(screen.getByTestId('column-header-tooltip')).not.toHaveTextContent(/rename/i)
   })
 
+  it('#3452 — the pointer can cross onto the header tooltip, which closes once it has left both', () => {
+    vi.useFakeTimers()
+    try {
+      renderHeader()
+      const line = screen.getByTestId('column-header-line')
+      fireEvent.mouseEnter(line)
+      const tip = screen.getByTestId('column-header-tooltip')
+      expect(tip.className).not.toContain('pointer-events-none')
+      fireEvent.mouseLeave(line)
+      act(() => { vi.advanceTimersByTime(99) })
+      // The box is a child of the line, so arriving on it re-enters the line.
+      fireEvent.mouseEnter(line)
+      act(() => { vi.advanceTimersByTime(500) })
+      fireEvent.click(tip)
+      fireEvent.doubleClick(tip)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      fireEvent.mouseLeave(line)
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(screen.queryByTestId('column-header-tooltip')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('#3155 — Escape dismisses the name tooltip and reaches no lower handler', () => {
     const onLower = vi.fn()
     render(<EscapeLowerHandlers onLower={onLower} />)
@@ -310,7 +334,8 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
     expect(screen.getByRole('tooltip')).toHaveTextContent('Backlog')
     fireEvent.mouseLeave(screen.getByTestId('column-header-line'))
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    // #3452: it closes after the hover grace, not at once.
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
   })
 
   it('a non-admin name is focusable and a tap toggles the full name (#2646)', async () => {
