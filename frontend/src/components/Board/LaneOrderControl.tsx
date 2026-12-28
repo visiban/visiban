@@ -45,6 +45,9 @@ const MINE_HELP = "Only you see this order. It follows you to every device. Team
 // The app does not know whether there is a view, so neither text says there is one (#3580).
 const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
 const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
+// With a sort in the URL on, the lanes are in that sort (#3591).
+const NOT_LOADED_SORTED = "Couldn't check for a saved view. Showing your sort.";
+const STILL_NOT_LOADED_SORTED = "Still couldn't check for a saved view. Showing your sort.";
 // It arrived, but only after the board was shown without it (#3589).
 const READY_LATE = "Your saved view is ready. Showing the board order until you apply it.";
 // A sort in the URL is what the lanes show then, not the board order.
@@ -175,6 +178,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
       document.removeEventListener("focusin", onFocusIn);
     };
   }, [open, isPhone]);
+  // Crossing 600px swaps the popover for the sheet, as in the Lanes menu around it: start closed (#3590).
+  useEffect(() => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoMove(null); }, [isPhone]);
   // Move focus inside on open so it is announced and reachable (ux-review, #2698).
   useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
   // The mode swap unmounts the pressed button, so focus moves on purpose (#2702).
@@ -258,7 +263,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const loadFailed = myView?.status === "failed";
   const lateView = !!myView?.lateView;
   // Different words after Try again, so a second failure can be seen as well as heard.
-  const notLoaded = lateView ? (sort ? READY_LATE_SORTED : READY_LATE) : (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
+  const failedAgain = (myView?.loadFailures ?? 0) > 1;
+  const notLoaded = lateView ? (sort ? READY_LATE_SORTED : READY_LATE)
+    : failedAgain ? (sort ? STILL_NOT_LOADED_SORTED : STILL_NOT_LOADED) : sort ? NOT_LOADED_SORTED : NOT_LOADED;
   const unsaved = !!myView?.saveFailures;
   // Said for every way it comes on: the switch, Undo, a load that worked on the second try, a link's sort cleared.
   const wasMine = useRef(!!mine);
@@ -322,13 +329,34 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-[599px]:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // On a phone a newer line collapses the older ones. A focused button there is no longer drawn, and the browser
-  // would drop focus to <body>: "N more" takes it first (#3588). Narrowing the window onto such a button is not
-  // covered, because the board's phone layout mounts a new `statusHost` and these lines with it (#3590).
+  // would drop focus to <body>: "N more" takes it first (#3588), also when narrowing the window is what collapses the
+  // line. Widening it takes "N more" itself away, and the Lanes control takes the focus (#3590).
   const rootRef = useRef<HTMLDivElement>(null);
-  // A layout effect: it has to run before the browser notices that the button is gone.
+  // Crossing 600px, the media query hides the button before React hears of the new width, so the browser may already
+  // have dropped the focus. The blurred button is kept only if it is no longer drawn: a person leaving it is not this.
+  const undrawnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      const ours = el === moreRef.current || !!el.closest("[data-status-line]");
+      undrawnFocus.current = ours && !e.relatedTarget && el.getClientRects().length === 0 ? el : null;
+    };
+    const onFocusIn = () => { undrawnFocus.current = null; };
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, []);
+  // A layout effect: when a newer line is what hides the button, it runs before the browser notices.
   useLayoutEffect(() => {
+    const active = document.activeElement;
+    const held = active && active !== document.body ? active : undrawnFocus.current;
+    if (!held) return;
+    if (!isPhone && held === moreRef.current) reachableTrigger(triggerRef.current)?.focus();
     if (!isPhone || linesOpen) return;
-    const line = document.activeElement?.closest<HTMLElement>("[data-status-line]");
+    const line = held.closest<HTMLElement>("[data-status-line]");
     // The lines may be portaled into `statusHost`, outside this element.
     if (line && line.dataset.statusLine !== lineKeys[0] && (toolbar ? statusHost : rootRef.current)?.contains(line)) moreRef.current?.focus();
   });

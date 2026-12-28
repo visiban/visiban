@@ -655,6 +655,36 @@ describe('BoardView — swimlane values (#1851)', () => {
     expect(screen.queryByTestId('phone-lane-values')).toBeNull()
   })
 
+  it.each([
+    ['narrowing to a phone', false],
+    ['widening from a phone', true],
+  ])('keeps focus on Retry when %s swaps the notice (#3590)', async (_name, startsOnPhone) => {
+    phone.on = startsOnPhone
+    cv.results.mockRejectedValueOnce(new Error('500'))
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    const view = render(<BoardView />)
+    const retry = within(await screen.findByTestId('swimlane-values-failed')).getByRole('button', { name: 'Retry' })
+    retry.focus()
+    phone.on = !startsOnPhone
+    view.rerender(<BoardView />)
+    const next = within(screen.getByTestId('swimlane-values-failed')).getByRole('button', { name: 'Retry' })
+    expect(next).not.toBe(retry)
+    expect(next).toHaveFocus()
+  })
+
+  it('does not take focus to Retry across 600px when it was elsewhere (#3590)', async () => {
+    cv.results.mockRejectedValueOnce(new Error('500'))
+    mockBoardContextValue = makeContext({ board: twoCards() })
+    const view = render(<BoardView />)
+    await screen.findByTestId('swimlane-values-failed')
+    for (const on of [true, false]) {
+      phone.on = on
+      view.rerender(<BoardView />)
+      expect(within(screen.getByTestId('swimlane-values-failed')).getByRole('button', { name: 'Retry' })).not.toHaveFocus()
+      expect(document.body).toHaveFocus()
+    }
+  })
+
   it('shows the notice when the definitions fail, and Retry reads them again', async () => {
     cv.list.mockRejectedValueOnce(new Error('500'))
     mockBoardContextValue = makeContext({ board: twoCards() })

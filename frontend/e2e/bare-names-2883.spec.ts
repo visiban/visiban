@@ -357,6 +357,9 @@ for (const width of [320, 390, 768]) {
     })
 
     test('filter bar field trigger', async ({ page }) => {
+      // The bar opens at once (#2744). While it grows, its buttons are clipped: a click there is retried after
+      // Playwright scrolls the bar again, and that scroll closes the menu the click just opened (#3592).
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await routeAuth(page)
       await routeBoard(page, asBoard({ ...ADMIN, custom_field_definitions: [PLAIN_FIELD] }))
       await page.goto(`/boards/${BOARD_FULL.id}`)

@@ -252,6 +252,19 @@ describe('AttentionStrip (#1358)', () => {
     clock.mockRestore()
   })
 
+  it('keeps focus in the strip when the window crosses 600px, and takes it only from there (#3590)', async () => {
+    const { update } = setup()
+    await screen.findAllByTestId('attention-item')
+    act(() => { items()[0].focus() })
+    update({ phone: true })
+    expect(all()).toHaveFocus()
+    update({ phone: false })
+    expect(all()).toHaveFocus()
+    act(() => { all().blur() })
+    update({ phone: true })
+    expect(document.body).toHaveFocus()
+  })
+
   describe('on a phone', () => {
     it('is one button that opens a modal sheet with the same list', async () => {
       const user = userEvent.setup()
