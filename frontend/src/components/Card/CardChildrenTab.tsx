@@ -874,13 +874,15 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   return (
     <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 break-words rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
       {body}
-      {error && data && (
-        <div role="alert" className="flex items-center gap-2 text-xs text-danger">
-          <span>Couldn&apos;t refresh the children.</span>
-          <button type="button" onClick={retryRead} className={`${tgt} px-2 text-xs text-fg-secondary border border-line rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}>Try again</button>
-        </div>
-      )}
-      {linkError && <p role="alert" className="text-xs text-danger">{linkError}</p>}
+      <div role="alert" className={(error && data) ? "flex items-center gap-2 text-xs text-danger" : "sr-only"}>
+        {(error && data) ? (
+          <>
+            <span>Couldn&apos;t refresh the children.</span>
+            <button type="button" onClick={retryRead} className={`${tgt} px-2 text-xs text-fg-secondary border border-line rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}>Try again</button>
+          </>
+        ) : null}
+      </div>
+      <p role="alert" className={linkError ? "text-xs text-danger" : "sr-only"}>{linkError}</p>
       <p role="alert" className={actionError ? "text-xs text-danger" : "sr-only"}>{actionError ?? ""}</p>
       <p role="status" aria-live="polite" aria-atomic="true" className={announcement.text.includes("default was not changed") ? "text-xs text-fg-secondary" : "sr-only"}>{announcement.text ? announcement.text + (announcement.n % 2 ? "\u00A0" : "") : ""}</p>
       {moving && childBoard && (

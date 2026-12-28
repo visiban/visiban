@@ -43,7 +43,7 @@ import CopyFieldSetDialog from "../components/Board/CopyFieldSetDialog";
 import {
   deleteSetPrompt, apiErrorMessage, FIELD_SET_CONFIRM_ESCAPE_PRIORITY, fieldOrderWith, insertByPosition, sortByPosition,
 } from "../utils/fieldSetSettings";
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert } from "./findAlert";
 import { optionTexts, pickOption } from "./pickOption";
 
 const def = (id: number, name: string, field_type: CustomFieldDefinition["field_type"] = "text", extra: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition => ({
@@ -307,7 +307,7 @@ describe("BoardSettingsFieldSetsSection", () => {
     await act(async () => {});
     pickOption(screen.getByLabelText(/, Field set$/), "Qual");
     fireEvent.click(screen.getByRole("button", { name: "Copy field set" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Qual was copied, but its fields could not be loaded."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Qual was copied, but its fields could not be loaded."));
     expect(screen.queryByText("Could not copy the field set.")).toBeNull();
     expect(screen.queryByLabelText(/, Board$/)).toBeNull();
   });
@@ -569,7 +569,7 @@ describe("Field sets settings focus, guard and errors (#2570)", () => {
     vi.mocked(api.reorderFieldSets).mockRejectedValueOnce(new Error("x")).mockResolvedValue([]);
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Move MEDDIC later" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not reorder the field sets."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Could not reorder the field sets."));
     fireEvent.click(screen.getByRole("button", { name: "Move MEDDIC later" }));
     expect(await screen.findByText("Field sets reordered.")).toBeInTheDocument();
   });
@@ -714,7 +714,7 @@ describe("field set editor controls (#2570, ux-design section 4)", () => {
     expect(screen.getByRole("button", { name: "Drag to reorder Champion" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Move Champion earlier" }));
     fireEvent.click(screen.getByRole("button", { name: "Save field set" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("its field order was not"));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("its field order was not"));
     fireEvent.click(screen.getByRole("button", { name: "Save field set" }));
     await waitFor(() => expect(onFields).toHaveBeenCalledWith(defs));
     expect(api.reorderCustomFields).toHaveBeenLastCalledWith(1, [2, 1, 3, 4, 5]);

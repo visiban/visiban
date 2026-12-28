@@ -351,6 +351,11 @@ The readers that do query `CardParentLink` directly, each allowed only for the r
     - This is allowed only because the other end must be on a board in `get_accessible_boards_queryset` for the caller, and because it returns one integer: no board, card or column. Links to a hidden board are not counted, and a missing or anonymous viewer gets 0.
     - The caller must have checked the export gate of every board it passes in. The number never goes into an exported file (ADR 0020).
     - Tests: `boards/tests/test_export_links_left_out_3512.py`.
+- `card_links.turning_on_refused` (#3502, `cards_can_have_children_blocked` in `/full/`) counts links whose child is on the board and checks `boards_defaulting_to`:
+
+    - This is allowed only because it returns one boolean for both reasons, so every board role can read it. It names no board or card and says neither which reason applies nor how many links there are. The reasons stay on the board-admin read `children-setting-blockers`.
+    - A caller who sees no child card on the board, archived ones included, can infer that some other board sends its new child cards here, but not which one.
+    - Tests: `boards/tests/test_child_cards_blocked_3502.py`.
 
 **Class of service settings on a share link (#1103).** `PublicColumnSerializer` excludes `class_wip_limits` by name, and `PublicBoardSerializer` lists its own fields and does not list `class_of_service_field`: a visitor sees no class limit and not which field is the class. MCP `list_columns` serves the limits that apply, to the board roles REST serves them to. Tests: `boards/tests/test_class_limits_settings_1103.py::ReadSurfaceTests`.
 

@@ -285,7 +285,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
                 Sign in to that account
               </Button>
             )}
-            {formError && <p className="text-danger text-xs" role="alert">{formError}</p>}
+            <p className={formError ? "text-danger text-xs" : "sr-only"} role="alert">{formError}</p>
             {/* aria-disabled, not disabled: the pressed button keeps focus while the request runs. */}
             <Button
               variant="primary"

@@ -39,12 +39,17 @@ Stale rows fail too: a constants-table row whose constant no longer exists in th
 script, and a non-constant registry row whose first cell is a backticked constant name that
 none of the files named in its "Where" cell contains.
 
+Backend names: every module-level assignment under backend/ whose name contains ALLOWLIST or
+EXEMPT must appear backticked somewhere in the doc (#2868).
+
 Usage: check-new-resource-checklist.py [--root DIR]
 Exit: 0 ok, 1 missing/stale/untriggered rows, 2 cannot run (doc or a required section missing).
 """
 import ast
+import os
 import re
 import sys
+import warnings
 from pathlib import Path
 
 # `python3 scripts/check-new-resource-checklist.py` puts scripts/ on sys.path.
@@ -86,6 +91,25 @@ def registries(path: Path):
             continue
         if is_collection(value):
             yield name
+
+
+def backend_exempt_names(root: Path):
+    """(name, repo-relative path) of each backend module-level *ALLOWLIST*/*EXEMPT* assignment."""
+    backend = root / "backend"
+    for dirpath, dirs, files in os.walk(backend):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "venv")) and d != "migrations"]
+        for f in sorted(files):
+            if not f.endswith(".py"):
+                continue
+            path = Path(dirpath) / f
+            with warnings.catch_warnings():  # other files' invalid escapes are not this check's business
+                warnings.simplefilter("ignore", SyntaxWarning)
+                tree = ast.parse(path.read_text())
+            for node in tree.body:
+                targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+                for t in targets:
+                    if isinstance(t, ast.Name) and UPPER.match(t.id) and ("ALLOWLIST" in t.id or "EXEMPT" in t.id):
+                        yield t.id, path.relative_to(root).as_posix()
 
 
 def data_rows(section: str):
@@ -156,6 +180,12 @@ def main(argv):
             if not any(p is not None and p.is_file() and re.search(rf"\b{name}\b", p.read_text()) for p in paths):
                 fail(f"{DOC} has a stale non-constant registry row for {name}: none of the files "
                      f"in its Where cell ({where}) contains it.")
+
+    doc_text = doc.read_text()
+    for name, rel in sorted(backend_exempt_names(root)):
+        if f"`{name}`" not in doc_text:
+            fail(f"{rel} defines {name} but {DOC} does not name it: add a row under "
+                 f"'{NONCONST_HEADING}', or say why it needs none under 'Backend names that need no update'.")
 
     # 2. Triggers <-> registries, both directions.
     reg_names = {n for n, _ in reg_rows}

@@ -6,6 +6,7 @@ import { parseCardExtensionResult, parseCardExtensionSections } from "../compone
 import { useCardExtensionSections } from "../components/Card/useCardExtensionSections";
 import { fieldSaveFailureReason } from "../utils/fieldSaveFailure";
 import * as cardsApi from "../api/cards";
+import { filledAlerts, findFilledAlert } from "./findAlert";
 
 vi.mock("../api/cards", () => ({ getCardExtensions: vi.fn(), updateCardExtension: vi.fn() }));
 const get = vi.mocked(cardsApi.getCardExtensions);
@@ -159,7 +160,7 @@ describe("saving a field (#2452)", () => {
     render(<Host />);
     await screen.findByRole("region", { name: "Deal" });
     await pick("Signed");
-    const alert = await screen.findByRole("alert");
+    const alert = await findFilledAlert();
     expect(alert).toHaveTextContent(reason);
     expect(screen.getByText("Couldn't save")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Signed, Stage" })).toHaveAttribute("aria-describedby", alert.id);
@@ -167,7 +168,7 @@ describe("saving a field (#2452)", () => {
     // The next save takes the reason away.
     patch.mockResolvedValueOnce({ section: deal([stage()]) });
     await pick("Draft");
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull());
   });
 
   it("removes the section when the edit made it disappear, and keeps focus in the card", async () => {
@@ -208,13 +209,13 @@ describe("saving a field (#2452)", () => {
     await pick("Draft");
     await pick("Signed");
     await act(async () => { first.reject(refused(400, { values: ["This value was not accepted."] })); });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
 
     patch.mockRejectedValueOnce(refused(400, { values: ["This value was not accepted."] }));
     await pick("Draft");
-    expect(await screen.findByRole("alert")).toHaveTextContent("This value was not accepted.");
+    expect(await findFilledAlert()).toHaveTextContent("This value was not accepted.");
     rerender(<Host signal={1} />);
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull());
   });
 
   it("reads again after an answer it cannot use", async () => {
@@ -224,7 +225,7 @@ describe("saving a field (#2452)", () => {
     await screen.findByRole("region", { name: "Deal" });
     await pick("Signed");
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   // The right to edit, or the section, is gone: what is left is shown, and the failure is not lost with the row.

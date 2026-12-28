@@ -1,0 +1,1 @@
+The end-to-end check on a board of 1,000 Compact cards now counts component renders and layouts during a window resize instead of timing them, so it no longer fails because of the CI host it runs on (#3563).

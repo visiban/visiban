@@ -82,7 +82,7 @@ export default function SwimlaneFieldOrderTarget({ order, editing }: {
           aria-describedby={`${id}-same-help`}
         />
       </div>
-      {order.flagError && <p role="alert" className="text-xs text-danger-on-tint mb-2">Couldn’t change this setting. Try again.</p>}
+      <p role="alert" className={order.flagError ? "text-xs text-danger-on-tint mb-2" : "sr-only"}>{order.flagError ? "Couldn’t change this setting. Try again." : null}</p>
 
       {enabled && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -137,7 +137,7 @@ export default function SwimlaneFieldOrderTarget({ order, editing }: {
           )}
         </div>
       )}
-      {order.orderError && <p role="alert" className="text-xs text-danger-on-tint mb-2">Couldn’t save this swimlane’s field order. Try again.</p>}
+      <p role="alert" className={order.orderError ? "text-xs text-danger-on-tint mb-2" : "sr-only"}>{order.orderError ? "Couldn’t save this swimlane’s field order. Try again." : null}</p>
 
       {reset && (
         <ResetOrderDialog
@@ -182,7 +182,7 @@ function ResetOrderDialog({ target, saving, failed, onCancel, onConfirm, restore
         </ul>
       )}
       <p className="text-fg-muted text-sm mb-5">Field values and where fields show don’t change. This can’t be undone.</p>
-      {failed && <p role="alert" className="text-sm text-danger mb-3">Couldn’t reset. Try again.</p>}
+      <p role="alert" className={failed ? "text-sm text-danger mb-3" : "sr-only"}>{failed ? "Couldn’t reset. Try again." : null}</p>
       <div className="flex flex-wrap items-center justify-end gap-3">
         <button
           type="button"

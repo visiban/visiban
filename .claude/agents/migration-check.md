@@ -36,6 +36,7 @@ Flag each of the following as 🔴 **Blocking** (must be addressed before merge)
   - `unique=True` on a field in `AddField` / `AlterField` against an existing table — Django builds a unique index for it; this is the one that does not look like an index at all
   - `AlterUniqueTogether` / `AlterIndexTogether`
   - raw `CREATE INDEX` in `RunSQL` / `RunPython` without `CONCURRENTLY`
+  - raw `ADD [CONSTRAINT ...] FOREIGN KEY` in `RunSQL` / `RunPython` without `NOT VALID` — scans the table while blocking writes to it and the referenced table (#2639)
   - a concurrent operation sharing a migration with **any other schema operation** — `atomic = False` has no rollback, so a later failure wedges the migration
   - a concurrent operation in a migration that forgot `atomic = False` — `NotSupportedError` at `migrate` time
   - `AddField` of a `ForeignKey` without `db_index=False`, or of a `OneToOneField`, on an existing table — the index is built inline (#1798)

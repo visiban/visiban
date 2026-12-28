@@ -278,7 +278,7 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     expect(updateCardExtension).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 'p', { values: { stage: 'Signed' } })
     await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
     await act(async () => { refuse(new Error('secret value')) })
-    const alert = screen.getByText(/^Couldn't save Stage\./)
+    const alert = screen.getByText(/^Couldn't save Stage\./).closest('[role="alert"]')
     expect(document.body).not.toHaveTextContent('secret value')
 
     await userEvent.click(screen.getByRole('tab', { name: /^Card/ }))
@@ -286,7 +286,7 @@ describe('extension sections by group in CardDetail (#2905)', () => {
     if (heading().getAttribute('aria-expanded') !== 'true') await userEvent.click(heading())
     await pick('Signed')
     await act(async () => {})
-    expect(alert).not.toBeInTheDocument()
+    expect(alert).toBeEmptyDOMElement()
   })
 
   // The edit wrote a history row and bumped nothing on the card, so this signal has to bring the row in.

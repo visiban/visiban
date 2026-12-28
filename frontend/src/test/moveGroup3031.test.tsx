@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { Group, GroupMovePreview, User } from '../types'
 
@@ -151,6 +151,32 @@ describe('MoveGroupDialog (#3031)', () => {
     expect(move).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(move)
     expect(moveGroup).not.toHaveBeenCalled()
+  })
+
+  it('mounts the refusal alert before the preview brings the refusal (#3453)', async () => {
+    let resolve!: (p: GroupMovePreview) => void
+    vi.mocked(getMovePreview).mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    const refusal = () => screen.getAllByRole('alert').find((el) => el.id.endsWith('-refusal'))!
+    const slot = refusal()
+    expect(slot).toHaveTextContent('')
+    await act(async () => { resolve(preview({ guard_refusal: { detail: 'Synced from the directory.', code: 'group_move_refused' } })) })
+    expect(refusal()).toBe(slot)
+    expect(slot).toHaveTextContent('Synced from the directory.')
+  })
+
+  it('describes the unavailable Move group button while the preview loads, and by the refusal after (#1692, #3453)', async () => {
+    let resolve!: (p: GroupMovePreview) => void
+    vi.mocked(getMovePreview).mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<MoveGroupDialog group={team} groups={groups} onMoved={() => {}} onClose={() => {}} initialTarget={3} />)
+    const move = screen.getByRole('button', { name: 'Move group' })
+    expect(move).toHaveAttribute('aria-disabled', 'true')
+    expect(move).toHaveAccessibleDescription('Move group is available once the access impact has loaded.')
+    await act(async () => { resolve(preview({ guard_refusal: { detail: 'Synced from the directory.', code: 'group_move_refused' } })) })
+    expect(move).toHaveAccessibleDescription('Synced from the directory.')
+    // Two elements sharing an id would leave the description to whichever comes first.
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('shows a preview error with Retry', async () => {

@@ -115,7 +115,7 @@ export default function CardNeededField({ card, boardId, firstColumnId, canEdit,
           ? `Options: Now, then each later column on ${visibleParent.board_name}.`
           : "The parent is on a board you can't open, so Needed can only be set to Now."}
       </p>
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
     </div>
   );
 }

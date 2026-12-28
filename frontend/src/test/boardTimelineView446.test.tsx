@@ -7,6 +7,7 @@ import type { BoardFull, BoardTimelineEntry, User } from '../types'
 
 vi.mock('../api/boards', () => ({ getBoardTimeline: vi.fn(), getBoardMovements: vi.fn(), exportBoardMovementsCsv: vi.fn() }))
 import { getBoardMovements, getBoardTimeline } from '../api/boards'
+import { filledAlert, filledAlerts, findFilledAlert } from "./findAlert";
 const timeline = vi.mocked(getBoardTimeline)
 const movements = vi.mocked(getBoardMovements)
 
@@ -221,7 +222,7 @@ describe('states and paging', () => {
   it('offers Retry when the first load fails, and focuses the view once it works', async () => {
     timeline.mockRejectedValueOnce(new Error('x')).mockRejectedValueOnce(new Error('x'))
     view()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load activity.')
+    expect(await findFilledAlert()).toHaveTextContent('Failed to load activity.')
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(timeline).toHaveBeenCalledTimes(2)
@@ -234,7 +235,7 @@ describe('states and paging', () => {
   it('Refresh retries a failed first load and keeps its own focus', async () => {
     timeline.mockRejectedValueOnce(new Error('x'))
     view()
-    await screen.findByRole('alert')
+    await findFilledAlert()
     const refresh = screen.getByRole('button', { name: 'Refresh' })
     refresh.focus()
     fireEvent.click(refresh)
@@ -252,7 +253,7 @@ describe('states and paging', () => {
     fireEvent.click(button)
     expect(button).toHaveTextContent('Loading…')
     fireEvent.click(button)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load more.")
+    expect(await findFilledAlert()).toHaveTextContent("Couldn't load more.")
     expect(rows()).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(rows()).toHaveLength(2))
@@ -273,17 +274,17 @@ describe('states and paging', () => {
     fireEvent.click(refresh)
     expect(refresh).toHaveTextContent('Refreshing…')
     expect(rows()).toHaveLength(1)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh.")
+    expect(await findFilledAlert()).toHaveTextContent("Couldn't refresh.")
     expect(rows()).toHaveLength(1)
     // The message sits outside the scroller, and Retry keeps its place and focus while it runs.
-    expect(screen.getByRole('list').parentElement).not.toContainElement(screen.getByRole('alert'))
+    expect(screen.getByRole('list').parentElement).not.toContainElement(filledAlert())
     timeline.mockResolvedValueOnce(page([entry(), entry()]))
     const retry = screen.getByRole('button', { name: 'Retry' })
     retry.focus()
     fireEvent.click(retry)
     expect(retry).toHaveFocus()
     await waitFor(() => expect(rows()).toHaveLength(2))
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect((filledAlerts()[0] ?? null)).toBeNull()
     expect(screen.getByTestId('board-timeline-view')).toHaveFocus()
   })
 })

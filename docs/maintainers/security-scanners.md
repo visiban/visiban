@@ -147,11 +147,85 @@ reports it.
 
 ## npm `overrides` pins in `frontend/package.json`
 
-`package.json` cannot hold comments, so this page is the record.
+`package.json` cannot hold comments, so this page is the record. Every key in
+`overrides` needs a `###` heading here that starts with the package name in backticks;
+`frontend/src/test/npmOverridesDocumented1649.test.ts` fails when one is missing.
 
-**Yes, but:** This section documents only
-the `postcss-selector-parser` pin below; the other entries in the `overrides` block
-(`axios`, `follow-redirects`, `markdown-it`) are not recorded here; that is tracked in #1649.
+An override must equal the version of a direct dependency of the same name, or npm
+refuses the install (`EOVERRIDE`).
+
+### `axios` pinned to 1.22.0 (GHSA-26pv-57r2-4g6r, GHSA-6746-99mh-37fc)
+
+- **What it does:** forces every copy of `axios` to 1.22.0. 1.22.0 clears
+  GHSA-26pv-57r2-4g6r, 1.21.0 cleared GHSA-6746-99mh-37fc, and `CHANGELOG.md` lists the
+  older advisories cleared by 1.20.0 and before.
+- **Why it is still needed (checked 2026-12-27):** it is not needed today. `axios` is a
+  direct dependency pinned to the same exact version, and nothing else in the lockfile
+  depends on it. It would only act if a dependency started to request `axios`.
+- **Removal condition:** met now, as long as the direct dependency stays an exact version
+  that no advisory covers. No commit records why the override itself was added (the exact
+  direct pin dates from the compromised `axios` 1.14.x releases), so removing it is a
+  maintainer decision. While it stays, change it together with the direct dependency.
+- **How to check:** `cd frontend && npm ls axios` (only the direct copy).
+
+### `follow-redirects` pinned to 1.16.2 (GHSA-r4q5-vmmm-2653, GHSA-8r9p-f939-6h3c, GHSA-q3jh-wrc6-jgq8, GHSA-mrwp-f3q8-3g9p)
+
+- **What it does:** forces the copy that `axios` requests to 1.16.2.
+- **Why it is still needed (checked 2026-12-27):** it is not needed today. `axios` 1.22.0
+  declares `follow-redirects ^1.16.2`, which already excludes every version these
+  advisories cover. The override now also holds back 1.16.3.
+- **Removal condition:** met: the locked `axios` declares `^1.16.2` or higher. Removing it
+  is a separate change.
+- **How to check:** `npm view axios@1.22.0 dependencies.follow-redirects`
+
+### `markdown-it` pinned to 14.3.3 (GHSA-253c-mchw-3w2r, GHSA-r7fv-28h4-cvq7, GHSA-gfr2-rv44-r23c, GHSA-vfgh-jcmw-g37q)
+
+- **What it does:** forces the copy that `prosemirror-markdown` and `tiptap-markdown`
+  share to 14.3.3.
+- **Why it is still needed (checked 2026-12-27):** the declared ranges still admit
+  vulnerable versions: `prosemirror-markdown` 1.13.4 (locked) asks `^14.0.0` and
+  `tiptap-markdown` 0.9.0 (latest) asks `^14.1.0`. `prosemirror-markdown` 1.14.3 asks
+  `>=14 <=15`, which admits 15.x too. A fresh resolve would pick a fixed version, but
+  only the override stops an existing lockfile entry or a dedupe from landing below it.
+- **Removal condition:** every dependent requires at least 14.3.3 (on 15.x, at least
+  15.0.3), or both drop `markdown-it`.
+- **How to check:**
+
+  ```bash
+  npm view prosemirror-markdown@latest dependencies.markdown-it
+  npm view tiptap-markdown@latest dependencies.markdown-it
+  ```
+
+### `axe-core` pinned to 4.14.0 (no advisory; a version hold, #1423)
+
+- **What it does:** forces the copy that `@axe-core/playwright` (`~4.14.0`) and
+  `eslint-plugin-jsx-a11y` (`^4.10.0`) use to 4.14.0. No advisory is involved: a search
+  of the GitHub advisory database for `axe-core` returned none on 2026-12-27.
+- **Why it is still needed (checked 2026-12-27):** a newer `axe-core` can change which
+  rules fire, so the [accessibility scan](../development/a11y-axe.md) baseline should
+  only move on purpose. The registry has 4.14.1, and `@axe-core/playwright` 4.14.1 asks
+  `~4.14.1`.
+- **Removal condition:** there is none while the hold is wanted. Move it together with the
+  exact `@axe-core/playwright` pin, and review the scan baseline in the same change.
+- **How to check:** `npm view @axe-core/playwright@latest dependencies.axe-core`
+
+### `parse5` pinned to 8.1.1 (GHSA-wp8c-jm64-5g84)
+
+- **What it does:** forces every copy of `parse5` to 8.1.1, including for `hast-util-raw`
+  (card description rendering, through `rehype-raw`) and `jsdom` (tests).
+- **Why it is still needed (checked 2026-12-27):** the locked `hast-util-raw` 9.1.0 asks
+  `^7.0.0` and the locked `jsdom` 26.1.0 asks `^7.2.1`, both inside the vulnerable
+  `>=7.0.0, <8.1.1` range. `hast-util-raw` 9.2.2 asks `^8.1.0`, so it stops being a
+  blocker once the lockfile moves to it; `jsdom` 26 has no such release.
+- **Removal condition:** no dependent requests a range that resolves below 8.1.1 in the
+  lockfile. That needs a newer `jsdom` major as well as the `hast-util-raw` update.
+- **How to check:**
+
+  ```bash
+  cd frontend && npm ls parse5
+  npm view hast-util-raw@latest dependencies.parse5
+  npm view jsdom@26 dependencies.parse5 | tail -1
+  ```
 
 ### `postcss-selector-parser` pinned to 7.1.8 (GHSA-67xj-gfww-g738, GHSA-rj75-hqrm-r3gf, #1488)
 

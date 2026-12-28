@@ -62,11 +62,22 @@ When you add a guard job to CI, add a row. Wrap `scripts/tests/*.test.sh` comman
 <a id="not-covered"></a>
 ## What it does not cover
 
-These CI checks have no row yet, so a red there is still found only by the pipeline:
+These checks have no row, so a red there is still found only by the pipeline:
 
-- `nginx-security-headers`: its `--runtime` step needs an `nginx` binary.
-- The other `script-tests` commands (`ci-hermetic-run`, `check-ci-poison-list`, `check-ci-retry`, `main-red-guard`, the `wt-*`, `kaizen_*`, `release`-adjacent and hook tests, and the rest), and `script-tests-glibc`. Several need Linux userland or a loopback canary; mirroring them honestly needs its own design.
-- The other `lint-selftests-alpine` members (sonar, compose hygiene, cost ledger, image attestation, chart registry, `ci-fold`, and the rest) and the folded python self-test members.
+| Not mirrored | Reason |
+|---|---|
+| `script-tests`: `wt-prune.test.sh` | Takes over 100 seconds locally. |
+| `lint-selftests-alpine`: `tests/release.test.sh` | Takes over 100 seconds locally. |
+| `lint-selftests-alpine`: `check-sonar-exclusions.sh` | Takes over 100 seconds locally. |
+| `lint-selftests-alpine`: `check-release-attestations.sh --self-test` | Takes about a minute locally. |
+| `nginx-security-headers`: the `--runtime` step | Needs an `nginx` binary; the two static steps have a row. |
+| `lint-selftests-alpine`: the inline nginx template checks in `compose-hygiene` | Shell written in `.gitlab-ci.yml`, not a script a row can call. |
+
+## Bundle-job rows
+
+The fast members of `script-tests`, `script-tests-glibc`, `lint-selftests-alpine` and `lint-selftests-python` have grouped rows (#2869): `ci-harness-tests`, `tooling-tests`, `hook-tests`, `wt-tests`, `wt-forge-timeout`, `compose-scripts`, `cost-ledger`, `sonar-scripts`, `release-scripts`, `image-and-chart-selftests` and `python-selftests`. `scripts/tests/pre-push-guards.test.sh` fails when a command in these rows is no longer written that way in `.gitlab-ci.yml`. It does not notice a command **added** to a bundle job, so add it to a row, or to the table above, in the same change.
+
+A change under `scripts/` runs several of these groups, as CI does, which adds about a minute. `cost-ledger` takes about 70 seconds. `python-selftests-deps` needs the backend virtualenv (PyYAML, requests). The rows run on your machine's tools, not CI's Alpine or Debian images, so a local pass or failure can differ from CI.
 
 ## The optional pre-push hook
 
