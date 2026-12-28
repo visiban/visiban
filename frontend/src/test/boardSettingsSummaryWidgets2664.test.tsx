@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import client from "../api/client";
 import BoardSettingsSummaryWidgetsSection from "../components/Board/BoardSettingsSummaryWidgetsSection";
 import ComputedValueForm from "../components/Board/ComputedValueForm";
+import { buttonClasses } from "../components/Page/buttonClasses";
 import { SECTION_GROUPS, SECTION_LABELS, SETTINGS_INDEX } from "../components/Board/boardSettingsSections";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import type { BoardFull, ComputedValueDefinition } from "../types";
@@ -91,6 +92,7 @@ describe("Board settings: Summary widgets section (#2664)", () => {
     expect(screen.getByTestId("computed-value-count")).toHaveTextContent("8 of 8, at the limit");
     const add = screen.getByRole("button", { name: "Add widget" });
     expect(add).toBeDisabled();
+    expect(add).toHaveClass(...buttonClasses("secondary").split(" ")); // #3042
     expect(add).toHaveAccessibleDescription("This board has 8 of 8 Summary widgets, the most allowed. Remove one to add another.");
   });
 
