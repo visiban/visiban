@@ -367,6 +367,12 @@ Since 1.2, each card in the payload also carries `external_ref` (`{ provider, re
 
 Since 1.2, also includes `custom_field_definitions` (the board's card custom field schema) and `swimlane_custom_field_definitions` (the board's [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) schema) — both read-only lists, available to every board role. Definition schemas disclose nothing a board reader does not already have; which of a swimlane's *values* a given role may read is decided per-definition by `is_admin_only`, not by this field.
 
+*(1.3+)* `cards_can_have_children_blocked` (boolean) is `true` when [turning `cards_can_have_children` on](#patch-apiv1boardsid) would be refused right now.
+
+- It does not say why. A board admin reads the reasons from [`children-setting-blockers`](board-parents.md).
+- It is `false` while `cards_can_have_children` is on.
+- Only `/full/` carries it, and no event does. A client that needs the current value reads `/full/` again.
+
 *(1.3+)* `event_cursor` (integer or `null`) is this snapshot's position on the board's [change feed](events.md), for the caller's role.
 
 - Pass it as `after` to [`GET /api/v1/boards/{id}/events/`](board-health-events.md#get-apiv1boardsidevents) to receive everything committed after the snapshot, including what was committed before your WebSocket joined. `0` is a valid cursor.
@@ -481,7 +487,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
     "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
     "pull_requests": true, "dimensions": true, "child_cards": false
   },
-  "weight_limits_suspended": false
+  "weight_limits_suspended": false, "cards_can_have_children_blocked": false
 }
 ```
 

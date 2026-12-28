@@ -387,6 +387,7 @@ export const BOARD_FULL: Required<BoardFull> = {
   commitment_column_uid: null,
   time_zone: null,
   cards_can_have_children: false,
+  cards_can_have_children_blocked: false,
   default_child_board: null,
   parent_name_singular: '',
   parent_name_plural: '',

@@ -441,6 +441,8 @@ class BoardFullMembersSchemaTests(TestCase):
             "weight_limits_suspended",
             # Additive (#1103): the class of service field.
             "class_of_service_field",
+            # Additive (#3502): turning child cards on would be refused.
+            "cards_can_have_children_blocked",
         ])
         self.assertIsInstance(body["allowed_priorities"], list)
         self.assertEqual(body["current_user_role"], "admin")

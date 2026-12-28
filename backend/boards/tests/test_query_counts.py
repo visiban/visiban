@@ -226,7 +226,7 @@ class BoardFullQueryCountTests(TestCase):
     # second time anywhere in this serialization. The budget here cannot
     # detect a regression of that prefetch being removed; BoardForUserPrefetchTests
     # below asserts the prefetch cache directly for that reason.
-    BUDGET = 32  # +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); -1 #2890: attachment_count/reference_count are subquery annotations, not a prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    BUDGET = 34  # +2 #3502: cards_can_have_children_blocked on a flag-off board (constant); +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); -1 #2890: attachment_count/reference_count are subquery annotations, not a prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u2", password="x")
@@ -338,7 +338,7 @@ class BoardFullQueryCountTests(TestCase):
     # measured count, not 2x: the regression it guards is one constant extra
     # query, get_members() re-reading the all-content user list that
     # get_cards() already loaded.
-    SITE_ADMIN_READER_QUERIES = 33  # +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    SITE_ADMIN_READER_QUERIES = 35  # +2 #3502: cards_can_have_children_blocked on a flag-off board (constant); +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def test_full_site_admin_reader_reuses_all_content_list(self):
         reader = User.objects.create_user(
@@ -526,7 +526,7 @@ class BoardFullGroupInheritedQueryCountTests(TestCase):
     # 21 measured with one board-level + one swimlane-level custom field
     # definition in the fixture (#1334); 23 is generous headroom for
     # middleware and the group-inherited membership walk.
-    BUDGET = 37  # +9 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one), and the inherited-role read; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    BUDGET = 39  # +2 #3502: cards_can_have_children_blocked on a flag-off board (constant); +9 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one), and the inherited-role read; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         from groups.models import Group, GroupMembership
@@ -1271,7 +1271,7 @@ class IsStaleAnnotationQueryCountTests(TestCase):
     the full/ query count does not grow when is_stale-affecting cards are added.
     """
 
-    BUDGET = 32  # +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    BUDGET = 34  # +2 #3502: cards_can_have_children_blocked on a flag-off board (constant); +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); -1 #2890: no attachments prefetch; +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_stale", password="x")
@@ -2311,9 +2311,10 @@ class CardParentQueryCountTests(TestCase):
         no_links = {k: f() for k, f in reads.items()}
         self.Link.objects.create(parent=self.fx.parent, child=self.fx.child)
         one = {k: f() for k, f in reads.items()}
-        for k in ("full", "list"):
-            # get_board_roles's two, plus the one grouped sibling count (#2443).
-            self.assertEqual(one[k] - no_links[k], 3, k)
+        # get_board_roles's two, plus the one grouped sibling count (#2443). /full/ gives one back: a child card already
+        # settles cards_can_have_children_blocked, so the default-board lookup is skipped (#3502).
+        for k, extra in (("full", 2), ("list", 3)):
+            self.assertEqual(one[k] - no_links[k], extra, k)
         self._link_twenty()
         twenty = {k: f() for k, f in reads.items()}
         self.assertEqual(one, twenty)
