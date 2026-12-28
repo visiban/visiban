@@ -14,7 +14,7 @@ A red deep run is a REAL, replayable defect, never a flake (#1165): the seed
 only picks which part of the input space a run explores. The issue body says
 so, and points at the triage steps in docs/development/schema-validation-ci.md.
 
-Opt-in and fail-open, same posture as scripts/kaizen_yield_watch.py:
+Opt-in and fail-open, same posture as issue filing in scripts/kaizen_yield_watch.py:
   * the token is FUZZ_DEEP_API_TOKEN, falling back to KAIZEN_API_TOKEN (both a
     project access token with `api` scope); with neither set it prints what it
     would have filed and exits 0;

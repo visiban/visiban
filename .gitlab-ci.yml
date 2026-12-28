@@ -3833,6 +3833,8 @@ script-tests:
         - backend/groups/**/*
         - backend/git_lens/**/*
         - backend/webhooks/**/*
+        # check-new-resource-checklist.py scans all of backend/ (#2868).
+        - backend/**/*.py
         - frontend/src/hooks/**/*
         - frontend/src/components/Board/BoardView.tsx
         - frontend/src/pages/GroupDetail.tsx
@@ -4836,7 +4838,8 @@ stale-mr-report:
 # any pair at the /kaizen threshold (10 consecutive 0-finding runs). It never
 # edits CLAUDE.md or the fast-path table. Report-only unless the schedule sets
 # KAIZEN_FILE_ISSUES=true AND a KAIZEN_API_TOKEN variable (opt-in; files at
-# most one issue per candidate). Fails open: never blocks anything. Opt-in
+# most one issue per candidate). Schedule-only, so never blocks an MR; exit 3
+# (partial) is a warning, any other failure is red. Opt-in
 # schedule variable KAIZEN_YIELD_WATCH=true, set on the consolidated Nightly
 # schedule (#1383): daily is more often than it needs, but it is one small job
 # in a pipeline that runs anyway, where a separate weekly schedule would spawn
