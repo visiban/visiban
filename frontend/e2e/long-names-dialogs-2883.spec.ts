@@ -66,10 +66,10 @@ const group = (extra: Record<string, unknown> = {}) => ({
     ...extra,
 })
 
-async function openGroup(page: Page, path: string, extra: Record<string, unknown> = {}) {
+async function openGroup(page: Page, path: string, extra: Record<string, unknown> = {}, people?: unknown[]) {
   const own = group(extra)
   const boards = [{ ...BOARD_LIST_ITEM, id: 101, name: LONG, card_count: 12, current_user_role: 'admin', owner: BOARD_USER }]
-  const members = [{ id: 1, user: BOARD_USER, role: 'admin', joined_at: '2026-01-01T00:00:00Z' }]
+  const members = people ?? [{ id: 1, user: BOARD_USER, role: 'admin', joined_at: '2026-01-01T00:00:00Z' }]
   await routeAuth(page)
   await page.routeWebSocket(/\/ws\/groups\/\d+\/$/, (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
   await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill(ok({ count: 1, results: [own] })))
@@ -231,4 +231,54 @@ test('Access tab "Change on" link wraps an unbroken group name at 1280px (#2883)
   await page.route('**/api/v1/groups/1/members/paged/**', (r) => r.fulfill(ok({ count: 1, offset: 0, page_size: 50, results: [row] })))
   await page.goto('/groups/1?tab=access')
   await fits(page.getByTestId('group-access-tab').getByRole('cell').filter({ has: page.getByRole('link', { name: `Change on ${LONG}` }) }))
+})
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`card delete, popover and confirm names at ${width}px (#2883)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+    const card = { ...CARD, title: LONG }
+
+    test('delete card confirm', async ({ page }) => {
+      await open(page, { ...ADMIN, cards: [card] })
+      await page.locator(`[data-card-id="${CARD.id}"]`).first().click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Delete card…' }).or(page.getByRole('button', { name: 'Delete card…' })).click()
+      await fits(page.getByRole('dialog', { name: 'Delete this card?' }))
+    })
+
+    test('custom field quick edit heading', async ({ page }) => {
+      const field = def({ id: 5, field_type: 'text', choices: [], show_on_card: true })
+      await open(page, { ...ADMIN, custom_field_definitions: [field], cards: [{ ...CARD, custom_field_values: [{ field_definition: 5, value: 'abc' }] }] })
+      await page.getByText(CARD.title).first().click({ modifiers: ['Shift'] })
+      await page.getByRole('dialog').getByRole('button', { name: /abc/ }).first().click()
+      await fits(page.getByTestId('custom-field-quick-edit-popover'))
+    })
+
+    test('remove a member and a shared label', async ({ page }) => {
+      const person = { id: 2, user: { ...BOARD_USER, id: 99, username: 'long', display_name: LONG }, role: 'member', joined_at: '2026-01-01T00:00:00Z', is_inherited: false }
+      await openGroup(page, '/groups/1?tab=settings&section=members', { shared_labels: [{ id: 4, uid: 'lab00000004', name: LONG, color: '#3B82F6' }] }, [person])
+      await page.getByRole('button', { name: `Remove ${LONG} from group` }).click()
+      await fits(page.getByRole('group', { name: 'Remove' }))
+      await page.goto('/groups/1?tab=settings&section=shared-labels')
+      await page.getByRole('button', { name: `Remove ${LONG} from group` }).click()
+      await fits(page.getByRole('group', { name: 'Remove' }))
+    })
+  })
+}
+
+// The checklist opens on a drag, so it is opened wide and measured after the resize.
+test('policy confirm on a move wraps long column names at 320, 390 and 1280px (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const columns = BOARD_FULL.columns.map((c, i) => ({ ...c, name: `${LONG}${i}`, policy: { v: 1, mode: 'confirm', entry: ['Ready'], done: [] } }))
+  await open(page, { ...ADMIN, columns })
+  const from = (await page.locator(`[data-board-cell] [data-card-id="${CARD.id}"]`).boundingBox())!
+  const to = (await page.locator(`[data-board-cell][data-column-id="${columns[1].id}"]`).first().boundingBox())!
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 40, { steps: 15 })
+  await page.mouse.up()
+  const dialog = page.getByRole('dialog', { name: /^Move “/ })
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(dialog)
+  }
 })

@@ -203,7 +203,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
             const rows = seed(col).rows;
             return (
               <li key={col.id} className="py-2 border-b border-line/60 text-sm text-fg">
-                <span className="font-medium">{col.name}</span>
+                <span className="font-medium break-words">{col.name}</span>
                 <span className="text-fg-secondary">
                   {col.entry_enforcement == null || rows.length === 0
                     ? ": no entry requirements."
@@ -330,6 +330,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                 className={`shrink-0 flex items-center gap-2 px-2 py-1 min-h-11 rounded-lg border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${checked ? "border-2 border-primary-emphasis bg-primary-emphasis/10" : "px-[calc(0.5rem+1px)] border-line-strong hover:bg-surface-hover/40"}`}
               >
                 <span aria-hidden="true" className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 ${MARKER[mode].cls}`}><EntryModeGlyph mode={mode} size={16} /></span>
+                {/* No wrap on purpose: the strip scrolls sideways (overflow-x-auto), so a long name is all there to scroll to (#2883). */}
                 <span className="text-sm text-fg whitespace-nowrap">{col.name}</span>
                 <span className="text-xs text-fg-tertiary whitespace-nowrap">{summary(col)}</span>
               </button>

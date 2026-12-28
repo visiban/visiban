@@ -35,7 +35,7 @@ function SeeWho({ groupId, parent, change }: { groupId: number; parent: number |
   if (!people) return <p className="text-xs text-fg-tertiary px-2 py-1">Loading&hellip;</p>;
   const more = people.count - people.results.length;
   return (
-    <ul className="px-2 py-1 text-xs text-fg-secondary flex flex-col gap-0.5">
+    <ul className="px-2 py-1 text-xs text-fg-secondary flex flex-col gap-0.5 break-words">
       {people.results.map((u) => <li key={u.id}>{u.display_name || u.username}</li>)}
       {more > 0 && <li className="text-fg-tertiary">and {more} more</li>}
     </ul>

@@ -288,6 +288,19 @@ describe('truncated names are not title-only (#2747)', () => {
 // the fragment must appear in exactly `n` DOM elements' direct children, each with the class it needs
 // (a width floor beside a content-sized sibling, #2747), and none of them clips.
 const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> = [
+  // Confirmations, the quick-edit heading and the read-only policy lists.
+  ['components/Card/CardDeleteConfirm.tsx', 'cards[0]?.title', 1, 'break-words'],
+  ['components/Card/CustomFieldQuickEditPopover.tsx', '{editor.definition.name}', 1, 'break-words'],
+  ['components/Board/PolicyConfirmModal.tsx', '{targetColumnName}', 2, 'break-words'],
+  ['components/Board/PolicyConfirmModal.tsx', '{sourceColumnName}', 1, 'break-words'],
+  ['components/Board/BoardSettingsPoliciesSection.tsx', '{col.name}', 2, 'break-words'],
+  ['components/Board/BoardSettingsPoliciesSection.tsx', '{targetName}', 1, 'break-words'],
+  ['components/Board/BoardSettingsEntryRequirementsSection.tsx', '{col.name}', 2, 'break-words'],
+  // Owner-only notes and the deactivate-with-boards prompt. (The entry requirements stage strip's
+  // `whitespace-nowrap` name is one of the two above and stays: that row scrolls sideways on purpose.)
+  ['pages/GroupDetail.tsx', 'group.owner.display_name', 1, 'break-words'],
+  ['components/Board/BoardSettingsModal.tsx', 'board.owner?.display_name', 1, 'break-words'],
+  // The stage strip's `whitespace-nowrap` name is not pinned: that row scrolls sideways on purpose.
   ['components/Board/FilterPanel.tsx', 'row.label', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'chipText(row)', 1, 'min-w-[8ch]'],
   ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],

@@ -2774,7 +2774,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   <h3 className="text-xs font-semibold text-danger uppercase tracking-wide mb-3">Danger zone</h3>
                   <p role="alert" className={deleteError ? "text-xs text-danger mb-2" : "sr-only"}>{deleteError}</p>
                   {!userCanDeleteBoard ? (
-                    <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary focus:outline-none">
+                    <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary break-words focus:outline-none">
                       Only the board owner ({board.owner?.display_name || board.owner?.username || "unknown"}) or a user with access to all content can delete this board.
                     </p>
                   ) : (

@@ -78,7 +78,7 @@ export default function CardDeleteConfirm({ boardId, cards, canModifyAll, curren
       maxWidth="max-w-sm"
       labelId="card-delete-title"
     >
-      <p className={`text-fg-tertiary text-sm ${!canModifyAll && othersCards.length > 0 ? "mb-2" : "mb-5"}`}>
+      <p className={`text-fg-tertiary text-sm break-words ${!canModifyAll && othersCards.length > 0 ? "mb-2" : "mb-5"}`}>
         This will permanently delete {count === 1 ? `“${cards[0]?.title}”` : `all ${count} cards`}. This cannot be undone.
       </p>
       {!canModifyAll && othersCards.length > 0 && (

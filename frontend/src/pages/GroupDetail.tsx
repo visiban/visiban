@@ -2339,7 +2339,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         {/* Same wording shape as Board Settings' note (#2034): the server
             allows only the owner or all-content access to delete. */}
         {!userCanDeleteGroup && (
-          <p className="text-sm text-fg-secondary">
+          <p className="text-sm text-fg-secondary break-words">
             Only the group owner ({group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.
           </p>
         )}
