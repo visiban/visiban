@@ -866,7 +866,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
 
       </div>
 
-      {editError && <p role="alert" className="px-4 pb-2 text-sm text-danger">{editError}</p>}
+      <p role="alert" className={editError ? "px-4 pb-2 text-sm text-danger" : "sr-only"}>{editError}</p>
       {quickEdit && canEditContent && (() => {
         const def = (board.custom_field_definitions ?? []).find((d) => d.id === quickEdit.fieldId);
         // No definition, or a checkbox (a switch that never opens an editor): nothing to show.
@@ -925,19 +925,21 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
               />
             </div>
             <MoveRefusalNote id={`${refusalId}-forecast`} canOverride={canOverride(eligibility)} refusal={moveError ? undefined : moveRefusals?.get(targetColumn)} emptyOffset="empty:-mt-2" />
-            {moveError && (
-              <div id={refusalId} role="alert" className="text-sm">
-                <p className="text-danger">{moveError}</p>
-                {moveRefusal && <p className="mt-0.5 text-xs text-fg-tertiary">{limitCounts(moveRefusal)}</p>}
-                {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
-                {moveEntryRefusal && (
-                  <p className="mt-0.5 text-xs text-fg-tertiary" data-testid="summary-entry-needs">
-                    {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
-                    {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
-                  </p>
-                )}
-              </div>
-            )}
+            <div id={refusalId} role="alert" className={moveError ? "text-sm" : "sr-only"}>
+              {moveError ? (
+                <>
+                  <p className="text-danger">{moveError}</p>
+                  {moveRefusal && <p className="mt-0.5 text-xs text-fg-tertiary">{limitCounts(moveRefusal)}</p>}
+                  {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
+                  {moveEntryRefusal && (
+                    <p className="mt-0.5 text-xs text-fg-tertiary" data-testid="summary-entry-needs">
+                      {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
+                      {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
+                    </p>
+                  )}
+                </>
+              ) : null}
+            </div>
             {forceHint && <p id={`${refusalId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
             {/* Stacked, each at its own width: Fill in above the override (#2571). */}
             {!reasonOpen && ((moveEntryRefusal && canEditContent) || canForceMove) && <div className="flex flex-col items-start gap-1">
@@ -1011,7 +1013,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             <button type="button" aria-disabled={movesPaused || moving || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded-md px-4 py-2 text-sm min-h-[44px]">Move later</button>
           </div>
         )}
-        {reorderError && <p role="alert" className="mt-2 text-sm text-danger">{reorderError}</p>}
+        <p role="alert" className={reorderError ? "mt-2 text-sm text-danger" : "sr-only"}>{reorderError}</p>
         {canEdit && movesPaused && (
           <p id="card-summary-moves-paused" className="mt-2 text-sm text-fg-secondary">Moves are paused while the board is offline.</p>
         )}

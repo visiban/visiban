@@ -7,7 +7,7 @@ Update a board's settings, move it to a group, or delete it.
 ## `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. `PUT` and `PATCH` are both accepted, and every field is optional in either.
 
-Requires board admin. *(1.3+)* A `group` change that takes the board out of its current group also needs admin of that group (`403` otherwise); see `group` on update below. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
+Requires board admin. *(1.3+)* A `group` change that takes the board out of its current group also needs admin of that group (`403` otherwise); see `group` on update below. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
 **Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `always_show_column_rules` (1.3+), `lane_details_cap` (1.3+), `per_swimlane_field_order` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `class_of_service_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `card_sections` (1.3+, see [below](#card-sections-since-13)), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
 
@@ -63,8 +63,8 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
     - A write whose `child_cards` equals the board's `cards_can_have_children` after the request (including a `cards_can_have_children` change in the same body) is accepted and ignored, so you can send back the map you read.
     - A different value is `400`; change `cards_can_have_children` instead.
 - **Delivery.** It is on the board payloads, on `/full/` (read-only there) and on the `board.updated` [WebSocket event](websockets.md). It is not on the public share-link payload.
-- **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13-1923) named `card_sections.<key>`. There is no `card_sections.child_cards` row; a change to `cards_can_have_children` is its own setting.
-- **Dimensions and entry requirements.** While `dimensions` is off, the [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) save refuses a new `satisfied` requirement (see that endpoint), and turning `dimensions` off is refused while one exists (below).
+- **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13) named `card_sections.<key>`. There is no `card_sections.child_cards` row; a change to `cards_can_have_children` is its own setting.
+- **Dimensions and entry requirements.** While `dimensions` is off, the [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13) save refuses a new `satisfied` requirement (see that endpoint), and turning `dimensions` off is refused while one exists (below).
 - **Dimensions and column tracks.** While `dimensions` is off, saving a column (`PUT /api/v1/boards/{id}/columns/{col_id}/stage/`) refuses a track the column does not already have with `400` `{"tracks": ["Checks is off on this board, so a column can't show one. Turn Checks on in Board settings, Cards first."]}` and saves nothing.
     - Reordering or removing the tracks it already has is allowed.
     - Turning `dimensions` off is refused while any column on the board has a track (below).
@@ -75,7 +75,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 |---|---|---|
 | `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | The value is not an object, has an unknown key, or has a value that is not a JSON boolean (`"true"`, `1` and `null` are refused). |
 | `400 Bad Request` | `{"card_sections": ["child_cards mirrors cards_can_have_children and cannot be set here. Change cards_can_have_children (Board settings, Child cards) instead."]}` | `child_cards` is sent with a value that differs from the board's `cards_can_have_children` after the request |
-| `400 Bad Request` | `{"card_sections": ["Checks cannot be turned off while an entry requirement on this board needs a check to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) with operator `satisfied` |
+| `400 Bad Request` | `{"card_sections": ["Checks cannot be turned off while an entry requirement on this board needs a check to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13) with operator `satisfied` |
 | `400 Bad Request` | `{"card_sections": ["Checks cannot be turned off while a column on this board shows a check. Remove it in Column settings first."]}` | The request turns `dimensions` off while a column on the board has a track |
 
 **Yes, but:**
@@ -101,7 +101,7 @@ Since 1.2, if cards keep being created in, or moved into, the board while it is 
 ## `POST /api/v1/boards/{id}/move-group/`
 Move board to a different group (or `null` for personal).
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A `group_id` that is not an integer or is out of range is `404`, as before.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A `group_id` that is not an integer or is out of range is `404`, as before.
 
 **Minimum role:** Board owner, board admin, or site admin.
 
@@ -150,7 +150,9 @@ A group delete that arrives while such a request is in flight waits for it, then
 - Board templates and Trello imports apply the same rule and fall back to the default.
 - The Django admin forms for columns, swimlanes, and labels (superuser-only) apply the same rule: a non-hex color is refused with a field error, and an unchanged legacy value still saves.
 
-## `allow_assignee_override` (since 1.3, #1923)
+<a id="allow_assignee_override-since-13-1923"></a>
+
+## `allow_assignee_override` (since 1.3)
 
 Boolean, default `false`. When `true`, a card's assignee (role `member`) may move it past a Block WIP or weight limit with `?force=true` and a required `override_reason`, unless they assigned the card to themselves.
 

@@ -438,7 +438,7 @@ export default function AnalyticsOverview({
         actions={canExport && settled ? (
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
-          {exportFailed !== null && exportFailed !== "empty" && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
+          <span role="alert" className={(exportFailed !== null && exportFailed !== "empty") ? "text-sm text-danger-on-tint" : "sr-only"} data-testid={(exportFailed !== null && exportFailed !== "empty") ? "export-csv-failed" : undefined}>{(exportFailed !== null && exportFailed !== "empty") ? exportFailedMessage(exportFailed) : null}</span>
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}

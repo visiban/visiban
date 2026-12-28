@@ -1014,11 +1014,13 @@ function AccessTokensTab({ user, isSiteAdmin = false, onUnsavedChange }: { user?
               An MCP client needs <span className="font-mono">mcp:read</span> to use this token.{" "}
               <HelpLink topic="mcp" variant="text" />
             </p>
-            {scopes.length === 0 && (
-              <p id="token-scopes-error" role="alert" className="text-xs text-danger" data-testid="token-scopes-error">
-                Select at least one scope.
-              </p>
-            )}
+            <p id="token-scopes-error" role="alert" className={(scopes.length === 0) ? "text-xs text-danger" : "sr-only"} data-testid={(scopes.length === 0) ? "token-scopes-error" : undefined}>
+              {(scopes.length === 0) ? (
+                <>
+                  Select at least one scope.
+                </>
+              ) : null}
+            </p>
           </fieldset>
           <p className="text-xs min-h-4">
             <span role="alert">{createError && <span className="text-danger">{createError}</span>}</span>

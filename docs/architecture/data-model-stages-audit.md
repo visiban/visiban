@@ -35,7 +35,7 @@ One soft limit a card was placed past with `force`: one row per `kind` tripped (
 - `reason` is free text, `unmet` holds ids and operators, never field values, and `assigned_by` snapshots the assignment that made an `assignee` basis eligible.
 - Rows are append-only, keep the card's uid and title and survive a card delete; `purge_card_history` deletes them.
 
-See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
+See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13).
 
 ## BoardSettingChange *(1.3+)*
 

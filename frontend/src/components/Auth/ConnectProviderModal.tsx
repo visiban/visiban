@@ -80,7 +80,7 @@ export default function ConnectProviderModal({ provider, identity, onDismissed }
           </p>
         )}
         <p className="text-xs text-fg-muted">You can disconnect it anytime in Settings → Security.</p>
-        <p className="text-xs min-h-4">{error && <span className="text-danger" role="alert">{error}</span>}</p>
+        <p className="text-xs min-h-4"><span className={error ? "text-danger" : "sr-only"} role="alert">{error}</span></p>
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"

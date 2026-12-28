@@ -111,7 +111,7 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
       </p>
       {disabled && <p id={`${id}-disabled`} className="text-xs text-fg-tertiary">Turn on automatic health status to set this.</p>}
       <p className="text-xs min-h-4">
-        {error && <span id={`${id}-error`} role="alert" className="text-danger">{error}</span>}
+        <span id={`${id}-error`} role="alert" className={error ? "text-danger" : "sr-only"}>{error}</span>
       </p>
     </div>
   );

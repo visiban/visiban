@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import MultiSelectDropdown from "../components/Common/MultiSelectDropdown";
 import { stubVisualViewport, clearVisualViewport } from "./visualViewportStub"
+import { filledAlert, filledAlerts } from "./findAlert";
 
 /**
  * #1391 — the Common commit-on-close checklist primitive: ARIA wiring,
@@ -218,7 +219,7 @@ describe("MultiSelectDropdown (#1391)", () => {
     await open();
     fireEvent.mouseDown(screen.getByRole("option", { name: "beta" }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); });
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Try again.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save. Try again.");
   });
 });
 
@@ -457,10 +458,10 @@ describe("the page is hidden or unloaded with the list open (#3508)", () => {
     hide();
     rerender(field(["gamma"]));
     await act(async () => {});
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Try again.");
+    expect(filledAlert()).toHaveTextContent("Couldn't save. Try again.");
     expect(screen.getAllByRole("option", { selected: true }).map((o) => o.textContent)).toEqual(["beta", "gamma"]);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); });
     expect(onCommit).toHaveBeenLastCalledWith(["gamma", "beta"]);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 });

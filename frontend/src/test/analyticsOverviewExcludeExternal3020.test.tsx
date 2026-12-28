@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { filledAlert } from './findAlert'
 import { createRef } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsOverview from '../components/Board/flowMetrics/AnalyticsOverview'
 import BlockedSection from '../components/Board/flowMetrics/BlockedSection'
-import { pageRegion } from './flowMetricsStubs'
 
 // #3020: what the Overview itself does with "Exclude external blocks".
 
@@ -88,7 +88,7 @@ describe('Exclude external blocks on the Overview (#3020)', () => {
     await screen.findByTestId('analytics-blocked-empty')
     vi.mocked(getFlowThroughput).mockRejectedValue(new Error('offline'))
     rerender(view(ON))
-    await waitFor(() => expect(pageRegion('alert')).toHaveTextContent('They do not reflect your latest filter change.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('They do not reflect your latest filter change.'))
   })
 
   it('does not export table rows that were fetched without the option', async () => {

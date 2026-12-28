@@ -201,6 +201,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     commitment_column_uid: null,
     time_zone: null,
     cards_can_have_children: false,
+    cards_can_have_children_blocked: false,
     default_child_board: null,
     parent_name_singular: "",
     parent_name_plural: "",
@@ -551,6 +552,10 @@ describe('BoardView — child cards pointer (#3492)', () => {
     ['the role is absent', { current_user_role: undefined }, member()],
     ['the server sends no dismissed_notices', {}, member({ dismissed_notices: undefined })],
     ['it was dismissed before', {}, member({ dismissed_notices: ['tip_child_cards'] })],
+    // #3502: the server refuses for a reason the cards do not show: archived child cards, or another board's default.
+    ['the server says the switch would be refused', { cards_can_have_children_blocked: true }, member()],
+    ['the server says so to an admin', { cards_can_have_children_blocked: true, current_user_role: 'admin' }, member()],
+    ['an older server does not say', { cards_can_have_children_blocked: undefined }, member()],
     // Turning the switch on is refused while any card here is a child of another board's card.
     ['a card on this board is a child', { cards: [CARD, { ...CARD, id: 501, parent: { id: 9, hidden: true } } as unknown as Card] }, member()],
   ])('hides it when %s', async (_why, boardOver, user) => {

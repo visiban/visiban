@@ -388,7 +388,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
             />
           )}
 
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <p role="alert" className={error ? "text-sm text-danger" : "sr-only"}>{error}</p>
 
           <div className="flex gap-3 justify-end max-sm:mt-auto">
             <button

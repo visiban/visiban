@@ -72,6 +72,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 }))
 
 import { getCardAttachments, deleteCardAttachment, getCardComments, updateCard, addCardComment, getCardReferences } from '../api/cards'
+import { findFilledAlert } from "./findAlert";
 
 const alex: User = {
   id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
@@ -1025,7 +1026,7 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       vi.mocked(updateCard).mockRejectedValueOnce(new Error('boom'))
       render(<CardDetail {...props(makeCard(), limited())} />)
       await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't assign you.")
+      expect(await findFilledAlert()).toHaveTextContent("Couldn't assign you.")
       expect(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Assign to me' })).toBeInTheDocument()
     })
 
