@@ -4053,6 +4053,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (computedValues.failed) computedValues.reload(); else summaryResults.retry();
   };
   const showValuesUnfiltered = !showValuesFailed && valuesFilterUnavailable && (swimlaneValueDefinitions ?? []).some((d) => d.filter_mode === "follow");
+  // The notice is drawn at a different place on a phone, so crossing 600px swaps its Retry button. Read during
+  // render, before the commit removes the focused one (#3590). No media query hides it, so nothing blurs it earlier.
+  const valuesDrawnPhone = useRef(isPhone);
+  const valuesLostFocus = useRef(false);
+  if (valuesDrawnPhone.current !== isPhone) {
+    valuesDrawnPhone.current = isPhone;
+    valuesLostFocus.current = !!valuesRetryRef.current && document.activeElement === valuesRetryRef.current;
+  }
+  useEffect(() => {
+    if (!valuesLostFocus.current) return;
+    valuesLostFocus.current = false;
+    valuesRetryRef.current?.focus({ preventScroll: true });
+  }, [isPhone]);
   const valuesNoticeBox = "sticky left-4 mx-4 my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm text-fg-secondary";
   const valuesNotice = (
     <div role="status" data-testid="swimlane-values-notice">
