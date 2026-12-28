@@ -16,6 +16,7 @@ import { ChildMovePopover } from "../Card/CardChildrenTab";
 import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
 import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import MoveBlockedToast from "./MoveBlockedToast";
+import { limitBlockedMessage } from "./moveBlockedMessages";
 import { useChildrenDrag } from "./useChildrenDrag";
 import ChildStateBar from "../Card/ChildStateBar";
 import { waitingSuffix } from "../Card/childrenRollup";
@@ -549,7 +550,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
       setReloadTick((n) => n + 1);
     } catch (err) {
       const detail = axios.isAxiosError(err) ? (err.response?.data as { detail?: unknown } | undefined)?.detail : undefined;
-      setMoveError(typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`);
+      // A limit refusal carries a code and no `detail`, so it is worded from the body (#1103).
+      setMoveError(limitBlockedMessage(err, undefined, true, board.role === "admin" || board.role === "site_admin") ?? (typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`));
     }
   };
 

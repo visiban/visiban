@@ -14,7 +14,8 @@ import {
 import type { ChildrenView, ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from '../types'
 
 const getChildrenView = vi.fn()
-vi.mock('../api/cards', () => ({ getChildrenView: (...a: unknown[]) => getChildrenView(...a) }))
+const moveCard = vi.fn()
+vi.mock('../api/cards', () => ({ getChildrenView: (...a: unknown[]) => getChildrenView(...a), moveCard: (...a: unknown[]) => moveCard(...a) }))
 
 const lane = (o: Partial<ChildrenViewLane> = {}): ChildrenViewLane => ({
   id: 3, name: 'Acme Corp', position: 0, parents: 2, child_boards: 1, total: 16, in_progress: 12, done: 4, doing: 3,
@@ -479,5 +480,47 @@ describe('ChildrenModeView', () => {
     expect(within(group).getByRole('radio', { name: 'Doing · current' })).toHaveAccessibleDescription('Needs Design link · WIP limit 5 · Stale after 14 days')
     expect(within(group).getByRole('radio', { name: 'To do' })).toHaveAccessibleDescription('Stale after 7 days')
     expect(within(group).getByRole('radio', { name: 'Done' })).toHaveAccessibleDescription('No rules')
+  })
+})
+
+describe("the Move dialog's refusal (#1103)", () => {
+  beforeEach(() => { getChildrenView.mockReset(); moveCard.mockReset(); localStorage.clear() })
+
+  const refuseMove = async (data: unknown, role = 'member') => {
+    const v = view({ next_cursor: null })
+    v.child_boards = [{ ...v.child_boards[0], role: role as 'member' }]
+    getChildrenView.mockResolvedValue(v)
+    moveCard.mockRejectedValue(Object.assign(new Error('409'), { isAxiosError: true, response: { status: 409, data } }))
+    render(<MemoryRouter><ChildrenModeView boardId={4} laneId={null} options={DEFAULT_CHILDREN_OPTIONS} onOptionsChange={vi.fn()} onOpenParent={vi.fn()} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Pen-test call' }))
+    const group = screen.getByRole('radiogroup', { name: 'Column on Delivery' })
+    fireEvent.click(within(group).getByRole('radio', { name: 'To do' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(moveCard).toHaveBeenCalled())
+  }
+  const classLimit = { code: 'class_wip_limit_exceeded', column_name: 'To do', class_name: 'Expedite', current_count: 1, wip_limit: 1 }
+
+  it('says which class limit refused a soft move, with the next step for a member', async () => {
+    await refuseMove(classLimit)
+    const message = await screen.findByText(/^Class limit reached: "To do" is at its Expedite limit of 1 card \(1 active\)\. /)
+    expect(message).toHaveTextContent('ask a board admin')
+    expect(screen.queryByText(/Try again/)).toBeNull()
+  })
+
+  it('words a swimlane limit, and a child-board admin gets no "ask a board admin"', async () => {
+    await refuseMove({ code: 'swimlane_wip_limit_exceeded', swimlane_name: 'Acme', current_count: 2, wip_limit: 2 }, 'admin')
+    const message = await screen.findByText(/limit reached/i)
+    expect(message).not.toHaveTextContent('ask a board admin')
+    expect(screen.queryByText(/Try again/)).toBeNull()
+  })
+
+  it("keeps the server's detail", async () => {
+    await refuseMove({ detail: 'You cannot move this card.' })
+    expect(await screen.findByText('You cannot move this card.')).toBeInTheDocument()
+  })
+
+  it('falls back to "Try again" for an unknown failure', async () => {
+    await refuseMove({})
+    expect(await screen.findByText("Couldn't move Pen-test call. Try again.")).toBeInTheDocument()
   })
 })
