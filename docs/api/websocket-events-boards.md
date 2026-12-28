@@ -73,6 +73,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 **Yes, but:**
 
 - **`swimlane.updated`, limits and health:** Since 1.3 the object also carries `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, and `health_status` (the lane's manual health status; a change to it arrives as this event), additive.
+- **`swimlane.updated`, own field order:** *(1.3+)* Also `custom_field_order`, additive. When a board's `per_swimlane_field_order` is turned off, one event is sent for each swimlane whose own order that cleared, before `board.updated`.
 - **`swimlane.updated`, computed health:** *(1.3+)* Also `effective_health_status`, `health_status_origin`, `computed_health_status`, `health_computed_at` and `health_computed_counts`.
 - **`swimlane.updated`, auto health:** *(1.3+)* An auto health computation sends this event, with no acting user, for each lane whose computed status or counts changed (not when only `health_computed_at` moved).
 - **`swimlane.updated`, column delete:** A column delete that removes the column from a swimlane's `limit_column_ids` sends a `swimlane.updated` for that swimlane (before `column.deleted`); a list left empty becomes `null`.

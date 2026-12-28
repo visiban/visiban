@@ -185,10 +185,10 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 // The card callbacks BoardView hands its rows, for the viewer's own create or quick edit (#3508).
-const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined }))
+const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined, perSwimlaneFieldOrder: undefined as boolean | undefined }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ onCardAdded, onCardUpdated, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; onInsertColumn?: (colId: number, spot: unknown) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
-    Object.assign(rowCardProps, { onCardAdded, onCardUpdated })
+  default: ({ onCardAdded, onCardUpdated, perSwimlaneFieldOrder, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onManageSwimlaneFields, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; perSwimlaneFieldOrder?: boolean; onInsertColumn?: (colId: number, spot: unknown) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: (laneId: number) => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+    Object.assign(rowCardProps, { onCardAdded, onCardUpdated, perSwimlaneFieldOrder })
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
@@ -199,7 +199,8 @@ vi.mock('../components/Board/SwimlaneRow', () => ({
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-above-${swimlane.id}`} onClick={() => onInsertSwimlane('above')}>AddAboveMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-below-${swimlane.id}`} onClick={() => onInsertSwimlane('below')}>AddBelowMock</button>}
-        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={onEditFieldOrder}>EditOrderMock</button>}
+        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={() => onEditFieldOrder(swimlane.id)}>EditOrderMock</button>}
+        {onManageSwimlaneFields && <button data-testid={`manage-fields-${swimlane.id}`} onClick={onManageSwimlaneFields}>ManageFieldsMock</button>}
         {onToggleCardSelection && <button data-testid={`select-card-1-${swimlane.id}`} onClick={() => onToggleCardSelection(1)}>SelectCardMock</button>}
         {onOpenCardMenu && (cards ?? []).map((c) => (
           <button key={c.id} data-testid={`open-menu-${c.id}`} onClick={() => onOpenCardMenu(c as never, { top: 10, bottom: 10, left: 10 })}>OpenMenuMock</button>
@@ -274,7 +275,7 @@ vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
 }))
 // Captures the props BoardView hands the settings modal (#1290).
 let capturedSettingsProps: {
-  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; focusFirstStoppedWebhook?: boolean
+  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean
   webhookTakeOverReturn?: { webhookId: number; error: string | null } | null
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
@@ -282,7 +283,7 @@ let capturedSettingsProps: {
   initialStaleColumnId?: number; initialSetting?: string
 } = {}
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
+  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
     capturedSettingsProps = props
     if (crash.settings) throw new Error('settings blew up')
     return (
@@ -1057,6 +1058,16 @@ describe('BoardView', () => {
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
 
+    it('hands each row the per-swimlane field order setting (#1456)', () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ per_swimlane_field_order: true }) })
+      const { unmount } = render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBe(true)
+      unmount()
+      mockBoardContextValue = defaultContext({ board: makeBoard() })
+      render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBeFalsy()
+    })
+
     it('opens settings on Swimlane fields via the shortcut; closing resets so a reopen is on the default tab', async () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
       const user = userEvent.setup()
@@ -1069,6 +1080,21 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
       await user.click(settingsBtn())
       expect(capturedSettingsProps.initialTab).toBeUndefined()
+    })
+
+    it('opens the shortcut on its lane, and Manage swimlane fields on all lanes (#1456)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
+      const user = userEvent.setup()
+      render(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByTestId('edit-order-20'))
+      expect(capturedSettingsProps.initialSwimlaneId).toBe(20)
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(settingsBtn())
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(screen.getByTestId('manage-fields-20'))
+      expect(capturedSettingsProps.initialTab).toBe('swimlane-fields')
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
     })
 
     it('onShowChildCards closes settings and applies the Parent filter "any" (#2448)', async () => {

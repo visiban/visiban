@@ -208,6 +208,8 @@ _SWIMLANE_ADMIN_SPEC = {
     "is_collapsed": _FieldSpec((bool,)),
     "created_at": _FieldSpec((str,)),
     "custom_field_values": _FieldSpec((list,)),
+    # The lane's own field order (#1456): null = follows the board order.
+    "custom_field_order": _FieldSpec((list,), nullable=True),
     # Lane health status (#2243): the manual pin, null = no status.
     "health_status": _FieldSpec((str,), nullable=True, enum={"on_track", "at_risk", "off_track"}),
 }
@@ -357,6 +359,7 @@ _BOARD_FULL_SPEC = {
     "enforce_weight_limits": _FieldSpec((bool,)),
     "show_wip_at_limit": _FieldSpec((bool,)),
     "always_show_column_rules": _FieldSpec((bool,)),  # #3174
+    "per_swimlane_field_order": _FieldSpec((bool,)),  # #1456
     "show_row_chip_field_names": _FieldSpec((bool,)),
     "export_min_role": _FieldSpec((str,), enum=_EXPORT_MIN_ROLE_ENUM),
     "card_density": _FieldSpec((str,), enum=_CARD_DENSITY_ENUM),

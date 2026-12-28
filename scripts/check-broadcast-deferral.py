@@ -268,10 +268,11 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
     "backend/boards/services/stages.py::record_lane_updates": (
         "One swimlane.updated per lane whose track exceptions changed: a stage "
         "save (#1921), or a column or field delete that removed a field's last "
-        "stage track (#2832). All frames go to the one board channel, but each "
+        "stage track (#2832). Also one per lane whose own field order a board "
+        "PATCH cleared (#1456). All frames go to the one board channel, but each "
         "carries that lane's own SwimlaneSerializer payload, so they cannot be "
         "collapsed into one. record_board_event() defers each publish with "
-        "on_commit. Bounded by the lanes whose exceptions that write changed."
+        "on_commit. Bounded by the lanes that write changed."
     ),
     "backend/boards/views/custom_fields.py::CustomFieldDefinitionViewSet._send": (
         "board.updated from CustomFieldDefinitionViewSet when a deleted number "
