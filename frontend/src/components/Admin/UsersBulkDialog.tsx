@@ -158,12 +158,15 @@ export default function UsersBulkDialog({
         </div>
       )}
 
-      {phase === "done" && (
-        <div className="flex flex-col gap-3 text-sm">
+      {/* The wrapper is always mounted so the alert inside it exists before the run can halt (#3453). */}
+      <div className={phase === "done" ? "flex flex-col gap-3 text-sm" : "contents"}>
+        {phase === "done" && (
           <h3 ref={summaryRef} tabIndex={-1} className="text-fg font-medium focus:outline-none">
             {bulkSummary(action, results)}
           </h3>
-          <p role="alert" className={halted ? "text-danger" : "sr-only"}>{halted ? HALTED_REASON : null}</p>
+        )}
+        <p role="alert" className={phase === "done" && halted ? "text-danger" : "sr-only"}>{phase === "done" && halted ? HALTED_REASON : null}</p>
+        {phase === "done" && (<>
           {results.some((r) => r.outcome !== "ok") && (
             <ul aria-label="Accounts not changed" className="max-h-64 relative overflow-y-auto divide-y divide-line border border-line rounded">
               {results.filter((r) => r.outcome !== "ok").map((r) => (
@@ -180,8 +183,8 @@ export default function UsersBulkDialog({
           <div className="flex justify-end">
             <Button variant="primary" onClick={onClose}>Done</Button>
           </div>
-        </div>
-      )}
+        </>)}
+      </div>
     </ModalWrapper>
   );
 }

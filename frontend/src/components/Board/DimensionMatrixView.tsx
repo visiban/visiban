@@ -543,12 +543,15 @@ export default function DimensionMatrixView({
 
         {status === "ready" && data?.next_cursor && (
           <div className="sticky left-0 flex flex-col items-start gap-1 px-3 py-3">
-            {moreStatus === "error" ? (
-              <div role="alert" className="flex items-center gap-2 text-sm text-fg-secondary">
-                Couldn&apos;t load more cards.
-                <button type="button" className={SECONDARY} onClick={requestMore}>Retry</button>
-              </div>
-            ) : (
+            <div role="alert" className={moreStatus === "error" ? "flex items-center gap-2 text-sm text-fg-secondary" : "sr-only"}>
+              {moreStatus === "error" ? (
+                <>
+                  Couldn&apos;t load more cards.
+                  <button type="button" className={SECONDARY} onClick={requestMore}>Retry</button>
+                </>
+              ) : null}
+            </div>
+            {moreStatus !== "error" && (
               <button type="button" className={SECONDARY} onClick={requestMore} disabled={moreStatus === "loading"}>
                 {moreStatus === "loading" ? "Loading…" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
               </button>
@@ -559,6 +562,8 @@ export default function DimensionMatrixView({
       </div>
       )}
 
+      {/* Announces the peek's load failure: the peek opens already failed, so its own text cannot (#3453). */}
+      <p role="alert" className="sr-only">{peekRow && !phone && !peekCard ? "Couldn't load this card's plan." : null}</p>
       {peekRow && !phone && (
         <DimensionMatrixPeek
           card={peekCard ?? null}

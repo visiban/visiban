@@ -1,7 +1,10 @@
 // @vitest-environment node
 // #3453: a live region that arrives already filled is not reliably announced. This fails on a `role="alert"`
 // element that is itself the branch of `&&` or `?:`, or that sits inside one whose condition names an error.
+// An element under an early-returning `if` counts the same way.
 // Keep the element mounted and fill it (frontend/ui-conventions/status-and-feedback.md, "Errors are announced").
+// Limit: it reads one function's JSX. A component that is itself mounted only once the message exists (the
+// caller holds the condition), or a form that opens with the message already set, is not found.
 import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import fs from "node:fs";
@@ -13,23 +16,29 @@ const SRC = path.resolve(__dirname, "..");
 const LOAD = "a load-failure view that replaces the content it failed to load; needs a live region lifted above that branch (#3453 remainder)";
 const ALLOWED: Record<string, { count: number; reason: string }> = {
   "components/Admin/BoardInvitesTab.tsx": { count: 1, reason: LOAD },
+  "components/Admin/EmailSettingsSection.tsx": { count: 1, reason: LOAD },
   "components/Admin/LegacyTokensTab.tsx": { count: 1, reason: LOAD },
-  "components/Board/BoardSettingsWebhooksTab.tsx": { count: 1, reason: "keyed by the refusal count on purpose, so each refusal mounts and is announced again" },
+  "components/Board/BoardSettingsWebhooksTab.tsx": { count: 2, reason: "one load-failure view (#3453 remainder); one keyed by the refusal count on purpose, so each refusal mounts and is announced again" },
   "components/Board/BoardTimelineView.tsx": { count: 1, reason: LOAD },
+  "components/Board/ChildrenModeView.tsx": { count: 1, reason: LOAD },
+  "components/Board/ColumnSettingsDialog.tsx": { count: 1, reason: "a standing explanation that the dialog opens with, since the board did not load it (#3453 remainder)" },
   "components/Board/ComputedValueListSection.tsx": { count: 1, reason: LOAD },
-  "components/Board/DimensionMatrixView.tsx": { count: 1, reason: LOAD },
   "components/Board/MovementHistoryView.tsx": { count: 2, reason: "one slot mounts with the Export button (board capability), then fills; the other is a load-failure view (#3453 remainder)" },
   "components/Board/RelationsView.tsx": { count: 1, reason: LOAD },
+  "components/Board/SummaryView.tsx": { count: 1, reason: LOAD },
   "components/Board/flowMetrics/AnalyticsOverview.tsx": { count: 1, reason: "unmounted while retrying so a repeat failure is announced (#2786); needs separate work (#3453 remainder)" },
   "components/Board/flowMetrics/AnalyticsSwimlanes.tsx": { count: 1, reason: LOAD },
+  "components/Board/flowMetrics/FlowDrillDrawer.tsx": { count: 2, reason: LOAD },
+  "components/Board/flowMetrics/FlowSection.tsx": { count: 1, reason: "false positive: the slot is mounted while the analytics load, then filled" },
   "components/Card/ActivityTabPanel.tsx": { count: 1, reason: LOAD },
   "components/Card/AddChildDialog.tsx": { count: 4, reason: "one load-failure view and three standing explanations that arrive with the form; whether those should be alerts is separate work (#3453 remainder)" },
+  "components/Card/CardChildrenTab.tsx": { count: 1, reason: LOAD },
   "components/Card/ImageViewer.tsx": { count: 1, reason: LOAD },
   "components/Card/NextActionPanel.tsx": { count: 1, reason: LOAD },
   "components/Group/InviteLinkPanel.tsx": { count: 2, reason: LOAD },
-  "components/Group/MoveGroupDialog.tsx": { count: 1, reason: LOAD },
+  "components/Group/MoveGroupDialog.tsx": { count: 2, reason: LOAD },
+  "components/SectionErrorBoundary.tsx": { count: 1, reason: "replaces a section that crashed while rendering (#3453 remainder)" },
   "pages/GroupDetail.tsx": { count: 1, reason: LOAD },
-  "pages/JoinPage.tsx": { count: 1, reason: LOAD },
   "pages/NeedsReassignmentPage.tsx": { count: 2, reason: LOAD },
 };
 
@@ -47,6 +56,8 @@ function mountsWithMessage(element: ts.Node): boolean {
     if (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && parent.right === node) condition = parent.left.getText();
     // The other branch of an outer error condition is where the healthy content lives, so only a direct branch counts there.
     if (ts.isConditionalExpression(parent) && parent.condition !== node && (direct || parent.whenTrue === node)) condition = parent.condition.getText();
+    // An early `if (…) return <… role="alert">` mounts with its message too.
+    if (ts.isIfStatement(parent) && parent.expression !== node) condition = parent.expression.getText();
     if (condition !== null && (direct || /err|fail|broken/i.test(condition.replace(/![\w.?]+/g, "")))) return true;
     if (ts.isJsxElement(parent) || ts.isJsxFragment(parent)) direct = false;
     node = parent;
@@ -82,6 +93,14 @@ describe("role=alert elements stay mounted (#3453)", () => {
     ['<p role="alert">{error}</p>', 0],
   ])("reads %s", (jsx, count) => {
     expect(findMounted(`const A = () => (${jsx});`)).toHaveLength(count);
+  });
+
+  it.each([
+    ['if (failed) return <p role="alert">Failed.</p>;', 1],
+    ['if (status === "error") { return <div><p role="alert">Failed.</p></div>; }', 1],
+    ['if (!open) return <div><p role="alert">{error}</p></div>;', 0],
+  ])("reads an early return: %s", (body, count) => {
+    expect(findMounted(`function A() { ${body} return null; }`)).toHaveLength(count);
   });
 
   it("finds no unlisted one", () => {

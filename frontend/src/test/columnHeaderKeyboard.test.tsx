@@ -282,6 +282,17 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(screen.queryByTestId('column-header-tooltip')).not.toBeInTheDocument()
   })
 
+  it('a touch press on the header tooltip closes it, a mouse press does not (#3452)', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    await user.hover(screen.getByTestId('column-header-line'))
+    const tip = screen.getByTestId('column-header-tooltip')
+    fireEvent.pointerDown(tip, { pointerType: 'mouse' })
+    expect(tip).toBeInTheDocument()
+    fireEvent.pointerDown(tip, { pointerType: 'touch' })
+    expect(screen.queryByTestId('column-header-tooltip')).not.toBeInTheDocument()
+  })
+
   it('#2939 — the admin tooltip ends with the "Click to rename" cue its dropped title gave; a non-admin\'s has none', () => {
     renderHeader()
     act(() => screen.getByRole('button', { name: 'Backlog' }).focus())

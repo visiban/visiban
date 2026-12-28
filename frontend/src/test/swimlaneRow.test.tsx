@@ -119,6 +119,24 @@ describe('SwimlaneRow', () => {
     expect(outline.querySelector('.border-dashed')).not.toBeNull()
   })
 
+  it('the lane name tooltip takes the pointer and keeps its presses from the band (#3452)', () => {
+    const [onClick, onDoubleClick] = [vi.fn(), vi.fn()]
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a spy standing in for the band's parent
+    render(<div onClick={onClick} onDoubleClick={onDoubleClick}><SwimlaneRow {...defaultProps()} /></div>)
+    fireEvent.focus(screen.getByTitle('Customer A (click to rename)'))
+    const tip = screen.getByTestId('swimlane-name-tooltip')
+    expect(tip.className).not.toContain('pointer-events-none')
+    fireEvent.pointerDown(tip)
+    // A prevented mousedown keeps focus on the name, whose blur would close the box.
+    expect(fireEvent.mouseDown(tip)).toBe(false)
+    fireEvent.click(tip)
+    fireEvent.doubleClick(tip)
+    expect(screen.getByTestId('swimlane-name-tooltip')).toBe(tip)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onDoubleClick).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('renders swimlane name', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     expect(screen.getByText('Customer A')).toBeInTheDocument()

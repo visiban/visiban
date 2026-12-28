@@ -1534,7 +1534,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           // The box sits over the card above: a press in it must not reach the cell behind.
           data-no-pan
           onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
+          // A tap fires mouseenter, which holds the box open over the card above: a touch press closes it.
+          onPointerDown={(e) => { e.stopPropagation(); if (e.pointerType === "touch") endHover(); }}
           onDoubleClick={(e) => e.stopPropagation()}
           // Outside [data-card-id], so the cell would read a right-click here as one on its empty space (Add card).
           onContextMenu={(e) => e.stopPropagation()}

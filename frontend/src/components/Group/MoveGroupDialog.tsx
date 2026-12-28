@@ -160,6 +160,8 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                 <p className="text-sm text-fg break-words" data-testid="move-after-path">{(afterPath.length > 1 ? afterPath : ["Top level", group.name]).join(" › ")}</p>
               </div>
             </div>
+            {/* Outside the branches below, so it exists before the preview brings a refusal (#3453). */}
+            <p id={`${labelId}-why`} role="alert" className={preview?.guard_refusal ? "text-sm text-danger-on-tint" : "sr-only"}>{preview?.guard_refusal ? preview.guard_refusal.detail : null}</p>
             {previewError ? (
               <div role="alert" className="flex items-center justify-between gap-2 text-sm text-danger-on-tint">
                 <span>{previewError}</span>
@@ -171,7 +173,6 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </div>
             ) : (
               <>
-                <p id={`${labelId}-why`} role="alert" className={preview.guard_refusal ? "text-sm text-danger-on-tint" : "sr-only"}>{preview.guard_refusal ? preview.guard_refusal.detail : null}</p>
                 <section aria-label="Moves with it" className="flex flex-col gap-1.5">
                   <h3 className="text-xs font-semibold text-fg-secondary">Moves with it</h3>
                   <p className="text-sm text-fg">

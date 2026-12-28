@@ -860,7 +860,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-header-tooltip"
               // A press or double-click in the box must not drag the column or open its edit dialog.
               onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
+              // A tap fires mouseenter, which holds the box open over what it covers: a touch press closes it.
+              onPointerDown={(e) => { e.stopPropagation(); if (e.pointerType === "touch") setNameShown(false); }}
               onDoubleClick={(e) => e.stopPropagation()}
               className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs text-fg"
             >
