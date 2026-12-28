@@ -547,11 +547,20 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
     - **Why not `pytest --store-durations`:** that needs a full single-process run, and local SQLite timings do not match CI's Postgres runners. The file it left behind in 2026 covered 6,314 tests and 12.7 minutes, against ~11,800 tests and ~105 CI job-minutes, so shard estimates were off ~5x.
     - **Expiry:** the JUnit reports expire with the shards' artifacts after 1 day, so use a recent pipeline. `--pipeline <id>` picks a specific one. `--test-report <file>` (from `glab api projects/:id/pipelines/<id>/test_report`), `--junit junit-*.xml` and `--collected <file>` work offline.
     - **Test:** `bash scripts/tests/refresh_test_durations.test.sh` (in the `script-tests` job).
-- The change-feed clients (`clients/python`, `clients/typescript`, #1178) have their own CI jobs, all triggered by `clients/**`:
+- <a id="change-feed-client-jobs"></a>The change-feed clients (`clients/python`, `clients/typescript`, #1178) have their own CI jobs, all triggered by `clients/**`:
     - `clients-python-unit` runs the stdlib `unittest` suite with `coverage` and fails below 80%.
     - `clients-typescript-unit` runs `tsc`, `vitest` (80% threshold) and the build. `clients-typescript-sast` runs eslint with the security plugin.
-    - `clients-contract` boots a real backend, then runs both packages' live tests: a feed phase, a real `prune_board_events` run, then an expired-cursor phase. It also re-runs when the feed's backend code or the events docs change, so an API change that breaks the clients fails the OSS pipeline.
-    - Both unit suites also run every scenario in `clients/contract/fixtures.json`. Add a scenario there, not in one language's test file, so the two stay in step. Locally: `cd clients/python && PYTHONPATH=src python -m unittest discover -s tests -t .` and `cd clients/typescript && npm ci && npm test`.
+    - `clients-contract` boots a real backend, then runs both packages' live tests: a feed phase, a real `prune_board_events` run, then an expired-cursor phase. It sets `VISIBAN_CONTRACT_REQUIRED`, so missing configuration fails the job instead of skipping. An API change that breaks the clients fails the OSS pipeline.
+    - `clients-contract` runs on merge request and `main` pipelines (never on schedules) when any of these change:
+        - `clients/**`
+        - the boards feed code (views, serializers, models, URLs, permissions, broadcast, `services/feed.py`, the pruner)
+        - `backend/accounts/**`
+        - `backend/visiban/` settings, URLs, permissions or exceptions
+        - `backend/webhooks/**`
+        - `backend/requirements.txt`
+        - `.gitlab-ci.yml`
+        - the events and webhooks docs
+    - Both unit suites also run every scenario in `clients/contract/fixtures.json`. Add a scenario there, not in one language's test file, so the two stay in step. The shared file keeps them alike on the scenarios it covers; it does not prove they match elsewhere. Locally: `cd clients/python && PYTHONPATH=src python -m unittest discover -s tests -t .` and `cd clients/typescript && npm ci && npm test`.
 - `backend-benchmark` is a **manual** job (#1341) that runs `python manage.py benchmark --fail-on-budget`.
     - **Trigger:** use the pipeline page's manual-job play button on an MR or `main` pipeline. It's `allow_failure: true` so an unrun job never blocks a merge, and it never runs on schedules or tags.
     - **What it does:** the command seeds its own throw-away board (100 cards) and counts SQL queries for the card list, `full/`, and `summary/` against committed budgets. It fails on a non-2xx response, on `DEBUG` being off, or on any endpoint over budget.

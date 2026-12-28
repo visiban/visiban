@@ -13,7 +13,7 @@ Export the board as JSON (`application/json`). Same permissions as CSV: board me
 
 The top-level `schema_version` is always `2` in every export since 1.0.0-rc.11, so in every 1.x release. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
 
-Version history (owner rule): a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable, and the test suite imports a fixture file of each (`backend/boards/tests/fixtures/board_export_v<N>.json`).
+Version history: a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable.
 
 | `schema_version` | Written by | Change |
 |---|---|---|

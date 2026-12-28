@@ -73,7 +73,7 @@ All messages from the server use the following shape:
 
 ### Event types
 
-Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full, CI-enforced list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in the event pages indexed at [WebSockets → Event reference](websockets.md#event-reference).
+Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in the event pages indexed at [WebSockets → Event reference](websockets.md#event-reference).
 
 ---
 

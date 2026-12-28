@@ -509,20 +509,7 @@ Every outside consumer writes the same loop: hold a cursor, page the feed, save 
 
 **Verifying webhooks.** The same packages include `verify_signature` / `verifySignature` for [webhook deliveries](webhooks.md#verifying-signatures). It is **experimental** until the webhooks API is declared stable ([#2070](https://gitlab.com/visiban/visiban/-/issues/2070)). In TypeScript it lives in the separate `@visiban/client/webhooks` entry point, so the main entry stays free of `node:crypto` and browser-safe.
 
-**Tested against a real server.** The `clients-contract` CI job boots a backend and runs both packages' live tests, with the `VISIBAN_CONTRACT_REQUIRED` flag set so missing configuration fails the job instead of skipping.
-
-It runs on merge request and `main` pipelines (never on schedules) when any of these change:
-
-- `clients/**`
-- the boards feed code (views, serializers, models, URLs, permissions, broadcast, `services/feed.py`, the pruner)
-- `backend/accounts/**`
-- `backend/visiban/` settings, URLs, permissions or exceptions
-- `backend/webhooks/**`
-- `backend/requirements.txt`
-- `.gitlab-ci.yml`
-- the events and webhooks docs
-
-A shared fixture file drives both languages' unit suites, keeping them alike on the scenarios it covers, not proving they match elsewhere.
+**Tested against a real server.** CI runs both packages' live tests against a booted backend: see [how the clients are tested](../development/testing.md#change-feed-client-jobs).
 
 ---
 

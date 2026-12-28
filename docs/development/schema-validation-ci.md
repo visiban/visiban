@@ -339,4 +339,4 @@ Neither blocked this flip: both were recorded as scoped, justified entries in `b
 
 An entry carries a `"reason"` field. Schemathesis's baseline format round-trips any key it doesn't itself define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is a plain documentation field, not something `st run` reads.
 
-A new entry's reason should name an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't match the schema is an `@extend_schema` annotation (see [Adding annotations](../api/openapi.md#adding-annotations)). Read the file for the current entries; it may be empty.
+A new entry's reason should name an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't match the schema is an `@extend_schema` annotation (see [Adding annotations](openapi-annotations.md#adding-annotations)). Read the file for the current entries; it may be empty.

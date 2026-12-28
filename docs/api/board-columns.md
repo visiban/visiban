@@ -278,7 +278,7 @@ whole list, in order (at most 10). Emits `column.updated`. A save that changes t
     - `set_complete` applies to a field set.
     - Checkbox fields can't be required.
 
-Returns the column. `ColumnSerializer` gains two read-only fields:
+Returns the column. The column object gains two read-only fields:
 `entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
 operator, operand, position}]`; `operand` is a decimal string or `null`).
 

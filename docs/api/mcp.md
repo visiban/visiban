@@ -12,7 +12,7 @@ The server is off by default, and `/mcp` returns `404 Not Found` until you enabl
 
 **Watch out:** `/mcp` takes `Bearer`, while the REST API takes `Token`. Write tools also need the `mcp:write` scope. See [Authentication](#authentication).
 
-See [Enabling the server](#enabling-the-server), [Connecting a client](#connecting-a-client), [Tools](#tools), [Resources](#resources), [Stability and versioning](#stability-and-versioning) (the last section before the roadmap).
+See [Enabling the server](#enabling-the-server), [Connecting a client](#connecting-a-client), [Tools](#tools), [Resources](#resources), [Stability and versioning](#stability-and-versioning).
 
 Visiban can expose its boards to AI agents over the [Model Context Protocol](https://spec.modelcontextprotocol.io) (MCP). An MCP-compatible client — Claude, Copilot, or a custom agent — connects to `/mcp`, authenticates with a Personal Access Token, and calls tools that read and write your Visiban data.
 
@@ -383,8 +383,4 @@ The MCP surface is a public contract from 1.2 and follows the same compatibility
 - New tools, resources, optional arguments, and result fields can appear in any minor release, so clients should ignore fields they do not recognize.
 - The configuration names `MCP_SERVER_ENABLED`, `MCP_ALLOWED_HOSTS`, `MCP_THROTTLE_*_RATE`, and the `/mcp` path follow the environment-variable rules: they are not renamed, and a rename keeps the old name as a deprecated alias for at least one minor release.
 
----
-
-## Roadmap
-
-OAuth 2.1, prompt templates, and role-scoped tool visibility are planned for the Enterprise edition. None of them is implemented yet.
+<a id="roadmap"></a>

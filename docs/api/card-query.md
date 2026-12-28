@@ -367,7 +367,7 @@ Rows are ordered by card id. A board with nothing flagged returns `count` `0` an
 
 - **`cards[].reason`:** treat an unrecognized value as a generic reason.
 
-The flag is deliberately **not** a field on card payloads. It is absent from `CardSerializer`, `/full/`, WebSocket broadcasts, the change feed, MCP, export and webhooks, because showing it to non-admins would reveal that a teammate was removed, demoted or deactivated. Clients fetch this endpoint separately, and only when the reader is a board admin.
+The flag is deliberately **not** a field on card payloads. It is absent from REST card responses, `/full/`, WebSocket broadcasts, the change feed, MCP, export and webhooks, because showing it to non-admins would reveal that a teammate was removed, demoted or deactivated. Clients fetch this endpoint separately, and only when the reader is a board admin.
 
 A scoped token needs the `read` scope, as for the queue.
 

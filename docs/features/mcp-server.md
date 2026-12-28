@@ -194,4 +194,4 @@ The tools, resources, and Bearer-token authentication above are the full OSS sur
 - prompt templates
 - RBAC-scoped tool visibility (hiding tools a caller's role could never use, rather than returning `permission_denied` when they're called)
 
-None of this is implemented yet. See the [API reference's roadmap note](../api/mcp.md#roadmap).
+None of this is implemented yet.
