@@ -73,7 +73,7 @@ All messages from the server use the following shape:
 
 ### Event types
 
-Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full, CI-enforced list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in the event pages indexed at [WebSockets → Event reference](websockets.md#event-reference).
+Every event follows the `{ "event": "<event_type>", "data": { ... } }` envelope shown above. The full list of event types — board, column, swimlane, label, custom field, swimlane field, card, member, and Git Lens events — is maintained in the event pages indexed at [WebSockets → Event reference](websockets.md#event-reference).
 
 ---
 
@@ -346,7 +346,7 @@ The response carries `Retry-After: 10`. The session is not ended: the response d
 
 Match on the `session_unavailable` code, not on the `503` status alone, since a proxy or an overloaded backend also answers `503`.
 
-A session that is absent or expired (the cache is healthy but doesn't have it) still answers `401` and deletes the cookie, as before.
+A session that is absent or expired (the cache is healthy but doesn't have it) still answers `401` and deletes the cookie.
 
 Which requests get the `503`:
 
@@ -431,9 +431,6 @@ deliberate, and none will be removed or renamed in 1.x:
     - A broadcast payload carries ids only because it is built once for every subscriber; resolve `invite.created_by_id` against the member list.
 - **Username string:** the rows are only ever rendered as a "created by …" label, and `null` means the creator's account was deleted or anonymized.
 
-New endpoints follow the same rules: a new board-scoped actor field is a nested
-`BoardUser`; a new invite-link serializer uses `created_by_username` so the invite
-family stays uniform; no other resource gains a new `*_username` field.
 
 ### URL path style
 

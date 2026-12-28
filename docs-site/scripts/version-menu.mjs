@@ -68,6 +68,7 @@ export const elsewhere = {
   'development/local-configuration/': ['administration/configuration/'],
   'development/ci-pipeline/': ['architecture/overview/'],
   'development/schema-validation-ci/': ['api/openapi/'],
+  'development/openapi-annotations/': ['api/openapi/'],
   'features/cards/': ['features/board/'],
   'features/swimlanes/': ['features/board/'],
   'features/filtering/': ['features/board/'],

@@ -6,17 +6,17 @@ Card events, the `override`, `entry_unmet` and `sibling_positions` fields, and w
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `card.created` | New card created | Full `CardSerializer` object |
-| `card.updated` | A card's content changed (see below) | Full `CardSerializer` object |
+| `card.created` | New card created | Full [card object](card-crud.md#get-apiv1boardsboard_idcardsid) |
+| `card.updated` | A card's content changed (see below) | Full card object |
 | `card.deleted` | Card deleted | `{ "card_uid": <string> }` |
-| `card.moved` | Card moved to a different column or swimlane, or reordered within its cell | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer>, "sibling_positions": [{ "id", "position", "version" }, ...] }` |
+| `card.moved` | Card moved to a different column or swimlane, or reordered within its cell | `{ "card": <card>, "movement": <movement>, "sibling_positions": [{ "id", "position", "version" }, ...] }`; `movement` is shaped as in [movement history](card-history.md#get-apiv1boardsboard_idcardsidmovements) |
 | `card.archived` | Card archived | `{ "card_uid": <string> }` |
-| `card.unarchived` | Card restored from archive | Full `CardSerializer` object |
+| `card.unarchived` | Card restored from archive | Full card object |
 | `card.children_changed` | Since 1.3: something changed about a child of a parent card on this board | `{ "parent_id": <int> }`, ids only |
 | `card.parent_changed` | Since 1.3: these cards' parent link or sibling counts changed | `{ "card_ids": [<int>, ...] }`, ids only |
 | `card.children_bulk_changed` | Since 1.3: one change on a child board affected what its parents' boards show | `{ "parent_ids": [<int>, ...] }`, ids only |
 | `card.bulk_updated` | Since 1.3: one write changed more cards on this board than it is worth a `card.updated` frame each, or brought back hidden dimension plans | `{ "card_ids": [], "reload": true }`, ids only |
-| `card.extension_changed` | Since 1.3 (#2452): a card extension's section was edited on this card | `{ "card_id": <int> }`, id only |
+| `card.extension_changed` | Since 1.3: a card extension's section was edited on this card | `{ "card_id": <int> }`, id only |
 
 **Yes, but:**
 
@@ -114,7 +114,7 @@ A child board here is a board whose cards are linked as children of cards on thi
 
 !!! note "Entry override fields on card objects (since 1.3)"
 
-    Card objects in `card.*` frames use the same card serializer as the REST API, so
+    Card objects in `card.*` frames have the same shape as REST card objects, so
     they carry the additive, read-only `entry_override_at` (ISO 8601 or `null`) and
     `entry_override_reason` (`""` when `entry_override_at` is `null`) from 1.3; see
     the card response field table in [cards.md](cards.md). Clients that do not know them ignore
@@ -196,9 +196,7 @@ It names the requirement and field, and never contains a card's values.
 A move renumbers other cards. Leaving a cell closes the gap the card left
 (the `position` of every active card after it in the source cell drops by
 one), and entering a cell, or a reorder within one, makes room (the `position`
-of every card at or after the target position rises by one). Before 1.3 the `card.moved` frame carried only the
-moved card, so other clients kept the old positions of those siblings until
-they reloaded the board.
+of every card at or after the target position rises by one).
 
 The frame also carries `sibling_positions`: one entry for every
 **active** (not archived) card in the move's source and target cells whose

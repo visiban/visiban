@@ -13,7 +13,7 @@ Export the board as JSON (`application/json`). Same permissions as CSV: board me
 
 The top-level `schema_version` is always `2` in every export since 1.0.0-rc.11, so in every 1.x release. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
 
-Version history (owner rule): a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable, and the test suite imports a fixture file of each (`backend/boards/tests/fixtures/board_export_v<N>.json`).
+Version history: a key that is removed, renamed, becomes required or changes meaning bumps `schema_version`; an additive key that an older importer ignores and a newer one defaults stays in the current version. Every earlier version stays importable.
 
 | `schema_version` | Written by | Change |
 |---|---|---|
@@ -56,7 +56,7 @@ Since 1.2, import also restores each card's `created_at`, whatever the `history`
 
 Otherwise, or when the field is absent or unusable, the card is dated to the import. A bad `created_at` does not reject the file.
 
-Comments (with `comments` on) work the same way since 1.2: each is posted under the importing user, keeps the file's `created_at`, and keeps its source name in `imported_from_username`: the comment's own value when the file has one, otherwise its `author` (a string; any other value is ignored, as before), or `""`. An `author` is never resolved to an account, and one over 150 characters is cut to 150. The same `imported_from_username` validation applies.
+Comments (with `comments` on) work the same way since 1.2: each is posted under the importing user, keeps the file's `created_at`, and keeps its source name in `imported_from_username`: the comment's own value when the file has one, otherwise its `author` (a string; any other value is ignored), or `""`. An `author` is never resolved to an account, and one over 150 characters is cut to 150. The same `imported_from_username` validation applies.
 
 Since 1.2 the payload also carries the board's `custom_fields` schema and each card's `custom_field_values`, keyed by field name. Both are **additive**: `schema_version` stays `2`. JSON import restores both (see [Custom fields on import](board-import.md#custom-fields-on-import)).
 
@@ -114,7 +114,7 @@ On JSON import with `history` on, each entry's movements, activities, blocks and
 - Unlike a live card's list, an open block is restored open, because a deleted card has no `blocked_at` of its own to decide it; as on the source board, it does not count toward blocked time.
 - Blocks without a usable `blocked_at` or that end before they start, and gate transitions with an unknown `kind`, are dropped, as on a live card.
 - With `history` off they are skipped and counted in `import_summary.skipped.movements` / `activities` / `blocks` / `gate_transitions`.
-- Entries are validated like a card's lists (same per-entry caps, text limits, timestamp rule and block `reason` rule, and they count toward the 50,000-row and 1,000-username limits). An entry without `blocks` or `gate_transitions` (a file from an earlier 1.3 build or before) imports as before.
+- Entries are validated like a card's lists (same per-entry caps, text limits, timestamp rule and block `reason` rule, and they count toward the 50,000-row and 1,000-username limits). An entry without `blocks` or `gate_transitions` (a file from an earlier 1.3 build or before) still imports.
 - `card_uid` must be `""` or 16 lowercase hex characters, `card_title` at most 500 characters, and the array holds at most 10,000 entries. A malformed entry makes the import fail with `400` naming it.
 
 Since 1.3, a top-level `relations` array, last in the payload, carries the board's [card relations](cards.md#relations-since-12): `{from, kind, to}`, where `kind` is `blocks` ("`from` blocks `to`") or `relates_to` (symmetric, written lower card id first), and `from` / `to` are **0-based indexes into this file's `cards` array**.
@@ -151,10 +151,10 @@ The design and its threat model: [Decision record](../adr/0021-member-export-imp
 
 Since 1.3 both export formats fetch cards and their related rows (movements, comments and the rest) from the database in chunks of 500, not the whole board at once.
 
-- **CSV** (since 1.3): the response is also streamed, one chunk of cards at a time, so the memory used to build it is bounded by the chunk rather than the board (bytes a slow client has not yet read still wait in the reverse proxy's or server's buffer). The bytes are the same as before; the response has no `Content-Length` header.
-- **JSON** (since 1.3): the document is written one card at a time to a temporary file on the server, and the response starts only when the file is complete. The cards held in memory at once are bounded by the chunk rather than the board (the card id list, `relations`, `members` and the other sections are still held whole), and an error on any card is still an error status, never a cut-off `200`. A larger export is on disk while it is built and sent, and that file is removed when the export ends. The response carries `Content-Length`, so a download that stops early is seen as incomplete. The bytes are the same as before. `board.json` in an [export with files](#get-apiv1boardsidexportformatzip) is written the same way.
+- **CSV** (since 1.3): the response is also streamed, one chunk of cards at a time, so the memory used to build it is bounded by the chunk rather than the board (bytes a slow client has not yet read still wait in the reverse proxy's or server's buffer). The response has no `Content-Length` header.
+- **JSON** (since 1.3): the document is written one card at a time to a temporary file on the server, and the response starts only when the file is complete. The cards held in memory at once are bounded by the chunk rather than the board (the card id list, `relations`, `members` and the other sections are still held whole), and an error on any card is still an error status, never a cut-off `200`. A larger export is on disk while it is built and sent, and that file is removed when the export ends. The response carries `Content-Length`, so a download that stops early is seen as incomplete. `board.json` in an [export with files](#get-apiv1boardsidexportformatzip) is written the same way.
 - **`deleted_card_history`** (since 1.3): four queries when every record type has fewer than 500 rows. With more, one light query per record type reads the row ids first, and the entries are then read and written in groups of cards that together hold about 500 rows.
-- **Query count:** a board of fewer than 500 cards reads its cards in the same queries as before chunking. One of 500 cards or more adds one query for the ordered list of card ids and, per further chunk, one card query plus one per related collection.
+- **Query count:** a board of 500 cards or more adds one query for the ordered list of card ids and, per further chunk, one card query plus one per related collection.
 - **Concurrent changes:** no snapshot is held across chunks, but cards come in the order of that id list, so no card appears twice and a card that exists throughout the export is never skipped, even if cards move meanwhile. A card deleted while the export runs may be left out, and one deleted after it was exported is not also listed in `deleted_card_history`.
 - **Size:** there is no size limit, so a board that exported before still exports.
 
@@ -234,7 +234,7 @@ Since 1.3, the payload also carries the board's [`card_sections`](board-settings
 - A file with `dimensions` off and an entry requirement with operator `satisfied`, or a stage track, imports with `dimensions` turned back **on** and a warning in `import_summary.warnings`, rather than being refused.
 - CSV import and export do not carry it.
 
-Since 1.3, the payload also carries `enforce_weight_limits`, `weight_limits_suspended` and `weight_limits_restore_enforcement` (booleans), so a board whose [weight limits were switched to card counts](board-columns.md#weight-limits-since-13) imports switched and can still be restored. Additive: `schema_version` stays `2`, and a file without them (or with `null`) imports with weight limits enforced and not switched, as before.
+Since 1.3, the payload also carries `enforce_weight_limits`, `weight_limits_suspended` and `weight_limits_restore_enforcement` (booleans), so a board whose [weight limits were switched to card counts](board-columns.md#weight-limits-since-13) imports switched and can still be restored. Additive: `schema_version` stays `2`, and a file without them (or with `null`) imports with weight limits enforced and not switched.
 
 JSON import refuses (`400`, code `invalid_import`) a non-boolean value, `weight_limits_suspended: true` unless `enforce_weight_limits` is `false`, and `weight_limits_restore_enforcement: true` unless `weight_limits_suspended` is `true`. CSV import and export do not carry them.
 
@@ -351,7 +351,7 @@ This covers the JSON export and does not promise byte-identical files.
 }
 ```
 
-**Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span>. Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
+**Per-card `references` and `attachments`** *(1.3+)*. Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them still imports.
 
 ```json
 {
@@ -386,7 +386,9 @@ Limits and exceptions:
 The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
 
 ## `GET /api/v1/boards/{id}/export/?format=zip`
-<span class="vb-version" title="Added in 1.3">1.3+</span> Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
 
 **Permission:** the same gate as the other formats: board membership and the `export_min_role` threshold (`403` with `code: "export_restricted"`; owners and site admins bypass; no access is `404`).
 

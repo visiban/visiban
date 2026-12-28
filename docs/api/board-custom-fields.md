@@ -103,7 +103,7 @@ import counts the two pools the same way.
 
 - **`is_required`:**
     - Marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but never enforced in 1.x: a card write that leaves the field empty is accepted.
-    - To require a value before a card enters a column, use [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923). Removed only in a future major release.
+    - To require a value before a card enters a column, use [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13). Removed only in a future major release.
 - **`show_on_card`:** max 2 non-dimension fields per board, plus a separate max of 3 dimensions (*1.3+*); see **Limits** above.
 - **`number_prefix`:** `"number"` fields only; see [Number formatting](#number-formatting).
 - **`number_suffix`, `number_decimals`:** `"number"` fields only.
@@ -564,9 +564,9 @@ Reorder definitions. Requires board admin.
 
 `POST` only, like the column and swimlane reorder actions; since 1.2 `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range.
 
-Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
+Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
 **Request** `{ "order": [3, 1, 2] }` — custom field IDs in the new order. IDs belonging to
 another board are ignored.

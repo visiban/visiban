@@ -6,7 +6,9 @@ Configure sub-columns and tracks, record sub-column passes (`gates_passed`) on a
 
 **Why it matters:** sub-column progress is recorded but never refuses a move. Limits can, and each override of a limit is recorded.
 
-## Sub-columns and gate transitions (1.3, #1102)
+<a id="sub-columns-and-gate-transitions-13-1102"></a>
+
+## Sub-columns and gate transitions (1.3)
 
 <a id="gated-stages-and-gate-transitions-13-1102"></a>
 
@@ -46,7 +48,7 @@ On a move within one column the body has no `movement` key. Leaving a column wit
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
 - Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*); one recorded before the change keeps `null`, as history is not rewritten.
-- Movement: `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
+- Movement: `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`
 
@@ -87,7 +89,7 @@ Errors (`400`) are keyed by section, every message a list: `{"column": {"name": 
 - Errors found only while saving (in `tracks_fields`, keyed by entry index, or in `stage.tracks` and `stage.not_applicable`) are reported after those pass, and nothing is saved.
 - A card that keeps moving into the column while the save waits is a `409` with nothing changed, as on the stage PUT.
 
-Lock order is board, then the column's cards, then the column, then the track fields' rows, the stage PUT's order (which now always takes the board row first); the column PATCH takes board, then column.
+Lock order is board, then the column's cards, then the column, then the track fields' rows, the stage PUT's order (which always takes the board row first); the column PATCH takes board, then column.
 
 Broadcasts, on commit: one `column.updated` carrying `remapped`, `swimlane.updated` for each changed lane, and `custom_field.created` / `custom_field.updated` for each track field created or renamed. No new event type. Changes to `is_done`, `policy`, the stage and column staleness write board setting-change rows (see [Board setting changes](boards.md#allow_assignee_override-since-13-1923)).
 
@@ -154,11 +156,13 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 
 ---
 
-## Force overrides: assignee basis, reasons and audit (since 1.3, #1923)
+<a id="force-overrides-assignee-basis-reasons-and-audit-since-13-1923"></a>
+
+## Force overrides: assignee basis, reasons and audit (since 1.3)
 
 `?force=true` on move, create, restore (`POST .../unarchive/`) and a weight-raising `PATCH` overrides a **Block** WIP or weight limit, and since 1.3 a [class limit](card-moves.md#class-limits), also on a `PATCH` that changes the card's class of service. Hard WIP still refuses every role.
 
-- **Who:** board admins and site admins, as before. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
+- **Who:** board admins and site admins. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
 - **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`.
     - **Required** for an assignee override: `400 {"code": "override_reason_required", "detail": "..."}`.
     - Optional for an admin force (recorded as `""`), so existing clients keep working. Visible to everyone on the board.
