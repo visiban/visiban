@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 const FILES = [
   "src/components/Board/BoardSettingsFieldsTab.tsx",
   "src/components/Board/ComputedValueListSection.tsx",
+  "src/components/Board/MovementHistoryView.tsx",
   "src/components/Card/RichTextEditor.tsx",
   "src/pages/GroupDetail.tsx",
 ];
