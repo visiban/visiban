@@ -91,11 +91,11 @@ export default {
         // activity-type timeline dots, and role badges. These read identically
         // on both light and dark surfaces when paired with white/on-primary text.
         // Same value in both themes by design — they mark identity, not state.
-        "palette-teal": "rgb(13 148 136 / <alpha-value>)",
+        "palette-teal": "rgb(15 118 110 / <alpha-value>)", /* teal-700: white text 5.47:1 (teal-600 was 3.74) */
         "palette-violet": "rgb(124 58 237 / <alpha-value>)",
         "palette-rose": "rgb(225 29 72 / <alpha-value>)",
         "palette-emerald": "rgb(4 120 87 / <alpha-value>)", /* emerald-700: white text 5.48:1 (emerald-600 was 3.77) */
-        "palette-cyan": "rgb(8 145 178 / <alpha-value>)",
+        "palette-cyan": "rgb(14 116 144 / <alpha-value>)", /* cyan-700: white text 5.36:1 (cyan-600 was 3.68) */
         "palette-purple": "rgb(147 51 234 / <alpha-value>)",
         "palette-purple-deep": "rgb(88 28 135 / <alpha-value>)",     /* purple-900 — site admin badge bg */
         "palette-purple-soft": "rgb(216 180 254 / <alpha-value>)",   /* purple-300 — site admin badge text */

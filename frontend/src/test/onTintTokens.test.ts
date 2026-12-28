@@ -1144,3 +1144,34 @@ describe('warning focus ring (#3571)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// #3572: white initials on the identity palette, untinted and on every aging stage.
+describe('teal and cyan avatar initials (#3572)', () => {
+  const WHITE = [255, 255, 255]
+  const fill = (name: string) =>
+    tw.match(new RegExp(`"palette-${name}": "rgb\\((\\d+) (\\d+) (\\d+) `))!.slice(1).map(Number)
+  const over = (top: number[], bottom: number[], a: number) => top.map((v, i) => a * v + (1 - a) * bottom[i])
+
+  it.each(['teal', 'cyan'])('%s: white is at least 4.5:1 untinted', (name) => {
+    expect(ratio(WHITE, fill(name))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each([
+    ['dark', darkBlock, 4.5],
+    // Light stays just under AA on the deepest stages: the stage opacity dims the whole body.
+    ['light', lightBlock, 4.1],
+  ])('%s theme: worst ratio on an aging-tinted card', (_n, block, floor) => {
+    let worst = 21
+    for (const name of ['teal', 'cyan']) {
+      for (const stage of ['warning', 'stale', 'stale2x', 'stale3x'] as const) {
+        const { overlayClass, bodyOpacityClass } = AGING_STAGE_CLASSES[stage]
+        const [, token, alpha] = overlayClass!.match(/ bg-([a-z-]+)\/(\d+)$/)!
+        const tinted = over(rgbOf(block, token), rgbOf(block, 'surface'), Number(alpha) / 100)
+        const opacity = Number(bodyOpacityClass.replace('opacity-', '')) / 100
+        const r = ratio(over(WHITE, tinted, opacity), over(fill(name), tinted, opacity))
+        worst = Math.min(worst, r)
+      }
+    }
+    expect(worst).toBeGreaterThanOrEqual(floor)
+  })
+})
