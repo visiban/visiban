@@ -4,7 +4,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
 
 ## Lock order is a contract
 
-**The big picture:** concurrent moves queue instead of deadlocking only because every caller takes the same locks in the same sequence. These rules are easy to undo by accident.
+Concurrent moves queue instead of deadlocking only because every caller takes the same locks in the same sequence. These rules are easy to undo by accident.
 
 **Card and column locks (#1522, #1566, #1567, #1588):**
 

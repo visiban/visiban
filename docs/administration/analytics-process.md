@@ -30,7 +30,7 @@ It runs the same image and settings as the main process, but [only the routes li
 Only figures stated elsewhere in these docs are used here. Where nothing was measured, this page says so.
 
 - **Helm defaults:** `requests: 50m / 192Mi`, `limits: 500m / 1Gi` for each analytics pod, on top of each backend pod's `100m / 256Mi` and `500m / 1Gi`. One of each requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Check namespace quotas before you upgrade.
-- **Helm replicas:** `backend.analyticsProcess.replicaCount` is unset by default, which follows `backendReplicaCount` (or `backendAutoscaling.minReplicas` when autoscaling is on). The analytics Deployment has no autoscaler of its own yet ([#3553](https://gitlab.com/visiban/visiban/-/issues/3553)).
+- **Helm replicas:** `backend.analyticsProcess.replicaCount` is unset by default, which follows `backendReplicaCount` (or `backendAutoscaling.minReplicas` when autoscaling is on). The analytics Deployment has no autoscaler of its own yet (tracked in [#3553](https://gitlab.com/visiban/visiban/-/issues/3553)).
 - **Compose:** plan host memory for two idle baselines (about 115 MB each) plus the Analytics peaks, which now land in `backend-analytics`.
 - **Measured peaks:** apply these to `backend.analyticsProcess.resources.limits.memory`. The tiers and the evidence are in [Sizing](sizing.md#backend-memory-and-cpu-sizing).
     - One Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB.
@@ -47,7 +47,7 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
     - Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`.
     - Helm: `kubectl logs deploy/<fullname>-analytics -c analytics`.
 - **Watch:** container memory against its limit, container restarts, and the counts of `busy`, `too_large` and `timeout` outcomes.
-- **Metrics:** with [operational metrics](monitoring.md#operational-metrics) on (1.3+), this process serves its own, so scrape it as well as `backend`. They cover request rate, latency and process memory. For the outcome of each computation, use the log line above.
+- **Metrics:** with [operational metrics](monitoring.md#operational-metrics) on, this process serves its own, so scrape it as well as `backend`. They cover request rate, latency and process memory. For the outcome of each computation, use the log line above.
 
 ## Database pooling and PgBouncer
 

@@ -151,8 +151,6 @@ Why the server computes values, how they are stored, and the aggregate set: [Com
 
 ## On public share links
 
-*Added in 1.3.*
-
 Each swimlane value has a **Show on public share links** checkbox under **Public share link** in its form. It is off for every new value and for every value that existed before this setting, so nothing changes on a board that is already shared. When a board admin turns it on, anyone holding the board's [public share link](board-settings.md) sees that value in the share page's lane panel (on a phone, in the lane's header card).
 
 What a share-link visitor sees:

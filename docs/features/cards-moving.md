@@ -59,7 +59,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap the colum
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order (except a lane moved in My view).
 
-At this width the header is two lines and the toolbar has labeled **Filters**, **Lanes** and **View** buttons that open bottom sheets, with the quick filters under them (see [Board toolbar layout](board-toolbar.md#board-toolbar-layout)) *(1.3+; before, one row of icon buttons)*. Every header and toolbar control, and every control inside the sheets, menus, drawers and panels they open, is at least 44px tall and wide. There is no pencil beside the board name: tapping it opens the board switcher, and board admins rename from **Board actions → Rename board**.
+At this width the header is two lines and the toolbar has labeled **Filters**, **Lanes** and **View** buttons that open bottom sheets, with the quick filters under them (see [Board toolbar layout](board-toolbar.md#board-toolbar-layout)). Every header and toolbar control, and every control inside the sheets, menus, drawers and panels they open, is at least 44px tall and wide. There is no pencil beside the board name: tapping it opens the board switcher, and board admins rename from **Board actions → Rename board**.
 
 ### Board panning
 

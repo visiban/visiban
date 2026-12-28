@@ -42,7 +42,7 @@ Each column row is tagged with where its number comes from (**Board default**, *
 - On a phone each column is its own card with its days field, a **Never** checkbox and a status line.
 - Members who cannot edit see the same tags, sentences and counts.
 
-**Always show column rules on this board** <span class="vb-version" title="Added in 1.3">1.3+</span> sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker.
+**Always show column rules on this board** sits beside the stale threshold. Column rules are a column's stale threshold pill and its entry-requirement marker.
 
 - Board admins always see them.
 - Members, collaborators and viewers see them only when they turn on **View → Show column rules** (saved on their account; local to the tab in the public demo), except that an entry-requirement marker with unmet cards always shows.

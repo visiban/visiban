@@ -20,11 +20,11 @@ Card attachments are capped per file, per card and per user, and optionally per 
 
 **Yes, but:**
 
-- **`MAX_UPLOAD_SIZE_BYTES`:** a native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES` (1.3+; before 1.3 this alone capped it), see [Import limits](limits-import.md#import-limits). Helm: `backend.settings.maxUploadSizeBytes`.
+- **`MAX_UPLOAD_SIZE_BYTES`:** a native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES` see [Import limits](limits-import.md#import-limits). Helm: `backend.settings.maxUploadSizeBytes`.
 - **`ATTACHMENT_MAX_PER_CARD`:** `0` = no limit. Helm: `backend.settings.attachmentMaxPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_CARD`:** counts the file being uploaded. `0` = no limit. Helm: `backend.settings.attachmentMaxBytesPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE`:** see [Storage budgets](#storage-budgets). Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`.
-- **`REFERENCE_MAX_PER_CARD`:** <span class="vb-version" title="Added in 1.3">1.3+</span> counts links (`references`) only; files count against `ATTACHMENT_MAX_PER_CARD`.
+- **`REFERENCE_MAX_PER_CARD`:** counts links (`references`) only; files count against `ATTACHMENT_MAX_PER_CARD`.
     - It is checked under the card's row lock, so two people adding at once cannot pass it.
     - Over the cap, adding a link returns `400` with `code: "reference_quota_exceeded"`.
     - `0` = no limit; a negative value refuses to start.
@@ -40,7 +40,7 @@ In detail:
 - The defaults are chosen so an existing install keeps working: few cards hold anywhere near 100 files. At the default 10 MB file size the count quota is reached before the byte quota, which starts to matter when you raise `MAX_UPLOAD_SIZE_BYTES`.
 - Plain-text and CSV uploads are scanned in full for HTML markup before they are stored, so raising `MAX_UPLOAD_SIZE_BYTES` far beyond the default also lengthens each such upload request.
 - Lowering a quota never deletes anything. A card already over it keeps its attachments and accepts new ones only once it is back under the quota.
-- <span class="vb-version" title="Added in 1.3">1.3+</span> A JPEG, PNG, WebP or GIF image put inline in a comment (or uploaded inline for a description through the API) is stored without its location and camera metadata (Exif, XMP, IPTC, PNG text chunks).
+- A JPEG, PNG, WebP or GIF image put inline in a comment (or uploaded inline for a description through the API) is stored without its location and camera metadata (Exif, XMP, IPTC, PNG text chunks).
 
     The same applies to such an image brought in by [importing with files](../features/export-import.md#import); one that cannot be handled this way is imported as an ordinary attachment. The image data itself is not decoded.
 
@@ -74,8 +74,6 @@ The per-card quotas bound one card. A user can still spread uploads over many ca
 Size the media volume, or lower the rate, with that in mind. Turning uploads off entirely is in **Site admin → General**.
 
 ### Storage budgets
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 `ATTACHMENT_MAX_BYTES_PER_BOARD` caps the attachment bytes stored on one board, across all its cards. `ATTACHMENT_MAX_BYTES_PER_INSTANCE` caps the attachment bytes stored on the whole site. Both are off (`0`) by default, so upgrading changes nothing until you set them.
 

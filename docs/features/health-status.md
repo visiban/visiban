@@ -59,8 +59,6 @@ In the hosted demo the status cannot be changed.
 
 ## Ask for a review every N days
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 A status that nobody looks at goes stale silently. To catch that, set **Review status every** *N* **days** (1 to 365):
 
 - **Board:** **Board Settings** → **Health status**, below **Card aging settings**. Board admins only.
@@ -74,7 +72,7 @@ Where the cue shows:
 
 - on the board or group page, on board and subgroup rows and on the dashboard
 - in **All boards** on Home, since every board you can open has a row there
-- under **Needs attention** on Home, where boards and groups past their review date are also listed, worst first, with the text "Health status not reviewed in N days" *(1.3; top-level groups too)*. The list is hidden when nothing needs attention.
+- under **Needs attention** on Home, where boards and groups past their review date are also listed, worst first, with the text "Health status not reviewed in N days" (top-level groups too). The list is hidden when nothing needs attention.
 - in the group tree, which is narrow, as the clock and **18d**. Its tooltip has the full sentence, but a tooltip is not reachable on a touch screen. There, open the group and tap its status in the header to read the full sentence in the status popover (a tree row opens the group page; it has no popover of its own).
 
 On an open page the cue appears or advances on the next refresh or update; it does not tick on a timer.
@@ -83,7 +81,7 @@ On an open page the cue appears or advances on the next refresh or update; it do
 
 - **An inherited status** follows the group it comes from: it is due when that group's status is, on that group's setting. The board's or subgroup's own setting applies only to a status it sets itself.
 - **A status set before 1.3's history existed** shows no cue until it is next set or confirmed: Visiban does not know how old it is.
-- **Lanes** have no setting of their own: since 1.3 a lane status set by hand uses its **board's** review setting, and shows *Not reviewed in N days* beside the lane name once it is older than that.
+- **Lanes** have no setting of their own: a lane status set by hand uses its **board's** review setting, and shows *Not reviewed in N days* beside the lane name once it is older than that.
     - A lane status that is [calculated](#auto-health) never shows it, but a lane pinned by hand on an automatic board does.
     - A lane status set before 1.3 shows no cue until it is next set or confirmed.
 
@@ -114,7 +112,7 @@ The status's tooltip says when it was set and by whom, with the note if there is
 - On a group page the same line shows under the group's name.
 - An inherited status shows when its group set it: *inherited from Eng, set 3d ago*.
 
-**Who set an inherited status.** If you have full access to that group (you are a member of it or of a group above it, or your account can access all content), the editor also shows who set it and their note (1.3).
+**Who set an inherited status.** If you have full access to that group (you are a member of it or of a group above it, or your account can access all content), the editor also shows who set it and their note.
 
 A board member who is not in that group, a member of a subgroup only, and a group owner who is not a member see only the group and when it was set. The note and setter appear when you open the board; a live update from someone else's change shows them again after a reload.
 
@@ -141,7 +139,7 @@ A board admin can also give a single swimlane its own status. On a board with on
     - On a board with [automatic health status](#auto-health) on, the board's *calculated* status is the worst of its lanes' statuses.
 - **Who sees it:** everyone who can see the board, and a change reaches everyone with the board open at once. A public share link does not show lane status.
 - **Export and import:** a board's JSON export carries each lane's status, and importing the file restores it.
-- **Note, confirm and history (1.3):** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**. History answers "when did Acme go red, and who said so".
+- **Note, confirm and history:** like a board, a lane's status editor has an optional **Note**, **Confirm status** (keep the same status and restart its review clock) and **History**. History answers "when did Acme go red, and who said so".
     - Everyone who can see the board can open a lane's history; only board admins can set or confirm.
     - On a board with [automatic health status](#auto-health), each change of a lane's *calculated* status is in its history too, marked as calculated and with the reason.
     - The history, the note's author and the time are never exported or imported: an imported lane starts with no history.
@@ -157,8 +155,6 @@ The lane status is the lane's **manual** status: a value an admin pins. Like eve
 ## Calculate health status automatically
 
 <a id="auto-health"></a>
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 A status set by hand drifts when nobody revisits it. A board admin can have Visiban calculate it instead: **Board Settings** → **Health status** → **Calculate health status automatically**. It is off by default, so existing boards behave exactly as before.
 
@@ -213,16 +209,16 @@ Boards and groups carry these fields:
 
 | Field | Meaning |
 |---|---|
-| `health_review_days` | Writable; 1-365 or `null`. 1.3+. |
-| `health_review_due_at` | Read-only: when the status shown is due for review, or `null`. 1.3+. |
-| `health_status_changed_at`, `health_status_changed_by`, `health_status_note` | The last set or confirm. 1.3+. |
+| `health_review_days` | Writable; 1-365 or `null`. |
+| `health_review_due_at` | Read-only: when the status shown is due for review, or `null`. |
+| `health_status_changed_at`, `health_status_changed_by`, `health_status_note` | The last set or confirm. |
 | `health_status` | The entity's own value, or `null` to inherit. |
 | `effective_health_status` | The value that applies. |
 | `health_status_source` | The `{id, name, changed_at, changed_by, note}` of the group the value comes from, or `null`. |
 
 **Yes, but:**
 
-- **`health_status_source`:** `changed_by` and `note` are filled only on a single-board read for a caller with full access to that group, and are `null` in lists, the dashboard, `board.updated` events, MCP and exports; 1.3+.
+- **`health_status_source`:** `changed_by` and `note` are filled only on a single-board read for a caller with full access to that group, and are `null` in lists, the dashboard, `board.updated` events, MCP and exports.
 
 Boards and groups also have `POST .../health-status/` / `GET .../health-history/` endpoints for setting, confirming and reading the history. Values are `on_track`, `at_risk` and `off_track`. See the [Boards API](../api/board-health-events.md#post-apiv1boardsidhealth-status) and the [Groups API](../api/group-move-history.md#post-apiv1groupsidhealth-status).
 

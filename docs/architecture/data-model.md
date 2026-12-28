@@ -131,7 +131,7 @@ Board
  ├── Swimlane  (uid, position, color, is_collapsed; custom_field_order — the lane's own swimlane field order as field ids, null = the board order, 1.3+, #1456)
  ├── Label  (uid, name, color)
  ├── CustomFieldDefinition  (uid, name, field_type, choices_json, show_on_card, is_required, is_dimension + choice_resolutions 1.3+ — max 30/board)
- ├── SwimlaneCustomFieldDefinition  (same shape, one level up — max 30/board (15 before 1.3))
+ ├── SwimlaneCustomFieldDefinition  (same shape, one level up — max 30/board)
  ├── BoardExportLog  (actor, role_at_export, export_format, row_count)
  ├── BoardSettingChange (also one row per changed card section switch, `card_sections.<key>`, #2891)  (actor, setting, old_value, new_value, created_at — audit of enforcement settings; 1.3+)
  └── BoardInviteLink  (token_hash, prefix, role — member | collaborator | viewer, expires_at, single_use, used_at, revoked_at/revoked_by, use_count, delivery — link | email, recipient_hash — nullable keyed hash of an emailed invite's address; reserved_for — nullable account awaiting confirmation of the invited address; 1.2+)

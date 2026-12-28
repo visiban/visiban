@@ -2,8 +2,6 @@
 
 Short steps for the things you do most on a board, with a link from each page to the full reference.
 
-**Why it matters:** you can do your first task without reading the whole feature guide.
-
 | Task | Who can do it |
 |---|---|
 | [Sign in and manage your password](sign-in-and-password.md) | Anyone with an account |

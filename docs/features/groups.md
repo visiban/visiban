@@ -2,11 +2,7 @@
 
 <a id="groups"></a>
 
-> **Added in 1.0**
-
 Create a group, add people with a role, and they get that role on every board in it and in its subgroups.
-
-**Why it matters:** A manager can onboard a whole team by adding one group instead of every board.
 
 Groups organize boards and users into a hierarchy.
 
@@ -118,8 +114,6 @@ Group admins also get page tabs: **Overview** (the content above), **Access**, *
 - Members who are not admins see only the Overview.
 
 ### History
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 **History** (`/groups/{id}?tab=history`, group admins only) lists two kinds of entries, newest first: a **move** of this group (or of a group moved into or out of it) and a **role change** of a member.
 

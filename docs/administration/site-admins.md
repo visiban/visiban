@@ -22,7 +22,7 @@ Day-to-day actions live in the [Admin Panel](admin-panel.md).
     - This is the "omniscient" content access.
     - *(1.3+)* only a superuser can grant it from the admin panel or API.
 
-Before Visiban 1.0.0 these two were coupled, and `is_site_admin` implied content access. They are now independent for accounts that are not superusers (see the note below), so operators can grant admin panel access without also granting board/group omniscience, and vice versa.
+The two are independent for accounts that are not superusers (see the note below), so operators can grant admin panel access without also granting board/group omniscience, and vice versa.
 
 !!! note
     Existing site admins are **automatically migrated**: the database migration sets `can_access_all_content=True` for every row where `is_site_admin=True`, so no access is lost on upgrade.
@@ -176,8 +176,6 @@ It stops creating accounts when:
 
 Emailed invites from group admins who are not site admins, and every shareable group link, only work for people who already have an account; the group panel tells those senders so. See [Groups](../features/group-invites.md#new-users-on-invite-only-instances).
 
-> **Added in 1.2**
-
 **Board invites follow the same rule.** An invite a **site admin** emails from a board's **Board Settings → Members → Invite by email** lets its recipient create an account and adds them to that board with the invite's role (member, collaborator or viewer).
 
 It stops creating accounts in any of these cases:
@@ -189,13 +187,9 @@ A board admin who is not a site admin can invite only people who already have an
 
 On a **closed** instance no invite creates an account; on an **open** one anyone can sign up and the invite then adds them to the board.
 
-> **Added in 1.2**
-
 **Shareable board invite links never create accounts on an invite-only instance**, not even one a site admin created. They let people who already have an account join the board; on an **open** instance a newcomer can sign up first and then joins. Their create form says which applies.
 
 Site admins can see and revoke every board's invites, emailed and shareable, under **Site admin → Board invites** (see [Admin Panel](admin-panel.md#board-invites-section)).
-
-> **Added in 1.2**
 
 **Emailed group and board invites work only for the address they were sent to.** Visiban stores a keyed fingerprint of the address (an HMAC keyed from `DJANGO_SECRET_KEY`), never the address itself, and checks it every time the invite is used:
 
@@ -203,7 +197,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
     - Under `EMAIL_VERIFICATION=mandatory` that means a verified address (a pending, unconfirmed change does not count).
     - Under `optional` or `none`, the account's email address also counts; those modes never ask anyone to prove an address, so the check is only as strong as the verification setting.
 - **Creating an account from the invite** (invite-only instances, see above): the sign-up address, or the address the OAuth provider reports, must be the invited one. The new account still goes through the normal email-verification setting.
-- *(New in 1.2)* **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
+- **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
     - Only invites bound to an address that is not yet verified are held. Emailed invites sent before the upgrade, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up.
     - Until then the invite is held for that account: it is not used up and it lists as pending.
     - The person sees the usual "verify your email" step; confirming the invited address adds them with the invite's role and uses up the invite.
@@ -222,9 +216,7 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
 - **Invites emailed before the upgrade** carry no fingerprint and keep working for whoever holds them until they are used, expire or are revoked. Revoke and resend any you want tied to an address.
 - **Changing `DJANGO_SECRET_KEY`** makes pending emailed site, group and board invites unusable, because their fingerprints no longer match. Resend them after a key change.
     - Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
-- *(New in 1.2)* **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way: the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
-
-> **Added in 1.2**
+- **Emailed site invites** (**Invite by email** under **Site admin → Users → Invite people**) are bound the same way: the sign-up address, or the address the OAuth provider reports, must be the invited one, and a mismatch leaves the invite unused. Shareable site invite links are not tied to an address, and neither are site invites emailed before the upgrade.
 
 Site admins can also have Visiban **email an invite** straight to an address. Under **Site admin → Users**, select **Invite people**, enter the address in **Invite by email** and select **Send invite** (also available as `POST /api/v1/admin/invite-links/send/`; see the [Admin API](../api/admin-invites.md#post-apiv1admininvite-linkssend)).
 

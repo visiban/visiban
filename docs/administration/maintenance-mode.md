@@ -4,8 +4,6 @@
 
 Turn on maintenance mode to put a Visiban instance into **read-only mode** for the duration of an upgrade or a migration. Reads, and the operator's own access, keep working throughout.
 
-**Why it matters:** an operator can stop concurrent writes without stopping the instance.
-
 For the API shape, see [Maintenance mode](../api/admin-settings.md#maintenance-mode) in the API reference.
 
 ## When to use it
@@ -116,8 +114,6 @@ Nothing pushes maintenance state to a browser tab that is already open. There is
 **Watch out:** a user who is idling on an open tab (not writing, not switching away) will not see the banner appear or disappear the instant you flip the toggle; it can take up to 5 minutes. Don't assume every open session updates the moment you act. If you need everyone to see the notice immediately, say so in another channel (chat, status page) rather than relying on the banner alone.
 
 ## Who turned it on? — the action log
-
-<span class="vb-version" title="Added in 1.2">1.2+</span>
 
 Every flip of the toggle is recorded, so an incident retrospective can answer "who put us into maintenance, and when did it end?" Each entry records the actor, the time, whether it went on or off, and the notice in force.
 

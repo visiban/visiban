@@ -59,8 +59,6 @@ Lane filters are saved with the rest of the filter state in your browser, in the
 
 ### Text operators and wildcards
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 Text and URL swimlane fields, and the built-in **Lane name** and **Contact email**, offer five operators in a lane filter:
 
 | Operator | Matches a lane when its value... |

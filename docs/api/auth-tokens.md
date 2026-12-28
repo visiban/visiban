@@ -309,7 +309,7 @@ curl -s https://your-instance.example.com/api/v1/admin/settings/ \
 
 For a request authenticated with a PAT:
 
-1. If the token has **no scopes recorded** (`scopes: null` — created before 1.2), it is allowed anywhere on the REST API, exactly as before 1.2, unless the operator has set `PAT_REFUSE_LEGACY_TOKENS` (see [Legacy tokens](#legacy-tokens)). It is refused by `/mcp`.
+1. If the token has **no scopes recorded** (`scopes: null` — created before 1.2), it is allowed anywhere on the REST API, unless the operator has set `PAT_REFUSE_LEGACY_TOKENS` (see [Legacy tokens](#legacy-tokens)). It is refused by `/mcp`.
 2. If the token's scope list is **empty** (`[]`), every request is refused. An empty list is an explicit grant of nothing, not a wildcard.
 3. Otherwise the token must hold every scope the endpoint requires, per the table above.
 
@@ -323,7 +323,7 @@ The `detail` message names the missing scope, except where an endpoint adds its 
 
 A scoped token cannot call `POST /api/v1/auth/tokens/` or `DELETE /api/v1/auth/tokens/{id}/`; otherwise a `read`-only token could issue itself an `admin` one. A scoped token **may** list tokens (`GET`) if it holds `read`.
 
-Tokens created before 1.2 retain the old behavior here and can still mint and revoke. Since 1.3 they, and the login API token, cannot grant an `mcp:read` or `mcp:write` scope: that takes an interactive session.
+Tokens created before 1.2 can still mint and revoke. Since 1.3 they, and the login API token, cannot grant an `mcp:read` or `mcp:write` scope: that takes an interactive session.
 
 ### Session-only account-security endpoints
 
@@ -333,13 +333,13 @@ The rule applies per operation:
 
 | Operation | When a token is refused |
 |---|---|
-| `DELETE /api/v1/auth/me/connected-accounts/{provider}/` | Always (1.2) |
+| `DELETE /api/v1/auth/me/connected-accounts/{provider}/` | Always |
 | `POST /api/v1/auth/me/connected-accounts/{provider}/connect/` | Always (1.3) |
 | `POST /api/v1/auth/me/connected-accounts/{provider}/reauth/` | Always (1.3) |
 | `POST /api/v1/auth/tokens/` | Only when `scopes` includes `mcp:read` or `mcp:write` (1.3); a scoped PAT is always refused |
 | Setting a first password | Only for an account with no usable password |
 | Changing the account email | Only when the request changes the address (sending the stored value back unchanged is accepted) |
-| Changing the username | Only when the request changes it (1.2) |
+| Changing the username | Only when the request changes it |
 
 See [Connected accounts](auth-connected-accounts.md), [Change password](auth-login.md#change-password) and [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme). Use the browser session for these.
 

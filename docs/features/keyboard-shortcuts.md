@@ -232,8 +232,6 @@ The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command pa
 
 ### Reorder lanes
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 With focus on a lane's reorder handle (board admins, and everyone in [My view](swimlane-sorting.md#my-view), where only your own order changes; see [Reorder lanes by hand](swimlane-order.md#reorder-lanes-by-hand)). <kbd>Alt</kbd> is <kbd>⌥</kbd> (Option) on macOS.
 
 | Shortcut | Action |
