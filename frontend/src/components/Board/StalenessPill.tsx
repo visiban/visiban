@@ -172,25 +172,25 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
         {staleFact(days)}
       </h2>
       {days === null ? (
-        <p className="text-xs text-fg-secondary">Cards in {columnName} show no stale label or aging color, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>
+        <p className="text-xs text-fg-secondary break-words">Cards in {columnName} show no stale label or aging color, however long they wait. Board default is {daysText(boardStaleDays(boardDays))}.</p>
       ) : (
         <>
           <p className="text-xs text-fg-secondary">Set on this column. Board default is {daysText(boardStaleDays(boardDays))}.</p>
-          <p className="text-xs text-fg-secondary">{staleClockPopoverNote(columnName)}</p>
+          <p className="text-xs text-fg-secondary break-words">{staleClockPopoverNote(columnName)}</p>
           {staleCount !== undefined && (
-            <p className="text-xs text-fg-secondary" data-testid="column-stale-count">
+            <p className="text-xs text-fg-secondary break-words" data-testid="column-stale-count">
               {staleCount === 1 ? `1 card in ${columnName} is stale now.` : `${staleCount} cards in ${columnName} are stale now.`}
             </p>
           )}
           {staleCount !== undefined && staleShown !== undefined && staleHiddenLine({ total: staleCount, shown: staleShown }) && (
             <p className="text-xs text-fg-secondary" data-testid="column-stale-hidden">{staleHiddenLine({ total: staleCount, shown: staleShown })}</p>
           )}
-          {cardCount === 0 && <p className="text-xs text-fg-secondary" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
+          {cardCount === 0 && <p className="text-xs text-fg-secondary break-words" data-testid="column-stale-empty">No cards in {columnName} right now.</p>}
         </>
       )}
       <div className="flex flex-col">
         {days !== null && onShowStale && <button type="button" className={actionClass} onClick={run(onShowStale)}>Show stale cards</button>}
-        {isAdmin && onChangeColumn && <button type="button" className={actionClass} onClick={run(onChangeColumn)}>Change for {columnName}</button>}
+        {isAdmin && onChangeColumn && <button type="button" className={`${actionClass} break-words`} onClick={run(onChangeColumn)}>Change for {columnName}</button>}
         {isAdmin && onEditAll && <button type="button" className={actionClass} onClick={run(onEditAll)}>Edit all columns</button>}
       </div>
       {!isAdmin && <p className="text-xs text-fg-tertiary">Only board admins can change this.</p>}

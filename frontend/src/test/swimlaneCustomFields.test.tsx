@@ -1597,7 +1597,9 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     const defs = [makeDef({ id: 1, name: 'ARR', position: 0, is_admin_only: true })]
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
     const lock = screen.getByLabelText('Admin-only field')
-    const name = screen.getByText('ARR', { selector: 'span.break-words' })
+    // The Preview's lane also names the field; the arrangement row is the one with the padlock.
+    const preview = screen.getByTestId('swimlane-tier-preview')
+    const [name] = screen.getAllByText('ARR', { selector: 'span.break-words' }).filter((el) => !preview.contains(el))
     expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

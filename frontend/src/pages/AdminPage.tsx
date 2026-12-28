@@ -93,7 +93,7 @@ function LoadError({ message, onRetry, headingRef }: {
 }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[10px] border border-danger/40 bg-danger/10 px-4 py-3">
-      <p className="text-sm text-danger-on-tint">{message}</p>
+      <p className="min-w-0 text-sm text-danger-on-tint">{message}</p>
       <Button variant="secondary" onClick={() => { headingRef.current?.focus(); onRetry(); }}>Retry</Button>
     </div>
   );
@@ -625,7 +625,7 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
       panelClassName="max-sm:fixed max-sm:inset-0 max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:overflow-y-auto"
     >
       <div ref={contentRef}>
-        <p className="text-sm text-fg-secondary mb-4">
+        <p className="text-sm text-fg-secondary mb-4 break-words">
           <span className="font-medium text-fg">{user.display_name || user.username}</span> owns the boards below.
           Assign a new owner for each before deactivating.
         </p>
@@ -653,7 +653,7 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
                         <button
                           type="button"
                           onClick={() => selectTransfer(board.id, member)}
-                          className="w-full text-left px-3 py-2 text-sm text-fg-secondary hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                          className="w-full text-left break-words px-3 py-2 text-sm text-fg-secondary hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                         >
                           {member.display_name || member.username}
                           <span className="text-fg-muted ml-1">@{member.username}</span>

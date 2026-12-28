@@ -39,8 +39,8 @@ export default function PolicyConfirmModal({
       maxWidth="max-w-md"
       labelId={`${id}-title`}
     >
-      <fieldset>
-        <legend className="text-sm text-fg-secondary mb-3">
+      <fieldset className="min-w-0">
+        <legend className="max-w-full break-words text-sm text-fg-secondary mb-3">
           Check each entry criterion for <span className="font-medium text-fg">{targetColumnName}</span>.
         </legend>
         <ul className="flex flex-col gap-2">
@@ -64,11 +64,11 @@ export default function PolicyConfirmModal({
         {allChecked ? "" : `${remaining} of ${criteria.length} still to check.`}
       </p>
 
-      <div className="flex items-center justify-end gap-3 mt-4">
+      <div className="flex flex-wrap items-center justify-end gap-3 mt-4">
         <button
           type="button"
           onClick={onCancel}
-          className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="min-w-0 break-words text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           Keep in {sourceColumnName}
         </button>
@@ -77,7 +77,7 @@ export default function PolicyConfirmModal({
           aria-disabled={!allChecked || undefined}
           aria-describedby={allChecked ? undefined : reasonId}
           onClick={allChecked ? onConfirm : undefined}
-          className="text-sm bg-button-primary text-on-primary px-3 py-1.5 rounded hover:bg-button-primary-hover transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+          className="min-w-0 break-words text-sm bg-button-primary text-on-primary px-3 py-1.5 rounded hover:bg-button-primary-hover transition font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
         >
           Move to {targetColumnName}
         </button>

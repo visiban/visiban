@@ -27,7 +27,7 @@ describe("LaneFieldGrid (#2354)", () => {
     const grid = screen.getByTestId("swimlane-field-grid");
     expect(grid).not.toHaveAttribute("aria-label");
     expect(grid.style.borderColor).toContain("color-mix");
-    expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]");
+    expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))]");
   });
 
   it("does not let a double-click on the grid bubble to the band (it would open Edit swimlane)", () => {

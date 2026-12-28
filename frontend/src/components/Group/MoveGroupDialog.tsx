@@ -35,7 +35,7 @@ function SeeWho({ groupId, parent, change }: { groupId: number; parent: number |
   if (!people) return <p className="text-xs text-fg-tertiary px-2 py-1">Loading&hellip;</p>;
   const more = people.count - people.results.length;
   return (
-    <ul className="px-2 py-1 text-xs text-fg-secondary flex flex-col gap-0.5">
+    <ul className="px-2 py-1 text-xs text-fg-secondary flex flex-col gap-0.5 break-words">
       {people.results.map((u) => <li key={u.id}>{u.display_name || u.username}</li>)}
       {more > 0 && <li className="text-fg-tertiary">and {more} more</li>}
     </ul>
@@ -192,7 +192,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                       <div key={row.key} className="flex flex-col">
                         <div className="flex items-center gap-2 px-2 py-1 text-sm text-fg">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PILLS[row.key]}`}>{row.pill}</span>
-                          <span className="flex-1">
+                          <span className="flex-1 min-w-0">
                             {row.words}
                             {row.reason && <span className="text-fg-secondary"> · {row.reason}</span>}
                           </span>

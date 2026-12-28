@@ -268,7 +268,7 @@ for (const width of [320, 390]) {
   })
 }
 
-// Below 600px a list replaces the chips; it is not measured here.
+// Below 600px a list replaces the chips; e2e/long-names-dialogs-2883.spec.ts measures it at 320 and 390px.
 test('lane pin chips at 768px (#2883)', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 })
   await routeAuth(page)
@@ -435,10 +435,12 @@ for (const width of [320, 390, 768]) {
     })
 
     test('summary widget Edit button', async ({ page }) => {
-      const widget = { id: 1, uid: 'cv1', position: 1, label: LONG, aggregate: 'count', field: null, card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'field', group_field: 999, show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+      // A value label holds 24 characters at most (`LABEL_MAX_LENGTH`): 24 capital Ws is the widest.
+      const label = 'W'.repeat(24)
+      const widget = { id: 1, uid: 'cv1', position: 1, label, aggregate: 'count', field: null, card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'summary', group_by: 'field', group_field: 999, show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
       await openWidgets(page, [widget])
       await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
-      const edit = page.locator('[data-summary-widget="1"]').getByRole('button', { name: `Edit ${LONG}` })
+      const edit = page.locator('[data-summary-widget="1"]').getByRole('button', { name: `Edit ${label}` })
       await edit.scrollIntoViewIfNeeded()
       await expectFits(edit, 'Summary widget Edit button')
     })

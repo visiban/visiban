@@ -168,7 +168,7 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
     >
       {editor ? (
         <div className="px-2.5 py-1 space-y-2" role="group" aria-label={`Edit ${editor.definition.name}`}>
-          <p className="text-xs font-semibold text-fg-secondary">{editor.definition.name}</p>
+          <p className="text-xs font-semibold text-fg-secondary break-words">{editor.definition.name}</p>
           <CustomFieldValueInput
             definition={editor.definition}
             value={draft}

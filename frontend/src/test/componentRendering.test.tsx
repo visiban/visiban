@@ -260,14 +260,17 @@ describe('CardItem', () => {
 
   it('stale badge states the idle days and uses the stage on-tint tone', () => {
     renderAged(41, { is_stale: true })
-    const badge = screen.getByText('Stale 41d')
+    const badge = screen.getByTestId('card-status-line')
+    expect(badge).toHaveTextContent(/^Stale 41d$/)
     expect(badge.className).toContain('text-danger-on-tint')
     expect(badge).toHaveAttribute('title', 'Stale · 41d · 2.9× the 14d threshold')
   })
 
   it('stale badge below 2x uses the warning on-tint tone', () => {
     renderAged(20, { is_stale: true })
-    expect(screen.getByText('Stale 20d').className).toContain('text-warning-on-tint')
+    const badge = screen.getByTestId('card-status-line')
+    expect(badge).toHaveTextContent(/^Stale 20d$/)
+    expect(badge.className).toContain('text-warning-on-tint')
   })
 
   // A never-moved card (e.g. Trello/CSV import) ages from created_at, like the

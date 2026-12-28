@@ -1787,8 +1787,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     )}
 
                     {isRemoving && (
-                      <div className="mt-1.5 pl-9 flex items-center gap-2 text-xs">
-                        <span className="text-fg-tertiary">
+                      <div className="mt-1.5 pl-9 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="min-w-0 text-fg-tertiary">
                           {allContent ? (
                             <>
                               Remove this board role? Full access is not affected.
@@ -2314,7 +2314,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               {/* #2050 — flow metrics: where cycle time starts */}
               <section aria-labelledby="flow-metrics-heading">
                 <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="flow-metrics-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Flow metrics</h3><HelpLink topic="analytics.definitions" /></div>
-                <div className="flex items-center justify-between gap-3 py-2">
+                <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2">
                   <div className="min-w-0 pr-4">
                     {isAdmin
                       ? <label htmlFor="commitment-column-select" className="text-sm text-fg">Cycle time starts at</label>
@@ -2338,14 +2338,14 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       ]}
                     />
                   ) : (
-                    <p className="text-sm text-fg-secondary shrink-0">
+                    <p className="min-w-0 text-sm text-fg-secondary">
                       <span className="sr-only">Cycle time starts at: </span>
                       {commitmentColumn ? commitmentColumn.name : "First move (default)"}
                     </p>
                   )}
                 </div>
                 {/* #2051 — the zone flow-metric days and weeks are dated in */}
-                <div className="flex items-center justify-between gap-3 py-2">
+                <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2">
                   <div className="min-w-0 pr-4">
                     {isAdmin
                       ? <label htmlFor="flow-time-zone-select" className="text-sm text-fg">Time zone for days and weeks</label>
@@ -2774,12 +2774,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   <h3 className="text-xs font-semibold text-danger uppercase tracking-wide mb-3">Danger zone</h3>
                   <p role="alert" className={deleteError ? "text-xs text-danger mb-2" : "sr-only"}>{deleteError}</p>
                   {!userCanDeleteBoard ? (
-                    <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary focus:outline-none">
+                    <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary break-words focus:outline-none">
                       Only the board owner ({board.owner?.display_name || board.owner?.username || "unknown"}) or a user with access to all content can delete this board.
                     </p>
                   ) : (
                   <>
-                  <p className="text-sm text-fg-tertiary mb-3">
+                  <p className="text-sm text-fg-tertiary mb-3 break-words">
                     Permanently delete <span className="text-fg font-medium">{board.name}</span> and all its cards (including archived cards), columns, and history. This cannot be undone.
                   </p>
                   {/* Archived cards are not in board.cards but cascade with the
@@ -2794,7 +2794,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             This board has {board.archived_card_count} archived card{board.archived_card_count !== 1 ? "s" : ""}, which will also be permanently deleted.
                           </p>
                         )}
-                        <p id="board-delete-confirm-hint" className="text-xs text-fg-muted">
+                        <p id="board-delete-confirm-hint" className="text-xs text-fg-muted break-words">
                           Type <span className="text-fg-secondary font-mono">{board.name}</span> to confirm deletion.
                         </p>
                         <input

@@ -41,7 +41,7 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
   const shown = max === undefined ? entries : entries.slice(0, max);
   const hidden = entries.length - shown.length;
   return (
-    <span className={`inline-flex items-center gap-1 min-w-0 ${wrap ? "flex-wrap" : ""}`}>
+    <span className={`inline-flex items-center gap-1 min-w-0 max-w-full ${wrap ? "flex-wrap" : ""}`}>
       {shown.map((entry) => {
         // Wrapping surfaces (row header, detail, editor trigger) give a
         // chip the full line; the one-line card face caps it at 6rem.

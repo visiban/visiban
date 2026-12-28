@@ -154,7 +154,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
                 <p className="text-sm text-fg">{unmetRequirementLabel(item, definitions)}<span className="block text-xs text-fg-tertiary">Fill this in on the card.</span></p>
               ) : fields.map((field) => (
                 <div key={field.id} className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-fg-secondary" id={`entry-resolve-${field.id}`}>{field.name}</span>
+                  <span className="text-xs font-medium text-fg-secondary break-words" id={`entry-resolve-${field.id}`}>{field.name}</span>
                   <CustomFieldValueInput
                     definition={field}
                     value={valueOf(field.id)}

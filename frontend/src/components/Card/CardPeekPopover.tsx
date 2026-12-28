@@ -276,10 +276,10 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         return (
           <p className="mt-3 text-xs text-fg-secondary" data-testid="card-peek-thresholds">
             {marked.map((m, i) => (
-              <span key={m.id} className="inline-flex items-center gap-1">
+              <span key={m.id} className="inline-flex max-w-full items-center gap-1">
                 {i > 0 && <span aria-hidden="true">·</span>}
                 <ThresholdMark level={m.level} direction={m.direction} />
-                {m.text}
+                <span className="min-w-0">{m.text}</span>
               </span>
             ))}
           </p>
@@ -390,7 +390,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
 
       {/* Footer */}
       <div className="mt-3 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-fg-tertiary">
-        <span>
+        <span className="min-w-0">
           {lastActivityText
             ? lastActivityUser
               ? `${lastActivityText} by @${lastActivityUser}`

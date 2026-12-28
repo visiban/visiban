@@ -159,11 +159,11 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
         <nav aria-label="Group path" className="flex flex-wrap items-center text-xs text-fg-secondary">
           <button type="button" onClick={() => go({ in: null })} className="min-h-11 pr-1 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Groups</button>
           {path.map((p, i) => (
-            <span key={p.id} className="inline-flex items-center">
+            <span key={p.id} className="inline-flex min-w-0 items-center">
               <span aria-hidden="true" className="px-1">›</span>
               {i === path.length - 1
-                ? <span aria-current="page" className="font-semibold text-fg">{p.name}</span>
-                : <button type="button" onClick={() => go({ in: p.id })} className="min-h-11 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>}
+                ? <span aria-current="page" className="min-w-0 font-semibold text-fg">{p.name}</span>
+                : <button type="button" onClick={() => go({ in: p.id })} className="min-w-0 min-h-11 text-left hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">{p.name}</button>}
             </span>
           ))}
         </nav>
@@ -226,7 +226,7 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
                         {eff && <HealthStatusShape value={eff} inherited={!!g.health_status_source} className={`w-3 h-3 shrink-0 ${SHAPE_COLOR[eff]}`} />}
                         <span>{plural(g.board_count, "board")} · {plural(g.member_count, "member")} · {plural(g.subgroup_count, "subgroup")}</span>
                         {badge && <AccessBadge variant={badge.variant} label="Admin" title={badge.title} />}
-                        {parent && <span className="text-fg-tertiary">in {parent.name}</span>}
+                        {parent && <span className="min-w-0 text-fg-tertiary">in {parent.name}</span>}
                       </span>
                     )}
                   </button>

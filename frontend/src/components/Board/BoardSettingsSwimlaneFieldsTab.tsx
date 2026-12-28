@@ -681,13 +681,13 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
 
       {deleteTarget && (
         <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback}>
-          <p className="text-fg-tertiary text-sm mb-1">
+          <p className="text-fg-tertiary text-sm mb-1 break-words">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
           <p className="text-danger text-sm mb-1">This removes the field and any values stored on swimlanes for it.</p>
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
           <div className="mb-5">
-            <label htmlFor="delete-swimlane-field-confirm-input" className="block text-xs text-fg-muted mb-1">
+            <label htmlFor="delete-swimlane-field-confirm-input" className="block text-xs text-fg-muted mb-1 break-words">
               Type <span className="text-fg-secondary font-mono">{deleteTarget.name}</span> to confirm deletion.
             </label>
             <input
@@ -827,13 +827,13 @@ function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_CO
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm" data-testid="swimlane-tier-preview-band">
-        <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
+        <span className="min-w-0 break-words font-semibold text-fg">{lane?.name ?? "Lane"}</span>
         {band.map((f) => {
           const v = values.get(f.id);
           // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
           return v
             ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
-            : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
+            : <span key={f.id} className="min-w-0 break-words text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
         {showToggle && (
           // The lane's toggle, drawn inert: after the Band fields, text-info color, chevron.

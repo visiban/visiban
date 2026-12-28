@@ -501,7 +501,9 @@ describe('SelectDropdown', () => {
     // #2747 — an unbroken label must be able to shrink the trigger, which break-words does not do.
     it('wraps the label of a disabled trigger, breaking anywhere', () => {
       render(<SelectDropdown value="a" onChange={() => undefined} options={options} disabled />)
-      expect(screen.getByText('Option A')).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
+      // #2883: the floor is 8ch, not 0, so a tight row cannot cut a short label ("None") in two.
+      expect(screen.getByText('Option A')).toHaveClass('min-w-[8ch]', '[overflow-wrap:anywhere]')
+      expect(screen.getByText('Option A')).not.toHaveClass('min-w-0')
       expect(screen.getByText('Option A')).not.toHaveClass('truncate')
     })
 

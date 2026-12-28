@@ -101,6 +101,20 @@ describe('LaneOrderControl (#2698)', () => {
     expect(order()).toEqual(['Alpha', 'Charlie', 'Bravo'])
   })
 
+  it('unpins a lane from the pinned list by its "Unpin <lane>" button (#2883)', async () => {
+    const user = userEvent.setup()
+    renderAt('/b/1?lsort=f:7&lsort_pins=3')
+    expect(order()).toEqual(['Charlie', 'Bravo', 'Alpha'])
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
+    // The band slot has its own icon button of the same name, so look inside the list.
+    const list = within(screen.getByRole('dialog', { name: 'Lane order' })).getByRole('list')
+    const unpin = within(list).getByRole('button', { name: 'Unpin Charlie' })
+    expect(unpin).toHaveTextContent(/^Unpin$/)
+    await user.click(unpin)
+    expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])
+    expect(search()).not.toContain('lsort_pins')
+  })
+
   it('draws the pin chip check only while pressed, padding the idle chip instead (#2877)', async () => {
     const user = userEvent.setup()
     renderAt('/b/1?lsort=f:7')

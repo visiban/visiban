@@ -1276,7 +1276,7 @@ export default function FilterPanel({
       <div data-testid="filter-panel-footer" className={`shrink-0 border-t border-line px-3 py-2 ${keyboardUp ? "" : "max-[599px]:pb-[max(0.5rem,env(safe-area-inset-bottom))]"} space-y-2`}>
         <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
+          <p className="min-w-0 text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
           {hasChips && (
             <div className="flex items-center gap-1.5 shrink-0">
               <button

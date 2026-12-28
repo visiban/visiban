@@ -537,7 +537,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         type="button"
         onClick={() => { if (!cardArchived) setAdding(true); }}
         {...archivedProps}
-        className={`${tgt} min-w-0 break-words px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary aria-disabled:hover:bg-button-primary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        className={`${tgt} min-w-0 max-w-full break-words px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary aria-disabled:hover:bg-button-primary aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
       >
         {wide ? "Add child" : `Add child${boardName ? ` to ${boardName}` : ""}`}
       </button>
@@ -628,9 +628,9 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
               ))}
             </div>
           </div>
-          {wide && columns[0] && canAddOrLink && <span className="min-w-0 break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
+          {wide && columns[0] && canAddOrLink && <span className="min-w-0 max-w-full break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
           {actions}
-          {!wide && columns[0] && canAddOrLink && <span className="min-w-0 break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
+          {!wide && columns[0] && canAddOrLink && <span className="min-w-0 max-w-full break-words text-xs text-fg-muted">New children go to {boardName} · {columns[0].name}</span>}
         </div>
 
         <div className="flex flex-col gap-1">

@@ -55,7 +55,7 @@ function GroupCell({ groups, keys }: { groups: FlowGroupBase[]; keys: string[] |
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
       {groups.filter((g) => keys?.some((k) => g.member_keys.includes(k))).map((g) => (
-        <span key={g.key ?? "other"} className="inline-flex items-center gap-1">
+        <span key={g.key ?? "other"} className="inline-flex max-w-full items-center gap-1 [overflow-wrap:anywhere]">
           <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ backgroundColor: colorOfGroup(groups, groups.indexOf(g)) }} />
           {groupNamesOf([g], g.member_keys)[0]}
         </span>

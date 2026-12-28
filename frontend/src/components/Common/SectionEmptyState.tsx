@@ -16,8 +16,8 @@ export default function SectionEmptyState({ icon, heading, description, testId }
   return (
     <div className="flex flex-col items-center text-center py-6" data-testid={testId}>
       <span className="text-fg-faint mb-2" aria-hidden="true">{icon}</span>
-      <p className="text-fg-tertiary text-sm">{heading}</p>
-      {description && <p className="text-fg-muted text-sm">{description}</p>}
+      <p className="max-w-full text-fg-tertiary text-sm">{heading}</p>
+      {description && <p className="max-w-full text-fg-muted text-sm">{description}</p>}
     </div>
   );
 }

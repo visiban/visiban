@@ -288,6 +288,19 @@ describe('truncated names are not title-only (#2747)', () => {
 // the fragment must appear in exactly `n` DOM elements' direct children, each with the class it needs
 // (a width floor beside a content-sized sibling, #2747), and none of them clips.
 const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> = [
+  // Confirmations, the quick-edit heading and the read-only policy lists.
+  ['components/Card/CardDeleteConfirm.tsx', 'cards[0]?.title', 1, 'break-words'],
+  ['components/Card/CustomFieldQuickEditPopover.tsx', '{editor.definition.name}', 1, 'break-words'],
+  ['components/Board/PolicyConfirmModal.tsx', '{targetColumnName}', 2, 'break-words'],
+  ['components/Board/PolicyConfirmModal.tsx', '{sourceColumnName}', 1, 'break-words'],
+  ['components/Board/BoardSettingsPoliciesSection.tsx', '{col.name}', 2, 'break-words'],
+  ['components/Board/BoardSettingsPoliciesSection.tsx', '{targetName}', 1, 'break-words'],
+  ['components/Board/BoardSettingsEntryRequirementsSection.tsx', '{col.name}', 2, 'break-words'],
+  // Owner-only notes and the deactivate-with-boards prompt.
+  ['pages/GroupDetail.tsx', 'group.owner.display_name', 1, 'break-words'],
+  ['components/Board/BoardSettingsModal.tsx', 'board.owner?.display_name', 1, 'break-words'],
+  // The two entry requirements `{col.name}` sites above are its other two: the stage strip's `whitespace-nowrap`
+  // name carries no `break-words` and is not counted, because that row scrolls sideways on purpose.
   ['components/Board/FilterPanel.tsx', 'row.label', 1, 'min-w-[8ch] break-words'],
   ['components/Board/FilterPanel.tsx', 'chipText(row)', 1, 'min-w-[8ch]'],
   ['components/Board/FilterPanel.tsx', 'h.fieldName', 1, 'min-w-[8ch] break-words'],
@@ -313,6 +326,15 @@ const PINNED: Array<[path: string, fragment: string, n: number, needs: string]> 
   // Fourth pass: names beside content-sized siblings keep a floor so they wrap rather than stack by character.
   ['components/Board/BoardView.tsx', '{focusedSwimlane?.name}', 1, 'min-w-[8ch] max-w-[24rem] break-words'],
   ['components/Card/CardDetail.tsx', '{parentSingular(board.parent_name_singular)}', 1, 'min-w-[8ch] break-words'],
+  // Third audit (the lane preview's `{f.name}` shares its count with the field list row): the stale popover, counted columns, entry dialog, pin swap, lane preview and entry editor heading.
+  ['components/Board/StalenessPill.tsx', 'staleClockPopoverNote(columnName)', 1, 'break-words'],
+  ['components/Board/StalenessPill.tsx', 'is stale now.', 1, 'break-words'],
+  ['components/Board/StalenessPill.tsx', '{columnName}', 4, 'break-words'],
+  ['components/Board/EditSwimlaneModal.tsx', '{col.name}', 1, 'min-w-0 break-words'],
+  ['components/Board/EntryResolveDialog.tsx', '{field.name}', 1, 'break-words'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', '{p.name}', 1, 'min-w-[8ch] break-words'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'lane?.name ?? "Lane"', 1, 'min-w-0 break-words'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', '{f.name}', 2, 'break-words'],
 ]
 
 // The second #2883 pass wrapped these where the text is mixed with other children, so no one
@@ -406,6 +428,27 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/Lens/LensSwimlaneRow.tsx', 'flex-1 min-w-[min(8ch,100%)] text-sm', 'flex-1 min-w-0 text-sm text-fg-secondary break-words'],
   ['pages/GroupDetail.tsx', 'flex flex-wrap items-center gap-x-2 mb-1', 'flex items-center gap-2 mb-1'],
   ['pages/GroupDetail.tsx', 'flex-1 min-w-[8ch] text-fg font-medium break-words">{sg.name}', 'min-w-0 break-words">{sg.name}'],
+  ['components/Board/BoardView.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'text-sm text-fg-secondary truncate">{confirmDeleteColumn'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'block text-xs text-fg-muted mb-1 break-words', 'truncate">{deleteTarget.name}'],
+  ['components/Board/BoardSettingsSwimlaneFieldsTab.tsx', 'block text-xs text-fg-muted mb-1 break-words', 'truncate">{deleteTarget.name}'],
+  ['components/Board/BoardSettingsModal.tsx', 'text-sm text-fg-tertiary mb-3 break-words', 'truncate">{board.name}</span> and all'],
+  ['components/Board/BoardDeleteImpact.tsx', 'text-xs text-fg-secondary break-words', 'text-xs text-fg-secondary truncate'],
+  ['components/Board/EditSwimlaneModal.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{swimlane.name}'],
+  ['components/Page/parts.tsx', 'text-sm text-fg break-words">{message}', 'text-sm text-fg">{message}'],
+  ['pages/Dashboard.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{board?.name}'],
+  ['pages/GroupDetail.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{boardToDelete?.name}'],
+  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n              Transfer ownership', 'text-sm text-fg">\n              Transfer ownership'],
+  ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
+  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel ? "break-words min-w-0"'],
+  // The share panel is a column that does not stretch its children: without the maximum a 24-character label left it.
+  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel || phone ? "break-words min-w-0"'],
+  ['pages/ShareBoardPage.tsx', 'min-w-0 max-w-full text-sm text-fg-secondary break-words', '"min-w-0 text-sm text-fg-secondary break-words"'],
+  ['components/Group/Access/GroupAccessTab.tsx', 'max-w-full sm:inline-block', 'underline rounded sm:whitespace-nowrap'],
+  // Third audit: sites whose name sits inside a sentence or beside a sibling element.
+  ['components/Board/BoardSettingsEntryRequirementsSection.tsx', 'min-w-0 break-words text-sm font-medium text-fg">Entering {selected.name}', 'className="text-sm font-medium text-fg">Entering {selected.name}'],
+  ['components/Board/BoardSettingsFieldsTab.tsx', 'text-fg-muted mb-2 break-words">Pin <span', 'text-fg-muted mb-2">Pin <span'],
+  ['components/Board/EditSwimlaneModal.tsx', '<fieldset className="mt-3 min-w-0"', '<fieldset className="mt-3" aria-describedby'],
+  ['components/Board/StalenessPill.tsx', '${actionClass} break-words`} onClick={run(onChangeColumn)}', 'className={actionClass} onClick={run(onChangeColumn)}'],
 ]
 
 
@@ -580,8 +623,8 @@ function bareTextInWrappingFlex(): string[] {
   return found
 }
 
-// The card status line: words built from dates and day counts (`utils/cardAttention`), never a user's text.
-const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}', 'components/Card/CardItem.tsx {status.text}']
+// The short card status ("41d", "Overdue") is a day count. The long one names the column, so it has its own element.
+const BARE_STATUS_TEXT = ['components/Card/CardItem.tsx {status.shortText}']
 
 describe('a wrapping flex box holds no bare text (#2883)', () => {
   it('gives each name in a flex box its own element', () => {
@@ -647,13 +690,15 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
   ],
   'components/Board/FilterRowEditor.tsx': ['{label}', '{label}'], // entry and planned choices, app copy
   'components/Board/HistoryView.tsx': ['{label}'], // Moves / All activity, app copy
-  'components/Board/LaneOrderControl.tsx': ['{label}', '{label}'], // sort directions, app copy
+  'components/Board/LaneOrderControl.tsx': ['{label}'], // where lanes with no value go, app copy
   'components/Board/StageSettingsPanel.tsx': ['{label}'], // last sub-column choices, app copy
   'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy
   'components/Board/webhooks/WebhookStatusPill.tsx': ['{style.label}'], // status words, app copy
   'components/Card/CardChildrenTab.tsx': ['{c.name}'], // phone column buttons in a row that scrolls sideways
   // The bare label is the Compact chip (Expanded gives the name its own element). It fits its face at 768 and 1280px
-  // with two columns (measured in e2e/bare-names-2883.spec.ts) but not with eight: still open. The due label is a date
+  // with two columns (measured in e2e/bare-names-2883.spec.ts). In a narrower column a label too wide for its row is
+  // dropped whole onto the row's clipped second line, so nothing runs past the card (#3317; checked by hand at 1280px
+  // with eight columns). The due label is a date
   'components/Card/CardItem.tsx': ['{label.name}', '{dueInfo!.label}'],
   'components/Card/CardSummary.tsx': ['{stage(strip.previous?.name, "previous")}', '{stage(strip.current?.name, "current")}', '{stage(strip.next?.name, "next")}'], // returns its own element
   // Toast action buttons, app copy

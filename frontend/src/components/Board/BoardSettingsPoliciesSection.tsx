@@ -263,7 +263,7 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
             const p = columnPolicy(col);
             return (
               <li key={col.id} className="py-2 border-b border-line/60">
-                <span className="block text-sm text-fg">{col.name}</span>
+                <span className="block text-sm text-fg break-words">{col.name}</span>
                 <span className="block text-xs text-fg-muted">{policySummary(col)}</span>
                 {p && (
                   <>
@@ -335,7 +335,7 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
                 >
                   {pendingSwitchId !== null && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-fg-tertiary">Discard changes to “{openName}” and open “{targetName}”?</span>
+                      <span className="min-w-0 break-words text-fg-tertiary">Discard changes to “{openName}” and open “{targetName}”?</span>
                       <button
                         type="button"
                         onClick={() => {

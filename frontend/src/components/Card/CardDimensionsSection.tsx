@@ -676,15 +676,15 @@ function DimensionBlockView({
             aria-expanded={open}
             aria-controls={bodyId}
             onClick={() => setOpen((o) => !o)}
-            className="flex min-h-6 items-center gap-1 rounded text-left max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="flex max-w-full min-h-6 items-center gap-1 rounded text-left max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className={`h-3.5 w-3.5 shrink-0 text-fg-faint transition-transform ${open ? "" : "-rotate-90"}`}>
               <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
             </svg>
-            <span className="break-words">{def.name}</span>
+            <span className="min-w-0 break-words">{def.name}</span>
           </button>
         </h4>
-        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state, block.notSet)}`}>
+        <span data-testid={`dimension-chip-${def.id}`} className={`inline-flex max-w-full items-center gap-1 [overflow-wrap:anywhere] rounded border px-1.5 py-px text-xs font-semibold leading-4 ${trackToneClass(state, block.notSet)}`}>
           <TrackIcon state={state} notSet={block.notSet} />
           {stateText}
         </span>

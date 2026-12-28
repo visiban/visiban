@@ -134,8 +134,8 @@ describe('CardItem — card_density (#961)', () => {
 
     it('renders the urgency badge "Stale" with the full warning on-tint tone (not text-fg-secondary)', () => {
       render(<CardItem card={makeCard({ is_stale: true })} density="comfortable" />)
-      const badge = screen.getByText(/^Stale/)
-      expect(badge).toBeInTheDocument()
+      const badge = screen.getByTestId('card-status-line')
+      expect(badge).toHaveTextContent(/^Stale/)
       // Stale tone bumped from warning-soft → warning per VoC panel feedback —
       // text-fg-secondary read as too quiet next to a calm card. Since #1841 the
       // badge sits on the aging tint, so it uses the on-tint token (#1550).

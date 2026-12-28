@@ -156,7 +156,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
             className={`z-50 bg-surface border border-line-strong shadow-xl flex flex-col font-normal ${
               isPhone
                 ? PHONE_SHEET_PANEL.replace("overflow-y-auto", "")
-                : "fixed w-[360px] max-h-[28rem] rounded-lg"
+                : "fixed w-[360px] max-w-[calc(100vw-1rem)] max-h-[28rem] rounded-lg"
             }`}
           >
             {/* #3126: the phone sheet shell every board sheet shares (handle, title, 44px Close). */}

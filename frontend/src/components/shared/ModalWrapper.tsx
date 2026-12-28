@@ -10,7 +10,9 @@ import { hasOpenDismissLayer } from "../../utils/dismissLayer";
  *  its trigger's `::before` hit area, so each sets `data-touch-exempt`; the coarse-pointer button lift skips it, since growing one
  *  swatch would misalign the row and grow the trigger's hit area with it. */
 export const MODAL_PHONE_TOUCH_TARGETS =
-  "max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11 "+
+  // The 44px width replaces a button's own minimum, so a long label beside it could squeeze "Cancel" into two lines
+  // (#2883): the button row wraps instead.
+  "max-sm:[&_.flex.justify-end:not(.flex-col)]:flex-wrap max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11 "+
   "[@media(pointer:coarse)]:[&_button:not([data-touch-exempt])]:min-h-11 [@media(pointer:coarse)]:[&_button:not([data-touch-exempt])]:min-w-11 [@media(pointer:coarse)]:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 [@media(pointer:coarse)]:[&_select]:min-h-11 [@media(pointer:coarse)]:[&_textarea]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-h-11 [@media(pointer:coarse)]:[&_label:has(input[type=checkbox])]:min-w-11 [@media(pointer:coarse)]:[&_label:has(input[type=radio])]:min-w-11";
 
 /** #2571: the phone bottom sheet. Docked to the bottom edge, full width, rounded top corners

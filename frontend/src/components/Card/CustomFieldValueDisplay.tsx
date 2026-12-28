@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FieldDefinitionShape } from "../../types";
 import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, laneThreshold } from "../../utils/customFieldValue";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
@@ -93,14 +94,14 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     if (isUrl) return <CustomFieldLink value={value} variant="full" className={className} />;
     if (colorKey) {
       return (
-        <span className={`inline-flex min-w-0 ${className ?? ""}`}>
+        <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}>
           <ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge>
         </span>
       );
     }
     if (multiEntries) {
       return (
-        <span className={`inline-flex ${className ?? ""}`}>
+        <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}>
           <MultiSelectChips entries={multiEntries} definition={definition} wrap />
         </span>
       );
@@ -116,14 +117,15 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // with no border or pill, label in tertiary text and value in the body color.
     const band = variant === "band";
     const wrapFull = band && !!full;
-    const clip = wrapFull ? "break-words" : "truncate min-w-0";
+    // #2883: the pair wraps too, so a long name takes its own line instead of squeezing a short value.
+    const clip = wrapFull ? "break-words min-w-0" : "truncate min-w-0";
     const bandText = (max: number) => (wrapFull ? displayText : chipValueText(definition, displayText, max));
     // Same neutral bordered chip as the card face — not a fourth pill
     // treatment. Two deviations the surface forces: the swimlane header band
     // (#2271) has room, so a value gets max-w-full and 20 characters rather than 16.
     // overflow-hidden is a backstop, not the truncation mechanism: every child
     // keeps min-w-0 + truncate, and py-0.5 must stay >= the 2px focus ring.
-    const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
+    const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${wrapFull ? "flex-wrap " : ""}${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
     // #2217: a crossed threshold, on the band only. The words go in the title, the reveal's tooltip and an sr-only suffix.
     const { level, phrase } = band ? laneThreshold(definition, value, valid, userTimezone) : { level: "none" as const, phrase: "" };
     const marked = level !== "none";
@@ -134,8 +136,11 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // #2954: the phone band (`full`: wraps, never clips) has nothing to reveal but a hidden field name, which
     // only a title named, and a title does not reach touch. #2217: a mark is the same case, its words are nowhere on screen.
     const revealPath = band && (marked || (!!singleLine && !wrapFull) || (wrapFull && hiddenName));
+    // Where the pair wraps, a mark stays on the line of the words it belongs to.
+    const together = (parts: ReactNode) => wrapFull ? <span className="inline-flex min-w-0 max-w-full items-center gap-1">{parts}</span> : parts;
     const pair = (
       <>
+        {together(<>
         {adminOnly && <AdminOnlyFieldGlyph />}
         {dot}
         {hideName && definition.field_type !== "checkbox" ? (
@@ -144,6 +149,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
         ) : (
           <span className={`text-fg-tertiary ${clip} ${multiEntries ? "shrink-[3]" : ""}`}>{definition.name}{band ? "" : ":"}</span>
         )}
+        </>)}
         {isUrl ? (
           // stopPropagation: the swimlane band is a double-click-to-edit
           // surface for admins, and the link must not select or edit the row.
@@ -153,7 +159,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} omitTitles={revealPath} />
         ) : colorKey ? (
           <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
-        ) : (
+        ) : together(
           <>
             <ThresholdMark level={level} direction={definition.threshold_direction ?? ""} />
             <span className={`${band ? `text-fg ${marked ? "font-semibold" : "font-medium"}` : "text-fg-secondary"} ${clip}`} data-threshold-level={marked ? level : undefined}>
@@ -221,16 +227,16 @@ function GridValue({ definition, value, userDateFormat, userTimezone, className 
   const multiEntries = valid && definition.field_type === "multi_select" ? parseMultiSelect(value) : null;
   if (multiEntries !== null) {
     if (multiEntries.length === 0) return <NotSetValue className={className} />;
-    return <span className={`inline-flex ${className ?? ""}`}><MultiSelectChips entries={multiEntries} definition={definition} wrap /></span>;
+    return <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}><MultiSelectChips entries={multiEntries} definition={definition} wrap /></span>;
   }
   const colorKey = valid && definition.field_type === "dropdown" ? explicitChoiceColor(definition, value) : null;
   if (colorKey) {
-    return <span className={`inline-flex min-w-0 ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
+    return <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
   }
   const dot = valid && definition.field_type === "dropdown" ? <ChoiceDot choice={value} /> : null;
   const { level, phrase } = laneThreshold(definition, value, valid, userTimezone);
   return (
-    <span className={`inline-flex items-baseline gap-1 min-w-0 ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
+    <span className={`inline-flex items-baseline gap-1 min-w-0 max-w-full ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
       {dot}
       {/* The mark is an SVG with no baseline of its own, so it centers on the row instead of sitting on the text's baseline. */}
       {level !== "none" && <span className="self-center inline-flex shrink-0"><ThresholdMark level={level} direction={definition.threshold_direction ?? ""} /></span>}

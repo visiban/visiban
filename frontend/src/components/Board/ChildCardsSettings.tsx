@@ -339,7 +339,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
                   </button>
                 )}
                 {r.change && (() => {
-                  const cls = "mt-1 inline-flex max-sm:min-h-11 items-center text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
+                  const cls = "mt-1 inline-flex max-w-full max-sm:min-h-11 items-center [overflow-wrap:anywhere] text-info underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
                   const to = `/boards/${r.change.id}?settings=rules`;
                   return inRouter
                     ? <Link to={to} className={cls}>Change on {r.change.name}</Link>
@@ -352,8 +352,10 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
       )}
 
       {checked && (
-        <div className="flex items-start justify-between gap-3 py-1 max-sm:flex-col">
-          <div className="min-w-0 pr-4">
+        // #2883: the text keeps a floor and the row wraps, so a long board name in the select moves it to the next
+        // line instead of squeezing the text until its words are cut.
+        <div className="flex flex-wrap items-start justify-between gap-3 py-1 max-sm:flex-col">
+          <div className="flex-1 min-w-[min(16rem,100%)] pr-4">
             <label htmlFor={defaultId} className="text-sm text-fg-secondary">Where new child cards go</label>
             <p id={defaultHelpId} className="text-sm text-fg-muted mt-0.5">
               Add child on a card here creates the new card in this board's first column. Children already linked stay where they are. Leave unset to ask each time.
@@ -363,7 +365,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
             </p>
           </div>
           {/* The cap lines sit under the select, not beside it as extra row items (#2720 ux-review). */}
-          <div className="flex flex-col max-sm:w-full">
+          <div className="flex flex-col min-w-0 max-w-full max-sm:w-full">
             <SelectDropdown
               id={defaultId}
               ariaDescribedBy={selectDescribedBy}

@@ -226,7 +226,7 @@ export default function LegacyTokensTab({ onCount }: { onCount?: (n: number) => 
                   return (
                     <Fragment key={row.id}>
                       <tr className="hover:bg-surface transition-colors">
-                        <td className="px-3 py-2 text-fg">{row.owner.username}</td>
+                        <td className="px-3 py-2 text-fg"><div className="max-w-[14rem]">{row.owner.username}</div></td>
                         <td className="px-3 py-2 text-fg-secondary">
                           <div className="max-w-[14rem] break-words" title={row.name}>{row.name}</div>
                           <div className="text-xs text-fg-muted font-mono">{row.prefix}</div>

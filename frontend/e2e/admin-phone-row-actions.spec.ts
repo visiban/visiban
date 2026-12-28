@@ -71,5 +71,13 @@ test.describe('Site admin phone row actions (#2476)', () => {
     const box = (await modal.boundingBox())!
     expect(Math.round(box.width)).toBe(W)
     expect(Math.round(box.x)).toBe(0)
+    // #2883: beside a long label, "Cancel" was squeezed to its 44px floor and cut in two. The row wraps instead.
+    await page.setViewportSize({ width: 320, height: 844 })
+    const lines = () => modal.getByRole('button', { name: 'Cancel' }).evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getClientRects().length
+    })
+    await expect.poll(lines).toBe(1)
   })
 })

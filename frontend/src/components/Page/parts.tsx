@@ -76,7 +76,7 @@ export function PageHeading({ title, description, accessory, actions, id, headin
 
 /** Card heading, 15/650. Level defaults to `h3` (under the page's `h2`). */
 export function CardHeading({ children, as: Tag = "h3", id, help }: { children: ReactNode; as?: "h2" | "h3" | "h4"; id?: string; /** Registry topic (#2593): one "?" help link beside the heading. */ help?: HelpTopicKey }) {
-  const heading = <Tag id={id} className="text-[15px] leading-5 font-semibold text-fg">{children}</Tag>;
+  const heading = <Tag id={id} className="min-w-0 text-[15px] leading-5 font-semibold text-fg">{children}</Tag>;
   if (!help) return heading;
   return <div className="flex items-center gap-2 min-w-0">{heading}<HelpLink topic={help} /></div>;
 }
@@ -169,11 +169,11 @@ export function FilterPill({ label, count, selected, onClick }: { label: string;
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 h-[34px] max-sm:h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-3 rounded-full border text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`inline-flex max-w-full items-center gap-1.5 min-h-[34px] max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-3 py-1 rounded-[22px] border text-left text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         selected ? "bg-primary/[0.22] border-info font-semibold" : "bg-surface border-line-strong font-medium hover:bg-surface-hover"
       }`}
     >
-      <span>{label}</span>
+      <span className="min-w-0">{label}</span>
       {count !== undefined && <span className="text-fg-secondary tabular-nums">{count}</span>}
     </button>
   );
@@ -393,7 +393,7 @@ export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", on
   const messageId = useId();
   return (
     <div role="group" aria-label={actionLabel} aria-describedby={messageId} className={`rounded-[10px] border p-3 ${tone === "warning" ? "border-warning/40 bg-warning/10" : "border-danger/40 bg-danger/10"}`}>
-      <p id={messageId} className="text-sm text-fg">{message}</p>
+      <p id={messageId} className="text-sm text-fg break-words">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}
         <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">{cancelLabel}</Button>
@@ -421,7 +421,7 @@ export function EmptyState({ title, description, action, icon, headingLevel = "h
   return (
     <div data-testid={testId} className="flex flex-col items-center text-center gap-2 px-4 py-10">
       {icon && <span aria-hidden="true" className="mb-1 text-fg-faint">{icon}</span>}
-      <Tag className="text-base font-semibold text-fg">{title}</Tag>
+      <Tag className="max-w-full text-base font-semibold text-fg">{title}</Tag>
       {description && <p className="max-w-sm text-sm text-fg-secondary">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -463,7 +463,7 @@ export function Field({ label, hint, labelAccessory, id, hintTone, error, inputR
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <label htmlFor={inputId} className="text-sm font-medium text-fg-secondary">{label}</label>
+        <label htmlFor={inputId} className="min-w-0 text-sm font-medium text-fg-secondary">{label}</label>
         {labelAccessory}
       </div>
       <input

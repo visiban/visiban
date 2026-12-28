@@ -128,14 +128,14 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
           {group.effective_health_status && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
               <HealthListingPill fields={group} />
-              <span>{healthSource ? `Inherited from ${healthSource.name}` : `Set on this group${reviewed ? ` · ${reviewed}` : ""}`}</span>
+              <span className="min-w-0">{healthSource ? `Inherited from ${healthSource.name}` : `Set on this group${reviewed ? ` · ${reviewed}` : ""}`}</span>
             </div>
           )}
           {group.description && <p className="text-sm text-fg whitespace-pre-line break-words">{group.description}</p>}
           {(badge || line) && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
               {badge && <AccessBadge variant={badge.variant} label="Admin" />}
-              <span>{line}{line ? " · " : ""}Level {level} of 6</span>
+              <span className="min-w-0">{line}{line ? " · " : ""}Level {level} of 6</span>
             </div>
           )}
           {canSettings && accessSummary && (

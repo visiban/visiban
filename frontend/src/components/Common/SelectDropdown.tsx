@@ -357,7 +357,9 @@ export default function SelectDropdown<T extends string>({
   );
 
   return (
-    <div ref={containerRef} className={`relative inline-block ${className}`}>
+    // `max-w-full` here and on the trigger (#2883): both are sized by the label, and a clipped label is still as wide as
+    // the whole name until a maximum stops its box. Without them a long option ran the trigger out of a narrow row.
+    <div ref={containerRef} className={`relative inline-block max-w-full ${className}`}>
       <button
         ref={setTrigger}
         autoFocus={autoFocus}
@@ -377,14 +379,14 @@ export default function SelectDropdown<T extends string>({
         aria-activedescendant={activeDescendant}
         onClick={() => (open ? close() : openMenu())}
         onKeyDown={handleTriggerKeyDown}
-        className={`${triggerPadding} max-sm:min-h-11 bg-surface border rounded outline-none flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken
+        className={`${triggerPadding} max-sm:min-h-11 max-w-full bg-surface border rounded outline-none flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken
           ${open
             ? "border-primary-soft text-info"
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
           }`}
       >
         {/* A disabled trigger cannot open to show the option in full, so its label wraps (#2747). */}
-        <span className={`${disabled ? "min-w-0 [overflow-wrap:anywhere]" : "truncate"} flex-1 text-left`}>{label}</span>
+        <span className={`${disabled ? "min-w-[8ch] [overflow-wrap:anywhere]" : "truncate"} flex-1 text-left`}>{label}</span>
         <svg
           className={`w-3 h-3 shrink-0 text-fg-tertiary transition-transform ${open ? "rotate-180" : ""}`}
           viewBox="0 0 20 20"
