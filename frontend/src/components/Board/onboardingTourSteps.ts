@@ -66,6 +66,11 @@ export interface TourStepOptions {
    * the Add a card step out, so the tour never counts a step it cannot spotlight.
    */
   hasAddTarget?: boolean;
+  /**
+   * The board still has an example card (#970). Those cards teach opening, moving and archiving themselves, so the
+   * open-card step and the comment step that depends on it are left out.
+   */
+  hasExampleCards?: boolean;
 }
 
 /**
@@ -81,7 +86,7 @@ export interface TourStepOptions {
  *
  * #3261: on a touch screen or a phone there is no keyboard to press, so no step names a key there.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, mode = "cards", hasAddTarget = true }: TourStepOptions): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: TourStepOptions): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
   const keys = !coarsePointer && !phone;
   const showsGrid = mode === "cards";
@@ -123,7 +128,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
             : `After the tour, ${click.toLowerCase()} any empty cell to add a card there.${keys ? " With the keyboard, Tab to the cell and press Enter to start typing." : ""}`,
         } satisfies TourStep]
       : []),
-    ...(!showsGrid ? [] : [canComment
+    ...(!showsGrid || hasExampleCards ? [] : [canComment
       ? {
           id: "open-card",
           selector: CARD_SELECTOR,
@@ -140,7 +145,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           body: `After the tour, ${click.toLowerCase()} any card to see its details, comments, and history. Opening a card changes nothing, so look around freely.`,
           shield: true,
         } satisfies TourStep]),
-    ...(showsGrid && canComment
+    ...(showsGrid && canComment && !hasExampleCards
       ? [{
           id: "comment-composer",
           selector: COMPOSER_SELECTOR,

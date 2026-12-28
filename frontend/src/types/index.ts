@@ -2404,12 +2404,24 @@ export interface Board {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
   parent_name_singular: string;
   /** Plural of `parent_name_singular` (#2212), raw; "" means "Parents". */
   parent_name_plural: string;
+}
+
+/** `POST /boards/{id}/clear-example-cards/` (#970): `kept` are example cards someone changed, now ordinary cards. */
+export interface ClearExampleCardsResult {
+  deleted_card_uids: string[];
+  kept_card_uids: string[];
 }
 
 /**
@@ -2696,6 +2708,12 @@ export interface BoardFull {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -3506,6 +3524,13 @@ export interface ImportOptions {
 /** What a sample board carries, derived from its contents (#1452). */
 export type SampleBoardInclude = 'labels' | 'checklists' | 'comments' | 'history';
 
+/** How a sample is set up for one job (#2978): shown in the gallery's "Set up for a job" section. */
+export interface SampleBoardRecipe {
+  job: string;
+  uses: string[];
+  leaves_out: string[];
+}
+
 /** One entry of `GET /boards/samples/` (#1452), gallery order. Named "sample",
  *  not "template": `BoardTemplate` is the user-facing board-creation template. */
 export interface SampleBoardSummary {
@@ -3524,6 +3549,8 @@ export interface SampleBoardSummary {
   /** The sample whose board holds this board's child cards (#3507), or null. When
    *  set, `GET /boards/samples/{id}/bundle/` returns the two boards linked. */
   child_sample_id: string | null;
+  /** Null for an ordinary sample (#2978). */
+  recipe: SampleBoardRecipe | null;
 }
 
 /** Options echoed in `options_applied` only when sent (or, for the date shift, applied). */

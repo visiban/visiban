@@ -11,6 +11,8 @@ Click **New board** (**Create a board** if you have none yet). The Create Board 
 - **10 pre-built pipelines** (Sales Pipeline, Customer Support, Product Roadmap, and more), each with columns and a first swimlane tailored to that workflow
 - **Blank Board**, which starts with no columns or swimlanes at all, so you add your own
 
+Tick **Add three example cards** to start with [cards that show how to move, open and archive a card](../features/board-states.md#example-cards). You can clear them in one click.
+
 **Yes, but:** a template applies once, at creation. Afterward you can rename, reorder, add, or remove columns freely.
 
 The full template list is in [Lay out the board: Board creation](../features/board.md#board-creation).

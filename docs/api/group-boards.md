@@ -59,6 +59,7 @@ A create that arrives while the group is being deleted waits for the delete to f
     - Valid values match those from `GET /api/v1/boards/templates/` (e.g. `simple_kanban`, `sales_pipeline`, `customer_support`).
     - Omitting the field (or sending `""`/`null`) uses the default. A non-blank slug that doesn't match an active template returns `400 {"code": "unknown_template", "detail": "..."}`, the same validation and error shape as `POST /api/v1/boards/`.
 - **`swimlane_name`:** defaults to `"General"`; truncated to 255 characters.
+- **`example_cards`:** *(1.3+)* `true` adds [example cards](board-crud.md#example-cards) to the new board; default `false`.
 
 Since 1.2, a body that is not a JSON object, or a non-string `swimlane_name`, returns `400 Bad Request` (a non-string `swimlane_name`, and a numeric or boolean body, returned `500` before).
 

@@ -22,9 +22,9 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('../components/Board/CreateBoardModal', () => ({
-  default: ({ onConfirm, onCancel }: { onConfirm: (n: string, t: string, s: string, d: boolean) => void; onCancel: () => void }) => (
+  default: ({ onConfirm, onCancel }: { onConfirm: (n: string, t: string, s: string, d: boolean, e: boolean) => void; onCancel: () => void }) => (
     <div data-testid="create-board-modal">
-      <button onClick={() => onConfirm('New Board', 'simple_kanban', '', false)}>Confirm create board</button>
+      <button onClick={() => onConfirm('New Board', 'simple_kanban', '', false, true)}>Confirm create board</button>
       <button onClick={onCancel}>Cancel create board</button>
     </div>
   ),
@@ -2992,6 +2992,8 @@ describe('GroupDetail — navigation (#1374)', () => {
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/boards/42')
     })
+    // #970: the example cards choice reaches the group's create call too.
+    expect(mockCreateGroupBoard).toHaveBeenCalledWith(1, { name: 'New Board', template: 'simple_kanban', swimlane_name: '', example_cards: true })
   })
 
   it('navigates to the new board after importing one', async () => {

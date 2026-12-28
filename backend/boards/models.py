@@ -538,6 +538,18 @@ class Board(models.Model):
             "(#1103), or null for none."
         ),
     )
+    # Example cards of a first board (#970): the uids of the cards
+    # ``services.example_cards`` made, or null once they were cleared (and on
+    # every board that never had any). On the board rather than a flag on every
+    # card: it concerns three cards of one board, once. Nullable, no default,
+    # no index, so ADD COLUMN is catalog-only.
+    example_card_uids = models.JSONField(
+        null=True, blank=True,
+        help_text=(
+            "Uids of the example cards this board was created with (#970), or null when it "
+            "has none or they were cleared."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

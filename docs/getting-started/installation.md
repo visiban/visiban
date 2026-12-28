@@ -277,7 +277,7 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py changepa
 
 **Go deeper:** [First boot](first-boot.md) covers the password, registration modes, and inviting your team.
 
-**Sample data.** The backend image ships the sample boards: **Import** on the dashboard → **Start from a sample**. See [Sample boards](sample-boards.md).
+**Sample data.** The backend image ships the sample boards: **Import** on the dashboard → **Set up for a job**. See [Sample boards](sample-boards.md).
 
 ## Keep it running
 

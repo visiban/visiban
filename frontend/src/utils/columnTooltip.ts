@@ -1,3 +1,4 @@
+import { CHECKS_EXPLAINED, SUB_COLUMNS_EXPLAINED } from "./firstMeetCopy";
 import { activeWipLimit } from "./wipLimit";
 
 /**
@@ -17,6 +18,11 @@ export interface ColumnStats {
   hardWip?: boolean;
   entryText?: string | null;
   entryUnmet?: number;
+  /** The header draws sub-columns, or the column has checks: the tooltip says what they are (#3260). */
+  showsSubColumns?: boolean;
+  hasChecks?: boolean;
+  /** The viewer can rename: the cue follows the state lines and comes before the explanations. */
+  canRename?: boolean;
 }
 
 const cardsWord = (n: number) => (n === 1 ? "card" : "cards");
@@ -39,6 +45,9 @@ export function columnTooltipLines(s: ColumnStats): string[] {
   if (overWeight) lines.push("Over weight budget");
   if (s.entryText) lines.push(s.entryText);
   if (s.entryText && (s.entryUnmet ?? 0) > 0) lines.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them`);
+  if (s.canRename) lines.push("Click to rename");
+  if (s.showsSubColumns) lines.push(SUB_COLUMNS_EXPLAINED);
+  if (s.hasChecks) lines.push(CHECKS_EXPLAINED);
   return lines;
 }
 

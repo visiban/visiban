@@ -1,6 +1,6 @@
 """Field values, sub-columns and check answers for the generated demo cards (#3507).
 
-``_demo_site_data`` extends six showcase boards with generated cards, titled
+``_demo_site_data`` extends five showcase boards with generated cards, titled
 "<subject>: <place>". What such a card holds follows from what it is and where
 it stands: a report nobody has scheduled has no vendor yet, a drain goes to the
 plumber, a finished change shipped in a release. No ``random``: every value is
@@ -105,28 +105,6 @@ def _construction(card):
     )
 
 
-#: What each account's deals are worth; every generated follow-up is on a deal of its own.
-_DEALS = {
-    "Brightwater Health": (36000, 52000, 24000), "Kestrel Aerospace": (120000, 48000, 175000),
-    "Lumen Retail Group": (28000, 64000, 41000), "Pinecrest Manufacturing": (52000, 98000, 75000),
-}
-_DEAL_STAGES = {
-    "Intro call": "Discovery", "Send case study": "Discovery", "Schedule demo": "Evaluation",
-    "Review contract redlines": "Negotiation", "Quarterly business review": "Negotiation", "Prepare proposal": "Proposal",
-    "Follow up on trial": "Evaluation", "Map the buying committee": "Discovery", "Renewal outreach": "Negotiation",
-}
-
-
-def _territory(card):
-    stage = _DEAL_STAGES[card.subject]
-    if card.subject == "Quarterly business review" and card.column == "Done":
-        stage = "Closed won"  # Only a finished review has its deal closed.
-    return {
-        "Deal value": str(_turn(_DEALS[card.lane], card.n // 4)), "Stage": stage,
-        "CRM record": f"https://crm.example.com/opportunities/OPP-{1100 + card.n}",
-    }
-
-
 _REASONS = {
     "Spam wave": ["Spam"], "Harassment report": ["Harassment"], "Impersonation claim": ["Impersonation"],
     "Counterfeit listing": ["Scam"], "Graphic content flag": ["Graphic content"], "Scam link": ["Scam", "Spam"],
@@ -194,7 +172,7 @@ def _program(card, due, labels):
 
 VALUES = {
     "Software Team": _software, "Property Management": _property, "Construction": _construction,
-    "Sales Territory": _territory, "Content Moderation": _moderation, "Logistics Exceptions": _logistics,
+    "Content Moderation": _moderation, "Logistics Exceptions": _logistics,
 }
 #: Customer Implementation and Platform Program have hand-written cards only; their values need the due date and labels too.
 CONNECTED_VALUES = {"Customer Implementation": _implementation, "Platform Program": _program}
@@ -215,12 +193,6 @@ PLACES = {
         "Install reading room light fixtures": 0, "Change order: add exam room sink": 0, "Rain plan for open roof deck": 0,
         "Soil compaction testing": 1, "Pressure test piping": 1, "Pour footing": 1, "Set rebar": 1, "Install conduit": 2,
         "Install ductwork": 2, "Frame partition wall": 0, "Seal envelope": 0,
-    }},
-    "Sales Territory": {"In Progress": {
-        "Radiology department pilot": 1, "Engineering org expansion": 1, "Renewal: store operations workspace": 1,
-        "Proposal for the APAC plants": 2, "Quarterly business review": 1, "Review contract redlines": 2,
-        "Prepare proposal": 1, "Follow up on trial": 1, "Intro call": 0, "Send case study": 0, "Schedule demo": 0,
-        "Map the buying committee": 0, "Renewal outreach": 0,
     }},
     "Content Moderation": {"In Review": {
         "Harassment reports on a pinned comment": 0, "Counterfeit sneaker listings": 1,
@@ -271,14 +243,6 @@ def _inspection(card, sub):
     return "Scheduled" if card.subject == "Frame partition wall" else "Not required"
 
 
-def _next_step(card, sub):
-    known = {
-        "Pilot success criteria sign-off": "Yes", "Procurement redlines on the MSA": "No",
-        "EMEA data processing addendum": "Yes", "Quarterly check-in with the operations lead": "No",
-    }
-    return known.get(card.title) or _turn(("Yes", "No"), card.k)
-
-
 def _legal(card, sub):
     known = {
         "Impersonation of a support account": "Not needed", "Listing photo shows a weapon": "Pending",
@@ -299,7 +263,7 @@ def _customer(card, sub):
 
 
 CHECKS = {
-    "Software Team": _qa, "Property Management": _tenant, "Construction": _inspection, "Sales Territory": _next_step,
+    "Software Team": _qa, "Property Management": _tenant, "Construction": _inspection,
     "Content Moderation": _legal, "Logistics Exceptions": _customer,
 }
 
@@ -315,10 +279,6 @@ def _tenant_settled(card):
 def _inspection_settled(card):
     uninspected = ("Seal envelope", "Replace ceiling tiles after roof leak", "Dewatering pump rental")
     return "Not required" if card.subject in uninspected else "Passed"
-
-
-def _next_step_settled(card):
-    return "Yes"  # The check has no "not needed" answer.
 
 
 def _legal_settled(card):
@@ -337,5 +297,5 @@ def _customer_settled(card):
 
 SETTLED = {
     "Software Team": _qa_settled, "Property Management": _tenant_settled, "Construction": _inspection_settled,
-    "Sales Territory": _next_step_settled, "Content Moderation": _legal_settled, "Logistics Exceptions": _customer_settled,
+    "Content Moderation": _legal_settled, "Logistics Exceptions": _customer_settled,
 }

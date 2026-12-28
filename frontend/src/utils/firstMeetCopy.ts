@@ -8,6 +8,12 @@
  * never to a person (canvas decision 2026-12-16).
  */
 
+/** In-place explanations of the board's own words (#3260): Column details and the column header's tooltip. */
+export const SUB_COLUMNS_EXPLAINED = "Sub-columns are steps inside this column, from left to right.";
+export const CHECKS_EXPLAINED = "Checks are things every card here needs settled. Each one is open, done, or not applicable.";
+/** The Lanes menu, which says "lane" where the docs and settings also say "swimlane" (#3260). */
+export const LANES_EXPLAINED = "A lane, or swimlane, is a row that groups cards, for example by customer or project.";
+
 /** "A", "A and B", "A, B and C". */
 export function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";

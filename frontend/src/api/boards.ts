@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { BoardTimelineEntry, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardTimelineEntry, ClearExampleCardsResult, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 import type { LaneOrderSummary, LaneViewSeen, LaneViewState, LaneViewWrite } from "../types";
 
@@ -135,8 +135,12 @@ export const getSampleBoardFile = (id: string, signal?: AbortSignal) =>
 export const getSampleBundleFile = (id: string, signal?: AbortSignal) =>
   client.get<Blob>(`/api/v1/boards/samples/${encodeURIComponent(id)}/bundle/`, { responseType: "blob", signal }).then((r) => r.data);
 
-export const createBoard = (data: { name: string; description?: string; template?: string; swimlane_name?: string }) =>
+export const createBoard = (data: { name: string; description?: string; template?: string; swimlane_name?: string; example_cards?: boolean }) =>
   client.post<Board>("/api/v1/boards/", data).then((r) => r.data);
+
+/** Deletes the board's untouched example cards (#970). Board admins only; safe to repeat. */
+export const clearExampleCards = (boardId: number) =>
+  client.post<ClearExampleCardsResult>(`/api/v1/boards/${boardId}/clear-example-cards/`).then((r) => r.data);
 
 export const getBoard = (id: number) =>
   client.get<Board>(`/api/v1/boards/${id}/`).then((r) => r.data);

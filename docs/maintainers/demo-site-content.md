@@ -4,14 +4,13 @@ The detailed content of the hosted demo, for whoever changes the seed. Operators
 
 ## Showcase boards
 
-The seed creates eight showcase boards, each a different workflow with a different **swimlane entity** (#1389, #1412). The swimlane is the thing being managed (a property, a project, an account), with its own fields pinned to the row header:
+The seed creates seven showcase boards, each a different workflow with a different **swimlane entity** (#1389, #1412). The swimlane is the thing being managed (a property, a project, an account), with its own fields pinned to the row header:
 
 | Board | Swimlane is a… | Pinned row fields | On the cards | Question it answers |
 |---|---|---|---|---|
 | **Software Team** | service area | Service tier, Cost center | Story points, Target release | The familiar baseline |
 | **Property Management** | property | Property manager, Region, Unit count | Unit, Vendor, Cost estimate; issue-type labels (Plumbing, Electrical, HVAC, Pest, Appliance, Turnover) | Which properties have unresolved work? |
 | **Construction** | project | Project manager, Region, Phase | Subcontractor, Permit #, permit portal link; due dates | What is going to delay the project? |
-| **Sales Territory** | account | AE, SA, Region | Deal value, CRM record link, Stage | Which accounts are not getting attention? |
 | **Sales Territory (Overlay)** | account | AD, Coverage, AE, SA, OAE, OSA, SVC and Region | Every custom field type: deal value, forecast, win probability, expected close, overlay products, overlay engaged, champion, competitor, next step, services lead, CRM link; opportunity-type labels | Which accounts have a coverage gap, and which deals does it put at risk? |
 | **Content Moderation** | content queue | Moderator lead, Region, Policy tier | Report reasons (multi-select), Reporter count | What has waited longest for review? |
 | **Logistics Exceptions** | shipment | Carrier, Lane, Customer | Exception type, ETA, tracking link | Which shipments need intervention? |
@@ -24,7 +23,7 @@ The seed creates eight showcase boards, each a different workflow with a differe
     - It has nine pipeline columns (Identify, Discover, Qualify, Shape, Validate, Commercial, Commit, then Won and Lost as closed outcomes).
     - One account's overlay pod is Partial and one has a Gap.
 
-Software Team has 90 cards, Property Management 71, Construction 76, Sales Territory 66, Content Moderation 86 and Logistics Exceptions 66 (a hand-written core plus generated cards, see 1.3 board structure below), and Rollout Waves 16 (all hand-written), with comments, assignees, labels, and movement history.
+Software Team has 90 cards, Property Management 71, Construction 76, Content Moderation 86 and Logistics Exceptions 66 (a hand-written core plus generated cards, see 1.3 board structure below), and Rollout Waves 16 (all hand-written), with comments, assignees, labels, and movement history.
 
 **Every board here is also an [import sample](../getting-started/sample-boards.md) under the same name** (#3507). The demo seed and `export_sample_boards` create the boards through one helper, so a sample carries what its board shows, less the links to other boards, which a pair imported together keeps ([what differs](../getting-started/sample-boards.md#what-differs-from-the-demo)). `test_demo_boards_are_the_samples_3507.py` compares the two card by card.
 
@@ -41,14 +40,14 @@ It also carries the sample's card relations ([#1448](https://gitlab.com/visiban/
 
 Its URL is stable across resets: the reset restarts the id sequences and creates the boards in a fixed order, which puts it at `/boards/6`.
 
-The seven other boards each also show off (#1363):
+The six other boards each also show off (#1363):
 
 - partly done **checklists**, such as a release checklist on Software Team and inspection steps on Construction
-- **card custom fields** with values on most cards, at most two pinned to the card face. They use number formatting (a `$` prefix on Cost estimate and Deal value), colored dropdown and multi-select choices, URL fields and a date field (#1390, #1391)
-- **swimlane custom fields**: on the six entity boards, three pinned row fields that the visitor can see, with a different value on every row, plus one admin-only field (for example Sales Territory's Executive sponsor, or Rollout Waves' Sponsor of record). Software Team keeps one public field and one admin-only field
+- **card custom fields** with values on most cards, at most two pinned to the card face. They use number formatting (a `$` prefix on Cost estimate), colored dropdown and multi-select choices, URL fields and a date field (#1390, #1391)
+- **swimlane custom fields**: on the five entity boards, three pinned row fields that the visitor can see, with a different value on every row, plus one admin-only field (for example Rollout Waves' Sponsor of record). Software Team keeps one public field and one admin-only field
 - **card relations**: a few blocks / relates-to pairs, including at least one card still blocked by unfinished work
 - on Software Team, linked GitLab and GitHub **merge / pull requests**
-- on the seven hand-built boards, a realistic **age mix**: most cards moved in the last few days, a few aging and a few stale, with due dates that are overdue, due today, upcoming, or unset. Stale and overdue cards are always in-flight work, never in the Done column. Ages, due dates and the Logistics ETAs are counted from the day of the reset, so the mix looks the same after every reset
+- on the six hand-built boards, a realistic **age mix**: most cards moved in the last few days, a few aging and a few stale, with due dates that are overdue, due today, upcoming, or unset. Stale and overdue cards are always in-flight work, never in the Done column. Ages, due dates and the Logistics ETAs are counted from the day of the reset, so the mix looks the same after every reset
 
 **Analytics history** ([#2759](https://gitlab.com/visiban/visiban/-/issues/2759)). Every showcase board also carries about 180 days of finished work behind the cards it shows, so the Analytics **Swimlanes** tab has something to say on its default 90-day view:
 
@@ -58,7 +57,7 @@ The seven other boards each also show off (#1363):
 
 **Gated stages:** In a stage with sub-columns, the demo boards' gated stages also carry work and wait data in the dwell API ([#2360](https://gitlab.com/visiban/visiban/-/issues/2360)), which the Analytics page will display once [#2750](https://gitlab.com/visiban/visiban/-/issues/2750) lands.
 
-**History depth:** The seven hand-built showcase boards (Rollout Waves among them), Customer Implementation, Platform Program, Deal Support, Deal Desk and the 11 gallery boards (Software Development, Legal & Compliance, Team Board, Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap) share one history depth.
+**History depth:** The six hand-built showcase boards (Rollout Waves among them), Customer Implementation, Platform Program, Product Launch, Deal Support, Deal Desk and the 11 gallery boards (Software Development, Legal & Compliance, Team Board, Sales Pipeline, Customer Support, Customer Success, Project Delivery, Content Production, Hiring & Recruiting, Infrastructure & DevOps and Product Roadmap) share one history depth.
 
 - They get 20 finished cards in each of their first six lanes (14 in the last 90 days) and 8 in each lane after that.
 - The cards are written by `_analytics_history.py` from its planner (`_analytics_plan.py`), the one history path for the demo boards and the gallery samples exported from them (#2774).
@@ -85,6 +84,10 @@ The app also records a change of any other custom field and of an attachment. Th
 
 **Retired in #3507:** the demo site no longer creates the default "Visiban Demo Board" or the Trello import board (#1908), so that every board on the demo can be imported under its own name. Product Roadmap (id 1) and Infrastructure & DevOps (id 9) took their places in the creation order, so no other board's URL moved. `--wipe` still deletes both old boards from a database that has them.
 
+**Retired in [#2978](https://gitlab.com/visiban/visiban/-/issues/2978):** Sales Territory, which showed a thinner version of what Sales Territory (Overlay) shows. Product Launch took its place in the creation order (id 5), so the overlay board stays at `/boards/6`. The sample `sales_territory` existed only in 1.3 alphas.
+
+**Recipes** ([#2978](https://gitlab.com/visiban/visiban/-/issues/2978)). Six boards are also a setup for one job: Software Development, Sales Pipeline, Legal & Compliance, Product Launch, Customer Implementation and Deal Desk. The `recipe` in a board's `gallery` entry names the job, what the setup uses and what it deliberately leaves out. `test_recipe_boards_2978.py` checks the claims against the exported boards, and [each recipe has a section](../getting-started/sample-boards.md#recipes) in the user docs. Keep a recipe small: add a feature only when the job needs it.
+
 **Software Development** is the import gallery's Software Development sample, defined as a demo board (#2774) in `_demo_site_gallery.py` and created after Rollout Waves (id 14). It has 79 cards across eight squad lanes, its sample's column limits (In Progress over its WIP limit, with a weight limit), lane notes, seven card fields, four row fields, checklists, comments and merge request links, plus the same Analytics history as every other demo board. `export_sample_boards` exports it as `software_development.json`, so the board and the sample cannot drift apart.
 
 **Legal & Compliance** is the gallery's Legal & Compliance sample, defined the same way (id 15): 108 cards across ten practice-area lanes with its sample's column limits, lane notes, card and row fields, checklists and comments. A card in **Denied** or **Closed** has no earlier stop in an outcome it did not reach. Two copy strings say "transfer documentation" and "intercompany transfers" where the generated sample said "transfer pricing", because demo copy carries no pricing words.
@@ -104,33 +107,32 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 - **Reset:** it is part of the same board list the hourly reset seeds (`seed_demo_data --force --wipe --demo-site --reset-database`), so it is recreated on every reset. Its columns follow the Simple Kanban [template](../getting-started/board-setup.md) without the Review column.
 - **Members:** the demo accounts are seated as on the showcase boards, the visitor as a plain member.
 
-**1.3 board structure** ([#2597](https://gitlab.com/visiban/visiban/-/issues/2597)). Six of the hand-built showcase boards (Software Team, Property Management, Construction, Sales Territory, Content Moderation, Logistics Exceptions) each carry structure in their own vocabulary, defined in the `_STRUCTURE` table at the end of the boards list in `backend/boards/management/commands/_demo_site_data.py`. Rollout Waves and the boards of `_demo_site_gallery.py` are under **Structure of the hand-written boards** below.
+**1.3 board structure** ([#2597](https://gitlab.com/visiban/visiban/-/issues/2597)). Five of the hand-built showcase boards (Software Team, Property Management, Construction, Content Moderation, Logistics Exceptions) each carry structure in their own vocabulary, defined in the `_STRUCTURE` table at the end of the boards list in `backend/boards/management/commands/_demo_site_data.py`. Rollout Waves and the boards of `_demo_site_gallery.py` are under **Structure of the hand-written boards** below.
 
 - **Volume:** 66 to 90 cards per board (the hand-written core plus deterministic generated cards, same age and due rules), so WIP limits and card aging have something to show. Simple Kanban stays at ten.
-- **Limits:** WIP limits on the two busiest working columns of each board. Software Team (In Progress, Review) and Construction (In Progress) also carry weight limits; the other four boards have none. One per board sits slightly over its limit on purpose (about 1.1 to 1.3 times), so the visitor sees the over-limit state next to a column that is at or under its limit; the seed writes the cards directly, so no limit blocks it.
+- **Limits:** WIP limits on the two busiest working columns of each board. Software Team (In Progress, Review) and Construction (In Progress) also carry weight limits; the other three boards have none. One per board sits slightly over its limit on purpose (about 1.1 to 1.3 times), so the visitor sees the over-limit state next to a column that is at or under its limit; the seed writes the cards directly, so no limit blocks it.
 - **Stages in columns:** one stage per board is split into sub-columns, for example Content Moderation's In Review into Triage, Policy check and Decision, with each card sitting in one and the gates it passed recorded.
 - **Checks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a check on a stage, and the board's custom fields grouped into named field sets.
 - **Health:** a board health status with a note and a history entry.
 - **Time zone:** no board time zone on these boards (they use the site default); the flagship overlay board below has one set.
-- **Entry requirements:** every board except Simple Kanban, Deal Support and Deal Desk has at least one; these six have:
+- **Entry requirements:** every board except Simple Kanban, Deal Support and Deal Desk has at least one; these five have:
 
     | Board | Entry requirement (all Warn) |
     |---|---|
     | Software Team | Review: Target release |
     | Property Management | Scheduled: Vendor |
     | Construction | In Progress: Permit # |
-    | Sales Territory | In Progress: Deal value |
     | Content Moderation | Escalated: Report reason |
     | Logistics Exceptions | Awaiting Carrier: Tracking link |
 
-- **Field values:** a generated card's values follow from its subject, column and lane (`_demo_site_fill.py`), so a drain goes to the plumber and only a finished review shows a deal as closed won. The same module says which sub-column a hand-written card is in and what its check says, where its checklist or comments already tell. A card past the check's column keeps its answer, which is never an open one.
+- **Field values:** a generated card's values follow from its subject, column and lane (`_demo_site_fill.py`), so a drain goes to the plumber. The same module says which sub-column a hand-written card is in and what its check says, where its checklist or comments already tell. A card past the check's column keeps its answer, which is never an open one.
 
-**Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). The other twelve boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The board's health note and the latest note on each lane state facts about the cards, and a test counts them: a note it cannot read fails.
+**Structure of the hand-written boards** ([#3507](https://gitlab.com/visiban/visiban/-/issues/3507)). Thirteen boards have no generated cards. `_demo_site_structure.py` says where each card stands and what its check says; a title that matches no card, an empty sub-column or a card that does not meet a Block requirement fails the seed. The board's health note and the latest note on each lane state facts about the cards, and a test counts them: a note it cannot read fails.
 
 | Board | Sub-columns on | Check (stage) | Entry requirement |
 |---|---|---|---|
 | Software Development | In Review | Security review (In Review) | Testing: Environments (Block) |
-| Legal & Compliance | Under Review | Privacy review (Under Review) | Approved: Document (Warn) |
+| Legal & Compliance | Under Review | Privacy review (Under Review) | Approved: Document (Block) |
 | Team Board | Doing | Design sign-off (Review) | Review: Spec (Warn) |
 | Sales Pipeline | Proposal Sent | Security questionnaire (Negotiation) | Negotiation: Deal value, Expected close (Block) |
 | Customer Support | Investigating | Customer updated (Escalated) | Escalated: Severity, Ticket (Block) |
@@ -140,11 +142,12 @@ Each keeps its sample's column limits, lane notes, card and row fields, checklis
 | Hiring & Recruiting | Interview | Scorecards (Interview) | Offer Extended: Level, Candidate profile (Block) |
 | Infrastructure & DevOps | Testing | Change approval (Change Window) | Change Window: Maintenance window (Warn) |
 | Product Roadmap | In Build | Design review (In Build) | In Build: PRD (Warn) |
+| Product Launch | In Build | QA, Security, Docs and Support sign-off (Sign-offs) | Ready to ship: every sign-off done or not needed (Block) |
 | Rollout Waves | Preparing | Site readiness (Cutover) | Cutover: Runbook (Warn) |
 
-Each also has two or three field sets and a board health status; Customer Support, Project Delivery, Infrastructure & DevOps and Rollout Waves have health on some lanes. On every board, a card that entered a Warn column without the field carries the warning on the move that brought it in, also after it has moved on.
+Each also has two or three field sets and a board health status; Customer Support, Project Delivery, Infrastructure & DevOps and Rollout Waves have health on some lanes. On every board, a card that entered a Warn column without the field carries the warning on the move that brought it in, also after it has moved on. Two Legal & Compliance cards entered Under Review past its WIP limit; each has an override record with the reason.
 
-**Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Four hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
+**Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Five hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
 
 A child board does not follow its parent's columns. It shows how somebody else's work gets done, so its columns answer one question the parent cannot. Four rules hold for all of them ([#3529](https://gitlab.com/visiban/visiban/-/issues/3529)):
 
@@ -160,11 +163,13 @@ A child board does not follow its parent's columns. It shows how somebody else's
 - **Deal Desk** (id 24) sits under **Sales Pipeline** and answers: who is holding the paperwork?
     - **Columns:** Submitted, In review, Needs changes and Approved, with a WIP limit on In review. Needs changes means it went back to the rep, and the card has a comment that says what to change. Most approved requests never went through it: the spec's `rework` key names the column and the cards that did, and one finished card in four behind the Analytics tab did too.
     - **Lanes:** Pricing, Contract terms, Security review. The cards are discounts, contract terms and security questionnaires only. A pitch deck or a demo is a checklist item on the deal.
+    - **Check:** Finance approval on In review, the one check of the work-intake recipe. A request that was sent back has no answer until it returns.
     - **Links:** 24 cards under 14 deals, from Qualified to Closed Won. Two are planned for Negotiation and one is blocked on a customer's counsel.
 - **Product Roadmap** sits above **Software Development** (#3507), which answers: is it built and tested? Ten linked cards and three planned ones, each in the lane of the squad that does the work.
+- **Product Launch** (id 5) sits above **Software Development** too (#2978). A card is one release and a lane is a product; the child cards are the engineering work the release waits for: eight of them under six releases, one planned for Sign-offs. An open sign-off agrees with its child card: QA waits for the load test, security for the threat model. A child board can have two parents, but a card has one, so no card is under both a feature and a release.
 - **Platform Program** (initiatives, id 12) sits above **Software Team**, which answers: is it live? Ten of that team's cards are children of four initiatives, two of them planned for In Delivery. Its Rollout column holds work that is merged and being released in stages, but not live everywhere yet; "Reduce frontend bundle below 200 KB gzipped" is there, under an initiative that has not shipped.
-- **Where the cards are:** Deal Support in `_demo_site_deal_support.py`, Deal Desk in `_demo_site_deal_desk.py`, and the links in `LINKS` in `_demo_site_connected.py`. Neither sales child board has sub-columns, checks, field sets or entry requirements. Every card on them names its customer.
-- **Who a parent waits on:** the assignee of a child card is never the assignee of its parent, so Children view shows another person. The one exception is Needs changes on Deal Desk: the request is back with the rep, so its assignee is the deal's assignee. A test holds this on all four pairs.
+- **Where the cards are:** Deal Support in `_demo_site_deal_support.py`, Deal Desk in `_demo_site_deal_desk.py`, Product Launch in `_demo_site_product_launch.py`, and the links in `LINKS` in `_demo_site_connected.py`. Neither sales child board has sub-columns, field sets or entry requirements, and only Deal Desk has a check. Every card on them names its customer.
+- **Who a parent waits on:** the assignee of a child card is never the assignee of its parent, so Children view shows another person. The one exception is Needs changes on Deal Desk: the request is back with the rep, so its assignee is the deal's assignee. A test holds this on all five pairs.
 - **Children fit their parent:** a child must be work its parent needs, judged from the two cards alone. Help is asked for after its deal began and while the deal is open, so every child of a won deal was done before it closed, every child of a shipped initiative is done, a planned child has not left its first column, and a feature close to release has no untouched child. A test holds these rules.
 - **Customer Implementation** (id 11) and **Project Delivery** (id 20) were child boards of the two sales boards until #3529 and now stand alone. Customer Implementation still holds the delivery work of customers the overlay has won, so five of the overlay's won deals are 6 to 19 days old, older than that work; a board shows no stale mark in a done column.
 - **Structure on Customer Implementation and Platform Program** ([#2599](https://gitlab.com/visiban/visiban/-/issues/2599)), in their own vocabulary and without generated cards.
@@ -173,13 +178,14 @@ A child board does not follow its parent's columns. It shows how somebody else's
         - Build split into Configure, Integrate and Verify and UAT into Customer testing, Fixes and Sign-off.
         - WIP limits on Build and UAT (Build also has a weight limit; card weight is the effort).
         - Go-live date, Customer sponsor and Environment fields in an Implementation field set.
-        - Customer sign-off as a check on UAT.
+        - Three checks: Scope agreed on Kickoff, Data received on Build and Customer sign-off on UAT.
+        - Row fields per customer: Delivery lead, Customer contact and Contract signed.
         - Entry requirements: UAT blocks a card without a go-live date and an environment, and Live warns when the Implementation set is incomplete. "Cutover plan and rollback" has no go-live date yet, so it is held in Build.
     - Platform Program (8 cards): In Delivery split into Design, Build and Rollout with a WIP limit, Target quarter, Executive sponsor and Design doc in an Initiative field set, a Funding check on In Delivery, and In Delivery warns when the Initiative set is incomplete; "Operational readiness" has no design doc yet.
-- **Where new child cards go:** Sales Territory (Overlay) sends them to Deal Support, Sales Pipeline to Deal Desk, Platform Program to Software Team and Product Roadmap to Software Development, where Add child starts.
+- **Where new child cards go:** Sales Territory (Overlay) sends them to Deal Support, Sales Pipeline to Deal Desk, Platform Program to Software Team, and Product Roadmap and Product Launch to Software Development, where Add child starts.
 - **Visitor access:** every seeded board, these included, seats the visitor as a plain member. Platform Program sits in the Engineering group and Sales Territory (Overlay), Deal Support and Customer Implementation in Revenue (see [Group tree](#group-tree)); the visitor still opens each board, and Children mode on the parent boards, through the direct membership, which outranks the group-inherited role.
 
-**Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management and Sales Territory.
+**Rollout Waves** ([#1406](https://gitlab.com/visiban/visiban/-/issues/1406), id 13). A multi-site rollout showcase, deliberately separate from Customer Implementation (which has one lane per customer) and from Property Management.
 
 **Lanes:** Its swimlane is the rollout *wave*, a batch of customer sites cut over together: four waves, sixteen cards across Scheduled, Preparing, Cutover, Stabilizing and Complete, and the question it answers is which waves are ready to go live and what each is waiting on.
 
@@ -252,16 +258,16 @@ The per-board memberships stay as well, because an explicit board role outranks 
 | **Acme Co** (top level) | none directly |
 | Engineering (labels: Customer-facing, Internal) | Software Team, Platform Program, Rollout Waves |
 | Operations | Logistics Exceptions, Property Management, Construction |
-| Revenue | Sales Territory, Sales Territory (Overlay), Deal Support, Customer Implementation |
+| Revenue | Sales Territory (Overlay), Deal Support, Customer Implementation |
 | Trust & Safety | Content Moderation |
 
-Simple Kanban, Deal Desk and every board of `_demo_site_gallery.py` except Sales Territory (Overlay) stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
+Simple Kanban, Deal Desk, Product Launch and every board of `_demo_site_gallery.py` except Sales Territory (Overlay) stay ungrouped on purpose, so the demo also shows a board that stands alone. `--wipe` deletes Acme Co (its subgroups cascade), because deleting boards only nulls `Board.group`; `--reset-database` flushes them with everything else. The data lives in `DEMO_SITE_GROUP_TOP` and `DEMO_SITE_SUBGROUPS` in `_demo_site_data.py`.
 
 ## Visitor extras
 
 - **Saved filters** for the published visitor (#1889): Urgent and high, and Overdue, on Software Team; Coverage gaps and Exec escalations on Sales Territory (Overlay); Due this week on Logistics Exceptions. Saved filters are private to their owner, and the demo fence refuses creating one, so these are the visitor's whole list until the next reset.
 - Software Team uses the **Dense** card layout (#1889), so one board shows every badge, including the aging meter on idle cards; the others keep Comfortable.
-- A **notification inbox** of eighteen unread notifications across the eight showcase boards (@mentions, assignments, card moves, new comments, and stale and due-soon alerts), each from another account or the system, never from the visitor. The fence refuses marking them read, so they stay unread until the next reset.
+- A **notification inbox** of sixteen unread notifications across the seven showcase boards (@mentions, assignments, card moves, new comments, and stale and due-soon alerts), each from another account or the system, never from the visitor. The fence refuses marking them read, so they stay unread until the next reset.
 
 ## Demo-mode affordances in the web app
 

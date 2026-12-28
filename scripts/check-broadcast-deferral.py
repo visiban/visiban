@@ -226,6 +226,13 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "field event, and adding one would be a new event type. record_board_event() defers "
         "each to on_commit."
     ),
+    "backend/boards/services/example_cards.py::clear_example_cards": (
+        "One card.deleted per archived example card cleared (#970), the event a normal "
+        "card delete sends and every client already applies, each naming its own card. "
+        "Bounded by the three example cards a board is created with, once in the "
+        "board's life. There is no list-valued card.deleted. record_board_event() "
+        "defers each to on_commit."
+    ),
     "backend/boards/views/boards.py::BoardViewSet._broadcast_limit_rows": (
         "One column.updated / swimlane.updated per column or lane whose limit a "
         "weight-limits switch or removal changed (#2894), each with that row's own "

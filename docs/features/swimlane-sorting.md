@@ -101,6 +101,7 @@ Good to know:
 *(1.3+)* The board toolbar's **Lanes** menu, between **Filters** and **View**, is the one home for the lane controls. It opens attached to its button and lists, top to bottom:
 
 - A line with the board's lane, card and in-progress counts, for example "3 lanes · 29 cards · 12 in progress".
+- What a lane is: "A lane, or swimlane, is a row that groups cards, for example by customer or project."
 - **Go to lane** (`J` / `K`): a **Find a lane** box and the lanes in the order the board draws them, each with its color and card count. See [Go to a lane](swimlanes.md#go-to-a-lane).
 - **Filter by lane…** opens the **Filters** panel at the lane filters. The lane filter itself stays in Filters.
 - **Sort lanes by**: the [lane sort](#sort-swimlanes) picker, with the choice between **Just for me** ([My view](#my-view)) and **Board order**. "Everyone on this board sees this order. Choose a field to sort lanes for yourself."

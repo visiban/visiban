@@ -26,7 +26,7 @@ const SAMPLES: SampleBoardSummary[] = ([
   ['deal_support', 'Deal Support', 'kind of help', null],
 ] as const).map(([id, title, theme, child], i) => ({
   id, title, description: `${title} description.`, swimlane_theme: theme, card_count: 131,
-  includes: ['labels'], order: i + 1, schema_version: 2, date_anchor: '2026-03-15', child_sample_id: child,
+  includes: ['labels'], order: i + 1, schema_version: 2, date_anchor: '2026-03-15', child_sample_id: child, recipe: null,
 }))
 const PARENT = 'Sales Territory (Overlay)'
 const CHILD = 'Deal Support'

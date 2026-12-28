@@ -110,6 +110,18 @@ describe('OnboardingTour', () => {
     expect(screen.getByText('Step 1 of 6')).toBeTruthy()
   })
 
+  // #970: the example cards teach opening a card themselves, so the counter drops both card steps.
+  it.each([
+    ['a viewer', {}, 5],
+    ['an admin who comments', { canComment: true, canMoveCards: true, canManageColumns: true, onOpenTourCard: vi.fn(), onCloseTourCard: vi.fn() }, 6],
+  ])('counts no card steps for %s on a board with example cards', (_who, props, total) => {
+    const { unmount } = render(<OnboardingTour onComplete={onComplete} {...props} hasExampleCards />)
+    expect(screen.getByText(`Step 1 of ${total}`)).toBeInTheDocument()
+    unmount()
+    render(<OnboardingTour onComplete={onComplete} {...props} />)
+    expect(screen.queryByText(`Step 1 of ${total}`)).not.toBeInTheDocument()
+  })
+
   it('shows step 1 of 6 initially with the toolbar title', () => {
     render(<OnboardingTour onComplete={onComplete} />)
     expect(screen.getByText('Step 1 of 6')).toBeTruthy()
@@ -710,6 +722,7 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
   it('never exceeds 8 steps, and the editor who comments gets exactly 8', () => {
     for (const o of all) expect(buildTourSteps(o).length).toBeLessThanOrEqual(8)
     expect(buildTourSteps(all[0])).toHaveLength(8)
+    expect(buildTourSteps({ ...all[0], hasExampleCards: true }).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'add-card', 'filters', 'history'])
     expect(buildTourSteps(all[1]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'comment-composer', 'filters', 'history'])
     expect(buildTourSteps(all[2]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'filters', 'history'])
   })

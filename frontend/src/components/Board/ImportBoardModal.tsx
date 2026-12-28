@@ -251,6 +251,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
   // it is re-checked so a deliberate uncheck (e.g. History) survives the round trip.
   const dependentsMemo = useRef<Pick<IncludeState, DependentKey> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dropzoneRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const fileLabelId = useId();
   const fileButtonId = useId();
@@ -681,6 +682,10 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               onRetryList={loadList}
               focusRequest={focusRequest}
               disabled={holding}
+              onGoToUpload={() => {
+                dropzoneRef.current?.scrollIntoView?.({ block: "center" });
+                dropzoneRef.current?.focus({ preventScroll: true });
+              }}
             />
           )}
 
@@ -737,6 +742,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
               File
             </p>
             <button
+              ref={dropzoneRef}
               type="button"
               id={fileButtonId}
               aria-labelledby={`${fileLabelId} ${fileButtonId}`}
@@ -853,6 +859,7 @@ export default function ImportBoardModal({ onImport, onImportGroup, onCancel, on
                 {isCsv
                   ? "Board structure (name, columns, swimlanes) is always imported."
                   : "Board structure (name, columns, swimlanes, custom fields) is always imported."}
+                {source?.recipe && !pairInfo && " To set up the board without sample cards, clear Cards."}
               </p>
               <div className="space-y-2 bg-sunken border border-line rounded-lg px-3 py-2.5">
                 {renderRow(CARDS_ROW, false)}

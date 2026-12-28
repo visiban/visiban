@@ -61,11 +61,12 @@ from ..serializers import (
     BoardPreviewDescriptorSerializer, BoardPreviewLogSerializer, BoardPreviewStartSerializer,
     BoardMembershipSerializer, BoardRelationsSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
+    ClearExampleCardsResultSerializer,
     LaneOrderSummarySerializer, LaneViewSeenSerializer, LaneViewStateSerializer, LaneViewWriteSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
-from ..services import board_relations, card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
+from ..services import board_relations, card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, example_cards, setting_changes
 from ..services import board_preview as _board_preview, lane_view as _lane_view
 from ..services.lane_field_order import clear_lane_orders
 from ..services.stages import record_lane_updates
@@ -587,8 +588,15 @@ class BoardViewSet(
             # Prefer the user-supplied swimlane name from the modal prompt;
             # no template currently defines a non-empty default, so an
             # omitted swimlane_name simply creates no swimlane.
+            wants_examples = serializer.validated_data.get("example_cards", False)
+            if wants_examples and not swimlane_name:
+                # A card needs a lane, so an example board gets the group
+                # endpoint's default one (#970).
+                swimlane_name = example_cards.DEFAULT_LANE_NAME
             if swimlane_name:
                 Swimlane.objects.create(board=board, name=swimlane_name, position=0, color="#6B7280")
+            if wants_examples:
+                example_cards.add_example_cards(board, actor=self.request.user)
 
             # A board created with auto health on is calculated at once, as a
             # PATCH turning it on is (#2245): created = turned on from off.
@@ -1082,6 +1090,40 @@ class BoardViewSet(
                 card_links.announce_child_board_shown_changed(board, actor_id=request.user.id)
             board_data = self._persist_and_broadcast_board_updated(board.pk, board.group_id)
         return Response({"action": action_name, "limits": [p.as_dict() for p in items], "board": board_data})
+
+    @extend_schema(
+        summary="Clear the board's example cards",
+        description=(
+            "Deletes the example cards the board was created with (#970), archived ones "
+            "included, and sets example_card_uids to null, so they never come back. An example "
+            "someone put their own work in (an edited title or description, a comment, an "
+            "attachment, an assignee, a date, a label, a priority, a weight, a field value, a "
+            "checklist item, a link) is kept as an ordinary card and listed in kept_card_uids. "
+            "Moving, opening, archiving or restoring it does not keep it. Idempotent: with nothing to clear, both lists are empty "
+            "and nothing is broadcast. Board admins only; non-members get 404. Broadcasts "
+            "card.deleted per deleted card, then board.updated."
+        ),
+        request=None,
+        responses={
+            200: ClearExampleCardsResultSerializer,
+            401: OpenApiResponse(description="Not authenticated."),
+            403: OpenApiResponse(description="Not a board admin."),
+            404: OpenApiResponse(description="No such board, or not a member."),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="clear-example-cards")
+    def clear_example_cards(self, request, pk=None):
+        board = self.get_object()
+        role = self._require_board_settings_admin(board)
+        with transaction.atomic():
+            # Board row first (#1602), re-read under the lock: of two requests
+            # at once, the second finds the marker already null.
+            board = lock_board_row_or_404(board, no_key=True)
+            marked = board.example_card_uids is not None
+            deleted, kept = example_cards.clear_example_cards(board, actor=request.user, role=role)
+            if marked:
+                self._persist_and_broadcast_board_updated(board.pk, board.group_id)
+        return Response({"deleted_card_uids": deleted, "kept_card_uids": kept})
 
     def _broadcast_limit_rows(self, board_id, columns, lanes):
         """``column.updated`` / ``swimlane.updated`` for rows whose limits

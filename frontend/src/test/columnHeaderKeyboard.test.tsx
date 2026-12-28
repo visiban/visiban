@@ -294,6 +294,26 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(screen.getByTestId('column-header-tooltip')).not.toHaveTextContent(/rename/i)
   })
 
+  it('#3260 — the tooltip explains sub-columns and checks, before the rename cue, only while the header draws them', () => {
+    const split = {
+      ...column,
+      sub_columns: [{ id: 1, uid: 'a', position: 0, name: 'Doing' }, { id: 2, uid: 'b', position: 1, name: 'Ready' }],
+      tracks: [{ id: 1, field_id: 4, field_uid: 'f', name: 'Legal', position: 0 }],
+    }
+    const lines = () => {
+      act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
+      return Array.from(screen.getByTestId('column-header-tooltip').children).map((p) => p.textContent)
+    }
+    renderHeader({ column: split, showSubColumns: true })
+    expect(lines().slice(-3)).toEqual(['Click to rename', expect.stringMatching(/^Sub-columns are steps/), expect.stringMatching(/^Checks are things/)])
+    cleanup()
+    renderHeader({ column: split, showSubColumns: false })
+    expect(lines().some((l) => l?.startsWith('Sub-columns are'))).toBe(false)
+    cleanup()
+    renderHeader()
+    expect(lines().some((l) => /^(Sub-columns|Checks) are/.test(l ?? ''))).toBe(false)
+  })
+
   it('#3155 — Escape dismisses the name tooltip and reaches no lower handler', () => {
     const onLower = vi.fn()
     render(<EscapeLowerHandlers onLower={onLower} />)

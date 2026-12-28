@@ -6867,6 +6867,16 @@ class CardSectionsField(serializers.Field):
         return {"card_sections": dict(data)}
 
 
+def _example_card_uids_field():
+    """``example_card_uids`` as every board payload carries it (#970), read-only."""
+    return serializers.ListField(
+        child=serializers.CharField(), read_only=True, allow_null=True, help_text=(
+            "Uids of the example cards the board was created with (since 1.3, #970), or null when "
+            "it has none or they were cleared. A listed card may since have been archived or deleted."
+        ),
+    )
+
+
 @extend_schema_serializer(deprecate_fields=["allowed_priorities"])
 class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, serializers.ModelSerializer):
     owner = BoardUserSerializer(read_only=True)
@@ -6913,6 +6923,13 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     # BoardTemplate row to apply at creation. Never appears in a response, so
     # this does not change the read shape of any Board endpoint (#1115).
     template = serializers.CharField(write_only=True, required=False, allow_blank=True, allow_null=True, max_length=100)
+    # #970: like ``template``, write-only, creation-only and not a model field.
+    # Off unless asked for, so an API client never finds cards it did not make.
+    example_cards = serializers.BooleanField(write_only=True, required=False, default=False, help_text=(
+        "Create only (since 1.3, #970): add up to three example cards to the new board, and a "
+        "\"General\" swimlane for them when none is named. Ignored on an update."
+    ))
+    example_card_uids = _example_card_uids_field()
     # #843, #1725: whitelist only the board-relative role hierarchy, from the
     # model's own choices. ``site_admin`` is rejected because it is a
     # cross-cutting identity, not a board-level threshold; ``owner`` always
@@ -6980,7 +6997,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended", "class_of_service_field"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended", "class_of_service_field", "example_cards", "example_card_uids"]
         read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -7403,6 +7420,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # this drops the field as a no-op rather than validating it.
         if self.instance is not None:
             attrs.pop("template", None)
+            attrs.pop("example_cards", None)  # creation only, the same rule (#970)
             return attrs
 
         template_slug = (attrs.get("template") or "").strip()
@@ -7430,6 +7448,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # create(), so the view can still read
         # `serializer.validated_data["template"]` after `.save()` returns.
         validated_data.pop("template", None)
+        validated_data.pop("example_cards", None)
         if "card_sections" in validated_data:
             sections = self._without_child_cards_mirror(
                 validated_data["card_sections"],
@@ -7711,6 +7730,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         read_only=True, allow_null=True, help_text=CLASS_OF_SERVICE_FIELD_HELP,
     )
 
+    example_card_uids = _example_card_uids_field()
+
     # Additive (#2089): a change-feed position computed by BoardViewSet.full()
     # before it reads the board, so it is not on the instance. See get_event_cursor.
     event_cursor = serializers.SerializerMethodField()
@@ -7751,6 +7772,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "weight_limits_suspended",
             # Additive (#1103): the class of service field; written via PATCH /boards/{id}/.
             "class_of_service_field",
+            # Additive (#970): read-only; cleared by POST /boards/{id}/clear-example-cards/.
+            "example_card_uids",
         ]
         # `group` is read-only here: this serializer only renders /full/, and a
         # group change goes through BoardSerializer.validate_group or move-group.
@@ -9917,6 +9940,17 @@ class WeightLimitsStateSerializer(serializers.Serializer):
 
 class WeightLimitsActionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=["card_counts", "remove", "restore"])
+
+
+class ClearExampleCardsResultSerializer(serializers.Serializer):
+    """Response of ``POST /boards/{id}/clear-example-cards/`` (#970)."""
+
+    deleted_card_uids = serializers.ListField(child=serializers.CharField(), help_text=(
+        "Example cards deleted by this request, archived ones included."
+    ))
+    kept_card_uids = serializers.ListField(child=serializers.CharField(), help_text=(
+        "Example cards kept because someone put their own work in them. They are ordinary cards now."
+    ))
 
 
 class WeightLimitsResultSerializer(serializers.Serializer):

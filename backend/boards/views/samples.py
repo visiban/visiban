@@ -24,6 +24,16 @@ from visiban.permissions import (
 from ..services import sample_boards
 
 
+class SampleRecipeSerializer(serializers.Serializer):
+    """Documentation-only: what a recipe sample sets up, and what it does not."""
+
+    job = serializers.CharField(help_text="The job the board is set up for.")
+    uses = serializers.ListField(child=serializers.CharField(), help_text="What the setup uses.")
+    leaves_out = serializers.ListField(
+        child=serializers.CharField(), help_text="What the setup deliberately leaves out.",
+    )
+
+
 class SampleBoardSummarySerializer(serializers.Serializer):
     """Documentation-only: the list is built from the manifest, not a model."""
 
@@ -47,6 +57,9 @@ class SampleBoardSummarySerializer(serializers.Serializer):
             "The sample whose board holds this board's child cards, or null. When set, "
             "/boards/samples/{id}/bundle/ returns the two boards linked."
         ),
+    )
+    recipe = SampleRecipeSerializer(
+        allow_null=True, help_text="Set when the sample is a ready setup for one job, else null.",
     )
 
 

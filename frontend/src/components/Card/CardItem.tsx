@@ -157,6 +157,8 @@ interface Props {
   gateProgress?: { index: number; names: string[] } | null;
   /** #2656: entry requirements of the card's current column it does not meet in its lane (0 hides the line). */
   entryUnmet?: number;
+  /** #970: one of the example cards a new board starts with: a dashed border, and "Example card." in its name. */
+  isExample?: boolean;
 }
 
 /** True when focus arrived by keyboard. Falls back to true where `:focus-visible` is unsupported. */
@@ -209,7 +211,8 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     sameIds(prev.laneNotApplicableIds, next.laneNotApplicableIds) &&
     sameTrackStates(prev.trackStates, next.trackStates) &&
     sameGateProgress(prev.gateProgress, next.gateProgress) &&
-    (prev.entryUnmet ?? 0) === (next.entryUnmet ?? 0)
+    (prev.entryUnmet ?? 0) === (next.entryUnmet ?? 0) &&
+    Boolean(prev.isExample) === Boolean(next.isExample)
   );
 }
 
@@ -320,7 +323,7 @@ const CardItem = memo(function CardItem(props: Props) {
   return <CardFace {...props} dragAttributes={attributes} dragListeners={listeners} setNodeRef={setNodeRef} isDragging={isDragging} />;
 }, arePropsEqual);
 
-const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: FaceProps) {
+const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds, isExample = false }: FaceProps) {
   // Re-reads the clock below when the board's coarse tick moves (#3371); the value itself is not used.
   const faceClock = useContext(CardFaceClockContext);
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
@@ -1601,7 +1604,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         ${compact || menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
-        ${!current && (compact || !isOverdueCard) ? "border-line hover:border-line-strong" : ""}
+        ${isExample && !current ? "border-dashed" : ""}
+        ${!current && (compact || !isOverdueCard) ? (isExample ? "border-line-boundary hover:border-line-emphasis" : "border-line hover:border-line-strong") : ""}
         ${compact && card.archived_at ? "!bg-sunken" : ""}
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? (compact ? "!border-dashed !border-line-boundary !shadow-none !translate-y-0" : "opacity-25 !shadow-none !translate-y-0") : ""}
@@ -1697,6 +1701,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         </button>
       )}
       <div id={bodyId} ref={bodyRef} className={`relative ${compact ? `px-2 ${COMPACT_PY[density]} flex flex-col justify-center [@media(pointer:coarse)]:min-h-11` : "py-2 px-2.5"}${bodyOpacityClass && !compact ? ` ${bodyOpacityClass}` : ""}`}>
+        {/* #970: the dashed border says it to the eye only. */}
+        {isExample && <span className="sr-only">Example card. </span>}
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}
         {arrived && !compact && <span data-testid="card-arrival" aria-hidden="true" className="pointer-events-none absolute -top-2.5 right-2 [@media(pointer:coarse)]:right-12 px-1 rounded bg-surface text-xs font-semibold text-info">Moved</span>}
         {/* The title reserves room for the overlay controls at coarse pointers (always shown there) and, at fine pointers, on a selected or keyboard-focused card (selectionPad, #2923); hover and a mouse press never re-wrap it. */}

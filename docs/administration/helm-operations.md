@@ -395,7 +395,7 @@ kubectl port-forward -n visiban svc/<fullname>-backend 8000:8000   # <fullname>:
 
 ## Sample data
 
-The backend image ships the sample boards: **Import** on the dashboard → **Start from a sample**. See [Sample boards](../getting-started/sample-boards.md).
+The backend image ships the sample boards: **Import** on the dashboard → **Set up for a job**. See [Sample boards](../getting-started/sample-boards.md).
 
 <a id="apparmor-ubuntu-2604"></a>
 

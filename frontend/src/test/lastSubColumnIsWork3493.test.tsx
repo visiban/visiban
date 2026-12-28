@@ -190,6 +190,17 @@ describe('Column settings saves it as a column field', () => {
     open({ readOnly: true, column: makeColumn({ sub_columns: [], tracks: [{ id: 1, field_id: 4, field_uid: 'f', name: 'Legal', position: 0 }] }) })
     expect(screen.queryByText('Time in the last sub-column')).toBeNull()
   })
+
+  it.each([
+    ['sub-columns only', {}, true, false],
+    ['checks only', { sub_columns: [], tracks: [{ id: 1, field_id: 4, field_uid: 'f', name: 'Legal', position: 0 }] }, false, true],
+    ['neither', { sub_columns: [] }, false, false],
+  ])('a member reads what the terms mean, under the rows that have a value: %s (#3260)', (_label, over, subs, checks) => {
+    open({ readOnly: true, column: makeColumn(over) })
+    expect(!!screen.queryByText('Sub-columns are steps inside this column, from left to right.')).toBe(subs)
+    expect(!!screen.queryByText('Checks are things every card here needs settled. Each one is open, done, or not applicable.')).toBe(checks)
+    expect(screen.queryAllByRole('link', { name: 'Learn more about sub-columns, opens docs' })).toHaveLength(subs || checks ? 1 : 0)
+  })
 })
 
 describe('Analytics with no waiting sub-column', () => {

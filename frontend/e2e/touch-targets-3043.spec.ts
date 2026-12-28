@@ -66,7 +66,8 @@ for (const [width, height] of [[1024, 768], [768, 1024], [390, 844], [320, 700]]
       await expectHitAreas({
         ...dialogControls(page),
         name: dialog.getByRole('textbox').first(),
-        defaultCheckbox: dialog.locator('label:has(input[type=checkbox])'),
+        exampleCardsCheckbox: dialog.locator('label:has(#add-example-cards)'),
+        defaultCheckbox: dialog.locator('label:has(#set-default-board)'),
         create: dialog.getByRole('button', { name: 'Create Board' }),
       }, 44)
     })

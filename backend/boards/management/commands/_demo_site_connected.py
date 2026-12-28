@@ -12,8 +12,8 @@ helper (#3507). Three things happen, in this order:
    (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
    entry-requirements override, and a health status.
 2. **Boards are connected** (#2598): Platform Program gets Software Team below
-   it, Product Roadmap gets Software Development (#3507), Sales Territory
-   (Overlay) gets Deal Support and Sales Pipeline gets Deal Desk (#3529).
+   it, Product Roadmap and Product Launch get Software Development (#3507, #2978),
+   Sales Territory (Overlay) gets Deal Support and Sales Pipeline gets Deal Desk (#3529).
    Links are written directly (the seed is not a request), with the same rows
    the link service writes: a ``CardParentLink`` and one ``parent_linked`` /
    ``child_linked`` activity per end. Children mode reads real work.
@@ -58,6 +58,7 @@ from ._demo_site_data import (
 )
 from ._demo_site_deal_desk import DEAL_DESK_BOARD_NAME as DEAL_DESK
 from ._demo_site_deal_support import DEAL_SUPPORT_BOARD_NAME as DEAL_SUPPORT
+from ._demo_site_product_launch import PRODUCT_LAUNCH_BOARD_NAME as LAUNCH
 from ._seed_history import history_window, write_activity_trail
 
 OVERLAY = "Sales Territory (Overlay)"
@@ -424,12 +425,23 @@ LINKS = (
     (PIPELINE, "Frankfurt Finance -- Compliance Workflow Deal", DEAL_DESK, "Review Frankfurt Finance's data processing agreement", None, None),
     (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_DESK, "Review Vanguard Logistics' renewal and expansion terms", None, None),
     (PIPELINE, "Vanguard Logistics -- 150-Seat Renewal + Expansion", DEAL_DESK, "Approve a renewal discount for Vanguard Logistics", None, None),
+    # What a release waits for (#2978). Last, so no row above changes its actor.
+    (LAUNCH, "Biometric sign-in on phones", DEVELOPMENT, "Biometric unlock for the saved session", None, None),
+    (LAUNCH, "Retire the v0 API", DEVELOPMENT, "Return 410 Gone for the retired v0 endpoints", None, None),
+    (LAUNCH, "Retire the v0 API", DEVELOPMENT, "Migration guide for the retired v0 endpoints", None, None),
+    (LAUNCH, "Safe retries for card creation", DEVELOPMENT, "Idempotency keys for card creation", None, None),
+    (LAUNCH, "Safe retries for card creation", DEVELOPMENT, "Document the idempotency key header", "Sign-offs", "planned"),
+    (LAUNCH, "Live boards for 500 people", DEVELOPMENT, "Load test the card move endpoint at 500 concurrent users", None, None),
+    (LAUNCH, "Share a board by link", DEVELOPMENT, "Threat model for the new sharing feature", None, None),
+    (LAUNCH, "File attachments on cards", DEVELOPMENT, "Review file upload limits and allowed types", None, None),
 )
 
 #: Which board is each board's default child board ("Add child" starts there).
-#: One entry per connected pair: ``LINKS`` joins no other boards.
+#: One entry per connected pair: ``LINKS`` joins no other boards. Two parents may share a
+#: child board, as Product Roadmap and Product Launch do; a card still has one parent.
 DEFAULT_CHILD_BOARDS = {
     OVERLAY: DEAL_SUPPORT, PROGRAM_BOARD_NAME: SOFTWARE, ROADMAP: DEVELOPMENT, PIPELINE: DEAL_DESK,
+    LAUNCH: DEVELOPMENT,
 }
 
 #: The boards the flagship layer and the activity vocabulary are written on. All

@@ -2,7 +2,7 @@
 
 ``_demo_site_data._STRUCTURE`` structures the showcase boards it generates extra
 cards for, and Customer Implementation and Platform Program. This module does the same for the
-eleven boards written for the import gallery and for Rollout Waves, whose cards
+eleven boards written for the import gallery, Product Launch and Rollout Waves, whose cards
 are all hand-written: **no card, date, limit or existing field value is made up
 here** (one exception, ``stage_values``, is documented below). It only says
 where each card stands: which sub-column it is in and what its check says.
@@ -142,7 +142,7 @@ STRUCTURE = {
             ("Handling", "Who works it and where the paper is", ["Outside counsel", "Document"]),
             ("Privacy", "Personal data sign-off", ["Privacy review"]),
         ],
-        "entry_requirements": {"Approved": ("warn", [("Document", "filled", None)])},
+        "entry_requirements": {"Approved": ("block", [("Document", "filled", None)])},
         "health": ("at_risk", "Under Review is over its limit, and three matters wait on privacy review."),
     },
     "Team Board": {
@@ -356,6 +356,51 @@ STRUCTURE = {
         ],
         "entry_requirements": {"In Build": ("warn", [("PRD", "filled", None)])},
         "health": ("on_track", "Twelve features are in build; Beta is one over its limit."),
+    },
+    # The release-readiness recipe (#2978): one check per sign-off, and Ready to ship waits for all of them.
+    "Product Launch": {
+        "sub_columns": {"In Build": ["Building", "Feature freeze", "Release candidate"]},
+        "placement": {"In Build": Pick(0, {
+            1: ("Safe retries for card creation", "Faster app start"), 2: ("Dark theme for the web app",),
+        })},
+        "checks": [
+            {
+                "name": "QA sign-off", "column": "Sign-offs", "choices": ("Not needed", "Waiting", "Signed off"),
+                "help": "Has QA tested this release?",
+                "here": Pick(OK, {OPEN: ("Live boards for 500 people",), NA: ("Updated privacy notice",)}),
+                "past": Pick(OK),
+            },
+            {
+                "name": "Security sign-off", "column": "Sign-offs", "choices": ("Not needed", "Waiting", "Signed off"),
+                "help": "Has security looked at this release? Only changes that touch access or data need it.",
+                "here": Pick(OK, {
+                    OPEN: ("Share a board by link", "Card photos"), NA: ("Updated privacy notice", "Live boards for 500 people"),
+                }),
+                "past": Pick(NA, {OK: ("File attachments", "Signed webhook requests", "Search by custom field")}),
+            },
+            {
+                "name": "Docs sign-off", "column": "Sign-offs", "choices": ("Not needed", "Waiting", "Signed off"),
+                "help": "Are the release notes and the help pages ready?",
+                "here": Pick(OK, {OPEN: ("Share a board by link", "Usage limits"), NA: ("Live boards for 500 people",)}),
+                "past": Pick(OK),
+            },
+            {
+                "name": "Support sign-off", "column": "Sign-offs", "choices": ("Not needed", "Waiting", "Signed off"),
+                "help": "Does support know what changes for customers?",
+                "here": Pick(OK, {OPEN: ("Share a board by link", "Updated privacy notice"), NA: ("Live boards for 500 people",)}),
+                "past": Pick(OK, {NA: ("Rate limit headers", "Shortcut help")}),
+            },
+        ],
+        "field_sets": [
+            ("Release", "What ships, when and how big it is", ["Version", "Launch date", "Launch size", "Release notes"]),
+            ("Sign-offs", "Who has to agree before it ships", ["QA sign-off", "Security sign-off", "Docs sign-off", "Support sign-off"]),
+        ],
+        # "Not needed" counts as done, so a wording change does not wait for QA.
+        "entry_requirements": {"Ready to ship": ("block", [
+            ("QA sign-off", "satisfied", None), ("Security sign-off", "satisfied", None),
+            ("Docs sign-off", "satisfied", None), ("Support sign-off", "satisfied", None),
+        ])},
+        "health": ("at_risk", "Sign-offs is over its limit, and two releases wait on security."),
     },
     "Rollout Waves": {
         "sub_columns": {"Preparing": ["Gather site details", "Set up and train", "Final readiness"]},
