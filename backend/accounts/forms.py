@@ -9,15 +9,9 @@ from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.forms import AllAuthPasswordResetForm
 
 from . import credentials
+from .social_connect import PROVIDER_LABELS
+from .no_password_notices import mark_reset_notice_handled
 from .tokens import AddressBoundTokenGenerator
-
-
-# Provider labels used in the OAuth-only password-reset email.
-_PROVIDER_LABELS: dict[str, str] = {
-    "google": "Google",
-    "github": "GitHub",
-    "gitlab": "GitLab",
-}
 
 
 def _frontend_url_generator(request, user, temp_key: str) -> str:
@@ -169,6 +163,8 @@ class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
             # Keep the view's own instance consistent with the stored row.
             original.password = locked.password
             credentials.finalize_password_reset(self.user, first_password=first_password)
+            # allauth's view sends ``password_reset`` with its own instance next.
+            mark_reset_notice_handled(original)
 
 
 class VisibanChangePasswordForm(ChangePasswordForm):
@@ -234,7 +230,7 @@ class _ResetLinkGateMixin:
                 link_users.append(user)
             else:
                 provider_names = [
-                    _PROVIDER_LABELS.get(sa.provider, sa.provider)
+                    PROVIDER_LABELS.get(sa.provider, sa.provider)
                     for sa in user.socialaccount_set.all()
                 ]
                 provider_label = provider_names[0] if provider_names else "your social account"

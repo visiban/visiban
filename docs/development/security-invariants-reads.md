@@ -1,6 +1,6 @@
 # Read and transport rules
 
-This page holds 6 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview and admin-only thresholds.
+This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -623,3 +623,34 @@ leaves admin-only definitions out.
 Tests: `boards/tests/test_swimlane_field_thresholds_2217.py` (role matrix on
 every surface, absent role and absent flag) and `webhooks/tests/test_dispatch.py`
 `RedactionParityTests`.
+
+## Rule 29: A HEAD request is the GET of the same URL
+
+*Since 1.3.* A `HEAD` request runs the code a `GET` runs, needs what the `GET`
+needs, answers with the same status and headers, and changes nothing a `GET`
+would not change. This holds for every credential (session, personal access
+token, API auth token) and in demo and maintenance mode. On a REST endpoint,
+`OPTIONS` answers with a description and doesn't run the handler.
+
+Why it is a rule: HTTP defines HEAD as a GET without a body, so views and
+permission checks need one read method.
+
+The shared implementation is `visiban/middleware.py` `HeadAsGetMiddleware`. It
+sits ahead of every middleware that reads the method, so no view opts in and
+none can opt out.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST, extension routes included | Every view the URLconf routes to | `HeadAsGetMiddleware`; the view, its permission classes and `accounts/authentication.py` `baseline_scopes_for` see `GET` |
+| Plain Django views (allauth pages, the Django admin, media, health probes) | Every view the URLconf routes to | `HeadAsGetMiddleware` |
+| Demo and maintenance mode | `visiban/middleware.py` `DemoModeMiddleware`, `MaintenanceModeMiddleware` | Run after `HeadAsGetMiddleware` |
+| `OPTIONS` on REST | DRF `APIView.options` | Answers with the endpoint's metadata; the handler does not run |
+| Static files | WhiteNoise, ahead of `HeadAsGetMiddleware` | Serves files only |
+| MCP | `mcp_server/asgi_mount.py` | Outside Django. A tool call is a JSON-RPC `POST`; `OPTIONS` answers the CORS preflight |
+| WebSocket | `visiban/asgi.py` | No request method; the consumers accept no writes |
+
+- `accounts.E011` fails startup if `MIDDLEWARE` drops the middleware or places it after one that reads the method.
+- A view tests `request.method == "GET"` for the read and needs no `HEAD` case. A `head` method defined on a view is not called.
+- The body of a streaming response runs after the middleware has returned, so it must not branch on the method.
+
+Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.

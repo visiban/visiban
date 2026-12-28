@@ -306,12 +306,12 @@ access described in Rule 2.
 | DRF auth `Token` | dj-rest-auth login via `accounts/views.py` `ThrottledLoginView`; `TokenAuthentication` | Logout, deactivation and every password change, reset or admin-set password |
 | Personal access token | `accounts/models.py` `PersonalAccessToken`; `accounts/authentication.py` `resolve_personal_access_token` | Explicit delete, expiry, deactivation, and a password change or reset |
 | Password change sources | `accounts/credentials.py` `finalize_password_change` | Clears `must_change_password` and deletes the user's PATs and DRF `Token` |
-| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction |
+| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction. Connected sign-in providers are kept, and the owner is told which ones |
 | Django admin password | `accounts/admin.py` `VisibanUserAdmin.user_change_password` (`/admin/accounts/user/<id>/password/`) | `require_password_change_after_admin_set`, or `finalize_password_change` for the actor's own account |
 | Password and profile writes against a concurrent credential change | `accounts/views.py` `ChangePasswordView`, `TokenRevokingPasswordChangeView` and the other writers listed below | Writes use the stored record, read under a lock |
 | Account email change | `accounts/serializers.py` `UserSerializer.validate_email` | Interactive session, `current_password` or a recent provider sign-in |
 | Account address (allauth `EmailAddress` row) | Signup and social signup; allauth's `/accounts/email/` page; `accounts/email_change.py` `request_email_change` | `reconcile_addresses_after_email_write` and `withdraw_unconfirmed_addresses` |
-| Sign-in provider connect | allauth's connect round trip, decided in `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login` | Disconnecting the provider (interactive session only) |
+| Sign-in provider connect | allauth's connect round trip, decided in `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login` | Disconnecting the provider (interactive session only). A password reset keeps it and names it in a notice to the owner |
 | Provider re-authentication | `accounts/views.py` `ProviderReauthStartView` | Only adds a `socialaccount` authentication record to the session |
 | Account username change | `accounts/serializers.py` `UserSerializer.to_internal_value` (`_check_username_change_needs_session`) | `accounts/credentials.py` `username_change_requires_session` |
 | Operator password reset | `operator_commands/management/commands/changepassword.py` | `accounts/credentials.py` `revoke_credentials_after_operator_reset` |
@@ -429,6 +429,10 @@ access described in Rule 2.
 - Both routes call `finalize_password_reset` in the same transaction as the password save, which clears `must_change_password` and deletes the user's PATs and DRF `Token`.
 - When the account had no usable password before the reset (read from the locked row before the save), the account email and every verified address on the account (oldest first, at most ten) are sent a notice after commit, one message per address (`accounts/no_password_notices.py` `notify_verified_addresses_of_first_password`).
 - `finalize_password_reset` passes the flag to `finalize_password_change`, which sends it once, and the `password_reset` signal backstop doesn't repeat it. A first password set by the signed-in user is covered by the Password change sources row.
+- Connected sign-in providers (`SocialAccount` rows) are kept. When there are any, the account email and every verified address (the same recipients) are told their display names and that Settings, then Security, disconnects one. Never the provider account's id, username or email.
+    - An account that already had a password gets this as its own notice (`notify_addresses_of_reset_with_providers`); a first password set from a reset link names the providers in the first-password notice, so there is one message per address.
+    - It is sent once per reset, whichever of the REST serializer, allauth's form and the `password_reset` signal backstop finalizes it. A password change doesn't send it (`accounts/tests/test_reset_provider_notice.py`).
+    - An operator reset (`revoke_credentials_after_operator_reset`) and an administrator-set usable password (`require_password_change_after_admin_set`) send the same notice. The `changepassword` command also prints the display names.
 - The REST `save` also clears the login lockout.
 - The new password hash changes the session auth hash that sessions and open sockets compare.
 
