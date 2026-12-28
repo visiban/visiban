@@ -4,7 +4,7 @@ Every open `security::deferred` issue blocks `/pre-release full` and a GA `/rele
 
 **Why it matters:** A security finding noticed during review (by `security-review`, `rbac-check`, `completeness-check`, or a human) is sometimes deferred as a follow-up issue instead of fixed on the branch. Without a signal, that issue can sit open while a release ships.
 
-**The big picture:** The label feeds two gates, `/pre-release` and `/release`. Both call one script, `scripts/check-security-deferred.sh`, and both fail closed.
+The label feeds two gates, `/pre-release` and `/release`. Both call one script, `scripts/check-security-deferred.sh`, and both fail closed.
 
 ## The label
 

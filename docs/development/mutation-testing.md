@@ -3,7 +3,7 @@
 
 These pages record the manual mutation-testing baseline on the backend modules 1.2 changes the most. The weekly `backend-mutation` CI job runs those modules and reports the merged adjusted score against a 90% floor; its report job is blocking (`allow_failure: false`, #1384), so a score under the floor, or a run that wasn't measured, turns that schedule's pipeline red.
 
-**Why it matters:** Line coverage says a line ran. Mutation testing says whether a test would notice if the line were wrong.
+Line coverage says a line ran. Mutation testing says whether a test would notice if the line were wrong.
 
 **How it works:** A tool makes one small change at a time (flip `==` to `!=`, change a string, replace a value with `None`), runs the tests, and counts the change as **killed** if a test fails or **survived** if every test still passes. The kill rate is `killed / (killed + survived)`.
 
@@ -211,7 +211,8 @@ Checked on mutmut 2.5.1 (the CI pin) with a small module, and re-checked by the 
 
 So the scope is **one physical line, and the line the mutant is on**. A multi-line field definition needs the pragma on every line that carries a constant, including the closing `)` or `]` when mutmut mutates it. There's no block form in 2.5.1.
 
-**Watch out:** Check by comparing the survivor list with and without the pragma, not by eye.
+!!! warning "Compare survivor lists, not by eye"
+    Check by comparing the survivor list with and without the pragma, not by eye.
 
 **The cache problem.** mutmut's cache is built from the mutants it generates, so a pragma'd line has **no row at all** in `.mutmut-cache`: it isn't killed, not survived, not skipped. A score computed from the cache alone would silently shrink its own denominator, and the raw number couldn't be recovered.
 

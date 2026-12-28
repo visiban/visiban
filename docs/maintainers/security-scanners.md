@@ -4,9 +4,9 @@ The table below lists eleven CI security jobs, in nine rows, that can fail a pip
 
 Accept a finding with an expiring suppression, never by turning the scanner off.
 
-**Why it matters:** A scanner you think blocks but does not gives false safety, and one you disable to get green hides a real leak. The table below says which is which.
+A scanner you think blocks but does not gives false safety, and one you disable to get green hides a real leak. The table below says which is which.
 
-**The big picture:** Where each job runs is in the table; it is not uniform.
+Where each job runs is in the table; it is not uniform.
 
 | Job | Source | Blocks? | Runs | Scope |
 |---|---|---|---|---|
@@ -24,14 +24,15 @@ Accept a finding with an expiring suppression, never by turning the scanner off.
 
 - **`secret_detection`:** the component job itself only reports; the gate reads its report.
 
-**Yes, but:** `dep-scan-osv`, `pip-audit`, and the license checks are deliberately outside this table and set their own blocking behavior. Outside it doesn't mean non-blocking: the license checks fail the pipeline on MRs, on `main`, and on scheduled `main` pipelines other than the Sonar one.
+`dep-scan-osv`, `pip-audit`, and the license checks are deliberately outside this table and set their own blocking behavior. Outside it doesn't mean non-blocking: the license checks fail the pipeline on MRs, on `main`, and on scheduled `main` pipelines other than the Sonar one.
 
-**Watch out:** The secret scanners that gate are `gitleaks-scan`, `gitleaks-commits`, `gitleaks-history`, and
-`secret-detection-gate`. GitLab's analyzers exit 0 even when they find something, so
-`allow_failure: false` on the component's `secret_detection` job only turns an analyzer crash
-into a red job; it does not stop a leak. `secret-detection-gate` (`scripts/secret-detection-gate.py`,
-with a `--self-test` run before each real invocation) reads `gl-secret-detection-report.json`
-and fails on any unsuppressed finding of any severity, or if the report is missing or unusable.
+!!! warning "Only the gate job stops a leak"
+    The secret scanners that gate are `gitleaks-scan`, `gitleaks-commits`, `gitleaks-history`, and
+    `secret-detection-gate`. GitLab's analyzers exit 0 even when they find something, so
+    `allow_failure: false` on the component's `secret_detection` job only turns an analyzer crash
+    into a red job; it does not stop a leak. `secret-detection-gate` (`scripts/secret-detection-gate.py`,
+    with a `--self-test` run before each real invocation) reads `gl-secret-detection-report.json`
+    and fails on any unsuppressed finding of any severity, or if the report is missing or unusable.
 
 **Where they are defined:** Component-generated jobs (`secret_detection`, `semgrep-sast`) are not literal job keys
 in a plain reading of `.gitlab-ci.yml`. They come from the `include:` block, and the
@@ -65,7 +66,7 @@ To accept a High/Critical finding, add an entry to `.gitlab/sast-suppressions.js
 }
 ```
 
-**How it works:** Matching is exact.
+Matching is exact.
 
 - `rule` must equal the finding's name or one of its identifier values.
 - `file` must equal the path or match the glob (`*` also crosses `/`).
@@ -108,9 +109,10 @@ blocking.
 `merge_method=merge` every commit enters `main`'s history, so rewrite the branch to drop the
 literal (or add a narrow commit-scoped entry in `.gitleaks.toml`) before merging. In an MR pipeline `gitleaks-commits` reads the MR branch's own `.gitleaks.toml`, so an allowlist entry added on the branch takes effect for that MR; this is the same trust model as `gitleaks-scan`, so reviewers must scrutinize `.gitleaks.toml` diffs.
 
-**Watch out:** If `gitleaks-history` flags an old commit, treat the credential as compromised: rotate it
-first, because the history is public on the GitHub and enterprise mirrors. Rewriting history
-does not un-leak it.
+!!! warning "Rotate a credential found in history"
+    If `gitleaks-history` flags an old commit, treat the credential as compromised: rotate it
+    first, because the history is public on the GitHub and enterprise mirrors. Rewriting history
+    does not un-leak it.
 
 ## Blocking scanners fail closed
 

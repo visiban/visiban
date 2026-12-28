@@ -2,7 +2,7 @@
 
 This is the inventory of every credential the project depends on: scope, owner, storage location, and expiry.
 
-**Why it matters:** an expired credential fails silently until it breaks a release.
+An expired credential fails silently until it breaks a release.
 
 **Watch out:** **Names and metadata only** — never paste an actual token, key, or secret value here;
 describe where it lives instead.
@@ -57,7 +57,7 @@ It never falls back to an unauthenticated read.
 The owner is deliberately **not** a member of `visiban/visiban-enterprise`: this variable lives
 in the public project's CI, so its token must not be able to read private enterprise code.
 
-**How it works:** When rotating or recreating it, use a **personal access token** with the **`read_api`** scope.
+When rotating or recreating it, use a **personal access token** with the **`read_api`** scope.
 
 - Its owner needs **Reporter role or higher** on `visiban/visiban` for the guard, so the token can
   still read pipelines if they ever stop being public, and **Maintainer** for
@@ -65,13 +65,14 @@ in the public project's CI, so its token must not be able to read private enterp
 - Prefer a dedicated bot user over a maintainer's own account:
   the token reads with its owner's permissions and stops working when that account loses access.
 
-**Yes, but:** Project and group access tokens and service accounts are not options here. On GitLab.com
+Project and group access tokens and service accounts are not options here. On GitLab.com
 they need Premium or Ultimate, and the `visiban` group is on the Free plan (checked
 2026-10-26 via `GET /namespaces/visiban`: `plan: free`). `RUNNER_STATUS_TOKEN` is a personal
 token for the same reason.
 
-**Watch out:** **Minimum role depends on the reader.** The guard needs Reporter. `schedule-config-check`
-needs **Maintainer**, or the token's owner must own the schedules.
+!!! warning "Minimum role depends on the reader"
+    **Minimum role depends on the reader.** The guard needs Reporter. `schedule-config-check`
+    needs **Maintainer**, or the token's owner must own the schedules.
 
 GitLab's pipeline
 schedules API returns a schedule's `variables` only to Maintainers, Owners and the schedule's
@@ -154,7 +155,7 @@ Why not something narrower:
 
 ## `RUNNER_STATUS_TOKEN`
 
-**The big picture:** Added in **#1084** for `arm64-runner-preflight`. The GitLab Runners API is not part of the
+Added in **#1084** for `arm64-runner-preflight`. The GitLab Runners API is not part of the
 CI_JOB_TOKEN-allowed endpoint set, so this job cannot authenticate with the ambient
 `CI_JOB_TOKEN` the way most other jobs in this file do for registry pushes — it needs an
 actual PAT.

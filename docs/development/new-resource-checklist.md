@@ -3,7 +3,7 @@
 
 Adding a model, view action, helper, broadcast, webhook type or serializer field means updating hand-maintained registries in several scripts and tests. Nothing else lists them in one place, so this page does.
 
-**Why it matters:** !2257 (computed values, #1851) missed four registries at once and !2253 missed one. Each miss was a red CI job that the author could have caught locally.
+!2257 (computed values, #1851) missed four registries at once and !2253 missed one. Each miss was a red CI job that the author could have caught locally.
 
 **Watch out:** A new helper call inside a view can make the `scripts/tests/*.test.sh` fixture tests fail even when the real checker passes. In !2257, `record_cascade_updated(board_id, ids, user_id)` inside `LabelViewSet.perform_destroy` broke both the rbac-coverage and broadcast-deferral fixture tests. The checkers can't classify a call they haven't been told about.
 

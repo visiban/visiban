@@ -3,9 +3,10 @@
 
 Edit `backend/requirements.txt`, run `scripts/lock-backend-requirements.sh`, and commit the result.
 
-**Why it matters:** Backend images install from `backend/requirements.lock`, a fully resolved, hash-pinned file, not from `backend/requirements.txt`. Pip never runs a package's `setup.py` and rejects any file whose hash isn't in the lock.
+Backend images install from `backend/requirements.lock`, a fully resolved, hash-pinned file, not from `backend/requirements.txt`. Pip never runs a package's `setup.py` and rejects any file whose hash isn't in the lock.
 
-**Watch out:** Never edit `backend/requirements.lock` by hand.
+!!! warning "Never edit the lock file by hand"
+    Never edit `backend/requirements.lock` by hand.
 
 | File | Role |
 |---|---|
@@ -52,7 +53,7 @@ If upstream starts publishing a wheel, drop `--no-binary`, `--no-build-isolation
 
 ## pip floor (eMudhra emSign CA incident, #1927)
 
-**Why it matters:** pip older than 26.2.2 always uses its own vendored `certifi`, so the runtime `certifi` floor doesn't protect pip's TLS to PyPI against the compromised eMudhra emSign intermediates (2026-10-20). `python:3.12-slim` still ships an older pip, so:
+pip older than 26.2.2 always uses its own vendored `certifi`, so the runtime `certifi` floor doesn't protect pip's TLS to PyPI against the compromised eMudhra emSign intermediates (2026-10-20). `python:3.12-slim` still ships an older pip, so:
 
 - Both Dockerfile builder stages get pip from `backend/requirements-build.lock` (hash-pinned, `pip>=26.2.2` in `requirements-build.in`) in the same step that installs the build backend, and assert the installed version before `pip wheel`.
 - CI jobs on `python:3.12-slim` run the `.pip-floor` step (`scripts/ensure-pip.sh`, hash-pinned in `scripts/pip-requirements.txt`) before their first `pip install`. The script fails the job if pip is older than 26.2.2; `backend-lock-check` also runs its `--self-test`.

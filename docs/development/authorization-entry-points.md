@@ -5,7 +5,7 @@ A new view, consumer, or transport calls the shared function for each rule that 
 
 **Why it matters:** Visiban can be reached over several transports: the REST API, the MCP server, the board and group WebSocket consumers, invite links and the allauth OAuth adapter. Some security rules apply on all of them, so this page says what to call before you merge.
 
-**Go deeper:** The rules themselves, and the surfaces each one covers, are in the [Security Invariants Registry](security-invariants.md). This page covers the code you call to apply them.
+The rules themselves, and the surfaces each one covers, are in the [Security Invariants Registry](security-invariants.md). This page covers the code you call to apply them.
 
 ## Why one function per rule
 

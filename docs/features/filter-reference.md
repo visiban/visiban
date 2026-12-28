@@ -2,8 +2,6 @@
 
 The filter bar, the values each filter takes, and the line that says how your view differs.
 
-**Why it matters:** you can tell why a card is or is not on screen.
-
 ## Filtering
 
 Click **Filters** to open the [Filter panel](filtering.md#filter-panel), then turn on its **Filter bar** switch for the full bar. Press `f` to toggle the bar directly, or `/` to open it with the search input focused. Filters apply client-side (no round-trip) and stack: all conditions must match by default (see [Match all or any](filter-sharing.md#match-all-or-any)).

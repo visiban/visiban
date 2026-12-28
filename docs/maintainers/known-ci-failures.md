@@ -2,7 +2,7 @@
 
 Grep this page for the failure text before you debug: each entry maps a failure signature to its root cause and fix.
 
-**Why it matters:** Re-deriving a diagnosis that's already been done once wastes a pipeline run, and the obvious fix (a retry, a longer timeout) is often wrong.
+Re-deriving a diagnosis that's already been done once wastes a pipeline run, and the obvious fix (a retry, a longer timeout) is often wrong.
 
 **How it works:** Failure signature → root cause → fix.
 
@@ -64,7 +64,7 @@ runner, so this failure should no longer occur for amd64 pushes.
 **Watch out:** If you see this error again, something has regressed the job definition back
 toward `docker buildx`. Check `.gitlab-ci.yml`'s `.kaniko-push-common` template first.
 
-**Go deeper:** [CI Runners](ci-runners.md#docker-image-push-amd64-via-kaniko-arm64-via-a-dedicated-runner)
+[CI Runners](ci-runners.md#docker-image-push-amd64-via-kaniko-arm64-via-a-dedicated-runner)
 has the full history, including how the arm64 gap this conversion left open was closed in
 **#1084**.
 
@@ -266,7 +266,7 @@ glab api "projects/:id/jobs?scope[]=failed&per_page=60" \
 (or `gitlab.com`) auth entry. GitLab Runner prefers credentials found there over the job-scoped
 `CI_DEPENDENCY_PROXY_*` credentials, so every Dependency Proxy pull uses the dead credential.
 
-**Yes, but:** `.gitlab-ci.yml` cannot fix this, and a runner that shares a tag with healthy
+`.gitlab-ci.yml` cannot fix this, and a runner that shares a tag with healthy
 runners cannot be routed around.
 
 **Fix:**
@@ -391,7 +391,7 @@ on a branch. It is never a routine retry.
 2. Run the manual `image-attest-backfill` job on `main` with `BACKFILL_TAG=<tag>`.
 3. Publish the chart by retrying `helm-publish`.
 
-**Yes, but:** The backfill identity ends in `@refs/heads/main`, so that release must then be
+The backfill identity ends in `@refs/heads/main`, so that release must then be
 verified with the backfill regexp in `docs/administration/image-verification.md`.
 
 ## `release-main-pipeline-guard` refuses to publish a release tag
@@ -414,7 +414,8 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 - `release.sh` printed `Release <tag> is live`. That message only means it finished. It does
   not wait for the tag pipeline.
 
-**Watch out:** **The versioned docs are not live.**
+!!! warning "A refused release publishes no versioned docs"
+    **The versioned docs are not live.**
 
 - For a GA minor, the release commit carries the new docs version's snapshot
   (`docs-site/src/content/docs/vX.Y/`, #2019). The release merge's own `main` pipeline builds the
@@ -502,7 +503,7 @@ re-tagging. If the release has to be abandoned instead:
 | `could not read the main pipeline ... (a definitive API error)` | A 401/403/404 (any 4xx but 408/429) | Rotate the token, then retry the guard job |
 | `could not read the main pipeline ... (N consecutive API failures)` | gitlab.com 5xx, 429 or a network error on `MAIN_PIPELINE_GUARD_MAX_API_ERRORS` (default 5) polls in a row | Retry the guard job. |
 
-**Yes, but:**
+More on some of these refusals:
 
 - **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped.
 - **Jobs `canceled`:**
@@ -516,14 +517,15 @@ re-tagging. If the release has to be abandoned instead:
 - **`GITLAB_API_TOKEN` not set:** the variable is needed in this project (the enterprise mirror needs its own). An unprotected tag means the protected variable was not injected. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard), then retry the guard job.
 - **Definitive API error:** `GITLAB_API_TOKEN` expired, was revoked, or lacks `read_api`/Reporter. It refuses at once, since retrying cannot change it. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard).
 
-**Watch out:** **There is no bypass variable, on purpose.** Fix a flaky job by retrying it in the
-`main` pipeline, which leaves a record of what ran.
+!!! warning "No bypass variable"
+    **There is no bypass variable, on purpose.** Fix a flaky job by retrying it in the
+    `main` pipeline, which leaves a record of what ran.
 
 A variable that skips the check would leave no such record. If an exemption is truly warranted (a
 new job that is not a check on the code), add it to `EXEMPT_JOBS` with its reason on a branch, so
 the change is reviewed.
 
-**Yes, but:** `scripts/release.sh` still checks the merge commit's pipeline before it tags. That
+`scripts/release.sh` still checks the merge commit's pipeline before it tags. That
 check runs on the maintainer's machine and reads the aggregate status. The guard runs in CI, so
 it also covers tags pushed by hand.
 
@@ -574,7 +576,7 @@ commit on the same ref cancels the older pipeline's read-only jobs.
 - On `main`, it is the next merge. Main is linear, so the newest `main` pipeline tests a superset
   of the canceled one.
 
-**Yes, but:** During a merge burst a failure is reported against the newest commit, not the merge
+During a merge burst a failure is reported against the newest commit, not the merge
 that introduced it.
 
 **What is never canceled:** jobs with an external side effect are `interruptible: false` and are
@@ -630,10 +632,10 @@ download line with curl's own error (`curl: (22) ... error: 504`).
 **Signature:** the `main-red-guard` job (#2460) fails with `ERROR: main is red: <job> failed in
 main pipeline ...` and names the open **`main is red`** issue (label `ci`).
 
-**Why it matters:** in the 2026-11-21 audit, `script-tests` stayed red on 7 consecutive `main`
+In the 2026-11-21 audit, `script-tests` stayed red on 7 consecutive `main`
 pipelines while seven merges landed on top, because every MR pipeline was green.
 
-**How it works:** GitLab Free has no merge trains or merged-results pipelines, so the brake is
+GitLab Free has no merge trains or merged-results pipelines, so the brake is
 built from jobs.
 
 - **Tripwire.** `main-red-tripwire` runs in GitLab's built-in `.post` stage (after every other
@@ -669,7 +671,7 @@ open MR where it failed while main was red, once the tripwire has closed the iss
 only runs when an MR pipeline runs, so those pipelines stay failed; nothing re-runs it
 automatically.
 
-**Yes, but:** The guard **fails open**. A network error, a 5xx, or no finished `main` pipeline
+The guard **fails open**. A network error, a 5xx, or no finished `main` pipeline
 makes it print `WARNING: ... FAILING OPEN` and pass, the same convention as
 `scripts/check-suppression-issues.sh`. A green latest `main` pipeline is authoritative even if a
 change-conditional job that failed earlier did not re-run in it.
@@ -702,7 +704,7 @@ MR `main-fix`.
 
 ## Hermetic CI-script tests: protected variables are poisoned (#2461)
 
-**Why it matters:** protected variables (`GITLAB_API_TOKEN`, ...) exist on `main` pipelines but
+Protected variables (`GITLAB_API_TOKEN`, ...) exist on `main` pipelines but
 not in MR pipelines from unprotected branches, so a test that quietly reads one passed on the MR
 and failed only after merge (#2412, `resolve-docs-version.test.sh`).
 
@@ -744,7 +746,7 @@ cannot catch a test that quietly depends on a protected variable.
 
 ## `runner_system_failure` is auto-retried; script failures never are (#2462)
 
-**How it works:** `default: retry:` (max 2) covers infrastructure failure classes only:
+`default: retry:` (max 2) covers infrastructure failure classes only:
 
 - `runner_system_failure`, `runner_unsupported`, `stuck_or_timeout_failure`
 - `scheduler_failure`, `api_failure`, `data_integrity_failure`, `stale_schedule`
@@ -752,7 +754,7 @@ cannot catch a test that quietly depends on a protected variable.
 `script_failure` and `unknown_failure` are **never** retried: red tests here have repeatedly been
 real bugs.
 
-**By the numbers:** a week in November 2026 had 42 `runner_system_failure` failures, all on
+A week in November 2026 had 42 `runner_system_failure` failures, all on
 `gitlab-runner-nuc-2-visiban` (host root cause: #2406 / #2148), mostly `clients-contract`.
 
 **Watch out:** `scripts/check-ci-retry.sh` (run in `script-tests`) fails if any `retry:` in

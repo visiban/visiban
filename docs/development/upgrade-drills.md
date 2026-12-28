@@ -4,7 +4,7 @@ Two CI drills install the **last GA release**, put data in it, upgrade it to HEA
 
 All four come from #2463.
 
-**Why it matters:** backward compatibility has been the contract since 1.0, but every other drill starts from an empty database at HEAD. A migration that works on an empty schema but breaks on a populated 1.2 one would ship unnoticed. So would a chart change that breaks `helm upgrade` but not `helm install`.
+Backward compatibility has been the contract since 1.0, but every other drill starts from an empty database at HEAD. A migration that works on an empty schema but breaks on a populated 1.2 one would ship unnoticed. So would a chart change that breaks `helm upgrade` but not `helm install`.
 
 **Watch out:** the "from" side is the **published** release: the GHCR images and the OCI chart. The resolver only picks a release whose backend image, frontend image and OCI chart are all published, and falls back to the previous GA with a warning otherwise. The upgrade itself is then a real upgrade from what operators actually pull.
 

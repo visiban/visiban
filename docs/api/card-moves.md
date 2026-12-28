@@ -112,7 +112,7 @@ a swimlane-only move, a sub-column move or a weight update. The column's
   `entry_unmet` list (the same item shape as below). The key is absent from the
   `200`/`201` body when everything was met.
 
-    The movement stores the list (`CardMovement.entry_unmet`), and since 1.3 every
+    The movement stores the list (`CardMovement.entry_unmet`), and every
     movement read returns it as `entry_unmet`: card and board movement history,
     the move response's `movement`, a timeline `move` entry's `data`, the JSON
     export and the MCP movement objects. It is `null` on a movement that recorded
