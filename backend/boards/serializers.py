@@ -6815,7 +6815,6 @@ class CardSectionsField(serializers.Field):
         return {"card_sections": dict(data)}
 
 
-@extend_schema_serializer(deprecate_fields=["allowed_priorities"])
 def _example_card_uids_field():
     """``example_card_uids`` as every board payload carries it (#970), read-only."""
     return serializers.ListField(
@@ -6826,6 +6825,7 @@ def _example_card_uids_field():
     )
 
 
+@extend_schema_serializer(deprecate_fields=["allowed_priorities"])
 class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, serializers.ModelSerializer):
     owner = BoardUserSerializer(read_only=True)
     member_count = serializers.SerializerMethodField()
