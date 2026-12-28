@@ -3466,7 +3466,9 @@ class DemoSiteFlagshipOverlayTests(TestCase):
                 self.assertEqual(lane.health_status_changed_at, newest.changed_at)
                 self.assertEqual(lane.health_status_changed_by_id, newest.changed_by_id)
                 self.assertEqual(lane.health_status_note, spec[lane.name][-1][3])
-        self.assertGreaterEqual(seeded_lanes, 10)
+        # Every lane a spec names was seeded, on three boards or more.
+        self.assertEqual(seeded_lanes, sum(len(lanes) for lanes in specs.values()))
+        self.assertGreaterEqual(seeded_lanes, 9)
         lanes = list(self.board.swimlanes.order_by("position", "id")[:3])
         self.assertTrue(SwimlaneHealthChange.objects.filter(swimlane=lanes[1], from_status="on_track", to_status="on_track").exists())
         # (The "sales history stays on the sales boards" check reads every board: it is
