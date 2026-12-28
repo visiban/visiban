@@ -243,22 +243,22 @@ Change the password in the database first, then give the pods the new one. Betwe
 
 ### When to update
 
-- Changing the frontend domain
-- Adding a new frontend deployment (staging, mirror)
-- Removing a domain that is no longer in use
+- Changing the domain that serves the web app and API
+- Adding or removing an origin the web app is served from, such as another port on [the same hostname](configuration-env-vars.md#split-origin-hostnames)
+- Removing an origin that is no longer in use
 
 ### Steps
 
 1. Open `.env` and update `CORS_ALLOWED_ORIGINS` (comma-separated, no trailing slash):
 
     ```bash
-    CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://staging.yourdomain.com
+    CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://yourdomain.com:8443
     ```
 
-2. If you also need `CSRF_TRUSTED_ORIGINS` to differ from `CORS_ALLOWED_ORIGINS`, set it explicitly. The web app and the API must still use [the same hostname](configuration-env-vars.md#split-origin-hostnames):
+2. If you also need `CSRF_TRUSTED_ORIGINS` to differ from `CORS_ALLOWED_ORIGINS`, set it explicitly. It replaces the default rather than adding to it, so keep every origin that still needs to save changes. The web app and the API must still use [the same hostname](configuration-env-vars.md#split-origin-hostnames):
 
     ```bash
-    CSRF_TRUSTED_ORIGINS=https://yourdomain.com
+    CSRF_TRUSTED_ORIGINS=https://yourdomain.com,https://yourdomain.com:8443
     ```
 
 3. Recreate the services:

@@ -4402,8 +4402,8 @@ playwright-e2e:
 
 # ─── Frontend — E2E against a real backend (#1422) ──────────────────────────
 #
-# Five golden journeys in frontend/e2e-real/ with nothing mocked: the browser,
-# daphne, Postgres and Valkey. Kept off the required MR path: it runs by itself
+# Six golden journeys in frontend/e2e-real/ (one also runs on Firefox and
+# WebKit) with nothing mocked: the browser, daphne, Postgres and Valkey. Kept off the required MR path: it runs by itself
 # only when the suite changes and on the nightly (the load-test schedule, so no
 # new schedule is needed), and is a manual job on other merge requests. See
 # docs/development/testing.md.
