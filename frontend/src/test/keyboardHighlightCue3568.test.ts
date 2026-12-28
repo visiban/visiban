@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 // #3568: in a listbox driven by aria-activedescendant, focus stays in the input or trigger, so the
 // highlighted row is the only focus indicator. A surface-hover fill alone is about 1.06:1 in light.
-const RING = 'ring-1 ring-inset ring-primary-emphasis'
+const ROW = /bg-surface-hover(\/60)?( text-fg)? ring-1 ring-inset ring-primary-emphasis/g
 const css = readFileSync('src/index.css', 'utf8')
 const blocks = {
   dark: css.slice(css.indexOf(':root,'), css.indexOf('[data-theme="light"] {')),
   light: css.slice(css.indexOf('[data-theme="light"] {')),
 }
 const rgbOf = (block: string, name: string) =>
-  block.match(new RegExp(`\\n\\s*--${name}:\\s*(\\d+) (\\d+) (\\d+)`))!.slice(1).map(Number)
+  block.split('\n').find((l) => l.trim().startsWith(`--${name}:`))!.split(':')[1].split(';')[0].trim().split(/\s+/).map(Number)
 const lum = (c: number[]) => {
   const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -33,7 +33,7 @@ describe('keyboard highlight cue (#3568)', () => {
     const src = readFileSync(`src/components/${file}.tsx`, 'utf8')
     // MultiSelectDropdown already drew a heavier ring-2 cue.
     if (rows === 0) return expect(src).toContain('ring-2 ring-inset ring-primary-emphasis')
-    expect(src.match(new RegExp(`bg-surface-hover(/60)?( text-fg)? ${RING}`, 'g'))).toHaveLength(rows)
+    expect(src.match(ROW)).toHaveLength(rows)
   })
 
   it.each(Object.entries(blocks))('%s theme: the ring holds 3:1 against the panel around the row', (_n, block) => {

@@ -1149,7 +1149,7 @@ describe('warning focus ring (#3571)', () => {
 describe('teal and cyan avatar initials (#3572)', () => {
   const WHITE = [255, 255, 255]
   const fill = (name: string) =>
-    tw.match(new RegExp(`"palette-${name}": "rgb\\((\\d+) (\\d+) (\\d+) `))!.slice(1).map(Number)
+    tw.split(`"palette-${name}": "rgb(`)[1].split('/')[0].trim().split(' ').map(Number)
   const over = (top: number[], bottom: number[], a: number) => top.map((v, i) => a * v + (1 - a) * bottom[i])
 
   it.each(['teal', 'cyan'])('%s: white is at least 4.5:1 untinted', (name) => {
