@@ -586,9 +586,10 @@ _FORCE_PARAM = OpenApiParameter(
         "Board admins/site admins only: pass `true` to override a soft WIP or "
         "weight limit of the column or the swimlane (`wip_limit_exceeded` / "
         "`weight_limit_exceeded` / `swimlane_wip_limit_exceeded` / "
-        "`swimlane_weight_limit_exceeded`). Ignored — the request is always "
+        "`swimlane_weight_limit_exceeded`), or a class limit "
+        "(`class_wip_limit_exceeded`, #1103). Ignored — the request is always "
         "blocked — when a hard WIP limit applies (`wip_hard_blocked` / "
-        "`swimlane_wip_hard_blocked`)."
+        "`swimlane_wip_hard_blocked` / `class_wip_hard_blocked`)."
     ),
 )
 
@@ -605,6 +606,8 @@ def _limit_conflict_response(name, description):
                 # The `swimlane_*` codes only (#1150); `column_name` then names
                 # the target cell's column and the counts are the swimlane's.
                 "swimlane_name": serializers.CharField(required=False),
+                # The `class_*` codes only (#1103); the count is that class's.
+                "class_name": serializers.CharField(required=False),
                 "current_count": serializers.IntegerField(required=False),
                 "wip_limit": serializers.IntegerField(required=False),
                 "current_weight": serializers.IntegerField(required=False),
@@ -824,9 +827,12 @@ _ENTER_COLUMN_409 = (
     "`weight_limit_exceeded` — the card's weight would push the column over its "
     "weight limit; `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` / "
     "`swimlane_weight_limit_exceeded` — the same for the swimlane's own limits "
-    "(#1150), with `swimlane_name` added and the swimlane's counts. When several "
+    "(#1150), with `swimlane_name` added and the swimlane's counts; "
+    "`class_wip_limit_exceeded` / `class_wip_hard_blocked` — the column is at its "
+    "limit for the card's class of service (#1103), with `class_name` added and "
+    "that class's count. When several "
     "limits trip, the strictest is reported (hard before soft; column before "
-    "swimlane). Same bodies and override rules as the move endpoint (#1428)."
+    "swimlane before class). Same bodies and override rules as the move endpoint (#1428)."
 )
 
 _CARD_UPDATE_SCHEMA = extend_schema(
@@ -834,7 +840,9 @@ _CARD_UPDATE_SCHEMA = extend_schema(
         "Update card fields. Raising `weight` in a column with a `weight_limit` "
         "is checked when the board's `enforce_weight_limits` is on; lowering it, "
         "leaving it unchanged, or editing any other field is never blocked, even "
-        "in a column already over its limits. `column`, `swimlane` and "
+        "in a column already over its limits. One exception (#1103): changing the "
+        "card's class of service in `custom_field_values` to a class its column "
+        "limits is checked while the board enforces WIP limits. `column`, `swimlane` and "
         "`position` cannot change here — use the move endpoint."
     ),
     parameters=[_FORCE_PARAM],
@@ -846,7 +854,8 @@ _CARD_UPDATE_SCHEMA = extend_schema(
             "`weight_limit_exceeded` — the new weight would push the column over "
             "its weight limit; `swimlane_weight_limit_exceeded` — the same for "
             "the swimlane's weight limit (#1150), when the card's column counts "
-            "toward it.",
+            "toward it; `class_wip_limit_exceeded` / `class_wip_hard_blocked` — the "
+            "card's new class of service is at its limit in this column (#1103).",
         ),
     },
 )
@@ -1683,9 +1692,11 @@ class CardViewSet(viewsets.ModelViewSet):
                 description=(
                     "Board admins/site admins only: pass `true` to override a soft "
                     "WIP or weight limit (`wip_limit_exceeded` / `weight_limit_exceeded` / "
-                    "`swimlane_wip_limit_exceeded` / `swimlane_weight_limit_exceeded`). "
+                    "`swimlane_wip_limit_exceeded` / `swimlane_weight_limit_exceeded`), or a "
+                    "class limit (`class_wip_limit_exceeded`, #1103). "
                     "Ignored — the move is always blocked — when a hard WIP limit "
-                    "applies (`wip_hard_blocked` / `swimlane_wip_hard_blocked`)."
+                    "applies (`wip_hard_blocked` / `swimlane_wip_hard_blocked` / "
+                    "`class_wip_hard_blocked`)."
                 ),
             ),
         ],
@@ -1779,7 +1790,10 @@ class CardViewSet(viewsets.ModelViewSet):
                     "limit; `weight_limit_exceeded` — target column is at its weight limit; "
                     "`swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` / "
                     "`swimlane_weight_limit_exceeded` — the target swimlane is at its own "
-                    "limit (#1150; adds `swimlane_name`, counts are the swimlane's). The "
+                    "limit (#1150; adds `swimlane_name`, counts are the swimlane's); "
+                    "`class_wip_limit_exceeded` / `class_wip_hard_blocked` — the target "
+                    "column is at its limit for the card's class of service (#1103; adds "
+                    "`class_name`, the count is that class's). The "
                     "strictest tripped limit is reported."
                 ),
                 response=inline_serializer(
@@ -1790,6 +1804,7 @@ class CardViewSet(viewsets.ModelViewSet):
                         "current_version": serializers.IntegerField(required=False),
                         "column_name": serializers.CharField(required=False),
                         "swimlane_name": serializers.CharField(required=False),
+                        "class_name": serializers.CharField(required=False),
                         "current_count": serializers.IntegerField(required=False),
                         "wip_limit": serializers.IntegerField(required=False),
                         "current_weight": serializers.IntegerField(required=False),

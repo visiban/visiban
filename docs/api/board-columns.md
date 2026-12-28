@@ -41,6 +41,7 @@ Column objects returned by all endpoints include the following fields:
 | `staleness_threshold_days` | integer / null | Days in this column before a card in it is stale, from 1 to 36500 (*Added in 1.3*) |
 | `never_stale` | boolean | When `true`, cards in this column are never stale, default `false` (*Added in 1.3*) |
 | `last_sub_column_is_work` | boolean | When `true`, time in the column's last sub-column counts as work instead of waiting, default `false` (*Added in 1.3*) |
+| `class_wip_limits` | object / null | Most cards of each class of service in this column, or `null` for none (*Added in 1.3*); see [Class limits](#class-limits-since-13) |
 | `effective_staleness_threshold_days` | integer / null | Read-only threshold that applies to cards in this column, in days (*Added in 1.3*) |
 | `staleness_source` | string | Read-only source of the effective threshold (*Added in 1.3*) |
 
@@ -87,7 +88,7 @@ Column objects returned by all endpoints include the following fields:
 | `color` | No | `#RRGGBB` or `#RGB`; default `#6B7280`. |
 | `wip_limit`, `weight_limit` | No | Integer or `null` (no limit). |
 | `allow_card_creation`, `is_done` | No | Booleans; both default `false`. |
-| `policy`, `staleness_threshold_days`, `never_stale` | No | See the field table above. |
+| `policy`, `staleness_threshold_days`, `never_stale`, `class_wip_limits` | No | See the field table above. |
 
 **Response** `201 Created`
 
@@ -97,7 +98,7 @@ Column objects returned by all endpoints include the following fields:
   "wip_limit": 3, "weight_limit": null, "allow_card_creation": false, "is_done": false,
   "policy": null, "sub_columns": [], "tracks": [], "entry_enforcement": null,
   "entry_requirements": [], "staleness_threshold_days": null, "never_stale": false,
-  "effective_staleness_threshold_days": 7, "staleness_source": "board"
+  "class_wip_limits": null, "effective_staleness_threshold_days": 7, "staleness_source": "board"
 }
 ```
 
@@ -113,7 +114,7 @@ Column objects returned by all endpoints include the following fields:
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
 Update a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3)
+**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3), `class_wip_limits` (object or `null`, since 1.3)
 
 `PUT` and `PATCH` are both accepted. `PATCH` changes only the fields you send.
 
@@ -157,6 +158,23 @@ Every change writes a board setting-change row named `column:<column uid>:stalen
 - A column with no sub-columns accepts and stores it, and ignores it.
 - Board admins and site admins only (a member gets `403`). A value that is not a boolean, including `null`, returns `400` keyed to the field. Left out of the anonymous share-link payload, and not a value of `ordering`.
 - A change writes a `column:<column uid>:last_sub_column_is_work` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923) and broadcasts the existing `column.updated` event.
+
+#### Class limits (since 1.3)
+
+A board can name one of its dropdown card fields as its class of service ([`class_of_service_field`](board-crud.md)). A column can then limit how many cards of each class it holds:
+
+```json
+{ "class_wip_limits": { "field": 12, "limits": { "Expedite": 1, "Fixed date": 3 } } }
+```
+
+- **What is counted:** the active cards in the column, in every swimlane, whose value for that field is the class. A card with no class is never counted and never refused.
+- **As well as `wip_limit`, never instead of it.** An Expedite card is refused by a full column even when its class has room.
+- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
+- **`field`** must be the board's current `class_of_service_field`, and each key of `limits` one of its choices, spelled exactly. The limits apply only while `field` is the board's class field: after the board names another field they are inactive, and they apply again if it names this one again. An inactive value still reads back, and sending it back unchanged is accepted.
+- **Values** are whole numbers. `null`, `0` or a negative number means no limit for that class and is not stored, and a value with no limits left is stored as `null`. Anything else is a `400` keyed `class_wip_limits`.
+- **Renaming a class** with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) moves its limit to the new name. Removing a choice removes its limit, and so does changing the field away from `dropdown`. Each changed column gets a `column.updated` event.
+- Board admins and site admins only (a member gets `403`). Left out of the anonymous share-link payload, and not a value of `ordering`.
+- A change writes a `column:<column uid>:class_wip_limits` [setting-change row](board-settings.md#allow_assignee_override-since-13-1923).
 
 #### Column policy (since 1.3)
 

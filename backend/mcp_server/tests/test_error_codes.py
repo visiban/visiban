@@ -46,6 +46,10 @@ FACTORIES = {
         swimlane_name="s", column_name="c", current_count=1, wip_limit=1),
     "SwimlaneWipHardBlocked": lambda: service_errors.SwimlaneWipHardBlocked(
         swimlane_name="s", column_name="c", current_count=1, wip_limit=1),
+    "ClassWipLimitExceeded": lambda: service_errors.ClassWipLimitExceeded(
+        column_name="c", class_name="e", current_count=1, wip_limit=1),
+    "ClassWipHardBlocked": lambda: service_errors.ClassWipHardBlocked(
+        column_name="c", class_name="e", current_count=1, wip_limit=1),
     "SwimlaneWeightLimitExceeded": lambda: service_errors.SwimlaneWeightLimitExceeded(
         swimlane_name="s", column_name="c", current_weight=1, weight_limit=1, card_weight=1),
     "CardCreationNotAllowed": lambda: service_errors.CardCreationNotAllowed(),
@@ -97,6 +101,8 @@ EXPECTED_SERVICE_CODES = {
     "WeightLimitExceeded": "weight_limit_exceeded",
     "SwimlaneWipLimitExceeded": "swimlane_wip_limit_exceeded",
     "SwimlaneWipHardBlocked": "swimlane_wip_hard_blocked",
+    "ClassWipLimitExceeded": "class_wip_limit_exceeded",  # #1103
+    "ClassWipHardBlocked": "class_wip_hard_blocked",
     "SwimlaneWeightLimitExceeded": "swimlane_weight_limit_exceeded",
     "CardCreationNotAllowed": "card_creation_not_allowed",
     "UseMoveEndpoint": "use_move_endpoint",

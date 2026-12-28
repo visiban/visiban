@@ -19,7 +19,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0188_column_last_sub_column_is_work'),
+        ('boards', '0192_class_of_service_limits'),
     ]
 
     operations = [

@@ -67,12 +67,13 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.card_links import links_left_out_for_viewer
 from ..services.cards import active_wip_limit
+from ..services.class_limits import active_class_limits
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
 from ..services.staleness import parse_staleness_days
 from ..permissions import SITE_ADMIN, group_derived_board_roles
 from ..card_sections import board_card_sections, stored_card_sections
-from ..serializers import CardSectionsSchemaSerializer
+from ..serializers import CHOICE_COLORS_MAX, CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
@@ -1432,12 +1433,39 @@ def _validate_import_board_settings(data):
         if isinstance(warn_pct, bool) or not isinstance(warn_pct, int) or not 0 <= warn_pct <= 100:
             return None, None, "'stale_warning_pct' must be a whole number from 0 to 100."
         kwargs["stale_warning_pct"] = warn_pct
-    for key in ("commitment_column", "swimlane_rollup_field"):
+    for key in ("commitment_column", "swimlane_rollup_field", "class_of_service_field"):
         if data.get(key) is not None:
             if not isinstance(data[key], str):
                 return None, None, f"'{key}' must be a column or field name, or null."
             refs[key] = data[key]
     return kwargs, refs, None
+
+
+def _import_class_limits(board, field_name, col_data, column_map, card_field_map, skipped):
+    """Restore the class of service field and the column class limits (#1103), by name.
+
+    Only a dropdown of this file can be the class field, the API's rule. A
+    field or a class the file does not have is skipped and counted, like the
+    rollup field: the rest of the board is still worth importing.
+    """
+    field = None
+    if field_name is not None:
+        field = card_field_map.get(field_name)
+        if field is None or field.field_type != CustomFieldDefinition.FieldType.DROPDOWN:
+            field = None
+            skipped["board_settings"] += 1
+        else:
+            board.class_of_service_field = field
+            Board.objects.filter(pk=board.pk).update(class_of_service_field=field)
+    choices = set(field.choices_json or []) if field is not None else set()
+    for col in col_data:
+        submitted = col.get("class_wip_limits") or {}
+        limits = {name: n for name, n in submitted.items() if name in choices}
+        skipped["board_settings"] += len(submitted) - len(limits)
+        if limits:
+            column = column_map[col["name"]]
+            column.class_wip_limits = {"field": field.pk, "limits": limits}
+            column.save(update_fields=["class_wip_limits"])
 
 
 DIMENSIONS_REENABLED_WARNING = (
@@ -2330,6 +2358,23 @@ def _swimlane_limit_error(value):
     return None
 
 
+def _class_wip_limits_error(value):
+    """A column's ``class_wip_limits`` (#1103): null or ``{class name: limit}``.
+
+    Whether each name is a class of the file's class field is decided when the
+    column is created: an unknown one is skipped and counted, not refused.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        return "must be null or an object mapping a class to a limit"
+    if len(value) > CHOICE_COLORS_MAX:
+        return f"must have at most {CHOICE_COLORS_MAX} classes"
+    if any(limit is None or _swimlane_limit_error(limit) for limit in value.values()):
+        return f"must map each class to a whole number from 1 to {_IMPORT_INT_MAX}"
+    return None
+
+
 def _limit_enforcement_error(value):
     """A swimlane ``limit_enforcement`` (#1150): null, "block" or "hard"."""
     if value is None or (isinstance(value, str) and value in Swimlane.LimitEnforcement.values):
@@ -2645,6 +2690,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         ("never_stale", _bool_error),
         # Additive (#3493): a file without it counts the last sub-column as waiting.
         ("last_sub_column_is_work", _bool_error),
+        # Additive (#1103): a file without it limits no class.
+        ("class_wip_limits", _class_wip_limits_error),
     )
     swimlane_specs = (
         ("name", _text(_field_max_length(Swimlane, "name"))),
@@ -4606,6 +4653,9 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
         else:
             board.swimlane_rollup_field = _field
             Board.objects.filter(pk=board.pk).update(swimlane_rollup_field=_field)
+    _import_class_limits(
+        board, board_setting_refs.get("class_of_service_field"), col_data, column_map, card_field_map, skipped,
+    )
     # Stage tracks and lane exceptions (#1921), by dimension name;
     # every name was checked against these definitions above.
     StageTrack.objects.bulk_create([
@@ -5875,6 +5925,11 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
             (cf.name for cf in custom_field_definitions if cf.pk == board.swimlane_rollup_field_id),
             None,
         ),
+        # #1103. Additive, by name; the columns' "class_wip_limits" are its choices.
+        "class_of_service_field": next(
+            (cf.name for cf in custom_field_definitions if cf.pk == board.class_of_service_field_id),
+            None,
+        ),
         "default_preset": board.default_preset,
         # Manual health pin and settings only: no history, and the
         # author/time of the pin are not carried.
@@ -5930,6 +5985,9 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "never_stale": col.never_stale,
                 # What time in the last sub-column counts as (#3493). Additive.
                 "last_sub_column_is_work": col.last_sub_column_is_work,
+                # Limits per class of service (#1103), {name: limit}: only the
+                # ones that apply, without the field id. Additive.
+                "class_wip_limits": active_class_limits(board, col) or None,
             }
             for col in columns
         ],
@@ -7069,6 +7127,7 @@ class BoardImportExportMixin:
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
+                        "class_of_service_field": drf_serializers.CharField(allow_null=True),
                         "default_preset": drf_serializers.CharField(allow_null=True),
                         "health_status": drf_serializers.CharField(allow_null=True),
                         "health_status_note": drf_serializers.CharField(allow_null=True),

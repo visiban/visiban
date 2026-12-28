@@ -35,6 +35,9 @@ export type MoveBlockedError =
   | { code: "swimlane_wip_limit_exceeded"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_wip_hard_blocked"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_weight_limit_exceeded"; column_name: string; swimlane_name: string; current_weight: number; weight_limit: number; card_weight: number; also?: string[] }
+  // Class of service limits (#1103): the column's limit for the card's class; the counters are that class's cards.
+  | { code: "class_wip_limit_exceeded"; column_name: string; class_name: string; current_count: number; wip_limit: number; also?: string[] }
+  | { code: "class_wip_hard_blocked"; column_name: string; class_name: string; current_count: number; wip_limit: number; also?: string[] }
   // Entry requirements (#1923): `mode` says whether "Move anyway" exists
   // (`block`) or not (`hard`). The server's `also` holds the other limits'
   // bodies; the client turns them into sentences before storing the error.
@@ -51,6 +54,7 @@ export type MoveBlockedError =
 const KNOWN_MOVE_ERROR_CODES = new Set<string>([
   "wip_limit_exceeded", "wip_hard_blocked", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded", "class_wip_hard_blocked",
   "version_conflict", "permission_denied", "maintenance_mode", "move_failed",
   "entry_requirements_unmet",
 ]);
@@ -69,13 +73,14 @@ export interface EntryWarning {
 const SOFT_LIMIT_CODES = new Set<string>([
   "wip_limit_exceeded", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded",
 ]);
-const HARD_LIMIT_CODES = new Set<string>(["wip_hard_blocked", "swimlane_wip_hard_blocked"]);
+const HARD_LIMIT_CODES = new Set<string>(["wip_hard_blocked", "swimlane_wip_hard_blocked", "class_wip_hard_blocked"]);
 
 /** The scope and kind a limit refusal's `code` reports, to drop it from `also`. */
-function reportedLimit(code: string): { scope: "column" | "swimlane"; kind: "wip" | "weight" } {
+function reportedLimit(code: string): { scope: "column" | "swimlane" | "class"; kind: "wip" | "weight" } {
   return {
-    scope: code.startsWith("swimlane_") ? "swimlane" : "column",
+    scope: code.startsWith("swimlane_") ? "swimlane" : code.startsWith("class_") ? "class" : "column",
     kind: code.includes("weight") ? "weight" : "wip",
   };
 }

@@ -43,6 +43,9 @@ vi.mock('../api/boards', () => ({
   sendBoardInviteEmail: vi.fn(),
   // #439 — shareable invite links.
   createBoardInviteLink: vi.fn(),
+  // #1103 — "Create a Class field".
+  createCustomFieldDefinition: vi.fn(),
+  updateCustomFieldDefinition: vi.fn(),
 }))
 
 // #863 — the Webhooks tab loads its own status/list when it mounts.
@@ -64,7 +67,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, getBoardExportFilesEstimate } from '../api/boards'
+import { createCustomFieldDefinition, updateCustomFieldDefinition, setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, getBoardExportFilesEstimate } from '../api/boards'
 import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
@@ -2502,6 +2505,123 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
     const note = await screen.findByTestId('board-delete-impact')
     expect(note).toHaveTextContent("14 cards here are children of cards on Pipeline and another board you can't open. Those parents lose them from their rollups and Children tabs.")
     expect(note).toHaveTextContent('2 cards here have children on other boards. They stay there as ordinary cards.')
+  })
+})
+
+// ─── Class of service field (#1103) ───────────────────────────────────────────
+
+describe('BoardSettingsModal — Class of service field (#1103)', () => {
+  const def = (id: number, name: string, field_type: CustomFieldDefinition['field_type'] = 'dropdown', show_on_card = false) =>
+    ({ id, uid: `cf${id}`, name, field_type, choices: ['Gold'], position: id, show_on_card, choice_colors: {}, help_text: '' }) as unknown as CustomFieldDefinition
+  const withFields = { ...fakeBoard, custom_field_definitions: [def(1, 'Tier'), def(2, 'Notes', 'text')] }
+
+  beforeEach(() => { vi.clearAllMocks() })
+
+  async function openRules(board: BoardFull, isAdmin = true) {
+    const user = userEvent.setup()
+    const onUpdate = vi.fn()
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={isAdmin} onClose={vi.fn()} onUpdateBoardSettings={onUpdate} onFieldsUpdated={onFieldsUpdated} />)
+    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
+    return { user, onUpdate, onFieldsUpdated }
+  }
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => {
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    await user.click(screen.getByRole('option', { name }))
+  }
+
+  it('offers None, the dropdown fields and Create a Class field', async () => {
+    const { user, onUpdate } = await openRules(withFields)
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'Tier', expect.stringMatching(/^Create a Class field/)])
+    await user.click(screen.getByRole('option', { name: 'Tier' }))
+    expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 1 })
+  })
+
+  it('clears with None and does not offer a second Class field', async () => {
+    const { user, onUpdate } = await openRules({ ...withFields, custom_field_definitions: [def(1, 'class')], class_of_service_field: 1 })
+    expect(screen.getByRole('combobox', { name: 'Class of service' })).toHaveTextContent('class')
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    expect(screen.queryByRole('option', { name: /Create a Class field/ })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'None' }))
+    expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: null })
+  })
+
+  it('creates the field, pins it while a pin is free, then selects it', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    vi.mocked(updateCustomFieldDefinition).mockResolvedValue(def(9, 'Class', 'dropdown', true))
+    const { user, onUpdate, onFieldsUpdated } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+    expect(createCustomFieldDefinition).toHaveBeenCalledWith(1, {
+      name: 'Class', field_type: 'dropdown', choices: ['Expedite', 'Fixed date', 'Standard'],
+      choice_colors: { Expedite: 'violet', 'Fixed date': 'blue', Standard: 'slate' },
+    })
+    expect(updateCustomFieldDefinition).toHaveBeenCalledWith(1, 9, { show_on_card: true })
+    expect(onFieldsUpdated.mock.calls[0][0].map((d: CustomFieldDefinition) => [d.id, d.show_on_card])).toEqual([[1, false], [2, false], [9, true]])
+  })
+
+  it('leaves the pins alone when both are taken, and keeps the field when its pin is refused', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    const { user, onUpdate } = await openRules({ ...withFields, custom_field_definitions: [def(1, 'Tier', 'dropdown', true), def(2, 'Notes', 'text', true)] })
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+    expect(updateCustomFieldDefinition).not.toHaveBeenCalled()
+  })
+
+  it('still selects the field when the pin is refused', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    vi.mocked(updateCustomFieldDefinition).mockRejectedValue(new Error('cap'))
+    const { user, onUpdate } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+  })
+
+  it('selects nothing when the field cannot be created', async () => {
+    vi.mocked(createCustomFieldDefinition).mockRejectedValue(new Error('offline'))
+    const { user, onUpdate, onFieldsUpdated } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Class of service' })).toBeEnabled())
+    expect(createCustomFieldDefinition).toHaveBeenCalled()
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(onFieldsUpdated).not.toHaveBeenCalled()
+  })
+
+  // jsdom keeps focus on a button that becomes disabled, so the drop to <body> a browser makes is done by hand
+  // here; the real one is covered in e2e/class-limits-1103.spec.ts.
+  it.each([
+    ['hands focus back to the select', false],
+    ['leaves focus where the user moved it', true],
+  ])('after creating the Class field %s', async (_name, movedOn) => {
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(createCustomFieldDefinition).mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+    const { user } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    const select = screen.getByRole('combobox', { name: /creating the Class field/ })
+    const elsewhere = screen.getByRole('tab', { name: /^Rules & limits/ })
+    act(() => {
+      if (movedOn) elsewhere.focus()
+      else {
+        select.removeAttribute('disabled')
+        select.blur()
+        select.setAttribute('disabled', '')
+      }
+    })
+    expect(document.activeElement).toBe(movedOn ? elsewhere : document.body)
+    await act(async () => fail(new Error('offline')))
+    await waitFor(() => expect(movedOn ? elsewhere : screen.getByRole('combobox', { name: 'Class of service' })).toHaveFocus())
+  })
+
+  it('says why no limit applies when the field was retyped', async () => {
+    await openRules({ ...withFields, class_of_service_field: 2 })
+    expect(screen.getByRole('combobox', { name: 'Class of service' })).toHaveTextContent('None')
+    expect(screen.getByText(/no longer a dropdown, so no class limit applies/)).toBeInTheDocument()
+  })
+
+  it('non-admins see a read-only line', async () => {
+    await openRules({ ...withFields, class_of_service_field: 1, current_user_role: 'viewer' }, false)
+    expect(screen.queryByRole('combobox', { name: 'Class of service' })).toBeNull()
+    expect(screen.getByText('Class of service: Tier')).toBeInTheDocument()
   })
 })
 

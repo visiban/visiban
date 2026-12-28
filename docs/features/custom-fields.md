@@ -172,7 +172,7 @@ With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) t
 
 #### Renaming or removing a choice
 
-Renaming or removing a choice **never changes values already on cards or swimlanes**, except that a [check](dimension-fields.md#rename-a-choice) offers to update its cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
+Renaming or removing a choice **never changes values already on cards or swimlanes**, except that [checks](dimension-fields.md#rename-a-choice) and the board's [class of service](board-column-limits.md#class-of-service-limits) field offer to update their cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
 
 ### Choice colors
 

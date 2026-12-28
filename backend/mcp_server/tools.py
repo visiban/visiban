@@ -65,6 +65,7 @@ from boards.serializers import (
 from boards.services import cards as card_services
 from boards.services import computed_values
 from boards.services import flow_metrics
+from boards.services.class_limits import active_class_limits
 from boards.services.entry_requirements import warn_record_items
 from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
 from groups.health import build_health_map, resolve_health_origin, valid_health_status
@@ -823,6 +824,9 @@ def _columns_payload(board):
             "sub_columns": SubColumnSerializer(c.sub_columns.all(), many=True).data,
             # #3493: whether the last of them is a work step, not a wait.
             "last_sub_column_is_work": c.last_sub_column_is_work,
+            # #1103: {class name: limit}, only the limits that apply now ({} for
+            # none). Checked as well as wip_limit while the board enforces WIP.
+            "class_wip_limits": active_class_limits(board, c),
             # #1923: REST's shape. A move or create into the column can be
             # refused with entry_requirements_unmet (and MCP has no override,
             # so Block acts as Hard); read these first instead of finding out
@@ -1105,6 +1109,8 @@ def create_card(*, board_id, column_id, swimlane_id, title, description=None,
     a create into a full column comes back as the same structured
     ``wip_limit_exceeded``/``wip_hard_blocked``/``weight_limit_exceeded``
     error (``swimlane_*`` for a full swimlane, #1150), and nothing is written.
+    This tool sets no custom field, so a new card has no class of service and
+    never trips a class limit (#1103).
     A column with unmet entry requirements (#1923) refuses with
     ``entry_requirements_unmet`` in Block and Hard mode (Block acts as Hard
     here: no override argument). Warn mode creates the card; the tool result
@@ -1173,7 +1179,8 @@ def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, ve
     WIP/weight limits are enforced exactly as they are over REST, with no
     override: this tool never exposes ``force``, so a blocked move always
     comes back as a structured ``wip_limit_exceeded``/``wip_hard_blocked``
-    (or ``swimlane_*``, #1150)
+    (or ``swimlane_*``, #1150; or ``class_wip_limit_exceeded``/
+    ``class_wip_hard_blocked`` with ``class_name``, #1103)
     error rather than a 500. A forward move into a column whose entry
     requirements (#1923) are unmet comes back as ``entry_requirements_unmet``
     (``mode``, ``unmet``, ``also``) in Block and Hard mode; Block acts as Hard

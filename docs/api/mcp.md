@@ -319,7 +319,7 @@ A failed call is marked `isError: true`; see [Result envelope](mcp-errors.md#res
 
 Every error has a `code` your agent can branch on, and the table below is the complete set. Codes are never removed; new ones may be added in a minor release, so treat an unrecognized `code` as a generic failure rather than crashing.
 
-Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded` and `swimlane_weight_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
+Most errors also carry a human-readable `detail`. Exactly seven codes do not: `wip_limit_exceeded`, `weight_limit_exceeded`, `swimlane_wip_limit_exceeded`, `swimlane_weight_limit_exceeded` and `class_wip_limit_exceeded` carry only their own fields (`column_name`, `swimlane_name` for the swimlane codes, `class_name` for the class code, and the counters), `validation_error` carries an `errors` object, and `card_creation_not_allowed` carries a `column` message. `internal_error` carries `code` plus whatever fields the underlying error has, normally `detail`.
 
 **Watch out:** Branch on `code`, never on `detail`.
 
@@ -357,6 +357,7 @@ Most errors also carry a human-readable `detail`. Exactly six codes do not: `wip
 | `weight_limit_exceeded` | The target column is at its weight limit (`move_card`, and `create_card` since 1.2). |
 | `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` | The target swimlane is at its own WIP limit (`move_card`, `create_card`) |
 | `swimlane_weight_limit_exceeded` | The target swimlane is at its own weight limit |
+| `class_wip_limit_exceeded` / `class_wip_hard_blocked` | The target column is at its limit for the card's class of service (`move_card`) |
 | `version_conflict` | The card or its target cell changed under you |
 
 ## Resources

@@ -126,6 +126,7 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 lock_board_row_or_404(board)
                 _max = board.columns.aggregate(m=Max("position"))["m"]
                 max_pos = 0 if _max is None else _max + 1
+                serializer.recheck_class_limits_under_lock()
                 column = serializer.save(board=board, position=max_pos)
                 # A column created with its own staleness setting is audited
                 # against the board default, as an added lane is (#2913 AC-6).

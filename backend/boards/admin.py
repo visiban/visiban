@@ -15,7 +15,7 @@ from groups.broadcast import broadcast_group_event as _broadcast_group_event
 from . import broadcast as _broadcast
 from .models import (
     Board, BoardHealthChange, BoardMembership, Column, Swimlane, SwimlaneHealthChange, Label, Card, CardMovement,
-    CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardGateTransition, Notification,
+    CardComment, CardActivity, CustomFieldDefinition, CardAttachment, CardBlock, CardChecklist, CardGateTransition, Notification,
 )
 from .serializers import (
     BROADCAST_PAYLOAD_CONTEXT_KEY, BoardMembershipSerializer, BoardSerializer, ColumnSerializer, LabelSerializer,
@@ -41,7 +41,7 @@ from .services.share_links import record_share_link_updated, revoke_lapsed_share
 from .services.swimlane_team import remove_from_board_teams
 from .services.errors import (
     LinksChanged,
-    LIMIT_ERRORS, CardNotFound, EntryRequirementsUnmet, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
+    LIMIT_ERRORS, CardNotFound, ClassWipHardBlocked, ClassWipLimitExceeded, EntryRequirementsUnmet, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
     SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded, WipHardBlocked, WipLimitExceeded,
 )
 from .views._helpers import (
@@ -127,6 +127,18 @@ def _limit_error_message(exc):
             f'Swimlane "{exc.swimlane_name}" would exceed its weight limit '
             f"({exc.current_weight} + {exc.card_weight} > {exc.weight_limit}). Raise the "
             "limit, or override it as a board admin through the API with ?force=true."
+        )
+    if isinstance(exc, ClassWipHardBlocked):
+        return (
+            f'Column "{exc.column_name}" is at its {exc.class_name} limit ({exc.current_count}/'
+            f"{exc.wip_limit}) and the board enforces hard WIP limits, so no role "
+            "can add a card of that class to it. Move one out or raise the limit first."
+        )
+    if isinstance(exc, ClassWipLimitExceeded):
+        return (
+            f'Column "{exc.column_name}" is at its {exc.class_name} limit ({exc.current_count}/'
+            f"{exc.wip_limit}). Raise the limit, or override it as a board admin "
+            "through the API with ?force=true."
         )
     if isinstance(exc, WipHardBlocked):
         return (
@@ -725,11 +737,30 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
 
 class ColumnAdminForm(ColorAdminFormMixin, forms.ModelForm):
-    """Column form that applies the API's hex color rule (#2100)."""
+    """Column form that applies the API's hex color rule (#2100) and its class
+    limit rule (#1103)."""
 
     class Meta:
         model = Column
         fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        value, board = cleaned.get("class_wip_limits"), cleaned.get("board")
+        if value is not None:
+            from .services.class_limits import ClassLimitsInvalid, clean_class_limits, current_class_field
+
+            stored = (
+                Column.objects.filter(pk=self.instance.pk).values_list("class_wip_limits", flat=True).first()
+                if self.instance.pk else None
+            )
+            try:
+                cleaned["class_wip_limits"] = clean_class_limits(
+                    value, field=current_class_field(board.pk) if board is not None else None, stored=stored,
+                )
+            except ClassLimitsInvalid as exc:
+                self.add_error("class_wip_limits", str(exc))
+        return cleaned
 
 
 class LabelAdminForm(ColorAdminFormMixin, forms.ModelForm):
@@ -825,17 +856,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         # was_done: the form has already written the new values onto obj.
         from types import SimpleNamespace
 
-        from .services.setting_changes import column_policy_value
+        from .services.setting_changes import column_class_limits_value, column_policy_value
 
         # Entry requirement mode (``entry_enforcement``) is a form field here.
         old_requirements = setting_changes.column_requirements_value(obj) if change else None
-        stored_policy, stored_last_is_work = (
-            Column.objects.filter(pk=obj.pk).values_list("policy", "last_sub_column_is_work").first()
+        stored_policy, stored_last_is_work, stored_class_limits = (
+            Column.objects.filter(pk=obj.pk)
+            .values_list("policy", "last_sub_column_is_work", "class_wip_limits").first()
             if change else None
-        ) or (None, False)
+        ) or (None, False, None)
         settings_before = {
             "is_done": was_done, "policy": column_policy_value(SimpleNamespace(policy=stored_policy)),
             "last_sub_column_is_work": stored_last_is_work,
+            "class_wip_limits": column_class_limits_value(SimpleNamespace(class_wip_limits=stored_class_limits)),
         }
         rollup_before = column_rollup_state(obj.board)
         old_board = (
@@ -1546,6 +1579,14 @@ class BoardAdminForm(RowVersionFormMixin, forms.ModelForm):
         if "allowed_priorities" in self.fields:
             self.fields["allowed_priorities"].help_text = (
                 "Deprecated. This setting has no effect: card priorities are not restricted."
+            )
+        # #1103: only this board's dropdowns, the API's rule. The stored field
+        # stays selectable after a retype, as the API accepts it unchanged.
+        if "class_of_service_field" in self.fields:
+            self.fields["class_of_service_field"].queryset = CustomFieldDefinition.objects.filter(
+                Q(field_type=CustomFieldDefinition.FieldType.DROPDOWN)
+                | Q(pk=self.instance.class_of_service_field_id),
+                board_id=self.instance.pk,
             )
         # #1725: a stored export_min_role outside the allowed set (only a
         # direct ORM or shell write can leave one) has no matching <option>,

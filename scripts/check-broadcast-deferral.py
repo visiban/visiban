@@ -269,20 +269,22 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
     ),
     "backend/boards/views/custom_fields.py::CustomFieldDefinitionViewSet._send": (
         "board.updated from CustomFieldDefinitionViewSet when a deleted number "
-        "field was the board's swimlane_rollup_field (#2275). The loop runs over "
+        "field was the board's swimlane_rollup_field (#2275), or a deleted "
+        "dropdown its class_of_service_field (#1103). The loop runs over "
         "serialize_boards_for_broadcast([board_id]) — exactly one board — and "
         "sends that board's channel frame plus its group channel frame, so it is "
         "a one-iteration loop, not a per-row storm. Deferred with on_commit."
     ),
     "backend/boards/views/custom_fields.py::CustomFieldDefinitionViewSet._broadcast_tracks_removed": (
-        "One column.updated per column that lost a stage track, then one "
-        "swimlane.updated per lane that lost a track exception, when a "
-        "dimension field is deleted (#2361). All frames go to the one board "
+        "When a dimension field is deleted (#2361), one column.updated per "
+        "column that lost a stage track, then one swimlane.updated per lane "
+        "that lost a track exception. When a choice save rewrites class limits "
+        "(#1103), one column.updated per column it changed. All frames go to the one board "
         "channel, but each carries that column's or lane's own serializer "
         "payload, so they cannot be collapsed into one (same shape as "
         "services/stages.py::record_lane_updates). record_board_event() defers "
         "each publish with on_commit. Bounded by the columns and lanes that "
-        "referenced the one deleted field."
+        "referenced the one saved or deleted field."
     ),
     "backend/boards/views/field_sets.py::broadcast_requirement_columns": (
         "One column.updated per column whose set-complete entry requirement a "

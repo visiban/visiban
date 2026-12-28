@@ -140,8 +140,8 @@ A JSON export backs up one board's configuration and cards. Since 1.3 a test che
 
 **Carried:**
 
-- **Board:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage, allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names, and the "always show column rules" lock)
-- **Columns:** with their limits, policies, staleness days and **Never stale** switch, sub-columns, what the last sub-column counts as, checks and entry requirements
+- **Board:** the board's name, description and settings (time zone, commitment column, health pin and its settings, card sections, weight and WIP enforcement, assignee override, parent names, default view, swimlane rollup field, class of service field, lane details cap, and since 1.3 the staleness threshold and stale warning percentage, allowed priorities, `enforce_wip_limits`, `enforce_wip_hard`, card density, the WIP-at-limit indicator and row chip field names, and the "always show column rules" lock)
+- **Columns:** with their limits (since 1.3 also the [class limits](board-column-limits.md#class-of-service-limits) that apply), policies, staleness days and **Never stale** switch, sub-columns, what the last sub-column counts as, checks and entry requirements
 - **Swimlanes:** with their limits, health pin, team, fields and check exceptions
 - **Definitions:** labels; card and swimlane custom fields, checks and field sets; computed values
 - **Cards:** with their fields, check plans, checklist, comments, blocks, relations, pull request link, movement, activity and gate history

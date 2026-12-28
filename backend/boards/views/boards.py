@@ -721,6 +721,7 @@ class BoardViewSet(
             # Same for the rollup field (#2275): a field deleted or retyped
             # after validation is a 400 here, not an IntegrityError at commit.
             serializer.recheck_rollup_field_under_lock(board)
+            serializer.recheck_class_field_under_lock(board)
             # Lane details cap (#2439): materializes a legacy board's tiers and
             # refuses a cap below the Details count, against the locked rows.
             serializer.recheck_lane_details_cap_under_lock(board)

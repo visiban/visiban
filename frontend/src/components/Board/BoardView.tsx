@@ -6835,6 +6835,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     abbreviation={columnAbbreviations.get(col.id)}
                     onToggleCollapse={() => toggleCollapsedColumn(col.id)}
                     hardWipEnforced={board.enforce_wip_hard}
+                    wipEnforced={board.enforce_wip_limits || board.enforce_wip_hard}
+                    classOfServiceField={board.class_of_service_field}
                     showWipAtLimit={board.show_wip_at_limit}
                     // No lane at all (every lane hidden or filtered out) means nothing could hear the
                     // request, so the control is withheld rather than left dead. Collapsed lanes still

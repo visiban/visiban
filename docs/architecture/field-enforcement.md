@@ -38,6 +38,7 @@ These fields are why this page exists. Each gap and scaffold has a tracking issu
 | `Column.weight_limit` | Binding (import exempt by design) | Column weight stays within budget | Same paths as `wip_limit`, plus raising a card's `weight` | — (by design) |
 | `Column.policy` | Advisory (by design) | Entry criteria and a definition of done for the column | Stored, validated (shape only) and shown, never enforced | — (by design) |
 | `Column.entry_enforcement` | Binding (import exempt by design) | How the column's [entry requirements](../features/entry-requirements.md) are enforced | `warn` (default), `block` or `hard` | — (by design) |
+| `Column.class_wip_limits` | Binding (import exempt by design) | At most N active cards of a class of service in the column | Checked with the column's `wip_limit`, plus changing a card's class in place; a dropdown named by `Board.class_of_service_field` is the class (1.3+) |
 | `Swimlane.wip_limit` | Binding (import exempt by design) | At most N active cards in the swimlane's counted columns | Checked on every API card write path that adds a card to the counted columns from outside them | — (by design) |
 | `Swimlane.weight_limit` | Binding (import exempt by design) | The swimlane's counted weight stays within budget | Same paths as `Swimlane.wip_limit`, plus raising a card's `weight` | — (by design) |
 | `Swimlane.limit_enforcement` | Binding | How the swimlane's own limits are enforced | `block` (admin override, or the card's assignee when enabled), `hard` (no override for the WIP limit), or `null` to inherit the board's three flags, as a column does | — (#1150) |
@@ -68,6 +69,7 @@ These fields are why this page exists. Each gap and scaffold has a tracking issu
     - `warn` lets a move, create or restore through and records the unmet list on the movement.
     - `block` returns `409 entry_requirements_unmet` unless a board admin overrides it with a reason (or the card's assignee, when the board switch is on). `hard` returns the same 409 with no override.
     - It is checked on every API card write path that adds an active card to the column, including MCP, where block acts as hard. It is read-only on the column; set it with `PUT .../columns/{id}/entry-requirements/`. Board import restores it as exported and is not checked.
+- **`Column.class_wip_limits`:** follows `Board.enforce_wip_limits` and `enforce_wip_hard`. A class change that leaves a limited class, or keeps it, is never refused. Limits written for a field that is no longer the board's class field are inactive.
 - **`Swimlane.wip_limit`:**
     - It is checked by the same helper, `enforce_column_limits()`. The paths are move (from another swimlane, or from an uncounted column of this one), create (REST and MCP), restore from archive, and the Django admin card form.
     - A move between two counted columns of one swimlane never trips it. It is enforced per `Swimlane.limit_enforcement`. Board import restores it as exported and does not check it.

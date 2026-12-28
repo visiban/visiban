@@ -219,6 +219,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
             onSave={(v) => props.onSave(definition.id, v)}
             onLateFailure={props.onLateFailure && ((err) => props.onLateFailure?.(definition.id, err))}
             fieldSetCell
+            isAdmin={props.isAdmin}
           />
           {props.requiredFor?.fieldIds.has(definition.id) && <RequiredToEnter label={props.requiredFor.label} />}
         </div>

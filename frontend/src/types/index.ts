@@ -541,6 +541,10 @@ export interface Column {
   /** Time in the last sub-column counts as work, not waiting (#3493). Absent (an older server) reads as
    *  `false`. Read it through `waitSubColumnIndex` in `utils/stages.ts`. Never on `PublicColumn`. */
   last_sub_column_is_work?: boolean;
+  /** Most cards of each class of service this column holds (#1103), or `null`. Applies only while
+   *  `field` is the board's `class_of_service_field`; read it through `utils/classLimits.ts`.
+   *  Always sent by the server since 1.3; optional for older fixtures. Never on `PublicColumn`. */
+  class_wip_limits?: ClassWipLimits | null;
   /** Read-only (#2913): the threshold that applies, from the server's one
    *  resolver. `null` = never stale (see `staleness_source`). Read it through
    *  `effectiveStaleDays` in `utils/staleness.ts`, never directly. */
@@ -652,8 +656,8 @@ export interface CardGateTransition {
 
 /** A column as the anonymous share link serves it (`PublicColumnSerializer`,
  *  nested on `BoardPublic.columns`): every `Column` field except `policy`
- *  (#1101), the entry requirements (#1923) and the four staleness fields
- *  (#2913, security-invariants Rule 10). A dedicated interface rather than `Omit<>`, so the
+ *  (#1101), the entry requirements (#1923), the class limits (#1103) and the four
+ *  staleness fields (#2913, security-invariants Rule 10). A dedicated interface rather than `Omit<>`, so the
  *  serializer-ts-parity gate can compare it (the #1296 `PublicSwimlane`
  *  precedent). */
 export interface PublicColumn {
@@ -2371,6 +2375,9 @@ export interface Board {
    * away from number keeps its id here; the band hides the rollup then.
    */
   swimlane_rollup_field: number | null;
+  /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
+   *  for none. Optional for fixtures and older servers; absent reads as null. */
+  class_of_service_field?: number | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first
@@ -2660,6 +2667,9 @@ export interface BoardFull {
    * away from number keeps its id here; the band hides the rollup then.
    */
   swimlane_rollup_field: number | null;
+  /** #1103 — id of the dropdown card field whose choices are the board's classes of service, or null
+   *  for none. Optional for fixtures and older servers; absent reads as null. */
+  class_of_service_field?: number | null;
   /**
    * #2050 — uid of the column where cycle time and WIP age start (the
    * commitment point), or null for the flow-metric ADR's default (the first
@@ -4514,6 +4524,12 @@ export interface GroupMoveResult {
   history_entry_id: number;
   undo_expires_at: string;
   cards_unassigned: number;
+}
+
+/** `Column.class_wip_limits` (#1103): limits per choice of the dropdown whose id is `field`. */
+export interface ClassWipLimits {
+  field: number;
+  limits: Record<string, number>;
 }
 
 /**
