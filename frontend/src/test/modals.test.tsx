@@ -198,7 +198,7 @@ describe('CreateBoardModal', () => {
     await user.type(nameInput, 'My Board')
     await user.click(screen.getByLabelText('Set as my default board'))
     await user.click(screen.getByText('Create Board'))
-    expect(onConfirm).toHaveBeenCalledWith('My Board', 'simple_kanban', '', true)
+    expect(onConfirm).toHaveBeenCalledWith('My Board', 'simple_kanban', '', true, false)
   })
 
   it('passes setAsDefault=false by default', async () => {
@@ -209,7 +209,55 @@ describe('CreateBoardModal', () => {
     const nameInput = screen.getByPlaceholderText(/e.g. Q3 Pipeline/i)
     await user.type(nameInput, 'My Board')
     await user.click(screen.getByText('Create Board'))
-    expect(onConfirm).toHaveBeenCalledWith('My Board', 'simple_kanban', '', false)
+    expect(onConfirm).toHaveBeenCalledWith('My Board', 'simple_kanban', '', false, false)
+  })
+
+  describe('example cards (#970)', () => {
+    const HINT = 'They show how to move, open, and archive a card. You can clear them in one click.'
+    const BLANK_HINT = 'Pick a template with columns to add example cards.'
+    const LANE_HELP = "Example cards need a swimlane. If you leave this blank, we'll add one named General."
+    const openModal = async (props: { hasNoBoards?: boolean } = {}) => {
+      const onConfirm = vi.fn().mockResolvedValue(undefined)
+      render(<CreateBoardModal onConfirm={onConfirm} onCancel={vi.fn()} {...props} />)
+      await screen.findByText('Sales Pipeline')
+      return { onConfirm, user: userEvent.setup(), box: screen.getByRole('checkbox', { name: 'Add three example cards' }) }
+    }
+
+    it('starts unchecked, and checked for someone with no boards; the hint describes it', async () => {
+      const { box } = await openModal()
+      expect(box).not.toBeChecked()
+      expect(box).toHaveAccessibleDescription(HINT)
+      expect(screen.queryByText(LANE_HELP)).not.toBeInTheDocument()
+    })
+
+    it('sends the choice, and says what a blank swimlane name does', async () => {
+      const { box, user, onConfirm } = await openModal({ hasNoBoards: true })
+      expect(box).toBeChecked()
+      expect(screen.getByText(LANE_HELP)).toBeInTheDocument()
+      const lane = screen.getByPlaceholderText('e.g. Engineering')
+      await user.type(lane, 'Team A')
+      expect(screen.queryByText(LANE_HELP)).not.toBeInTheDocument()
+      await user.type(screen.getByPlaceholderText(/e.g. Q3 Pipeline/i), 'My Board')
+      await user.click(screen.getByText('Create Board'))
+      expect(onConfirm).toHaveBeenCalledWith('My Board', 'simple_kanban', 'Team A', false, true)
+    })
+
+    it('a blank template turns it off and sends false; switching back restores the choice', async () => {
+      const { box, user, onConfirm } = await openModal({ hasNoBoards: true })
+      await user.click(screen.getByText('Blank Board').closest('label')!)
+      expect(box).toBeDisabled()
+      expect(box).not.toBeChecked()
+      expect(box).toHaveAccessibleDescription(BLANK_HINT)
+      expect(screen.queryByText(LANE_HELP)).not.toBeInTheDocument()
+      await user.type(screen.getByPlaceholderText(/e.g. Q3 Pipeline/i), 'My Board')
+      await user.click(screen.getByText('Create Board'))
+      expect(onConfirm).toHaveBeenLastCalledWith('My Board', 'blank', '', false, false)
+      await user.click(screen.getByText('Sales Pipeline').closest('label')!)
+      expect(box).toBeEnabled()
+      expect(box).toBeChecked()
+      await user.click(box)
+      expect(box).not.toBeChecked()
+    })
   })
 
   it('shows submission error when onConfirm rejects (#486)', async () => {

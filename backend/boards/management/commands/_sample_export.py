@@ -34,7 +34,9 @@ when it serves the two samples as one group export.
 
 A ``gallery`` dict is ``{"id", "order", "title", "summary", "swimlane_theme",
 "highlights"}``; ``id`` is the manifest id and the file name, a persisted
-contract that is never renamed, and ``title`` is the board's name.
+contract that is never renamed, and ``title`` is the board's name. A sample that
+is also a recipe, a setup for one job (#2978), adds ``recipe``: ``{"job": str,
+"uses": [str], "leaves_out": [str]}``.
 """
 
 import collections
@@ -103,6 +105,7 @@ _MENTION_RE = re.compile(r"@(" + "|".join(PERSONA_TO_SAMPLE_USER) + r")\b")
 _PROSE_KEYS = frozenset({"title", "description", "body", "text", "name", "notes", "note", "card_title", "help_text"})
 
 _REQUIRED_GALLERY_KEYS = ("id", "order", "title", "summary", "swimlane_theme", "highlights")
+_RECIPE_KEYS = {"job", "uses", "leaves_out"}
 
 
 def remap_personas(value, key=None):
@@ -215,6 +218,11 @@ def gallery_specs(specs):
         # that name in the import dialog.
         if spec["gallery"]["title"] != spec["name"]:
             raise ValueError(f"{spec['name']}: gallery title is {spec['gallery']['title']!r}, not the board's name")
+        # The gallery shows every part of a recipe, so one with a part missing would
+        # reach the dialog half empty.
+        recipe = spec["gallery"].get("recipe")
+        if recipe is not None and (set(recipe) != _RECIPE_KEYS or not all(recipe.values())):
+            raise ValueError(f"{spec['name']}: a recipe needs a job, uses and leaves_out, all filled in")
     ids = [s["gallery"]["id"] for s in found]
     if len(ids) != len(set(ids)):
         raise ValueError(f"duplicate gallery ids: {sorted(ids)}")
@@ -331,6 +339,10 @@ def sample_bundle(parent, child, parts, admin):
             for b, board in enumerate(boards) for card, rows in sorted(parts[board.pk].link_rows.items())
         ],
     }
+    # A child board can have a second parent board (#2978): the history of its links to
+    # that one names no card in this file.
+    linked = {tuple(link[end]) for link in bundle["links"] for end in ("parent", "child")}
+    bundle["activities"] = [entry for entry in bundle["activities"] if (entry["board"], entry["card"]) in linked]
     body = sample_boards.assemble_bundle(bundle, *(parts[board.pk].json_bytes for board in boards))
     return {**bundle, "sha256": hashlib.sha256(body).hexdigest()}
 
@@ -362,6 +374,7 @@ def manifest_entry(gallery, json_bytes, bundle=None):
         "includes": _includes(data),
         "file": f"{gallery['id']}.json",
         "order": gallery["order"],
+        "recipe": gallery.get("recipe"),
         "sha256": hashlib.sha256(json_bytes).hexdigest(),
         "schema_version": data["schema_version"],
         "date_anchor": data["date_anchor"],

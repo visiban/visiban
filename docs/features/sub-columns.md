@@ -133,4 +133,4 @@ Select **Dismiss**, or press Escape while the tip has focus, to retire it. Dismi
 
 Using the concept retires its tip too: moving a card between a column's steps (sub-columns), setting one of the column's checks on a card (checks in a column), or moving a card into a column that has entry requirements (entry requirements). Changing any check's value or plan on a card retires the pinned checks tip. The child cards tip retires only when you dismiss it. In the public demo a dismissal lasts until the page reloads.
 
-In **Column details** (the read-only view members and collaborators get), the **Sub-columns & checks** section is listed only for a column that has either; board admins always see it.
+In **Column details** (the read-only view members and collaborators get), the **Sub-columns & checks** section is listed only for a column that has either; board admins always see it. Under the sub-column and check names it says what each one is, with a link to this page. The column header's tooltip says the same, for a column that shows sub-columns or has checks *(1.3+)*.

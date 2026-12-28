@@ -325,8 +325,8 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     loadAll(true);
   };
 
-  const handleCreateBoard = async (name: string, template: string, swimlaneName: string, setAsDefault: boolean) => {
-    const board = await createBoard({ name, template, swimlane_name: swimlaneName });
+  const handleCreateBoard = async (name: string, template: string, swimlaneName: string, setAsDefault: boolean, exampleCards: boolean) => {
+    const board = await createBoard({ name, template, swimlane_name: swimlaneName, example_cards: exampleCards });
     setBoards((prev) => [board, ...prev]);
     shellAddBoard(board);
     setCreatingBoard(false);
@@ -870,6 +870,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           onConfirm={handleCreateBoard}
           onCancel={() => setCreatingBoard(false)}
           user={user}
+          hasNoBoards={isLoaded && !loadFailed && boards.length === 0}
         />
       )}
 

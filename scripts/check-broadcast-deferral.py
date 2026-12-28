@@ -205,6 +205,14 @@ NO_BROADCAST_BY_DESIGN: dict[str, str] = {
         "and nothing else (see docs/api/websockets.md). The asymmetry is the "
         "leak boundary, not an oversight."
     ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view [delete,put]": (
+        "My view (#2705) is private to request.user: no other member's screen "
+        "depends on it, and the owner ruled it is neither broadcast nor in Activity. "
+        "The owner's other open tabs read it on their next load."
+    ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view_seen [post]": (
+        "Same private row as lane_view: what the caller has already looked at."
+    ),
 }
 
 # Fan-outs that legitimately call an emit function inside a loop, because the
@@ -217,6 +225,13 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "already applies, as the custom-field endpoints send them. There is no list-valued "
         "field event, and adding one would be a new event type. record_board_event() defers "
         "each to on_commit."
+    ),
+    "backend/boards/services/example_cards.py::clear_example_cards": (
+        "One card.deleted per archived example card cleared (#970), the event a normal "
+        "card delete sends and every client already applies, each naming its own card. "
+        "Bounded by the three example cards a board is created with, once in the "
+        "board's life. There is no list-valued card.deleted. record_board_event() "
+        "defers each to on_commit."
     ),
     "backend/boards/views/boards.py::BoardViewSet._broadcast_limit_rows": (
         "One column.updated / swimlane.updated per column or lane whose limit a "

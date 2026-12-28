@@ -15,7 +15,7 @@ Enterprise is what is left: features that people will not build and maintain the
 
 **Why it matters:** this page records each feature's classification and its rulings. Check the [Classification table](#classification-table) before building or documenting anything that might be Enterprise.
 
-**Go deeper:** [Detailed rulings](#detailed-rulings) for split features, [OSS extension points](open-core-boundary-extension-points.md#oss-extension-points-implementation-status) for what Enterprise plugs into.
+[Detailed rulings](#detailed-rulings) for split features, [OSS extension points](open-core-boundary-extension-points.md#oss-extension-points-implementation-status) for what Enterprise plugs into.
 
 ---
 

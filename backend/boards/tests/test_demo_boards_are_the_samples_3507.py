@@ -37,8 +37,9 @@ SPECS = {spec["name"]: spec for spec in BOARDS}
 #: The one board that stays plain on purpose (owner decision on #3507).
 PLAIN = "Simple Kanban"
 
-#: Four plain columns, a WIP limit and a health status, and nothing else of the 1.3 structure (#3529).
-FOUR_COLUMNS = (connected.DEAL_SUPPORT, connected.DEAL_DESK)
+#: Four plain columns, a WIP limit and a health status (#3529), with the checks each has: Deal Desk is the
+#: work-intake recipe and has exactly one (#2978). Nothing else of the 1.3 structure.
+FOUR_COLUMNS = {connected.DEAL_SUPPORT: [], connected.DEAL_DESK: ["Finance approval"]}
 
 #: Ids are a public API contract: the import endpoint takes them.
 FIRST_TWELVE_IDS = (
@@ -66,17 +67,17 @@ def _sub_column(data, card):
 
 
 #: Columns past a check's stage where no card has an answer: a lost deal or a
-#: refusal keeps the blank it had, and a matter sent back for clarification has none yet.
+#: refusal keeps the blank it had, and a matter or a request that was sent back has none yet.
 UNANSWERED = {
     connected.OVERLAY: ("Lost",), "Sales Pipeline": ("Closed Lost",), "Customer Success": ("Churned",),
     "Hiring & Recruiting": ("Rejected",), "Legal & Compliance": ("Needs Clarification", "Denied"),
+    connected.DEAL_DESK: ("Needs changes",),
 }
 
 #: Boards where some cards past the stage passed the check and some never needed it.
-#: Sales Territory's check has no "not needed" answer.
 BOTH_ANSWERS_PAST_THE_STAGE = (
     connected.OVERLAY, "Software Team", "Property Management", "Construction", "Content Moderation",
-    "Logistics Exceptions", "Customer Implementation",
+    "Logistics Exceptions", "Customer Implementation", connected.DEAL_DESK,
 )
 
 
@@ -137,7 +138,8 @@ class StructureOnEverySampleTests(SimpleTestCase):
                     self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], None))
                     continue
                 if name in FOUR_COLUMNS:
-                    self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], [], [], "at_risk"))
+                    self.assertEqual((split, checks, data["field_sets"], data["health_status"]), ([], FOUR_COLUMNS[name], [], "at_risk"))
+                    self.assertFalse([c for c in data["columns"] if c["entry_requirements"]])
                     continue
                 self.assertTrue(split)
                 self.assertTrue(all(2 <= len(c["sub_columns"]) <= 4 for c in split))
@@ -244,6 +246,7 @@ class StructureOnEverySampleTests(SimpleTestCase):
             ("Customer Success", "Renewal", "Renewal", "Executive review", "Requested", "four renewals score below 30", 4),
             ("Content Production", "Internal Review", "Final Approval", "Legal check", "With legal", "three pieces", 3),
             ("Infrastructure & DevOps", "Change Window", "Change Window", "Change approval", "Awaiting approval", "three changes", 3),
+            (connected.LAUNCH, "Sign-offs", "Sign-offs", "Security sign-off", "Waiting", "two releases wait on security", 2),
         ):
             with self.subTest(name):
                 note, _cards, _limit = facts(name, column)
@@ -347,12 +350,6 @@ class StructureOnEverySampleTests(SimpleTestCase):
         permit = next(c for c in cards[name] if c["title"] == "Permit amendment for revised footings")
         self.assertTrue(permit["swimlane"].startswith("Elm Street") and _past_due(permit))
 
-        name = "Sales Territory"
-        self.assertEqual(note[name], "Pinecrest has three open items past due, more than any other account.")
-        late = collections.Counter(c["swimlane"] for c in cards[name] if _past_due(c)).most_common(2)
-        self.assertEqual(late[0], ("Pinecrest Manufacturing", 3))
-        self.assertLess(late[1][1], 3)
-
         name = "Content Moderation"
         self.assertEqual(note[name], "In Review is two over its limit of 12, and four escalations wait on legal review.")
         self.assertEqual(over(name, "In Review"), 2)
@@ -391,9 +388,6 @@ class StructureOnEverySampleTests(SimpleTestCase):
             ("Software Team", "Infrastructure"): (
                 "Nightly backups upload and the restore drill is booked", "Automated database backups to S3", "restore",
             ),
-            ("Sales Territory", "Brightwater Health"): ("The pilot environment is ready", "Radiology department pilot", "pilot environment"),
-            ("Sales Territory", "Kestrel Aerospace"): ("Three more engineering teams want in", "Engineering org expansion", "three more"),
-            ("Sales Territory", "Pinecrest Manufacturing"): ("Our champion moved to another role", None, "champion"),
             ("Logistics Exceptions", "SHP-25102"): ("The customer chose a replacement shipment", "Pallet damaged at cross-dock", "replacement"),
             ("Logistics Exceptions", "SHP-25544"): (
                 "The delivery is past due: the store was closed on arrival", "Consignee closed on arrival", "closed",
@@ -515,7 +509,7 @@ class LinkedCardsAgreeTests(SimpleTestCase):
     SALES = (connected.OVERLAY, connected.PIPELINE)
 
     #: The parent's stage at which its children's work goes on. A deal has none: it needs help at any open stage.
-    UNDER_WAY = {connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build"}
+    UNDER_WAY = {connected.PROGRAM_BOARD_NAME: "In Delivery", connected.ROADMAP: "In Build", connected.LAUNCH: "In Build"}
 
     def test_every_pair(self):
         data = {name: _sample(name) for name in set(connected.DEFAULT_CHILD_BOARDS) | set(connected.DEFAULT_CHILD_BOARDS.values())}
@@ -601,7 +595,7 @@ class LinkedCardsAgreeTests(SimpleTestCase):
                 self.assertEqual([c["name"] for c in data["columns"] if c["is_done"]], columns[-1:])
                 self.assertEqual([s["name"] for s in data["swimlanes"]], lanes)
 
-    #: The two boards whose lanes were wrong: (parent lane, child lane) of every linked pair, by child (#3529).
+    #: (parent lane, child lane) of every linked pair whose parent is not a deal, by child (#3529, #2978).
     LANES = {
         "Webhook retry with exponential backoff": ("Integrations", "API"),
         "Manual replay of failed webhook deliveries": ("Integrations", "API"),
@@ -616,6 +610,14 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         "Add CSP headers to the web app": ("Compliance & Security", "Security"),
         "Push notification for cards assigned to me": ("Collaboration", "Mobile"),
         "Keyboard shortcut that opens the command palette": ("Core Platform", "Web App"),
+        "Biometric unlock for the saved session": ("Mobile app", "Mobile"),
+        "Return 410 Gone for the retired v0 endpoints": ("Public API", "API"),
+        "Migration guide for the retired v0 endpoints": ("Public API", "Developer Docs"),
+        "Idempotency keys for card creation": ("Public API", "API"),
+        "Document the idempotency key header": ("Public API", "Developer Docs"),
+        "Load test the card move endpoint at 500 concurrent users": ("Web app", "Quality"),
+        "Threat model for the new sharing feature": ("Web app", "Security"),
+        "Review file upload limits and allowed types": ("Web app", "Security"),
         "Upgrade PostgreSQL 15 to 16": ("Reliability", "Infrastructure"),
         "Automated database backups to S3": ("Reliability", "Infrastructure"),
         "Add health check for the load balancer": ("Reliability", "API"),
@@ -797,7 +799,7 @@ class LinkedCardsAgreeTests(SimpleTestCase):
         self.assertNotIn("Shipped", {stage[p] for p in parents})
 
     def test_an_initiative_or_feature_under_way_has_a_child_under_way(self):
-        for board in (connected.PROGRAM_BOARD_NAME, connected.ROADMAP):
+        for board in self.UNDER_WAY:
             data, child_data = _sample(board), _sample(connected.DEFAULT_CHILD_BOARDS[board])
             first = child_data["columns"][0]["name"]
             column = {c["title"]: c["column"] for c in _active(child_data)}
@@ -981,9 +983,6 @@ class FieldValuesArePlausibleTests(SimpleTestCase):
             means.append(sum(values) / len(values))
         self.assertEqual(means, sorted(means))
         self.assertEqual(set(forecast["Closed Won"]), {"Closed won"})
-        stages = self._values("Sales Territory", "Stage")
-        for column, values in stages.items():
-            self.assertEqual("Closed won" in values, column == "Done", column)
 
     def test_project_progress_differs_from_card_to_card(self):
         done = self._values("Project Delivery", "Percent complete")
@@ -1010,8 +1009,6 @@ class FieldValuesArePlausibleTests(SimpleTestCase):
                 values = card["custom_field_values"]
                 self.assertEqual(values["Unit"].lower(), place.removeprefix("unit ").lower())
                 self.assertIn(values.get("Vendor"), (None, fill._REPAIRS[subject][0]))
-        for card in _active(_sample("Sales Territory")):
-            self.assertGreaterEqual(float(card["custom_field_values"].get("Deal value", 24000)), 24000, card["title"])
         for card in _active(_sample("Customer Implementation")):
             environment = card["custom_field_values"].get("Environment")
             self.assertEqual(environment == "Production", card["column"] == "Live", card["title"])
@@ -1022,7 +1019,6 @@ class FieldValuesArePlausibleTests(SimpleTestCase):
             ("Property Management", "Kitchen sink leaking under cabinet", "Awaiting parts"),
             ("Software Team", "Paginate movement history", "Code review"),
             ("Construction", "Soil compaction testing", "Inspection"),
-            ("Sales Territory", "Proposal for the APAC plants", "Proposal out"),
             ("Logistics Exceptions", "Pallet damaged at cross-dock", "Contact carrier"),
         ):
             data = _sample(name)

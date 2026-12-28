@@ -1165,8 +1165,8 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     }
   };
 
-  const handleCreateBoard = async (name: string, template: string, swimlaneName: string, _setAsDefault: boolean) => {
-    const board = await createGroupBoard(groupId, { name, template, swimlane_name: swimlaneName });
+  const handleCreateBoard = async (name: string, template: string, swimlaneName: string, _setAsDefault: boolean, exampleCards: boolean) => {
+    const board = await createGroupBoard(groupId, { name, template, swimlane_name: swimlaneName, example_cards: exampleCards });
     // Through writeBoards, like a frame: a re-read in flight may predate the create (#2139).
     writeBoards(addBoardRow(board));
     shellAddBoard(board);

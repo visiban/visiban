@@ -254,6 +254,15 @@ describe('columnTooltipLines / columnStatSentence (#2926)', () => {
     expect(columnTooltipLines(entry3).slice(-1)).toEqual(["3 cards don't meet them"])
     expect(columnStatSentence(entry3)).toBe("13 of 23 cards, weight 45 of 81, 3 cards don't meet entry requirements")
   })
+  it('#3260 — says what sub-columns and checks are only where the column has them, never in the sentence', () => {
+    const subs = 'Sub-columns are steps inside this column, from left to right.'
+    const checks = 'Checks are things every card here needs settled. Each one is open, done, or not applicable.'
+    expect(columnTooltipLines({ ...base, showsSubColumns: true, hasChecks: true }).slice(-2)).toEqual([subs, checks])
+    expect(columnTooltipLines({ ...base, showsSubColumns: true })).not.toContain(checks)
+    expect(columnTooltipLines({ ...base, hasChecks: true })).not.toContain(subs)
+    expect(columnTooltipLines({ ...base, showsSubColumns: false, hasChecks: false })).toEqual(columnTooltipLines(base))
+    expect(columnStatSentence({ ...base, showsSubColumns: true, hasChecks: true })).toBe(columnStatSentence(base))
+  })
   it('#1075 — no entry text: unmet is ignored', () => {
     expect(columnTooltipLines({ ...base, entryText: null, entryUnmet: 4 })).toHaveLength(3)
     expect(columnStatSentence({ ...base, entryUnmet: 4 })).toBe('13 of 23 cards, weight 45 of 81')

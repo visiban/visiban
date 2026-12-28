@@ -3,11 +3,11 @@
 
 A scheduled job counts consecutive `0 findings` runs per gate and diff shape, and reports gates that hit 10 in a row (the yield watch, #1144).
 
-**Why it matters:** `/kaizen` (#1094) reads the MR `## Gates` ledger and computes per-gate yield, but only when someone remembers to run it. This is the same problem the memory-discipline rules describe: a signal that only has value if someone remembers to read it. The watch makes it continuous.
+`/kaizen` (#1094) reads the MR `## Gates` ledger and computes per-gate yield, but only when someone remembers to run it. This is the same problem the memory-discipline rules describe: a signal that only has value if someone remembers to read it. The watch makes it continuous.
 
 **Watch out:** It changes nothing on its own. It never edits `CLAUDE.md` or the fast-path table; that stays a reviewed change.
 
-**Go deeper:** [Kaizen fast-path proposal](kaizen-fastpath-proposal.md) (#1145) turns this state into a proposed table diff with cited evidence for that review.
+[Kaizen fast-path proposal](kaizen-fastpath-proposal.md) (#1145) turns this state into a proposed table diff with cited evidence for that review.
 
 <a id="running-it"></a>
 

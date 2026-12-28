@@ -225,9 +225,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // entry rule is in both only where the marker is (admin, Show column rules on, or cards failing it).
   const tooltipId = `col-tip-${column.id}`;
   const policyDescId = `col-policy-desc-${column.id}`;
-  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet };
+  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet, showsSubColumns: subCells.length > 0, hasChecks: (column.tracks?.length ?? 0) > 0, canRename: isAdmin };
   // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
-  const tooltipLines = isAdmin ? [...columnTooltipLines(columnStats), "Click to rename"] : columnTooltipLines(columnStats);
+  const tooltipLines = columnTooltipLines(columnStats);
   const statSentence = columnStatSentence(columnStats);
 
   // The hover/focus that opened the kebab never gets its mouseleave/blur once the menu unmounts and the edit

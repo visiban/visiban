@@ -17,6 +17,7 @@ vi.mock('../hooks/useIsPhoneViewport', () => ({ useIsPhoneViewport: () => phone.
 const FULL_ACCESS = "Full access to all boards. This account's board role doesn't apply."
 
 vi.mock('../api/boards', () => ({
+  getLaneOrderSummary: vi.fn(async () => ({ last_changed_by: 'Dana Okafor', last_changed_at: '2026-11-24T12:00:00Z', member_count: 14, own_order_count: 3 })),
   // #2208 — the Rules switch's blockers and the delete confirm's impact read.
   getChildrenSettingBlockers: vi.fn().mockResolvedValue({ child_cards: 0, parent_cards: 0, default_of: [] }),
   getDefaultChildBoardOptions: vi.fn().mockResolvedValue({ boards: [] }),

@@ -1,6 +1,6 @@
 # Read and transport rules
 
-This page holds 6 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview and admin-only thresholds.
+This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -299,6 +299,7 @@ fails closed.
 | Board relations read (#1387) | `boards/services/board_relations.py` `relations_for_board`; `boards/views/boards.py` `BoardViewSet.relations` | Any role on the board; both ends same-board and live; ids only. Absent from share links and MCP |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver`, `send_test` | A delivery is one change-feed row as a viewer reads it |
 | Board timeline (#446) | `boards/views/analytics.py` `BoardAnalyticsMixin.timeline`; `boards/services/timeline.py` `board_timeline_page` | Any board role, as each card's timeline. Entries come from `build_entries`, which the card timeline also uses; a deleted card shows its movements only. Tests: `boards/tests/test_board_timeline_446.py` |
+| My view, a user's own lane order (#2705) | `boards/services/lane_view.py`; `boards/views/boards.py` `BoardViewSet.lane_view` | REST only, keyed on `request.user`. No event, webhook, MCP tool or export carries it; admins read a count from `lane_order_summary` |
 | Override reason (#1923) | `boards/services/cards.py` `record_overrides`; `CardActivity` `override_used` | Same exposure as `Card.blocked_reason` |
 
 **WebSocket (group), Rule 10:**
@@ -612,6 +613,7 @@ The shared implementation is `boards/permissions.py`
 | Broadcast writers | `boards/views/swimlane_custom_fields.py` `perform_create`, `perform_update`, `reorder`; `boards/services/lane_field_tiers.py` `materialize` | Opt in to the unfiltered row with `BROADCAST_PAYLOAD_CONTEXT_KEY`, so admins' open tabs keep the config; the consumer and the feed redact it |
 | Board and group export | `boards/views/import_export.py` `_json_export_sections`, read by `_write_json_export` (`BoardImportExportMixin.export`) and `_json_export_document` (`boards/views/group_bundle.py` `export_group_bundle`) | An admin-only definition is left out of a non-admin's file whole |
 | Public share link | `boards/views/share.py` | Carries no swimlane field definitions |
+| My view sort (#2705) | `boards/services/lane_view.py` `_fields` | Carries no thresholds. An admin-only field is refused as a sort below admin, with the same `400` as a missing field; its name is not stored in the row, and is not returned after a demotion |
 | MCP | `mcp_server/tools.py` | Returns no swimlane field definitions |
 
 **REST list, retrieve and write responses:**
@@ -626,3 +628,34 @@ leaves admin-only definitions out.
 Tests: `boards/tests/test_swimlane_field_thresholds_2217.py` (role matrix on
 every surface, absent role and absent flag) and `webhooks/tests/test_dispatch.py`
 `RedactionParityTests`.
+
+## Rule 29: A HEAD request is the GET of the same URL
+
+*Since 1.3.* A `HEAD` request runs the code a `GET` runs, needs what the `GET`
+needs, answers with the same status and headers, and changes nothing a `GET`
+would not change. This holds for every credential (session, personal access
+token, API auth token) and in demo and maintenance mode. On a REST endpoint,
+`OPTIONS` answers with a description and doesn't run the handler.
+
+Why it is a rule: HTTP defines HEAD as a GET without a body, so views and
+permission checks need one read method.
+
+The shared implementation is `visiban/middleware.py` `HeadAsGetMiddleware`. It
+sits ahead of every middleware that reads the method, so no view opts in and
+none can opt out.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST, extension routes included | Every view the URLconf routes to | `HeadAsGetMiddleware`; the view, its permission classes and `accounts/authentication.py` `baseline_scopes_for` see `GET` |
+| Plain Django views (allauth pages, the Django admin, media, health probes) | Every view the URLconf routes to | `HeadAsGetMiddleware` |
+| Demo and maintenance mode | `visiban/middleware.py` `DemoModeMiddleware`, `MaintenanceModeMiddleware` | Run after `HeadAsGetMiddleware` |
+| `OPTIONS` on REST | DRF `APIView.options` | Answers with the endpoint's metadata; the handler does not run |
+| Static files | WhiteNoise, ahead of `HeadAsGetMiddleware` | Serves files only |
+| MCP | `mcp_server/asgi_mount.py` | Outside Django. A tool call is a JSON-RPC `POST`; `OPTIONS` answers the CORS preflight |
+| WebSocket | `visiban/asgi.py` | No request method; the consumers accept no writes |
+
+- `accounts.E011` fails startup if `MIDDLEWARE` drops the middleware or places it after one that reads the method.
+- A view tests `request.method == "GET"` for the read and needs no `HEAD` case. A `head` method defined on a view is not called.
+- The body of a streaming response runs after the middleware has returned, so it must not branch on the method.
+
+Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.

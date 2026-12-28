@@ -93,6 +93,7 @@ import { cardAddActions, cardSectionPresence, type CardAddActionKey } from "./ca
 import SectionSkeleton from "./SectionSkeleton";
 import { useKeyboardUp } from "../../hooks/useKeyboardUp";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { usePhoneLandscape } from "../../hooks/usePhoneLandscape";
 import CardPhoneBar from "./CardPhoneBar";
 import { columnRulesById } from "../../utils/columnRulesLine";
 import { cardMoveAccess } from "../../utils/cardMoveAccess";
@@ -324,6 +325,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const [justPosted, setJustPosted] = useState<CardComment | null>(null);
   const keyboardUp = useKeyboardUp();
   const isPhone = useIsPhoneViewport();
+  // The two never overlap (639px and 640px); a portrait phone wins if a test mocks every query as matching.
+  const isPhoneLandscape = usePhoneLandscape() && !isPhone;
   const latestComment = comments.reduce<CardComment | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
   const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<number | null>(null);
   const deleteCommentTriggerRef = useConfirmFocusReturn(confirmDeleteCommentId);
@@ -444,6 +447,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const checklistAddInFlight = useRef(false);
   const labelCreateInFlight = useRef(false);
   const [commentError, setCommentError] = useState<string | null>(null);
+  // #3561: the Card tab's composer is in use, on a phone in landscape (`composerShown`).
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerUploading, setComposerUploading] = useState(false);
+  const tabComposerRef = useRef<HTMLDivElement>(null);
+  const pressOutsideComposer = useRef(false);
+  const openedComposerByPress = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dueDateRef = useRef<HTMLInputElement>(null);
   // #3363: what the due-date input holds until blur or Enter saves it; null when it shows the card's date.
@@ -550,11 +559,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // Placement (#1914): anchored beside the card's column at >= 1280px, docked
   // to the right edge below that (or when there is no room or no card element
-  // to anchor to), full-screen at <= 640px. Re-placed when the card moves,
+  // to anchor to), full-screen at <= 640px and on a phone in landscape (#3561). Re-placed when the card moves,
   // including between sub-columns of one stage (gates_passed, #2540).
   // "Dock to edge" (#1915) pins the sheet to the right edge at any width above 640px.
   const [dockedPref, setDockedPref] = useCardSheetDockedPref();
-  const sheet = useCardSheetPlacement(card.id, `${card.column}:${card.swimlane}:${card.gates_passed ?? 0}`, dockedPref);
+  const sheet = useCardSheetPlacement(card.id, `${card.column}:${card.swimlane}:${card.gates_passed ?? 0}`, dockedPref, undefined, isPhoneLandscape);
   const { placement } = sheet;
 
   // Focus moves to the close button on open (#1914); the dialog is announced
@@ -881,11 +890,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   useLayoutEffect(() => {
     updateBodyShadows();
     const scroller = bodyScrollRef.current;
-    const content = scroller?.firstElementChild;
-    if (!scroller || !content || typeof ResizeObserver === "undefined") return;
+    if (!scroller?.firstElementChild || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => updateBodyShadows());
     ro.observe(scroller);
-    ro.observe(content);
+    // Every child: the tab's content is not always the first (a failed comments read leads it in landscape, #3561).
+    for (const child of scroller.children) ro.observe(child);
     return () => ro.disconnect();
   }, [tab]);
   useEffect(() => {
@@ -1181,6 +1190,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // turn a plain focus+blur into a PATCH that writes the old title back.
   const titleBaselineRef = useRef(card.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const titleFocused = useRef(false);
   const { noteSent, titleChangedElsewhere, dueChangedElsewhere } = useLiveCardFields(card, localCardRef, setLocalCard, titleBaselineRef, { draft: dueDraft, setDraft: setDueDraft });
   // Takes the server's copy after one of this component's own saves and
   // remembers its version as ours, so the reset effect does not read the bump
@@ -2456,7 +2466,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       '[data-testid^="comment-composer-"] textarea, [data-testid^="comment-composer-"] [contenteditable="true"]',
     );
     const box = find();
-    if (box) { box.focus(); return; }
+    if (box) {
+      // #3561: in landscape the box is `sr-only` until used; show it first, so focus lands on a box that is on screen.
+      if (phoneLandscape && tab === "details") {
+        openedComposerByPress.current = pressOutsideComposer.current;
+        flushSync(() => setComposerOpen(true));
+      }
+      box.focus();
+      return;
+    }
     selectTab("comments");
     setTimeout(() => find()?.focus(), 0);
   };
@@ -2547,9 +2565,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const fullscreen = placement.mode === "fullscreen";
   // The phone layout (#2905): the sheet is full-screen below 640px, with the section chip row, 48px key-fact rows and the bottom bar.
   const phoneSheet = isPhone && fullscreen;
+  // The landscape phone layout (#3561): full screen too, but with the docked sheet's DOM order (title before the
+  // actions) and only two fixed lines, title and tabs. `stackedHeader` is the portrait order: actions, then title.
+  const phoneLandscape = isPhoneLandscape && fullscreen;
+  const stackedHeader = fullscreen && !phoneLandscape;
   // On the phone sheet's Card tab the 48px key-fact rows scroll with the card (#2905): fixed in the
   // header they left the body 63px tall at 375x667.
-  const keyFactsInBody = phoneSheet && tab === "details";
+  const keyFactsInBody = (phoneSheet || phoneLandscape) && tab === "details";
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
@@ -2565,7 +2587,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // On the phone sheet the column is the first of the 48px key-fact rows (#2905), not a chip.
       className={`${phoneSheet
         ? "flex w-full min-h-12 gap-2 px-3 text-sm"
-        : "inline-flex gap-1 max-w-[14rem] min-h-11 min-w-11 sm:[@media(pointer:fine)]:min-h-6 sm:[@media(pointer:fine)]:min-w-0 px-2 text-xs"} items-center border border-line-strong rounded py-0.5 font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        : "inline-flex gap-1 max-w-[14rem] min-h-11 min-w-11 sm:[@media(pointer:fine)]:min-h-6 sm:[@media(pointer:fine)]:min-w-0 px-2 text-xs phone-land:max-w-[10rem] phone-land:shrink-0"} items-center border border-line-strong rounded py-0.5 font-medium text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
     >
       <span className="truncate">{column.name}</span>
       <ChevronDownIcon className="w-3 h-3" />
@@ -2710,6 +2732,40 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     composerDiscard?.keep();
     setComposerDiscard(null);
   };
+  // Landscape phone (#3561): the Card tab's composer takes no height until it is used. It stays mounted (`sr-only`),
+  // so R and Tab reach it and focus reveals it; a draft, an error, an upload or an open question keeps it on screen.
+  const composerShown = !phoneLandscape || composerOpen || commentBody.trim() !== "" || !!commentError || !!composerDiscard || composerUploading;
+  // Hiding the box makes the body taller and can shift it under the finger, so an outside press hides it only once the
+  // press is over: after its click, or when it turns into a swipe. Hiding on the press sent the tap to another control.
+  useEffect(() => {
+    if (!phoneLandscape || !composerOpen) return;
+    const box = () => tabComposerRef.current;
+    const onDown = (e: PointerEvent) => { pressOutsideComposer.current = e.target instanceof Node && !box()?.contains(e.target); };
+    const onEnd = () => {
+      if (!pressOutsideComposer.current) return;
+      // Next task, so the pressed control's own click handler runs first.
+      setTimeout(() => {
+        pressOutsideComposer.current = false;
+        const active = document.activeElement;
+        // The press opened the box itself (the Comment button).
+        if (openedComposerByPress.current) { openedComposerByPress.current = false; return; }
+        const focused = active instanceof HTMLElement && box()?.contains(active);
+        // Still typing: closing now would hide the focused box the moment its text is deleted to start again.
+        if (focused && commentBody.trim() !== "") return;
+        setComposerOpen(false);
+        // A swipe or a tap on plain text moves no focus: without this the keyboard would type into a hidden box.
+        if (focused) active.blur();
+      }, 0);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("click", onEnd, true);
+    window.addEventListener("pointercancel", onEnd, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("click", onEnd, true);
+      window.removeEventListener("pointercancel", onEnd, true);
+    };
+  }, [phoneLandscape, composerOpen, commentBody]);
   const composerDiscardProps = composerDiscard
     ? { discardImageCount: composerImageIds().length, onDiscardDraft: discardComposerDraft, onKeepEditing: keepComposerDraft }
     : {};
@@ -2862,14 +2918,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const panelModeClass = anchored
     ? "rounded-lg border border-primary-emphasis shadow-2xl"
     : fullscreen
-      ? "inset-0"
+      // In landscape the sheet is fixed, so #root's side insets do not reach it: it pads both (#3254, #3561).
+      ? `inset-0 ${phoneLandscape ? "pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" : ""}`
       : "top-0 bottom-0 right-0 w-[540px] pr-[env(safe-area-inset-right)] border-l border-line shadow-2xl";
   const panelStyle: React.CSSProperties | undefined = anchored
     ? { left: placement.left ?? undefined, top: placement.top, bottom: placement.bottom, width: 540 }
     : undefined;
   const notch = anchored ? placement.notch : null;
 
-  // Title and breadcrumb block (#2410). Declared once and placed by `fullscreen`: after Close on a phone, so the
+  // Title and breadcrumb block (#2410). Declared once and placed by `stackedHeader`: after Close on a portrait phone, so the
   // tab order matches the paint order, and before Block… on larger screens, where the title is painted first.
   const inRouter = useInRouterContext();
   const backParent = backToParentId != null && card.parent && !card.parent.hidden && card.parent.id === backToParentId ? card.parent : null;
@@ -2890,109 +2947,155 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       data-testid="back-to-parent"
       // #3128: a changed description holds the link; Discard follows it.
       onClick={(e: React.MouseEvent<HTMLAnchorElement>) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; const link = e.currentTarget; if (descriptionDraftBlocks(() => link.click())) e.preventDefault(); }}
-      className={`${fullscreen ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 self-start max-w-full"} px-2 flex items-center gap-1 group/back rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+      className={`${stackedHeader ? "min-h-11 -my-2 -ml-2 py-1 max-w-[14rem] min-w-0" : "min-h-6 py-1 -ml-1 [@media(pointer:coarse)]:min-h-11 self-start max-w-full phone-land:max-w-[9rem] phone-land:self-center"} px-2 flex items-center gap-1 group/back rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
     >
-      <span aria-hidden="true">‹</span><span className="min-w-[8ch] break-words line-clamp-2 group-focus-visible/back:line-clamp-none">{backParent.title}</span>
+      <span aria-hidden="true">‹</span><span className={`min-w-[8ch] break-words ${phoneLandscape ? "line-clamp-1" : "line-clamp-2"} group-focus-visible/back:line-clamp-none`}>{backParent.title}</span>
     </BackLink>
   );
-  const titleBlock = (
-          <div className={`flex-1 min-w-0 ${fullscreen ? "basis-full" : ""}`} data-testid="card-detail-title-block">
-            <input
-              id="card-detail-title"
-              aria-label="Card title"
-              ref={titleInputRef}
-              value={localCard.title}
-              readOnly={!canEditContent}
-              aria-describedby={readOnlyDescribedBy}
-              onChange={(e) => setLocalCard((c) => ({ ...c, title: e.target.value }))}
-              onKeyDown={handleTitleKeyDown}
-              onBlur={handleTitleBlur}
-              className="max-sm:min-h-11 text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
-            />
-            <p role="status" className="px-1 text-xs text-warning-on-tint break-words">
-              {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it.` : ""}
-            </p>
-            {titleChangedElsewhere && (
-              <button
-                type="button"
-                data-title-theirs=""
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }))); titleInputRef.current?.focus(); }}
-                onBlur={handleTitleBlur}
-                className={buttonClasses("quiet")}
-              >
-                Use theirs
-              </button>
-            )}
-            {/* Breadcrumb row — swimlane and column names close the panel so the user
-                lands back on the board at that location. The move icon sits immediately
-                after the column name so it reads as part of the same affordance. */}
-            <div className={`flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0 ${fullscreen ? "max-sm:mt-0" : ""}`}>
-              {/* The separator shares a wrapper with the lane name so a wrapped row never starts with a lone ›. */}
-              <span className="inline-flex items-center max-w-full">
-              <button
-                onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
-                title={swimlane?.name}
-              >
-                {swimlane?.name}
-              </button>
-              <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
-              </span>
-              <button
-                onClick={requestClose}
-                className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 max-w-full flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
-                title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
-              >
-                <span className="min-w-[8ch] max-w-[10rem] break-words">{column?.name}</span>
-                {/* #3082: the sub-column of a split stage, wrapped on its own so a long stage name never hides it. */}
-                {columnSubName && <span className="min-w-[8ch] max-w-[8rem] break-words whitespace-pre-wrap">{` · ${columnSubName}`}</span>}
-              </button>
-            </div>
-            {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
-            {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
-            {/* Parent chip (#2455): on a card that has children, named by the board's
-                parent_name_singular. The count is the live rollup's total (#2210), never
-                a second field; it also counts children on boards the viewer cannot open.
-                The chip opens the Children tab; 44px on a phone. */}
-            {canHaveChildren && card.children_rollup && card.children_rollup.total > 0 && (
-              <button
-                type="button"
-                data-testid="card-detail-parent-chip"
-                onClick={() => selectTab("children")}
-                className="mt-1.5 ml-1 inline-flex max-w-full items-center text-left gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-              >
-                <span className="font-semibold text-fg min-w-[8ch] break-words">{parentSingular(board.parent_name_singular)}</span>
-                <span aria-hidden="true">·</span>
-                <span className="sr-only">, </span>
-                <span className="shrink-0 tabular-nums">{card.children_rollup.total} {card.children_rollup.total === 1 ? "child" : "children"}</span>
-              </button>
-            )}
-            {/* Mounted only while moves are paused; it is the Move button's aria-describedby text, not a live region (the move-notice below is the live one, #1773). */}
-            {canEdit && onMoveCard && movesPaused && (
-              <p id="card-detail-moves-paused" className="text-xs text-fg-secondary mt-1 px-1">Moves are paused while the board is offline.</p>
-            )}
-            <div role="status" aria-live="polite" aria-atomic="true" data-testid="move-notice">
-              {moveNotice && <p className="text-xs text-warning mt-1 px-1">{moveNotice}</p>}
-            </div>
-            {/* Phone (#2359): the summary's reorder, one step earlier or later in the cell, since there is no drag. */}
-            {canEdit && onMoveCard && cellOrder !== undefined && cellOrder.count > 1 && (
-              <div className="mt-2 flex gap-2 px-1" data-testid="card-detail-reorder">
-                <button type="button" aria-disabled={movesPaused || reordering || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move earlier</button>
-                <button type="button" aria-disabled={movesPaused || reordering || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move later</button>
-              </div>
-            )}
-            <p role="alert" className={reorderError ? "mt-2 text-sm text-danger px-1" : "sr-only"}>{reorderError}</p>
-          </div>
+  // The title block in parts (#3561): portrait and larger screens stack them all in the header; a phone in landscape
+  // keeps only the title there and moves the rest into the scrolling body and the notice strip.
+  const titleField = (
+    <>
+        <input
+          id="card-detail-title"
+          aria-label="Card title"
+          ref={titleInputRef}
+          value={localCard.title}
+          readOnly={!canEditContent}
+          aria-describedby={readOnlyDescribedBy}
+          onChange={(e) => setLocalCard((c) => ({ ...c, title: e.target.value }))}
+          onKeyDown={handleTitleKeyDown}
+          onFocus={() => { titleFocused.current = true; }}
+          onBlur={(e) => { titleFocused.current = false; void handleTitleBlur(e); }}
+          className="max-sm:min-h-11 phone-land:min-h-11 phone-land:text-ellipsis text-base font-semibold text-fg w-full outline-none rounded px-1 -ml-1 border border-transparent focus:border-primary-soft focus:bg-primary-emphasis/20 read-only:focus:bg-transparent bg-transparent transition"
+        />
+        <p role="status" className="px-1 text-xs text-warning-on-tint break-words">
+          {titleChangedElsewhere ? `Changed elsewhere to "${card.title}". Saving replaces it.` : ""}
+        </p>
+        {titleChangedElsewhere && (
+          <button
+            type="button"
+            data-title-theirs=""
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { flushSync(() => setLocalCard((c) => ({ ...c, title: titleBaselineRef.current }))); titleInputRef.current?.focus(); }}
+            onBlur={handleTitleBlur}
+            className={buttonClasses("quiet")}
+          >
+            Use theirs
+          </button>
+        )}
+    </>
   );
+  const breadcrumb = (
+    <>
+        {/* Breadcrumb row — swimlane and column names close the panel so the user
+            lands back on the board at that location. The move icon sits immediately
+            after the column name so it reads as part of the same affordance. */}
+        <div className={`flex flex-wrap items-center gap-x-0.5 mt-1 px-1 min-w-0 ${stackedHeader ? "max-sm:mt-0" : ""} phone-land:mt-0`}>
+          {/* The separator shares a wrapper with the lane name so a wrapped row never starts with a lone ›. */}
+          <span className="inline-flex items-center max-w-full">
+          <button
+            onClick={requestClose}
+            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded min-w-[8ch] max-w-[10rem] text-left break-words"
+            title={swimlane?.name}
+          >
+            {swimlane?.name}
+          </button>
+          <span className="text-xs text-fg-faint mx-1 shrink-0" aria-hidden="true">›</span>
+          </span>
+          <button
+            onClick={requestClose}
+            className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 max-w-full flex items-center text-left text-xs text-fg-muted hover:text-fg-secondary transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+            title={columnSubName ? `${column?.name} · ${columnSubName}` : column?.name}
+          >
+            <span className="min-w-[8ch] max-w-[10rem] break-words">{column?.name}</span>
+            {/* #3082: the sub-column of a split stage, wrapped on its own so a long stage name never hides it. */}
+            {columnSubName && <span className="min-w-[8ch] max-w-[8rem] break-words whitespace-pre-wrap">{` · ${columnSubName}`}</span>}
+          </button>
+        </div>
+    </>
+  );
+  const placeLines = (
+    <>
+        {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
+        {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
+        {/* Parent chip (#2455): on a card that has children, named by the board's
+            parent_name_singular. The count is the live rollup's total (#2210), never
+            a second field; it also counts children on boards the viewer cannot open.
+            The chip opens the Children tab; 44px on a phone. */}
+        {canHaveChildren && card.children_rollup && card.children_rollup.total > 0 && (
+          <button
+            type="button"
+            data-testid="card-detail-parent-chip"
+            onClick={() => selectTab("children")}
+            className="mt-1.5 ml-1 inline-flex max-w-full items-center text-left gap-1.5 rounded border border-line-strong px-2 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            <span className="font-semibold text-fg min-w-[8ch] break-words">{parentSingular(board.parent_name_singular)}</span>
+            <span aria-hidden="true">·</span>
+            <span className="sr-only">, </span>
+            <span className="shrink-0 tabular-nums">{card.children_rollup.total} {card.children_rollup.total === 1 ? "child" : "children"}</span>
+          </button>
+        )}
+    </>
+  );
+  const moveNotices = (
+    <>
+        {/* Mounted only while moves are paused; it is the Move button's aria-describedby text, not a live region (the move-notice below is the live one, #1773). */}
+        {canEdit && onMoveCard && movesPaused && (
+          <p id="card-detail-moves-paused" className="text-xs text-fg-secondary mt-1 px-1">Moves are paused while the board is offline.</p>
+        )}
+        <div role="status" aria-live="polite" aria-atomic="true" data-testid="move-notice">
+          {moveNotice && <p className="text-xs text-warning mt-1 px-1">{moveNotice}</p>}
+        </div>
+    </>
+  );
+  const reorderButtons = (
+    <>
+        {/* Phone (#2359): the summary's reorder, one step earlier or later in the cell, since there is no drag. */}
+        {canEdit && onMoveCard && cellOrder !== undefined && cellOrder.count > 1 && (
+          <div className="mt-2 flex gap-2 px-1" data-testid="card-detail-reorder">
+            <button type="button" aria-disabled={movesPaused || reordering || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move earlier</button>
+            <button type="button" aria-disabled={movesPaused || reordering || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move later</button>
+          </div>
+        )}
+    </>
+  );
+  const reorderFailure = <p role="alert" className={reorderError ? "mt-2 text-sm text-danger px-1" : "sr-only"}>{reorderError}</p>;
+  const titleBlock = (
+    <div className={`flex-1 min-w-0 ${stackedHeader ? "basis-full" : ""}`} data-testid="card-detail-title-block">
+      {titleField}
+      {!phoneLandscape && (
+        <>
+          {breadcrumb}
+          {placeLines}
+          {moveNotices}
+          {reorderButtons}
+          {reorderFailure}
+        </>
+      )}
+    </div>
+  );
+  // Rotating a phone moves the title input to the other side of the actions, which remounts it: put focus back, or its
+  // save on blur would never run (#3561). Everything else keeps its place in the tree.
+  const lastStackedHeader = useRef(stackedHeader);
+  useLayoutEffect(() => {
+    if (lastStackedHeader.current === stackedHeader) return;
+    lastStackedHeader.current = stackedHeader;
+    if (titleFocused.current) titleInputRef.current?.focus({ preventScroll: true });
+    // The composer's open state is only kept up to date in landscape: a box in use keeps its place on screen.
+    if (!stackedHeader) setComposerOpen(!!tabComposerRef.current?.contains(document.activeElement));
+  }, [stackedHeader]);
 
   // In the scroll body the rows cost no fixed height, and removing them above a focused field would make it jump.
-  const keyFactsRow = (keyFactsInBody || !keyboardUp) && <CardKeyFacts leading={reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
+  const keyFactsRow = (keyFactsInBody || !keyboardUp) && <CardKeyFacts leading={phoneLandscape ? null : reviewButton} facts={keyFacts} maxLines={windowHeight < 720 && !fullscreen ? 1 : 2} rows={phoneSheet && keyFactsInBody} onJump={jumpTo} onEmptyAction={handleEmptyFactAction} weightPromptOpen={weightPromptOpen} inertTargets={[...(moveAccess.kind === "can" && !movesPaused ? [] : ["move" as const]), ...(cardSections.due_date ? [] : ["due" as const]), ...(cardSections.relations ? [] : ["relations" as const])]} />;
+
+  const moveRefusedLine = moveAccess.kind === "refused" && <p data-testid="card-move-refused" className={`${phoneLandscape ? "px-1" : "px-5 pt-2"} text-xs text-fg-secondary`}>{moveAccess.sentence}</p>;
 
   // #3530: on the phone sheet's Card and Children tabs (the ones with the phone bar) the footer ends the scrolling
   // body instead of pinning one more row under the bar, which left the Card tab's body under half the sheet. Comments
   // and history has no bar and its composer sticks to the body's foot, so its footer stays pinned.
-  const footerInBody = phoneSheet && tab !== "comments";
+  // In landscape nothing pins at the sheet's foot, so it ends the body on every tab (#3561).
+  const footerInBody = phoneLandscape || (phoneSheet && tab !== "comments");
   const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 border-t border-line";
   const sheetFooter = demoMode ? (
     // Shared demo (frame 7): no destructive or removing action here.
@@ -3006,7 +3109,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           onClick={handleArchive}
           aria-disabled={loading || undefined}
           title={loading ? "Available once the card has loaded" : undefined}
-          className={`max-sm:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
+          className={`max-sm:min-h-11 phone-land:min-h-11 text-xs text-fg-muted transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded ${loading ? "opacity-40 cursor-not-allowed" : "hover:text-warning"}`}
         >
           Archive card
         </button>
@@ -3014,7 +3117,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       {canDelete && (
         <button
           onClick={handleDelete}
-          className="max-sm:min-h-11 text-xs text-fg-muted hover:text-danger transition focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+          className="max-sm:min-h-11 phone-land:min-h-11 text-xs text-fg-muted hover:text-danger transition focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
         >
           Delete card
         </button>
@@ -3093,18 +3196,18 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {/* Phone (#2401): the header wraps. Back to board, Block… and Close share the first line, and
             the title and breadcrumb take the full second line, so a long lane or column name wraps
             with room beside Move instead of fighting three 44px controls. #2410: the title block is
-            rendered after Close on a phone (`fullscreen`) and before Block… elsewhere, so the DOM and tab
+            rendered after Close on a portrait phone (`stackedHeader`) and before Block… elsewhere, so the DOM and tab
             order equal the paint order in both layouts, with no `order-*` class (WCAG 2.4.3). */}
         {/* #3530: below 640px the header's padding and row gap tighten (16px to 8px, 12px to 8px); every control
             keeps its 44px box, and the -my-2 hit areas (Back, Close, Block…) reach 8px past a 28px row, so the 8px row gap
             keeps the title input from painting over them. */}
-        <div className={`flex ${fullscreen ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center ${fullscreen ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
+        <div className={`flex ${stackedHeader ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center phone-land:items-center phone-land:pr-3 phone-land:pb-0.5 phone-land:pt-[max(0.125rem,env(safe-area-inset-top))] ${stackedHeader ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
           {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
               a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
               non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
-          <div className={`flex min-w-0 flex-1 basis-full gap-3 ${fullscreen ? "items-center" : "items-start"}`}>
-          {fullscreen && backLink}
-          {fullscreen && !backParent && (
+          <div className={`flex min-w-0 flex-1 basis-full gap-3 ${stackedHeader ? "items-center" : "items-start phone-land:items-center"}`}>
+          {stackedHeader && backLink}
+          {stackedHeader && !backParent && (
             // Full-screen (<= 640px, frame 4): a 44px "Board" back control.
             // It closes the sheet like Close and Escape do.
             <button
@@ -3117,16 +3220,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               <span aria-hidden="true">‹</span> Board
             </button>
           )}
-          {!fullscreen && (
+          {!stackedHeader && (
             // The title column takes the width the controls leave and wraps its own lines (#3213).
-            <div className="flex-1 min-w-0 flex flex-col gap-0.5" data-testid="card-detail-heading">
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5 phone-land:flex-row phone-land:items-center phone-land:gap-1" data-testid="card-detail-heading">
               {backLink}
               {titleBlock}
             </div>
           )}
           {/* #3213: Block…, Previous/Next, Dock and Close form one cluster that never wraps or shrinks, pinned to the
               row's right edge, so they stay on the first row whatever the fonts, the back link or the title. */}
-          <div className="ml-auto flex shrink-0 self-start items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions">
+          <div className="ml-auto flex shrink-0 self-start phone-land:self-center items-center gap-3 [@media(pointer:coarse)]:gap-0.5" data-testid="card-detail-header-actions">
           {canBlock && !manuallyBlocked && (
             <button
               ref={(el) => { blockTriggerRef("block")(el); blockButtonRef.current = el; }}
@@ -3138,7 +3241,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               Block…
             </button>
           )}
-          {!fullscreen && adjacentCardIds && (
+          {!stackedHeader && adjacentCardIds && (
             // Previous / Next (#2905), before Dock and Close. At either end the button stays in the tab
             // order, aria-disabled with the reason in its name, so the row does not shift under the pointer.
             <>
@@ -3181,20 +3284,22 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           <button type="button"
             ref={closeButtonRef}
             onClick={requestClose}
-            className={`${fullscreen ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${stackedHeader ? "w-11 h-11 -my-2 -mr-2" : "w-7 h-7 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:-my-2"} flex items-center justify-center rounded text-fg-tertiary hover:text-fg hover:bg-surface-hover transition text-lg leading-none shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
             title="Close"
             aria-label="Close"
           >×</button>
           </div>
           </div>
-          {fullscreen && titleBlock}
+          {stackedHeader && titleBlock}
         </div>
 
         {/* Key facts (#1916): row 3 of the header, so it stays put while the body
             scrolls. Read-only viewers keep it: navigation is reading. The Column
             fact has nothing to open for someone who cannot move the card. */}
-        {moveAccess.kind === "refused" && <p data-testid="card-move-refused" className="px-5 pt-2 text-xs text-fg-secondary">{moveAccess.sentence}</p>}
-        {!keyFactsInBody && keyFactsRow}
+        {!phoneLandscape && moveRefusedLine}
+        {!keyFactsInBody && !phoneLandscape && keyFactsRow}
+        {/* #3561: the header's live notices, between the two fixed lines. No height while empty; always mounted there. */}
+        {phoneLandscape && <div className="px-4" data-testid="card-landscape-notices">{moveNotices}{reorderFailure}</div>}
         <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
         {/* The key is inside the slot: a repeat of the same message is a new node in an alert that was already there. */}
@@ -3203,7 +3308,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
             unknown, never shown as 0. */}
-        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-1 text-sm" : "flex border-b border-line text-sm"}>
+        {/* #3561: the wrapper is always there (`contents` when it does nothing), so rotating remounts nothing. In
+            landscape it is the second and last fixed line: the tabs scroll sideways, Move and Comment never shrink. */}
+        <div className={phoneLandscape ? "flex items-center gap-1.5 border-b border-line pr-3" : "contents"} data-testid="card-tab-line">
+        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneLandscape ? "flex flex-1 min-w-0 overflow-x-auto text-sm" : phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-1 text-sm" : "flex border-b border-line text-sm"}>
           {visibleTabs.map((t) => {
             const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
@@ -3224,7 +3332,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 className={phoneSheet
                   // #2905 phone: an always-visible chip row (it scrolls sideways when the labels do not fit); the active chip is filled.
                   ? `shrink-0 min-h-11 px-2 whitespace-nowrap rounded-full border font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${tab === t ? "border-info bg-info/10 text-info-on-tint" : "border-line text-fg-muted hover:text-fg-secondary"}`
-                  : `${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11 whitespace-nowrap font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
+                  : `${phoneLandscape ? "px-3 min-h-11 shrink-0" : `${fullscreen ? "px-3" : "px-5"} py-2.5 max-sm:min-h-11`} whitespace-nowrap font-medium transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis rounded-t ${
                   tab === t ? "border-b-2 border-info text-info" : "text-fg-muted hover:text-fg-secondary"
                 }`}
               >
@@ -3239,18 +3347,36 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             );
           })}
         </div>
+        {phoneLandscape && reviewButton}
+        {phoneLandscape && canComment && (
+          <button type="button" onClick={focusComposer} data-testid="card-landscape-comment" className="inline-flex shrink-0 items-center min-h-11 px-3 rounded border border-line-strong text-xs font-medium text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+            Comment
+          </button>
+        )}
+        </div>
 
         {/* The comments read is the sheet's own, but its thread is on one tab: the other tabs say it failed here (#2905). */}
-        {commentsLoadFailed && tab !== "comments" && <div className="px-5 pt-2">{commentsFailure}</div>}
+        {commentsLoadFailed && !phoneLandscape && tab !== "comments" && <div className="px-5 pt-2">{commentsFailure}</div>}
 
         {/* Always mounted, so the one-time "Loading card details" text lands in an existing live region. */}
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"}`}>
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"} ${phoneLandscape && !(tab === "details" && canComment && composerShown) ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}>
+          {phoneLandscape && commentsLoadFailed && tab !== "comments" && <div className="-mt-2 mb-6">{commentsFailure}</div>}
           {tab === "details" ? (
-            <div className="flex flex-col gap-6">
-              {keyFactsInBody && keyFactsRow && <div className="-mx-5 -mt-4">{keyFactsRow}</div>}
+            <div className="flex flex-col gap-6 phone-land:gap-4">
+              {phoneSheet && keyFactsInBody && keyFactsRow && <div className="-mx-5 -mt-4">{keyFactsRow}</div>}
+              {/* #3561: where the card is, beside its key facts, then the lines the header holds elsewhere. */}
+              {phoneLandscape && (
+                <div className="-mx-5 -mt-4 border-b border-line" data-testid="card-landscape-place">
+                  <div className="flex items-start">
+                    <div className="shrink-0 max-w-[40%] pl-4 py-1">{breadcrumb}</div>
+                    <div className="flex-1 min-w-0">{keyFactsRow}</div>
+                  </div>
+                  <div className="px-4 pb-1 empty:hidden">{placeLines}{moveRefusedLine}</div>
+                </div>
+              )}
 
               {/* The hint sits at the top of the scrolling body, not the fixed header, so it never squeezes the body on a phone (#2905). */}
               {weightPromptOpen && (
@@ -3319,6 +3445,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 refreshSignal={refreshSignal}
               />
 
+              {/* #3561: two columns in landscape; `contents` elsewhere, so the wrapper adds no box and no remount. */}
+              <div className="contents phone-land:grid phone-land:grid-cols-2 phone-land:gap-x-6 phone-land:gap-y-4 phone-land:items-start phone-land:[&>*:only-child]:col-span-2 phone-land:[&>*:nth-child(3)]:col-span-2" data-testid="card-first-fields">
               {/* Next action (#2893): typed value, else the first open checklist
                   item, else the first open child the viewer can open. */}
               <NextActionPanel
@@ -3501,6 +3629,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 />
               </div>
 
+              </div>
+
               {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
                   Only when the content is taller than the body (#3175): a short card needs no navigation. */}
               {chipsNeeded && !keyboardUp && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
@@ -3547,6 +3677,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 <AutosaveIndicator status={descStatus} fadingOut={descFadingOut} />
               </div>
 
+              {/* Priority and Labels side by side in landscape (#3561). */}
+              <div className="contents phone-land:grid phone-land:grid-cols-2 phone-land:gap-x-6 phone-land:items-start phone-land:[&>*:only-child]:col-span-2">
               {/* Priority */}
               {/* #2891: hidden while the board's switch is off; the value stays saved. */}
               {cardSections.priority && (
@@ -3653,6 +3785,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     </button>
                   ) : null}
                 </div>
+              </div>
+
               </div>
 
               {/* Custom fields (#371) — the whole section, dividers included, is
@@ -4384,7 +4518,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   <CardCommentComposer
                     idSuffix="thread"
                     tourStep="comment-composer"
-                    className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 bg-surface border-t border-line"
+                    className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] phone-land:static phone-land:mb-0 phone-land:pb-2 pt-2 bg-surface border-t border-line"
                     value={commentBody}
                     onChange={changeComposer}
                     onSubmit={handleComment}
@@ -4409,8 +4543,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
           {bodyShadows.above && (
             <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-top" />
           )}
-          {/* Not on Comments: the pinned composer sits at the bottom edge and the fade would cover it. */}
-          {bodyShadows.below && !(tab === "comments" && canComment) && (
+          {/* Not on Comments: the pinned composer sits at the bottom edge and the fade would cover it. In landscape it is not pinned (#3561). */}
+          {bodyShadows.below && !(tab === "comments" && canComment && !phoneLandscape) && (
             <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-surface to-transparent pointer-events-none" aria-hidden="true" data-testid="card-body-shadow-bottom" />
           )}
         </div>
@@ -4421,9 +4555,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
             the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
         {tab === "details" && canComment && (
-          <div className={`shrink-0 border-t border-line bg-surface px-5 pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`} data-testid="card-tab-composer">
+          <div
+            ref={tabComposerRef}
+            onFocus={phoneLandscape ? () => setComposerOpen(true) : undefined}
+            // iOS sends a blur with no relatedTarget when Post or Attach is tapped: only a move to another element closes it.
+            onBlur={phoneLandscape ? (e) => { if (!pressOutsideComposer.current && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setComposerOpen(false); } : undefined}
+            className={!composerShown ? "sr-only" : `shrink-0 border-t border-line bg-surface px-5 ${phoneLandscape ? "pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : `pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`}`}
+            data-testid="card-tab-composer"
+          >
             <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>
-            {!keyboardUp && (justPosted || latestComment) && (
+            {!keyboardUp && !phoneLandscape && (justPosted || latestComment) && (
               <p className="mb-1.5 max-sm:mb-0.5 flex min-w-0 items-baseline gap-1 text-xs text-fg-tertiary" data-testid="card-tab-composer-echo">
                 {justPosted ? (
                   <>
@@ -4444,8 +4585,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             )}
             <CardCommentComposer
               idSuffix="pinned"
+              onBusyChange={setComposerUploading}
               compact
-              phoneSheet={phoneSheet}
+              phoneSheet={phoneSheet || phoneLandscape}
               value={commentBody}
               onChange={changeComposer}
               onSubmit={handleComment}

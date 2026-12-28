@@ -19,7 +19,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full `BoardSerializer` object. |
-| `board.updated` | Board name, description, or settings changed; *(1.3+)* its owner or group changed (see below) | Full `BoardSerializer` object. |
+| `board.updated` | Board name, description, or settings changed; *(1.3+)* its owner or group changed (see below); *(1.3+)* its [example cards](board-crud.md#example-cards) were cleared (after one `card.deleted` per deleted card) | Full `BoardSerializer` object. |
 | `board.deleted` | Board was deleted, with everything on it. | `{ "board_uid": <string> }` |
 | `board.star_changed` | Board starred or unstarred. | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
 | `saved_filter.created` | Saved filter created. | `{ "filter_id": <int>, "user_id": <int> }` |

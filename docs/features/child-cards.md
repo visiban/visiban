@@ -43,7 +43,7 @@ Fix the cause and the line clears. If the server still refuses, the reason shows
 
 Afterward, each card that still has children keeps its Children tab, rollup, **Add child** and **Link existing** until its last child is unlinked, moved away or deleted. A [group export](export-import.md#export-a-group-of-boards) keeps these links too: the import restores them and leaves the setting off.
 
-The board can still be chosen in another board's **Where new child cards go**, and a card on it can be linked as a child while it has no children of its own. A card is never both a parent and a child, so the hierarchy stays two tiers per card.
+The board can still be chosen in another board's **Where new child cards go**, and a card on it can be linked as a child while it has no children of its own.
 
 
 On a card that has children, the card-detail header shows a **Parent chip** (named by the board's parent name, with the child count) that opens the Children tab.

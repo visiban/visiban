@@ -1,0 +1,1 @@
+Sorting swimlanes from the **Lanes** menu on a desktop: the lane order options open under their button at full width, instead of squeezed beside it, and **Choose another field** on a sort message opens them again. (#2705)

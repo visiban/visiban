@@ -60,6 +60,10 @@ interface Props {
    */
   reorder?: {
     sorted: boolean;
+    /** My view is on (#2705): every role gets the handle, and a move saves only their own order. */
+    own?: boolean;
+    /** <kbd>P</kbd> pins on this handle: a sort is on. */
+    pinKey?: boolean;
     picked: boolean;
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
     onPress: (anchor: HTMLElement) => void;
@@ -213,6 +217,8 @@ interface Props {
   entryUnmetByCard?: ReadonlyMap<number, number>;
   /** #3174: cards this viewer may not drag. */
   moveRefusedIds?: ReadonlySet<number>;
+  /** #970: uids of the board's example cards. */
+  exampleCardUids?: ReadonlySet<string>;
   /**
    * The board's swimlane rollup field (#2275, `resolveRollupField`): the card
    * number field the band sums over the lane's open cards. Null or omitted:
@@ -242,7 +248,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
 const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100";
 const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
 
-export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, moveRefusedIds, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, moveRefusedIds, exampleCardUids, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -466,13 +472,14 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     window.addEventListener("mouseup", onUp);
   };
 
+  const canReorder = isAdmin || !!reorder?.own;
   const {
     setNodeRef,
     listeners,
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: `swim:${swimlane.id}`, disabled: !isAdmin || !!reorder?.sorted });
+  } = useSortable({ id: `swim:${swimlane.id}`, disabled: !canReorder || !!reorder?.sorted });
 
   const color = swimlane.color || "";
 
@@ -544,7 +551,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           // that control's own gesture, never "open Edit Swimlane".
           onDoubleClick={isAdmin ? (e) => { if (!(e.target as HTMLElement).closest("button, input, a, [role=button]")) setEditing(true); } : undefined}
         >
-          {isAdmin && (
+          {canReorder && (
             // #2701 — the first control in the band, always visible (no hover reveal): 32px, 44px on touch.
             // dnd-kit's attributes are left off: the button is its own name and role, and its keys are ours.
             <button
@@ -553,7 +560,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               data-lane-handle={swimlane.id}
               aria-label={`Reorder ${swimlane.name}`}
               aria-pressed={reorder?.picked ? true : undefined}
-              aria-keyshortcuts={reorder?.sorted ? "P" : "Alt+ArrowUp Alt+ArrowDown Space"}
+              aria-keyshortcuts={reorder?.sorted ? "P" : `Alt+ArrowUp Alt+ArrowDown Space${reorder?.pinKey ? " P" : ""}`}
               title={reorder?.sorted ? "Lanes are sorted. Press for options" : "Drag to reorder"}
               onKeyDown={reorder?.onKeyDown}
               onBlur={reorder?.onBlur}
@@ -1050,6 +1057,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 getEntryCriteria={getEntryCriteria}
                 entryUnmetByCard={entryUnmetByCard}
                 moveRefusedIds={moveRefusedIds}
+                exampleCardUids={exampleCardUids}
               />
             </div>
           );

@@ -1,3 +1,4 @@
+import { PHONE_LANDSCAPE_QUERY } from '../hooks/usePhoneLandscape'
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
@@ -107,6 +108,18 @@ describe('OnboardingTour', () => {
   it('has 6 steps for a viewer', () => {
     render(<OnboardingTour onComplete={onComplete} />)
     expect(screen.getByText('Step 1 of 6')).toBeTruthy()
+  })
+
+  // #970: the example cards teach opening a card themselves, so the counter drops both card steps.
+  it.each([
+    ['a viewer', {}, 5],
+    ['an admin who comments', { canComment: true, canMoveCards: true, canManageColumns: true, onOpenTourCard: vi.fn(), onCloseTourCard: vi.fn() }, 6],
+  ])('counts no card steps for %s on a board with example cards', (_who, props, total) => {
+    const { unmount } = render(<OnboardingTour onComplete={onComplete} {...props} hasExampleCards />)
+    expect(screen.getByText(`Step 1 of ${total}`)).toBeInTheDocument()
+    unmount()
+    render(<OnboardingTour onComplete={onComplete} {...props} />)
+    expect(screen.queryByText(`Step 1 of ${total}`)).not.toBeInTheDocument()
   })
 
   it('shows step 1 of 6 initially with the toolbar title', () => {
@@ -358,6 +371,27 @@ describe('OnboardingTour — open a card and add a note (#3183)', () => {
     fireEvent.click(screen.getByText('Next'))
     await waitFor(() => expect(screen.getByText('Open a card')).toBeTruthy())
   }
+
+  it.each([[true, 1], [false, 0]])('scrolls the comment box into view first on a phone in landscape only (#3561): %s', async (landscape, atLeast) => {
+    const mm = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: landscape && q === PHONE_LANDSCAPE_QUERY, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+    const scrolled = vi.fn()
+    try {
+      member({
+        onOpenTourCard: vi.fn((_id: number) => {
+          openSheet().querySelector<HTMLElement>('[data-tour-step="comment-composer"]')!.scrollIntoView = scrolled
+          return true
+        }),
+      })
+      await toCardStep()
+      fireEvent.click(screen.getByText('Open card'))
+      await waitFor(() => expect(screen.getByText('Add a comment')).toBeTruthy())
+      if (atLeast) expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+      else expect(scrolled).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = mm
+    }
+  })
 
   it('on a phone the move clause names Move to… only, with no drag (#3231)', async () => {
     phoneViewport.on = true
@@ -688,6 +722,7 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
   it('never exceeds 8 steps, and the editor who comments gets exactly 8', () => {
     for (const o of all) expect(buildTourSteps(o).length).toBeLessThanOrEqual(8)
     expect(buildTourSteps(all[0])).toHaveLength(8)
+    expect(buildTourSteps({ ...all[0], hasExampleCards: true }).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'add-card', 'filters', 'history'])
     expect(buildTourSteps(all[1]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'comment-composer', 'filters', 'history'])
     expect(buildTourSteps(all[2]).map((s) => s.id)).toEqual(['toolbar', 'swimlane', 'column-menu', 'open-card', 'filters', 'history'])
   })

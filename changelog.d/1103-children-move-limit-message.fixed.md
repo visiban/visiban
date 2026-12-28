@@ -1,0 +1,1 @@
+- **Move in the Children view says which limit refused it** (#1103): a move stopped by a soft class of service, swimlane or other column limit now names the limit and what to do, instead of "Couldn't move the card. Try again."

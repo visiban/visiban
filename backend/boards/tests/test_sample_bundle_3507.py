@@ -25,12 +25,13 @@ from groups.views import GroupBundleImportThrottle
 User = get_user_model()
 LIST_URL = "/api/v1/boards/samples/"
 
-#: The four pairs (#3507): parent sample -> child sample.
+#: The five pairs (#3507, #2978): parent sample -> child sample. Two parents share a child board.
 PAIRS = {
     "sales_overlay": "deal_support",
     "platform_program": "software_team",
     "product_roadmap": "software_development",
     "sales_pipeline": "deal_desk",
+    "product_launch": "software_development",
 }
 
 
@@ -282,7 +283,7 @@ class SamplePairImportTests(_ImportCase):
                 self._check_pair(parent_id)
 
     def test_a_pair_imports_linked_with_its_history(self):
-        # The smallest pair, so the fast suite covers the path; the slow test has all four.
+        # The smallest pair, so the fast suite covers the path; the slow test has them all.
         self._check_pair("platform_program")
 
 

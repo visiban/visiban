@@ -4,15 +4,14 @@ Used only by ``seed_demo_data --demo-site``. Lives beside the command (the
 leading underscore keeps Django from registering it as a command of its own)
 so the ~100 hand-written cards do not bloat the generator module.
 
-Eight showcase boards, each a different workflow with a different swimlane
+Seven showcase boards, each a different workflow with a different swimlane
 entity (#1389, #1412, #1406): Software Team (service area), Property
-Management (property), Construction (project), Sales Territory (account),
-Sales Territory (Overlay) (account — a second, richer account-coverage shape,
-deliberately overlapping Sales Territory per #1412), Content Moderation
-(content queue), Logistics Exceptions (shipment) and Rollout Waves (rollout
+Management (property), Construction (project), Sales Territory (Overlay)
+(account), Content Moderation (content queue), Logistics Exceptions (shipment) and Rollout Waves (rollout
 wave). Simple Kanban, Customer Implementation, Platform Program, the boards of
 ``_demo_site_gallery.GALLERY_BOARDS``, Deal Support
-(``_demo_site_deal_support``) and Deal Desk (``_demo_site_deal_desk``) are
+(``_demo_site_deal_support``), Deal Desk (``_demo_site_deal_desk``) and Product
+Launch (``_demo_site_product_launch``) are
 seeded too but are not showcase boards. The
 point of the roster is that a visitor recognizes one domain within a click and
 sees the swimlane as a real entity with its own fields, not as a Trello-style
@@ -23,9 +22,10 @@ entry of ``BOARDS`` carries a ``gallery`` dict, ``export_sample_boards`` writes
 one sample per entry, and the sample's title is the board's name. The demo site
 seeds nothing else.
 
-Seven of the showcase boards are written out below, as are Simple Kanban,
+Six of the showcase boards are written out below, as are Simple Kanban,
 Customer Implementation and Platform Program; the other specs live in
-``_demo_site_gallery``, ``_demo_site_deal_support`` and ``_demo_site_deal_desk``. The
+``_demo_site_gallery``, ``_demo_site_deal_support``, ``_demo_site_deal_desk`` and
+``_demo_site_product_launch``. The
 place of every entry in ``BOARDS`` is load-bearing (it is the board's URL); see
 the comment on the overlay entry.
 
@@ -84,6 +84,7 @@ from ._demo_site_deal_desk import DEAL_DESK
 from ._demo_site_deal_support import DEAL_SUPPORT
 from ._demo_site_fill import CHECKS, CONNECTED_VALUES, PLACES, SETTLED, VALUES, CardFacts
 from ._demo_site_gallery import GALLERY_BOARDS, INFRA_DEVOPS, PRODUCT_ROADMAP, SALES_OVERLAY
+from ._demo_site_product_launch import PRODUCT_LAUNCH
 from ._demo_site_structure import STRUCTURE as HAND_WRITTEN_STRUCTURE
 from ._demo_site_structure import apply_structure
 
@@ -119,7 +120,7 @@ DEMO_SITE_USERS = {
 
 #: The group tree (#3196): a top-level group and its subgroups, each with the
 #: showcase boards it holds. A board not listed here stands alone on purpose
-#: (Simple Kanban, every board of ``GALLERY_BOARDS``, Deal Desk), so the demo also
+#: (Simple Kanban, every board of ``GALLERY_BOARDS``, Deal Desk, Product Launch), so the demo also
 #: shows an ungrouped board. The connected boards sit where their domain
 #: is: the program board above Software Team with Engineering, the delivery
 #: board and the overlay board's child board, Deal Support, with Revenue.
@@ -143,8 +144,8 @@ DEMO_SITE_SUBGROUPS = (
     },
     {
         "name": "Revenue",
-        "description": "Territory planning, the help open deals ask for, and the delivery of closed deals.",
-        "boards": ("Sales Territory", "Sales Territory (Overlay)", "Deal Support", "Customer Implementation"),
+        "description": "Account coverage, the help open deals ask for, and the delivery of closed deals.",
+        "boards": ("Sales Territory (Overlay)", "Deal Support", "Customer Implementation"),
         "labels": (),
     },
     {
@@ -155,10 +156,10 @@ DEMO_SITE_SUBGROUPS = (
     },
 )
 
-#: Demo-site boards earlier releases seeded and #1389 and #3507 retired.
+#: Demo-site boards earlier releases seeded and #1389, #3507 and #2978 retired.
 #: ``--wipe`` deletes these too, so a database seeded before and reseeded
 #: without ``--reset-database`` does not keep them around forever.
-RETIRED_BOARD_NAMES = ("Marketing Campaigns", "Hiring Pipeline", "Product Roadmap (Trello import)")
+RETIRED_BOARD_NAMES = ("Marketing Campaigns", "Hiring Pipeline", "Product Roadmap (Trello import)", "Sales Territory")
 
 #: The dead-simple first-run board (#2600).
 SIMPLE_BOARD_NAME = "Simple Kanban"
@@ -568,146 +569,10 @@ BOARDS = [
         ],
         "external_refs": {},
     },
-    {
-        "name": "Sales Territory",
-        "description": "Account work across one territory, one row per account. Which accounts are not getting attention?",
-        "columns": [
-            ("Up Next", "#6B7280", False),
-            ("In Progress", "#3B82F6", False),
-            ("Waiting on Customer", "#F59E0B", False),
-            ("Done", "#10B981", True),
-        ],
-        "swimlanes": [
-            ("Brightwater Health", "#14B8A6"),
-            ("Kestrel Aerospace", "#6366F1"),
-            ("Lumen Retail Group", "#EC4899"),
-            ("Pinecrest Manufacturing", "#F97316"),
-        ],
-        "labels": [("New logo", "#22C55E"), ("Expansion", "#3B82F6"), ("Renewal", "#8B5CF6"), ("At risk", "#EF4444")],
-        # Pinecrest is the deliberately neglected account: its row carries the
-        # board's stale work, so the aging tint answers the board's question.
-        "cards": [
-            ("Radiology department pilot", "Pilot with the imaging team ahead of a wider rollout.", 1, 0, "high", "maya", ("New logo",),
-             [("jordan", "Security questionnaire sent; 14 questions left on data residency.")], 1, 2),
-            ("Pilot success criteria sign-off", "Agree on what a successful pilot looks like.", 2, 0, "medium", "jordan", (),
-             [("maya", "Waiting on their clinical operations lead to sign off.")], 4, 3),
-            ("Executive business review deck", "Outcomes from the first quarter, for their CIO.", 0, 0, "medium", None, (), [], 2, 8),
-            ("Mutual close plan", "Shared timeline agreed with the champion.", 3, 0, "low", "maya", ("New logo",), [], 1, None),
-            ("Engineering org expansion", "Three more engineering teams want in.", 1, 1, "urgent", "admin", ("Expansion",),
-             [("admin", "Our champion is building the business case for the three new teams.")], 0, 0),
-            ("Procurement redlines on the MSA", "Their legal team returned the master agreement.", 2, 1, "high", "admin", (),
-             [("jordan", "Legal returned redlines on the liability clause."),
-              ("maya", "Our counsel is reviewing; expect a turn by Friday.")], 2, 1),
-            ("Technical deep-dive with the avionics team", "Architecture review with their platform leads.", 0, 1, "medium", "jordan", (), [], 1, 6),
-            ("Kestrel onboarding kickoff", "Kickoff for the first expansion team.", 3, 1, "low", "jordan", ("Expansion",), [], 0, None),
-            ("Renewal: store operations workspace", "Annual renewal for the store operations team.", 1, 2, "high", "maya", ("Renewal",), [], 5, 10),
-            ("Usage review ahead of renewal", "Adoption by region, to frame the renewal conversation.", 0, 2, "medium", None, ("Renewal",), [], 2, 5),
-            ("Reference call for a prospect", "Their operations director agreed to a reference call.", 3, 2, "low", "maya", (), [], 2, None),
-            ("EMEA data processing addendum", "Their privacy office needs the addendum countersigned.", 2, 2, "high", "admin", (),
-             [("admin", "Sent the addendum to their privacy office.")], 6, 1),
-            ("Follow up after the plant tour", "Send notes and next steps from the site visit.", 0, 3, "high", None, ("At risk",), [], 12, -5),
-            ("Proposal for the APAC plants", "Rollout proposal for four plants in the region.", 1, 3, "high", "jordan", ("Expansion", "At risk"),
-             [("jordan", "Our champion went quiet after the plant tour.")], 9, -2),
-            ("Quarterly check-in with the operations lead", "Standing check-in, missed last quarter.", 2, 3, "medium", None, ("At risk",), [], 8, None),
-            ("Find a new champion at Pinecrest", "Our champion moved roles; map the new org.", 0, 3, "urgent", "maya", ("At risk",), [], 1, 1),
-        ],
-        "card_fields": [
-            ("Deal value", "number", [], True, "Expected contract value of the opportunity.",
-             {"number_prefix": "$", "number_decimals": 0}),
-            ("CRM record", "url", [], True, "Link to the opportunity in the CRM (fictional)."),
-            ("Stage", "dropdown", ["Discovery", "Evaluation", "Proposal", "Negotiation", "Closed won"], False,
-             "Where the opportunity stands.",
-             {"choice_colors": {
-                 "Discovery": "slate", "Evaluation": "blue", "Proposal": "violet",
-                 "Negotiation": "amber", "Closed won": "green",
-             }}),
-        ],
-        "card_field_values": {
-            "Radiology department pilot": {
-                "Deal value": "84000", "CRM record": "https://crm.example.com/opportunities/OPP-1001", "Stage": "Evaluation",
-            },
-            "Pilot success criteria sign-off": {
-                "CRM record": "https://crm.example.com/opportunities/OPP-1001", "Stage": "Evaluation",
-            },
-            "Mutual close plan": {"Deal value": "84000", "Stage": "Negotiation"},
-            "Engineering org expansion": {
-                "Deal value": "215000", "CRM record": "https://crm.example.com/opportunities/OPP-1002", "Stage": "Proposal",
-            },
-            "Procurement redlines on the MSA": {
-                "Deal value": "215000", "CRM record": "https://crm.example.com/opportunities/OPP-1002", "Stage": "Negotiation",
-            },
-            "Kestrel onboarding kickoff": {
-                "Deal value": "60000", "CRM record": "https://crm.example.com/opportunities/OPP-0987", "Stage": "Closed won",
-            },
-            "Renewal: store operations workspace": {
-                "Deal value": "96000", "CRM record": "https://crm.example.com/opportunities/OPP-1003", "Stage": "Negotiation",
-            },
-            "Usage review ahead of renewal": {
-                "CRM record": "https://crm.example.com/opportunities/OPP-1003", "Stage": "Discovery",
-            },
-            "EMEA data processing addendum": {
-                "CRM record": "https://crm.example.com/opportunities/OPP-1003", "Stage": "Negotiation",
-            },
-            "Follow up after the plant tour": {"Stage": "Discovery"},
-            "Proposal for the APAC plants": {
-                "Deal value": "140000", "CRM record": "https://crm.example.com/opportunities/OPP-1004", "Stage": "Proposal",
-            },
-            "Find a new champion at Pinecrest": {"Stage": "Discovery"},
-        },
-        "swimlane_fields": [
-            ("AE", "text", [], True, False, "Account executive who owns the relationship."),
-            ("SA", "text", [], True, False, "Solutions architect on the account."),
-            ("Region", "dropdown", ["AMER East", "AMER West", "EMEA", "APAC"], True, False, "",
-             {"choice_colors": {"AMER East": "blue", "AMER West": "teal", "EMEA": "violet", "APAC": "amber"}}),
-            ("Executive sponsor", "text", [], False, True, "Visible to board admins only."),
-        ],
-        # Fictional names, distinct per account.
-        "swimlane_field_values": {
-            "Brightwater Health": {
-                "AE": "Olivia Grant", "SA": "Ravi Menon", "Region": "AMER East",
-                "Executive sponsor": "K. Alvarez, CIO",
-            },
-            "Kestrel Aerospace": {
-                "AE": "Tom Becker", "SA": "Leila Haddad", "Region": "AMER West",
-                "Executive sponsor": "S. Novak, VP Engineering",
-            },
-            "Lumen Retail Group": {
-                "AE": "Sophie Laurent", "SA": "Kenji Watanabe", "Region": "EMEA",
-                "Executive sponsor": "M. Dubois, COO",
-            },
-            "Pinecrest Manufacturing": {
-                "AE": "Daniel Cho", "SA": "Amara Nwosu", "Region": "APAC",
-                "Executive sponsor": "J. Tan, Head of Operations",
-            },
-        },
-        "checklists": {
-            "Radiology department pilot": [
-                ("Security questionnaire", True), ("Pilot environment ready", True),
-                ("Success criteria agreed", False), ("Executive readout", False),
-            ],
-            "Engineering org expansion": [
-                ("Business case draft", True), ("Champion review", False), ("Finance approval", False),
-            ],
-            "Procurement redlines on the MSA": [
-                ("Redlines received", True), ("Counsel review", False), ("Final signature", False),
-            ],
-            "Renewal: store operations workspace": [
-                ("Usage summary", True), ("Renewal paperwork sent", False), ("Signed order form", False),
-            ],
-            "Kestrel onboarding kickoff": [
-                ("Kickoff call", True), ("Admin training", True), ("Success plan shared", True),
-            ],
-        },
-        "relations": [
-            ("Pilot success criteria sign-off", "blocks", "Radiology department pilot"),
-            ("Procurement redlines on the MSA", "blocks", "Engineering org expansion"),
-            ("Find a new champion at Pinecrest", "blocks", "Proposal for the APAC plants"),
-            ("Usage review ahead of renewal", "relates_to", "Renewal: store operations workspace"),
-        ],
-        "external_refs": {},
-    },
-    # ── #1412: a second account-coverage board, deliberately overlapping ──────
-    # Sales Territory above: a layered enterprise overlay model (AD, AE, SA,
+    # The release-readiness recipe (#2978), in the place Sales Territory had until
+    # then: the overlay board below keeps /boards/6 only with a board in it.
+    PRODUCT_LAUNCH,
+    # ── #1412: the account-coverage board, a layered enterprise overlay model (AD, AE, SA,
     # services lead, plus an overlay AE/SA pod per account). It is also the
     # ``sales_overlay`` gallery sample, so its spec lives with the other gallery
     # specs in ``_demo_site_gallery`` and ``export_sample_boards`` writes
@@ -1066,11 +931,42 @@ BOARDS = [
         ],
         "card_fields": [],
         "card_field_values": {},
-        "swimlane_fields": [],
-        "swimlane_field_values": {},
+        "swimlane_fields": [
+            ("Delivery lead", "text", [], True, False, "Who runs this implementation for us."),
+            ("Customer contact", "text", [], True, False, "Who to call on the customer's side."),
+            ("Contract signed", "date", [], False, False, "The day the customer signed."),
+        ],
+        # Fictional names, distinct per customer (#2978).
+        "swimlane_field_values": {
+            "Harborview Bank": {
+                "Delivery lead": "Rosa Delgado", "Customer contact": "Helen Marsh, reporting manager",
+                "Contract signed": days_from_today(-70),
+            },
+            "Copperline Telecom": {
+                "Delivery lead": "Ian Whitfield", "Customer contact": "Luis Ferrer, network operations",
+                "Contract signed": days_from_today(-64),
+            },
+            "Orion State Transit Authority": {
+                "Delivery lead": "Mina Park", "Customer contact": "Dana Whitlock, digital services",
+                "Contract signed": days_from_today(-90),
+            },
+            "Evergreen Health System": {
+                "Delivery lead": "Theo Adeyemi", "Customer contact": "Amy Castellan, clinical informatics",
+                "Contract signed": days_from_today(-82),
+            },
+            "Halcyon Pharma": {
+                "Delivery lead": "Clara Voss", "Customer contact": "Jonas Weber, research IT",
+                "Contract signed": days_from_today(-95),
+            },
+            "Bluefin Insurance": {
+                "Delivery lead": "Ben Okafor", "Customer contact": "Nora Quist, claims operations",
+                "Contract signed": days_from_today(-58),
+            },
+        },
         "checklists": {
             "Cutover plan and rollback": [("Agree the cutover window", True), ("Write the rollback steps", False), ("Dry run in staging", False)],
             "Build cohort dashboards": [("Confirm the data definitions", False), ("Build the first three dashboards", True)],
+            "Clinician training sessions": [("Agree the roles to train", False), ("Book the rooms", False)],
         },
         "relations": [],
         "external_refs": {},
@@ -1112,7 +1008,7 @@ BOARDS = [
     # A multi-site rollout showcase (#1406), appended after the boards above so no
     # earlier board moves (the gallery boards, #2774, are appended after it). Its swimlane entity is the rollout WAVE (a batch of customer sites
     # cut over together), which neither Property Management (property / unit /
-    # vendor), Sales Territory (account / deal) nor the Customer Implementation
+    # vendor), Sales Territory (Overlay) (account / deal) nor the Customer Implementation
     # board (one lane per customer) uses. Cards are the readiness work for a wave,
     # so the question the board answers is about timing, not about one account.
     # Every date is relative to the reset day and nothing here reads the clock
@@ -1271,13 +1167,6 @@ _GALLERY = {
         "swimlane_theme": "project",
         "highlights": "Subcontractor, permit number and portal links, an Inspection status check",
     },
-    "Sales Territory": {
-        "id": "sales_territory",
-        "order": 16,
-        "summary": "Keep every account in one territory moving, with its next step on the card.",
-        "swimlane_theme": "account",
-        "highlights": "Deal value, CRM record, stage, a Next step booked check",
-    },
     "Content Moderation": {
         "id": "content_moderation",
         "order": 17,
@@ -1304,7 +1193,20 @@ _GALLERY = {
         "order": 20,
         "summary": "Take won deals from kickoff to go-live, one row per customer.",
         "swimlane_theme": "customer",
-        "highlights": "Go-live date, customer sponsor, environment, a Customer sign-off check, entry requirements on UAT and Live",
+        "highlights": "Go-live date, customer sponsor, environment, a delivery lead and contact per customer, checks for scope, data and customer sign-off, entry requirements on UAT and Live",
+        "recipe": {
+            "job": "Customer onboarding",
+            "uses": [
+                "A swimlane per customer, with its delivery lead, its contact and the day it signed",
+                "Three checks: Scope agreed on Kickoff, Data received on Build and Customer sign-off on UAT",
+                "UAT blocks work without a go-live date and an environment",
+                "Live warns when the implementation fields are incomplete",
+            ],
+            "leaves_out": [
+                "A child board: one team does all the work here. Add one when another team takes requests",
+                "Contract terms and invoices: keep them in your CRM or finance system",
+            ],
+        },
     },
     PROGRAM_BOARD_NAME: {
         "id": "platform_program",
@@ -1502,35 +1404,6 @@ _STRUCTURE = {
         ],
         "health": ("off_track", "Elm Street is behind: the amended permit for its footings is past due."),
     },
-    "Sales Territory": {
-        "filler": (
-            50,
-            ("Intro call", "Send case study", "Schedule demo", "Review contract redlines", "Quarterly business review",
-             "Prepare proposal", "Follow up on trial", "Map the buying committee", "Renewal outreach"),
-            ("security team", "finance lead", "regional office", "new hire onboarding", "pilot group", "VP sponsor",
-             "procurement", "support team", "data team"),
-            (26, 6, 9, 9),
-            ("New logo", "Expansion", "Renewal", "At risk"),
-        ),
-        "wip": {"In Progress": (9, None), "Waiting on Customer": (14, None)},
-        "sub_columns": {"In Progress": ["Outreach", "Meeting held", "Proposal out"]},
-        "dimensions": [(
-            "Next step booked", ["Yes", "No"], "Is the next meeting on the calendar?",
-            _resolutions(Yes="satisfied", No="open"),
-        )],
-        "tracks": {"Waiting on Customer": ["Next step booked"]},
-        "entry_requirements": {"In Progress": ("warn", [("Deal value", "filled", None)])},
-        "field_sets": [
-            ("Opportunity", "What the deal is worth and where it stands", ["Deal value", "CRM record", "Stage"]),
-            ("Follow-up", "Keeping the account warm", ["Next step booked"]),
-        ],
-        "lane_health": {
-            "Brightwater Health": [(None, "at_risk", 20, "No pilot environment yet"), ("at_risk", "on_track", 6, "The pilot environment is ready")],
-            "Kestrel Aerospace": [(None, "on_track", 12, None), ("on_track", "on_track", 3, "Three more engineering teams want in")],
-            "Pinecrest Manufacturing": [(None, "at_risk", 9, "Decisions are slow"), ("at_risk", "off_track", 2, "Our champion moved to another role")],
-        },
-        "health": ("at_risk", "Pinecrest has three open items past due, more than any other account."),
-    },
     "Content Moderation": {
         "filler": (
             70,
@@ -1600,11 +1473,35 @@ _STRUCTURE = {
         "wip": {"Build": (4, 14), "UAT": (3, None)},
         "sub_columns": {"Build": ["Configure", "Integrate", "Verify"], "UAT": ["Customer testing", "Fixes", "Sign-off"]},
         "dimensions": [(
+            "Scope agreed", ["Not needed", "Pending", "Agreed"], "Do we and the customer agree on what is included?",
+            _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Agreed": "satisfied"}),
+        ), (
+            "Data received", ["Not needed", "Waiting", "Received"], "Has the customer sent the data this work needs?",
+            _resolutions(**{"Not needed": "not_applicable", "Waiting": "open", "Received": "satisfied"}),
+        ), (
             "Customer sign-off", ["Not needed", "Pending", "Signed"], "Has the customer accepted this piece of work?",
             _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Signed": "satisfied"}),
         )],
-        "tracks": {"UAT": ["Customer sign-off"]},
-        "check_values": {"Customer sign-off": {
+        "tracks": {"Kickoff": ["Scope agreed"], "Build": ["Data received"], "UAT": ["Customer sign-off"]},
+        "check_values": {"Scope agreed": {
+            "Train branch analysts": "Agreed", "Clinician training sessions": "Pending", "Reporting template build": "Agreed",
+            "Success plan for new owners": "Not needed",
+            # Past Kickoff: everything but the standing review was agreed first.
+            "Migrate branch reporting data": "Agreed", "Cutover plan and rollback": "Agreed", "Build cohort dashboards": "Agreed",
+            "Migrate legacy notebooks": "Agreed", "Connect network telemetry feeds": "Agreed",
+            "Accessibility acceptance testing": "Agreed", "Claims portal acceptance run": "Agreed",
+            "Integrate screen reader audit tool": "Agreed", "Load historical encounter data": "Agreed",
+            "Provision research workspaces": "Agreed", "Quarterly health check": "Not needed",
+        }, "Data received": {
+            "Migrate branch reporting data": "Received", "Cutover plan and rollback": "Not needed",
+            "Build cohort dashboards": "Received",
+            # The customer has not confirmed the data-sharing terms.
+            "Migrate legacy notebooks": "Waiting",
+            "Connect network telemetry feeds": "Received", "Accessibility acceptance testing": "Not needed",
+            "Claims portal acceptance run": "Received", "Integrate screen reader audit tool": "Not needed",
+            "Load historical encounter data": "Received", "Provision research workspaces": "Not needed",
+            "Quarterly health check": "Not needed",
+        }, "Customer sign-off": {
             "Connect network telemetry feeds": "Pending", "Accessibility acceptance testing": "Pending",
             "Claims portal acceptance run": "Signed",
             # Live: every delivery was accepted; the standing review is not one.
@@ -1613,7 +1510,7 @@ _STRUCTURE = {
         }},
         "field_sets": [
             ("Implementation", "Go-live plan and the customer's sponsor", ["Go-live date", "Customer sponsor", "Environment"]),
-            ("Acceptance", "Customer sign-off before go-live", ["Customer sign-off"]),
+            ("Acceptance", "What the customer agreed, sent and accepted", ["Scope agreed", "Data received", "Customer sign-off"]),
         ],
         # Nothing enters UAT without a go-live date and an environment (Block);
         # going live with the Implementation set incomplete is recorded (Warn).
@@ -1781,8 +1678,6 @@ VISITOR_NOTIFICATIONS = [
     ("Property Management", "Mice reported in basement storage", "stale", None),
     ("Construction", "Structural steel delivery delayed", "due_soon", None),
     ("Construction", "Change order: add exam room sink", "card_moved", None),
-    ("Sales Territory", "Procurement redlines on the MSA", "comment_added", None),
-    ("Sales Territory", "Renewal: store operations workspace", "assigned", "admin"),
     ("Sales Territory (Overlay)", "Cross-dock pilot proposal", "comment_added", None),
     ("Sales Territory (Overlay)", "Warehouse automation competitive eval", "stale", None),
     ("Content Moderation", "Harassment reports on a pinned comment", "mentioned", None),

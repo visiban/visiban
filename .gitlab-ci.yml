@@ -1247,8 +1247,9 @@ backend-test-slow:
         # that table nor sample-boards/, so it would miss an edit to only those.
         - backend/boards/tests/test_sample_export_2774.py
         - backend/boards/tests/test_demo_boards_are_the_samples_3507.py
-        # Importing a sample with its child board (#3507): all four pairs run here.
+        # Importing a sample with its child board (#3507): every pair runs here.
         - backend/boards/tests/test_sample_bundle_3507.py
+        - backend/boards/tests/test_recipe_boards_2978.py
         - backend/boards/views/group_bundle.py
         - backend/boards/management/commands/export_sample_boards.py
         - docs/getting-started/sample-boards.md
@@ -4366,9 +4367,11 @@ playwright-e2e:
   stage: test
   needs: []
   image: mcr.microsoft.com/playwright:v1.59.1-noble
-  # Two shards (#3158): each runs half the specs; every shard keeps its own
-  # playwright-report/ and test-results/ (GitLab stores artifacts per job).
-  parallel: 2
+  # Three shards (#3158, #3159): each runs about a third of the tests; every shard
+  # keeps its own playwright-report/ and test-results/ (GitLab stores artifacts
+  # per job). Third shard added 2026-12-27: the suite grew from 930 to 1,435 tests
+  # and recent two-shard runs on main took 6.9 to 11.2 min per shard.
+  parallel: 3
   allow_failure: false
   # No unconditional main fallback (#1266) — nothing needs this job, and it's
   # one of the more expensive ones to run needlessly (browser image pull +

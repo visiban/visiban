@@ -4,7 +4,7 @@ Set up the code, make a change, run the checks that match it, and open a merge r
 
 **Why it matters:** the development pages are detailed references, and this page says which one to open.
 
-**Go deeper:** new here? Start with [Make your first contribution](first-contribution.md).
+New here? Start with [Make your first contribution](first-contribution.md).
 
 ## Get running
 

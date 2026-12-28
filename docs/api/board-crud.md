@@ -45,6 +45,7 @@ Create a board.
 | `swimlane_name` | | Name for the first swimlane |
 | `group` | | Integer group ID that assigns the board to this group at creation time |
 | `card_sections` | | [Card section switches](board-settings.md#card-sections-since-13) *(1.3+)* |
+| `example_cards` | | `true` adds [example cards](#example-cards) to the new board *(1.3+)*. Boolean, default `false`. Write-only |
 
 **Yes, but:**
 
@@ -59,6 +60,10 @@ Create a board.
     - Since 1.2 the caller must be an admin of the group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /groups/{id}/boards/`](groups.md#boards).
     - `null` or omitted creates a personal board.
 - **`card_sections`:** any subset of the eight keys is accepted; the rest are `true`.
+- **`example_cards`:**
+    - With no `swimlane_name`, the board also gets a `"General"` swimlane, because a card needs one.
+    - A template with no columns (`blank`) gets no example cards, and `example_card_uids` stays `null`.
+    - Ignored on `PUT` and `PATCH`.
 
 Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error keyed to `swimlane_name` (it returned `500` before).
 
@@ -126,7 +131,8 @@ Limits and exceptions:
     "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
     "pull_requests": true, "dimensions": true, "child_cards": false
   },
-  "weight_limits_suspended": false
+  "weight_limits_suspended": false,
+  "example_card_uids": null
 }
 ```
 
@@ -150,6 +156,7 @@ Get board summary. Response includes:
 | `enforce_wip_hard` | boolean | When `true`, WIP limits on card move, create, and restore cannot be overridden by any role (default: `false`) |
 | `enforce_weight_limits` | boolean | When `true`, a change that would take a column over its weight limit returns `409 Conflict` (default: `true` for new boards) |
 | `weight_limits_suspended` | boolean | *(1.3+)* Read-only. `true` after the board's weight limits were [switched to card counts](board-columns.md#weight-limits-since-13) |
+| `example_card_uids` | array / null | *(1.3+)* Read-only. Uids of the board's [example cards](#example-cards); `null` when it has none or they were cleared |
 | `export_min_role` | string | Minimum role required to export this board: `"viewer"`, `"collaborator"`, `"member"` or `"admin"` (default: `"viewer"`; Added in 1.1) |
 | `card_density` | string | Per-board card layout density: `"comfortable"`, `"standard"` or `"dense"`. Added in 1.1 |
 | `show_wip_at_limit` | boolean | When `true`, a swimlane row's WIP line shows a calm `at limit` reading at the limit (default: `false`; Added in 1.2) |
@@ -487,7 +494,8 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
     "priority": true, "due_date": true, "weight": true, "checklist": true, "relations": true,
     "pull_requests": true, "dimensions": true, "child_cards": false
   },
-  "weight_limits_suspended": false, "cards_can_have_children_blocked": false
+  "weight_limits_suspended": false, "cards_can_have_children_blocked": false,
+  "example_card_uids": null
 }
 ```
 
@@ -516,11 +524,51 @@ Sends `board.star_changed` to the requesting user's own WebSocket sessions only.
 ### `GET /api/v1/boards/?starred=true`
 List only boards the requesting user has starred.
 
+<a id="example-cards"></a>
+
+## Example cards (since 1.3)
+
+A board created with `"example_cards": true` starts with up to three cards that teach moving, opening and archiving a card.
+
+- **Where they go:** the first column, a middle column and the first done column (the last column when none is done). A board with two columns gets two of them in the first; a board with one column gets two cards, without the move example.
+- **What they carry:** a title and a description. They have no assignee and no due date, and creating them writes no history and sends no `card.created` event, webhook or notification.
+- **How to find them:** `example_card_uids` on the board lists them, on every board payload, `/full/` and `board.updated`. A listed card may since have been archived or deleted.
+
+### `POST /api/v1/boards/{id}/clear-example-cards/`
+
+Deletes the board's example cards, archived ones included, and sets `example_card_uids` to `null`, so they never come back. Takes no body.
+
+**Response** `200 OK`
+
+```json
+{
+  "deleted_card_uids": ["9b2f4c1d7e60a835", "1c7d90be42f6a318"],
+  "kept_card_uids": ["e4a06f5b38d2c971"]
+}
+```
+
+**Yes, but:**
+
+- **`kept_card_uids`:** an example someone put their own work in is kept and becomes an ordinary card. That is one with a changed title, description, assignee, date, next action, label, priority, weight or field value, or with a block, comment, attachment, checklist item, link, relation, parent or child card, or dimension plan. An edit that was later undone still counts. Moving, opening, archiving or restoring an example does not keep it.
+- **Nothing to clear:** both lists are empty, and nothing is written or broadcast. Calling it again is safe.
+- **Left out of both lists:** an example that was already deleted, or that is now on another board.
+- **History:** the movements and activity of a deleted example stay, as for any deleted card.
+
+**Permissions:** board admin. A token needs the `write` scope. Sends `card.deleted` for each deleted card, then one `board.updated`.
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `401 Unauthorized` | No valid credential. |
+| `403 Forbidden` | You are not an admin of the board, or the token lacks the `write` scope. |
+| `404 Not Found` | The board does not exist or you have no access to it. |
+
 ## Sample boards
 
 > **Added in 1.2**
 
-Read-only endpoints behind the **Start from a sample** gallery on the Import Board screen. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. All of them set `Cache-Control: private, max-age=3600`.
+Read-only endpoints behind the sample gallery on the Import Board screen: **Set up for a job** lists the samples with a `recipe`, and **Other samples** the rest. They need the same access as importing (authentication, no pending password or username change) and, for a personal access token, the `read` scope. All of them set `Cache-Control: private, max-age=3600`.
 
 The files ship in the backend image, so a sample always matches the same release's importer. To use one, fetch it and post it to [`POST /api/v1/boards/import/`](board-import.md#post-apiv1boardsimport) like any other export file; group access and the import rate limit are enforced there.
 
@@ -539,7 +587,8 @@ List the sample boards in gallery order.
     "order": 2,
     "schema_version": 2,
     "date_anchor": "2026-03-15",
-    "child_sample_id": "deal_support"
+    "child_sample_id": "deal_support",
+    "recipe": null
   }
 ]
 ```
@@ -556,6 +605,7 @@ List the sample boards in gallery order.
 | `schema_version` | The export schema version of the file. |
 | `date_anchor` | The day the board's dates are measured from |
 | `child_sample_id` | *(1.3+)* The sample whose board holds this board's child cards, or `null`. When it is set, [`GET /boards/samples/{id}/bundle/`](#get-apiv1boardssamplesidbundle) returns the two boards linked. |
+| `recipe` | *(1.3+)* Set when the sample is a [ready setup for one job](../getting-started/sample-boards.md#recipes), or `null`. An object with `job` (string), `uses` and `leaves_out` (lists of strings: what the setup uses and what it deliberately leaves out). |
 
 **Yes, but:**
 

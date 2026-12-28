@@ -3240,14 +3240,14 @@
     },
     {
       "title": "Idempotency keys for card creation",
-      "description": "Security squad work item. Link the merge request once a branch exists, and move it to Review only when CI is green.",
+      "description": "Store the key of a create request and answer a repeat with the first card.",
       "next_action": "",
       "column": "Testing",
-      "swimlane": "Security",
+      "swimlane": "API",
       "priority": "high",
       "assignee": "demo3",
       "labels": [
-        "Tech Debt"
+        "Improvement"
       ],
       "due_date": null,
       "weight": 6,
@@ -3278,32 +3278,20 @@
       "comments": [],
       "checklist": [
         {
-          "text": "Update changelog",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Profile for performance",
-          "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
           "text": "Write unit tests",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Update documentation",
-          "is_checked": false,
+          "text": "Test a repeated request",
+          "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Update API docs",
-          "is_checked": true,
+          "text": "Test two requests at the same moment",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -3313,7 +3301,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Security",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-02-15T00:00:00+00:00",
           "notes": "Card created",
@@ -3327,8 +3315,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-02-20T00:00:00+00:00",
           "notes": "",
@@ -3342,8 +3330,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-02-25T00:00:00+00:00",
           "notes": "",
@@ -3357,8 +3345,8 @@
         {
           "from_column": "In Progress",
           "to_column": "In Review",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-03-02T00:00:00+00:00",
           "notes": "",
@@ -3372,8 +3360,8 @@
         {
           "from_column": "In Review",
           "to_column": "Testing",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo1",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "",
@@ -3400,7 +3388,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Tech Debt",
+          "to_value": "+Improvement",
           "actor": "demo2",
           "created_at": "2026-02-16T14:24:00+00:00",
           "imported_from_username": null,
@@ -3433,7 +3421,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update changelog",
+          "to_value": "Write unit tests",
           "actor": "demo3",
           "created_at": "2026-02-18T14:24:00+00:00",
           "imported_from_username": null,
@@ -3444,9 +3432,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Profile for performance",
+          "to_value": "Test a repeated request",
           "actor": "demo3",
-          "created_at": "2026-02-19T01:55:12+00:00",
+          "created_at": "2026-02-19T09:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -3455,31 +3443,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write unit tests",
+          "to_value": "Test two requests at the same moment",
           "actor": "demo3",
-          "created_at": "2026-02-19T13:26:24+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Update documentation",
-          "actor": "demo3",
-          "created_at": "2026-02-20T00:57:36+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Update API docs",
-          "actor": "demo3",
-          "created_at": "2026-02-20T12:28:48+00:00",
+          "created_at": "2026-02-20T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -3488,7 +3454,7 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Update changelog",
+          "to_value": "Write unit tests",
           "actor": "demo1",
           "created_at": "2026-02-23T00:00:00+00:00",
           "imported_from_username": null,
@@ -3499,20 +3465,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Write unit tests",
-          "actor": "demo3",
-          "created_at": "2026-02-27T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Update API docs",
+          "to_value": "Test a repeated request",
           "actor": "demo2",
-          "created_at": "2026-03-03T00:00:00+00:00",
+          "created_at": "2026-02-26T08:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4217,14 +4172,14 @@
     },
     {
       "title": "Biometric unlock for the saved session",
-      "description": "",
+      "description": "Unlock a saved session with a fingerprint or a face.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "Security",
+      "swimlane": "Mobile",
       "priority": "high",
       "assignee": "demo2",
       "labels": [
-        "Bug"
+        "Feature"
       ],
       "due_date": null,
       "weight": 7,
@@ -4254,16 +4209,8 @@
       },
       "comments": [
         {
-          "author": "demo1",
-          "body": "Found an edge case during testing -- fixing now.",
-          "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Refactored to reduce complexity. Much cleaner.",
+          "author": "demo2",
+          "body": "Fingerprint works on both platforms. Face unlock is next.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -4272,25 +4219,19 @@
       ],
       "checklist": [
         {
-          "text": "Update changelog",
-          "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Write unit tests",
+          "text": "Fingerprint",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Run integration tests",
+          "text": "Face",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Profile for performance",
+          "text": "Fall back to the password",
           "is_checked": false,
           "assignee": null,
           "due_date": null
@@ -4301,7 +4242,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Security",
+          "to_swimlane": "Mobile",
           "moved_by": "demo3",
           "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "Card created",
@@ -4315,8 +4256,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-03-08T00:00:00+00:00",
           "notes": "",
@@ -4330,8 +4271,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Security",
-          "to_swimlane": "Security",
+          "from_swimlane": "Mobile",
+          "to_swimlane": "Mobile",
           "moved_by": "demo2",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -4358,7 +4299,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Bug",
+          "to_value": "+Feature",
           "actor": "demo1",
           "created_at": "2026-03-03T19:12:00+00:00",
           "imported_from_username": null,
@@ -4391,7 +4332,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update changelog",
+          "to_value": "Fingerprint",
           "actor": "demo2",
           "created_at": "2026-03-04T19:12:00+00:00",
           "imported_from_username": null,
@@ -4402,9 +4343,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Write unit tests",
+          "to_value": "Face",
           "actor": "demo2",
-          "created_at": "2026-03-05T02:24:00+00:00",
+          "created_at": "2026-03-05T04:48:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4413,20 +4354,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Run integration tests",
+          "to_value": "Fall back to the password",
           "actor": "demo2",
-          "created_at": "2026-03-05T09:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo2",
-          "created_at": "2026-03-05T16:48:00+00:00",
+          "created_at": "2026-03-05T14:24:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4435,9 +4365,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Write unit tests",
-          "actor": "demo1",
-          "created_at": "2026-03-08T06:00:00+00:00",
+          "to_value": "Fingerprint",
+          "actor": "demo3",
+          "created_at": "2026-03-07T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -4447,18 +4377,7 @@
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
+          "actor": "demo2",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -4982,15 +4901,14 @@
     },
     {
       "title": "Review file upload limits and allowed types",
-      "description": "Owned by the Security squad. Split anything bigger than eight points before it enters Ready.",
+      "description": "Agree the largest file and the allowed types before attachments launch.",
       "next_action": "",
       "column": "Done",
       "swimlane": "Security",
       "priority": "urgent",
       "assignee": "demo3",
       "labels": [
-        "Bug",
-        "Tech Debt"
+        "Improvement"
       ],
       "due_date": null,
       "weight": 2,
@@ -5127,7 +5045,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Bug, Tech Debt",
+          "to_value": "+Improvement",
           "actor": "demo1",
           "created_at": "2026-02-18T00:00:00+00:00",
           "imported_from_username": null,
@@ -5937,7 +5855,7 @@
     },
     {
       "title": "Load test the card move endpoint at 500 concurrent users",
-      "description": "Owned by the Quality squad. Split anything bigger than eight points before it enters Ready.",
+      "description": "Move cards as 500 people at once and record the slowest responses.",
       "next_action": "",
       "column": "Testing",
       "swimlane": "Quality",
@@ -5976,16 +5894,8 @@
       "external_ref": null,
       "comments": [
         {
-          "author": "demo1",
-          "body": "PR submitted. Waiting for review.",
-          "created_at": "2026-02-19T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Found an edge case during testing -- fixing now.",
+          "author": "demo2",
+          "body": "300 people pass. The run with 500 is next.",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -5994,32 +5904,20 @@
       ],
       "checklist": [
         {
-          "text": "Run integration tests",
+          "text": "Run with 300 people",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Check accessibility",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update documentation",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Review pull request",
+          "text": "Run with 500 people",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Profile for performance",
-          "is_checked": true,
+          "text": "Record the slowest responses",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -6127,7 +6025,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Run integration tests",
+          "to_value": "Run with 300 people",
           "actor": "demo3",
           "created_at": "2026-02-06T21:07:12+00:00",
           "imported_from_username": null,
@@ -6138,9 +6036,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Check accessibility",
+          "to_value": "Run with 500 people",
           "actor": "demo3",
-          "created_at": "2026-02-07T06:20:09.600000+00:00",
+          "created_at": "2026-02-07T12:28:48+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6149,31 +6047,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update documentation",
+          "to_value": "Record the slowest responses",
           "actor": "demo3",
-          "created_at": "2026-02-07T15:33:07.200000+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Review pull request",
-          "actor": "demo3",
-          "created_at": "2026-02-08T00:46:04.800000+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo3",
-          "created_at": "2026-02-08T09:59:02.400000+00:00",
+          "created_at": "2026-02-08T03:50:24+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6182,42 +6058,9 @@
         {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Run integration tests",
+          "to_value": "Run with 300 people",
           "actor": "demo2",
           "created_at": "2026-02-10T09:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Check accessibility",
-          "actor": "demo3",
-          "created_at": "2026-02-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Update documentation",
-          "actor": "demo1",
-          "created_at": "2026-02-13T14:24:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo3",
-          "created_at": "2026-02-16T19:12:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -6238,18 +6081,7 @@
           "event_type": "comment_added",
           "from_value": "",
           "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-02-19T00:00:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
+          "actor": "demo2",
           "created_at": "2026-02-20T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
@@ -7585,14 +7417,13 @@
     },
     {
       "title": "Return 410 Gone for the retired v0 endpoints",
-      "description": "",
+      "description": "Answer every v0 endpoint with 410 Gone and a link to the migration guide.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "Web App",
+      "swimlane": "API",
       "priority": "high",
       "assignee": "demo2",
       "labels": [
-        "Feature",
         "Improvement"
       ],
       "due_date": "2026-04-19",
@@ -7626,26 +7457,14 @@
       "comments": [],
       "checklist": [
         {
-          "text": "Update changelog",
+          "text": "Answer 410 on every v0 endpoint",
           "is_checked": true,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Update documentation",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Review pull request",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Profile for performance",
-          "is_checked": true,
+          "text": "Link the migration guide",
+          "is_checked": false,
           "assignee": null,
           "due_date": null
         }
@@ -7655,7 +7474,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Web App",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "Card created",
@@ -7669,8 +7488,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-10T00:00:00+00:00",
           "notes": "",
@@ -7684,8 +7503,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "Web App",
-          "to_swimlane": "Web App",
+          "from_swimlane": "API",
+          "to_swimlane": "API",
           "moved_by": "demo3",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -7712,7 +7531,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Feature, Improvement",
+          "to_value": "+Improvement",
           "actor": "demo2",
           "created_at": "2026-03-07T11:31:12+00:00",
           "imported_from_username": null,
@@ -7756,7 +7575,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update changelog",
+          "to_value": "Answer 410 on every v0 endpoint",
           "actor": "demo2",
           "created_at": "2026-03-08T01:55:12+00:00",
           "imported_from_username": null,
@@ -7767,18 +7586,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Update documentation",
-          "actor": "demo2",
-          "created_at": "2026-03-08T06:14:24+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Review pull request",
+          "to_value": "Link the migration guide",
           "actor": "demo2",
           "created_at": "2026-03-08T10:33:36+00:00",
           "imported_from_username": null,
@@ -7787,55 +7595,11 @@
           "column_name": null
         },
         {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo2",
-          "created_at": "2026-03-08T14:52:48+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
           "event_type": "checklist_item_checked",
           "from_value": "",
-          "to_value": "Update changelog",
+          "to_value": "Answer 410 on every v0 endpoint",
           "actor": "demo1",
           "created_at": "2026-03-09T09:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Update documentation",
-          "actor": "demo2",
-          "created_at": "2026-03-10T03:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Review pull request",
-          "actor": "demo3",
-          "created_at": "2026-03-10T21:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo1",
-          "created_at": "2026-03-11T15:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -15156,14 +14920,14 @@
     },
     {
       "title": "Migration guide for the retired v0 endpoints",
-      "description": "",
+      "description": "What to call instead of each v0 endpoint, with an example request.",
       "next_action": "",
       "column": "In Review",
-      "swimlane": "API",
+      "swimlane": "Developer Docs",
       "priority": "medium",
       "assignee": "demo2",
       "labels": [
-        "Hotfix"
+        "Improvement"
       ],
       "due_date": "2026-04-29",
       "weight": 5,
@@ -15204,7 +14968,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "API",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo3",
           "moved_at": "2026-02-23T00:00:00+00:00",
           "notes": "Card created",
@@ -15218,8 +14982,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Developer Docs",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo1",
           "moved_at": "2026-02-27T00:00:00+00:00",
           "notes": "",
@@ -15233,8 +14997,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Developer Docs",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo1",
           "moved_at": "2026-03-03T00:00:00+00:00",
           "notes": "",
@@ -15248,8 +15012,8 @@
         {
           "from_column": "In Progress",
           "to_column": "In Review",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Developer Docs",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo1",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "",
@@ -15276,7 +15040,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Hotfix",
+          "to_value": "+Improvement",
           "actor": "demo3",
           "created_at": "2026-02-23T23:02:24+00:00",
           "imported_from_username": null,
@@ -16557,10 +16321,10 @@
     },
     {
       "title": "Threat model for the new sharing feature",
-      "description": "Owned by the API squad. Split anything bigger than eight points before it enters Ready.",
+      "description": "Who could misuse a shared link, and what stops them.",
       "next_action": "",
       "column": "In Progress",
-      "swimlane": "API",
+      "swimlane": "Security",
       "priority": "high",
       "assignee": "demo1",
       "labels": [],
@@ -16593,15 +16357,7 @@
       "comments": [
         {
           "author": "demo1",
-          "body": "Tests are passing. Ready for staging deploy.",
-          "created_at": "2026-03-12T00:00:00+00:00",
-          "imported_from_username": null,
-          "edited_at": null,
-          "body_format": "plain"
-        },
-        {
-          "author": "demo1",
-          "body": "Blocked on upstream API change. Following up.",
+          "body": "Guessing a link is covered. A link that was forwarded is left.",
           "created_at": "2026-03-13T00:00:00+00:00",
           "imported_from_username": null,
           "edited_at": null,
@@ -16614,7 +16370,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "API",
+          "to_swimlane": "Security",
           "moved_by": "demo3",
           "moved_at": "2026-03-05T00:00:00+00:00",
           "notes": "Card created",
@@ -16628,8 +16384,8 @@
         {
           "from_column": "Backlog",
           "to_column": "Ready",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Security",
+          "to_swimlane": "Security",
           "moved_by": "demo2",
           "moved_at": "2026-03-09T00:00:00+00:00",
           "notes": "",
@@ -16643,8 +16399,8 @@
         {
           "from_column": "Ready",
           "to_column": "In Progress",
-          "from_swimlane": "API",
-          "to_swimlane": "API",
+          "from_swimlane": "Security",
+          "to_swimlane": "Security",
           "moved_by": "demo2",
           "moved_at": "2026-03-13T00:00:00+00:00",
           "notes": "",
@@ -16696,17 +16452,6 @@
           "to_value": "2026-03-27",
           "actor": "demo2",
           "created_at": "2026-03-06T04:48:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "comment_added",
-          "from_value": "",
-          "to_value": "",
-          "actor": "demo1",
-          "created_at": "2026-03-12T00:00:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
@@ -17612,15 +17357,14 @@
     },
     {
       "title": "Document the idempotency key header",
-      "description": "Mobile squad work item. Link the merge request once a branch exists, and move it to Review only when CI is green.",
+      "description": "One section in the API reference. Waits until the header is final.",
       "next_action": "",
       "column": "Backlog",
-      "swimlane": "Mobile",
+      "swimlane": "Developer Docs",
       "priority": "low",
       "assignee": null,
       "labels": [
-        "Bug",
-        "Feature"
+        "Improvement"
       ],
       "due_date": null,
       "weight": 3,
@@ -17647,26 +17391,14 @@
       "comments": [],
       "checklist": [
         {
-          "text": "Check accessibility",
+          "text": "Agree the wording with the API squad",
           "is_checked": false,
           "assignee": null,
           "due_date": null
         },
         {
-          "text": "Profile for performance",
+          "text": "Add an example request",
           "is_checked": false,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Get code review approval",
-          "is_checked": true,
-          "assignee": null,
-          "due_date": null
-        },
-        {
-          "text": "Update API docs",
-          "is_checked": true,
           "assignee": null,
           "due_date": null
         }
@@ -17676,7 +17408,7 @@
           "from_column": null,
           "to_column": "Backlog",
           "from_swimlane": null,
-          "to_swimlane": "Mobile",
+          "to_swimlane": "Developer Docs",
           "moved_by": "demo3",
           "moved_at": "2026-03-07T00:00:00+00:00",
           "notes": "Card created",
@@ -17692,7 +17424,7 @@
         {
           "event_type": "label_change",
           "from_value": "",
-          "to_value": "+Bug, Feature",
+          "to_value": "+Improvement",
           "actor": "demo3",
           "created_at": "2026-03-07T01:55:12+00:00",
           "imported_from_username": null,
@@ -17725,7 +17457,7 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Check accessibility",
+          "to_value": "Agree the wording with the API squad",
           "actor": "demo3",
           "created_at": "2026-03-07T04:19:12+00:00",
           "imported_from_username": null,
@@ -17736,53 +17468,9 @@
         {
           "event_type": "checklist_item_added",
           "from_value": "",
-          "to_value": "Profile for performance",
-          "actor": "demo3",
-          "created_at": "2026-03-07T05:02:24+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Get code review approval",
+          "to_value": "Add an example request",
           "actor": "demo3",
           "created_at": "2026-03-07T05:45:36+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_added",
-          "from_value": "",
-          "to_value": "Update API docs",
-          "actor": "demo3",
-          "created_at": "2026-03-07T06:28:48+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Get code review approval",
-          "actor": "demo1",
-          "created_at": "2026-03-07T15:36:00+00:00",
-          "imported_from_username": null,
-          "item_text": null,
-          "assigned_by": null,
-          "column_name": null
-        },
-        {
-          "event_type": "checklist_item_checked",
-          "from_value": "",
-          "to_value": "Update API docs",
-          "actor": "demo2",
-          "created_at": "2026-03-07T18:36:00+00:00",
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,

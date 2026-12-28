@@ -26,6 +26,7 @@ import {
   joinBoard,
   listAllBoards,
   createBoard,
+  clearExampleCards,
   getBoard,
   getBoardFull,
   getCustomFieldDefinition,
@@ -123,6 +124,16 @@ describe('Board API wrappers', () => {
     const result = await createBoard(data)
     expect(mockClient.post).toHaveBeenCalledWith('/api/v1/boards/', data)
     expect(result.name).toBe('New Board')
+  })
+
+  it('createBoard passes example_cards, and clearExampleCards posts with no body (#970)', async () => {
+    mockClient.post.mockResolvedValueOnce({ data: { id: 10 } })
+    await createBoard({ name: 'New Board', example_cards: true })
+    expect(mockClient.post).toHaveBeenLastCalledWith('/api/v1/boards/', { name: 'New Board', example_cards: true })
+    const answer = { deleted_card_uids: ['a'], kept_card_uids: ['b'] }
+    mockClient.post.mockResolvedValueOnce({ data: answer })
+    await expect(clearExampleCards(10)).resolves.toEqual(answer)
+    expect(mockClient.post).toHaveBeenLastCalledWith('/api/v1/boards/10/clear-example-cards/')
   })
 
   it('updateBoard sends PUT with partial data', async () => {

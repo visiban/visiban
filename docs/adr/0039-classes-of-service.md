@@ -40,7 +40,7 @@ Read from the code, not measured.
 
 ## Not decided here
 
-A pinned expedite lane, sorting a cell by class, a class that does not count toward the column's WIP limit, analytics by class, and carrying class limits in board templates. #1103 stays open for these.
+A pinned expedite lane, sorting a cell by class, a class that does not count toward the column's WIP limit, analytics by class, and carrying class limits in board templates. What became of each is in [Dated notes](#dated-notes).
 
 ## If the owner prefers another option
 
@@ -48,4 +48,11 @@ A first-class field (A) can still be added later: an additive nullable card fiel
 
 ## Dated notes
 
-None yet.
+**2026-12-27** (owner decisions, #1103, which closes with them):
+
+- **Analytics by class: built.** Break down by the class field shows cycle time per class. It uses each card's current class, because class history is not read.
+- **Pinned expedite lane: moved to #3566.**
+- **Carrying class limits in board templates: declined.** Templates are built in, users cannot create them, they do not even carry `wip_limit`, and JSON import already carries class limits. Reopen when templates carry `wip_limit`, or when a template provider asks.
+- **Sorting a cell by class: declined.** A cell sorts by a stored position that everyone shares, so a class sort would move a dropped card away from where it was dropped. Reopen with a written rule for what a drag does.
+- **A class that does not count toward the column's WIP limit: declined.** Exempting a class makes the column's number untrue. Reopen with a real report that the workaround (a column limit one higher and an Expedite limit of 1) is not enough.
+- **Ready-made Class field:** it offers Expedite, Fixed date and Standard (not Intangible), and a card with no choice has no class rather than defaulting to Standard. Tracked as #3573.

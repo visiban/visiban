@@ -402,7 +402,7 @@ When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECO
 
 with `503 Service Unavailable` and no `Retry-After`: the same request would most
 likely take as long again. A shorter `days` range, a filter, or an administrator
-raising `ANALYTICS_MAX_SECONDS` helps. *Added in 1.3.*
+raising `ANALYTICS_MAX_SECONDS` helps.
 
 All three bodies are always exactly
 these: they never include counts, limits or queue positions. Match on `code`,

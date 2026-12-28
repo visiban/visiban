@@ -2404,12 +2404,24 @@ export interface Board {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
   parent_name_singular: string;
   /** Plural of `parent_name_singular` (#2212), raw; "" means "Parents". */
   parent_name_plural: string;
+}
+
+/** `POST /boards/{id}/clear-example-cards/` (#970): `kept` are example cards someone changed, now ordinary cards. */
+export interface ClearExampleCardsResult {
+  deleted_card_uids: string[];
+  kept_card_uids: string[];
 }
 
 /**
@@ -2702,6 +2714,12 @@ export interface BoardFull {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -3512,6 +3530,13 @@ export interface ImportOptions {
 /** What a sample board carries, derived from its contents (#1452). */
 export type SampleBoardInclude = 'labels' | 'checklists' | 'comments' | 'history';
 
+/** How a sample is set up for one job (#2978): shown in the gallery's "Set up for a job" section. */
+export interface SampleBoardRecipe {
+  job: string;
+  uses: string[];
+  leaves_out: string[];
+}
+
 /** One entry of `GET /boards/samples/` (#1452), gallery order. Named "sample",
  *  not "template": `BoardTemplate` is the user-facing board-creation template. */
 export interface SampleBoardSummary {
@@ -3530,6 +3555,8 @@ export interface SampleBoardSummary {
   /** The sample whose board holds this board's child cards (#3507), or null. When
    *  set, `GET /boards/samples/{id}/bundle/` returns the two boards linked. */
   child_sample_id: string | null;
+  /** Null for an ordinary sample (#2978). */
+  recipe: SampleBoardRecipe | null;
 }
 
 /** Options echoed in `options_applied` only when sent (or, for the date shift, applied). */
@@ -4530,6 +4557,66 @@ export interface GroupMoveResult {
   history_entry_id: number;
   undo_expires_at: string;
   cards_unassigned: number;
+}
+
+/** The saved sort rule of My view (#2705): `LaneSort` as the server stores it. Mirrors `LaneViewSortSerializer`. */
+export interface LaneViewSort {
+  /** `name`, `health`, `card_count`, `wip`, `f:<lane field id>` or `sum:<card number field id>`. */
+  key: string;
+  reverse: boolean;
+  then_by: string | null;
+  empty_first: boolean;
+  pins: number[];
+  /** The field's name, or its last saved name once deleted. Null for a built-in key and a field the viewer may not read. */
+  label: string | null;
+  then_by_label: string | null;
+}
+
+/** One user's own lane order on one board. Mirrors `LaneViewSerializer`. */
+export interface LaneView {
+  /** False: the user looks at the board order and keeps this view for later. */
+  is_active: boolean;
+  /** Which of `sort` and `lane_ids` applies; the other one is kept. */
+  kind: "sort" | "manual";
+  sort: LaneViewSort | null;
+  /** The order made by hand. A lane on the board that is not listed was added since and goes last. */
+  lane_ids: number[];
+}
+
+/** Mirrors `BoardOrderChangeSerializer`. `changed_by` is null when it is no longer known who it was. */
+export interface BoardOrderChange {
+  changed_by: string | null;
+}
+
+/** `GET` and `PUT /api/v1/boards/{id}/lane-view/`. Mirrors `LaneViewStateSerializer`. */
+export interface LaneViewState {
+  view: LaneView | null;
+  board_order_change: BoardOrderChange | null;
+}
+
+/**
+ * The body of `PUT /api/v1/boards/{id}/lane-view/`. A full replace, so all four parts are required here: the
+ * server clears a `sort` or `lane_ids` that is left out. It writes the labels itself.
+ */
+export interface LaneViewWrite {
+  is_active: boolean;
+  kind: LaneView["kind"];
+  sort: Omit<LaneViewSort, "label" | "then_by_label"> | null;
+  lane_ids: number[];
+}
+
+/** `POST /api/v1/boards/{id}/lane-view/seen/`. The server refuses a body with neither. */
+export interface LaneViewSeen {
+  lanes?: number[];
+  board_order?: boolean;
+}
+
+/** `GET /api/v1/boards/{id}/lane-order-summary/` (board admin). Counts only. Mirrors `LaneOrderSummarySerializer`. */
+export interface LaneOrderSummary {
+  last_changed_by: string | null;
+  last_changed_at: string | null;
+  member_count: number;
+  own_order_count: number;
 }
 
 /** `Column.class_wip_limits` (#1103): limits per choice of the dropdown whose id is `field`. */

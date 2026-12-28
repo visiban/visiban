@@ -2292,6 +2292,10 @@ class GroupViewSet(viewsets.ModelViewSet):
                 board.allowed_priorities = allowed
                 board.save(update_fields=["allowed_priorities"])
 
+            if serializer.validated_data.get("example_cards", False):
+                from boards.services.example_cards import add_example_cards
+                add_example_cards(board, actor=request.user)
+
             # Re-fetch with annotations so BoardSerializer.get_member_count / card_count /
             # is_starred reads from annotation fast-paths instead of issuing 3 fallback queries
             # — both for the broadcast payload below and for the response.

@@ -54,6 +54,8 @@ export interface ToastInput {
   leadAction?: Omit<ToastAction, "undo" | "pendingLabel">;
   /** Only `blocked` uses it: the blocked-circle mark (not the warning triangle) for a hard limit, which stays reserved there. */
   hardGlyph?: boolean;
+  /** Never cut to three lines on a phone: for a title whose last sentence matters (#2705). */
+  fullText?: boolean;
   /** Overrides the variant duration; `null` persists until dismissed. */
   durationMs?: number | null;
   /**

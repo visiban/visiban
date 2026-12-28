@@ -113,7 +113,7 @@
       "policy": null,
       "sub_columns": [],
       "tracks": [],
-      "entry_enforcement": "warn",
+      "entry_enforcement": "block",
       "entry_requirements": [
         {
           "field": "Document",
@@ -709,6 +709,7 @@
         "Jurisdictions": "[\"Canada\"]",
         "Counterparty": "Brightline Analytics",
         "Outside counsel": "false",
+        "Document": "https://dms.example.com/matters/M-1126",
         "Privacy review": "Not needed"
       },
       "custom_field_values_changed_at": {
@@ -716,6 +717,7 @@
         "Jurisdictions": null,
         "Counterparty": null,
         "Outside counsel": null,
+        "Document": null,
         "Privacy review": "2026-03-06T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -790,17 +792,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": [
-            {
-              "requirement_uid": null,
-              "operator": "filled",
-              "operand": null,
-              "field_uid": null,
-              "field_name": "Document",
-              "field_set_uid": null,
-              "field_set_name": "Handling"
-            }
-          ]
+          "entry_unmet": null
         },
         {
           "from_column": "Approved",
@@ -10816,6 +10808,7 @@
         "Matter value": "455000",
         "Jurisdictions": "[\"UK\",\"Canada\"]",
         "Outside counsel": "true",
+        "Document": "https://dms.example.com/matters/M-1127",
         "Privacy review": "Not needed"
       },
       "custom_field_values_changed_at": {
@@ -10824,6 +10817,7 @@
         "Matter value": null,
         "Jurisdictions": null,
         "Outside counsel": null,
+        "Document": null,
         "Privacy review": "2026-03-05T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -10906,17 +10900,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": [
-            {
-              "requirement_uid": null,
-              "operator": "filled",
-              "operand": null,
-              "field_uid": null,
-              "field_name": "Document",
-              "field_set_uid": null,
-              "field_set_name": "Handling"
-            }
-          ]
+          "entry_unmet": null
         }
       ],
       "activities": [
@@ -11965,6 +11949,7 @@
         "Jurisdictions": "[\"APAC\"]",
         "Counterparty": "Brightline Analytics",
         "Outside counsel": "true",
+        "Document": "https://dms.example.com/matters/M-1129",
         "Privacy review": "Not needed"
       },
       "custom_field_values_changed_at": {
@@ -11973,6 +11958,7 @@
         "Jurisdictions": null,
         "Counterparty": null,
         "Outside counsel": null,
+        "Document": null,
         "Privacy review": "2026-03-04T00:00:00+00:00"
       },
       "dimension_plans": {},
@@ -12055,17 +12041,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": [
-            {
-              "requirement_uid": null,
-              "operator": "filled",
-              "operand": null,
-              "field_uid": null,
-              "field_name": "Document",
-              "field_set_uid": null,
-              "field_set_name": "Handling"
-            }
-          ]
+          "entry_unmet": null
         }
       ],
       "activities": [
@@ -12751,6 +12727,7 @@
         "Matter value": "65000",
         "Jurisdictions": "[\"US\",\"Canada\"]",
         "Outside counsel": "false",
+        "Document": "https://dms.example.com/matters/M-1128",
         "Privacy review": "Not needed"
       },
       "custom_field_values_changed_at": {
@@ -12759,6 +12736,7 @@
         "Matter value": null,
         "Jurisdictions": null,
         "Outside counsel": null,
+        "Document": null,
         "Privacy review": "2026-02-28T12:00:00+00:00"
       },
       "dimension_plans": {},
@@ -12849,17 +12827,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
-          "entry_unmet": [
-            {
-              "requirement_uid": null,
-              "operator": "filled",
-              "operand": null,
-              "field_uid": null,
-              "field_name": "Document",
-              "field_set_uid": null,
-              "field_set_name": "Handling"
-            }
-          ]
+          "entry_unmet": null
         },
         {
           "from_column": "Approved",
@@ -14661,6 +14629,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "override_used",
+          "from_value": "demo3",
+          "to_value": "wip",
+          "actor": "demo3",
+          "created_at": "2026-03-14T00:00:01+00:00",
+          "imported_from_username": null,
+          "item_text": "A hold has to go out the day the dispute starts.",
+          "assigned_by": null,
+          "column_name": "Under Review"
         },
         {
           "event_type": "custom_field_changed",
@@ -18490,6 +18469,17 @@
           "item_text": null,
           "assigned_by": null,
           "column_name": null
+        },
+        {
+          "event_type": "override_used",
+          "from_value": "demo3",
+          "to_value": "wip",
+          "actor": "demo3",
+          "created_at": "2026-03-09T00:00:01+00:00",
+          "imported_from_username": null,
+          "item_text": "The insurer's notice period ends this week.",
+          "assigned_by": null,
+          "column_name": "Under Review"
         },
         {
           "event_type": "custom_field_changed",

@@ -183,7 +183,7 @@ and `card.updated`, which clients could not apply.*
 
 `card.moved`, `card.created` and `card.unarchived` carry an additive top-level `entry_unmet` list, present only when the card entered a Warn column with an unmet [entry requirement](cards.md#entry-requirements-since-13-1923). Every other payload is unchanged.
 
-It appears in the [change feed](events.md) and in webhook deliveries. Since 1.3 the `card.moved` payload's `movement` object also carries the same list as `entry_unmet` (`null` when nothing was unmet), because it is the REST movement shape.
+It appears in the [change feed](events.md) and in webhook deliveries. The `card.moved` payload's `movement` object also carries the same list as `entry_unmet` (`null` when nothing was unmet), because it is the REST movement shape.
 
 ```json
 [{ "requirement_uid": "…", "operator": "filled", "operand": null, "field_uid": "…", "field_name": "Amount", "field_set_uid": null, "field_set_name": null }]
@@ -200,7 +200,7 @@ of every card at or after the target position rises by one). Before 1.3 the `car
 moved card, so other clients kept the old positions of those siblings until
 they reloaded the board.
 
-Since 1.3 the frame also carries `sibling_positions`: one entry for every
+The frame also carries `sibling_positions`: one entry for every
 **active** (not archived) card in the move's source and target cells whose
 `position` the move changed, sorted by `id`:
 

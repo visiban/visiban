@@ -28,7 +28,7 @@ The server checks that the user is a member of the group or one of its ancestors
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object |
-| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed | Full `BoardSerializer` object |
+| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed, or its [example cards](board-crud.md#example-cards) were cleared | Full `BoardSerializer` object |
 | `board.deleted` | Board deleted, or moved out of this group | `{ "board_uid": <string> }`, plus `board_id` on move-out |
 | `board.star_changed` | A board in this group was starred or unstarred | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
 | `group.created` | Subgroup created under this group, or this group itself created | Full `GroupSerializer` object |

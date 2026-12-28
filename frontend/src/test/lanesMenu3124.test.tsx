@@ -35,6 +35,13 @@ const trigger = () => screen.getByRole('button', { name: /^Lanes/ })
 const panel = () => within(screen.getByRole('dialog', { name: 'Lanes' }))
 
 describe('LanesMenu (#3124)', () => {
+  it('the phone sheet says what a lane is too (#3260)', async () => {
+    const user = userEvent.setup()
+    setup({ phone: true })
+    await user.click(trigger())
+    expect(panel().getByText(/^A lane, or swimlane, is a row that groups cards/)).toBeInTheDocument()
+  })
+
   it('opens a Lanes dialog with the header line, the canvas sections and captions, focusing Find a lane', async () => {
     const user = userEvent.setup()
     setup()
@@ -42,6 +49,8 @@ describe('LanesMenu (#3124)', () => {
     await user.click(trigger())
     expect(trigger()).toHaveAttribute('aria-expanded', 'true')
     expect(panel().getByTestId('lanes-menu-summary')).toHaveTextContent('3 lanes · 29 cards · 12 in progress')
+    expect(panel().getByText('A lane, or swimlane, is a row that groups cards, for example by customer or project.')).toBeInTheDocument()
+    expect(panel().queryByRole('link')).toBeNull() // the panel's focus trap does not count links (#3260)
     expect(panel().getByRole('combobox', { name: 'Find a lane' })).toHaveFocus()
     expect(panel().getByRole('option', { name: /North America.*9 cards/ })).toBeInTheDocument()
     expect(panel().getByRole('option', { name: /APAC.*1 card/ })).toBeInTheDocument()

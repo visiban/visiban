@@ -902,15 +902,13 @@ class SeedNotificationsTests(TestCase):
 class SeedDemoSiteTests(TestCase):
     """#1034: --demo-site seeds the hosted-demo boards and accounts."""
 
-    #: #1389/#1412/#1406: eight showcase boards, each a different workflow and swimlane entity
-    #: (Sales Territory (Overlay) deliberately overlaps Sales Territory — #1412
-    #: supersedes #1406's "keep the roster at six" decision at the user's
-    #: explicit direction). Rollout Waves (#1406) is seeded after the other
+    #: #1389/#1412/#1406: seven showcase boards, each a different workflow and swimlane entity.
+    #: Rollout Waves (#1406) is seeded after the other
     #: boards below (only the gallery boards, #2774, follow it), but is held to
     #: every #1363 showcase rule here.
     BOARD_NAMES = [
         "Software Team", "Property Management", "Construction",
-        "Sales Territory", "Sales Territory (Overlay)", "Content Moderation", "Logistics Exceptions",
+        "Sales Territory (Overlay)", "Content Moderation", "Logistics Exceptions",
         "Rollout Waves",
     ]
 
@@ -921,9 +919,9 @@ class SeedDemoSiteTests(TestCase):
     HAND_BUILT = [n for n in BOARD_NAMES if n != "Sales Territory (Overlay)"]
 
     #: The boards that are not showcase boards: the first-run board (#2600), the
-    #: two connected boards (#2598), the boards written for the gallery (#2774) and the two sales child boards (#3529).
+    #: two connected boards (#2598), the boards written for the gallery (#2774), the two sales child boards (#3529) and Product Launch (#2978).
     OTHER_BOARD_NAMES = {
-        "Simple Kanban", "Customer Implementation", "Platform Program", "Deal Support", "Deal Desk",
+        "Simple Kanban", "Customer Implementation", "Platform Program", "Deal Support", "Deal Desk", "Product Launch",
         "Software Development", "Legal & Compliance", "Team Board", "Product Roadmap", "Infrastructure & DevOps", "Hiring & Recruiting", "Content Production", "Project Delivery", "Customer Success", "Customer Support", "Sales Pipeline",
     }
 
@@ -1227,12 +1225,12 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             {
                 "Engineering": {"Software Team", "Platform Program", "Rollout Waves"},
                 "Operations": {"Logistics Exceptions", "Property Management", "Construction"},
-                "Revenue": {"Sales Territory", "Sales Territory (Overlay)", "Deal Support", "Customer Implementation"},
+                "Revenue": {"Sales Territory (Overlay)", "Deal Support", "Customer Implementation"},
                 "Trust & Safety": {"Content Moderation"},
             },
         )
         self.assertFalse(top.boards.exists())
-        self.assertFalse(Board.objects.filter(name__in={"Simple Kanban"} | GALLERY_NAMES, group__isnull=False).exists())
+        self.assertFalse(Board.objects.filter(name__in={"Simple Kanban", "Product Launch"} | GALLERY_NAMES, group__isnull=False).exists())
         self.assertEqual(
             set(top.subgroups.get(name="Engineering").labels.values_list("name", flat=True)),
             {"Customer-facing", "Internal"},
@@ -1380,7 +1378,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         card_urls = CustomFieldValue.objects.filter(field_definition__field_type="url")
         row_urls = SwimlaneCustomFieldValue.objects.filter(field_definition__field_type="url")
         boards_with_urls = set(card_urls.values_list("card__board__name", flat=True))
-        self.assertTrue({"Construction", "Sales Territory", "Logistics Exceptions"} <= boards_with_urls)
+        self.assertTrue({"Construction", "Product Launch", "Logistics Exceptions"} <= boards_with_urls)
         for value in list(card_urls.values_list("value", flat=True)) + list(row_urls.values_list("value", flat=True)):
             host = urlsplit(value).hostname or ""
             self.assertTrue(host == "example.com" or host.endswith(".example.com"), value)
@@ -1404,14 +1402,14 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             (OVERLAY, "Commercial"): "block", (OVERLAY, "Commit"): "warn",
             ("Customer Implementation", "UAT"): "block", ("Customer Implementation", "Live"): "warn",
             ("Platform Program", "In Delivery"): "warn",
-            ("Software Development", "Testing"): "block", ("Legal & Compliance", "Approved"): "warn",
+            ("Software Development", "Testing"): "block", ("Legal & Compliance", "Approved"): "block",
             ("Team Board", "Review"): "warn", ("Sales Pipeline", "Negotiation"): "block",
             ("Customer Support", "Escalated"): "block", ("Customer Success", "Renewal"): "block",
             ("Project Delivery", "Milestone Review"): "warn", ("Content Production", "Scheduled"): "warn",
             ("Hiring & Recruiting", "Offer Extended"): "block", ("Infrastructure & DevOps", "Change Window"): "warn",
             ("Product Roadmap", "In Build"): "warn", ("Rollout Waves", "Cutover"): "warn",
             ("Software Team", "Review"): "warn", ("Property Management", "Scheduled"): "warn",
-            ("Construction", "In Progress"): "warn", ("Sales Territory", "In Progress"): "warn",
+            ("Construction", "In Progress"): "warn", ("Product Launch", "Ready to ship"): "block",
             ("Content Moderation", "Escalated"): "warn", ("Logistics Exceptions", "Awaiting Carrier"): "warn",
         }
         seeded = {
@@ -1443,7 +1441,9 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
             ("Software Team", "Review"): [("Target release", "filled", None)],
             ("Property Management", "Scheduled"): [("Vendor", "filled", None)],
             ("Construction", "In Progress"): [("Permit #", "filled", None)],
-            ("Sales Territory", "In Progress"): [("Deal value", "filled", None)],
+            ("Product Launch", "Ready to ship"): [
+                (f"{who} sign-off", "satisfied", None) for who in ("QA", "Security", "Docs", "Support")
+            ],
             ("Content Moderation", "Escalated"): [("Report reason", "filled", None)],
             ("Logistics Exceptions", "Awaiting Carrier"): [("Tracking link", "filled", None)],
         }
@@ -1556,14 +1556,13 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
                     self.assertEqual([i["field_name"] for i in record or ()], [i["field_name"] for i in unmet], where)
         self.assertGreater(checked, 60)
 
-    def test_sales_flavored_lane_history_stays_on_the_sales_boards(self):
+    def test_sales_flavored_lane_history_stays_on_the_overlay_board(self):
         # Split from DemoSiteFlagshipOverlayTests (#3169): it reads every board.
         from boards.models import SwimlaneHealthChange
 
-        sales = {"Sales Territory", OVERLAY}
-        flavored = SwimlaneHealthChange.objects.filter(note__icontains="champion")
-        self.assertTrue(flavored.filter(swimlane__board__name__in=sales).exists())
-        self.assertFalse(flavored.exclude(swimlane__board__name__in=sales).exists())
+        flavored = SwimlaneHealthChange.objects.filter(note__icontains="deal")
+        self.assertTrue(flavored.filter(swimlane__board__name=OVERLAY).exists())
+        self.assertFalse(flavored.exclude(swimlane__board__name=OVERLAY).exists())
 
     def test_visitor_is_not_attributed_seeded_content(self):
         visitor = User.objects.get(username="visitor")
@@ -1892,7 +1891,6 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         person_fields = {
             "Property Management": ["Property manager"],
             "Construction": ["Project manager"],
-            "Sales Territory": ["AE", "SA", "Region"],
             "Content Moderation": ["Moderator lead"],
         }
         for board_name, fields in person_fields.items():
@@ -1918,15 +1916,6 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         cards = board.cards.exclude(title__contains=HISTORY_TITLE_MARK)
         self.assertEqual(CustomFieldValue.objects.filter(field_definition=unit).count(), cards.count())
         self.assertFalse(cards.filter(labels__isnull=True).exists())
-
-    def test_sales_territory_shows_deal_value_and_crm_link_on_cards(self):
-        board = Board.objects.get(name="Sales Territory")
-        deal = CustomFieldDefinition.objects.get(board=board, name="Deal value")
-        crm = CustomFieldDefinition.objects.get(board=board, name="CRM record")
-        self.assertEqual((deal.field_type, deal.show_on_card), ("number", True))
-        self.assertEqual((crm.field_type, crm.show_on_card), ("url", True))
-        self.assertGreaterEqual(CustomFieldValue.objects.filter(field_definition=deal).count(), 5)
-        self.assertGreaterEqual(CustomFieldValue.objects.filter(field_definition=crm).count(), 5)
 
     def test_every_seeded_value_is_one_the_api_would_store(self):
         """Values round-trip the API normalizer unchanged (URL, number, date,
@@ -2064,7 +2053,7 @@ class DemoSiteRolloutBoardTests(TestCase):
         others = [b for b in BOARDS if b["name"] != spec["name"]]
         # The "seed skips an existing name" rule would silently drop a duplicate.
         self.assertEqual(len({b["name"] for b in BOARDS}), len(BOARDS))
-        for name in ("Property Management", "Sales Territory", "Customer Implementation"):
+        for name in ("Property Management", "Customer Implementation"):
             other = next(b for b in others if b["name"] == name)
             self.assertFalse({f[0] for f in other["swimlane_fields"]} & {f[0] for f in spec["swimlane_fields"]}, name)
             self.assertFalse({n for n, _c in other["labels"]} & {n for n, _c in spec["labels"]}, name)
@@ -2782,7 +2771,7 @@ class OverlayBoardUrlTests(TransactionTestCase):
     EXPECTED = [
         (1, "Product Roadmap"),  # #3507: in the default demo board's place, so no later id moves
         (2, "Software Team"), (3, "Property Management"), (4, "Construction"),
-        (5, "Sales Territory"), (6, OVERLAY), (7, "Content Moderation"), (8, "Logistics Exceptions"),
+        (5, "Product Launch"), (6, OVERLAY), (7, "Content Moderation"), (8, "Logistics Exceptions"),
         (9, "Infrastructure & DevOps"),  # #3507: in the retired Trello import's place
         (10, "Simple Kanban"),  # appended after the sample boards (#2600), same reason
         (11, "Customer Implementation"),  # #2598, appended: no earlier id moves
@@ -2971,7 +2960,7 @@ class DemoSiteBoardStructureTests(TestCase):
 
     STRUCTURED = (
         "Software Team", "Property Management", "Construction",
-        "Sales Territory", "Content Moderation", "Logistics Exceptions",
+        "Content Moderation", "Logistics Exceptions",
     )
 
     @classmethod
@@ -3477,11 +3466,13 @@ class DemoSiteFlagshipOverlayTests(TestCase):
                 self.assertEqual(lane.health_status_changed_at, newest.changed_at)
                 self.assertEqual(lane.health_status_changed_by_id, newest.changed_by_id)
                 self.assertEqual(lane.health_status_note, spec[lane.name][-1][3])
-        self.assertGreaterEqual(seeded_lanes, 10)
+        # Every lane a spec names was seeded, on three boards or more.
+        self.assertEqual(seeded_lanes, sum(len(lanes) for lanes in specs.values()))
+        self.assertGreaterEqual(seeded_lanes, 9)
         lanes = list(self.board.swimlanes.order_by("position", "id")[:3])
         self.assertTrue(SwimlaneHealthChange.objects.filter(swimlane=lanes[1], from_status="on_track", to_status="on_track").exists())
         # (The "sales history stays on the sales boards" check reads every board: it is
-        # SeedDemoSiteContentTests.test_sales_flavored_lane_history_stays_on_the_sales_boards.)
+        # SeedDemoSiteContentTests.test_sales_flavored_lane_history_stays_on_the_overlay_board.)
 
     def test_lanes_carry_wip_limits_and_some_are_over(self):
         from django.db.models import Count, Q

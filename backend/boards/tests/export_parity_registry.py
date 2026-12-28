@@ -54,6 +54,7 @@ EXEMPT_MODELS = {
     "BoardFavorite": (INSTANCE, "a user's own star"),
     "Notification": (INSTANCE, "per-user inbox of this server"),
     "SavedFilter": (INSTANCE, "a user's own saved view"),
+    "BoardLaneView": (INSTANCE, "a user's own lane order (#2705)"),
     "BoardExportLog": (INSTANCE, "audit of this server's exports"),
     "ImportByteCharge": (INSTANCE, "per-user archive import allowance of this server (#2897)"),
     "BoardPreviewLog": (INSTANCE, "Preview as… history of this server's admins, pruned by an opt-in scheduled job (#3202)"),
@@ -265,6 +266,7 @@ EXEMPT = {
     ("Board", "default_child_board"): (
         EXCLUDED, "names another board, so only a group export carries it (design: docs/adr/0020-parent-links-export-import.md; test_group_bundle_2972.py)",
     ),
+    ("Board", "example_card_uids"): (INSTANCE, "names this server's card uids, which an import mints anew; the cards import as ordinary cards (#970)"),
     ("Board", "created_at"): _CREATED,
     ("Board", "updated_at"): _CREATED,
     ("Column", "uid"): _UID,

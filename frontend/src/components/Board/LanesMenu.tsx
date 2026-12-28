@@ -10,6 +10,7 @@ import { MENU_ATTACH_GAP, notchLeft } from "../../utils/menuNotch";
 import MenuNotch from "../Common/MenuNotch";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import Tooltip from "../Common/Tooltip";
+import { LANES_EXPLAINED } from "../../utils/firstMeetCopy";
 
 /** The canvas's Lanes panel width (#3124). */
 export const LANES_PANEL_WIDTH = 320;
@@ -17,6 +18,10 @@ export const LANES_PANEL_WIDTH = 320;
 interface Props {
   /** The trigger's visible text: "Lanes", or "Lanes (only you): <order>" while a personal sort is on. */
   label: string;
+  /** Replaces the text as the trigger's name while My view is on (#2705): it says the whole rule, with no arrow. */
+  accessibleName?: string;
+  /** My view orders the lanes, so the captions must not say everyone sees this order. */
+  mine?: boolean;
   /** A personal sort is on: the trigger takes the active tint. */
   sortActive?: boolean;
   /** The header line's counts: "3 lanes · 29 cards · 12 in progress". */
@@ -159,6 +164,8 @@ export default function LanesMenu(props: Props) {
         <p data-testid="lanes-menu-summary" className="text-xs text-fg-secondary">
           {plural(props.laneCount, "lane", "lanes")} · {plural(props.cardCount, "card", "cards")}{props.inProgress != null && ` · ${props.inProgress} in progress`}
         </p>
+        {/* No help link: the panel's focus trap does not count links (#3260). */}
+        <p className={CAPTION}>{LANES_EXPLAINED}</p>
 
         {(props.renderJump || props.onFilterByLane) && (
           <div role="group" aria-labelledby={`${id}-jump`} className="flex flex-col gap-1.5">
@@ -184,8 +191,8 @@ export default function LanesMenu(props: Props) {
           <div className="flex flex-col gap-1.5">
             <span className={SECTION_LABEL}>Sort lanes by</span>
             {props.laneOrder}
-            <span className={CAPTION}>Everyone on this board sees this order. Choose a field to sort lanes for yourself.</span>
-            {props.isAdmin && <span className={CAPTION}>Admins can save a sort as the board order.</span>}
+            <span className={CAPTION}>{props.mine ? "Only you see this order." : "Everyone on this board sees this order. Choose a field to sort lanes for yourself."}</span>
+            {props.isAdmin && !props.mine && <span className={CAPTION}>Admins can save a sort as the board order.</span>}
           </div>
         )}
 
@@ -223,6 +230,7 @@ export default function LanesMenu(props: Props) {
           ref={triggerRef}
           type="button"
           data-testid="lanes-menu-trigger"
+          aria-label={props.accessibleName}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={panelId}
