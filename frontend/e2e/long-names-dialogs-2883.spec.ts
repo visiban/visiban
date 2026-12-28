@@ -203,14 +203,8 @@ test('matrix peek wraps unbroken check, owner and next action at 1280px (#2883)'
   await fits(page.locator('aside').filter({ has: page.getByRole('heading', { name: 'Checks' }) }))
 })
 
-test('a long swimlane value name wraps on a 320px phone (#2883)', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 })
-  const value = { id: 1, uid: 'cv1', position: 0, label: LONG, aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
-  await page.route(/computed-values\/results\//, (r) => r.fulfill(ok([{ id: 1, uid: 'cv1', shown_only: false, group_by: 'swimlane', groups: [], lanes: [{ swimlane_id: BOARD_FULL.swimlanes[0].id, value: 1234567, cards: 1, without_number: 0 }] }])))
-  await page.route(/computed-values\/(\?.*)?$/, (r) => r.fulfill(ok([value])))
-  await open(page, { ...ADMIN, custom_field_definitions: [def({ id: 5, field_type: 'number', choices: [] })] })
-  await fits(page.getByTestId('phone-lane-values').first())
-})
+// The value label on a phone lane and in the shared board lane panel is measured in long-names-layout-2883.spec.ts,
+// with the 24 characters a label can hold.
 
 test('shared board lane label wraps in the 1280px lane panel (#2883)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

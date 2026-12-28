@@ -551,7 +551,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           {/* #3493: named after the last row's live draft, so a reorder or an add shows which sub-column takes it. */}
           {onLastIsWorkChange && subs.length >= SUB_COLUMN_MIN && (
             <fieldset className="mt-3 min-w-0" data-testid="last-sub-column-choice">
-              <legend className="text-sm text-fg-secondary break-words">
+              <legend className="max-w-full text-sm text-fg-secondary break-words">
                 Time in the last sub-column{lastSubName ? ` ("${lastSubName}")` : ""} counts as
               </legend>
               <div className="mt-1 flex flex-wrap gap-3">

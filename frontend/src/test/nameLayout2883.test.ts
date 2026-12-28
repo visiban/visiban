@@ -26,7 +26,7 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Card/CardCompactRow.tsx': [1, 'the owner avatar'],
   'components/Layout/OverflowMenu.tsx': [1, 'the menu heading; ColumnHeader wraps its name'],
   // A name that does not wrap, on purpose.
-  'components/Board/SwimlaneValues.tsx': [1, 'the one-line desktop band; it wraps on phones and in the Details panel, and Summary lists each value name'],
+  'components/Board/SwimlaneValues.tsx': [1, 'the desktop band keeps each value on one line and wraps between values; a label holds 24 characters at most (`LABEL_MAX_LENGTH`). On a phone and in the shared board lane panel the value wraps inside itself (the same site: the class is a condition)'],
   'components/Card/CardItem.tsx': [7, 'a choice on the card face (2): ChoiceBadge cuts it with the field in full in Card detail; a number; a due date; day counts (2); the lead line, on one line only in Dense, which clips it'],
   'components/Common/SingleSelectDropdown.tsx': [1, 'a caller that passes `labelClassName` truncates; opening lists the options'],
   'components/Auth/ProviderButtons.tsx': [2, 'the sign-in provider name, set in the server configuration'],
@@ -51,10 +51,10 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Board/Lens/LensView.tsx': [1, 'error heading'],
   'components/Board/RowSeparator.tsx': [1, 'drop position'],
   'components/Board/ThresholdFields.tsx': [1, 'threshold direction'],
-  'components/Board/YourViewIndicator.tsx': [1, '"Your view"'],
+  'components/Board/YourViewIndicator.tsx': [2, '"Your view"; the Clear button ("Clear sort and filters", from `boardViewDiff`)'],
   'components/Board/flowMetrics/FlowDrillDrawer.tsx': [1, 'fact label'],
   'components/Board/flowMetrics/HeadlineTiles.tsx': [1, 'tile label'],
-  'components/Board/webhooks/WebhookEventTypePicker.tsx': [1, 'event choice'],
+  'components/Board/webhooks/WebhookEventTypePicker.tsx': [2, 'event choice; the legend of a group of events, which the app names'],
   'components/Board/webhooks/WebhookStatusPill.tsx': [1, 'status'],
   'components/Card/ActivityTabPanel.tsx': [1, 'filter'],
   'components/Card/CardChildrenRollup.tsx': [1, 'idle day count'],
@@ -71,8 +71,9 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Page/parts.tsx': [4, 'status pills (2), row content, divider'],
 }
 
+// Every file is parsed. A word test in front of the parse (`/name|title|.../`) once skipped the files whose only name
+// was in camel case (`columnName`).
 const all = Object.entries(sources)
-  .filter(([, text]) => /name|title|label|Label|children|owner|content|message/.test(text))
   .flatMap(([path, text]) => nameSites(path.replace('../', ''), text))
 const unsafe = all.filter((s) => UNSAFE.has(s.verdict))
 const describeSite = (s: NameSite) => `${s.file}:${s.line} {${s.expression}}: ${FIX[s.verdict]}. At ${s.at}`
@@ -158,6 +159,53 @@ describe('a user-entered name stays inside its box (#2883)', () => {
     const strip = (cls: string) => `<div className="overflow-x-auto"><div className="${cls}"><div className="flex"><b>{c.name}</b></div></div></div>`
     expect(verdictOf(strip('p-2'))).toBe('scrolls')
     expect(verdictOf(strip('border p-2'))).toBe('flex-item')
+  })
+
+  // Three holes a later pass found. Each of these read as "wraps" (or was never read) while its page overflowed.
+  it('does not take a floor (`min-w-0`, `overflow-hidden`) as a cap on a box sized by its own content', () => {
+    const chip = (cls: string) => `<dd><span className="inline-flex ${cls}"><b className="min-w-0">{v.name}</b></span></dd>`
+    for (const cls of ['min-w-0', 'overflow-hidden', 'min-w-0 items-baseline gap-1']) expect(verdictOf(chip(cls)), cls).toBe('shrink-to-fit')
+    for (const cls of ['max-w-full', 'min-w-0 max-w-full', 'w-full']) expect(verdictOf(chip(cls)), cls).toBe('wraps')
+    const stacked = (cls: string, column = 'flex flex-col items-start') => `<div className="${column}"><span className="${cls}">{v.label}</span></div>`
+    expect(verdictOf(stacked('min-w-0 break-words'))).toBe('shrink-to-fit')
+    expect(verdictOf(stacked('min-w-0 max-w-full'))).toBe('wraps')
+    expect(verdictOf(stacked('min-w-0 self-start', 'flex flex-col'))).toBe('shrink-to-fit')
+    expect(verdictOf('<p><button className="min-w-0">{v.name}</button></p>')).toBe('shrink-to-fit')
+    expect(verdictOf('<div className="relative"><div className="absolute min-w-0"><p>{v.name}</p></div></div>')).toBe('shrink-to-fit')
+    // The same chip as an item of a flex row is sized by the row: the floor is what it needs there.
+    expect(verdictOf('<div className="flex"><span className="inline-flex min-w-0"><b className="min-w-0">{v.name}</b></span></div>')).toBe('wraps')
+    expect(verdictOf('<div className="flex"><span className="inline-flex"><b className="min-w-0">{v.name}</b></span></div>')).toBe('flex-item')
+    // ...unless it may not shrink.
+    expect(verdictOf('<div className="flex"><span className="shrink-0 min-w-0">{v.name}</span></div>')).toBe('flex-item')
+  })
+
+  it('asks a clipped name for a width from outside too', () => {
+    // `truncate` cuts the text at its box's edge, and a box sized by its content has its edge where the name ends.
+    const trigger = (cls: string) => `<div className="relative inline-block max-w-full"><button className="${cls}"><span className="truncate flex-1">{o.label}</span></button></div>`
+    expect(verdictOf(trigger('flex items-center'))).toBe('shrink-to-fit')
+    expect(verdictOf(trigger('flex items-center max-w-full'))).toBe('clips')
+    expect(verdictOf('<div className="flex"><span className="truncate">{o.name}</span></div>')).toBe('clips')
+    expect(verdictOf('<div className="flex"><span className="shrink-0 truncate">{o.name}</span></div>')).toBe('flex-item')
+    expect(verdictOf('<div className="flex"><div><span className="line-clamp-2">{o.name}</span></div></div>')).toBe('flex-item')
+  })
+
+  it('takes a cap below `sm` with another from `sm` up as a cap at every width', () => {
+    const bar = (cls: string) => `<div className="fixed ${cls}"><p>{message}</p></div>`
+    expect(verdictOf(bar('max-sm:inset-x-0 sm:max-w-[calc(100%-2rem)]'))).toBe('wraps')
+    expect(verdictOf(bar('sm:max-w-[calc(100%-2rem)]'))).toBe('shrink-to-fit')
+    expect(verdictOf(bar('max-sm:inset-x-0'))).toBe('shrink-to-fit')
+  })
+
+  it('reads a legend as sized by its own content', () => {
+    expect(verdictOf('<fieldset className="min-w-0"><legend className="break-words">{sub.name}</legend></fieldset>')).toBe('shrink-to-fit')
+    expect(verdictOf('<fieldset><legend>Counts for {`("${lastSubName}")`}</legend></fieldset>')).toBe('shrink-to-fit')
+    expect(verdictOf('<fieldset><legend className="max-w-full">{sub.name}</legend></fieldset>')).toBe('wraps')
+  })
+
+  it('reads a file whose only name is in camel case (`columnName`)', () => {
+    // No file is skipped by a word test: the old one was case-sensitive and never opened this file.
+    expect(all.filter((s) => s.file === 'components/Board/flowMetrics/MeasuredFrom.tsx').map((s) => s.expression)).toEqual(['columnName'])
+    expect(verdictOf('<p className="flex"><i />Measured from {columnName}.</p>')).toBe('bare')
   })
 
   it('reads classes from a constant, and skips app copy and elements', () => {

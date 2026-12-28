@@ -78,7 +78,9 @@ export function SwimlaneValuesBand({ laneName, values, open, onToggle, phone = f
   const shown = open || extra <= 0 ? values : values.slice(0, COMPUTED_VALUE_BAND_VISIBLE);
   const testId = phone ? "phone-lane-values" : panel ? "share-lane-values" : "swimlane-values";
   const groupClass = panel
-    ? `flex flex-col items-start gap-1 min-w-0 font-normal ${phone ? "text-sm" : "text-xs"}`
+    // `max-w-full` twice (#2883): the share page's lane panel is an `items-start` column, and so is this group, so
+    // without a maximum each is as wide as its longest label and `min-w-0` does not stop that.
+    ? `flex flex-col items-start gap-1 min-w-0 max-w-full font-normal ${phone ? "text-sm" : "text-xs"}`
     // Wraps on every width: with +N open a band can hold 8 values, which never fit one line.
     // Each value stays whole on the desktop band (whitespace-nowrap), which grows to the wrapped lines.
     // On a phone a value wider than the screen wraps inside itself (#2883); a shorter one stays whole.
@@ -92,7 +94,7 @@ export function SwimlaneValuesBand({ laneName, values, open, onToggle, phone = f
       className={groupClass}
     >
       {shown.map((v) => (
-        <span key={v.key} className={panel || phone ? "break-words min-w-0" : "whitespace-nowrap"} data-testid="swimlane-value">
+        <span key={v.key} className={panel || phone ? "break-words min-w-0 max-w-full" : "whitespace-nowrap"} data-testid="swimlane-value">
           <span aria-hidden="true">
             <span className="text-fg-tertiary">{v.label}</span>{" "}
             {v.lane === null ? (

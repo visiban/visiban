@@ -16,8 +16,9 @@ const WIDTHS = [320, 390, 1280]
  * Every visible long name inside `root` ends inside each box that holds it and inside the screen. A name that is
  * cut on purpose (ellipsis, line clamp) or sits in a strip that scrolls sideways is not measured.
  * `swap` puts the long name in place of fixture names, for a page whose data is too wide to rewrite.
+ * `name` is the text to measure where the field is shorter than the long name (a value label holds 24 characters).
  */
-async function fits(root: Locator, swap: string[] = []) {
+async function fits(root: Locator, swap: string[] = [], name = LONG) {
   await expect(root).toBeVisible()
   const measure = () => root.evaluate((el, { name, swap }) => {
     const over: string[] = []
@@ -52,14 +53,14 @@ async function fits(root: Locator, swap: string[] = []) {
       if (past > 0) over.push(`${past}px <${holder.tagName.toLowerCase()} ${holder.className}>`)
     }
     return { over, measured: measured > 0 }
-  }, { name: LONG, swap })
+  }, { name, swap })
   await expect.poll(measure).toEqual({ over: [], measured: true })
 }
 
-async function fitsAt(page: Page, root: Locator, swap: string[] = [], widths = WIDTHS) {
+async function fitsAt(page: Page, root: Locator, swap: string[] = [], widths = WIDTHS, name = LONG) {
   for (const width of [...widths].reverse()) {
     await page.setViewportSize({ width, height: 800 })
-    await fits(root, swap)
+    await fits(root, swap, name)
   }
 }
 
@@ -144,7 +145,7 @@ test('group detail panel names the group a status is inherited from (#2883)', as
 test('Analytics panels, column boxes and the column drawer (#2883)', async ({ page }) => {
   await openAnalytics(page)
   const names = ['To Do', 'Doing', 'Review', 'Test User', 'General']
-  await fitsAt(page, page.getByTestId('flow-metrics'), names)
+  await fitsAt(page, page.getByTestId('flow-metrics'), names, [...WIDTHS, 800])
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByTestId('flow-column-box').nth(1).click()
   await fitsAt(page, page.getByRole('dialog').last(), names)
@@ -213,6 +214,89 @@ test('swimlane field preview with a value (#2883)', async ({ page }) => {
   await open(page, { ...ADMIN, swimlanes: [lane], swimlane_custom_field_definitions: [field] })
   await settings(page, /^Swimlane fields/)
   await fitsAt(page, page.getByTestId('swimlane-tier-preview'))
+})
+
+// The lane Details grid draws each value in an `inline-flex` box beside a 144px name. `min-w-0` alone did not cap
+// that box: a text value ran 300px and more past its row. Text, a colored choice, a plain choice and a multi-select.
+for (const width of WIDTHS) {
+  test(`lane Details values stay inside their grid row at ${width}px (#2883)`, async ({ page }) => {
+    const field = (id: number, over: Record<string, unknown>) => def({
+      id, uid: `slf00000${id}x`, name: named(id), position: id, show_on_row: false, is_admin_only: false, band_visibility: 'details', choices: [], ...over,
+    })
+    const defs = [
+      field(31, { field_type: 'text' }),
+      field(32, { choices: [LONG], choice_colors: { [LONG]: 'blue' } }),
+      field(33, { choices: [LONG] }),
+      field(34, { field_type: 'multi_select', choices: [named(1), named(2)] }),
+    ]
+    const values = [named(7), LONG, LONG, JSON.stringify([named(1), named(2)])]
+    const lane = { ...SWIMLANE, name: 'Northwind', custom_field_values: defs.map((d, i) => ({ field_definition: d.id, value: values[i] })) }
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, { ...ADMIN, swimlanes: [lane], swimlane_custom_field_definitions: defs })
+    await page.getByRole('button', { name: /^Show details for Northwind|Show \d+ more/ }).first().click()
+    const details = page.getByTestId('swimlane-lane-details').first()
+    await expect(details.getByText(LONG).first()).toBeVisible()
+    await fits(details)
+  })
+}
+
+// A legend is as wide as its content, like a chip: `break-words` and the fieldset's `min-w-0` did not hold it.
+test('the last sub-column question keeps its name inside Column settings (#2883)', async ({ page }) => {
+  const subs = [1, 2].map((n) => ({ id: 900 + n, uid: `sub00000000${n}`, position: n - 1, name: named(n) }))
+  const column = { ...BOARD_FULL.columns[0], name: 'Doing now', sub_columns: subs }
+  await page.route('**/columns/*/stage-card-counts/', (r) => r.fulfill({ json: { sub_columns: [] } }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { ...ADMIN, columns: [column, ...BOARD_FULL.columns.slice(1)] })
+  await page.getByRole('button', { name: 'Actions for column "Doing now"' }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Column settings…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Column settings' })
+  await dialog.getByRole('tab', { name: 'Sub-columns & checks' }).click()
+  // The phone board closes this dialog when the screen narrows to it: the phone has its own way in, below.
+  await fitsAt(page, dialog.getByTestId('last-sub-column-choice'), [], [768, 1280])
+})
+
+for (const width of [390, 320]) {
+  test(`the last sub-column question keeps its name inside Column settings on a ${width}px phone (#2883)`, async ({ page }) => {
+    const subs = [1, 2].map((n) => ({ id: 900 + n, uid: `sub00000000${n}`, position: n - 1, name: named(n) }))
+    const column = { ...BOARD_FULL.columns[0], name: 'Doing now', sub_columns: subs }
+    await page.route('**/columns/*/stage-card-counts/', (r) => r.fulfill({ json: { sub_columns: [] } }))
+    await page.setViewportSize({ width, height: 740 })
+    await open(page, { ...ADMIN, columns: [column, ...BOARD_FULL.columns.slice(1)] })
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await dialog.getByRole('tab', { name: /^Sub-columns & checks/ }).click()
+    await fits(dialog.getByTestId('last-sub-column-choice'))
+  })
+}
+
+// A value label holds 24 characters at most (`LABEL_MAX_LENGTH`), so 24 capital Ws is the widest one there is. The
+// shared board draws it in a 160px lane panel, in a column that does not stretch its children.
+test('the widest value label stays inside the shared board lane panel (#2883)', async ({ page }) => {
+  const label = 'W'.repeat(24)
+  await routeAuth(page)
+  const share = {
+    name: 'Public', card_scoring_enabled: false, show_wip_at_limit: false, commitment_column_id: null,
+    columns: [{ id: 1, name: 'Doing', position: 0, color: '#3B82F6', wip_limit: null, is_done: false, column_type: 'standard', sub_columns: [] }],
+    swimlanes: [{ id: 1, uid: 'swim00000001', name: 'Northwind', position: 0, color: '#10B981' }], labels: [], cards: [],
+    computed_values: [{ uid: 'cv0', label, aggregate: 'sum', number_format: null, lanes: [{ swimlane_id: 1, value: 1234567.89, cards: 12, without_number: 0 }] }],
+  }
+  // A fake token for a mocked route, not a credential. gitleaks:allow
+  await page.route('**/api/share/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b/', (r) => r.fulfill({ json: share }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/share/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b')
+  await fits(page.getByTestId('share-lane-values'), [], label)
+})
+
+test('the widest value label wraps inside a 320px phone lane (#2883)', async ({ page }) => {
+  const label = 'W'.repeat(24)
+  const value = { id: 1, uid: 'cv1', position: 0, label, aggregate: 'sum', field: 5, card_scope: 'all', scope_label: null, scope_column_ids: [], filter_mode: 'follow', placement: 'swimlane', group_by: 'swimlane', group_field: null, show_on_share_link: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.route(/computed-values\/results\//, (r) => r.fulfill({ json: [{ id: 1, uid: 'cv1', shown_only: false, group_by: 'swimlane', groups: [], lanes: [{ swimlane_id: BOARD_FULL.swimlanes[0].id, value: 1234567, cards: 1, without_number: 0 }] }] }))
+  await page.route(/computed-values\/(\?.*)?$/, (r) => r.fulfill({ json: [value] }))
+  await open(page, { ...ADMIN, custom_field_definitions: [def({ id: 5, field_type: 'number', choices: [] })] })
+  await fits(page.getByTestId('phone-lane-values').first(), [], label)
 })
 
 test('the lane sort choices and the sorted-lane prompt (#2883)', async ({ page }) => {
@@ -385,12 +469,13 @@ test('a group lifted in Organize names itself inside its drag chip (#2883)', asy
 })
 
 /** Ordinary words of up to 14 letters that are cut across two lines: the other way a box can be too narrow. */
-async function cutWords(root: Locator) {
-  return root.evaluate((el) => {
+async function cutWords(root: Locator, skip = '') {
+  return root.evaluate((el, skip) => {
     const cut: string[] = []
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
-      if (n.parentElement!.closest('.sr-only')) continue
+      // A text that holds the long name is not made of ordinary words; `fits` measures it.
+      if (n.parentElement!.closest('.sr-only') || (skip && n.data.includes(skip))) continue
       for (const word of n.data.matchAll(/[A-Za-z]{2,14}/g)) {
         const range = document.createRange()
         range.setStart(n, word.index)
@@ -399,7 +484,7 @@ async function cutWords(root: Locator) {
       }
     }
     return cut
-  })
+  }, skip)
 }
 
 test('the card face says how long a card has been in a column (#2883)', async ({ page }) => {
@@ -513,4 +598,38 @@ test('settings rows and prompts keep ordinary words whole on a phone (#2883)', a
   await dialog.getByRole('tab', { name: /^Members/ }).click()
   await dialog.getByRole('button', { name: /^Remove (direct )?board role for Morgan Reyes/ }).click()
   await whole(dialog.getByText('from this board?').first().locator('..'))
+})
+
+// A long value beside a description (the commitment column, the default child board): the description keeps its
+// words whole and the value stays inside the row.
+test('settings descriptions keep their words whole beside a long value (#2883)', async ({ page }) => {
+  const columns = BOARD_FULL.columns.map((c, i) => ({ ...c, name: named(i + 1) }))
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/default-child-board-options/`, (r) => r.fulfill({ json: { boards: [{ id: 12, name: LONG }] } }))
+  const lanes = [{ ...SWIMLANE, name: LONG }]
+  const labels = [{ id: 1, uid: 'label000001b', name: LONG, color: '#EF4444' }]
+  const fields = [def({ id: 5 })]
+  await open(page, { ...ADMIN, columns, swimlanes: lanes, labels, custom_field_definitions: fields, commitment_column_id: columns[0].id, cards_can_have_children: true, default_child_board: 12 }, '?settings=rules')
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  await expect(dialog.getByRole('region', { name: 'Flow metrics' })).toBeVisible()
+  const panel = dialog.getByRole('tabpanel')
+  const tabs = await dialog.getByRole('tab').allTextContents()
+  expect(tabs.length).toBeGreaterThan(4)
+  for (const [i, tab] of tabs.entries()) {
+    await page.setViewportSize({ width: 1400, height: 800 })
+    await dialog.getByRole('tab').nth(i).click()
+    for (const width of [1400, 1280, 768]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect.poll(() => cutWords(panel, LONG), `${tab} at ${width}px`).toEqual([])
+    }
+  }
+  // The select clips its own label (opening it lists the boards), so its box is what must stay in the panel.
+  await dialog.getByRole('tab', { name: /^Rules/ }).first().click()
+  const select = dialog.getByRole('combobox', { name: 'Where new child cards go' })
+  for (const width of [1400, 1280, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(async () => {
+      const [inner, outer] = [await select.boundingBox(), await panel.boundingBox()]
+      return inner && outer ? Math.max(0, Math.round(inner.x + inner.width - outer.x - outer.width), Math.round(outer.x - inner.x)) : -1
+    }, `the select at ${width}px`).toBe(0)
+  }
 })

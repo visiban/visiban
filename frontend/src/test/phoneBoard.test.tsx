@@ -710,8 +710,8 @@ describe('PhoneBoard lane band second line (#2329)', () => {
     const details = screen.getByTestId('swimlane-lane-details')
     expect(more).toHaveAttribute('aria-controls', details.id)
     const grid = within(details).getByTestId('swimlane-field-grid')
-    // 18rem tracks: one column at 390px.
-    expect(grid.className).toContain('minmax(18rem,1fr)')
+    // 18rem tracks: one column at 390px. `min(18rem,100%)`: at 320px the panel is narrower than a track (#2883).
+    expect(grid.className).toContain('minmax(min(18rem,100%),1fr)')
     expect(Array.from(grid.querySelectorAll('dt')).map((e) => e.textContent)).toEqual(['Region', 'Site'])
     expect(within(grid).getByText('West')).toBeInTheDocument()
     // The unset URL field is a dash with sr-only "Not set".

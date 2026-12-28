@@ -439,7 +439,9 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['pages/GroupDetail.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{boardToDelete?.name}'],
   ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n              Transfer ownership', 'text-sm text-fg">\n              Transfer ownership'],
   ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
-  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0"', 'panel ? "break-words min-w-0"'],
+  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel ? "break-words min-w-0"'],
+  // The share panel is a column that does not stretch its children: without the maximum a 24-character label left it.
+  ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel || phone ? "break-words min-w-0"'],
   ['pages/ShareBoardPage.tsx', 'min-w-0 max-w-full text-sm text-fg-secondary break-words', '"min-w-0 text-sm text-fg-secondary break-words"'],
   ['components/Group/Access/GroupAccessTab.tsx', 'max-w-full sm:inline-block', 'underline rounded sm:whitespace-nowrap'],
   // Third audit: sites whose name sits inside a sentence or beside a sibling element.

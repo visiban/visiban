@@ -94,14 +94,14 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     if (isUrl) return <CustomFieldLink value={value} variant="full" className={className} />;
     if (colorKey) {
       return (
-        <span className={`inline-flex min-w-0 ${className ?? ""}`}>
+        <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}>
           <ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge>
         </span>
       );
     }
     if (multiEntries) {
       return (
-        <span className={`inline-flex ${className ?? ""}`}>
+        <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}>
           <MultiSelectChips entries={multiEntries} definition={definition} wrap />
         </span>
       );
@@ -227,16 +227,16 @@ function GridValue({ definition, value, userDateFormat, userTimezone, className 
   const multiEntries = valid && definition.field_type === "multi_select" ? parseMultiSelect(value) : null;
   if (multiEntries !== null) {
     if (multiEntries.length === 0) return <NotSetValue className={className} />;
-    return <span className={`inline-flex ${className ?? ""}`}><MultiSelectChips entries={multiEntries} definition={definition} wrap /></span>;
+    return <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}><MultiSelectChips entries={multiEntries} definition={definition} wrap /></span>;
   }
   const colorKey = valid && definition.field_type === "dropdown" ? explicitChoiceColor(definition, value) : null;
   if (colorKey) {
-    return <span className={`inline-flex min-w-0 ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
+    return <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
   }
   const dot = valid && definition.field_type === "dropdown" ? <ChoiceDot choice={value} /> : null;
   const { level, phrase } = laneThreshold(definition, value, valid, userTimezone);
   return (
-    <span className={`inline-flex items-baseline gap-1 min-w-0 ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
+    <span className={`inline-flex items-baseline gap-1 min-w-0 max-w-full ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
       {dot}
       {/* The mark is an SVG with no baseline of its own, so it centers on the row instead of sitting on the text's baseline. */}
       {level !== "none" && <span className="self-center inline-flex shrink-0"><ThresholdMark level={level} direction={definition.threshold_direction ?? ""} /></span>}

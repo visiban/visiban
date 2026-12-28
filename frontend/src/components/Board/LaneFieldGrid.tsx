@@ -32,7 +32,7 @@ export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, u
       data-testid="swimlane-field-grid"
       // Double-click selects a value to copy; it must not bubble to the band, which opens Edit swimlane.
       onDoubleClick={(e) => e.stopPropagation()}
-      className={`basis-full w-full grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-6 gap-y-1 ${divider ? `mt-1 pt-2 border-t ${laneColor ? "" : "border-line"}` : ""}`}
+      className={`basis-full w-full grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-x-6 gap-y-1 ${divider ? `mt-1 pt-2 border-t ${laneColor ? "" : "border-line"}` : ""}`}
       style={divider && laneColor ? { borderColor: `color-mix(in srgb, ${laneColor} 30%, rgb(var(--border-default)))` } : undefined}
     >
       {fields.map(({ def, value }) => (
