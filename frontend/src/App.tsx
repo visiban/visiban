@@ -6,6 +6,8 @@ import { useAuth } from "./hooks/useAuth";
 import { useInstanceFlagsState } from "./hooks/useInstanceFlagsState";
 import { InstanceFlagsContext, useInstanceFlags } from "./contexts/InstanceFlagsContext";
 import { BoardProvider, useBoardContext } from "./contexts/BoardContext";
+import { LaneViewProvider } from "./contexts/LaneViewContext";
+import { useLaneViewContext } from "./contexts/useLaneViewContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import { useToast } from "./contexts/useToast";
 import { NavDrawerContext, ShellNavDataContext } from "./contexts/ShellNavContext";
@@ -390,7 +392,7 @@ function AuthenticatedRoutes({ user, onLogout, onUserUpdated, onStarToggled }: {
         <Route path="/" element={<Titled title="Home"><Dashboard user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></Titled>} />
         <Route path="/groups" element={<Titled title="Groups"><GroupsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
         <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} />} />
-        <Route path="/boards/:id" element={<BoardProvider><BoardPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></BoardProvider>} />
+        <Route path="/boards/:id" element={<BoardProvider><LaneViewProvider><BoardPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} onStarToggled={onStarToggled} /></LaneViewProvider></BoardProvider>} />
         <Route path="/settings" element={<Titled title="Settings"><SettingsPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
         <Route path="/admin" element={<Titled title="Admin"><AdminPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} /></Titled>} />
         <Route path="/needs-reassignment" element={<NeedsReassignmentPage user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} />} />
@@ -413,6 +415,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const location = useLocation();
   const { id: routeBoardId } = useParams<{ id: string }>();
   const { board, loading, error, unavailable, forceMoveCard, retryMoveCard, pendingMoveCardId, moveError, clearMoveError, entryWarning, clearEntryWarning, updateBoardSettings, mergeBoardState, reload, updateSwimlane, updateCard: applyCard } = useBoardContext();
+  // #2705: the board is not drawn until My view is known (or given up on), so lanes never move after first paint.
+  const laneViewWaiting = useLaneViewContext()?.waiting ?? false;
   // "Fill in and move" and the Warn toast's "Fill in" (#2571).
   const [entryResolve, setEntryResolve] = useState<{ mode: "move" | "warn"; cardId: number; columnName: string; unmet: EntryUnmetItem[]; target?: EntryFillTarget } | null>(null);
   // The refusal toast that follows a save whose retry another limit refused.
@@ -714,12 +718,12 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             set `loading` too, and must not cover or announce over a live board. */}
         {/* Also when the route id changed: the hook keeps the previous board until
             the new one lands, and that stale board must not mask the loading state. */}
-        {!error && (!board || board.id !== Number(routeBoardId)) && (loading || board) && <BoardSkeleton />}
+        {!error && (!board || board.id !== Number(routeBoardId) || laneViewWaiting) && (loading || board) && <BoardSkeleton />}
         {error && <BoardLoadError onRetry={reload} />}
         {/* #2949: the hook keeps the previous board until the next one lands. Only the board the route names
             is drawn, so Open board (or any navigation) closes the previous board's card sheet at once and the
             loading skeleton is all that shows, whether or not a preview seeded the arrival. */}
-        {board && board.id === Number(routeBoardId) && (
+        {board && board.id === Number(routeBoardId) && !laneViewWaiting && (
           // Keyed by board id (#1146): the /boards/:id route keeps this page
           // mounted when the id changes, so without the key every per-board
           // piece of BoardView state (the board-scoped localStorage hooks, the

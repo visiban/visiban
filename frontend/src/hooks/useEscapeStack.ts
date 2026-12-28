@@ -71,6 +71,7 @@ function dispatch(e: KeyboardEvent): void {
  *   40.8 — field-set editor delete / discard confirms and the nested "Copy a field set" modal (BoardSettingsFieldSetsSection, #2570)
  *   40.75 — Board Settings Card fields "Stop using as a check" confirm (DimensionSettings, #2730): cancels it, else false
  *   40.7 — a choice-row keyboard drag in a Board Settings field editor (SortableChoiceList and, via useSortableFieldDrag, the card-field and swimlane-field lists, #2190): consumed only mid-drag, else false; both share the level because only one drag is active at a time
+ *   40.67 — Board Settings "Reset to the board order?" confirm (SwimlaneFieldOrderTarget, #1456): cancels it; consumes Escape while saving
  *   40.66 — Board Settings entry-requirements "Save and block entry?" confirm (SAVE_CONFIRM_ESCAPE_PRIORITY, #2649): cancels it, else false
  *   40.65 — Board Settings entry-requirements discard prompt (BoardSettingsEntryRequirementsSection, #1923): cancels the prompt, else false
  *   40.63 — Board Settings stale-threshold close prompt (BoardSettingsModal, #3056): cancels the prompt, else false; below the entry-requirements prompt (40.65), which can be open with it

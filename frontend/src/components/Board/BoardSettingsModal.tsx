@@ -50,6 +50,7 @@ import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSetting
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
+import BoardSettingsLaneOrderSection from "./BoardSettingsLaneOrderSection";
 import BoardSettingsStalenessSection from "./BoardSettingsStalenessSection";
 import BoardColumnRulesLock from "./BoardColumnRulesLock";
 import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
@@ -114,6 +115,8 @@ interface Props {
   onPreviewAsMember?: () => void;
   /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
   bandSlots?: number;
+  /** #1456 — the lane menu's "Change field order…" opens the Swimlane fields tab on this lane's order (with `initialTab="swimlane-fields"`). */
+  initialSwimlaneId?: number;
   onClose: () => void;
   initialTab?: SettingsInitialSection;
   /** #2931: highlight this setting on open, by its `SETTINGS_INDEX` target (mount-only, like `initialTab`; pair it with the matching `initialTab`). Unknown targets are ignored. */
@@ -299,7 +302,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, initialSwimlaneId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -331,6 +334,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     const t = resolveInitialSection(initialTab) ?? "members";
     return availableSections.has(t) ? t : "members";
   });
+  // #1456: the lane a deep link asked for, only until the section is left: coming back must not undo the admin's own pick.
+  const [deepLinkSwimlaneId, setDeepLinkSwimlaneId] = useState(initialSwimlaneId);
+  useEffect(() => { if (tab !== "swimlane-fields") setDeepLinkSwimlaneId(undefined); }, [tab]);
   // #863: the Webhooks tab can hold a one-time secret that is lost if Board
   // settings closes or switches tabs before the admin acknowledges it. The tab
   // registers a guard; Close, the backdrop and every tab button ask it first.
@@ -1551,6 +1557,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               isAdmin={isAdmin}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
               onUpdateBoardSettings={onUpdateBoardSettings}
+              // #1456: the raw write, which resolves with the error; the tab shows its own, so no toast.
+              onSetPerLaneOrder={updateBoardSettingsRaw && (async (perLane) => {
+                const err = await updateBoardSettingsRaw({ per_swimlane_field_order: perLane });
+                if (err) throw err;
+              })}
+              onUpdateSwimlane={onUpdateSwimlane}
+              initialSwimlaneId={deepLinkSwimlaneId}
               bandSlots={bandSlots}
             />
             </DemoInert>
@@ -3031,6 +3044,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   Members who have not picked a preset in the board toolbar see this one. Their own choice, or a link with a preset, comes first.
                 </p>
               </section>
+
+              {isAdmin && board.swimlanes.length > 0 && <BoardSettingsLaneOrderSection boardId={board.id} />}
 
               {viewPrefs && onToggleHiddenColumn && onToggleHiddenSwimlane && (
                 <>

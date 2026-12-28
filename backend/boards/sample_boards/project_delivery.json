@@ -40,6 +40,7 @@
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "columns": [
     {
       "name": "Planning",
@@ -182,7 +183,8 @@
       "limit_columns": null,
       "health_status": "on_track",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Data Platform Migration",
@@ -202,7 +204,8 @@
       "limit_columns": null,
       "health_status": "off_track",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Security Compliance Audit",
@@ -222,7 +225,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Customer Portal v2",
@@ -242,7 +246,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "GDPR Deletion Pipeline",
@@ -262,7 +267,8 @@
       "limit_columns": null,
       "health_status": "at_risk",
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Infrastructure Modernization",
@@ -282,7 +288,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Brand Redesign",
@@ -302,7 +309,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Vendor Management System",
@@ -322,7 +330,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Employee Onboarding Platform",
@@ -342,7 +351,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "API Gateway Overhaul",
@@ -362,7 +372,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [

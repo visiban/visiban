@@ -2,7 +2,7 @@
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Board analytics are served by a second `daphne` process: Compose service `backend-analytics`, Helm container `analytics` (port 8001). It is on by default.
+Board analytics are served by a second `daphne` process: Compose service `backend-analytics`, Helm Deployment `<fullname>-analytics` (port 8001). It is on by default.
 
 **Why it matters:** a heavy Analytics request cannot slow card and board requests on the main process. In exchange you run, size and watch a second process.
 
@@ -10,25 +10,27 @@ This page covers [what it serves](#what-it-serves), [sizing](#size-it), [health 
 
 ## What it serves
 
-It runs the same image and settings as the main process and answers the whole API. Only routing differs: the bundled nginx (Compose) and the chart's nginx (Helm) send these routes to it, under `/api/v1/boards/<id>/`:
+It runs the same image and settings as the main process, but [only the routes listed here are supported on it](configuration-network.md#analytics-process). Only routing differs: the bundled nginx (Compose) and the chart's nginx (Helm) send these routes to it, under `/api/v1/boards/<id>/`:
 
 - `summary/` and `analytics/`
 - the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`
 
-`metrics/parents/`, `movements/`, exports, the WebSocket and the MCP server stay on the main process. The full list, the regular expression for a custom proxy and the Helm fallback rules are in [Analytics process](configuration-network.md#analytics-process).
+`metrics/parents/`, `movements/`, exports, the WebSocket and the MCP server stay on the main process. The full list, the regular expression for a custom proxy and what happens while it is down are in [Analytics process](configuration-network.md#analytics-process).
 
 | | Compose | Helm |
 |---|---|---|
-| Name | `backend-analytics` service | `analytics` container in the backend pod |
-| Port | 8000 inside its own container (nginx reaches `backend-analytics:8000`) | 8001 (Service port `analytics`) |
+| Name | `backend-analytics` service | `<fullname>-analytics` Deployment and Service |
+| Port | 8000 inside its own container (nginx reaches `backend-analytics:8000`) | 8001 (nginx reaches `<fullname>-analytics:8001`) |
 | Switch | `ANALYTICS_PROCESS_ENABLED` in `.env` | `backend.analyticsProcess.enabled` |
 | Resources | no limit of its own, like `backend` | `backend.analyticsProcess.resources` |
+| Replicas | one | `backend.analyticsProcess.replicaCount` |
 
 ## Size it
 
 Only figures stated elsewhere in these docs are used here. Where nothing was measured, this page says so.
 
-- **Helm defaults:** `requests: 50m / 192Mi`, `limits: 500m / 1Gi` for the `analytics` container, on top of the backend container's `100m / 256Mi` and `500m / 1Gi`. A pod requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Check namespace quotas before you upgrade.
+- **Helm defaults:** `requests: 50m / 192Mi`, `limits: 500m / 1Gi` for each analytics pod, on top of each backend pod's `100m / 256Mi` and `500m / 1Gi`. One of each requests `150m / 448Mi` and may use up to `1 CPU / 2Gi`. Check namespace quotas before you upgrade.
+- **Helm replicas:** `backend.analyticsProcess.replicaCount` is unset by default, which follows `backendReplicaCount` (or `backendAutoscaling.minReplicas` when autoscaling is on). The analytics Deployment has no autoscaler of its own yet ([#3553](https://gitlab.com/visiban/visiban/-/issues/3553)).
 - **Compose:** plan host memory for two idle baselines (about 115 MB each) plus the Analytics peaks, which now land in `backend-analytics`.
 - **Measured peaks:** apply these to `backend.analyticsProcess.resources.limits.memory`. The tiers and the evidence are in [Sizing](sizing.md#backend-memory-and-cpu-sizing).
     - One Overview on a 12k-card board peaked at 551 MB, and one on a 2.4k-card board with three years of history at 1.1 GB.
@@ -39,17 +41,17 @@ Only figures stated elsewhere in these docs are used here. Where nothing was mea
 
 ## Health and what to watch
 
-- **Health check:** both platforms probe `GET /api/health/liveness/` on the process. Compose's `backend-analytics` healthcheck sends your `DOMAIN` as the Host header, and reports healthy while the process is turned off. Helm has a liveness probe (and a startup probe when enabled) on the `analytics` container and, on purpose, **no readiness probe**: a slow analytics process never takes the pod out of the Service.
-- **Restarts:** on Helm, a restart of the `analytics` container (crash, out-of-memory kill, failed liveness probe) takes the pod out of the Service for both ports until it runs again. With `backendReplicaCount: 1` the whole API answers `502` for that time. On Compose, analytics requests fail while `backend-analytics` is down and the rest of the API is unaffected.
+- **Health check:** both platforms probe `GET /api/health/liveness/` on the process. Compose's `backend-analytics` healthcheck sends your `DOMAIN` as the Host header, and reports healthy while the process is turned off. Helm has a liveness probe (and a startup probe when enabled) on the `analytics` container, and a TCP readiness probe that only checks the port is open, so a busy process is not removed from its Service.
+- **Restarts:** analytics runs on its own, so restarting it (crash, out-of-memory kill, failed liveness probe) does not affect boards and cards. With one analytics replica, or on Compose, Analytics requests fail until it runs again.
 - **Logs:** each analytics computation writes one `analytics.replay` line, with `outcome=ok|busy|too_large|timeout|disconnected|error`. See [The analytics log line](limits-analytics.md#the-analytics-log-line).
     - Compose: `docker compose -f docker-compose.prod.yml logs backend-analytics`.
-    - Helm: `kubectl logs <backend pod> -c analytics`.
+    - Helm: `kubectl logs deploy/<fullname>-analytics -c analytics`.
 - **Watch:** container memory against its limit, container restarts, and the counts of `busy`, `too_large` and `timeout` outcomes.
 - **Metrics:** with [operational metrics](monitoring.md#operational-metrics) on (1.3+), this process serves its own, so scrape it as well as `backend`. They cover request rate, latency and process memory. For the outcome of each computation, use the log line above.
 
 ## Database pooling and PgBouncer
 
-With `DATABASE_POOL=true` each server process holds its own pool, so the analytics process doubles the connections the backend can open: `DATABASE_POOL_MAX_SIZE x 2 x replicas`, plus the scheduler and one-off commands.
+With `DATABASE_POOL=true` each server process holds its own pool, so the analytics process doubles the connections the backend can open: `DATABASE_POOL_MAX_SIZE x (backend replicas + analytics replicas)`, plus the scheduler and one-off commands.
 
 - Keep that below PostgreSQL's `max_connections`.
 - Behind PgBouncer keep session pooling (`pool_mode = session`); transaction pooling is not supported ([why](../architecture/scaling.md#postgresql)).

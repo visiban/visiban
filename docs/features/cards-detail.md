@@ -13,14 +13,15 @@ Click a card to open its **detail panel** (from the summary, click **Open card**
     - A small tail on the panel's outer edge points at the card, which gets a thick blue border and ring while it is open. The board is not dimmed.
     - If neither side has room, the card's column is scrolled off to the side, or the card isn't on the board (filtered out, or its swimlane collapsed), the panel opens at the right edge instead.
     - A card scrolled out of view keeps the panel next to its column; the tail becomes a wedge near the panel's top or bottom corner.
-- **641 to 1279 px:** the panel opens at the right edge, over a lightly dimmed board.
+- **641 to 1279 px:** the panel opens at the right edge, over a lightly dimmed board. A phone held in landscape (touch, up to 1023 px wide and 480 px tall) is the exception: the panel fills the screen (see below).
 - **640 px and narrower:** the panel fills the screen, with a **‹ Board** button to go back.
+- **A phone in landscape** (touch, up to 1023 px wide and 480 px tall): the panel fills the screen with no **‹ Board** button (use **×**), no **Dock to edge**, and two fixed lines: the title and card actions, then the tabs with **Move** and **Comment**. Everything else scrolls in one body.
 
 While the panel is open, click another card to switch to it, or an empty part of the board to close. Escape and **×** also close it, and focus returns to the card.
 
 Cards can't be dragged while it is open. The tail follows the card as you scroll, and the panel returns to the card's column when you stop scrolling or resize.
 
-**Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, **Dock to edge** (left of **×**) keeps the panel at the right edge at any width; the button then reads **Open next to card**. The choice is remembered in this browser, for every card, and applies to the [summary](cards.md#card-peek-sheet) too.
+**Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px (not on a phone in landscape), **Dock to edge** (left of **×**) keeps the panel at the right edge at any width; the button then reads **Open next to card**. The choice is remembered in this browser, for every card, and applies to the [summary](cards.md#card-peek-sheet) too.
 
 **Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls (on a phone's **Card** tab it scrolls with the card). In order, it shows:
 
@@ -36,7 +37,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - **Set weight** opens a hint (what weight means, and how much of the column's limit is used, for example "17 of 20 used") with a **Suggested 3** button that uses the weight most cards on the board carry. It is saved only when you press it; **Choose weight** jumps to the Weight field.
 - **Clicking a fact** jumps to its field: the panel switches to the **Card** tab if needed, scrolls the field to the top, and focuses it (or the section, when you can't edit it). Viewers can use every fact except the column.
 - **The column** is the **Review ▾** button (named "Move card: in Review") for people who can move the card, and plain text for others.
-- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel shows the facts as 48 px rows instead (see Card panel on a phone below).
+- **Overflow:** past two lines, the rest collapse into a **+N** button that expands the row. In a window shorter than 720 px the row is one line, so the details and comment box keep at least half of the panel; the full-screen phone panel, held upright, shows the facts as 48 px rows instead (see Card panel on a phone below). A phone in landscape is full screen too, but its facts take up to two lines, not one.
 
 **Card panel on a phone** <span class="vb-version" title="Added in 1.3">1.3+</span>**:** the full-screen card panel is laid out for a thumb.
 
@@ -47,6 +48,7 @@ A fact that does not apply is left out. An unset owner, due date or weight is no
 - If you can't act on the card there is no bar, and on **Comments and history** there is none either (the comment box is already there).
 - On the **Comments and history** tab, **Comments**, **Moves** and **Field changes** toggles choose which kinds of history show. At least one stays on, and they keep their setting when you switch tabs and come back.
 - If your role can read but not edit, a line at the top of the **Card** tab says so: **View only: you can read**, or **You can read and comment on this card** if you can comment (you can then still add a checklist, link or file).
+- Turn the phone sideways and the card still fills the screen. The title and card actions are on one line, and the tabs, the column button (**Move**) and **Comment** are on the next. Everything else scrolls, and fields sit side by side. The comment box shows when you tap **Comment**. **Archive card** and **Delete card** are at the end of each tab. Turning the phone keeps the tab you were on and anything you were typing.
 
 **Pinned strip <span class="vb-version" title="Added in 1.3">1.3+</span>:** below Next action, up to two items you pinned in **Links and files** show as compact chips with their title and source (for example "Google Sheets"). Click one to open it in a new tab.
 

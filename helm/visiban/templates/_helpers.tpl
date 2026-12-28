@@ -51,6 +51,44 @@ app.kubernetes.io/component: backend
 {{- end }}
 
 {{/*
+Analytics process (#2881, #3006): its own Deployment and Service.
+`visiban.analyticsEnabled` is non-empty when it is on; a values tree with no
+backend.analyticsProcess block counts as off. That does not make
+`--reuse-values` from 1.2 work: it already fails for another reason.
+*/}}
+{{- define "visiban.analyticsEnabled" -}}
+{{- if (.Values.backend.analyticsProcess | default dict).enabled }}true{{ end -}}
+{{- end }}
+
+{{/*
+Truncated to 53 so that "-analytics" still fits in 63 characters.
+*/}}
+{{- define "visiban.analytics.fullname" -}}
+{{- printf "%s-analytics" (include "visiban.fullname" . | trunc 53 | trimSuffix "-") -}}
+{{- end }}
+
+{{- define "visiban.analytics.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "visiban.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: analytics
+{{- end }}
+
+{{/*
+backend.analyticsProcess.replicaCount when set; otherwise as many as the
+backend starts with, so a second backend replica still brings a second
+analytics process. A null backendReplicaCount means 1, as it does for the
+backend; an explicit 0 stays 0.
+*/}}
+{{- define "visiban.analytics.replicas" -}}
+{{- $a := .Values.backend.analyticsProcess | default dict -}}
+{{- $hpa := .Values.backendAutoscaling | default dict -}}
+{{- if not (kindIs "invalid" $a.replicaCount) -}}{{ int $a.replicaCount }}
+{{- else if $hpa.enabled -}}{{ $hpa.minReplicas | default 2 | int }}
+{{- else if kindIs "invalid" .Values.backendReplicaCount -}}1
+{{- else -}}{{ int .Values.backendReplicaCount }}{{- end -}}
+{{- end }}
+
+{{/*
 Frontend selector labels
 */}}
 {{- define "visiban.frontend.selectorLabels" -}}
@@ -189,7 +227,7 @@ hold the token.
 {{/*
 Key/value body of the chart-managed runtime Secret.
 
-Also checksummed into the backend Deployment's pod template annotations, so a
+Also checksummed into the backend and analytics pod template annotations, so a
 rotation of ANY value here forces a rollout — which is what makes the rotation
 reach both the running app and the `migrate` init container. There was a second,
 hook-managed copy of this Secret until #1117; it existed only so a pre-upgrade
@@ -346,7 +384,7 @@ scripts/helm-structure-check.sh section 7 asserts every rendered workload is on
 the list or deliberately excluded, for the default AND the demo render.
 */}}
 {{- define "visiban.datastoreClients" -}}
-backend scheduler backup webhook-dispatcher{{ if include "visiban.demoEnabled" . }} demo-seed{{ end }}
+backend analytics scheduler backup webhook-dispatcher{{ if include "visiban.demoEnabled" . }} demo-seed{{ end }}
 {{- end }}
 
 {{/*

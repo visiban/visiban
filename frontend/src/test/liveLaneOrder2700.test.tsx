@@ -20,11 +20,11 @@ const B = lane(4, 'Billing migration')
 const BEFORE = [C, S, P, B]
 const AFTER = [P, C, S, B] // Partner API belongs 1st now
 
-type Props = { valuesReadAt?: number | null; dataKey?: unknown; ordered: Swimlane[]; sortOn: boolean; busy?: boolean; boardOrderIds?: number[] }
+type Props = { quietBoardOrder?: boolean; valuesReadAt?: number | null; dataKey?: unknown; ordered: Swimlane[]; sortOn: boolean; busy?: boolean; boardOrderIds?: number[] }
 const reset = vi.fn()
 function setup(initial: Props) {
   return renderHook((p: Props) => useLiveLaneOrder({
-    ordered: p.ordered, sortOn: p.sortOn, isBusy: () => !!p.busy, resetToBoardOrder: reset, boardOrderIds: p.boardOrderIds ?? [1, 2, 3, 4],
+    ordered: p.ordered, sortOn: p.sortOn, quietBoardOrder: p.quietBoardOrder, isBusy: () => !!p.busy, resetToBoardOrder: reset, boardOrderIds: p.boardOrderIds ?? [1, 2, 3, 4],
     valuesReadAt: p.valuesReadAt, dataKey: p.dataKey,
   }), { initialProps: initial })
 }
@@ -68,6 +68,17 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(names(result.current.displayed)).toEqual(names(AFTER))
     expect(result.current.notice).toBeNull()
     expect(result.current.tags.size).toBe(0)
+  })
+
+  it('turning the sort off applies an order with the very ids the frozen one was waiting for (#2705)', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.setKeepSorted(false) })
+    act(() => { result.current.noteRemote(); rerender({ ordered: AFTER, sortOn: true }); result.current.noteFrameApplied() })
+    expect(names(result.current.displayed)).toEqual(names(BEFORE))
+    // Dragged there by hand: the same ids, now with no sort.
+    rerender({ ordered: [...AFTER], sortOn: false })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    expect(result.current.notice).toBeNull()
   })
 
   it('the own save\'s echo arriving before the POST resolves applies at once, unannounced', () => {
@@ -242,6 +253,12 @@ describe('useLiveLaneOrder (#2700)', () => {
     // A new sort starts kept sorted.
     rerender({ ordered: AFTER, sortOn: true })
     expect(result.current.keepSorted).toBe(true)
+  })
+
+  it('says nothing about "your sort" while the sort is My view\'s (#2705)', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, quietBoardOrder: true, boardOrderIds: [1, 2, 3, 4] })
+    act(() => { result.current.noteBoardOrderChange('Dana Okafor'); rerender({ ordered: BEFORE, sortOn: true, quietBoardOrder: true, boardOrderIds: [4, 3, 2, 1] }); result.current.noteFrameApplied() })
+    expect(result.current.orderNotice).toBeNull()
   })
 
   it("a teammate's board order while a sort is on: the sort stays and the notice names them", () => {

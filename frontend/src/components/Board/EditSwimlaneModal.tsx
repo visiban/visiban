@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { BoardColor } from "../../utils/boardColors";
 import { updateSwimlane, deleteSwimlane, getSwimlaneDefaultTeamAccess } from "../../api/boards";
 import type { Card, Column, EffectiveBoardMember, Swimlane, SwimlaneCustomFieldDefinition, SwimlaneDefaultTeamAccess, SwimlaneLimitEnforcement } from "../../types";
+import { laneFieldOrder } from "../../utils/laneBand";
 import SwimlaneDefaultTeamSection from "./SwimlaneDefaultTeamSection";
 import { inactiveTeamIds, liveTeamIds } from "../../utils/swimlaneDefaultTeam";
 import { columnLimitModes, laneUsage, swimlaneLimitModes, type LimitFlags, type LimitMode } from "../../utils/placementLimits";
@@ -25,6 +26,8 @@ interface Props {
   onClose: () => void;
   /** Row field schema (#1140). The Fields section is omitted when empty. */
   swimlaneFieldDefinitions?: SwimlaneCustomFieldDefinition[];
+  /** `Board.per_swimlane_field_order` (#1456): list the fields in this lane's own order. */
+  perSwimlaneFieldOrder?: boolean;
   /** The user's `date_format` preference (#1993). */
   userDateFormat?: string;
   /** The viewer's timezone, for "today" in date thresholds (#2217). */
@@ -93,7 +96,7 @@ function boardModeDescription(flags: LimitFlags): string {
   return `Board now: ${wip}; ${weight}.`;
 }
 
-export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpdated, onDeleted, onClose, swimlaneFieldDefinitions, userDateFormat, userTimezone, columns = [], laneCards = [], boardColors, limitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false }, members }: Props) {
+export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpdated, onDeleted, onClose, swimlaneFieldDefinitions, perSwimlaneFieldOrder = false, userDateFormat, userTimezone, columns = [], laneCards = [], boardColors, limitFlags = { enforce_wip_limits: false, enforce_wip_hard: false, enforce_weight_limits: false }, members }: Props) {
   const [name, setName] = useState(swimlane.name);
   const [color, setColor] = useState(swimlane.color);
   // Row limits (#1150). Seeded once from the swimlane at mount (useState
@@ -136,7 +139,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const defs = [...(swimlaneFieldDefinitions ?? [])].sort((a, b) => a.position - b.position);
+  const defs = laneFieldOrder(swimlane, swimlaneFieldDefinitions, perSwimlaneFieldOrder);
 
   // Values held at mount, so Save can send a diff rather than the whole set.
   const [initialValues] = useState<Record<number, string>>(() =>

@@ -12,6 +12,21 @@ spec:
     matchLabels:
       {{- include "visiban.backend.selectorLabels" . | nindent 6 }}
 {{- end }}
+{{- if and (include "visiban.analyticsEnabled" .) (gt (include "visiban.analytics.replicas" . | int) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "visiban.analytics.fullname" . }}
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "visiban.analytics.selectorLabels" . | nindent 6 }}
+{{- end }}
 {{- if gt (int .Values.frontendReplicaCount) 1 }}
 ---
 apiVersion: policy/v1

@@ -42,7 +42,7 @@ export const elsewhere = {
   ...splitFrom('api/authentication', ['api/auth-tokens', 'api/auth-login', 'api/auth-registration', 'api/auth-profile', 'api/auth-connected-accounts']),
   ...splitFrom('api/boards', [
     'api/board-crud', 'api/board-settings', 'api/board-health-events', 'api/board-templates', 'api/board-analytics',
-    'api/board-flow-metrics', 'api/board-saved-filters', 'api/board-export', 'api/board-export-json', 'api/board-import',
+    'api/board-flow-metrics', 'api/board-saved-filters', 'api/board-lane-view', 'api/board-export', 'api/board-export-json', 'api/board-import',
     'api/board-import-trello', 'api/board-members', 'api/board-columns', 'api/board-swimlanes', 'api/board-custom-fields',
     'api/board-dimension-matrix', 'api/board-computed-values', 'api/board-parents',
   ]),

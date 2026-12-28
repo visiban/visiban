@@ -5,8 +5,8 @@
  * renders; `Swimlane.position` changes only through manual reorder or the
  * explicit "Save as board order" action (#2699). The sort lives in the board
  * URL (#2318 conventions: replace, defaults never written, unknown values
- * ignored), never in browser storage or on the server. Phase B ("My view",
- * #2705) will add a server-side saved order; nothing here assumes there is none.
+ * ignored), never in browser storage. My view (#2705) saves the same rule on
+ * the server for one user; `useLaneSort` decides which of the two applies.
  */
 import type { Card, Column, ComputedValueDefinition, ComputedValueResult, CustomFieldDefinition, HealthStatus, Swimlane, SwimlaneCustomFieldDefinition } from "../types";
 import { activeWipLimit } from "./wipLimit";
@@ -386,6 +386,17 @@ export function laneSortPhrase(sort: LaneSort, options: readonly LaneSortOption[
     : label.includes(" → ") ? label.replace(" → ", " to ") : label.charAt(0).toLowerCase() + label.slice(1);
   const extra = laneSortExtraCount(sort, sort.pins.length, main);
   return `${main.label}, ${words}${extra ? ` +${extra}` : ""}`;
+}
+
+/** The Lanes control while My view is on (#2705): "Lanes: My view · Priority ↓", or "… · My order" for one made by hand. */
+export function myViewSummary(sort: LaneSort | null, options: readonly LaneSortOption[], pinnedCount: number): string {
+  return `Lanes: My view · ${sort ? laneSortSummary(sort, options, pinnedCount).replace("Lanes: Sorted by ", "") : "My order"}`;
+}
+
+export function myViewAccessibleName(sort: LaneSort | null, options: readonly LaneSortOption[], pinnedCount: number): string {
+  return sort
+    ? laneSortAccessibleName(sort, options, pinnedCount).replace("Lanes: Sorted by", "Lanes: My view, sorted by")
+    : "Lanes: My view, my order. Change lane order";
 }
 
 /** The full rule: "[Field], [direction]. Then [Field], [direction]. [N] lanes pinned. Lanes with no value [last / first]." */

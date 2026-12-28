@@ -132,7 +132,7 @@ The order in which writers take row locks, and how writes race deletes. What a s
 | Card and swimlane custom-field definition reorder | board row `FOR NO KEY UPDATE` -> the definition rows `FOR UPDATE` (one pk-ordered statement) -> `bulk_update` |
 | Column reorder | board row `FOR NO KEY UPDATE` -> every column row `FOR UPDATE` (pk order) |
 | Column or swimlane create, custom-field definition create, invite caps | board row `FOR UPDATE` -> its own rows |
-| Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the swimlane rows, `bulk_update` |
+| Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the board's `BoardLaneView` rows it keeps up to date, one `UPDATE` (#2705) -> the swimlane rows, `bulk_update`. The view rows come first because a user delete also takes that user's before the swimlane rows it clears a reference on |
 | Column delete's swimlane cleanup (`prune_swimlane_limit_columns`, #1150) | after the container delete's board -> cards -> column locks, an `UPDATE` of each swimlane row whose `limit_column_ids` named the column, then a `swimlane.updated` event for each (none when a board or user delete started the cascade) |
 | Invite redemption (join view; invite-only registration, REST and OAuth) (#1631) | board row `FOR NO KEY UPDATE` (`lock_board_row_or_404` / `lock_invite_board`) -> invite row `FOR UPDATE` (or the registration claim's conditional `used_at` `UPDATE`) -> membership and redemption inserts |
 | Board invite grant at email confirmation (`redeem_reserved_board_invites`) | board row -> invite row -> claim -> inserts |

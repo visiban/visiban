@@ -266,6 +266,20 @@ export function dropEmptyRollupsOnChildCardsOff(prev: BoardFull, next: BoardFull
   return changed ? { ...next, cards } : next;
 }
 
+/**
+ * `next` with every lane back on the board's field order when the patch turned
+ * `per_swimlane_field_order` off (#1456), as the server does in the same write.
+ *
+ * The server's `swimlane.updated` frames say so too, but the acting client's optimistic
+ * PATCH comes before them, and orders left on the lanes would show again if the setting
+ * were turned back on.
+ */
+export function clearLaneOrdersOnPerLaneOrderOff(prev: BoardFull, next: BoardFull): BoardFull {
+  if (!prev.per_swimlane_field_order || next.per_swimlane_field_order) return next;
+  if (!next.swimlanes.some((s) => s.custom_field_order)) return next;
+  return { ...next, swimlanes: next.swimlanes.map((s) => (s.custom_field_order ? { ...s, custom_field_order: null } : s)) };
+}
+
 function replaceCardUnlessStale(cards: Card[], incoming: Card, prepare: (c: Card) => Card = (c) => c): Card[] {
   const i = cards.findIndex((c) => c.id === incoming.id);
   if (i === -1 || isStaleCard(incoming, cards[i])) return cards;
@@ -1863,7 +1877,7 @@ export function useBoard() {
       const merged = 'health_status_source' in rest
         ? { ...rest, health_status_source: mergeHealthSource(b.health_status_source, rest.health_status_source ?? null) }
         : rest;
-      const next = dropEmptyRollupsOnChildCardsOff(b, { ...b, ...merged });
+      const next = clearLaneOrdersOnPerLaneOrderOff(b, dropEmptyRollupsOnChildCardsOff(b, { ...b, ...merged }));
       if (next.staleness_threshold_days !== b.staleness_threshold_days && next.staleness_threshold_days !== undefined) {
         next.columns = withBoardStaleDays(next.columns, next.staleness_threshold_days);
       }
@@ -1885,7 +1899,7 @@ export function useBoard() {
       // #2894: turning weight enforcement on over a switch to card counts ends
       // it and shows Weight again, as the server's save does.
       const endsSwitch = endsWeightLimitsSwitch(b, patch);
-      return dropEmptyRollupsOnChildCardsOff(b, {
+      return clearLaneOrdersOnPerLaneOrderOff(b, dropEmptyRollupsOnChildCardsOff(b, {
         ...b,
         ...patch,
         ...(sections ? { card_sections: sections } : {}),
@@ -1893,7 +1907,7 @@ export function useBoard() {
           weight_limits_suspended: false,
           card_sections: { ...(sections ?? b.card_sections), weight: true } as BoardFull["card_sections"],
         } : {}),
-      });
+      }));
     });
     try {
       await apiPatchBoard(boardId, patch);

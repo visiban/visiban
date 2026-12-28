@@ -428,6 +428,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    # Hands HEAD to everything below as the GET of the same URL. Before any
+    # middleware that reads request.method (accounts.E011), after WhiteNoise,
+    # which answers HEAD for static files itself.
+    "visiban.middleware.HeadAsGetMiddleware",
     # Refuses a charset (utf-7) that decodes to a lone surrogate (#2120). After
     # Security/CORS so the 400 carries their headers; before anything reads GET/POST.
     "visiban.middleware.RequestCharsetMiddleware",

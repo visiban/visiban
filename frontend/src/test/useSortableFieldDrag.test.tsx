@@ -36,6 +36,7 @@ const laneField = (id: number, name: string) =>
 
 const board = {
   id: 1, name: "B", custom_field_definitions: [cardField(1, "Sprint"), cardField(2, "Cost")],
+  swimlanes: [],
   swimlane_custom_field_definitions: [laneField(1, "Owner"), laneField(2, "Region")],
 } as unknown as BoardFull;
 
