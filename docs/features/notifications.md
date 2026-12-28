@@ -45,7 +45,8 @@ Each user can enable or disable individual notification triggers in **Settings â
 > **Changed in 1.2**
 > Staleness notifications have their own **Card has gone stale** toggle, and
 > **Due date approaching** controls only the due-date warning. Your existing
-> setting was copied across on upgrade, so nothing you receive changes.
+> **Due date approaching** setting was copied to **Card has gone stale** on
+> upgrade, so nothing you receive changes.
 
 ## Assignment notifications
 

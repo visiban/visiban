@@ -20,7 +20,7 @@ Card attachments are capped per file, per card and per user, and optionally per 
 
 **Yes, but:**
 
-- **`MAX_UPLOAD_SIZE_BYTES`:** a native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES` see [Import limits](limits-import.md#import-limits). Helm: `backend.settings.maxUploadSizeBytes`.
+- **`MAX_UPLOAD_SIZE_BYTES`:** a native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES`; see [Import limits](limits-import.md#import-limits). Helm: `backend.settings.maxUploadSizeBytes`.
 - **`ATTACHMENT_MAX_PER_CARD`:** `0` = no limit. Helm: `backend.settings.attachmentMaxPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_CARD`:** counts the file being uploaded. `0` = no limit. Helm: `backend.settings.attachmentMaxBytesPerCard`.
 - **`ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE`:** see [Storage budgets](#storage-budgets). Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`.
