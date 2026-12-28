@@ -2,7 +2,7 @@
 
 These runbooks are for whoever runs the project itself: CI infrastructure, credentials, and known failure patterns.
 
-**Why it matters:** These pages exist because operational facts that only live in a maintainer's personal notes
+These pages exist because operational facts that only live in a maintainer's personal notes
 are invisible to everyone else and nothing forces them to stay current. Point-in-time facts
 belong here, committed and versioned, not in a private notes file.
 
@@ -67,7 +67,7 @@ The version-string half of a release is enforced by a gate rather than by memory
 - A failure means fix the page (there is no allowlist).
 - `New in X` labels are provenance and are intentionally not flagged.
 
-**Yes, but:** Publishing is gated too, with one exception.
+Publishing is gated too, with one exception.
 
 On a `v*` tag, every publish job `needs:`
 `release-main-pipeline-guard`: images, manifests, attestations, the Helm chart and the GitHub

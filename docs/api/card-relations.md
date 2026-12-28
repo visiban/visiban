@@ -676,11 +676,11 @@ The states partition `total`:
 Archived children are not counted. `last_moved_at` is the latest movement of any counted child,
 or `null`. A card with no children reads `total: 0`.
 
-*Since 1.3.* `waiting` is how many of `blocked` are blocked only by a
+`waiting` is how many of `blocked` are blocked only by a
 manual block whose [waiting date](card-moves.md#waiting-until-since-13) has not come. Their
 moves do not feed `last_moved_at`.
 
-*Since 1.3.* A [planned child](#planned-children-since-13) that is not
+A [planned child](#planned-children-since-13) that is not
 blocked or done counts in `planned`, not `todo`, and its moves never feed
 `last_moved_at`, so a parent whose remaining work is all planned does not read
 as "not started" or idle.

@@ -171,7 +171,7 @@ At a cap above 1 (`LOAD_TEST_EXIT_MAX_CONCURRENT`), an admitted probe proves onl
 
 So above cap 1 the wait also requires the server process to be quiet: under 10% of one CPU over 2 s (`EXIT_IDLE_CPU_QUIET_FRACTION`, `EXIT_IDLE_CPU_WINDOW_SECONDS`), read from `/proc/<pid>/stat`. It keeps probing until both hold or the 300 s run out.
 
-**Yes, but:** a request still running but blocked in the database uses no server CPU and is not seen, so above cap 1 the wait proves the server is not computing, not that every slot is free.
+A request still running but blocked in the database uses no server CPU and is not seen, so above cap 1 the wait proves the server is not computing, not that every slot is free.
 
 **The 300 s is kept** although five waits can add 25 minutes: a request the client gave up on can still be inside one long statement or section, so a shorter wait would turn a request that is slow but still finishing into a `not run` measurement.
 
@@ -213,7 +213,7 @@ Worst case against the 3 h job timeout, less the 600 s the `timeout` wrapper in 
 
 That is about 7680 s of the 10200 s the wrapper allows (about 2520 s headroom).
 
-**Yes, but:** the 900 s is a per-socket-read limit, not an overall cap, so a body that trickles could run longer. If it did, the `timeout` wrapper ends the script with exit 124 and the artifact holds the last checkpoint (`complete: false`, no `analytics_365` entry). The scheduled nightly's default path is unchanged.
+The 900 s is a per-socket-read limit, not an overall cap, so a body that trickles could run longer. If it did, the `timeout` wrapper ends the script with exit 124 and the artifact holds the last checkpoint (`complete: false`, no `analytics_365` entry). The scheduled nightly's default path is unchanged.
 
 **Read timeout.** Every request a bar is measured on (the cumulative flow, the drill-down and the overview open; `analytics/?days=365` has its own limit, below) waits up to `EXIT_READ_TIMEOUT_SECONDS` (90 s) instead of the budget run's 30 s, with a 10 s connect timeout. Four kinds of request have their own limits:
 
@@ -280,7 +280,7 @@ The exit run therefore applies the overview's rule to it, keyed on the 422 code 
 | Peak RSS during those concurrent opens | under 512 MB | [#2428](https://gitlab.com/visiban/visiban/-/issues/2428) |
 | Over-cap requests | every expected response, no stall, at least one open admitted and one refused | [#2595](https://gitlab.com/visiban/visiban/-/issues/2595) |
 
-**Yes, but:**
+Also true of this run:
 
 - **The fixture:** generations are the archived cards from `cards/archived/`, divided by active cards: each generation copies every active card once.
 - **`metrics/cumulative-flow/` p95:** the expected refusal is `422 analytics_too_large` on a board over `ANALYTICS_MAX_MOVEMENTS`.
@@ -318,7 +318,7 @@ How responses are counted:
 - Any other 503 is `unexpected`.
 - In the concurrent scenario a `503 analytics_busy`, `422 analytics_too_large` or `503 analytics_timeout` is an **expected** response, counted in the artifact's `responses`, never an error; any other status is `unexpected` and fails the over-cap check.
 
-**Yes, but:**
+What the concurrency bound does not prove:
 
 - The bound assumes a round's opens all reach the server while its first admitted open is still running. On the aged board one overview open takes far longer than starting N threads, but if opens were fast enough to finish before the rest arrived, a correct server could admit more and fail the check.
 - It does not prove the cap is exactly `ANALYTICS_MAX_CONCURRENT=1` rather than a slightly higher value: when an open takes longer than the 8 s wait, the waiters time out, so a cap of 1 admits 1 open a round and a cap of 2 admits 2, and both are inside the bound of 5.

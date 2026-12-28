@@ -6,7 +6,7 @@ Most jobs run on any untagged runner, so a job that needs one runner's resources
 runner's resources can silently land on the wrong one and fail with a confusing error instead
 of "no runner available."
 
-**The big picture:** This page is the runner inventory, which jobs need which runner, and the traps that follow from how the runners are configured.
+This page is the runner inventory, which jobs need which runner, and the traps that follow from how the runners are configured.
 
 ## Inventory
 
@@ -35,18 +35,19 @@ All are self-hosted.
 and identity have changed multiple times in this project's history (see below) and nothing
 keeps this page in sync automatically.
 
-**Yes, but:** `Max1-Runner-Visiban` is an exception to "no tags" and to the warning immediately below. It's
+`Max1-Runner-Visiban` is an exception to "no tags" and to the warning immediately below. It's
 a dedicated Apple Silicon (M1 Max) macOS host running the **shell executor** against its own
 already-installed Docker Desktop, whose engine is itself native `linux/arm64` — no QEMU. Jobs
 that need it request it explicitly with `tags: [arm64]` (`.arm64-docker-push-base` in
 `.gitlab-ci.yml`, #1084).
 
-**Watch out:** Do **not** use this runner's own API-reported `architecture` field
-or a job's `uname -m` to sanity-check anything. The GitLab API reports `architecture: amd64`
-here (the `gitlab-runner` binary itself runs under Rosetta) and `uname -m` on the host prints
-`x86_64`, despite the runner and every image it builds being genuinely native arm64. Assert
-`docker image inspect --format '{{.Architecture}}'` on a built image instead — that's what
-`backend-docker-push-arm64` / `frontend-docker-push-arm64` do.
+!!! warning "The reported architecture is wrong"
+    Do **not** use this runner's own API-reported `architecture` field
+    or a job's `uname -m` to sanity-check anything. The GitLab API reports `architecture: amd64`
+    here (the `gitlab-runner` binary itself runs under Rosetta) and `uname -m` on the host prints
+    `x86_64`, despite the runner and every image it builds being genuinely native arm64. Assert
+    `docker image inspect --format '{{.Architecture}}'` on a built image instead — that's what
+    `backend-docker-push-arm64` / `frontend-docker-push-arm64` do.
 
 !!! warning "Most jobs in `.gitlab-ci.yml` carry no `tags:`"
     Apart from the arm64 legs (`tags: [arm64]`) and `nightly-load-test` (`tags: [nuc]`),
@@ -151,7 +152,7 @@ Because this runner is persistent and shared, the arm64 legs log in with `--pass
 through `scripts/docker-push-retry.sh`, which retries the transient cross-repo blob-mount
 failure a long-lived Docker daemon can hit (#1205).
 
-**Go deeper:** See `.gitlab-ci.yml` around the `.kaniko-push-common`, `.arm64-docker-push-base`, and
+See `.gitlab-ci.yml` around the `.kaniko-push-common`, `.arm64-docker-push-base`, and
 `.manifest-tool-common` templates for the full history in comments — this page summarizes it,
 the CI file is the source of truth for the current job definitions.
 

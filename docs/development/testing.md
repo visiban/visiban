@@ -641,17 +641,17 @@ Three different numbers apply. They measure different things; see
 | Frontend aggregate | Lines **83%**, statements **80%**, functions and branches **77%** | `coverage.thresholds` in `frontend/vitest.config.ts` |
 | Lines an MR adds or changes | **80%** | the diff gate in `backend-test-coverage`, and `frontend-diff-coverage` (see [Diff coverage](#diff-coverage-1076)) |
 
-**Yes, but:** The frontend thresholds are a floor that stops the aggregate from regressing, and they are lower than the Sonar target. A change that leaves the frontend at its threshold can still pull Sonar's combined number under 85%, so aim higher on new code instead of treating the threshold as the goal.
+The frontend thresholds are a floor that stops the aggregate from regressing, and they are lower than the Sonar target. A change that leaves the frontend at its threshold can still pull Sonar's combined number under 85%, so aim higher on new code instead of treating the threshold as the goal.
 
 **Watch out:** Raise a threshold when the aggregate has stayed comfortably above it. Never lower one to make a pipeline pass.
 
 ### Backend coverage core (#2491)
 
-**Why it matters:** Every backend test job runs under `coverage run`. coverage.py's default core is a C tracer that pays a callback on every line event. On Python 3.12+ the `sysmon` core uses PEP 669 `sys.monitoring`, which disables each line after its first hit, so it has lower overhead. One local A/B on `boards/tests/test_views_cards.py` measured 35.5 s on the C tracer against 30.1 s on `sysmon`; that is a single run, not a benchmark.
+Every backend test job runs under `coverage run`. coverage.py's default core is a C tracer that pays a callback on every line event. On Python 3.12+ the `sysmon` core uses PEP 669 `sys.monitoring`, which disables each line after its first hit, so it has lower overhead. One local A/B on `boards/tests/test_views_cards.py` measured 35.5 s on the C tracer against 30.1 s on `sysmon`; that is a single run, not a benchmark.
 
 `backend/.coveragerc` sets `core = sysmon` under `[run]`, so it applies to every coverage run of the backend suite, in CI and locally, with no per-job variable to drift. The setting lives in `.coveragerc`, not `backend/setup.cfg`: coverage.py reads `.coveragerc` first and ignores `setup.cfg` when it exists.
 
-**Yes, but:** On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement).
+On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement).
 
 To compare against the old core locally, run with `COVERAGE_CORE=ctrace`, which overrides the config.
 
@@ -721,7 +721,7 @@ Every `glab`/`gh` call in `scripts/wt` is bounded by `WT_FORGE_TIMEOUT` (a posit
 
 Run `scripts/setup-hooks.sh` once per clone to install the push-time collision check, the pre-commit secret scan and the `prepare-commit-msg` session trailers.
 
-**Why it matters:** `scripts/wt` (see its `--help`) applies a `status::wip` GitLab label when you create a worktree with `wt new`/`wt claim`, so a parallel agent or teammate doesn't grab the same issue. That lock only covers work that goes through `wt`. A plain `git checkout -b feat/N-something` bypasses it entirely, and the first sign of a collision is two merge requests solving the same issue.
+`scripts/wt` (see its `--help`) applies a `status::wip` GitLab label when you create a worktree with `wt new`/`wt claim`, so a parallel agent or teammate doesn't grab the same issue. That lock only covers work that goes through `wt`. A plain `git checkout -b feat/N-something` bypasses it entirely, and the first sign of a collision is two merge requests solving the same issue.
 
 `scripts/check-issue-collision.sh` closes that gap at push time, regardless of how the branch was created. Install it once per clone:
 

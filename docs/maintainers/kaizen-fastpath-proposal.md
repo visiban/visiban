@@ -3,9 +3,9 @@
 
 `scripts/kaizen_fastpath_proposal.py` reads the yield state and **proposes** fast-path table edits as a diff plus a ready-to-paste evidence section. It never edits the table.
 
-**Why it matters:** The fast-path table (which change class runs which gates) used to change only when someone noticed a pattern by hand. The "Settings sub-page wiring" row exists because kaizen finding #682 showed `architect` and `ux-design` finding nothing on repeated form-to-serializer sub-pages. The [yield watch](kaizen-yield-watch.md) (#1144) now keeps a per-gate, per-diff-shape streak of `0 findings` runs, so the evidence can come from data instead of memory (#1145).
+The fast-path table (which change class runs which gates) used to change only when someone noticed a pattern by hand. The "Settings sub-page wiring" row exists because kaizen finding #682 showed `architect` and `ux-design` finding nothing on repeated form-to-serializer sub-pages. The [yield watch](kaizen-yield-watch.md) (#1144) now keeps a per-gate, per-diff-shape streak of `0 findings` runs, so the evidence can come from data instead of memory (#1145).
 
-**How it works:** The table is a local file (see below). Its owner reviews the diff, applies it with `patch`, and pastes the evidence section into the issue or MR that records the change (in the repository that carries the table, if there's one).
+The table is a local file (see below). Its owner reviews the diff, applies it with `patch`, and pastes the evidence section into the issue or MR that records the change (in the repository that carries the table, if there's one).
 
 **Yes, but:** This changes where the table's evidence comes from, not who decides on a table change.
 

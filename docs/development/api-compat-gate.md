@@ -5,9 +5,9 @@ Run `python3 scripts/check-api-compat.py` to see what the `api-compat-check` CI 
 
 **Why it matters:** Visiban 1.0+ treats the REST schema and the operator-facing environment variable names as a public contract (see "Backward compatibility" in `CLAUDE.md`). The job exists so a removal can no longer slip through on a green pipeline.
 
-**The big picture:** It's a sibling of `backend-schema-validate` (is the document well formed?) and `backend-schema-fuzz` (does the API match the document?). This job asks a third question: does today's contract still contain everything the last release promised?
+It's a sibling of `backend-schema-validate` (is the document well formed?) and `backend-schema-fuzz` (does the API match the document?). This job asks a third question: does today's contract still contain everything the last release promised?
 
-**Go deeper:** [Allow-list a deliberate break](#allow-listing-a-deliberate-break), [mark an operation experimental](#experimental-operations), and [roll the baseline at each GA tag](#regenerating-the-baseline-at-each-ga-tag).
+[Allow-list a deliberate break](#allow-listing-a-deliberate-break), [mark an operation experimental](#experimental-operations), and [roll the baseline at each GA tag](#regenerating-the-baseline-at-each-ga-tag).
 
 ## What it checks
 
