@@ -82,7 +82,7 @@ interface Props {
    * sheet offers it itself, as CardDetail's Move popover does (#1772). Omitted:
    * no override is shown.
    */
-  onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string, gateReason?: string) => Promise<MoveOutcome>;
+  onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
   /** Decides who is offered the assignee override (#1923). */
   currentUserId?: number | null;
   /**
@@ -188,12 +188,13 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const targetGates = target?.gatesPassed;
   // The fifth argument only when there is a sub-column to name, so plain moves keep their shape.
   const gateArg = targetGates === undefined ? [] as [] : [targetGates] as [number];
-  // #1102: offered only while the chosen place sends the card back within its column; sent only then.
-  const [gateReason, setGateReason] = useState("");
-  const movesBack = movesBackWithinColumn(card, board.columns.find((c) => c.id === targetColumn), targetGates);
-  const sentGateReason = movesBack ? gateReason.trim() : "";
   const [pickedSwimlane, setTargetSwimlane] = useState<number | null>(null);
   const targetSwimlane = pickedSwimlane ?? card.swimlane;
+  // #1102: offered, and sent, only while the chosen place sends the card back within its column and lane. A lane
+  // change is a movement, whose history entry has no place for the reason.
+  const [gateReason, setGateReason] = useState("");
+  const movesBack = targetSwimlane === card.swimlane && movesBackWithinColumn(card, board.columns.find((c) => c.id === targetColumn), targetGates);
+  const sentGateReason = movesBack ? gateReason.trim() : "";
   // #2956: which columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open form pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -555,9 +556,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoving(true);
     const sent = placeRef.current;
     try {
-      const result = sentGateReason
-        ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, reason, sentGateReason)
-        : reason === undefined
+      const result = reason === undefined
         ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
         : await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason);
       if (result.ok === false) {

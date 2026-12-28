@@ -440,7 +440,7 @@ The readers that do query `CardParentLink` directly, each allowed only for the r
 
 **Reason for moving back a sub-column (#1102):**
 
-- The move's optional `gate_reason` (REST and MCP `move_card`, one validator, `clean_gate_reason`) is `reason` on the `gate_transitions` rows it reopens: the move bodies, `card.moved`, the timelines, the change feed, outbound webhooks and the JSON export.
+- The move's optional `gate_reason` (REST and MCP `move_card`, one validator, `clean_gate_reason`) is `reason` on the `gate_transitions` rows it reopens: the move bodies, `card.moved`, the timelines (only for a move back that kept its swimlane), the change feed, outbound webhooks and the JSON export.
 - Every board reader sees it. It is never on the share view, which carries no gate transition.
 - `purge_card_history` deletes the rows and nulls `reason` and `card_title` in the feed's `gate_transitions`.
 - Tests: `boards/tests/test_stages.py` (`MoveGateTests`), `test_purge_card_history_feed.py`, `mcp_server/tests/test_mcp_crud.py`.

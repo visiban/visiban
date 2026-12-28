@@ -7537,6 +7537,12 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
     pickOption(column, 'Disc: Doing')
     await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Scope changed ')
+    // Another lane too: that is a movement, whose history entry could not show the reason.
+    const lane = within(document.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[0]
+    const own = lane.textContent!
+    pickOption(lane, 'Customer B')
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(lane, own)
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
     expect(onMoveCard).toHaveBeenCalledWith(1, 13, 20, 9999, 0, 'Scope changed')
   })

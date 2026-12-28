@@ -105,7 +105,7 @@ const TimelineRow = memo(function TimelineRow({ entry, openable, user, onOpen }:
           )}
         </p>
       )}
-      <p className="text-xs text-fg-secondary"><EntryText entry={entry} dateFormat={user?.date_format} /></p>
+      <p className="text-xs text-fg-secondary break-words"><EntryText entry={entry} dateFormat={user?.date_format} /></p>
       <p className="text-xs text-fg-muted">
         {entry.actor ? userDisplayName(entry.actor) : "Unknown"}
         {" · "}

@@ -33,12 +33,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       await expect(columnSelect).toHaveAttribute('aria-expanded', 'true')
       await page.getByRole('option', { name: new RegExp(`${column.name}: Doing`) }).click()
       const reason = form.getByLabel('Reason (optional)')
-      await reason.scrollIntoViewIfNeeded()
       const [box, formBox] = [(await reason.boundingBox())!, (await form.boundingBox())!]
       expect(box.x).toBeGreaterThanOrEqual(formBox.x)
       expect(box.x + box.width).toBeLessThanOrEqual(Math.min(formBox.x + formBox.width, viewport.width))
       const move = form.getByRole('button', { name: 'Move', exact: true })
       await expect(move).toBeEnabled() // before anything is typed
+      await expect(move).toBeInViewport({ ratio: 1 }) // the action row stays in view when the popover scrolls
       await reason.fill('Legal asked for changes')
       await move.click()
       await expect.poll(() => sent).toHaveLength(1)

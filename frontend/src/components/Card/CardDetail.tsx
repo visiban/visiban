@@ -191,7 +191,7 @@ interface Props {
   // this panel's focus trap (#1732), so keyboard users cannot reach it while
   // the panel is open; the popover offers it itself (#1772). Omitted: no
   // override is shown.
-  onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string, gateReason?: string) => Promise<MoveOutcome>;
+  onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
   /**
    * "Fill in" on an entry refusal in the Move popover (#2571): opens the board's EntryResolveDialog for the
    * refused target column, which lists every unmet item and sends the move again. Omitted, Fill in jumps to
@@ -784,11 +784,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const moveTargetColumn = moveTargetKey === null ? null : moveTarget?.columnId ?? localCard.column;
   // Undefined for a plain column.
   const moveTargetGates = moveTarget?.gatesPassed;
-  // #1102: offered only while the chosen place sends the card back within its column; sent only then.
-  const [gateReason, setGateReason] = useState("");
-  const movesBack = movesBackWithinColumn(localCard, board.columns.find((c) => c.id === moveTargetColumn), moveTargetGates);
-  const sentGateReason = movesBack ? gateReason.trim() : "";
   const [moveTargetSwimlane, setMoveTargetSwimlane] = useState<number | null>(null);
+  // #1102: offered, and sent, only while the chosen place sends the card back within its column and lane. A lane
+  // change is a movement, whose history entry has no place for the reason.
+  const [gateReason, setGateReason] = useState("");
+  const movesBack = moveTargetSwimlane === localCard.swimlane
+    && movesBackWithinColumn(localCard, board.columns.find((c) => c.id === moveTargetColumn), moveTargetGates);
+  const sentGateReason = movesBack ? gateReason.trim() : "";
   // #2956: the columns the chosen swimlane would refuse for this card (the drag's own rule, via
   // moveRefusalsFor); only the open popover pays for it. A prediction: the server still decides.
   const moveRefusals = useMemo(
@@ -1555,9 +1557,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     moveForcingRef.current = true;
     setMoveForcing(true);
     try {
-      const result = sentGateReason
-        ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates, reason, sentGateReason)
-        : reason !== undefined
+      const result = reason !== undefined
         ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates, reason)
         : gates === undefined
           ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
@@ -4739,7 +4739,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
               )}
             </div>
             {/* One Cancel and one submit at a time: the reason box has its own (#1923). */}
-            {!overrideReasonOpen && <div className="flex gap-3 justify-end">
+            {!overrideReasonOpen && <div className="sticky -bottom-4 -mb-4 pb-4 pt-1 bg-surface flex gap-3 justify-end">
               <button
                 onClick={() => closeMovePopover()}
                 disabled={moveForcing}

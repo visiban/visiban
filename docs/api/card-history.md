@@ -264,9 +264,10 @@ Those rows are `kind: "gate"` entries:
 - `event_type` is `gate_passed` or `gate_reopened`.
 - `data` has the same shape as the move response's `gate_transitions` items (`id`, `card_uid`, `card_title`, `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid`, `kind`, `from_index`, `to_index`, `reason`, `cause`, `movement`, `actor` as a username, `created_at`, `imported_from_username`).
 - `sub_column_name` is the sub-column the card reached.
+- `reason` on a `gate_reopened` entry is the move's [`gate_reason`](card-stages.md#move-gate_reason), `""` when none was given.
 - `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
 
-A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column has sub-columns).
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column has sub-columns). It does not carry a `gate_reason`.
 
 A card's creation entry in a column with sub-columns carries `to_gates_passed: 0` (*changed in 1.3*; creations recorded before the change keep `null`). So one move never shows as several entries.
 

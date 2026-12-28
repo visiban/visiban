@@ -23,7 +23,7 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 - One WIP limit covers the whole column.
 - To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
-- <span class="vb-version" title="Added in 1.3">1.3+</span> When you move a card back to an earlier sub-column with **Move to…** in the card summary, or **Move** in the card's details, you can add a **Reason (optional)**. It shows in the card's history ("Moved back to Doing in Build. Reason: Legal asked for changes") and everyone on the board can read it. Leave it empty to move without one. Dragging, the card menu and the bulk toolbar move at once and never ask.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> When you move a card back to an earlier sub-column of the same column and swimlane with **Move to…** in the card summary, or **Move** in the card's details, you can add a **Reason (optional)**. It shows in the card's history ("Moved back to Doing in Build. Reason: Legal asked for changes") and everyone on the board can read it. Leave it empty to move without one. Dragging, the card menu and the bulk toolbar move at once and never ask.
 - A card that enters a column starts in its first sub-column, unless you drop it on a later one.
 - A card can leave a column before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details). You get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
 

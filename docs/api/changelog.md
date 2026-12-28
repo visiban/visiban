@@ -12,7 +12,7 @@ This page lists what an integration can see. The [project changelog](https://git
 
 ### Added in 1.3
 
-- **Cards:** [block and unblock](card-moves.md) with a reason; sub-columns with `gates_passed` on the move endpoint; `dimension_states` and dimension plans; cards waiting until a date.
+- **Cards:** [block and unblock](card-moves.md) with a reason; sub-columns with `gates_passed` and an optional [`gate_reason`](card-stages.md#move-gate_reason) on the move endpoint; `dimension_states` and dimension plans; cards waiting until a date.
 - **Columns and swimlanes:** [entry requirements](board-columns.md) with a preview endpoint; per-swimlane `wip_limit` and `weight_limit`; a combined `PUT /api/v1/boards/{id}/columns/{col_id}/configuration/`; swimlane health history.
 - **Linked boards:** [parent and child cards](card-relations.md) across boards, `POST .../cards/{id}/children/`, `default_child_board`, and `GET /api/v1/boards/{id}/children-view/`.
 - **Relations:** [`GET /api/v1/boards/{id}/relations/`](card-relations.md#get-apiv1boardsidrelations-since-13) lists every relation on a board in one call.

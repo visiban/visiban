@@ -148,11 +148,14 @@ class MoveGateTests(_StageBase):
         self.assertEqual(self.card.gates_passed, 2)
         self.assertEqual(self.move(self.stage, gates_passed=0, gate_reason="x" * 500).status_code, 200)
 
-    def test_a_viewer_gets_403_not_a_400_about_the_reason(self):
-        viewer = User.objects.create_user(username="viewer1102", password="pass")
-        BoardMembership.objects.create(board=self.board, user=viewer, role=BoardMembership.Role.VIEWER)
-        self.client.force_authenticate(viewer)
-        self.assertEqual(self.move(self.stage, gate_reason=5).status_code, 403)
+    def test_a_caller_who_may_not_move_never_gets_a_400_about_the_reason(self):
+        for role, status in (("viewer", 403), ("collaborator", 403), (None, 404)):
+            with self.subTest(role=role):
+                caller = User.objects.create_user(username=f"caller1102{role}", password="pass")
+                if role:
+                    BoardMembership.objects.create(board=self.board, user=caller, role=role)
+                self.client.force_authenticate(caller)
+                self.assertEqual(self.move(self.stage, gate_reason=5).status_code, status)
 
     def test_the_share_view_never_carries_a_gate_reason(self):
         self.move(self.stage, gates_passed=1)

@@ -1234,6 +1234,7 @@ class MoveCardTests(CrudToolsTestCase):
             user = self._add_member(role)
             result = self._call(
                 "move_card", self._pat(user), card_id=card.id, to_column_id=self.other_column.id,
+                gate_reason="x" * 501,  # the role is judged before the reason (#1102)
             )
             self.assertEqual(result["error"]["code"], "permission_denied", f"role={role}")
 
@@ -1254,6 +1255,7 @@ class MoveCardTests(CrudToolsTestCase):
 
         result = self._call(
             "move_card", self.write_token, card_id=foreign_card.id, to_column_id=self.column.id,
+            gate_reason="x" * 501,
         )
         self.assertEqual(result["error"]["code"], "card_not_found")
 

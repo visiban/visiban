@@ -27,14 +27,16 @@ An invalid value (a boolean, a non-integer, a negative number, past the column's
 {"code": "invalid_gates_passed", "detail": "gates_passed must be between 0 and 2 for this column.", "max_gates_passed": 2}
 ```
 
+A non-integer `gates_passed` omits `max_gates_passed`.
+
 <a id="move-gate_reason"></a>**`gate_reason`** (optional string, *added in 1.3*): why the card goes back. It is stored as `reason` on every `reopen` transition the move writes.
 
-- Leading and trailing spaces are removed; at most 500 characters, no NUL bytes. Otherwise `400 {"code": "invalid_gate_reason", "detail": "gate_reason: ..."}` and the card does not move.
+- Leading and trailing spaces are removed; a string of at most 500 characters, no NUL bytes. Otherwise `400 {"code": "invalid_gate_reason", "detail": "gate_reason: ..."}` and the card does not move.
 - Omitted, `null` or blank stores `""`. It is never required.
 - Ignored when the move reopens no gate: a move forward, into another column, or a reorder.
-- Visible to everyone on the board, in the card's timeline, the change feed, webhooks and the JSON export. Never on the public share view.
+- Visible to everyone on the board, in the change feed, webhooks, the JSON export and the [timeline gate entries](card-history.md#timeline-gate-entries). A move that also changes swimlane has no gate entry, so the timelines do not show its reason. Never on the public share view.
 
-A non-integer `gates_passed` omits `max_gates_passed`. Every gate change bumps the card's `version`. When a move crosses a gate the response (and the `card_moved` WebSocket event, and the MCP `move_card` result) carries `gate_transitions`, a list of:
+Every gate change bumps the card's `version`. When a move crosses a gate the response (and the `card_moved` WebSocket event, and the MCP `move_card` result) carries `gate_transitions`, a list of:
 
 | Field | Type | Notes |
 |---|---|---|
