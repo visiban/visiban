@@ -1902,7 +1902,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                     <span data-drop-id="v1" data-testid={denseSlotDrawn ? "card-dense-field" : undefined} data-drop-alt={denseSlotDrawn ? undefined : ""} className={`flex shrink-0 min-w-0 max-w-[30cqw] overflow-hidden${denseSlotDrawn ? "" : DENSE_ALT_CLASS}`}
                       // The same cap `pinnedValueFits` reserves the value in, so the field's NAME ellipsizes when the row is short
                       // of room (#2910); without it the slot kept its full name's width and the plan dropped a value that fits.
-                      style={denseOthersPx > 0 ? { maxWidth: `min(30cqw, calc(60cqw - ${denseOthersPx}px))` } : undefined}>
+                      style={hasPinnedValue && denseOthersPx > 0 ? { maxWidth: `min(30cqw, calc(60cqw - ${denseOthersPx}px))` } : undefined}>
                       {renderPinnedChip(denseField)}
                     </span>
                     {denseSlotDrawn ? (
