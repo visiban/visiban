@@ -2393,6 +2393,12 @@ export interface Board {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -2680,6 +2686,12 @@ export interface BoardFull {
    * enforce_weight_limits is off. Read-only; absent from an older server.
    */
   weight_limits_suspended?: boolean;
+  /**
+   * #970: uids of the example cards the board was created with, or null when it
+   * has none or they were cleared. A listed card may since have been archived or
+   * deleted. Read-only; absent from an older server.
+   */
+  example_card_uids?: string[] | null;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
