@@ -355,7 +355,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
       <div role="group" aria-labelledby={`${idBase}-editor`} className="rounded-lg border border-line p-3">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           {/* A labelled group, not a heading: its text carries the column name, which Find a setting can't index. */}
-          <p id={`${idBase}-editor`} className="text-sm font-medium text-fg">Entering {selected.name}</p>
+          <p id={`${idBase}-editor`} className="min-w-0 break-words text-sm font-medium text-fg">Entering {selected.name}</p>
           <div className="inline-flex items-center gap-2">
             <Toggle
               id={`${idBase}-on`}

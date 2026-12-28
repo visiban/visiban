@@ -827,13 +827,13 @@ function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_CO
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-line bg-surface px-3 py-2 text-sm" data-testid="swimlane-tier-preview-band">
-        <span className="font-semibold text-fg">{lane?.name ?? "Lane"}</span>
+        <span className="min-w-0 break-words font-semibold text-fg">{lane?.name ?? "Lane"}</span>
         {band.map((f) => {
           const v = values.get(f.id);
           // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
           return v
             ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
-            : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
+            : <span key={f.id} className="min-w-0 break-words text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
         {showToggle && (
           // The lane's toggle, drawn inert: after the Band fields, text-info color, chevron.

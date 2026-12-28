@@ -439,7 +439,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
             </div>
 
             {columns.length > 0 && (
-              <fieldset className="mt-3" aria-describedby={`${limitsId}-counted-help`}>
+              <fieldset className="mt-3 min-w-0" aria-describedby={`${limitsId}-counted-help`}>
                 <legend className="text-xs text-fg-tertiary mb-1.5">Columns that count</legend>
                 <div className="flex flex-col gap-1">
                   {columns.map((col, i) => (
@@ -450,9 +450,9 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
                         aria-invalid={countedError !== null ? true : undefined}
                         checked={effectiveCounted.includes(col.id)}
                         onChange={(e) => toggleCounted(col.id, e.target.checked)}
-                        className="w-4 h-4 rounded accent-primary"
+                        className="w-4 h-4 shrink-0 rounded accent-primary"
                       />
-                      <span className="text-sm text-fg-secondary">
+                      <span className="min-w-0 break-words text-sm text-fg-secondary">
                         {col.name}{col.is_done && <span className="text-fg-tertiary"> (done)</span>}
                       </span>
                     </label>

@@ -268,7 +268,7 @@ for (const width of [320, 390]) {
   })
 }
 
-// Below 600px a list replaces the chips; it is not measured here.
+// Below 600px a list replaces the chips; e2e/long-names-dialogs-2883.spec.ts measures it at 320 and 390px.
 test('lane pin chips at 768px (#2883)', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 })
   await routeAuth(page)

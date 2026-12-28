@@ -954,16 +954,16 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
       {swapPromptOpen && (
         <div className="bg-sunken border border-primary-soft rounded p-2.5 mb-2 text-xs">
           <p className="font-semibold text-fg mb-1">The card face holds {PIN_CAP} fields.</p>
-          <p className="text-fg-muted mb-2">Pin <span className="text-fg-secondary font-medium">{def.name}</span> by replacing one of these:</p>
+          <p className="text-fg-muted mb-2 break-words">Pin <span className="text-fg-secondary font-medium">{def.name}</span> by replacing one of these:</p>
           <div className="flex flex-col gap-1 mb-2">
             {pinnedFields.map((p) => (
               <button
                 key={p.id}
                 onClick={() => onSwap(p.id)}
-                className="flex items-center justify-between px-2 py-1 rounded hover:bg-surface-hover text-left focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="flex items-center justify-between gap-2 px-2 py-1 rounded hover:bg-surface-hover text-left focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
-                <span className="text-fg-secondary">{p.name}</span>
-                <span className="text-info">Replace</span>
+                <span className="flex-1 min-w-[8ch] break-words text-fg-secondary">{p.name}</span>
+                <span className="shrink-0 text-info">Replace</span>
               </button>
             ))}
           </div>

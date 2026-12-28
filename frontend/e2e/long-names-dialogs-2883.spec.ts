@@ -282,3 +282,82 @@ test('policy confirm on a move wraps long column names at 320, 390 and 1280px (#
     await fits(dialog)
   }
 })
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`popover, field and column names at ${width}px (#2883)`, () => {
+    test.use({ viewport: { width, height: 800 } })
+
+    test('stale column popover', async ({ page }) => {
+      const column = { ...COL, staleness_threshold_days: 14, staleness_source: 'column', effective_staleness_threshold_days: 14 }
+      const old = new Date(Date.now() - 42 * 86_400_000).toISOString()
+      await open(page, { ...ADMIN, columns: [column, ...BOARD_FULL.columns.slice(1)], cards: [{ ...CARD, column_entered_at: old, last_moved_at: old, is_stale: true }] })
+      await page.getByTestId('column-stale-pill').first().click()
+      const popover = page.getByTestId('column-stale-popover')
+      await expect(popover.getByTestId('column-stale-count')).toBeVisible()
+      await expect(popover.getByRole('button', { name: `Change for ${LONG}` })).toBeVisible()
+      await fits(popover)
+    })
+
+    test('columns that count in Edit swimlane', async ({ page }) => {
+      await open(page, { ...ADMIN, columns: [COL, ...BOARD_FULL.columns.slice(1)] })
+      if (width < 600) {
+        await page.getByRole('button', { name: /^Lane actions for / }).first().click()
+        await page.getByRole('button', { name: /^Edit swimlane/ }).click()
+      } else {
+        await page.getByRole('button', { name: /^Actions for swimlane/ }).first().click({ force: true })
+        await page.getByRole('menuitem', { name: 'Edit swimlane…' }).click()
+      }
+      await page.getByRole('group', { name: 'Columns that count' }).scrollIntoViewIfNeeded()
+      // A fieldset is as wide as its longest word, so the dialog is what gets measured.
+      await fits(page.getByRole('dialog').filter({ hasText: 'Columns that count' }))
+    })
+
+    test('pin swap prompt', async ({ page }) => {
+      const pinned = [31, 32, 33].map((id, i) => def({ id, uid: `cfuid00000${id}`, name: `${LONG}${i}`, position: i, show_on_card: true }))
+      const next = def({ id: 34, uid: 'cfuid0000034', position: 3 })
+      await open(page, { ...ADMIN, custom_field_definitions: [...pinned, next] })
+      const dialog = await settings(page, /^Card fields/)
+      await dialog.getByRole('button', { name: `Pin ${LONG} to card face`, exact: true }).click()
+      await dialog.getByText('The card face holds').scrollIntoViewIfNeeded()
+      await fits(dialog.getByText('The card face holds').locator('..'))
+    })
+
+    test('swimlane field preview', async ({ page }) => {
+      const field = def({ id: 7, uid: 'slf0000007x', field_type: 'text', choices: [], show_on_row: true, is_admin_only: false })
+      await open(page, { ...ADMIN, swimlanes: [LANE, ...BOARD_FULL.swimlanes.slice(1)], swimlane_custom_field_definitions: [field] })
+      const dialog = await settings(page, /^Swimlane fields/)
+      await dialog.getByTestId('swimlane-tier-preview').scrollIntoViewIfNeeded()
+      await fits(dialog.getByTestId('swimlane-tier-preview'))
+    })
+
+    test('entry requirements column heading', async ({ page }) => {
+      await open(page, { ...ADMIN, columns: [COL, ...BOARD_FULL.columns.slice(1)] })
+      const dialog = await settings(page, /^Rules/)
+      const editor = dialog.getByRole('group', { name: `Entering ${LONG}` })
+      await editor.scrollIntoViewIfNeeded()
+      await fits(editor)
+    })
+  })
+}
+
+// Fill in and move opens from the toast of a refused drag, so it is opened wide and measured after the resize.
+test('fill in and move wraps a long field name at 1280, 390 and 320px (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const field = def({ id: 501, uid: 'fld0000501a', field_type: 'number', choices: [] })
+  const target = { ...BOARD_FULL.columns[1], entry_enforcement: 'block', entry_requirements: [{ uid: 'req000000001', field_uid: field.uid, field_set_uid: null, operator: 'gt', operand: '5', position: 0 }] }
+  const unmet = [{ requirement_uid: 'req000000001', operator: 'gt', operand: '5', field_uid: field.uid, field_name: LONG, field_set_uid: null, field_set_name: null }]
+  await page.route(/\/cards\/\d+\/move\//, (r) => r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'entry_requirements_unmet', detail: 'Entry requirements not met.', column_name: target.name, mode: 'block', unmet, also: [] }) }))
+  await open(page, { ...ADMIN, columns: [BOARD_FULL.columns[0], target], custom_field_definitions: [field], custom_field_sets: [] })
+  const from = (await page.locator(`[data-board-cell] [data-card-id="${CARD.id}"]`).boundingBox())!
+  const to = (await page.locator(`[data-board-cell][data-column-id="${target.id}"]`).first().boundingBox())!
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 40, to.y + 40, { steps: 15 })
+  await page.mouse.up()
+  await page.getByTestId('toast-region').getByRole('button', { name: 'Fill in and move' }).click()
+  const dialog = page.getByRole('dialog').filter({ has: page.locator('#entry-resolve-501') })
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(dialog)
+  }
+})
