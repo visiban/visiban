@@ -374,8 +374,11 @@ QUIET_CPU_BUSY_FRACTION = 0.15
 # 27% re-measure of flow_overview_365 (609.9ms against 590) has to count as contended.
 CONTENDED_CPU_BUSY_FRACTION = 0.20
 QUIET_SAMPLE_SECONDS = 15
-# For the whole run, not per scenario: with a normal run of about 27 minutes this and the
-# extra measurements stay inside the job's 3-hour timeout.
+# For the whole run, not per scenario. Nothing enforces that the run fits the job's
+# 3-hour timeout: a normal run takes about 27 minutes, but if every scenario breaches and
+# takes all 3 attempts (each costing about a first pass) the worst case is about
+# 27 + 3x27 + 45 = ~153 minutes. That is under 180 only if contended attempts take about
+# as long as the first pass; a job killed by the timeout uploads no artifact.
 HOST_QUIET_WAIT_BUDGET_SECONDS = 45 * 60
 MAX_REMEASURE_ATTEMPTS = 3
 
@@ -444,9 +447,10 @@ def _decide_breaches(p95_first, memory_violations, remeasure):
     *remeasure(name)* measures that scenario again and returns its p95 violation
     message, or None when it is within budget (see _remeasure_one for its attempts).
 
-    A p95 breach fails the job only if it breaches on BOTH passes: a busy host
-    (another job on the same NUC) inflates a whole stretch of the run, and a second
-    measurement minutes later is usually on a quieter host. Peak RSS is not
+    A p95 breach on a quiet host is final. A breach on a contended host (another job
+    on the same NUC inflates a whole stretch of the run) is retried after waiting for a
+    quiet host, up to MAX_REMEASURE_ATTEMPTS, and fails closed when the attempts or the
+    wait budget run out (see _remeasure_one). Peak RSS is not
     re-measured and always fails: memory is what the code allocates, not how fast a
     contended CPU runs it, so a second pass could only hide a real regression.
 
