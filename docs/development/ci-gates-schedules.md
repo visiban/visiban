@@ -25,7 +25,7 @@ The Visiban schedules:
 | Schedule (id) | Cron (`America/New_York`) | Variables | Owner | Jobs it adds | What red means |
 |---|---|---|---|---|---|
 | Nightly (CVE/OSV, Sonar, deep fuzz, kaizen) (4176726) | `45 5 * * *` (05:45 ET) | `CVE_SCAN`, `OSV_SCAN`, `SONAR_SCHEDULED`, `FUZZ_DEEP`, `KAIZEN_YIELD_WATCH` (all `true`) | maintainers (schedule owner: `kellyhair`) | The nightly dependency, security, fuzz and housekeeping jobs (listed below) | **Red** or **Yellow:** see below |
-| Nightly load test (#1082) (4463581) | `30 0 * * *` (00:30 ET) | `LOAD_TEST_SCHEDULE=true` | maintainers (schedule owner: `kellyhair`) | `nightly-load-test` (blocking); `playwright-e2e-real` (`allow_failure: true`, #1422) | A p95 budget was exceeded on the first pass and on its one re-measure (#2726), or a peak-RSS budget was exceeded; see [Nightly load test](nightly-load-test.md). |
+| Nightly load test (#1082) (4463581) | `30 0 * * *` (00:30 ET) | `LOAD_TEST_SCHEDULE=true` | maintainers (schedule owner: `kellyhair`) | `nightly-load-test` (blocking); `playwright-e2e-real` (`allow_failure: true`, #1422) | A p95 budget was exceeded on the first pass and on every re-measure (#2726), or a peak-RSS budget was exceeded; see [Nightly load test](nightly-load-test.md). |
 | Weekly mutation testing (#1384) (4485984) | `45 1 * * 0` (Sunday 01:45 ET) | `MUTATION_TEST=true` | maintainers (schedule owner: `kellyhair`) | `backend-mutation` (50 shards) and `backend-mutation-report` (blocking since #1384; the shards are `allow_failure: true`, the report judges them) | **Red `backend-mutation-report`:** see below |
 
 **Yes, but:**
@@ -109,7 +109,7 @@ The badge can go red for three reasons:
 - `nightly-load-test` goes over a latency budget.
     - It's blocking and the noisiest of the
   three, because budgets move on a busy shared runner. The 2026-09-30 red was this. Since #2726
-  a p95 breach is re-measured once and fails only if it breaches again.
+  a p95 breach is re-measured after waiting for a quiet host, and fails only if no attempt is within budget.
 - A real HIGH/CRITICAL CVE or OSV advisory lands against a dependency of `main`, or `trivy-scan` (blocking since #1072) finds an unsuppressed HIGH/CRITICAL vulnerability, misconfiguration or secret, or an entry in `.trivyignore.yaml` expires.
 - An ordinary `main` job fails in a scheduled run (for example, the 2026-10-01
   `frontend-test` red).

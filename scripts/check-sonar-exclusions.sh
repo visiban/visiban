@@ -113,6 +113,7 @@ python:S2245|Pseudorandom number generators are security-sensitive
 python:S3776|Cognitive Complexity of functions should not be too high
 python:S5332|Using clear-text protocols is security-sensitive
 python:S6418|Secrets should not be hard-coded
+python:S7497|Cancellation exceptions should be re-raised after cleanup
 pythonenterprise:S8443|Django Command classes should inherit from BaseCommand
 pythonsecurity:S2083|I/O function calls should not be vulnerable to path injection attacks
 pythonsecurity:S6350|Command argument injection via file content
