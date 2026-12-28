@@ -114,7 +114,7 @@ export function computeNotch(cardCenterY: number, top: number, bottom: number, v
  * partly under the sticky labels (or past the right edge) docks instead of
  * covering them or running off screen.
  */
-export function computeCardSheetPlacement({ viewportWidth, viewportHeight, geometry, docked = false, width = SHEET_WIDTH }: {
+export function computeCardSheetPlacement({ viewportWidth, viewportHeight, geometry, docked = false, width = SHEET_WIDTH, phoneLandscape = false }: {
   viewportWidth: number;
   viewportHeight: number;
   geometry: SheetGeometry | null;
@@ -122,8 +122,10 @@ export function computeCardSheetPlacement({ viewportWidth, viewportHeight, geome
   docked?: boolean;
   /** The sheet's width: the card detail sheet's 540px by default, 400px for the card peek (#2507). */
   width?: number;
+  /** A phone in landscape (`usePhoneLandscape`, #3561): full-screen whatever the width, ranking above `docked`. */
+  phoneLandscape?: boolean;
 }): SheetPlacement {
-  if (viewportWidth <= FULLSCREEN_MAX_VIEWPORT) return FULLSCREEN;
+  if (viewportWidth <= FULLSCREEN_MAX_VIEWPORT || phoneLandscape) return FULLSCREEN;
   if (docked) return DOCKED;
   if (viewportWidth < ANCHOR_MIN_VIEWPORT || !geometry) return DOCKED;
   const { column, lanesRight, toolbarBottom, cardCenterY } = geometry;
@@ -249,9 +251,9 @@ export interface CardSheetPlacementState {
   measured: boolean;
 }
 
-function initialState(docked: boolean, width: number): CardSheetPlacementState {
+function initialState(docked: boolean, width: number, phoneLandscape: boolean): CardSheetPlacementState {
   return {
-    placement: computeCardSheetPlacement({ viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, geometry: null, docked, width }),
+    placement: computeCardSheetPlacement({ viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, geometry: null, docked, width, phoneLandscape }),
     cardEl: null,
     reason: "open",
     measured: false,
@@ -272,8 +274,8 @@ function initialState(docked: boolean, width: number): CardSheetPlacementState {
  * Scroll inside the sheet (its long body, a dropdown list) is ignored: only a
  * scroll of the board container or the document counts.
  */
-export function useCardSheetPlacement(cardId: number, locationKey: string, docked = false, width = SHEET_WIDTH): CardSheetPlacementState {
-  const [state, setState] = useState<CardSheetPlacementState>(() => initialState(docked, width));
+export function useCardSheetPlacement(cardId: number, locationKey: string, docked = false, width = SHEET_WIDTH, phoneLandscape = false): CardSheetPlacementState {
+  const [state, setState] = useState<CardSheetPlacementState>(() => initialState(docked, width, phoneLandscape));
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -285,6 +287,7 @@ export function useCardSheetPlacement(cardId: number, locationKey: string, docke
       geometry: el ? measureCardSheetGeometry(el) : null,
       docked,
       width,
+      phoneLandscape,
     });
     setState((prev) => (
       prev.measured && prev.cardEl === el && samePlacement(prev.placement, placement)
@@ -292,7 +295,7 @@ export function useCardSheetPlacement(cardId: number, locationKey: string, docke
         : { placement, cardEl: el, reason, measured: true }
     ));
     return el;
-  }, [cardId, docked, width]);
+  }, [cardId, docked, width, phoneLandscape]);
 
   // Open and Move re-anchor. A card that is not rendered yet gets a few
   // frames to appear (a deep link that lands before the board renders).

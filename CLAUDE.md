@@ -229,7 +229,7 @@ Enterprise features are things like: SAML, SCIM directory sync, audit logs, cros
   - Enterprise-specific code lives exclusively under the `enterprise/` directory and is covered by the Elastic License 2.0 (`LICENSE-ENTERPRISE`)
   - Every new file created under `enterprise/` must include this header comment at the top:
     ```
-    # Copyright (c) Visiban. Licensed under the Elastic License 2.0.
+    # Copyright (c) MacroDream, LLC. Licensed under the Elastic License 2.0.
     # See LICENSE-ENTERPRISE in the repository root for details.
     ```
     Use the appropriate comment syntax for the file type (`//` for TypeScript/JavaScript, `#` for Python, etc.)

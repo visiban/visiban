@@ -7,7 +7,7 @@ import { cardSubColumnIndex, isGatedStage } from "./stages";
  * each other; the moved item lands just before (earlier) or after (later) the
  * visible neighbor, so the step is always one visible place.
  */
-export function stepOrder(ids: number[], visible: number[], id: number, dir: -1 | 1): number[] | null {
+export function stepOrder(ids: readonly number[], visible: readonly number[], id: number, dir: -1 | 1): number[] | null {
   const vi = visible.indexOf(id);
   const neighbor = visible[vi + dir];
   if (vi === -1 || neighbor === undefined) return null;

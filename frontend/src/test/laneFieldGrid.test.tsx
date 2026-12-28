@@ -154,6 +154,11 @@ describe("LaneTierDetails footer (#2662)", () => {
     const el = footer([], [], vi.fn());
     expect(el.textContent).toBe("Manage swimlane fields");
   });
+
+  it("ends the counts with Own field order when the lane has one (#1456)", () => {
+    render(<LaneTierDetails id="own" laneColor="" tiers={{ band: [], details: [f(1)], hidden: [f(2)] }} ownOrder />);
+    expect(screen.getByTestId("swimlane-lane-details-footer").textContent).toBe("1 in details · 1 hidden on band · Own field order");
+  });
 });
 
 describe("LaneTierDetails threshold legend (#2217)", () => {

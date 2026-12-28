@@ -338,6 +338,20 @@ class Board(models.Model):
             "Fields beyond it are Hidden: listed last, under Hidden on band."
         ),
     )
+    # Per-swimlane field order (#1456). False: every lane lists its fields in the
+    # board order, and no lane stores its own (a write that turns this off clears
+    # them). A stored flag rather than "any lane has an order", so an admin can
+    # turn it on before arranging a lane. ``db_default`` for the rolling-deploy
+    # reason above (#1661).
+    per_swimlane_field_order = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "When enabled, a swimlane can list its fields in its own order in the "
+            "lane details and Edit swimlane (#1456). The band always uses the board "
+            "order. Turning it off clears every swimlane's own order."
+        ),
+    )
     # Health status (#1133): null = inherit from the nearest group above the
     # board that sets one (groups.health resolves it on read; never stored).
     # Values are limited to HealthStatus by the serializer; no index and no
@@ -1052,6 +1066,11 @@ class Swimlane(models.Model):
     # so a rename or reorder never changes what counts. A column delete
     # removes its id (``boards.signals.prune_swimlane_limit_columns``).
     limit_column_ids = models.JSONField(null=True, blank=True, default=None)
+    # This lane's own field order (#1456): swimlane custom field ids, or NULL for
+    # "follows the board order". May hold ids of deleted fields and lack new ones;
+    # readers resolve it (``boards.services.lane_field_order``), so a field create
+    # or delete writes no lane.
+    custom_field_order = models.JSONField(null=True, blank=True, default=None)
     # Lane health status (#2243): the lane's manual pin, same HealthStatus
     # enum as Board.health_status. Unlike a board, null here means "no
     # status", NOT "inherit": a lane's status is independent of its board's
@@ -2648,6 +2667,55 @@ class SavedFilter(models.Model):
 
     def __str__(self):
         return f"{self.user} / {self.board} / {self.name}"
+
+
+class BoardLaneView(models.Model):
+    """One user's own swimlane order on one board: "My view" (#2705, ADR 0040).
+
+    Private to ``user``: it is never broadcast, never recorded as a board event
+    and never written to ``Swimlane.position``. It is its own small record and
+    not a preset (#2047), so there is at most one per user and board.
+
+    ``sort`` and ``lane_ids`` are both kept, and ``kind`` says which applies, so
+    picking a sort does not destroy an order made by hand. ``is_active`` false
+    means the user looks at the board order and keeps the view for later.
+
+    ``sort`` names fields by id (``f:<id>``, ``sum:<id>``) plus the label each
+    had when it was saved, so a field deleted since can still be named. The
+    label of an admin-only field is stored as null.
+
+    ``seen_board_order`` is the shared order this user last looked at. It is how
+    a change made while they were away is detected: ``BoardEvent`` rows are
+    pruned (30 days by default), so they can name who did it but not prove that
+    nothing happened.
+
+    Lane ids are JSON rather than rows: a deleted lane is dropped when the view
+    is read, and nothing queries by lane.
+    """
+
+    class Kind(models.TextChoices):
+        SORT = "sort", "Sort"
+        MANUAL = "manual", "Manual"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lane_views",
+    )
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="lane_views")
+    is_active = models.BooleanField(default=True, db_default=True)
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    sort = models.JSONField(null=True, blank=True)
+    lane_ids = models.JSONField(default=list, blank=True)
+    seen_board_order = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "board_lane_views"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "board"], name="board_lane_view_user_board_uniq"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} / {self.board_id} / {self.kind}"
 
 
 class BoardExportLog(models.Model):

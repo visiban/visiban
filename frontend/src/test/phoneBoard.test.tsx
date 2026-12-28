@@ -317,7 +317,7 @@ describe('PhoneBoard editing controls (#2277)', () => {
     setup({ ...edit(), onEditFieldOrder })
     await openActions(user)
     await user.click(screen.getAllByTestId('phone-lane-field-order')[0])
-    expect(onEditFieldOrder).toHaveBeenCalledTimes(1)
+    expect(onEditFieldOrder.mock.calls).toEqual([[1]]) // the lane, for its own order (#1456)
   })
 
   it('hides Field order for non-admins and without a handler (#2353)', () => {
@@ -554,6 +554,18 @@ describe('PhoneBoard controls kept from the grid (#2277 fix round)', () => {
     expect(onSwimlanesReordered).toHaveBeenCalledWith([2, 1, 3])
   })
 
+  it('with My view on every role moves lanes, in the order shown, and a lane someone else added says so (#2705)', async () => {
+    const user = userEvent.setup()
+    const onSwimlanesReordered = vi.fn()
+    setup({ isAdmin: false, onSwimlanesReordered, allSwimlanes: [lane(1, 'North'), lane(3, 'Gone'), lane(2, 'APAC')], ownLaneOrder: [1, 2, 3], newLaneIds: new Set([2]) })
+    await user.click(screen.getByRole('button', { name: 'Lane actions for APAC' }))
+    await user.click(screen.getByRole('button', { name: 'Move swimlane APAC earlier' }))
+    expect(onSwimlanesReordered).toHaveBeenCalledWith([2, 1, 3])
+    expect(screen.queryByRole('button', { name: /Edit swimlane/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('New lane')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /lane APAC, new lane, \d+ here/ })).toBeInTheDocument()
+  })
+
   it('keeps admin controls behind Column actions and Lane actions at rest, and the toggles expose state (#2384)', async () => {
     const user = userEvent.setup()
     setup({ ...edit(), onEditFieldOrder: vi.fn(), onColumnsReordered: vi.fn(), onSwimlanesReordered: vi.fn() })
@@ -709,6 +721,23 @@ describe('PhoneBoard lane band second line (#2329)', () => {
     expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('2 in details')
     await user.click(more)
     expect(screen.queryByTestId('swimlane-field-grid')).toBeNull()
+  })
+
+  it('lists the details in the lane\'s own field order and says so to every role; the band keeps the board order (#1456)', async () => {
+    const user = userEvent.setup()
+    setup({
+      swimlanes: [{ ...fielded(1, 'North', [[1, 'Avery'], [2, '600']]), custom_field_order: [4, 2, 1] }, fielded(2, 'APAC', [])],
+      swimlaneFieldDefinitions: defs.slice(0, 4), perSwimlaneFieldOrder: true, isAdmin: false,
+    })
+    expect(within(band('North')).getByTestId('phone-lane-band-details')).toHaveTextContent(/Owner\s*Avery.*Quota\s*600/)
+    const terms = () => within(screen.getByTestId('swimlane-field-grid')).getAllByRole('term').map((t) => t.textContent)
+    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for North/ }))
+    expect(terms()).toEqual([defs[3].name, defs[2].name])
+    expect(screen.getByTestId('swimlane-lane-details-footer').textContent).toBe('2 in details · Own field order')
+    await user.click(screen.getByRole('button', { name: /details for North|fields for North/ }))
+    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for APAC/ }))
+    expect(terms()).toEqual([defs[2].name, defs[3].name])
+    expect(screen.getByTestId('swimlane-lane-details-footer').textContent).toBe('2 in details')
   })
 
   it('excludes an admin-only field from a member\'s toggle count and grid', async () => {

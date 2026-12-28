@@ -16,9 +16,9 @@ The band is one line at a fixed height (except [swimlane values](computed-values
 
 On the band, by role:
 
-- For board admins the first control is the reorder handle (**Reorder *Lane***), always shown *(1.3+)*.
+- For board admins, and for everyone in [My view](swimlane-sorting.md#my-view), the first control is the reorder handle (**Reorder *Lane***), always shown *(1.3+)*.
 - **Focus**, **Copy link** and the **⋮** menu (**Actions for swimlane**) sit next to the name for every role, appearing on hover or keyboard focus (always on touch). **Focus** shows only that swimlane.
-- The menu holds **Focus lane** and **Copy link** for every role, then, for admins, **Edit swimlane…** and **Change field order…**.
+- The menu holds **Focus lane** and **Copy link** for every role, then, for admins, **Edit swimlane…** and **Change field order…**, which opens the board's swimlane fields, on this lane when the board allows [an order per swimlane](swimlane-fields.md#field-order-per-swimlane) *(1.3+)*.
 - When you can edit the board, in Cards view (not Matrix view, Children view, Relations view or a phone), the menu also holds **Add swimlane above…** and **Add swimlane below…** *(1.3+)*.
 - On a phone, admins get **Edit** and **Field order** buttons in the swimlane's action row.
 

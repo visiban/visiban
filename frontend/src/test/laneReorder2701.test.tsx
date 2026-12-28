@@ -13,8 +13,8 @@ const lane = (id: number, name: string) => ({ id, name, position: id }) as unkno
 const LANES = [lane(1, 'Unassigned'), lane(2, 'Checkout revamp'), lane(3, 'Partner API'), lane(4, 'Billing migration'), lane(5, 'Search relevance')]
 const byIds = (ids: number[]) => ids.map((id, position) => ({ ...LANES.find((l) => l.id === id)!, position }))
 
-function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now, listOrder }: {
-  sorted?: boolean; pins?: number[]; notify: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn>
+function Harness({ sorted = false, mine = null, pins = [], notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now, listOrder }: {
+  sorted?: boolean; mine?: LaneSortState['mine']; pins?: number[]; notify: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn>
   togglePin?: ReturnType<typeof vi.fn>; setSort?: ReturnType<typeof vi.fn>; now?: () => number
   /** An order a list control (Lane order popover Reorder mode, phone Move later) hands over. */
   listOrder?: number[]
@@ -23,10 +23,10 @@ function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.f
   const laneSort = {
     sort: sorted ? { key: 'f:7', reverse: false, thenBy: null, emptyFirst: false, pins, keepSorted: true } : null,
     options: [{ key: 'f:7', label: 'Priority' }],
-    announce, togglePin, setSort,
+    announce, togglePin, setSort, mine,
   } as unknown as LaneSortState
   const r = useLaneReorder({
-    boardId: 9, swimlanes: lanes, visibleIds: lanes.map((l) => l.id), laneSort, memberCount: 14,
+    boardId: 9, swimlanes: lanes, visibleIds: lanes.map((l) => l.id), shownIds: lanes.map((l) => l.id), previewOrder: vi.fn(), laneSort, memberCount: 14,
     applySwimlaneOrder: (next) => setLanes(next), notify: notify as never, now,
   })
   return (
@@ -77,6 +77,17 @@ describe('useLaneReorder keyboard (#2701)', () => {
   beforeEach(() => {
     notify = vi.fn(); announce = vi.fn(); save.mockReset()
     save.mockImplementation(async (_b, ids) => byIds(ids))
+  })
+
+  it('never writes the board order while My view is on, even with no view to save to (#2705)', () => {
+    render(<Harness mine="manual" listOrder={[2, 1, 3, 4, 5]} notify={notify} announce={announce} />)
+    fireEvent.keyDown(handle('Partner API'), { key: 'ArrowUp', altKey: true })
+    fireEvent.keyDown(handle('Partner API'), { key: ' ' })
+    fireEvent.keyDown(handle('Partner API'), { key: 'ArrowUp' })
+    fireEvent.keyDown(handle('Partner API'), { key: ' ' })
+    fireEvent.click(screen.getByRole('button', { name: 'List move' }))
+    expect(save).not.toHaveBeenCalled()
+    expect(order()).toEqual(LANES.map((l) => l.name))
   })
 
   it('Alt + ↑ moves one place, saves it as a manual change, announces the place and keeps focus', async () => {

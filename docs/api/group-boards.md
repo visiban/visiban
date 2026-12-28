@@ -105,6 +105,7 @@ Example:
   "card_density": "comfortable",
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
+  "per_swimlane_field_order": false,
   "is_starred": false,
   "created_at": "2026-10-31T14:02:11Z",
   "updated_at": "2026-10-31T14:02:11Z",

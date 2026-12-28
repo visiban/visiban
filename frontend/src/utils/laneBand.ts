@@ -37,6 +37,36 @@ export function laneGridFields(lane: Swimlane, definitions: SwimlaneCustomFieldD
     .map((def) => ({ def, value: values.get(def.id) ?? "" }));
 }
 
+type OrderedDef = Pick<SwimlaneCustomFieldDefinition, "id" | "position">;
+
+/** The lane's stored order without ids of deleted fields; empty when it follows the board. */
+function liveLaneOrder(lane: Pick<Swimlane, "custom_field_order">, definitions: OrderedDef[] | undefined, enabled: boolean): number[] {
+  if (!enabled || !lane.custom_field_order) return [];
+  const ids = new Set((definitions ?? []).map((d) => d.id));
+  return lane.custom_field_order.filter((id) => ids.has(id));
+}
+
+/** Whether the lane has its own field order (#1456): the board allows one, and it names a field that still exists. */
+export function laneHasOwnFieldOrder(lane: Pick<Swimlane, "custom_field_order">, definitions: OrderedDef[] | undefined, enabled: boolean): boolean {
+  return liveLaneOrder(lane, definitions, enabled).length > 0;
+}
+
+/**
+ * Every definition in the order this lane lists them (#1456): the lane's own order first, then
+ * the fields it does not name in board order. A field added after the lane was arranged lands
+ * at the end, and a deleted one drops out, with no write to the lane. `enabled` is
+ * `Board.per_swimlane_field_order`; without it, or without an own order, this is the board order.
+ *
+ * For lists of a lane's fields only (lane details, Edit swimlane). Tiers and the band use board
+ * order: resolve them from the definitions first, then sort what is left with this.
+ */
+export function laneFieldOrder<T extends OrderedDef>(lane: Pick<Swimlane, "custom_field_order">, definitions: T[] | undefined, enabled: boolean): T[] {
+  const rank = new Map(liveLaneOrder(lane, definitions, enabled).map((id, i) => [id, i]));
+  return [...(definitions ?? [])].sort(
+    (a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size) || a.position - b.position || a.id - b.id,
+  );
+}
+
 /** The lane details cap choices and default (#2439); `Board.LANE_DETAILS_CAP_CHOICES` on the server. */
 export const LANE_DETAILS_CAP_OPTIONS = [4, 6, 9, 12, 16] as const;
 export const DEFAULT_LANE_DETAILS_CAP = 6;
@@ -104,11 +134,11 @@ export interface LaneTierFields {
    */
   band: LaneBandField[];
   /**
-   * Band fields that did not fit this screen (#2663) first, then Details; both in Swimlane
-   * fields order, empty values included (the grid shows "—").
+   * Band fields that did not fit this screen (#2663) first, in board order, then Details in
+   * the lane's order (`laneFieldOrder`, #1456); empty values included (the grid shows "—").
    */
   details: LaneBandField[];
-  /** Hidden on band, listed last in the lane details so a non-admin can still read them. */
+  /** Hidden on band, in the lane's order, listed last in the lane details so a non-admin can still read them. */
   hidden: LaneBandField[];
 }
 
@@ -121,16 +151,23 @@ export interface LaneTierFields {
  * `slots` (#2663) is how many Band fields this screen shows (`bandSlotsFor`); absent means the
  * default two. Slots are counted over the viewer's Band *definitions*, not the non-empty values,
  * so every lane has the same slots and the same Details count. Overflow is display-only.
+ *
+ * `perSwimlaneOrder` (#1456) is `Board.per_swimlane_field_order`. The lane's own order sorts
+ * Details and Hidden after the tiers are resolved, and never the band: its slots are columns
+ * read down the board (#2356), so an overflowing Band field keeps its board place too.
  */
-export function laneTierFields(lane: Swimlane, definitions: SwimlaneCustomFieldDefinition[] | undefined, isAdmin: boolean, cap: number, slots: number = BAND_DEFAULT_COUNT): LaneTierFields {
+export function laneTierFields(lane: Swimlane, definitions: SwimlaneCustomFieldDefinition[] | undefined, isAdmin: boolean, cap: number, slots: number = BAND_DEFAULT_COUNT, perSwimlaneOrder: boolean = false): LaneTierFields {
   const tiers = resolveLaneTiers(definitions, cap);
   const grid = laneGridFields(lane, definitions, isAdmin);
   const onBand = grid.filter((f) => tiers.get(f.def.id) === "band");
   const fit = Math.min(slots, BAND_MAX_COUNT);
+  const rank = new Map(laneFieldOrder(lane, definitions, perSwimlaneOrder).map((d, i) => [d.id, i]));
+  const inTier = (tier: LaneTier) =>
+    grid.filter((f) => tiers.get(f.def.id) === tier).sort((a, b) => rank.get(a.def.id)! - rank.get(b.def.id)!);
   return {
     band: onBand.slice(0, fit).filter((f) => f.value !== ""),
-    details: [...onBand.slice(fit), ...grid.filter((f) => tiers.get(f.def.id) === "details")],
-    hidden: grid.filter((f) => tiers.get(f.def.id) === "hidden"),
+    details: [...onBand.slice(fit), ...inTier("details")],
+    hidden: inTier("hidden"),
   };
 }
 

@@ -61,6 +61,8 @@ interface TierDetailsProps {
   userTimezone?: string;
   /** Admins only (#2435): opens Board settings on Swimlane fields. Omitted, the link is not rendered. */
   onManage?: () => void;
+  /** The lane has its own field order (`laneHasOwnFieldOrder`, #1456): the footer says so, for every role. */
+  ownOrder?: boolean;
   /** Phone band: lifts the link to the 44px touch target. */
   touch?: boolean;
 }
@@ -71,11 +73,11 @@ interface TierDetailsProps {
  * `aria-labelledby`, no second expander: Edit swimlane is admin-only, so this is how a
  * non-admin reads a Hidden field), then the counts footer.
  */
-export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, userTimezone, onManage, touch = false }: TierDetailsProps) {
+export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, userTimezone, onManage, ownOrder = false, touch = false }: TierDetailsProps) {
   const headingId = `${id}-hidden-heading`;
   const { details, hidden } = tiers;
   // #2662: a zero count is left out ("4 in details", "2 hidden on band", nothing when both are 0).
-  const countText = [details.length > 0 && `${details.length} in details`, hidden.length > 0 && `${hidden.length} hidden on band`].filter(Boolean).join(" · ");
+  const countText = [details.length > 0 && `${details.length} in details`, hidden.length > 0 && `${hidden.length} hidden on band`, ownOrder && "Own field order"].filter(Boolean).join(" · ");
   // Legend for the marks (#2217): the grid has no focusable reveal, so the words need a visible line.
   const anyMarked = [...details, ...hidden].some(({ def, value }) => value !== "" && value !== undefined && laneThreshold(def, value, isValidForType(def, value), userTimezone ?? "").level !== "none");
   return (

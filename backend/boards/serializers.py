@@ -23,7 +23,7 @@ from visiban import field_enforcement
 from visiban.colors import ColorValidationMixin
 from visiban.invite_email import InviteEmailField
 from visiban.parsers import first_lone_surrogate
-from visiban.request_shape import MAX_DB_INT, id_in_db_range
+from visiban.request_shape import MAX_DB_INT, id_in_db_range, is_json_id
 from visiban.query_fallbacks import note_fallback
 from visiban.exceptions import CodedValidationError
 from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH, check_allowed_priorities_length
@@ -1214,6 +1214,19 @@ AUTO_HEALTH_BOARD_FIELDS = [
 ]
 
 
+class JsonIntegerField(serializers.IntegerField):
+    """An integer that must arrive as a JSON number.
+
+    DRF's ``IntegerField`` turns ``true`` into 1 and ``"7"`` into 7. In a list of ids that
+    would quietly name a different row than the client meant.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, int) or isinstance(data, bool):
+            self.fail("invalid")
+        return data
+
+
 class SwimlaneDefaultTeamField(serializers.ListField):
     """``default_team`` (#2211): the lane's team as user ids, in team order.
 
@@ -1263,6 +1276,23 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
         # (visiban.parsers), but still not this field's validation error.
         allow_null=True, allow_empty=False, required=False,
         help_text=field_enforcement.SWIMLANE_LIMIT_COLUMN_IDS,
+    )
+    # This lane's own field order (#1456). Every member reads it: the lane details
+    # list the fields in it, and the ids are those of definitions every board
+    # reader already gets. Resolved against the board's fields under the board lock
+    # (services.lane_field_order), so an unknown id is dropped there, not refused here.
+    custom_field_order = serializers.ListField(
+        child=JsonIntegerField(), allow_null=True, required=False,
+        help_text=(
+            "This swimlane's own field order (#1456): swimlane custom field ids, or null "
+            "to follow the board order. Applies to the lane details and Edit swimlane, "
+            "only while the board's per_swimlane_field_order is true; the band always "
+            "uses the board order. Ids of deleted fields are ignored and fields not "
+            "listed follow in board order. At most 30 ids, no duplicates; ids that are "
+            "not fields of this board are dropped, and an empty list is stored as null. "
+            "Writable by board admins; a non-null order is refused while "
+            "per_swimlane_field_order is false."
+        ),
     )
 
     # Lane health status (#2243). A plain ChoiceField, not
@@ -1377,6 +1407,8 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
             "id", "uid", "name", "position", "color", "is_collapsed",
             "created_at", "custom_field_values",
             "wip_limit", "weight_limit", "limit_enforcement", "limit_column_ids",
+            # Additive (#1456).
+            "custom_field_order",
             "health_status",
             # Additive (#2245).
             "effective_health_status", "health_status_origin", *AUTO_HEALTH_COMPUTED_FIELDS,
@@ -1496,6 +1528,24 @@ class SwimlaneSerializer(ColorValidationMixin, serializers.ModelSerializer):
             )
         return wanted
 
+    def validate_custom_field_order(self, value):
+        """The shape only (#1456); which ids are fields of this board is settled under the lock.
+
+        The length is checked here rather than as ``max_length`` for the reason
+        given on ``limit_column_ids``.
+        """
+        from .services.lane_field_order import MAX_ORDER_LENGTH
+
+        if value is None:
+            return None
+        if len(value) > MAX_ORDER_LENGTH:
+            raise serializers.ValidationError(
+                f"Ensure this field has no more than {MAX_ORDER_LENGTH} elements."
+            )
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("A field can be listed only once.")
+        return value
+
     def validate_default_team(self, value):
         """Every id must be an active, non-viewer person listed as a board member (#2211).
 
@@ -1580,6 +1630,8 @@ class SwimlaneAdminSerializer(SwimlaneSerializer):
             "id", "uid", "name", "contact_email", "notes", "position", "color",
             "is_collapsed", "created_at", "custom_field_values",
             "wip_limit", "weight_limit", "limit_enforcement", "limit_column_ids",
+            # Additive (#1456).
+            "custom_field_order",
             "health_status",
             # Additive (#2245).
             "effective_health_status", "health_status_origin", *AUTO_HEALTH_COMPUTED_FIELDS,
@@ -6928,7 +6980,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended", "class_of_service_field"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "last_activity_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural", "card_sections", "weight_limits_suspended", "class_of_service_field"]
         read_only_fields = ["uid", "created_at", "updated_at", "weight_limits_suspended"]
         # Resolves every row's effective health from one ancestor map (#1133)
         # and every row's stage counts from one query (#2483).
@@ -7669,7 +7721,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "columns", "swimlanes",
             "cards", "labels", "members", "custom_field_definitions",
             "swimlane_custom_field_definitions", "staleness_threshold_days", "stale_warning_pct",
-            "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
+            "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap", "per_swimlane_field_order", "created_at", "updated_at", "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
             "archived_card_count", "share_link_active", "event_cursor",
             "health_status", "effective_health_status", "health_status_source",
             *HEALTH_HISTORY_FIELDS,
@@ -9873,3 +9925,122 @@ class WeightLimitsResultSerializer(serializers.Serializer):
         "The limits the action acted on, as they were before it, with their proposals."
     ))
     board = BoardSerializer()
+
+
+class JsonIdField(serializers.IntegerField):
+    """An id from a JSON body: a JSON integer only (see ``is_json_id``)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(min_value=0, **kwargs)
+
+    def to_internal_value(self, data):
+        if not is_json_id(data):
+            self.fail("invalid")
+        return data
+
+
+# My view, a user's own swimlane order (#2705). Bounds on what one row may store.
+LANE_VIEW_MAX_LANES = 2000
+LANE_VIEW_MAX_PINS = 200
+# The keys frontend/src/utils/laneSort.ts (KEY_RE) reads from the board URL.
+LANE_SORT_KEY_PATTERN = r"^(name|health|card_count|wip|f:[0-9]{1,10}|sum:[0-9]{1,10})$"
+_LANE_SORT_KEY_HELP = (
+    "`name`, `health`, `card_count`, `wip`, `f:<swimlane field id>` or `sum:<number card field id>`."
+)
+
+
+class LaneViewSortSerializer(serializers.Serializer):
+    """The saved sort rule of a My view, as it is returned."""
+
+    key = serializers.CharField(help_text=_LANE_SORT_KEY_HELP)
+    reverse = serializers.BooleanField()
+    then_by = serializers.CharField(allow_null=True, help_text="Tie-breaker key, or null.")
+    empty_first = serializers.BooleanField(help_text="Lanes with no value come first.")
+    pins = serializers.ListField(child=serializers.IntegerField(), help_text="Lane ids kept on top.")
+    label = serializers.CharField(allow_null=True, help_text=(
+        "The field's current name, or the name it had when saved if it was deleted since. "
+        "Null for a built-in key and for a field the caller may not read."
+    ))
+    then_by_label = serializers.CharField(allow_null=True, help_text="As `label`, for `then_by`.")
+
+
+class LaneViewSerializer(serializers.Serializer):
+    """The caller's own My view on one board."""
+
+    is_active = serializers.BooleanField(help_text="False: the caller looks at the board order and keeps this view.")
+    # A plain string, not a choice set, which would add an enum component to the schema.
+    kind = serializers.CharField(help_text='"sort" or "manual": which of `sort` and `lane_ids` applies.')
+    sort = LaneViewSortSerializer(allow_null=True)
+    lane_ids = serializers.ListField(child=serializers.IntegerField(), help_text=(
+        "The order made by hand. Lanes deleted since are left out; a lane on the board that is "
+        "not listed was added since and belongs at the end."
+    ))
+
+
+class BoardOrderChangeSerializer(serializers.Serializer):
+    changed_by = serializers.CharField(allow_null=True, help_text="Display name, or null when it is not known.")
+
+
+class LaneViewStateSerializer(serializers.Serializer):
+    """``GET`` and ``PUT /boards/{id}/lane-view/``."""
+
+    view = LaneViewSerializer(allow_null=True)
+    board_order_change = BoardOrderChangeSerializer(allow_null=True, help_text=(
+        "Set while the view is active and someone else changed the board order since the caller last looked at it."
+    ))
+
+
+class LaneViewSortWriteSerializer(serializers.Serializer):
+    """The sort rule in a ``PUT``. Labels are written by the server, so none is read."""
+
+    key = serializers.RegexField(LANE_SORT_KEY_PATTERN, help_text=_LANE_SORT_KEY_HELP)
+    reverse = serializers.BooleanField(default=False)
+    then_by = serializers.RegexField(LANE_SORT_KEY_PATTERN, allow_null=True, default=None)
+    empty_first = serializers.BooleanField(default=False)
+    pins = serializers.ListField(child=JsonIdField(), max_length=LANE_VIEW_MAX_PINS, default=list)
+
+
+class LaneViewWriteSerializer(serializers.Serializer):
+    """``PUT /boards/{id}/lane-view/``: a full replace.
+
+    ``is_active``, ``kind`` and the part ``kind`` selects must be sent: a body
+    that leaves one out is a 400, never a guess that would clear a saved order.
+    """
+
+    is_active = serializers.BooleanField()
+    kind = serializers.ChoiceField(choices=["sort", "manual"])
+    sort = LaneViewSortWriteSerializer(required=False, allow_null=True)
+    lane_ids = serializers.ListField(child=JsonIdField(), max_length=LANE_VIEW_MAX_LANES, required=False)
+
+    def validate(self, attrs):
+        if attrs["kind"] == "sort" and attrs.get("sort") is None:
+            raise serializers.ValidationError({"sort": "sort is required when kind is sort."})
+        if attrs["kind"] == "manual" and "lane_ids" not in attrs:
+            raise serializers.ValidationError({"lane_ids": "lane_ids is required when kind is manual."})
+        return attrs
+
+
+class LaneViewSeenSerializer(serializers.Serializer):
+    """``POST /boards/{id}/lane-view/seen/``."""
+
+    lanes = serializers.ListField(
+        child=JsonIdField(), max_length=LANE_VIEW_MAX_LANES, required=False,
+        help_text="New lanes the caller has now seen; they join the end of the order made by hand.",
+    )
+    board_order = serializers.BooleanField(
+        required=False, help_text="True: the caller has now seen the current board order.",
+    )
+
+    def validate(self, attrs):
+        if "lanes" not in attrs and "board_order" not in attrs:
+            raise serializers.ValidationError("Send lanes, board_order or both.")
+        return attrs
+
+
+class LaneOrderSummarySerializer(serializers.Serializer):
+    """``GET /boards/{id}/lane-order-summary/``: counts only, never who uses My view."""
+
+    last_changed_by = serializers.CharField(allow_null=True)
+    last_changed_at = serializers.DateTimeField(allow_null=True)
+    member_count = serializers.IntegerField()
+    own_order_count = serializers.IntegerField(help_text="Members whose own lane order is on.")

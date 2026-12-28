@@ -438,12 +438,26 @@ def finalize_password_reset(user, *, first_password=False):
     the full self-service finalization, which includes the DRF ``Token``
     revocation. No ``Token`` is reissued: the reset caller is not signed in.
 
-    *first_password* is as for ``finalize_password_change``, which sends the
+    Connected sign-in providers are kept: they are the owner's own ways in, and
+    may be the only one left if the new password is lost. The owner is told
+    which ones are connected and where to disconnect one, once per reset,
+    whichever route or signal finalizes it. An account with none gets no such
     notice.
+
+    *first_password* is as for ``finalize_password_change``, which sends that
+    notice; after a reset it names the providers too, so one message covers both.
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
+        provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
+        if not first_password:
+            notify_addresses_of_reset_with_providers(user, provider_names)
 
 
 def revoke_credentials_after_operator_reset(user):
@@ -461,12 +475,22 @@ def revoke_credentials_after_operator_reset(user):
     account owner (the first-boot recovery path), so a forced change would
     only add a second prompt. Idempotent. Run it in the same transaction as the
     password save.
+
+    Connected sign-in providers are kept, and the owner is sent the same notice
+    as after a reset link (``finalize_password_reset``).
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
         withdraw_unconfirmed_addresses(user)
+        # After the withdrawal, so the recipients are the addresses that remain.
+        notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
 
 
 def require_password_change_after_admin_set(user):
@@ -482,7 +506,16 @@ def require_password_change_after_admin_set(user):
     disabled password sign-in, the flag is not set: it would make the owner
     create the password the administrator just removed. *user* must carry the
     stored (new) password hash.
+
+    Connected sign-in providers are kept. When a usable password was set, the
+    owner is sent the same notice as after a reset link. The forced change that
+    follows is a password change, which sends no second one.
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
         if user.has_usable_password():
@@ -491,3 +524,5 @@ def require_password_change_after_admin_set(user):
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
         withdraw_unconfirmed_addresses(user)
+        if user.has_usable_password():
+            notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
