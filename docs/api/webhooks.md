@@ -392,9 +392,9 @@ X-Visiban-Signature: v1=<signature with the new secret>,v1=<signature with the o
 Your receiver holds **one** secret and needs no second setting: it accepts the request when any listed value matches. So the order of work is: rotate with an overlap, put the new secret in your receiver, and let the window end, or end it yourself with [`POST {id}/end-overlap/`](#post-idend-overlap) once the receiver has the new secret. Outside a window the header is a single value, byte-for-byte what it has always been.
 
 !!! warning "A verifier that compares the whole header rejects every delivery during an overlap"
-    Comparing `X-Visiban-Signature` as one string fails on `v1=a,v1=b`, **whichever secret the receiver holds**. Every snippet and client published before overlaps were added does that, and an un-upgraded receiver fails closed.
+    Comparing `X-Visiban-Signature` as one string fails on `v1=a,v1=b`, **whichever secret the receiver holds**. Such a receiver fails closed.
 
-    No stable release carried those verifiers, which is why the format could change at all. If you built a receiver against a development build or an earlier copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
+    If you built a receiver against a development build or another copy of these snippets, update it (or the client package) to the check above before you use an overlap. A rotation with `overlap_seconds: 0` never sends two values.
 
 The header is not itself signed, so anything on the path could append a value. That is harmless: an appended value still has to match the HMAC of the timestamp and body under your secret.
 

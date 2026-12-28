@@ -270,7 +270,9 @@ There is no way to fetch the rows past the 50th from this endpoint. A card with 
 
 ---
 
-## Needs reassignment queue (since 1.3, #3033)
+<a id="needs-reassignment-queue-since-13-3033"></a>
+
+## Needs reassignment queue (since 1.3)
 
 Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access (or their account was deactivated), or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
 

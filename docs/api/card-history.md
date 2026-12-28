@@ -39,7 +39,7 @@ In addition to the FK and name fields, each record includes:
 
 - `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid` and `to_swimlane_uid`.
 - `imported_from_username`, since 1.2 (see the activities table below).
-- `entry_unmet`, since 1.3: the [Warn record](card-moves.md#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none.
+- `entry_unmet`, since 1.3: the [Warn record](card-moves.md#entry-requirements-since-13) list, or `null` on a movement that recorded none.
 - `from_gates_passed`, `from_gates_open` and `to_gates_passed`, since 1.3 (see [New read fields](card-stages.md#new-read-fields)).
 - `card_deleted`, since 1.3: a boolean, never null, `true` when the card was hard-deleted.
 

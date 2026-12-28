@@ -64,7 +64,7 @@ For group events.
 
 - **`group.created`, channels:** Creating a group fires on both the new group's channel and the parent's channel.
 - **`group.created`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). Use `group.star_changed` for per-user star state.
-- **`group.created`, omitted fields:** `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
+- **`group.created`, omitted fields:** `ancestors` is not included, although `GET /groups/{id}/` returns it. `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
 - **`group.created`, `managed_by`:** *(1.3+)* `managed_by` (string or `null`) is included. The Visiban web client refetches the group on these events.
 - **`group.updated`, edits:** Group renamed, board defaults changed, ownership transferred, or *(1.3+)* health status changed.
 - **`group.updated`, move:** *(1.3+)* The group moved (`POST /groups/{id}/move/`, PATCH `parent` or an undo).
@@ -76,7 +76,7 @@ For group events.
 - **`group.updated`, member change delivery:** That frame is sent to the parent of the group whose membership changed, whose own count may have changed, unless it is top-level, and to the parent of each descendant that gets the ancestor role change frame. It is one frame per parent per affected user, counted within the same 500-frame bound, with the changed group's parent counted first.
 - **`group.updated`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). A client merging the payload keeps its own value. Use `group.star_changed` for per-user star state.
 - **`group.updated`, constant `false`:** On a Django-admin ownership transfer there is no request, so the value the admin user receives is a constant `false`. *(1.3+)* The same holds for the `group.updated` a member change sends to a descendant, and for the parent frames of a move (and, *(1.3+)*, its subtree frames) or of those member changes: the acting user receives a constant `is_starred: false` there too.
-- **`group.updated`, omitted fields:** `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
+- **`group.updated`, omitted fields:** `ancestors` is not included, although `GET /groups/{id}/` returns it. `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
 - **`group.updated`, `managed_by`:** *(1.3+)* `managed_by` (string or `null`) is included.
 - **`group.updated`, web client:** The Visiban web client refetches the group on these events, and *(1.3+)* its subgroup and board lists, whose inherited health status may have changed. *(1.3+)* The subgroup refetch also carries each subgroup's "Custom (+N direct)" count, and an open History tab refetches its first page.
 - **`group.updated`, parent payload:** A frame sent to a parent carries the parent's own payload, never the subgroup's, so a client that merges the payload by `id` stays correct.

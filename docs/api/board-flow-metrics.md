@@ -72,7 +72,7 @@ All three bodies are constant; see [Analytics refusals](index.md#analytics-refus
 **Capped lists** (`limit`). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list.
 
 - **Taken by:** `cycle-time`, `throughput`, `wip-age`, `attention`, `overview`, [`analytics`](board-analytics.md#get-apiv1boardsidanalytics) and, with `date` only, [`cumulative-flow`](#flow-metric-day-cards).
-- **Value:** a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change.
+- **Value:** a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, nothing is capped**, so an API or MCP client that omits it gets every row.
 - **Empty:** an empty `limit=` counts as absent and returns the uncapped response too, except on the cumulative-flow `date` drill-down, which refuses it.
 - **Anything else:** `400` (`code: invalid_query_param`, `limit: Must be a positive integer or "all".`).
 
@@ -112,7 +112,7 @@ Response sizes quoted for `limit` are raw JSON bytes. The shipped nginx and Helm
 <a id="flow-metric-breakdowns"></a>
 **Breakdowns** (`group_by`). The new parameters follow the 1.0+ compatibility rules.
 
-Without `group_by` every response is exactly what it was before this parameter existed. With it, the response is the same plus:
+Without `group_by` the response has none of the fields below. With it, the response adds:
 
 - a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`.
     - `overlapping` is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total; `false` otherwise.

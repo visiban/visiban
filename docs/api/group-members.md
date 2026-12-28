@@ -74,7 +74,7 @@ Valid roles: `admin`, `member`, `collaborator`, `viewer`
 
 **Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the role the person would hold from their nearest ancestor membership, or `null`). It is the same payload as the `member.updated` frame.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A non-numeric `{user_id}` in the path is `404`, as before.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A non-numeric `{user_id}` in the path is `404`.
 
 > **Added in 1.2**
 
@@ -136,7 +136,7 @@ Transfer group ownership to another user. Requires the **current owner** (not ju
 - `new_owner_id` — the user ID of the new owner; must already be a group **admin**, and *(1.3+)* an active account
 - `confirmation` — must exactly match the group's name (case-sensitive) to prevent accidental transfers
 
-Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request` (it returned `500` before). A body that is not a JSON object was already a `400` for the group owner. *(1.3+)* The caller's access is checked first: a caller with no access gets `404` and a non-owner gets `403`, whatever the body.
+Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request`. A body that is not a JSON object was already a `400` for the group owner. *(1.3+)* The caller's access is checked first: a caller with no access gets `404` and a non-owner gets `403`, whatever the body.
 
 *(1.3+)* The current owner must hold an admin membership on the group itself; a group whose owner lacks one is repaired by a superuser from the Django admin, as above.
 

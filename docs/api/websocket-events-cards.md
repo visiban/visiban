@@ -114,7 +114,7 @@ A child board here is a board whose cards are linked as children of cards on thi
 
 !!! note "Entry override fields on card objects (since 1.3)"
 
-    Card objects in `card.*` frames use the same card serializer as the REST API, so
+    Card objects in `card.*` frames have the same shape as REST card objects, so
     they carry the additive, read-only `entry_override_at` (ISO 8601 or `null`) and
     `entry_override_reason` (`""` when `entry_override_at` is `null`) from 1.3; see
     the card response field table in [cards.md](cards.md). Clients that do not know them ignore
@@ -196,9 +196,7 @@ It names the requirement and field, and never contains a card's values.
 A move renumbers other cards. Leaving a cell closes the gap the card left
 (the `position` of every active card after it in the source cell drops by
 one), and entering a cell, or a reorder within one, makes room (the `position`
-of every card at or after the target position rises by one). Before 1.3 the `card.moved` frame carried only the
-moved card, so other clients kept the old positions of those siblings until
-they reloaded the board.
+of every card at or after the target position rises by one).
 
 The frame also carries `sibling_positions`: one entry for every
 **active** (not archived) card in the move's source and target cells whose

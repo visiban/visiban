@@ -530,12 +530,12 @@ Any role on this card's board.
 Empty lists and `null`s when this card's board cannot have children.
 
 - **Needed**: `needed_at_column` omitted or `null` is
-  "Needed: Now", as before. A column id plans the child for when this card
+  "Needed: Now". A column id plans the child for when this card
   reaches that column: it must be a column on this card's board after the
   one this card is in, else `400` keyed `needed_at_column` (also for a
   non-integer). See [Planned children](#planned-children-since-13).
 - **Due date**: `due_date` omitted or `null` stores no
-  date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
+  date. Otherwise a `YYYY-MM-DD` date (the same rule as a card
   edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
   planned child the date is stored but inactive until the child is released.
 

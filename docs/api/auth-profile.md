@@ -219,7 +219,7 @@ Apart from those provider names, the notices contain fixed text only, and a fail
 - An address already verified by another account, or (1.2+) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](auth-registration.md#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
 - `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](auth-login.md#api-token-on-password-change) does remove the never-confirmed ones (since 1.3).
 
-With `optional` (the default) or `none`, `email` is written directly, as before (including `""` to clear it), and `pending_email` stays `null`.
+With `optional` (the default) or `none`, `email` is written directly (including `""` to clear it), and `pending_email` stays `null`.
 
 **Example — set theme**
 

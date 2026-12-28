@@ -464,7 +464,7 @@ Update a group shared label name or color. Requires group admin. `color` must be
 
 > **Added in 1.2**
 
-An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. The same `404` answers an update of a label deleted while it waited; before, the update re-created the deleted label.
+An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. The same `404` answers an update of a label deleted while it waited.
 
 ### `DELETE /api/v1/groups/{id}/labels/{label_id}/`
 Delete a group shared label. Requires group admin. Does **not** remove the label from boards that already inherited it.

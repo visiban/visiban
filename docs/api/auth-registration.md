@@ -141,7 +141,7 @@ What a registration for an address that another account already uses gets depend
     - No account is created and the existing account is left unchanged.
     - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
-- **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`, as before. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
+- **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
 
 "In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, set `EMAIL_VERIFICATION=mandatory` (see [Configuration](../administration/configuration-env-vars.md#environment-variables)).
 
@@ -171,7 +171,7 @@ On success:
 - With `EMAIL_VERIFICATION=mandatory` and the invited address not yet verified, the invite is held for the account in that transaction instead. The membership is granted and the invite consumed when the address is confirmed.
 - A failed registration leaves the invite unused, and two registrations racing on one invite create one account.
 
-Any other group link (`delivery: "link"`, single-use or not), and an emailed invite from a sender who is not a site admin, is refused. In `"open"` mode the field is ignored, as before; in `"closed"` mode no token creates an account.
+Any other group link (`delivery: "link"`, single-use or not), and an emailed invite from a sender who is not a site admin, is refused. In `"open"` mode the field is ignored; in `"closed"` mode no token creates an account.
 
 > **Added in 1.2**
 
@@ -375,7 +375,7 @@ Confirm an email address from the key in a confirmation link. The link in the em
     - For a pending email change (1.2+), also returned when another active account holds the address unverified or uses it as its username.
     - Applies to signup confirmations too (for example, two accounts that signed up with the same address before either confirmed it).
 
-> **Changed in 1.2** — the `409` case used to answer `200 {"detail": "ok"}` without confirming anything. It's only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
+> **Changed in 1.2** — this case answers `409`. The response is only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
 
 ### `GET /accounts/confirm-email/{key}/`
 

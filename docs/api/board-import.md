@@ -79,7 +79,7 @@ The whole-import limit is counted from the file before anything is written, what
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters. This covers column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`.
-    - A plain number or `true`/`false` is stored as its text (`5` → `"5"`, `true` → `"True"`), as in earlier releases.
+    - A plain number or `true`/`false` is stored as its text (`5` → `"5"`, `true` → `"True"`).
     - The exception is `color` on columns, swimlanes, and labels, which must be hex (since 1.3): a number or boolean there is replaced by the default and counted in `import_summary.skipped.colors`.
     - `NaN` and `Infinity` are refused. A key left out takes its default.
 - Text values stored in a limited column must fit it: column and swimlane `name` (255), label `name` (50), `color` (7), `contact_email` (254), card `title` (500), card `next_action` (200), checklist `text` (500), movement `notes` (500), the column and swimlane names in a movement (255), the `name` form field (255), usernames in `assignee`, checklist item `assignee`, dimension plan `owner`, swimlane `default_team`, `moved_by`, and `actor` (150), and `imported_from_username` on movements, activities, and comments (150).
@@ -176,7 +176,7 @@ Limits and exceptions:
 
 ### Default board name
 
-> **Changed in 1.2** — earlier releases named a JSON import after the file's `name` verbatim and every CSV import `Imported Board`. API callers that relied on the old default should send `name` explicitly.
+> **Changed in 1.2** — the default board name changed. API callers that relied on the old default should send `name` explicitly.
 
 Without a `name` field, both formats name the new board `Imported: <name>`:
 
@@ -279,7 +279,7 @@ The shipped [sample boards](../getting-started/sample-boards.md) are generated a
 1. `shift_dates` is `false`: nothing moves.
 2. Otherwise the source day is `shift_dates_from` when sent. An explicit option always wins over the file.
 3. Otherwise it is the file's `date_anchor`, when the file has one.
-4. With no source day, nothing moves. A file without `date_anchor`, which includes every board export, imports exactly as in earlier releases.
+4. With no source day, nothing moves. A file without `date_anchor`, which includes every board export, imports with no dates moved.
 
 Dates then move by whole days from the source day to `shift_dates_to`, default today's UTC date. The importer, not the web client, reads the anchor, so the import dialog, `curl` and any API client get the same board from the same file. A used file anchor is reported in `options_applied.shift_dates_from`.
 

@@ -147,6 +147,10 @@ The checker also requires every module-level `*ALLOWLIST*` or `*EXEMPT*` assignm
 - `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` (`visiban/settings.py`): the extension setting, empty in OSS.
 - `_COMPOSE_BACKEND_ONLY_ALLOWLIST`: docs pages allowed to restart only `backend`; a new view or write path never extends it.
 
+## Actor fields in a new response
+
+A new board-scoped actor field is a nested `BoardUser`. A new invite-link serializer uses `created_by_username`, so the invite family stays uniform. No other resource gains a new `*_username` field. The shapes are listed in the [API overview](../api/index.md).
+
 ## Not a registry
 
 Constants the checker finds that need no update when you add a resource. Same row shape: first cell the backticked constant, second cell its script, then the reason. A row here whose constant no longer exists fails the check, like a stale registry row.

@@ -265,7 +265,7 @@ An emailed link (`delivery: "email"`) works only for an account with the address
 
 The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal access token that lacks the `write` scope, an account with a pending password or username change, or a session request that fails the CSRF check. Clients should branch on `code` only when it is present.
 
-**Response body** — returns the full group object (same shape as `GET /api/v1/groups/{id}/` but using the list serializer, without `ancestors`):
+**Response body** — returns the full group object (same shape as `GET /api/v1/groups/{id}/` but without `ancestors`):
 
 ```json
 {
@@ -313,4 +313,4 @@ If the caller is already a member of the link's group, a consumed single-use lin
 
 > **Added in 1.2**
 
-A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. *(1.3+)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. A group deleted right after the join commits therefore no longer turns that join into a `500`: the `201` or `200` answers with the group as the join left it.
+A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. *(1.3+)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. If the group is deleted right after the join commits, the `201` or `200` answers with the group as the join left it.

@@ -91,10 +91,10 @@ the event (or a definitions re-read) brings the definition up to it.
 
 !!! warning "Admin-only values never travel over the board channel"
     A board's WebSocket group holds every role at once, so every `swimlane.updated`
-    payload is built from the **public** swimlane serializer. A field defined with
+    payload carries only **public** swimlane data. A field defined with
     `is_admin_only` (the default) is therefore absent from that payload for everyone,
     admins included — an admin sees the new value on their next REST fetch, not in
-    real time. This is the same behavior `contact_email` and `notes` have always had,
+    real time. This is the same behavior as `contact_email` and `notes`,
     for the same reason.
 
     A client that keeps swimlane state locally must therefore **merge** this payload

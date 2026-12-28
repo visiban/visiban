@@ -170,12 +170,12 @@ These responses come from the MCP SDK rather than from a Visiban tool, so a clie
 
 | Situation | Response |
 |---|---|
-| Unknown JSON-RPC method | JSON-RPC error `-32601` (Method not found). Earlier pre-releases returned `-32602`. |
-| `resources/read` fails inside the server | JSON-RPC error `-32603` (Internal error), with a short message. Earlier pre-releases returned code `0`. |
+| Unknown JSON-RPC method | JSON-RPC error `-32601` (Method not found). |
+| `resources/read` fails inside the server | JSON-RPC error `-32603` (Internal error), with a short message. |
 | `resources/read` for an unknown URI | JSON-RPC error `-32602` (Invalid params). |
 | Request body larger than 4 MiB | `413`, before the body is parsed. |
 | `Accept` header that does not accept both `application/json` and `text/event-stream`, including a missing, JSON-only or event-stream-only one | `406` |
-| Transport-level error | JSON-RPC error with `id: null`. Earlier pre-releases used the string `"server-error"`. |
+| Transport-level error | JSON-RPC error with `id: null`. |
 
 **Yes, but:**
 

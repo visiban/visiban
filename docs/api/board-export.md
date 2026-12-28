@@ -31,7 +31,7 @@ Export the board. CSV is the default; append `?format=json` for a JSON dump. `?f
 
 Both formats are file downloads (`Content-Disposition: attachment`): CSV as `text/csv`, JSON as `application/json`.
 
-The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for example `my-board-20261120-1430.json` (`board` when the name has no slug characters). The date and time are the moment of export in the caller's profile timezone, or UTC when the profile has none or it is not a valid zone. Before this change the name carried only the server date (`my-board-2026-11-20.json`); do not parse it, since the filename is a suggestion for the browser.
+The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for example `my-board-20261120-1430.json` (`board` when the name has no slug characters). The date and time are the moment of export in the caller's profile timezone, or UTC when the profile has none or it is not a valid zone. Do not parse it: the filename is only a suggestion for the browser.
 
 **Rate limit:** 20 exports/hour per authenticated user (scope: `board_export`). Exceeding the limit returns `429 Too Many Requests`.
 
