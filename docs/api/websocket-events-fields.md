@@ -9,10 +9,10 @@ payload carries the card's `custom_field_values`. Since 1.3 it also carries `dim
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). | Full `CustomFieldDefinitionSerializer` object |
+| `custom_field.created` | New custom field definition created | Full [custom field definition object](board-custom-fields.md#get-apiv1boardsidcustom-fields) |
+| `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). | Full custom field definition object |
 | `custom_field.deleted` | Definition deleted (and every card value with it). | `{ "custom_field_uid": <string> }` |
-| `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
+| `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<custom_field_definition>, ...] }` — all definitions in new order |
 
 **Yes, but:**
 
@@ -30,10 +30,10 @@ Every set write is broadcast after its transaction commits.
 
 | Event | When | Payload |
 |---|---|---|
-| `field_set.created` | Set created, including by a copy from another board (the copy's new fields arrive first as `custom_field.created`) | Full `CustomFieldSetSerializer` object |
-| `field_set.updated` | Set renamed, re-described, resized, re-scoped or its fields changed. | Full `CustomFieldSetSerializer` object |
+| `field_set.created` | Set created, including by a copy from another board (the copy's new fields arrive first as `custom_field.created`) | Full [field set object](boards.md#field-sets-since-13) |
+| `field_set.updated` | Set renamed, re-described, resized, re-scoped or its fields changed. | Full field set object |
 | `field_set.deleted` | Set deleted; its fields are ungrouped, never deleted | `{ "field_set_uid": <string> }` |
-| `field_set.reordered` | Set order changed | `{ "field_sets": [<CustomFieldSetSerializer>, ...] }` — all sets in new order |
+| `field_set.reordered` | Set order changed | `{ "field_sets": [<field_set>, ...] }` — all sets in new order |
 
 **Yes, but:**
 
@@ -48,11 +48,11 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `swimlane_custom_field.created` | New swimlane field definition created | Full `SwimlaneCustomFieldDefinitionSerializer` object |
-| `swimlane_custom_field.updated` | Definition renamed, retyped, or its choices/pinning/visibility/number format/choice colors/thresholds (1.3+) changed | Full `SwimlaneCustomFieldDefinitionSerializer` object |
+| `swimlane_custom_field.created` | New swimlane field definition created | Full [swimlane field definition object](board-swimlanes.md#get-apiv1boardsidswimlane-custom-fields) |
+| `swimlane_custom_field.updated` | Definition renamed, retyped, or its choices/pinning/visibility/number format/choice colors/thresholds (1.3+) changed | Full swimlane field definition object |
 | `swimlane_custom_field.deleted` | Definition deleted (and every swimlane value with it) | `{ "swimlane_custom_field_uid": <string> }` |
-| `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
-| `swimlane_custom_field.bulk_updated` | *(1.3+)* One write changed several definitions at once. | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` |
+| `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<swimlane_field_definition>, ...] }` — all definitions in new order |
+| `swimlane_custom_field.bulk_updated` | *(1.3+)* One write changed several definitions at once. | `{ "swimlane_custom_fields": [<swimlane_field_definition>, ...] }` |
 
 **Yes, but:**
 
@@ -72,10 +72,10 @@ on the card and swimlane events you already handle.
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `computed_value.created` | Admin added a computed value | Full `ComputedValueDefinitionSerializer` object |
-| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope, filter behavior, grouping or share-link visibility (`show_on_share_link`) | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.created` | Admin added a computed value | Full [computed value definition object](board-computed-values.md#get-apiv1boardsidcomputed-values) |
+| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope, filter behavior, grouping or share-link visibility (`show_on_share_link`) | Full computed value definition object |
 | `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
-| `computed_value.reordered` | Position order changed (one position space for swimlane values and Summary widgets) | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
+| `computed_value.reordered` | Position order changed (one position space for swimlane values and Summary widgets) | `{ "computed_values": [<computed_value_definition>, ...] }`, all definitions in new order |
 
 Deleting one field or label also affects computed values:
 

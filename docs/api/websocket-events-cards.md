@@ -6,17 +6,17 @@ Card events, the `override`, `entry_unmet` and `sibling_positions` fields, and w
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `card.created` | New card created | Full `CardSerializer` object |
-| `card.updated` | A card's content changed (see below) | Full `CardSerializer` object |
+| `card.created` | New card created | Full [card object](card-crud.md#get-apiv1boardsboard_idcardsid) |
+| `card.updated` | A card's content changed (see below) | Full card object |
 | `card.deleted` | Card deleted | `{ "card_uid": <string> }` |
-| `card.moved` | Card moved to a different column or swimlane, or reordered within its cell | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer>, "sibling_positions": [{ "id", "position", "version" }, ...] }` |
+| `card.moved` | Card moved to a different column or swimlane, or reordered within its cell | `{ "card": <card>, "movement": <movement>, "sibling_positions": [{ "id", "position", "version" }, ...] }`; `movement` is shaped as in [movement history](card-history.md#get-apiv1boardsboard_idcardsidmovements) |
 | `card.archived` | Card archived | `{ "card_uid": <string> }` |
-| `card.unarchived` | Card restored from archive | Full `CardSerializer` object |
+| `card.unarchived` | Card restored from archive | Full card object |
 | `card.children_changed` | Since 1.3: something changed about a child of a parent card on this board | `{ "parent_id": <int> }`, ids only |
 | `card.parent_changed` | Since 1.3: these cards' parent link or sibling counts changed | `{ "card_ids": [<int>, ...] }`, ids only |
 | `card.children_bulk_changed` | Since 1.3: one change on a child board affected what its parents' boards show | `{ "parent_ids": [<int>, ...] }`, ids only |
 | `card.bulk_updated` | Since 1.3: one write changed more cards on this board than it is worth a `card.updated` frame each, or brought back hidden dimension plans | `{ "card_ids": [], "reload": true }`, ids only |
-| `card.extension_changed` | Since 1.3 (#2452): a card extension's section was edited on this card | `{ "card_id": <int> }`, id only |
+| `card.extension_changed` | Since 1.3: a card extension's section was edited on this card | `{ "card_id": <int> }`, id only |
 
 **Yes, but:**
 

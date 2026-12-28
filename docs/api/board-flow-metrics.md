@@ -593,7 +593,7 @@ Blocked time inside the range, under the same filters as every other metric.
 - `columns` lists every current column in position order, by the column the card was in when it was blocked.
 - `reasons` lists the top ten reasons by days, then blocks, then name. Reasons that differ only in capitals or spacing are one reason, shown with its newest spelling. `reason_count` is how many distinct reasons there were before the cap.
 - `blocked_now` is the cards, not archived and not in a done column, that are blocked now, manually or by a relation.
-- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range. A block never counts while the card is in a done column, and counts again from a reopen (#2775, as in the [`analytics/` `blocked` object](board-analytics.md#get-apiv1boardsidanalytics)).
+- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range. A block never counts while the card is in a done column, and counts again from a reopen (as in the [`analytics/` `blocked` object](board-analytics.md#get-apiv1boardsidanalytics)).
 
 The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](board-analytics.md#get-apiv1boardsidanalytics) keeps its own shape, rounded and keyed by column name.
 

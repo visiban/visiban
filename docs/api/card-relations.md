@@ -403,7 +403,7 @@ registered or visible to you.
 | `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |
 | `value` | Typed as above, or `null` (not set). |
 | `display` | Optional preformatted read string, at most 200 characters, shown instead of `value`. |
-| `editable` | *(#2452)* `true` when you may edit this field on this card; otherwise the key is omitted, never `false`. |
+| `editable` | `true` when you may edit this field on this card; otherwise the key is omitted, never `false`. |
 
 Limits and exceptions:
 
@@ -417,7 +417,7 @@ on the card payload, `/full/`, the card list, MCP, export or the public share.
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/extensions/{ext_id}/`
 
-*Since 1.3 (#2452).* **Experimental**, like the read above. Edits one section's fields.
+*Since 1.3.* **Experimental**, like the read above. Edits one section's fields.
 
 **Minimum role:** the extension's own `edit_min_role`, never below `member` and
 never below its `min_role`. As for the card itself, a `member` may edit only on a card they

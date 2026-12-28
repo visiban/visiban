@@ -337,7 +337,7 @@ Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not 
 ### `GET /api/v1/boards/{id}/needs-reassignment/`
 
 !!! warning "Experimental in 1.3"
-    This endpoint may change in a minor release. It is listed in `scripts/compat-baseline/experimental.json` and is not covered by the 1.x compatibility promise until it is declared stable.
+    This endpoint may change in a minor release. It is not covered by the 1.x compatibility promise until it is declared stable.
 
 The flagged cards on one board, for the in-board cue. **Board admins only**: your current role on the board must be admin, or you must be a site admin.
 

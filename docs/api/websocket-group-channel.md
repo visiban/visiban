@@ -27,19 +27,19 @@ The server checks that the user is a member of the group or one of its ancestors
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object |
-| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed, or its [example cards](board-crud.md#example-cards) were cleared | Full `BoardSerializer` object |
+| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full [board object](board-crud.md#get-apiv1boardsid) |
+| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed, or its [example cards](board-crud.md#example-cards) were cleared | Full board object |
 | `board.deleted` | Board deleted, or moved out of this group | `{ "board_uid": <string> }`, plus `board_id` on move-out |
 | `board.star_changed` | A board in this group was starred or unstarred | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
-| `group.created` | Subgroup created under this group, or this group itself created | Full `GroupSerializer` object |
-| `group.updated` | The group or its listing changed (see below) | Full `GroupSerializer` object |
+| `group.created` | Subgroup created under this group, or this group itself created | Full [group object](group-crud.md#get-apiv1groupsid) |
+| `group.updated` | The group or its listing changed (see below) | Full group object |
 | `group.deleted` | Group deleted | `{ "id": <int> }` |
 | `group.star_changed` | This group was starred or unstarred | `{ "id": <int>, "user_id": <int>, "is_starred": <bool> }` |
-| `group.label.created` | Group shared label created | Full `GroupLabelSerializer` object |
-| `group.label.updated` | Group shared label renamed or recolored | Full `GroupLabelSerializer` object |
+| `group.label.created` | Group shared label created | Full [group label object](group-crud.md#get-apiv1groupsidlabels) |
+| `group.label.updated` | Group shared label renamed or recolored | Full group label object |
 | `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
-| `member.added` | User joined this group via an invite link | Full `GroupMembershipSerializer` object |
-| `member.updated` | Group membership role changed | Full `GroupMembershipSerializer` object; *(1.3+)* for an inherited row, `id` is `null` |
+| `member.added` | User joined this group via an invite link | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
+| `member.updated` | Group membership role changed | Full group membership object; *(1.3+)* for an inherited row, `id` is `null` |
 | `member.removed` | User removed from this group | `{ "user_id": <int> }` |
 | `invite_link.created` | An invite link for this group was emailed to someone (new in 1.2) | `{ "id": <int> }` |
 | `invite_link.revoked` | An invite link for this group was revoked | `{ "id": <int> }` |

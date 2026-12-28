@@ -1,6 +1,6 @@
 # Replay missed board changes with one cursor request
 
-`GET /api/v1/boards/{id}/events/?after=<cursor>` returns what happened on a board after that event id, in order. Use the last row `id` the feed itself returned (it equals `next_cursor` when a page has one; after an empty page, keep the `after` you sent). A WebSocket frame's `event_id` is not a gap-free cursor, so never resume from one ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
+`GET /api/v1/boards/{id}/events/?after=<cursor>` returns what happened on a board after that event id, in order. Use the last row `id` the feed itself returned (it equals `next_cursor` when a page has one; after an empty page, keep the `after` you sent). A WebSocket frame's `event_id` is not a gap-free cursor, so never resume from one.
 
 ```bash
 curl -H "Authorization: Token $TOKEN" \
@@ -507,7 +507,7 @@ Every outside consumer writes the same loop: hold a cursor, page the feed, save 
 
 **Late-committing rows.** Ids follow insertion, not commit (see [Event coverage](#event-coverage)). Against a 1.3 or later server the feed never hands out a page that reaches past an event still committing, so the clients' cursor never skips one, and they need no overlap option. Against an earlier server a paging reader can step past a row that commits a moment later and never see it; a consumer that needs every row there can re-read a short overlap itself and deduplicate on `id`.
 
-**Verifying webhooks.** The same packages include `verify_signature` / `verifySignature` for [webhook deliveries](webhooks.md#verifying-signatures). It is **experimental** until the webhooks API is declared stable ([#2070](https://gitlab.com/visiban/visiban/-/issues/2070)). In TypeScript it lives in the separate `@visiban/client/webhooks` entry point, so the main entry stays free of `node:crypto` and browser-safe.
+**Verifying webhooks.** The same packages include `verify_signature` / `verifySignature` for [webhook deliveries](webhooks.md#verifying-signatures). It is **experimental** until the webhooks API is declared stable. In TypeScript it lives in the separate `@visiban/client/webhooks` entry point, so the main entry stays free of `node:crypto` and browser-safe.
 
 **Tested against a real server.** CI runs both packages' live tests against a booted backend: see [how the clients are tested](../development/testing.md#change-feed-client-jobs).
 

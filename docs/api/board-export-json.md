@@ -351,7 +351,7 @@ This covers the JSON export and does not promise byte-identical files.
 }
 ```
 
-**Per-card `references` and `attachments`** <span class="vb-version" title="Added in 1.3">1.3+</span>. Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
+**Per-card `references` and `attachments`** *(1.3+)*. Additive keys on every card: `schema_version` stays `2`, an older importer ignores them, and a file without them imports as before.
 
 ```json
 {
@@ -386,7 +386,9 @@ Limits and exceptions:
 The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
 
 ## `GET /api/v1/boards/{id}/export/?format=zip`
-<span class="vb-version" title="Added in 1.3">1.3+</span> Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Export the board with its card files as a zip, streamed (`application/zip`, `Content-Disposition: attachment; filename="<board-slug>-<YYYYMMDD>-<HHMM>.zip"`, `Cache-Control: no-store`). The archive holds `board.json` (the JSON export above), `manifest.json` (`format_version` `1`, and for each file its `sha256` and `size`) and `files/<sha256>`, one member per distinct file. For the user-facing description and the archive format guarantees see [Export and import](../features/export-import.md#export-with-files).
 
 **Permission:** the same gate as the other formats: board membership and the `export_min_role` threshold (`403` with `code: "export_restricted"`; owners and site admins bypass; no access is `404`).
 

@@ -400,4 +400,4 @@ The header is not itself signed, so anything on the path could append a value. T
 
 ## Stability
 
-These endpoints are new in 1.3. The endpoints, the subscription object, the delivery headers, the body shape and the signature scheme may change in a 1.3 pre-release, and become part of the 1.x contract at 1.3.0 GA ([#2070](https://gitlab.com/visiban/visiban/-/issues/2070)). The delivery body is a change-feed row, so it follows the [change feed's stability rules](events.md#stability-and-versioning).
+These endpoints are new in 1.3. The endpoints, the subscription object, the delivery headers, the body shape and the signature scheme may change in a 1.3 pre-release, and become part of the 1.x contract at 1.3.0 GA. The delivery body is a change-feed row, so it follows the [change feed's stability rules](events.md#stability-and-versioning).

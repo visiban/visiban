@@ -19,7 +19,7 @@ Export the board. CSV is the default; append `?format=json` for a JSON dump. `?f
 
 | Parameter | Values | Default | Description |
 |---|---|---|---|
-| `format` | `csv`, `json`, `zip` | `csv` | Response format; `zip` is <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `format` | `csv`, `json`, `zip` | `csv` | Response format; `zip` *(1.3+)* |
 
 **Yes, but:**
 
@@ -37,13 +37,13 @@ The suggested filename is `<board-slug>-<YYYYMMDD>-<HHMM>.<csv|json>`, for examp
 
 Requires board membership; a caller with no access gets `404 Not Found`, as for a missing board. A member whose role is below the board's `export_min_role` gets `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
 
-<a id="csv-formula-escaping"></a>**Formula escaping.** <span class="vb-version" title="Changed in 1.3">1.3+</span> A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A text cell that starts with one of these, or with one or more apostrophes followed by one of them, is written with one extra apostrophe (`'`) in front: `-5 degrees` is written `'-5 degrees`, and `'=x` is written `''=x`. No character is removed, and the [CSV importer](board-import.md#csv-formula-escaping) takes the apostrophe off again. A spreadsheet or script that reads the file sees the apostrophe. Number and checkbox custom field values are written as stored. `Movement History` starts with a timestamp, so the names inside it are not escaped.
+<a id="csv-formula-escaping"></a>**Formula escaping.** *Changed in 1.3.* A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A text cell that starts with one of these, or with one or more apostrophes followed by one of them, is written with one extra apostrophe (`'`) in front: `-5 degrees` is written `'-5 degrees`, and `'=x` is written `''=x`. No character is removed, and the [CSV importer](board-import.md#csv-formula-escaping) takes the apostrophe off again. A spreadsheet or script that reads the file sees the apostrophe. Number and checkbox custom field values are written as stored. `Movement History` starts with a timestamp, so the names inside it are not escaped.
 
 **CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column`, then `References` last
 
-`Sub-column` <span class="vb-version" title="Added in 1.3">1.3+</span> is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it and creates no sub-columns, so a board imported from CSV has none; use the JSON export to keep sub-columns and each card's position in them.
+`Sub-column` *(1.3+)* is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it and creates no sub-columns, so a board imported from CSV has none; use the JSON export to keep sub-columns and each card's position in them.
 
-`References` <span class="vb-version" title="Added in 1.3">1.3+</span> is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
+`References` *(1.3+)* is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`. Since 1.2, a record created by a board import with history has `<moved_by>` followed by ` (imported, originally <name>)`, or ` (imported)` when the import file named nobody.
 
@@ -55,7 +55,7 @@ Also since 1.2, one column is appended per [swimlane custom field](board-swimlan
 
 The distinct `Swimlane Custom: ` prefix (rather than reusing `Custom: `) is required: a card field and a row field may share a `name`, and a shared prefix would produce identical headers. A field with `is_admin_only: true` produces no column for an exporter below `admin`, so its existence is not disclosed (the rule `contact_email`/`notes` already follow in this export).
 
-A [dimension](../features/dimension-fields.md#dimension-fields-13)'s value is an ordinary `Custom: <field name>` column. Its [plan](cards.md#dimension-plans-since-13) (owner, next action, target date) has no column, by decision (#2715; see [Decision record](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). The JSON export carries plans.
+A [dimension](../features/dimension-fields.md#dimension-fields-13)'s value is an ordinary `Custom: <field name>` column. Its [plan](cards.md#dimension-plans-since-13) (owner, next action, target date) has no column, by decision (see [Decision record](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)). The JSON export carries plans.
 
 ### `GET /api/v1/boards/{id}/export-history/`
 Return recent successful board exports for audit. Requires board `admin` or `site_admin`; the owner always resolves to `admin`.
@@ -114,7 +114,7 @@ A CSV export is recorded before its first byte is sent (since 1.3), because a do
 
 ### `POST /api/v1/boards/{id}/preview/`
 
-*(Experimental in 1.3; listed in `scripts/compat-baseline/experimental.json`, so the shape may change in a minor release. See [Preview as a member](../features/preview-as-a-member.md).)*
+*(Experimental in 1.3, so the shape may change in a minor release. See [Preview as a member](../features/preview-as-a-member.md).)*
 
 Describe how the board renders for one member, without reading as them. The response carries only the subject's role and two view settings.
 

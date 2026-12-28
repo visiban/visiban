@@ -112,7 +112,7 @@ Limits and exceptions:
 
 ### Import with files (since 1.3)
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexportformatzip) as `file`.
+Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexportformatzip) as `file`.
 
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
@@ -149,7 +149,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
 Errors in `board.json` itself return the JSON import errors above (`invalid_import`, `limit_exceeded`, ...). A refused import creates no board and keeps no files.
 
-The `201` response's `import_summary` gains a `files` object <span class="vb-version" title="Added in 1.3">1.3+</span>, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
+The `201` response's `import_summary` gains a `files` object *(1.3+)*, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
 
 ```json
 {
@@ -384,7 +384,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
   `[{"column": "Custom: Points", "field_type": "number"}]` (empty when nothing was typed;
   absent when the option was not `true`).
 
-- <a id="csv-formula-escaping"></a>**Formula escaping is undone.** <span class="vb-version" title="Changed in 1.3">1.3+</span>
+- <a id="csv-formula-escaping"></a>**Formula escaping is undone.** *Changed in 1.3.*
   This applies to every cell, not only custom fields. A cell whose first character is an
   apostrophe, where one or more apostrophes are followed by `=`, `+`, `-`, `@`, a tab or a
   carriage return, loses one apostrophe: `'-5` imports as `-5`, and `''=x` as `'=x`. Every
@@ -416,7 +416,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
   [dimension](../features/dimension-fields.md#dimension-fields-13), so a dimension's column
   imports as an ordinary field, and no [dimension plan](cards.md#dimension-plans-since-13)
   is created. A header the importer does not know, such as a hand-added plan column, is
-  ignored (#2715, decided; see
+  ignored (decided; see
   [Decision record](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)).
   Use JSON to keep dimensions and their plans.
 - **Blank cells** create no value. A value longer than 500 characters, one containing a NUL
