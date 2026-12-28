@@ -5,6 +5,13 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
+      // #1216: system fonts on purpose (frontend/CLAUDE.md § Typography). These
+      // are Tailwind 3.4's default stacks, pinned so an upgrade cannot change
+      // the typeface unnoticed. Body text takes its stack from src/index.css.
+      fontFamily: {
+        sans: ["ui-sans-serif", "system-ui", "sans-serif", '"Apple Color Emoji"', '"Segoe UI Emoji"', '"Segoe UI Symbol"', '"Noto Color Emoji"'],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", '"Liberation Mono"', '"Courier New"', "monospace"],
+      },
       colors: {
         // Semantic design tokens (#183). The RGB-channel `<alpha-value>` pattern
         // is required so `/50`, `/10`, `/20` opacity modifiers keep working.
