@@ -107,6 +107,7 @@ There are **five** ways to build an index or a uniqueness constraint in a Django
 | `unique=True` on a field in `AddField` / `AlterField` | yes | `boards/0018_add_stable_uids` |
 | `AlterUniqueTogether` / `AlterIndexTogether` | yes | `boards/0043_column_unique_name_per_board` |
 | raw `CREATE INDEX` in `RunSQL` / `RunPython` | yes, unless it says `CONCURRENTLY` | `boards/0030_card_trigram_search_indexes` |
+| raw `ADD CONSTRAINT ... FOREIGN KEY` or `ADD FOREIGN KEY` in `RunSQL` / `RunPython` (#2639) | yes, unless that constraint says `NOT VALID` | `boards/0121_cardactivity_board_fk_not_valid` (the accepted form) |
 | `db_index=True` / `unique=True` inside `CreateModel` | **no** | the table is new — no rows, no readers |
 | `Meta.indexes` / `Meta.constraints` in `CreateModel` `options` | **no** | same reason — built with the new table (e.g. `boards/0061_add_card_external_ref`) |
 | `AddIndex` under `SeparateDatabaseAndState(state_operations=...)` | **no** | state only, emits no DDL |
@@ -574,11 +575,14 @@ The `# constraint-safe:` comment convention used elsewhere on this page doesn't 
 
 ### Teaching the checker to see this
 
-`check_migration_concurrency` now flags the one `AddField` shape whose constraint is
+`check_migration_concurrency` flags the one `AddField` shape whose constraint is
 validated inline: a constrained foreign key added with a default (#2620, see
-[Foreign keys](#foreign-keys)). It still doesn't flag a hand-written `ADD CONSTRAINT ...
-FOREIGN KEY` without `NOT VALID` in `RunPython`/`RunSQL`; review catches that one
-([#2639](https://gitlab.com/visiban/visiban/-/issues/2639)).
+[Foreign keys](#foreign-keys)). It also flags a hand-written `ADD CONSTRAINT ...
+FOREIGN KEY`, or a bare `ADD FOREIGN KEY`, without `NOT VALID` in `RunSQL` or
+`RunPython` (#2639). It reads f-strings and `+` concatenation as one string, ignores
+SQL comments, and takes `# concurrency-exempt: <reason>` on the lines above the
+string. SQL assembled another way, such as with `"".join(...)`, isn't seen, so
+review still has to catch that.
 
 One optional follow-up remains, out of scope for this page:
 

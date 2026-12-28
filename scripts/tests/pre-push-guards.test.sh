@@ -46,6 +46,12 @@ for s in check-script-tests-wired.sh check-migration-numbering.sh check-docs-ver
   printf '#!/usr/bin/env bash\n[ "${STUB_FAIL:-}" = "%s" ] && exit 1\nexit 0\n' "$s" >"$FX/scripts/$s"
   chmod +x "$FX/scripts/$s"
 done
+# The bundle rows (#2869) name many scripts: stub each one not stubbed above.
+for f in $(grep -oE '(scripts|backend)/[A-Za-z0-9_./-]*(\.py|\.sh|cost-ledger)' "$SCRIPT" | sort -u); do
+  [[ -e "$FX/$f" ]] && continue
+  mkdir -p "$FX/$(dirname "$f")"
+  case "$f" in *.sh) printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/$f" ;; *) : >"$FX/$f" ;; esac
+done
 # CI file fixture: the real job names, regenerated from the guard table.
 bash "$SCRIPT" --list | cut -f2 | sed "s/:subset//" | sort -u | sed 's/$/:/' >"$FX/.gitlab-ci.yml"
 export STUB_FAIL=""
@@ -100,10 +106,10 @@ STUB_FAIL=check-migration-numbering.sh run --files-from "$TMP/files"
 expect "a migration collision fails naming migration-numbering" 1 "FAIL                 migration-numbering (CI job: migration-numbering-check)"
 files .claude/skills/wave/SKILL.md
 run --files-from "$TMP/files"
-expect_ran "a SKILL.md change runs skill-positionals" "docs-version-accuracy skill-positionals"
+expect_ran "a SKILL.md change runs skill-positionals" "cost-ledger docs-version-accuracy hook-tests skill-positionals"
 files .claude/hooks/x.sh
 run --files-from "$TMP/files"
-expect_ran "a hook script change runs pipefail-grep-q" "docs-version-accuracy pipefail-grep-q"
+expect_ran "a hook script change runs pipefail-grep-q" "docs-version-accuracy hook-tests pipefail-grep-q"
 files changelog.d/2991.fixed.md
 run --files-from "$TMP/files"
 expect_ran "a changelog fragment runs changelog-markup (#2991)" "changelog-markup docs-version-accuracy"
@@ -188,6 +194,20 @@ expect "an untracked new file runs rbac-coverage" 0 "pass                 rbac-c
 rm -f "$GX/backend/groups/views.py"
 RC=0; bash "$SCRIPT" --root "$GX" --base HEAD~1 >"$TMP/out" 2>&1 || RC=$?
 expect "a committed change vs --base still runs rbac-coverage" 0 "pass                 rbac-coverage"
+
+echo "bundle-job rows are written as CI writes them (#2869)"
+missing="" TAB=$'\t'
+eval "$(awk '/^GUARDS=\(/,/^\)/' "$SCRIPT")"
+for g in "${GUARDS[@]}"; do
+  IFS=$'\t' read -r n _ _ c <<<"$g"
+  case "$n" in *-tests|wt-forge-timeout|nginx-security-headers-static|compose-scripts|cost-ledger|sonar-scripts|release-scripts|image-and-chart-selftests|python-selftests*) ;; *) continue ;; esac
+  # compose-scripts loops nothing: each command must be a line of the CI file.
+  while IFS= read -r one; do
+    one="${one# }"; one="${one#needs-django }"; [ -n "$one" ] || continue
+    grep -qF -- "$one" "$REPO_ROOT/.gitlab-ci.yml" || missing="$missing [$n: $one]"
+  done <<<"${c// ;; /$'\n'}"
+done
+if [ -z "$missing" ]; then ok "every bundle-row command appears in .gitlab-ci.yml"; else bad "not in .gitlab-ci.yml:$missing"; fi
 
 echo "drift against .gitlab-ci.yml"
 sed -i.bak '/^rbac-coverage:/d' "$FX/.gitlab-ci.yml"
