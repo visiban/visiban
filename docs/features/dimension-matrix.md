@@ -4,8 +4,6 @@
 
 The matrix shows one row per card and one column per [check](dimension-fields.md#dimension-fields-13), such as a security review. The API calls a check a dimension.
 
-**Why it matters:** you can see which checks are open, stuck or unassigned across cards.
-
 ## Matrix view
 
 <a id="dimension-matrix"></a>
