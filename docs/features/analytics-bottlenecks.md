@@ -22,7 +22,11 @@ Medians here are the nearest-rank 50th percentile: see [how medians are counted]
 - Each chart's summary says what the color means, and its table view has a group column, so color is never the only cue. **Cumulative flow** does not change.
 - Up to five groups get a color. With more, the five largest are shown and the rest collapse into a neutral **Other**.
 - **Labels:** a card with several labels is counted once in each, so the group numbers can add up to more than the board's.
-- **Custom fields:** cards with no value for the field are left out.
+- **Custom fields:** cards with no value for the field are in no group.
+- **Cycle time by a card field:** under a dropdown or checkbox field the page adds **Cycle time by** followed by the field's name (for example **Cycle time by Class**) below the cycle-time chart:
+    - One bar per choice, its median cycle time, **slowest first**, with "· 18 finished" after each name. A checkbox reads **Yes** and **No**. The names are plain text, not filters.
+    - A choice with fewer than 5 finished cards shows "Not enough cards (3 of 5)" and no bar.
+    - **Other · N** (the choices past the five largest) comes next, and **No value** comes last with a hollow dot, for finished cards with no value. It is left out when there are none.
 - When no card in the view has a value to break down by, a status line replaces the legend ("No cards in this view have a swimlane to break down by.", or the same for label or the field) and the charts stay uncolored.
 - **Swimlanes count at the time of the work** (*changed in 1.3*): counts follow the swimlane the card was in at the moment they are dated by. Blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane.
     - A finished card counts under the swimlane it entered the done column in, and a card that moved to another swimlane after it finished stays with the first.

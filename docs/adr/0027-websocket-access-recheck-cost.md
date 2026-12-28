@@ -44,6 +44,8 @@ The window is the documented revocation bound: `docs/api/websockets.md` § Acces
 
 **Note (2026-12-26):** the `ws_access_recheck` scenario now covers this; its p95 budget is pending in #2008.
 
+**Note (2026-12-27):** the budget is set: 480 ms p95, from one scheduled run on the load-test host (job 19334458775, p95 342.5 ms).
+
 **Implemented on branch `feat/1743-broadcast-decide-whether-group-join-and-`:** this record and the [WebSocket access re-check load](../administration/sizing.md#websocket-access-re-check-load) section of the sizing page.
 
 **2026-12-26:** the owner accepted the recommended option (E): the WebSocket access re-check window stays as it is.

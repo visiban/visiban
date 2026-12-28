@@ -1384,7 +1384,8 @@ class Card(models.Model):
             # viewer of one board; a viewer of several can get a scan or a
             # BitmapOr. In a scan ILIKE costs more per row than UPPER(col) LIKE
             # (it folds case per row). Figures: docs/development/nightly-load-test-query-plans.md
-            # (#2063). Board search-as-you-type has no minimum term length.
+            # (#2063). Board search and GET /api/v1/cards/?search= have no minimum
+            # term length (owner ruling 2026-12-27, #2063).
             # Requires: CREATE EXTENSION IF NOT EXISTS pg_trgm (migration 0030).
             GinIndex(fields=["title"], name="card_title_trgm_idx", opclasses=["gin_trgm_ops"]),
             GinIndex(fields=["description"], name="card_desc_trgm_idx", opclasses=["gin_trgm_ops"]),

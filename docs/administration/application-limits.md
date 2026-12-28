@@ -90,6 +90,6 @@ Each row links to the page that holds the measurement and says how it was taken.
 - Simultaneous WebSocket connections at the counts in the scaling guide.
 - Any size at or above the "approaching limit" column of the scaling guide.
 
-**Import timing:** see [Import limits](limits-import.md#import-limits) and #3164 for any figure recorded there. This page makes no import-time claim.
+**Import timing:** see [Import limits](limits-import.md#import-limits). This page makes no import-time claim.
 
 The laptop and shared-machine figures are for comparing versions, not for capacity planning. For planning, use the [Sizing](sizing.md) tiers and measure your own instance.

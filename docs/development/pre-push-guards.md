@@ -3,7 +3,7 @@
 
 Run `bash scripts/pre-push-guards.sh` before every push. It runs each repo guard script whose CI trigger paths match your changed files, using the same commands CI runs, and prints one line per guard (#2864).
 
-**Why it matters:** Guards such as `rbac-coverage`, `broadcast-deferral`, and `serializer-ts-parity` run only in CI. A missed entry (a new broadcast helper absent from `NOT_A_GATE_NAMES`, a `record_board_event` in a loop) cost a full pipeline each, though the scripts take seconds.
+Guards such as `rbac-coverage`, `broadcast-deferral`, and `serializer-ts-parity` run only in CI. A missed entry (a new broadcast helper absent from `NOT_A_GATE_NAMES`, a `record_board_event` in a loop) cost a full pipeline each, though the scripts take seconds.
 
 **Yes, but:** It checks only the guards in its table, and the table mirrors each job's `rules:changes` by hand. Green locally does not replace the pipeline. See [What it does not cover](#not-covered).
 

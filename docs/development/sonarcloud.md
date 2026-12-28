@@ -5,7 +5,7 @@
 
 **Why it matters:** Contributors and maintainers need to know what Sonar checks, how coverage gets to it, and what the quality policy is.
 
-**Go deeper:** For the operational side, skip to the [token](#sonar_token), the [pipeline schedule](#the-pipeline-schedule), and [what to do when the nightly run is yellow](#when-the-nightly-sonarscan-is-yellow). The token's owner and expiry are not recorded anywhere yet, so the first sign of an expired token is a yellow job.
+For the operational side, skip to the [token](#sonar_token), the [pipeline schedule](#the-pipeline-schedule), and [what to do when the nightly run is yellow](#when-the-nightly-sonarscan-is-yellow). The token's owner and expiry are not recorded anywhere yet, so the first sign of an expired token is a yellow job.
 
 ## What runs and when
 
@@ -49,7 +49,8 @@ produces. `sonar:scan` declares `needs:` on both producer jobs with `artifacts: 
 | `backend/coverage.xml` | `backend-test-coverage` | Cobertura XML | `sonar.python.coverage.reportPaths` |
 | `frontend/coverage/lcov.info` | `frontend-test` | LCOV | `sonar.javascript.lcov.reportPaths` |
 
-**Watch out:** The scanner runs from the repository root, and neither report resolves from there as emitted. Left alone, it reads the report, resolves zero files, and reports 0.0% coverage with no error. `scripts/sonar-scan.sh --prep-only` writes a rewritten copy of each report, and `sonar-project.properties` points at the copies:
+!!! warning "Unrewritten reports read as 0% coverage"
+    The scanner runs from the repository root, and neither report resolves from there as emitted. Left alone, it reads the report, resolves zero files, and reports 0.0% coverage with no error. `scripts/sonar-scan.sh --prep-only` writes a rewritten copy of each report, and `sonar-project.properties` points at the copies:
 
 | Original | Rewritten copy | Rewrite | Why |
 |---|---|---|---|
@@ -90,7 +91,8 @@ in `sonar-project.properties`:
 
 - **`scripts/**`, `backend/scripts/**`:** None of it ships in an image or bundle, and no test runner instruments it.
 
-**Watch out:** Nothing under product source is excluded to reach a number. If you are tempted to add an exclusion because a file is hard to cover, write the test instead.
+!!! warning "Do not exclude source to reach a number"
+    Nothing under product source is excluded to reach a number. If you are tempted to add an exclusion because a file is hard to cover, write the test instead.
 
 **`sonar.issue.ignore.multicriteria.*`** silences one rule for one path, for findings that were triaged and confirmed as false positives.
 
@@ -100,7 +102,7 @@ in `sonar-project.properties`:
 
 See [Suppression Markers § SonarCloud suppressions](suppressions.md#sonarcloud-suppressions).
 
-**Yes, but:** These properties apply only to CI-based analysis (the `sonar:scan` job and a local `scripts/sonar-scan.sh` run). SonarCloud's Automatic Analysis ignores `sonar-project.properties`, so it must stay off for this project.
+These properties apply only to CI-based analysis (the `sonar:scan` job and a local `scripts/sonar-scan.sh` run). SonarCloud's Automatic Analysis ignores `sonar-project.properties`, so it must stay off for this project.
 
 When you add a Django app that has a `tests/` directory, add that directory to `sonar.tests` and keep it in step with the `backend/*/tests/**` exclusion. The two lists are maintained by hand.
 
@@ -345,7 +347,7 @@ The Sonar job rides on the **Nightly** schedule shared with the CVE/OSV scans, t
 **Watch out:** Schedules are GitLab project configuration, not files in the repository, so a deleted or
 deactivated schedule leaves no commit to review.
 
-**Go deeper:** The full table of what each schedule runs is in [Scheduled CI pipelines](ci-gates-schedules.md).
+The full table of what each schedule runs is in [Scheduled CI pipelines](ci-gates-schedules.md).
 
 ### Create or restore it
 
@@ -389,9 +391,10 @@ pipeline** on `main` with `SONAR_SCHEDULED=true`. Then:
 
 ## When the nightly `sonar:scan` is yellow
 
-**Watch out:** `sonar:scan` is `allow_failure: true`, so it never makes the pipeline red, and nothing alerts
-on it. Check the schedule's pipeline history periodically, or the dashboard's last-analysis
-date.
+!!! warning "A failed scan never turns the pipeline red"
+    `sonar:scan` is `allow_failure: true`, so it never makes the pipeline red, and nothing alerts
+    on it. Check the schedule's pipeline history periodically, or the dashboard's last-analysis
+    date.
 
 To diagnose a yellow job, read its log and match the symptom:
 
@@ -424,7 +427,7 @@ guard pass.
 
 The policy is **no unreviewed hotspots**.
 
-**Why it matters:** SonarCloud security hotspots are code that is security-sensitive but not necessarily wrong. A
+SonarCloud security hotspots are code that is security-sensitive but not necessarily wrong. A
 human must decide, and the dashboard counts unreviewed ones against the Security Review
 rating.
 

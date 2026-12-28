@@ -22,7 +22,7 @@ its serializer (a bare `Response({...})` from an error path, an `@action` method
 endpoint) can be syntactically valid in the document while describing a response the server
 never sends.
 
-**How it works:** [#1080](https://gitlab.com/visiban/visiban/-/issues/1080) closes that gap with a
+[#1080](https://gitlab.com/visiban/visiban/-/issues/1080) closes that gap with a
 second job, `backend-schema-fuzz`, that boots a real backend against seeded demo data
 (`manage.py seed_demo_data`), authenticates as a normal, non-admin board member (see
 `accounts/management/commands/provision_fuzz_token.py` — it refuses to mint a token for a
@@ -62,14 +62,14 @@ The partitions live in `scripts/fuzz_partitions.py`. Before fuzzing, every shard
 
 The matrix half of that check also runs, with the partition self-test, in the `fuzz-baseline-unobserved-selftest` job, which fires on a CI-file-only change that the shard jobs skip.
 
-**Why it matters:** an operation can never go unfuzzed, or be fuzzed twice,
+An operation can never go unfuzzed, or be fuzzed twice,
 without a job turning red.
 
-**By the numbers:** Each shard has `FUZZ_MAX_TIME=300`, so the total budget is
+Each shard has `FUZZ_MAX_TIME=300`, so the total budget is
 900 seconds against 600 before, and the wall clock drops to about 300 seconds plus boot.
 `FUZZ_MAX_TIME` is the one knob for retuning the budget.
 
-**How it works:** To change the partitions, edit
+To change the partitions, edit
 `PARTITIONS` in the script and the matrix's `FUZZ_SHARD` list together; the check fails until
 they agree. Each shard fuzzes against `backend/schemathesis-baseline.json` filtered to its own
 partition. That keeps `st run`'s unobserved count and the after-script listing below from
@@ -82,7 +82,8 @@ seed, token, checks, and `backend/schemathesis-baseline.json` are shared, becaus
 and the MR job both `extends:` the same hidden template (`.backend-schema-fuzz-base`).
 It gets a fresh seed each night, printed the same way.
 
-**Watch out:** It is `allow_failure: true` so a finding does not turn the shared Nightly pipeline red. A finding is still a real defect: when the fuzz itself ran and failed, the job files one tracking issue titled `backend-schema-fuzz-deep: nightly schema-fuzz finding`, or comments on it if it is already open. That needs a `FUZZ_DEEP_API_TOKEN` (or `KAIZEN_API_TOKEN`) CI variable with `api` scope.
+!!! warning "A green pipeline can hide a fuzz finding"
+    It is `allow_failure: true` so a finding does not turn the shared Nightly pipeline red. A finding is still a real defect: when the fuzz itself ran and failed, the job files one tracking issue titled `backend-schema-fuzz-deep: nightly schema-fuzz finding`, or comments on it if it is already open. That needs a `FUZZ_DEEP_API_TOKEN` (or `KAIZEN_API_TOKEN`) CI variable with `api` scope.
 
 Without one, the job log shows what would have been filed.
 
@@ -91,7 +92,7 @@ Every fuzz job also writes the JSON run report (`schemathesis-report.json`, a jo
 `after_script` runs `scripts/fuzz_baseline_unobserved.py`, which logs the id, operation and
 check of each unobserved baseline entry.
 
-**How it works:** It is log-only and never changes the job result. Prune an
+It is log-only and never changes the job result. Prune an
 entry from `backend/schemathesis-baseline.json` only when both an MR-style run and the deep
 nightly list it as unobserved.
 
@@ -100,11 +101,11 @@ hold a lone surrogate (U+D800..U+DFFF), so the 500 fixed in #2085 was invisible 
 the codec does not help (hypothesis still excludes surrogates), so `backend/schemathesis_surrogates.py`
 wraps the `requests` transport's JSON serializer, loaded through `schemathesis_hooks.py`.
 
-**How it works:** It runs on the way out, so the recorded `Case` keeps its valid body (schemathesis re-validates it after the scenario and a surrogate there crashes `st run`), and it acts only on cases sent as JSON: drf-spectacular declares JSON, form-urlencoded and multipart on nearly every serializer-bodied operation (only 2 of 80 are JSON-only), and a surrogate in a form body would crash the client rather than the server.
+It runs on the way out, so the recorded `Case` keeps its valid body (schemathesis re-validates it after the scenario and a surrogate there crashes `st run`), and it acts only on cases sent as JSON: drf-spectacular declares JSON, form-urlencoded and multipart on nearly every serializer-bodied operation (only 2 of 80 are JSON-only), and a surrogate in a form body would crash the client rather than the server.
 
 For about one JSON case in ten it replaces the last character of one string value with a lone surrogate, which `requests` sends as the ASCII escape `\ud800`.
 
-**By the numbers:** Reach on the current schema: 198 operations, 80
+Reach on the current schema: 198 operations, 80
 with a request body, 77 declaring JSON, 62 with a string in the JSON body, so roughly 20 injections
 in a 10-example MR run and about ten times that in the deep nightly.
 
@@ -113,7 +114,7 @@ the body, so `--seed` replay stays deterministic, and no requests are added, so 
 unchanged. A 5xx fails `status_code_conformance` like any undocumented status; a documented 400
 rejection passes.
 
-**How it works:** `boards/tests/test_schemathesis_surrogates.py` is the negative control: it runs the
+`boards/tests/test_schemathesis_surrogates.py` is the negative control: it runs the
 real `st run` CLI against a stub declaring all three media types and asserts that a handler which 500s
 on a surrogate fails the run and one that rejects it passes, that form and multipart cases are never
 mutated, and that `schemathesis_hooks.py` really imports and registers the hook.
@@ -168,8 +169,9 @@ password the fuzzer cannot supply and answer `400`. The flag is off by default a
 throwaway CI databases only. On a real social-only account, a usable password would lift the
 verified-email gate on password reset.
 
-**Watch out:** A run
-of `401`s in a fuzz job means the token stopped authenticating. It is not an API finding.
+!!! warning "A run of 401s is not a finding"
+    A run
+    of `401`s in a fuzz job means the token stopped authenticating. It is not an API finding.
 
 **Server output is a job artifact, not job log.** All three fuzz jobs redirect `runserver` output (one access line per request, plus `django.request` lines for every 4xx/5xx) to `schema-fuzz-server.log`, kept with `when: always`. The deep run makes over 100k requests, and with that output in the job log it hit GitLab's 16 MB limit, which cut off schemathesis's summary and unobserved-baseline report (#1607).
 
@@ -196,7 +198,7 @@ shape: an object keyed by field name (or `detail`), or an array of messages
 no input of its own to refuse, but it can still answer the server-limit `400` described
 below ([#2140](https://gitlab.com/visiban/visiban/-/issues/2140)).
 
-**Why it matters:** Because it is a whole-class rule, a new
+Because it is a whole-class rule, a new
 write endpoint gets its `400` for free and never needs a per-operation baseline entry.
 
 A form body over one of Django's upload limits is in that class too:
@@ -206,15 +208,16 @@ Django raises those as a `SuspiciousOperation`, which DRF does not catch and Dja
 an HTML page, so `visiban/parsers.py` re-raises them as DRF's `ParseError` from the form parsers
 in `DEFAULT_PARSER_CLASSES` ([#2072](https://gitlab.com/visiban/visiban/-/issues/2072)).
 
-**Watch out:** A
-view that pins `parser_classes` must use those classes, not DRF's, or its oversize bodies go
-back to HTML.
+!!! warning "Pinned parser classes must be the hardened ones"
+    A
+    view that pins `parser_classes` must use those classes, not DRF's, or its oversize bodies go
+    back to HTML.
 
 A JSON body holding a lone UTF-16 surrogate (`"\ud800"`, valid JSON that PostgreSQL cannot store) is a `400` as well ([#2085](https://gitlab.com/visiban/visiban/-/issues/2085)), from `StrictJSONParser` in the same `DEFAULT_PARSER_CLASSES`. For an object body it names the first offending top-level field, `{"<field>": ["Surrogate characters are not allowed: U+D800."]}`, the message a text field already gave.
 
 It answers `{"detail": "JSON parse error - ..."}` instead when the surrogate is in a key or in a non-object body, or when that field name is not a short plain identifier (a client-chosen name is never echoed unbounded).
 
-**Yes, but:** Two differences from before: only the
+Two differences from before: only the
 first offending field is named, and a surrogate in a field the endpoint would have ignored (an
 unknown key, say) is now a `400` where it was a `200`.
 
@@ -228,11 +231,11 @@ A request whose `Content-Type` declares a `charset` that Django must not decode 
 `raw-unicode-escape`, `punycode`, `idna` and `undefined`, and any non-text codec such as `hex`,
 `base64` or `rot13`.
 
-**Why it matters:** Django decodes form fields and multipart field and file names with the declared charset, and a codec such as `utf-7` turns plain ASCII (`+2AA-`) into a lone surrogate that PostgreSQL cannot store; a multipart import with such a charset used to answer `500`.
+Django decodes form fields and multipart field and file names with the declared charset, and a codec such as `utf-7` turns plain ASCII (`+2AA-`) into a lone surrogate that PostgreSQL cannot store; a multipart import with such a charset used to answer `500`.
 
 Every other charset (ISO-8859-2, Windows-1251, Shift_JIS, GBK, KOI8-R and so on) is accepted as before, and an unknown charset name is ignored, as before. The check runs in Django middleware, so it applies to every operation Django serves (the `/mcp` mount is outside Django and never sees it); the schema hook documents the `400` error envelope on every operation.
 
-**Yes, but:** The same codec test does not apply to a
+The same codec test does not apply to a
 multipart part's own header: a part whose RFC 2231 `filename*` names a non-text codec (`hex`,
 `base64`) answers `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}`
 ([#2151](https://gitlab.com/visiban/visiban/-/issues/2151)), where it used to be a `500` (Django 5.2.19 and later decode or ignore such a codec themselves).
@@ -260,7 +263,7 @@ The branches are deliberately narrower than the validation-error shape above, wh
 object: a union with that would stop a declared `400` constraining anything, such as the coded
 query-parameter `400`'s required `detail` and `code`.
 
-**Yes, but:** The union is `anyOf`, not `oneOf`: a body
+The union is `anyOf`, not `oneOf`: a body
 such as `{"detail": "x"}` can match both the declared schema and a pre-view branch, which `oneOf`
 would reject. A declared `400` with no body (a description only) gains the validation-error body
 instead, since it never described one.

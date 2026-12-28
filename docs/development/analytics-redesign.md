@@ -5,7 +5,7 @@
 
 This page is the build spec for the redesigned Analytics tab. It records the design so that an implementer who cannot open the design canvas can still build it exactly.
 
-**Why it matters:** The current tab has three sections with three filter models, buries the bottleneck in a chart footnote, and puts the most actionable list last. The redesign answers "where is work stuck and what should I look at" before it shows a chart.
+The current tab has three sections with three filter models, buries the bottleneck in a chart footnote, and puts the most actionable list last. The redesign answers "where is work stuck and what should I look at" before it shows a chart.
 
 **Status:** Built in 1.3. The work was tracked in #2257 (page restructure) and #458 (swimlane comparison and breakdowns), both labeled `analytics-redesign` and now closed. Where this page and the app differ, the app and the UI conventions are current.
 
@@ -210,7 +210,7 @@ A breakdown colors marks by group, using the five categorical chart colors.
 - Cumulative flow does not change with a breakdown, because its color already means column.
 - **Labels:** a card with several labels counts once in each group; the legend's note says so.
 - **More than five groups** collapse to the five largest plus "Other", drawn in a neutral color.
-- **Custom fields:** card fields of type dropdown or checkbox only. Cards with no value are left out, and the note says so.
+- **Custom fields:** card fields of type dropdown or checkbox only. Cards with no value are in no group, and the note says so.
 - Filters use each card's current swimlane and labels. Breakdowns use each card's current labels and field values; a swimlane breakdown counts each sample under the swimlane the card was in when the sample is dated (completion, or now for work in progress), a dwell visit under the swimlane the card was in when it left the column, and blocked time under the swimlane it was spent in, and so does the Swimlanes tab (#2334; ADR #1532 "Filters", dated note).
 
 ## Swimlanes tab (#458)

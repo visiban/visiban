@@ -2,10 +2,10 @@
 
 Do the [one-time setup](#one-time-setup-a-maintainer-does-this-by-hand) before you expect a bump MR.
 
-**Why it matters:** Four CI scanners report vulnerable dependencies (`backend-dep-scan`,
+Four CI scanners report vulnerable dependencies (`backend-dep-scan`,
 `frontend-dep-scan`, `dep-scan-osv`, `trivy-scan`). Renovate opens the bump MR.
 
-**How it works:** It runs as the scheduled `renovate` job in `.gitlab-ci.yml`, configured by
+It runs as the scheduled `renovate` job in `.gitlab-ci.yml`, configured by
 `renovate.json` at the repo root.
 
 **Watch out:** **Status: the job is inert until the one-time setup below is done.** It needs a
@@ -78,7 +78,7 @@ should get a fragment added by hand on the Renovate branch and the label removed
 `backend/requirements.txt` only, but the Dockerfiles install the hash-pinned
 `backend/requirements.lock`, and `backend-lock-check` fails when it is stale.
 
-**How it works:** A `postUpgradeTasks` rule in `renovate.json` therefore runs `scripts/lock-backend-requirements.sh`
+A `postUpgradeTasks` rule in `renovate.json` therefore runs `scripts/lock-backend-requirements.sh`
 on every pip branch and commits `backend/requirements.lock` and `backend/requirements-build.lock`
 with the bump. Three pieces must stay in step:
 
@@ -150,7 +150,7 @@ the regenerated lock.
 did not inherit the job's PATH: point the `renovate.json` command at an absolute uv path and update
 `RENOVATE_ALLOWED_COMMANDS` to match, in the same change.
 
-**Yes, but:** The job is `allow_failure: true`: a Renovate hiccup (rate limit, registry outage) must not turn
+The job is `allow_failure: true`: a Renovate hiccup (rate limit, registry outage) must not turn
 the schedule red. Read the log if no MRs appear for a week.
 
 ## Changing the config

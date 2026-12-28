@@ -181,7 +181,7 @@ npx playwright test --headed      # watch Chromium as it runs
 
 `npm run test:e2e` is the same command (`playwright test`) via a package.json alias — either form works.
 
-Locally, Playwright auto-starts the Vite dev server on port 5173 (`playwright.config.ts` → `webServer`). If you already have `npm run dev` running, Playwright reuses it. In CI it serves a production build with `vite preview` instead and runs 2 workers (#2485) in 2 parallel shards (`--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL`, #3158); each shard uploads its own `playwright-report/`, `test-results/` and JUnit report.
+Locally, Playwright auto-starts the Vite dev server on port 5173 (`playwright.config.ts` → `webServer`). If you already have `npm run dev` running, Playwright reuses it. In CI it serves a production build with `vite preview` instead and runs 2 workers (#2485) in 3 parallel shards (`--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL`, #3158, #3159); each shard uploads its own `playwright-report/`, `test-results/` and JUnit report.
 
 ### Directory layout
 
@@ -569,7 +569,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
     - Every occurrence that has been root-caused was a component defect that failed on both attempts: a leaked post-save timer (#1319 occurrence 3) and an effect-seeded input buffer racing the first edit (occurrence 4; occurrence 1 was most likely the same race).
     - **A red job whose test shows `(retry x1)` means a real bug.** Investigate it; don't re-run the job until it passes.
     - Don't raise the retry to 2 either. A second retry wouldn't have saved any of these, and it would hide the next one.
-- Playwright E2E runs in `playwright-e2e` — builds the frontend (`VITE_API_URL=http://localhost:8000 npm run build`), serves it with `vite preview`, and runs 2 workers (#2485) in 2 parallel shards (`--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL`, #3158); each shard uploads its own `playwright-report/`, `test-results/` and JUnit report. It is blocking (`allow_failure: false`, #2392) now that the redesigned-board screenshot baseline has run green on `main`; a red e2e job fails the MR pipeline.
+- Playwright E2E runs in `playwright-e2e` — builds the frontend (`VITE_API_URL=http://localhost:8000 npm run build`), serves it with `vite preview`, and runs 2 workers (#2485) in 3 parallel shards (`--shard=$CI_NODE_INDEX/$CI_NODE_TOTAL`, #3158, #3159); each shard uploads its own `playwright-report/`, `test-results/` and JUnit report. It is blocking (`allow_failure: false`, #2392) now that the redesigned-board screenshot baseline has run green on `main`; a red e2e job fails the MR pipeline.
 - `backend-schema-validate` checks the generated OpenAPI document is well-formed;
   `backend-schema-fuzz` goes further and fuzzes a real, running instance with
   [schemathesis](https://schemathesis.readthedocs.io/) to catch a response that doesn't match
@@ -641,17 +641,17 @@ Three different numbers apply. They measure different things; see
 | Frontend aggregate | Lines **83%**, statements **80%**, functions and branches **77%** | `coverage.thresholds` in `frontend/vitest.config.ts` |
 | Lines an MR adds or changes | **80%** | the diff gate in `backend-test-coverage`, and `frontend-diff-coverage` (see [Diff coverage](#diff-coverage-1076)) |
 
-**Yes, but:** The frontend thresholds are a floor that stops the aggregate from regressing, and they are lower than the Sonar target. A change that leaves the frontend at its threshold can still pull Sonar's combined number under 85%, so aim higher on new code instead of treating the threshold as the goal.
+The frontend thresholds are a floor that stops the aggregate from regressing, and they are lower than the Sonar target. A change that leaves the frontend at its threshold can still pull Sonar's combined number under 85%, so aim higher on new code instead of treating the threshold as the goal.
 
 **Watch out:** Raise a threshold when the aggregate has stayed comfortably above it. Never lower one to make a pipeline pass.
 
 ### Backend coverage core (#2491)
 
-**Why it matters:** Every backend test job runs under `coverage run`. coverage.py's default core is a C tracer that pays a callback on every line event. On Python 3.12+ the `sysmon` core uses PEP 669 `sys.monitoring`, which disables each line after its first hit, so it has lower overhead. One local A/B on `boards/tests/test_views_cards.py` measured 35.5 s on the C tracer against 30.1 s on `sysmon`; that is a single run, not a benchmark.
+Every backend test job runs under `coverage run`. coverage.py's default core is a C tracer that pays a callback on every line event. On Python 3.12+ the `sysmon` core uses PEP 669 `sys.monitoring`, which disables each line after its first hit, so it has lower overhead. One local A/B on `boards/tests/test_views_cards.py` measured 35.5 s on the C tracer against 30.1 s on `sysmon`; that is a single run, not a benchmark.
 
 `backend/.coveragerc` sets `core = sysmon` under `[run]`, so it applies to every coverage run of the backend suite, in CI and locally, with no per-job variable to drift. The setting lives in `.coveragerc`, not `backend/setup.cfg`: coverage.py reads `.coveragerc` first and ignores `setup.cfg` when it exists.
 
-**Yes, but:** On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement).
+On Python 3.12 and 3.13, `sysmon` has no branch coverage and no dynamic contexts. The backend config sets neither `branch` nor `dynamic_context`. Don't add `branch = true` without moving off `sysmon` (or to Python 3.14+, the first version where `sysmon` supports branch measurement).
 
 To compare against the old core locally, run with `COVERAGE_CORE=ctrace`, which overrides the config.
 
@@ -721,7 +721,7 @@ Every `glab`/`gh` call in `scripts/wt` is bounded by `WT_FORGE_TIMEOUT` (a posit
 
 Run `scripts/setup-hooks.sh` once per clone to install the push-time collision check, the pre-commit secret scan and the `prepare-commit-msg` session trailers.
 
-**Why it matters:** `scripts/wt` (see its `--help`) applies a `status::wip` GitLab label when you create a worktree with `wt new`/`wt claim`, so a parallel agent or teammate doesn't grab the same issue. That lock only covers work that goes through `wt`. A plain `git checkout -b feat/N-something` bypasses it entirely, and the first sign of a collision is two merge requests solving the same issue.
+`scripts/wt` (see its `--help`) applies a `status::wip` GitLab label when you create a worktree with `wt new`/`wt claim`, so a parallel agent or teammate doesn't grab the same issue. That lock only covers work that goes through `wt`. A plain `git checkout -b feat/N-something` bypasses it entirely, and the first sign of a collision is two merge requests solving the same issue.
 
 `scripts/check-issue-collision.sh` closes that gap at push time, regardless of how the branch was created. Install it once per clone:
 

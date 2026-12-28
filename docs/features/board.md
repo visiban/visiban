@@ -4,8 +4,6 @@
 
 Pick a template in the **Create Board** modal, then drag cards between cells. This page covers the grid's layout and columns; [the other board pages](#find-the-rest-of-the-board-docs) cover the rest.
 
-**Why it matters:** This is the core workspace for anyone who works a board day to day, from quick status checks to full admin control.
-
 The board is a grid. Columns are the steps of a pipeline, swimlanes are the entities moving through them (customers, projects, epics), and each card sits in exactly one cell. Every move is logged to the audit trail.
 
 **Vocabulary:** a column can be split into sub-columns, which makes it a **column with sub-columns**, and it can show **checks** on its cards. Both are set in **Column settings… › Sub-columns & checks**; see [Sub-columns and checks](sub-columns.md#sub-columns-and-tracks).

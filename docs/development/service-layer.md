@@ -4,13 +4,13 @@
 
 Board mutations that carry invariants live in `backend/boards/services/`, not in the DRF views that expose them over HTTP.
 
-**Why it matters:** An invariant inside an HTTP handler is reachable only by an HTTP request, so every other writer (MCP, import, webhooks) must re-implement the rules or skip them.
+An invariant inside an HTTP handler is reachable only by an HTTP request, so every other writer (MCP, import, webhooks) must re-implement the rules or skip them.
 
-**The big picture:** one service function per card state transition owns the checks, locks, audit trail, transaction, and side effects. Views keep parsing, validation, and serialization. Import/export and the Django admin still [bypass it, on purpose](#write-paths-that-remain-divergent).
+One service function per card state transition owns the checks, locks, audit trail, transaction, and side effects. Views keep parsing, validation, and serialization. Import/export and the Django admin still [bypass it, on purpose](#write-paths-that-remain-divergent).
 
 **Watch out:** the lock order is a deadlock-avoidance contract. Reordering locks can deadlock concurrent moves.
 
-**Go deeper:** [Field Enforcement](../architecture/field-enforcement.md) lists which limits bind where.
+[Field Enforcement](../architecture/field-enforcement.md) lists which limits bind where.
 
 ## Why the layer exists
 
