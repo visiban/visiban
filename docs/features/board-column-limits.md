@@ -109,7 +109,7 @@ A public [share link](board-settings.md#board-sharing) does not show class limit
 
 **Compare classes:** on **Analytics**, set **Break down by** to your class field. The page then shows [**Cycle time by** that field](analytics-bottlenecks.md#break-down-by), one median per class, so you can see whether Expedite work really finishes sooner. Analytics uses each card's **current** class, not the class it had when the work happened: changing a card's class moves its past cycle time to the new class.
 
-**Urgent work and a full column:** a class limit caps that class and reserves no room for it. To let one more card in for urgent work, raise the column's WIP limit by one and set an Expedite limit of 1. At most one Expedite card can then be in the column, but a card of any other class can also take the extra place.
+**Urgent work and a full column:** a class limit caps that class and reserves no room for it. To let one more card in for urgent work, raise the column's WIP limit by one and set an Expedite limit of 1. With **Enforce WIP limits** on, a second Expedite card is then refused, although a board admin, or a [card's assignee who is allowed to](#letting-a-cards-assignee-move-it-anyway-since-13), can still use **Move anyway**. Only **Hard mode** stops everyone, and with enforcement off the limits are only shown. A card of any other class can also take the extra place.
 
 **Yes, but:** class and priority are separate. Priority says what to work on first and has no limit; a card can be Expedite and Low at once, and nothing points that out. A **Fixed date** class is only a name: it does not need or read a due date.
 
