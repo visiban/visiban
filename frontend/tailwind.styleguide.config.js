@@ -8,5 +8,5 @@ export default {
   ...base,
   content: ["./style-guide.html", "./src/**/*.{ts,tsx}"],
   // The unprefixed forms of the focus utilities, for the forced-focus examples (forceFocus.ts).
-  safelist: ["outline-none", "ring-2", "ring-primary-emphasis", "ring-danger-emphasis", "ring-warning-emphasis"],
+  safelist: ["outline-none", "ring-2", "ring-primary-emphasis", "ring-danger-emphasis", "ring-warning"],
 };
