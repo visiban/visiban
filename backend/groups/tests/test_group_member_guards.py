@@ -182,14 +182,16 @@ class ConcurrentAdminRemovalTests(TransactionTestCase):
         """One request wins; the other is refused, either way the race can fall.
 
         The loser is 400 when it passes the admin check before the winner
-        commits and then meets the last-admin guard, and 403 when the winner
-        removed it first so it is no longer an admin to act. Both leave exactly
-        one removal, which is the invariant; the status of the loser depends on
-        thread timing and is not part of it.
+        commits and then meets the last-admin guard, 403 when the winner removed
+        it after it loaded the group, so it is no longer an admin to act, and
+        404 when the winner removed it before that: a group is not found for
+        someone who is no longer a member. Each leaves exactly one removal,
+        which is the invariant; the status of the loser depends on thread
+        timing and is not part of it.
         """
         codes = sorted(results.values())
         self.assertEqual(codes[0], 204, results)
-        self.assertIn(codes[1], (400, 403), results)
+        self.assertIn(codes[1], (400, 403, 404), results)
 
     def test_two_admins_removed_concurrently_leaves_one(self):
         a = User.objects.create_user(username="ga", password="pw")

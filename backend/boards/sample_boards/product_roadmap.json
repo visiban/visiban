@@ -24,6 +24,7 @@
   "time_zone": null,
   "commitment_column": null,
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": "on_track",
   "health_status_note": "Twelve features are in build; Beta is one over its limit.",
@@ -39,6 +40,7 @@
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "columns": [
     {
       "name": "Idea",
@@ -55,7 +57,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Validated",
@@ -72,7 +75,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Scoped",
@@ -89,7 +93,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Prioritized",
@@ -106,7 +111,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "In Build",
@@ -136,7 +142,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Beta",
@@ -153,7 +160,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Launched",
@@ -170,7 +178,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Monitoring",
@@ -187,7 +196,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     }
   ],
   "swimlanes": [
@@ -209,7 +219,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Core Platform",
@@ -229,7 +240,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Integrations",
@@ -249,7 +261,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Analytics",
@@ -269,7 +282,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Compliance & Security",
@@ -289,7 +303,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Collaboration",
@@ -309,7 +324,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Import & Export",
@@ -329,7 +345,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Automation",
@@ -349,7 +366,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Admin & Settings",
@@ -369,7 +387,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Search & Discovery",
@@ -389,7 +408,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [

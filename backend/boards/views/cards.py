@@ -24,7 +24,6 @@ from drf_spectacular.utils import (
 from django.conf import settings as django_settings
 from accounts.models import User, get_uploads_enabled
 from accounts.permissions import TokenHasScope
-from accounts.serializers import BoardUserSerializer
 from visiban.exceptions import INVALID_QUERY_PARAM, INVALID_QUERY_PARAM_SCHEMA, CodedValidationError
 from visiban.request_shape import (
     MAX_OFFSET, OFFSET_QUERY_PARAMETER, parse_offset, query_text, require_json_object,
@@ -38,14 +37,14 @@ from ..card_signals import blocked_q, overdue_q, signal_today
 from .. import broadcast as _broadcast
 from .. import inline_images
 from ..services.swimlane_team import default_assignee_id
-from ..services import card_extensions, card_links
+from ..services import card_extensions, card_links, planned_children
 from ..services import cards as card_services
 from ..services import storage_budget
+from ..services import timeline as timeline_service
 from ..services.storage_budget import format_bytes as _format_bytes
 from ..services.notifications import (
     card_watcher_ids, create_notifications, notify_checklist_item_assigned, quoted_card_verb,
 )
-from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
 from ..services.stage_history import stage_history
 from ..rich_text import comment_body_errors
@@ -63,7 +62,8 @@ from ..serializers import (
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
     CardAttachmentUploadMetaSerializer, CardItemPatchSerializer, CardReferenceSerializer,
     CardRelationCreateSerializer, CardRelationSerializer,
-    CardExtensionSectionListSerializer, CardStageHistorySerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
+    CardExtensionSectionListSerializer,
+    CardExtensionUpdateResultSerializer, CardExtensionUpdateSerializer, CardStageHistorySerializer, CardTimelineEntrySerializer, ChildCandidateSerializer,
     ParentCandidateSerializer,
     CardChildrenReadSerializer, ChildBoardOptionsSerializer,
     CARD_CHILDREN_ROLLUP_CONTEXT_KEY,
@@ -586,9 +586,10 @@ _FORCE_PARAM = OpenApiParameter(
         "Board admins/site admins only: pass `true` to override a soft WIP or "
         "weight limit of the column or the swimlane (`wip_limit_exceeded` / "
         "`weight_limit_exceeded` / `swimlane_wip_limit_exceeded` / "
-        "`swimlane_weight_limit_exceeded`). Ignored — the request is always "
+        "`swimlane_weight_limit_exceeded`), or a class limit "
+        "(`class_wip_limit_exceeded`, #1103). Ignored — the request is always "
         "blocked — when a hard WIP limit applies (`wip_hard_blocked` / "
-        "`swimlane_wip_hard_blocked`)."
+        "`swimlane_wip_hard_blocked` / `class_wip_hard_blocked`)."
     ),
 )
 
@@ -605,6 +606,8 @@ def _limit_conflict_response(name, description):
                 # The `swimlane_*` codes only (#1150); `column_name` then names
                 # the target cell's column and the counts are the swimlane's.
                 "swimlane_name": serializers.CharField(required=False),
+                # The `class_*` codes only (#1103); the count is that class's.
+                "class_name": serializers.CharField(required=False),
                 "current_count": serializers.IntegerField(required=False),
                 "wip_limit": serializers.IntegerField(required=False),
                 "current_weight": serializers.IntegerField(required=False),
@@ -824,9 +827,12 @@ _ENTER_COLUMN_409 = (
     "`weight_limit_exceeded` — the card's weight would push the column over its "
     "weight limit; `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` / "
     "`swimlane_weight_limit_exceeded` — the same for the swimlane's own limits "
-    "(#1150), with `swimlane_name` added and the swimlane's counts. When several "
+    "(#1150), with `swimlane_name` added and the swimlane's counts; "
+    "`class_wip_limit_exceeded` / `class_wip_hard_blocked` — the column is at its "
+    "limit for the card's class of service (#1103), with `class_name` added and "
+    "that class's count. When several "
     "limits trip, the strictest is reported (hard before soft; column before "
-    "swimlane). Same bodies and override rules as the move endpoint (#1428)."
+    "swimlane before class). Same bodies and override rules as the move endpoint (#1428)."
 )
 
 _CARD_UPDATE_SCHEMA = extend_schema(
@@ -834,7 +840,9 @@ _CARD_UPDATE_SCHEMA = extend_schema(
         "Update card fields. Raising `weight` in a column with a `weight_limit` "
         "is checked when the board's `enforce_weight_limits` is on; lowering it, "
         "leaving it unchanged, or editing any other field is never blocked, even "
-        "in a column already over its limits. `column`, `swimlane` and "
+        "in a column already over its limits. One exception (#1103): changing the "
+        "card's class of service in `custom_field_values` to a class its column "
+        "limits is checked while the board enforces WIP limits. `column`, `swimlane` and "
         "`position` cannot change here — use the move endpoint."
     ),
     parameters=[_FORCE_PARAM],
@@ -846,7 +854,8 @@ _CARD_UPDATE_SCHEMA = extend_schema(
             "`weight_limit_exceeded` — the new weight would push the column over "
             "its weight limit; `swimlane_weight_limit_exceeded` — the same for "
             "the swimlane's weight limit (#1150), when the card's column counts "
-            "toward it.",
+            "toward it; `class_wip_limit_exceeded` / `class_wip_hard_blocked` — the "
+            "card's new class of service is at its limit in this column (#1103).",
         ),
     },
 )
@@ -855,12 +864,6 @@ _CARD_UPDATE_SCHEMA = extend_schema(
 # ---------------------------------------------------------------------------
 # CardViewSet
 # ---------------------------------------------------------------------------
-
-# Activity types whose ``item_text`` names the checklist item (#2199) or the
-# custom field (#1921): ``CardActivity.ITEM_TEXT_EVENT_TYPES``, shared with
-# JSON import. The other checklist events already carry the item text in from/to.
-_ITEM_TEXT_EVENT_TYPES = CardActivity.ITEM_TEXT_EVENT_TYPES
-
 
 def _record_checklist_assign_due(card, item, actor, *, old_assignee, old_due):
     """Record History rows for a checklist item's assignee and due-date changes (#445).
@@ -1689,9 +1692,11 @@ class CardViewSet(viewsets.ModelViewSet):
                 description=(
                     "Board admins/site admins only: pass `true` to override a soft "
                     "WIP or weight limit (`wip_limit_exceeded` / `weight_limit_exceeded` / "
-                    "`swimlane_wip_limit_exceeded` / `swimlane_weight_limit_exceeded`). "
+                    "`swimlane_wip_limit_exceeded` / `swimlane_weight_limit_exceeded`), or a "
+                    "class limit (`class_wip_limit_exceeded`, #1103). "
                     "Ignored — the move is always blocked — when a hard WIP limit "
-                    "applies (`wip_hard_blocked` / `swimlane_wip_hard_blocked`)."
+                    "applies (`wip_hard_blocked` / `swimlane_wip_hard_blocked` / "
+                    "`class_wip_hard_blocked`)."
                 ),
             ),
         ],
@@ -1785,7 +1790,10 @@ class CardViewSet(viewsets.ModelViewSet):
                     "limit; `weight_limit_exceeded` — target column is at its weight limit; "
                     "`swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` / "
                     "`swimlane_weight_limit_exceeded` — the target swimlane is at its own "
-                    "limit (#1150; adds `swimlane_name`, counts are the swimlane's). The "
+                    "limit (#1150; adds `swimlane_name`, counts are the swimlane's); "
+                    "`class_wip_limit_exceeded` / `class_wip_hard_blocked` — the target "
+                    "column is at its limit for the card's class of service (#1103; adds "
+                    "`class_name`, the count is that class's). The "
                     "strictest tripped limit is reported."
                 ),
                 response=inline_serializer(
@@ -1796,6 +1804,7 @@ class CardViewSet(viewsets.ModelViewSet):
                         "current_version": serializers.IntegerField(required=False),
                         "column_name": serializers.CharField(required=False),
                         "swimlane_name": serializers.CharField(required=False),
+                        "class_name": serializers.CharField(required=False),
                         "current_count": serializers.IntegerField(required=False),
                         "wip_limit": serializers.IntegerField(required=False),
                         "current_weight": serializers.IntegerField(required=False),
@@ -1979,57 +1988,9 @@ class CardViewSet(viewsets.ModelViewSet):
     # Unified timeline endpoint (#746)
     # ---------------------------------------------------------------------------
 
-    # Maps ?event_types filter group names to their concrete event_type values
-    # in CardActivity. "move" is handled separately (CardMovement items).
-    _TIMELINE_ACTIVITY_GROUPS = {
-        # Since 1.3: edits (#3136) and deletions (#3137).
-        "comment": ["comment_added", "comment_edited", "comment_deleted"],
-        "field": [
-            "priority_change", "weight_change", "assignee_change",
-            "label_change", "title_change", "description_change", "due_date_change",
-            # The typed Next action (#2893).
-            "next_action_change",
-            # Manual block state (#1149) is a field of the card.
-            "blocked", "unblocked",
-            # Since 1.3 (#3020): the open block's category.
-            "block_category_changed",
-            # Since 1.3 (#1842): the open block's "Waiting until" date.
-            "block_until_changed",
-            # Every custom field value change (#1921), dimension or not.
-            "custom_field_changed",
-            # Since 1.3 (#2703): dimension plan edits.
-            "dimension_owner_changed", "dimension_next_action_changed",
-            "dimension_target_date_changed",
-        ],
-        "checklist": [
-            "checklist_item_added", "checklist_item_checked",
-            "checklist_item_unchecked", "checklist_item_deleted",
-            # #445 (architect R3b): per-item assignee and due-date changes.
-            "checklist_item_assigned", "checklist_item_due_changed",
-        ],
-        # Since 1.3 (#2890): file edits and links share the files group.
-        "attachment": [
-            "attachment_added", "attachment_deleted", "attachment_changed",
-            "reference_added", "reference_removed", "reference_changed",
-        ],
-        "system": [
-            "archived", "reactivated",
-            # Since 1.3 (#1104): cross-board parent/child link changes.
-            "parent_linked", "parent_unlinked", "child_linked", "child_unlinked",
-            # Since 1.3 (#2208): the other end's whole board was deleted.
-            "children_removed_board_deleted", "parent_removed_board_deleted",
-            # Since 1.3 (#2371): planned children.
-            "planned_released", "needed_changed",
-            # Since 1.3 (#1923): a limit overridden with force.
-            "override_used",
-            # Since 1.3 (#3137): same-board relations added or removed.
-            "relation_added", "relation_removed",
-        ],
-    }
-    # Every group timeline() accepts, as published in the schema (#1975).
-    # Derived from the map above so the enum cannot drift from the validation.
-    # "gate" (#2365) is CardGateTransition rows, like "move" a source of its own.
-    _TIMELINE_EVENT_GROUPS = ["move", "gate", *_TIMELINE_ACTIVITY_GROUPS]
+    # Shared with the board timeline (#446); see ``services/timeline.py``.
+    _TIMELINE_ACTIVITY_GROUPS = timeline_service.ACTIVITY_GROUPS
+    _TIMELINE_EVENT_GROUPS = timeline_service.EVENT_GROUPS
 
     @extend_schema(
         summary="Unified, paginated timeline of card movements and field-change activities",
@@ -2248,121 +2209,9 @@ class CardViewSet(viewsets.ModelViewSet):
             "activity", CardActivity.objects.filter(card=card).select_related("actor", "assigned_by"),
         )
 
-        # --- Build the page's entries ---
-        raw_entries: list[dict] = []
-
-        for m in page_movements:
-            actor_obj = m.moved_by
-            raw_entries.append({
-                "id": m.id,
-                "kind": "move",
-                "ts": m.moved_at,
-                "actor": actor_obj,
-                "event_type": m.movement_type or "move",
-                "imported_from_username": m.imported_from_username,
-                "data": {
-                    "id": m.id,
-                    "from_column": m.from_column_id,
-                    "from_column_name": m.from_column_name,
-                    "to_column": m.to_column_id,
-                    "to_column_name": m.to_column_name,
-                    "from_swimlane": m.from_swimlane_id,
-                    "from_swimlane_name": m.from_swimlane_name,
-                    "to_swimlane": m.to_swimlane_id,
-                    "to_swimlane_name": m.to_swimlane_name,
-                    "moved_at": m.moved_at.isoformat(),
-                    "movement_type": m.movement_type,
-                    "notes": m.notes,
-                    # Additive (#2365): the gate position the move recorded
-                    # (#1102), null when neither column is a split stage.
-                    "from_gates_passed": m.from_gates_passed,
-                    "from_gates_open": m.from_gates_open,
-                    "to_gates_passed": m.to_gates_passed,
-                    # Additive (#2655): the Warn record, null unless the card
-                    # entered a ``warn`` column with unmet requirements.
-                    "entry_unmet": warn_record_items(m.entry_unmet),
-                },
-            })
-
-        # Gate entries (#2365): ``data`` is the CardGateTransition REST shape
-        # (security invariant Rule 10), serialized in one pass over rows whose
-        # actor was select_related, so the page adds no per-row query.
-        gate_data = CardGateTransitionSerializer(page_gates, many=True).data if page_gates else []
-        for g, g_data in zip(page_gates, gate_data):
-            raw_entries.append({
-                "id": g.id,
-                "kind": "gate",
-                "ts": g.created_at,
-                "actor": g.actor,
-                "event_type": "gate_passed" if g.kind == CardGateTransition.Kind.PASS else "gate_reopened",
-                "imported_from_username": g.imported_from_username,
-                "data": g_data,
-            })
-
-        # Block durations for the unblocked entries (#1149): an `unblocked`
-        # activity is written in the transaction that closes its CardBlock,
-        # just after it, so it belongs to the latest block closed at or
-        # before the activity's time. One query over this card's closed
-        # blocks, only when the page has an unblocked entry.
-        block_spans = []
-        if any(a.event_type == CardActivity.EventType.UNBLOCKED for a in page_activities):
-            block_spans = list(
-                card.blocks.filter(unblocked_at__isnull=False)
-                .order_by("unblocked_at")
-                .values_list("blocked_at", "unblocked_at")
-            )
-
-        def _block_duration(activity):
-            match = None
-            for blocked_at, unblocked_at in block_spans:
-                if unblocked_at > activity.created_at:
-                    break
-                match = (blocked_at, unblocked_at)
-            if match is None:
-                return None
-            return max(0, int((match[1] - match[0]).total_seconds()))
-
-        for a in page_activities:
-            actor_obj = a.actor
-            data = {
-                "event_type": a.event_type,
-                "from_value": a.from_value,
-                "to_value": a.to_value,
-            }
-            if a.event_type in _ITEM_TEXT_EVENT_TYPES:
-                # Additive key (#2199), present only on checklist assignee and
-                # due-date entries and custom_field_changed (#1921, the field
-                # name); null on rows written before 1.3.
-                data["item_text"] = a.item_text
-            if a.event_type == CardActivity.EventType.OVERRIDE_USED:
-                # Additive key (#2594), present only on override_used entries:
-                # who assigned the card on an assignee override, in the slim
-                # shape ``actor`` uses. Null on admin overrides, on rows
-                # written before it existed, on imported rows and once the
-                # assigner's account is deleted; History then names no one.
-                data["assigned_by"] = (
-                    BoardUserSerializer(a.assigned_by).data if a.assigned_by_id and a.assigned_by else None
-                )
-                # Additive key (#2571): the column the override applied to, null on
-                # rows written before it existed.
-                data["column_name"] = a.column_name
-            if a.event_type == CardActivity.EventType.UNBLOCKED:
-                # Additive key (#1149), present only on unblocked entries;
-                # null when no closed block matches (e.g. an imported entry
-                # whose block history was not imported).
-                data["block_duration_seconds"] = _block_duration(a)
-            raw_entries.append({
-                "id": a.id,
-                "kind": "activity",
-                "ts": a.created_at,
-                "actor": actor_obj,
-                "event_type": a.event_type,
-                "imported_from_username": a.imported_from_username,
-                "data": data,
-            })
-
-        # --- Back into the merged order ---
-        page = sorted(raw_entries, key=lambda e: page_rank[e["kind"], e["id"]])
+        # --- Build the page's entries, back in the merged order ---
+        entries = timeline_service.build_entries(page_movements, page_gates, page_activities, request.user)
+        page = [entries[key] for key in page_rank if key in entries]
 
         # --- Build next/previous URLs ---
         base_url = request.build_absolute_uri(request.path)
@@ -3791,7 +3640,6 @@ class CardViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="needed")
     def needed(self, request, board_pk=None, pk=None):
         """Set this child's Needed: Now (null) or a later parent column (#2371)."""
-        from ..services import planned_children
 
         board, role = self._board_and_role()
         # IDOR gate: the card in the URL must be on the board resolved above.
@@ -4035,6 +3883,51 @@ class CardViewSet(viewsets.ModelViewSet):
         # do not trigger a second query.
         card.board = board
         return Response({"sections": card_extensions.sections_for_card(card, request.user, role)})
+
+    @extend_schema(
+        # Both serializers are schema-only; the service validates the body.
+        request=CardExtensionUpdateSerializer,
+        responses={
+            200: CardExtensionUpdateResultSerializer,
+            400: OpenApiResponse(description=(
+                "`{\"values\": [...]}` for a body that is not an object of 1 to 30 values or a "
+                "value the extension refused; `{\"values\": {\"<key>\": [...]}}` per field."
+            )),
+            403: OpenApiResponse(description="You may read this section but not edit it on this card."),
+            404: OpenApiResponse(description=(
+                "No access to this board, no such card on it, the card is archived, or no such "
+                "extension section for you (one body for an unknown and a hidden one)."
+            )),
+            503: OpenApiResponse(description=(
+                "The extension failed; nothing was saved. `{\"detail\", \"code\": \"extension_failed\"}`."
+            )),
+        },
+        description=(
+            "Edit one card-detail extension section (#2452, since 1.3, experimental). Minimum "
+            "role: the extension's `edit_min_role`, never below member; a member may edit only on "
+            "cards they created, as for the card itself. Send only the fields that change; the last "
+            "write wins per field. Records an `extension_edited` history row (who and when, no "
+            "values) and sends `card.extension_changed` to subscribers at or above its `min_role`."
+        ),
+    )
+    @action(
+        detail=True, methods=["patch"], url_path=r"extensions/(?P<ext_id>[^/.]+)", url_name="extension",
+    )
+    def update_extension(self, request, board_pk=None, pk=None, ext_id=None):
+        """Edit one extension's section on this card (#2452). See ``card_extensions.update_section``."""
+        board, role = get_board_for_user(board_pk, request.user, slim=True)
+        card = get_object_or_404(Card.objects.only("pk"), pk=pk, board=board)
+        data = request.data
+        try:
+            section = card_extensions.update_section(
+                board=board, card_id=card.pk, user=request.user, role=role, ext_id=ext_id,
+                # Not require_json_object: a wrong body is judged after the
+                # 404 and 403 checks, so it cannot probe for an extension.
+                values=data.get("values") if isinstance(data, dict) else None,
+            )
+        except CardServiceError as exc:
+            return Response(exc.body(), status=exc.status)
+        return Response({"section": section})
 
     @extend_schema(
         operation_id="api_v1_boards_cards_parent_candidates_list",

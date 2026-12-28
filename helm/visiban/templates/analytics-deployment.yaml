@@ -1,0 +1,174 @@
+{{- if include "visiban.analyticsEnabled" . }}
+{{- /*
+The analytics process (#2881, #3006): the backend image and settings on port
+8001, serving the board analytics routes the chart's nginx sends it. It is its
+own Deployment, so restarting it does not affect boards and cards. It runs no
+ensure_site_admin and mounts no media.
+*/}}
+{{- $replicas := include "visiban.analytics.replicas" . | int }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "visiban.analytics.fullname" . }}
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+    app.kubernetes.io/component: analytics
+spec:
+  replicas: {{ $replicas }}
+  selector:
+    matchLabels:
+      {{- include "visiban.analytics.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- if or (not .Values.secret.existingSecret) (include "visiban.demoEnabled" .) }}
+      annotations:
+      {{- end }}
+      {{- if not .Values.secret.existingSecret }}
+        {{- /* A rotated Secret replaces these pods too (see backend-deployment.yaml). */}}
+        checksum/secret: {{ include "visiban.secretData" . | sha256sum }}
+      {{- end }}
+      {{- if include "visiban.demoEnabled" . }}
+        checksum/demo-secret: {{ include "visiban.demoSecretData" . | sha256sum }}
+      {{- end }}
+      labels:
+        {{- include "visiban.analytics.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- if not (kindIs "invalid" .Values.backend.terminationGracePeriodSeconds) }}
+      terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds | int }}
+      {{- end }}
+      securityContext:
+        {{- include "visiban.backend.securityContext.pod" (.Values.backend.securityContext | default dict) | nindent 8 }}
+      {{- if gt $replicas 1 }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    {{- include "visiban.analytics.selectorLabels" . | nindent 20 }}
+                topologyKey: kubernetes.io/hostname
+      {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- with include "visiban.outboundCA.volume" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        # STATIC_ROOT, written by `collectstatic` below: the browsable API
+        # renderer needs the static manifest (#1228).
+        - name: static
+          emptyDir: {}
+      initContainers:
+        {{- /*
+        The same `migrate_with_lock` as the backend pod: it waits for the
+        database, and its advisory lock keeps two pods from migrating at once,
+        so the app container never starts against an older schema.
+        */}}
+        - name: migrate
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["python", "manage.py", "migrate_with_lock"]
+          env:
+            {{- include "visiban.backendEnv" . | nindent 12 }}
+            - name: MIGRATE_CONNECT_TIMEOUT_SECONDS
+              value: {{ .Values.backend.migrate.connectTimeout | int | quote }}
+            - name: MIGRATE_LOCK_TIMEOUT_SECONDS
+              value: {{ .Values.backend.migrate.lockTimeout | int | quote }}
+          securityContext:
+            {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
+        - name: collectstatic
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["python", "manage.py", "collectstatic", "--noinput"]
+          env:
+            {{- include "visiban.backendEnv" . | nindent 12 }}
+          securityContext:
+            {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            - name: static
+              mountPath: /app/staticfiles
+          resources:
+            {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
+      containers:
+        - name: analytics
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["daphne", "-b", "0.0.0.0", "-p", "8001", "visiban.asgi:application"]
+          ports:
+            - name: analytics
+              containerPort: 8001
+              protocol: TCP
+            {{- if include "visiban.metricsEnabled" . }}
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            {{- end }}
+          env:
+            {{- include "visiban.backendEnv" . | nindent 12 }}
+            {{- if include "visiban.metricsEnabled" . }}
+            {{- include "visiban.metricsEnv" (dict "ctx" . "port" 9464) | nindent 12 }}
+            {{- end }}
+          securityContext:
+            {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- /* settings.py refuses to start when the extra-CA variable set by
+                   visiban.backendEnv names a file that is not there (#3001). */}}
+            {{- with include "visiban.outboundCA.volumeMount" . }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            - name: static
+              mountPath: /app/staticfiles
+              readOnly: true
+          {{- if not (kindIs "invalid" .Values.backend.preStopSleepSeconds) }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", {{ .Values.backend.preStopSleepSeconds | int | quote }}]
+          {{- end }}
+          {{- $startup := .Values.backend.startupProbe | default dict }}
+          {{- if $startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            periodSeconds: {{ $startup.periodSeconds | default 5 | int }}
+            failureThreshold: {{ $startup.failureThreshold | default 30 | int }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /api/health/liveness/
+              port: analytics
+              httpHeaders:
+                - name: Host
+                  value: {{ include "visiban.probeHost" . | quote }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          # TCP, not HTTP: it holds the pod out of the Service until the port is
+          # open, without removing a process that is only busy.
+          readinessProbe:
+            tcpSocket:
+              port: analytics
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.backend.analyticsProcess.resources | nindent 12 }}
+{{- end }}

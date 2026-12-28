@@ -377,6 +377,14 @@ VIEWER_PERMITTED_WRITES: dict[str, str] = {
         "not group content. The handler requires group membership and no higher "
         "role, because the row written is the caller's own."
     ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view [delete,put]": (
+        "My view (#2705) is the caller's own lane order (BoardLaneView, keyed on "
+        "request.user in every query). A viewer saving or deleting theirs changes "
+        "nothing another user can read, and never Swimlane.position."
+    ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view_seen [post]": (
+        "Same per-user row as lane_view: it records what the caller has looked at."
+    ),
     "backend/boards/views/boards.py::BoardViewSet::@action saved_filter_delete [delete]": (
         "Same per-user state as saved_filters. The queryset is scoped to "
         "request.user, so another user's preset is a 404 rather than a 403."
@@ -489,6 +497,20 @@ AGENT_REVIEWED: dict[str, str] = {
         "test_group_admin_redeeming_viewer_invite_is_not_downgraded, "
         "test_existing_explicit_membership_is_never_changed."
     ),
+    "backend/boards/views/cards.py::CardViewSet::@action update_extension [patch]": (
+        "Edit a card-detail extension's section (#2452). Reviewed by the rbac-check "
+        "agent on this branch; its findings were fixed. The role gate lives in "
+        "card_extensions.update_section, which the checker cannot see through "
+        "the service call: the role get_board_for_user resolved for the board in "
+        "the URL (404 without access; the card is fetched with board=board and "
+        "re-checked under its row lock) filters the extensions the caller may "
+        "see (an unknown and a hidden one are one 404), then must reach the "
+        "extension's edit_min_role, which is admin when undeclared and never "
+        "below member, and the caller must have created the card or may modify "
+        "others' content (can_modify_others_content), as for a card PATCH. An absent board, "
+        "card, user or role is a 404. Tests: test_card_extension_edit_2452.py "
+        "RoleMatrixTests, NotFoundTests.test_absent_inputs_fail_closed."
+    ),
     "backend/boards/views/cards.py::CardViewSet::@action needed [post]": (
         "Set a planned child's Needed (#2371). Reviewed by the rbac-check agent "
         "on this branch; its findings were fixed. The role gate lives in "
@@ -550,6 +572,14 @@ AGENT_REVIEWED_GUARDS: dict[str, tuple[GuardLink, ...]] = {
         ("backend/groups/views.py", "GroupViewSet.import_group", "import_group_bundle"),
         ("backend/boards/views/group_bundle.py", "import_group_bundle", "_lock_import_group"),
         (_IMPORT, f"{_MIXIN}._lock_import_group", "require_group_admin_reread"),
+    ),
+    "backend/boards/views/cards.py::CardViewSet::@action update_extension [patch]": (
+        ("backend/boards/views/cards.py", "CardViewSet.update_extension", "update_section"),
+        ("backend/boards/services/card_extensions.py", "update_section", "_registered"),
+        ("backend/boards/services/card_extensions.py", "update_section", "_require_editor"),
+        ("backend/boards/services/card_extensions.py", "_require_editor", "card_detail_extension_editable_for_role"),
+        ("backend/boards/services/card_extensions.py", "_require_editor", "own_content"),
+        ("backend/boards/services/card_extensions.py", "_owns_or_moderates", "can_modify_others_content"),
     ),
     "backend/boards/views/cards.py::CardViewSet::@action needed [post]": (
         ("backend/boards/views/cards.py", "CardViewSet.needed", "set_needed"),

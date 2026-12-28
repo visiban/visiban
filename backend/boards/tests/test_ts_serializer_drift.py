@@ -52,6 +52,7 @@ from boards.serializers import (
     CardStageSegmentSerializer,
     CardSerializer,
     CardTimelineEntrySerializer,
+    BoardTimelineCardSerializer,
     ColumnSerializer,
     CustomFieldDefinitionSerializer,
     CustomFieldValueSerializer,
@@ -64,6 +65,11 @@ from boards.serializers import (
     CardExtensionSectionListSerializer,
     ParentCandidateSerializer,
     ChildCandidateSerializer,
+    BoardOrderChangeSerializer,
+    LaneOrderSummarySerializer,
+    LaneViewSerializer,
+    LaneViewSortSerializer,
+    LaneViewStateSerializer,
     SavedFilterSerializer,
     SwimlaneAdminSerializer,
     SwimlaneCustomFieldDefinitionSerializer,
@@ -150,8 +156,17 @@ _DRIFT_PAIRS: list[tuple[type, str, set[str]]] = [
     (BoardPreviewLogSerializer, "BoardPreviewLogEntry", set()),
     # Unified card timeline (movements + activities) entry envelope.
     (CardTimelineEntrySerializer, "CardTimelineEntry", set()),
+    # Board timeline (#446): the entry extends the one above, which this parser
+    # does not resolve; scripts/check-serializer-ts-parity.py covers it.
+    (BoardTimelineCardSerializer, "BoardTimelineCard", set()),
     # User-scoped saved filter presets on a board.
     (SavedFilterSerializer, "SavedFilter", set()),
+    # My view, a user's own lane order (#2705).
+    (LaneViewSerializer, "LaneView", set()),
+    (LaneViewSortSerializer, "LaneViewSort", set()),
+    (LaneViewStateSerializer, "LaneViewState", set()),
+    (BoardOrderChangeSerializer, "BoardOrderChange", set()),
+    (LaneOrderSummarySerializer, "LaneOrderSummary", set()),
     # UserSerializer (/full/ nested contexts and profile forms) and
     # CurrentUserSerializer (GET /auth/user/, a strict superset — see its
     # docstring) both map onto the one `User` TS interface, which already

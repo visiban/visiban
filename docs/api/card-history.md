@@ -1,6 +1,6 @@
 # Card history and timeline
 
-Read what happened to a card: its movements, time in each column, activity, and merged timeline.
+Read what happened to a card: its movements, time in each column, activity, and merged timeline. Since 1.3, read the same timeline for a [whole board](#board-timeline).
 
 ## History
 
@@ -134,6 +134,8 @@ Since 1.3 it also includes [link and file changes](card-content.md#link-and-file
 | `block_category_changed` | The old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized (since 1.3) |
 | `block_until_changed` | The old and new waiting date in `from_value` / `to_value` (ISO dates, `""` for none) and the reason in `item_text` (since 1.3) |
 
+Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) is listed as `extension_edited`. `from_value` and `to_value` are `""`: it says who and when, and names no extension, field or value.
+
 | Field | Type | Notes |
 |---|---|---|
 | `id` | integer | |
@@ -214,14 +216,15 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3*. `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added`, and since 1.3 `comment_edited` and `comment_deleted` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` |
-| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `next_action_change` (#2893; `from_value` and `to_value` are the old and new text), `blocked`, `unblocked`, `block_category_changed`, `block_until_changed`, `custom_field_changed` and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, and `extension_edited` |
+| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted`, and since 1.3 `checklist_item_assigned`, `checklist_item_due_changed` |
 | `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](card-content.md#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked`, `children_removed_board_deleted`, `parent_removed_board_deleted`, `planned_released`, `needed_changed`, `relation_added` and `relation_removed` |
 
 Limits and exceptions:
 
 - **`comment`:** neither `comment_edited` nor `comment_deleted` stores the comment text: `from_value` and `to_value` are `""`.
+- **`extension_edited`** (*since 1.3*): a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) was edited. It carries only the actor and the time: `from_value` and `to_value` are `""`, and nothing names the extension, the field or the value, because not everyone who reads the history may see the section.
 
 A `relation_added` or `relation_removed` entry (*since 1.3*) is written on **both** cards of the [relation](card-relations.md#relations-since-12).
 
@@ -232,7 +235,24 @@ A `planned_released` entry has `from_value` `parent_reached` (the parent reached
 
 A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` and `to_value` `planned` or `now`. `column_deleted` has no actor; it is also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach.
 
-Neither entry names the parent, its board, its column or the person who moved the parent.
+Neither entry's stored values name the parent, its board, its column or the person who moved the parent.
+
+<a id="planned-released-parent-move"></a>
+A `planned_released` entry's `data` also carries `parent_move` (*added in 1.3*), worked out for the caller on every read:
+
+```json
+"parent_move": {
+  "card_id": 12,
+  "title": "Hooli: pilot rollout",
+  "board_id": 3,
+  "column_name": "Proposal",
+  "moved_by": { "id": 7, "username": "maya", "display_name": "Maya R.", "avatar_url": "" }
+}
+```
+
+- It is an object only when the caller can open the board the parent is on now. `title` is the parent's current title; `column_name` is the column's name when the parent moved. `moved_by` is `null` once that account is deleted.
+- Otherwise it is `null`: the caller cannot open the parent, the child was pulled early, a column reorder or a Django admin edit released it, the parent or its history was deleted, or the entry predates the field. The reasons are not told apart, and a client should not guess that a parent is hidden.
+- Only the timeline carries it. `activities/`, MCP, exports, webhooks and WebSocket events do not.
 
 An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
 
@@ -400,3 +420,90 @@ Limits and exceptions:
 | `400 Bad Request` | `offset` is above `2^62` — `{"detail": "offset must not exceed ...", "code": "invalid_query_param"}` |
 | `404 Not Found` | Requesting user has no access to the board |
 | `404 Not Found` | Card does not exist or does not belong to this board |
+
+<a id="board-timeline"></a>
+## Board timeline
+
+### `GET /api/v1/boards/{id}/timeline/`
+*Added in 1.3*. The [card timeline](#timeline) for every card on a board: moves, field changes, comments, checklist, file and link changes, blocks and gate transitions in one list, newest first. **Minimum role: any board member (viewer and above).**
+
+It covers the board's whole recorded history, not only changes made since the upgrade.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `event_types` | string | _(all)_ | Comma-separated groups. An entry in any of them is included |
+| `actor_id` | integer | _(all)_ | Only entries made by this user |
+| `swimlane_id` | integer | _(all)_ | Only entries of cards that are in this swimlane **now** |
+| `since` | date | _(none)_ | First day to include, `YYYY-MM-DD` |
+| `until` | date | _(none)_ | Last day to include, `YYYY-MM-DD` |
+| `limit` | integer | `50` | Entries per page, 1 to 200 |
+| `cursor` | string | _(none)_ | The previous page's `next_cursor` |
+
+**Yes, but:**
+
+- **`event_types`:** takes the card timeline's [groups](#timeline), with the same meanings, plus two smaller ones:
+    - `archive`: the archive and restore entries of `move`.
+    - `block`: `blocked`, `unblocked`, `block_category_changed` and `block_until_changed`, from `field`.
+    - Groups add up, so `move,archive` is the same as `move`.
+- **`swimlane_id`:** the filter follows the card, not the entry: a card's older entries move with it to its new swimlane. Deleted cards are in no swimlane, so this filter leaves them out.
+- **`since`, `until`:** days in the board's `time_zone` (UTC when it is `null`).
+- **`limit`:** unlike the card timeline, a value outside 1 to 200 is a `400`, not clamped.
+
+**Response**
+
+```json
+{
+  "results": [
+    {
+      "id": 204,
+      "kind": "activity",
+      "ts": "2026-04-09T10:05:00Z",
+      "actor": {
+        "id": 7,
+        "username": "alice",
+        "display_name": "Alice Smith",
+        "avatar_url": null
+      },
+      "event_type": "priority_change",
+      "data": {
+        "event_type": "priority_change",
+        "from_value": "medium",
+        "to_value": "high"
+      },
+      "imported_from_username": null,
+      "card": {
+        "id": 42,
+        "uid": "k3j9x2m1q8w4",
+        "title": "Checkout redesign",
+        "archived": false,
+        "deleted": false
+      }
+    }
+  ],
+  "next_cursor": "MTc3NTcyOTEwMDAwMDAwMC4yLjIwNA"
+}
+```
+
+Each entry is the card timeline's entry, unchanged, plus `card`:
+
+| Field | Type | Notes |
+|---|---|---|
+| `card.id` | integer \| `null` | `null` once the card is deleted |
+| `card.uid` | string | Kept after the card is deleted |
+| `card.title` | string | The current title. For a deleted card, the title recorded with that entry, so two entries can differ |
+| `card.archived` | boolean | `true` while the card is archived |
+| `card.deleted` | boolean | `true` when the card was permanently deleted |
+
+**Paging.** Pass `next_cursor` as `cursor`, with the same filters, until it is `null`. There is no total count. The cursor is opaque: do not build or store one.
+
+**Limits and exceptions:**
+
+- **Deleted cards:** their moves stay listed. Their other entries do not.
+- **Comments:** an entry says that a comment was added, edited or deleted, never its text.
+- **Not a sync feed:** a change that commits late can appear above a page you already read. To follow a board's changes, use the [change feed](events.md).
+- **Membership changes** are not included.
+- **New kinds:** skip an entry whose `kind` or `event_type` you do not know.
+
+**Errors:** `400` with `code: "invalid_query_param"` for a bad parameter, including a `cursor` this endpoint did not return. `404` for a board you cannot open.

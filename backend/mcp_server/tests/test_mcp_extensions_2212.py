@@ -53,3 +53,37 @@ class McpOmitsExtensionsTests(TestCase):
         for payload in (detail, serialized):
             self.assertNotIn(NEEDLE, json.dumps(payload, cls=JSONEncoder, default=str))
         self.assertEqual(ext.calls, 0)
+
+    def test_an_edited_card_leaks_nothing_and_there_is_no_edit_tool(self):
+        """#2452: the edit's history row reaches MCP as who and when only."""
+        from boards.services.card_extensions import update_section
+        from mcp_server import tools
+
+        user = _make_user()
+        board = _make_board(user)
+        card = _make_card(_make_column(board), _make_swimlane(board), created_by=user)
+
+        class Editable(_Ext):
+            edit_min_role = "member"
+            value = NEEDLE
+
+            def section(self, card, user, role):
+                return {"title": NEEDLE, "fields": [
+                    {"key": "k", "label": NEEDLE, "type": "text", "value": self.value, "editable": True},
+                ]}
+
+            def update(self, card, user, role, values):
+                self.value = values["k"]
+
+        with patch.object(hooks, "CARD_DETAIL_EXTENSIONS", [Editable()]), patch(
+            "mcp_server.tools.get_current_user", return_value=user
+        ):
+            section = update_section(
+                board=board, card_id=card.pk, user=user, role="admin", ext_id="deal",
+                values={"k": f"{NEEDLE}-edited"},
+            )
+            detail = tools.card_detail(card_id=card.pk)
+        self.assertEqual(section["fields"][0]["value"], f"{NEEDLE}-edited")
+        self.assertEqual([a["event_type"] for a in detail["activities"]], ["extension_edited"])
+        self.assertNotIn(NEEDLE, json.dumps(detail, cls=JSONEncoder, default=str))
+        self.assertEqual([name for name in dir(tools) if "extension" in name.lower()], [])

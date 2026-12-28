@@ -18,7 +18,7 @@ exhausted, while rendering, linting and installing clean on kindnetd throughout.
 
 #1117 removed that Job: migrations now run as the `migrate` init container of the
 backend pod, which carries the backend pod's labels, so `backend` already covers
-them. Adding `migrate` back would select nothing.
+them (and `analytics` covers the analytics pod's). Adding `migrate` back would select nothing.
 
 `scheduler` is the pods of the scheduled-job CronJobs (templates/cronjobs.yaml,
 #1157): they run management commands that read and write PostgreSQL. Listed
@@ -70,8 +70,7 @@ spec:
         - port: 8080
           protocol: TCP
 ---
-# Allow frontend (and the `helm test` probe) → backend (port 8000), and the
-# frontend alone → the analytics container (port 8001) when it is enabled
+# Allow frontend (and the `helm test` probe) → backend (port 8000)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -96,10 +95,24 @@ spec:
       ports:
         - port: 8000
           protocol: TCP
-    {{- if .Values.backend.analyticsProcess.enabled }}
-    # The analytics container (port 8001): only the chart's nginx (the
-    # frontend pods) proxies to it, so only the frontend may reach it. The
-    # `helm test` probe and every other client stay on port 8000.
+{{- if include "visiban.analyticsEnabled" . }}
+---
+# Allow the frontend alone → the analytics process (port 8001): only the chart's
+# nginx proxies to it. The `helm test` probe and every other client stay on the
+# backend's port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "visiban.fullname" . }}-allow-frontend-analytics
+  labels:
+    {{- include "visiban.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "visiban.analytics.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
     - from:
         - podSelector:
             matchLabels:
@@ -109,7 +122,7 @@ spec:
       ports:
         - port: 8001
           protocol: TCP
-    {{- end }}
+{{- end }}
 {{- $metricsPeers := ((.Values.metrics | default dict).networkPolicy | default dict).from }}
 {{- if and (include "visiban.metricsEnabled" .) $metricsPeers }}
 ---
@@ -126,7 +139,12 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      {{- include "visiban.backend.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/name: {{ include "visiban.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [backend, analytics]
   policyTypes:
     - Ingress
   ingress:
@@ -135,14 +153,10 @@ spec:
       ports:
         - port: 9464
           protocol: TCP
-        {{- if .Values.backend.analyticsProcess.enabled }}
-        - port: 9465
-          protocol: TCP
-        {{- end }}
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 ---
-# Allow the backend pod (app container and its migrate init container) → PostgreSQL
+# Allow the backend and analytics pods (app and migrate init containers) → PostgreSQL
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -172,7 +186,7 @@ spec:
 {{- end }}
 {{- if include "visiban.valkeyEnabled" . }}
 ---
-# Allow the backend pod (app container and its migrate init container) → Valkey
+# Allow the backend and analytics pods (app and migrate init containers) → Valkey
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -215,8 +229,8 @@ could otherwise reach through the app: the lens's outbound fetch (#1086), mail,
 and any call site someone adds later. Same deny-by-default shape as the write
 fence, one layer down the stack.
 
-It selects the backend pod (and so its migrate, collectstatic and bootstrap
-init containers), the scheduled-job pods and the demo seed/reset pods: the
+It selects the backend and analytics pods (and so their init containers), the
+scheduled-job pods and the demo seed/reset pods: the
 same visiban.datastoreClients list the ingress allow-lists above use.
 
 Only a claim if the CNI enforces NetworkPolicy. scripts/helm-netpol-drill.sh

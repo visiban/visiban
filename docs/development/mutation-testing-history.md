@@ -488,3 +488,21 @@ The kills come from test files already listed, from files that existed and are n
 - The export estimate's link count and throttle (#3512) reached `import_export.py` after this run. Their mutants were not measured; their suite, `test_export_links_left_out_3512.py`, is listed.
 - Counts come from several local passes. A kill from a test that fails at random under load would be counted as a kill.
 - A mutant left in old code was run against the tests that reach its line, not against every listed file.
+
+## 2026-12-27 run: above the floor, fully measured
+
+The scheduled weekly job on `main` at `0ad5dcc0b` (pipeline 3251643098, report job 19335080321), the first with #3276's 155 minute `RUN_BUDGET_S` and 37 `import_export` shards.
+
+| Target | Adjusted score | Survived | Unmeasured |
+|---|---|---:|---:|
+| `permissions` | 100% (237/237) | 0 | 0 |
+| `cards` | 100% (990/990) | 0 | 0 |
+| `card_movement` | 100% (78/78) | 0 | 0 |
+| `import_export` | 98.0% (4423/4511) | 88 | 0 |
+| **Merged** | **98.5% (5728/5816)** | **88** | **0** |
+
+The merged figure is 5725 killed plus 3 timeouts, over 5816 scored mutants (90 more excluded by pragma). The floor is 90%. All 50 shards and the report succeeded, so the report did not exit 2 and no shard ran out of the run budget. The longest shard job took 145 minutes, setup included.
+
+The survivors are classified in [Third round](mutation-testing.md#third-round-2026-12-27-survivors-of-the-weekly-run-3283).
+
+**Not measured.** #3447 changed `import_export.py` after `0ad5dcc0b` (the checks that stop an export once the client has gone). Its mutants have no verdict, and its suite, `test_client_disconnect_3447.py`, was not in the target's list for that run; it has since been added.

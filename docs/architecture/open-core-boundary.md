@@ -44,6 +44,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
+| Board-wide activity history (History → All activity, `GET /boards/{id}/timeline/`), 1.3+ | OSS | The same history members already read card by card, in one list. No export | #446 |
 | Basic movement history export (CSV) | OSS (flat export from the History view not built yet) | Easy to duplicate. See [Build, maintain and pay](#build-maintain-and-pay) | #342 note |
 | Scheduled, branded client delivery reports (CSV/PDF) | Enterprise | Ongoing client reporting that organizations pay for | #342 note |
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |

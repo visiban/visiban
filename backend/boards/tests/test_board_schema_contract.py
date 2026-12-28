@@ -401,6 +401,8 @@ class BoardFullMembersSchemaTests(TestCase):
             "export_min_role", "card_density", "show_wip_at_limit",
             # Additive (#3174): the column-rules lock, beside its display neighbors.
             "always_show_column_rules", "show_row_chip_field_names", "lane_details_cap",
+            # Additive (#1456): whether a lane may keep its own field order.
+            "per_swimlane_field_order",
             "created_at", "updated_at",
             "current_user_role", "is_starred", "share_token", "share_token_expires_at", "capabilities",
             # Additive (#1289): archived cards cascade on board delete.
@@ -437,6 +439,8 @@ class BoardFullMembersSchemaTests(TestCase):
             "card_sections",
             # Additive (#2894): weight limits switched to card counts, read-only.
             "weight_limits_suspended",
+            # Additive (#1103): the class of service field.
+            "class_of_service_field",
         ])
         self.assertIsInstance(body["allowed_priorities"], list)
         self.assertEqual(body["current_user_role"], "admin")

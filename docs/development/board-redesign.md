@@ -151,7 +151,7 @@ A full-width band replaces the left label panel. Left to right:
 
     on a board whose fields have a Show tier (#2439), the band shows its **Band** fields (up to 6, as many as the screen fits, #2663) and the toggle reads "Show N more" / "Hide details" (N = Band fields that did not fit + Details + Hidden the viewer may see).
 
-    Open, it shows the Details grid (`LaneFieldGrid`, capped by `Board.lane_details_cap`), a muted "Hidden on band" group labeled with `aria-labelledby`, and the footer "N in details · N hidden on band" then "Manage swimlane fields" with no separator, a zero count left out (#2662; the link is admin-only).
+    Open, it shows the Details grid (`LaneFieldGrid`, capped by `Board.lane_details_cap`), a muted "Hidden on band" group labeled with `aria-labelledby`, and the footer "N in details · N hidden on band" then "Manage swimlane fields" with no separator, a zero count left out (#2662; the link is admin-only). A lane with its own field order (#1456) lists Details and Hidden in it and adds "· Own field order" to the footer; the band keeps the board order.
 
     A board whose tiers are all null keeps the #2354 band unchanged. Tiers resolve through `resolveLaneTiers` (`utils/laneBand.ts`), pinned to the backend by `backend/boards/tests/fixtures/lane_field_tiers.json`;
 

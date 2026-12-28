@@ -20,6 +20,8 @@ vi.mock('../hooks/useInstanceFlagsState', () => ({
   useInstanceFlagsState: vi.fn(),
 }))
 
+// My view (#2705) loads in a provider of its own; without it the page waits for nothing.
+vi.mock('../contexts/LaneViewContext', () => ({ LaneViewProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('../contexts/BoardContext', () => {
   const stubContext = {
     board: null, loading: true, error: null,

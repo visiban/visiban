@@ -28,13 +28,15 @@ _EXPORT_KEYS = [
     # #2894
     "enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement",
     # #2761
-    "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset", "health_status",
+    "time_zone", "commitment_column", "swimlane_rollup_field", "class_of_service_field",
+    "default_preset", "health_status",
     "health_status_note", "health_review_days", "health_auto_enabled", "health_off_track_cards",
     "staleness_threshold_days", "stale_warning_pct",  # #2913
     # #2973, additive
     "allowed_priorities", "enforce_wip_limits",
     "enforce_wip_hard", "card_density", "show_wip_at_limit", "show_row_chip_field_names",
     "always_show_column_rules",  # #3174, additive
+    "per_swimlane_field_order",  # #1456, additive
     "columns", "swimlanes",
     "labels",
     "custom_fields", "swimlane_custom_fields", "field_sets", "computed_values", "cards", "deleted_card_history",

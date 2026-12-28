@@ -10,6 +10,7 @@ import { clearDescriptionDrafts } from "../components/Card/descriptionDraftGuard
 import { clearCommentDrafts } from "../components/Card/commentDraft";
 import { clearFilterRecentPrefs } from "../utils/filterRecent";
 import { stashDemoNextReset } from "../utils/demoReset";
+import { WELCOME_PATH } from "../utils/signInReturn";
 import type { User } from "../types";
 
 // Bounds on the wait before re-reading the current user while the server
@@ -63,8 +64,13 @@ export function useAuth() {
     const handleSessionExpired = () => {
       // Clear any pending invite-link state so a subsequent user on the same
       // tab doesn't inherit a stale join intent from the previous session.
-      sessionStorage.removeItem("pendingJoinToken");
-      sessionStorage.removeItem("returnTo");
+      // Not on /welcome (#1318): nobody has signed in there yet, so the page's own
+      // 401 ends no session. The invite or link belongs to the person finishing
+      // the sign-up, and the silent sign-up path keeps it too.
+      if (window.location.pathname !== WELCOME_PATH) {
+        sessionStorage.removeItem("pendingJoinToken");
+        sessionStorage.removeItem("returnTo");
+      }
       // Recent boards hold board/group names; drop them so the next account on
       // this browser cannot read them (#1955).
       clearRecentBoardsPrefs();

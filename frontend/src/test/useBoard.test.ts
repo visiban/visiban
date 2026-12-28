@@ -2098,6 +2098,30 @@ describe('useBoard', () => {
     expect(result.current.board!.name).toBe('Patched Name')
   })
 
+  it('turning per_swimlane_field_order off drops every held lane order, from a PATCH or a broadcast (#1456)', async () => {
+    const lanes = () => {
+      const [first] = makeBoard().swimlanes
+      return [{ ...first, custom_field_order: [5, 4] }, { ...first, id: first.id + 1, custom_field_order: null }]
+    }
+    mockGetBoardFull.mockResolvedValue(makeBoard({ per_swimlane_field_order: true, swimlanes: lanes() }))
+    mockPatchBoard.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    const orders = () => result.current.board!.swimlanes.map((s) => s.custom_field_order)
+
+    // Another setting, and the same value again, keep them.
+    act(() => { result.current.mergeBoardState({ name: 'Renamed', per_swimlane_field_order: true }) })
+    expect(orders()).toEqual([[5, 4], null])
+    await act(async () => { await result.current.updateBoardSettings({ per_swimlane_field_order: false }) })
+    expect(result.current.board!.per_swimlane_field_order).toBe(false)
+    expect(orders()).toEqual([null, null])
+
+    act(() => { result.current.mergeBoardState({ per_swimlane_field_order: true, swimlanes: lanes() }) })
+    expect(orders()).toEqual([[5, 4], null])
+    act(() => { result.current.mergeBoardState({ per_swimlane_field_order: false }) })
+    expect(orders()).toEqual([null, null])
+  })
+
   it('updateBoardSettings merges a partial card_sections map into the held one (#2891)', async () => {
     const allOn = { priority: true, due_date: true, weight: true, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true }
     mockGetBoardFull.mockResolvedValue(makeBoard({ card_sections: { ...allOn, priority: false } }))

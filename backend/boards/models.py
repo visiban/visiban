@@ -338,6 +338,20 @@ class Board(models.Model):
             "Fields beyond it are Hidden: listed last, under Hidden on band."
         ),
     )
+    # Per-swimlane field order (#1456). False: every lane lists its fields in the
+    # board order, and no lane stores its own (a write that turns this off clears
+    # them). A stored flag rather than "any lane has an order", so an admin can
+    # turn it on before arranging a lane. ``db_default`` for the rolling-deploy
+    # reason above (#1661).
+    per_swimlane_field_order = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "When enabled, a swimlane can list its fields in its own order in the "
+            "lane details and Edit swimlane (#1456). The band always uses the board "
+            "order. Turning it off clears every swimlane's own order."
+        ),
+    )
     # Health status (#1133): null = inherit from the nearest group above the
     # board that sets one (groups.health resolves it on read; never stored).
     # Values are limited to HealthStatus by the serializer; no index and no
@@ -508,6 +522,20 @@ class Board(models.Model):
         help_text=(
             "Card number field summed in each swimlane band over cards not in a "
             "done column (#2275), or null for none."
+        ),
+    )
+    # Class of service (#1103, ADR 0039): the card dropdown field whose choices
+    # are this board's classes, so a column can limit each one
+    # (``Column.class_wip_limits``). null = no classes, which is every board
+    # before 1.3. The serializer accepts only a dropdown on this board. Deleting
+    # the field clears it (SET_NULL). Nullable, no default, no index, so ADD
+    # COLUMN is catalog-only, as for ``swimlane_rollup_field``.
+    class_of_service_field = models.ForeignKey(
+        "CustomFieldDefinition", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", db_index=False,
+        help_text=(
+            "Card dropdown field whose choices are this board's classes of service "
+            "(#1103), or null for none."
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -969,6 +997,14 @@ class Column(models.Model):
             "Ignored when the column has no sub-columns."
         ),
     )
+    # Limits per class of service (#1103): null, or ``{"field": <definition id>,
+    # "limits": {"Expedite": 1}}``. Applied only while ``field`` is the board's
+    # ``class_of_service_field``; read it through
+    # ``boards.services.class_limits.active_class_limits``, never directly.
+    class_wip_limits = models.JSONField(
+        null=True, blank=True, default=None,
+        help_text="Most cards of each class of service this column holds, or null for none.",
+    )
 
     class Meta:
         db_table = "columns"
@@ -1030,6 +1066,11 @@ class Swimlane(models.Model):
     # so a rename or reorder never changes what counts. A column delete
     # removes its id (``boards.signals.prune_swimlane_limit_columns``).
     limit_column_ids = models.JSONField(null=True, blank=True, default=None)
+    # This lane's own field order (#1456): swimlane custom field ids, or NULL for
+    # "follows the board order". May hold ids of deleted fields and lack new ones;
+    # readers resolve it (``boards.services.lane_field_order``), so a field create
+    # or delete writes no lane.
+    custom_field_order = models.JSONField(null=True, blank=True, default=None)
     # Lane health status (#2243): the lane's manual pin, same HealthStatus
     # enum as Board.health_status. Unlike a board, null here means "no
     # status", NOT "inherit": a lane's status is independent of its board's
@@ -1853,9 +1894,12 @@ class CardActivity(models.Model):
         # carries nothing.
         CHILDREN_REMOVED_BOARD_DELETED = "children_removed_board_deleted", "Children removed: board deleted"
         PARENT_REMOVED_BOARD_DELETED = "parent_removed_board_deleted", "Parent removed: board deleted"
-        # #2371: planned children. Like the link rows above, they store NO
-        # reference to the parent (not its title, board, column or the person
+        # #2371: planned children. Like the link rows above, their values name
+        # nothing about the parent (not its title, board, column or the person
         # who moved it): the reader may be unable to open the parent's board.
+        # A release by the parent's move also keeps that move's id in
+        # ``cause_movement_id`` (#2551), which only
+        # ``planned_children.release_moves_for_viewer`` resolves, per viewer.
         # ``from_value`` is the cause, ``to_value`` the child's own due date
         # (ISO, blank = none), which is the child's data.
         # ``planned_released``: from_value ``parent_reached`` | ``pulled``.
@@ -1914,6 +1958,13 @@ class CardActivity(models.Model):
         # the moment the row was written.
         RELATION_ADDED = "relation_added", "Relation added"
         RELATION_REMOVED = "relation_removed", "Relation removed"
+        # #2452: a card-detail extension's record was edited from the card.
+        # Only who and when: from/to and ``item_text`` stay blank, so the row
+        # names no extension, field or value. Every reader of the card reads
+        # this row, while the section itself is filtered by the extension's
+        # ``min_role`` (and by ``section()``, which may narrow by user), and
+        # OSS cannot tell later who was allowed to see it.
+        EXTENSION_EDITED = "extension_edited", "Extension details edited"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
@@ -2031,6 +2082,18 @@ class CardActivity(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # #2551: on a ``planned_released`` row written by the parent's move, the id
+    # of that ``CardMovement``. NULL on every other row, on a release with no
+    # movement (a column reorder, a Django admin edit) and on rows written
+    # before it existed.
+    # A bare id, not a snapshot: this row is read by the CHILD's board, and the
+    # parent's title, column or mover stored here would reach readers who
+    # cannot open the parent and would outlive a purge of its history. Not a
+    # foreign key either: these rows are insert-only, so nothing may UPDATE
+    # them when the movement goes; a dangling id simply resolves to nothing.
+    # Never serialize it: ``planned_children.release_moves_for_viewer`` is the
+    # one reader (Security Invariants Rule 19). Never exported or imported.
+    cause_movement_id = models.BigIntegerField(null=True, blank=True, editable=False)
 
     objects = CardActivityManager()
 
@@ -2603,6 +2666,55 @@ class SavedFilter(models.Model):
 
     def __str__(self):
         return f"{self.user} / {self.board} / {self.name}"
+
+
+class BoardLaneView(models.Model):
+    """One user's own swimlane order on one board: "My view" (#2705, ADR 0040).
+
+    Private to ``user``: it is never broadcast, never recorded as a board event
+    and never written to ``Swimlane.position``. It is its own small record and
+    not a preset (#2047), so there is at most one per user and board.
+
+    ``sort`` and ``lane_ids`` are both kept, and ``kind`` says which applies, so
+    picking a sort does not destroy an order made by hand. ``is_active`` false
+    means the user looks at the board order and keeps the view for later.
+
+    ``sort`` names fields by id (``f:<id>``, ``sum:<id>``) plus the label each
+    had when it was saved, so a field deleted since can still be named. The
+    label of an admin-only field is stored as null.
+
+    ``seen_board_order`` is the shared order this user last looked at. It is how
+    a change made while they were away is detected: ``BoardEvent`` rows are
+    pruned (30 days by default), so they can name who did it but not prove that
+    nothing happened.
+
+    Lane ids are JSON rather than rows: a deleted lane is dropped when the view
+    is read, and nothing queries by lane.
+    """
+
+    class Kind(models.TextChoices):
+        SORT = "sort", "Sort"
+        MANUAL = "manual", "Manual"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lane_views",
+    )
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name="lane_views")
+    is_active = models.BooleanField(default=True, db_default=True)
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    sort = models.JSONField(null=True, blank=True)
+    lane_ids = models.JSONField(default=list, blank=True)
+    seen_board_order = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "board_lane_views"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "board"], name="board_lane_view_user_board_uniq"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} / {self.board_id} / {self.kind}"
 
 
 class BoardExportLog(models.Model):
@@ -3878,9 +3990,9 @@ class CardParentUnlink(models.Model):
     **Why it exists:** an archived parent gets no new children
     (``parent_archived``), but a child that was linked to it and then
     unlinked (an accidental Unlink, or Undo of one) may be linked back. The
-    card history (``CardActivity``) deliberately stores no reference to the
-    other card, so it cannot answer "was this pair linked before"; this row
-    does. Written by ``card_links.remove_link`` and deleted by
+    link and unlink history rows (``CardActivity``) deliberately store no
+    reference to the other card, so history cannot answer "was this pair
+    linked before"; this row does. Written by ``card_links.remove_link`` and deleted by
     ``card_links.create_link`` under the same card locks, so a pair has at
     most one row and only while it is unlinked.
 
@@ -4224,8 +4336,8 @@ class CardOverride(models.Model):
     Append-only, like ``CardGateTransition``: one row per kind tripped, so a
     move forced past both a WIP and a weight limit writes two rows. Before
     #1923 ``?force=true`` left no audit row anywhere. ``entry_requirements``
-    and ``stage_gates`` are reserved for #1923 MR B and #1102; only ``wip``
-    and ``weight`` are written today. ``unmet`` holds ids and operators only,
+    is written since #1923 MR B and ``class_wip`` since #1103; ``stage_gates``
+    is reserved for #1102. ``unmet`` holds ids and operators only,
     never field values. ``assigned_by`` is the assignment provenance that made
     an ``assignee`` basis eligible, snapshotted because the card's value can
     change after the override.
@@ -4236,12 +4348,14 @@ class CardOverride(models.Model):
         STAGE_GATES = "stage_gates", "Stage gates"
         WIP = "wip", "WIP limit"
         WEIGHT = "weight", "Weight limit"
+        CLASS_WIP = "class_wip", "Class limit"
 
     class Trigger(models.TextChoices):
         MOVE = "move", "Move"
         CREATE = "create", "Create"
         RESTORE = "restore", "Restore"
         WEIGHT_UPDATE = "weight_update", "Weight update"
+        CLASS_UPDATE = "class_update", "Class update"
 
     class ActorBasis(models.TextChoices):
         ADMIN = "admin", "Board admin"

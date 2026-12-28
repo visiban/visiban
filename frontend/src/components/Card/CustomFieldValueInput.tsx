@@ -124,6 +124,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   // change while "hello w" was being typed, and cancelled its save.
   const same = (a: string, b: string) => sameStoredValue(definition.field_type, a, b);
   const [syncedValue, setSyncedValue] = useState(value);
+  const savedRef = useRef(value ?? "");
+  savedRef.current = value ?? "";
   if (value !== syncedValue) {
     const next = value ?? "";
     const hasDraft = !same(local, syncedValue ?? "") && local !== sent[sent.length - 1];
@@ -578,7 +580,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         <div>
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1 cursor-pointer rounded focus-within:ring-2 focus-within:ring-primary-emphasis">
-            <div className={`${dashed} text-sm border rounded px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${local ? "bg-surface-hover border-line-strong text-fg" : "bg-surface-hover border-line-strong text-fg-secondary"}`}>
+            <div className={`${dashed} max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm border rounded px-2.5 py-1.5 w-full select-none flex items-center justify-between pointer-events-none ${local ? "bg-surface-hover border-line-strong text-fg" : "bg-surface-hover border-line-strong text-fg-secondary"}`}>
               <span>{local ? formatDateStr(local, userDateFormat) : "Select a date"}</span>
               <svg className="w-4 h-4 opacity-70 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5" /><path d="M5 1v3M11 1v3M1.5 6h13" /></svg>
             </div>
@@ -614,7 +616,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               onClick={() => { setLocal(""); void send(""); }}
               // Leaving the field from Clear saves the picked date, as leaving the input does.
               onBlur={(e) => { if (!stayingInField(e)) commitDateDraft(); }}
-              className="max-sm:min-h-11 max-sm:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+              className="max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
               title="Clear date"
               aria-label="Clear date"
             >
@@ -641,7 +643,13 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           label="— No value —"
           options={options}
           selected={local || null}
-          onChange={(v) => { const next = v ?? ""; setLocal(next); void send(next); }}
+          onChange={(v) => {
+            const next = v ?? "";
+            setLocal(next);
+            // A host that hands its save back gets the saved choice shown again when it is refused (#1103): the
+            // card is not in the class the trigger would otherwise still name. A newer pick is left alone.
+            void Promise.resolve(send(next)).catch(() => setLocal((cur) => (cur === next ? savedRef.current : cur)));
+          }}
           className={size === "md" ? `w-full justify-between ${dashed}` : dashed || undefined}
           escapePriority={escapePriority}
           ariaLabel={definition.name}

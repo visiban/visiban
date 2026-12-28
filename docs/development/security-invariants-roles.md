@@ -465,7 +465,7 @@ planned child is needed at, the child is released even if the person who moved
 the parent holds no role on the child's board. The release is a system write
 caused by the link:
 
-- It sets `CardParentLink.planned_released_at` with a conditional update (claimed once) and writes one `planned_released` history row with no actor and no reference to the parent, its board, its column or the mover.
+- It sets `CardParentLink.planned_released_at` with a conditional update (claimed once) and writes one `planned_released` history row with no actor. Its values name no parent, board, column or mover. It stores only the id of the parent's `CardMovement` (`cause_movement_id`, #2551), resolved only by `planned_children.release_moves_for_viewer`, per viewer.
 - It grants the mover no read or write on the child board, and the child board's readers learn only that the child is now needed (the accepted disclosure, as for `card.parent_changed`).
 
 Changing Needed by hand is an ordinary write:
@@ -489,7 +489,9 @@ deleted) carry no actor.
 | Reads: the parent's Children tab (#2553) | `card_links.children_for_viewer` | Each row carries only `planned`, never `needed_at_column(_name)` |
 | Reads: the parent's `children_rollup` (#2551) | `card_links.rollups_for_viewer` | Planned keys only for a viewer who can open the child board |
 | Reads: Children mode (#2370) | `children_view.children_view_for_viewer` | Planned values only for rows whose child board the viewer can open |
-| History / activity feed | `CardActivitySerializer` (`GET .../cards/{id}/activity/`) | Rows carry only a cause code and `planned`/`now` or the due date |
+| History: timeline (#2551) | `boards/views/cards.py` `CardViewSet.timeline` | `planned_children.release_moves_for_viewer`: `parent_move` only with a role on the board the parent is on now, else `null` |
+| History: activities | `CardActivitySerializer` (`GET .../cards/{id}/activities/`), MCP `_serialize_activity` | Rows carry only a cause code and `planned`/`now` or the due date; `cause_movement_id` is not listed |
+| History: export and import (#2551) | `boards/views/import_export.py`, `boards/views/group_bundle.py` | `cause_movement_id` is never written to a file and never read from one |
 | WebSocket | `card.parent_changed` and `card.moved` | Ids only (`card_ids`), unchanged |
 | Share link, export, MCP | `PublicCardSerializer`, `import_export.py` export, `mcp_server/tools.py` `_serialize_card` | take no planned context and omit all six planned fields (`planned`, `needed_now`, `needed_at_column`, `needed_at_column_name`, `planned_released_at`, `needed_now_reason`) |
 | Group export and import (#2972) | `boards/views/group_bundle.py` | Export takes the planned values from `parents_for_viewer(planned=...)` |
@@ -532,7 +534,13 @@ deleted) carry no actor.
 **History / activity feed:**
 
 - The rows are `planned_released` and `needed_changed`; the cause codes are `parent_reached`, `pulled`, `created`, `manual` and `column_deleted`.
-- They carry no parent, board, column or person, except the actor of a manual or create write made on the child board itself.
+- Their stored values carry no parent, board, column or person, except the actor of a manual or create write made on the child board itself.
+- The parent's title, column or mover is never snapshotted on the child's row: it would reach readers who cannot open the parent, and outlive a purge of the parent's history.
+- `cause_movement_id` is set only when a parent's move released the child. A column reorder and a Django admin column edit write no movement, so they set none.
+- `release_moves_for_viewer` judges the role on every read (`get_board_roles`), and an absent or anonymous viewer gets nothing, failing closed.
+- `parent_move` is `null` alike for a hidden parent, an older row, a reorder, a deleted or purged parent and a pull, so `null` never tells a reader that a parent is hidden.
+- A new reader of `CardActivity` rows must not list `cause_movement_id`.
+- Tests: `test_planned_release_parent_move_2551.py`.
 
 **WebSocket:**
 

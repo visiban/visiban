@@ -57,10 +57,11 @@ The hooks, settings and seams an enterprise install registers against, and their
     - Pinned by `boards/tests/test_analytics_admission_2428.py` (`AbsentTicketTests`, and the `422` rendering in `AnalyticsGateViewTests`) and `boards/tests/test_analytics_request_bound.py` (the deadline, outside a slot too).
     - These codes and settings follow the 1.0+ compatibility rules.
 - **Card-detail extension sections:**
-    - Read-only. The shape may change until the first real extension ships, then it is stable.
+    - The shape may change until the first real extension ships, then it is stable.
     - Object protocol: `id`, `min_role` (fail closed to admin), optional `group`, and `section(card, user, role) -> dict | None`.
+    - Optional editing (#2452): `edit_min_role` (fail closed to admin, never below member), `update(card, user, role, values)`, and `"editable": True` per field. OSS owns the endpoint, the role and value checks, the history row and the live update; the extension stores the values.
     - `group` is `about`, `progress` or `connected` (default `about`): the Card-tab section the record renders in. Any other value drops the section uncalled.
-    - Sections are filtered by role before the call (Security Invariants Rule 12), validated against a closed field set (text, number, date, choice), isolated per extension, and served only by `GET /boards/{b}/cards/{c}/extensions/`.
+    - Sections are filtered by role before the call (Security Invariants Rule 12), validated against a closed field set (text, number, date, choice), isolated per extension, and served only by `GET /boards/{b}/cards/{c}/extensions/` and the `PATCH` below it.
     - The `group` set and its default are pinned by `boards/tests/test_card_extension_group_2905.py` (`SectionGroupPinnedTests`, which also checks the browser parser's copy).
     - The slot is OSS; the domain records and their models are not. See [Card-detail extensions](../development/card-detail-extensions.md).
 - **Parent-item naming:** plain terminology, no schema. Empty means "Parent" / "Parents". Not on the public share or MCP.

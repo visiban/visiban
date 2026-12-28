@@ -105,6 +105,7 @@ class ForceNotPermitted(CardServiceError):
         "wip": "Only board admins can override a WIP limit.",
         "weight": "Only board admins can override a weight limit.",
         "entry_requirements": "Only board admins can override a column's entry requirements.",
+        "class_wip": "Only board admins can override a class limit.",
     }
     # Used instead when the board's ``allow_assignee_override`` is on (#1923):
     # "only board admins" would not be true there.
@@ -116,7 +117,7 @@ class ForceNotPermitted(CardServiceError):
         "Only board admins, or the card's assignee when someone else assigned it to "
         "them, can override a {} limit."
     )
-    _LABEL = {"wip": "WIP", "weight": "weight", "entry_requirements": "entry requirement"}
+    _LABEL = {"wip": "WIP", "weight": "weight", "entry_requirements": "entry requirement", "class_wip": "class"}
     # #1923: the actor is the card's assignee and the board lets assignees
     # override, but they assigned the card to themselves.
     SELF_ASSIGNED_DETAIL = (
@@ -590,11 +591,62 @@ class SwimlaneWeightLimitExceeded(CardServiceError):
         }
 
 
-# Every limit refusal, column or row: what a caller that maps a refusal to its
+# Class of service limits (#1103). Their own codes and a ``class_name`` key, so
+# every column and swimlane body above stays byte-identical. The count is of the
+# cards of that class in the column, over all swimlanes.
+
+class ClassWipLimitExceeded(CardServiceError):
+    """Soft class limit reached. A board admin may retry with ``?force=true``."""
+
+    status = 409
+
+    def __init__(self, *, column_name: str, class_name: str, current_count: int, wip_limit: int):
+        self.column_name = column_name
+        self.class_name = class_name
+        self.current_count = current_count
+        self.wip_limit = wip_limit
+        super().__init__(class_name)
+
+    def body(self) -> dict:
+        return {
+            "code": "class_wip_limit_exceeded",
+            "column_name": self.column_name,
+            "class_name": self.class_name,
+            "current_count": self.current_count,
+            "wip_limit": self.wip_limit,
+        }
+
+
+class ClassWipHardBlocked(CardServiceError):
+    """Hard class limit reached: no override exists for any role."""
+
+    status = 409
+    detail = "Class WIP limit enforced — move blocked."
+
+    def __init__(self, *, column_name: str, class_name: str, current_count: int, wip_limit: int):
+        self.column_name = column_name
+        self.class_name = class_name
+        self.current_count = current_count
+        self.wip_limit = wip_limit
+        super().__init__(self.detail)
+
+    def body(self) -> dict:
+        return {
+            "detail": self.detail,
+            "code": "class_wip_hard_blocked",
+            "column_name": self.column_name,
+            "class_name": self.class_name,
+            "current_count": self.current_count,
+            "wip_limit": self.wip_limit,
+        }
+
+
+# Every limit refusal, column, row or class: what a caller that maps a refusal to its
 # own message (the Django admin form) catches.
 LIMIT_ERRORS = (
     WipLimitExceeded, WipHardBlocked, WeightLimitExceeded,
     SwimlaneWipLimitExceeded, SwimlaneWipHardBlocked, SwimlaneWeightLimitExceeded,
+    ClassWipLimitExceeded, ClassWipHardBlocked,
     # #1923: the admin form blocks on entry requirements too, with no override.
     EntryRequirementsUnmet,
 )
@@ -686,3 +738,42 @@ class CardNotBlocked(CardServiceError):
 
     def body(self) -> dict:
         return {"code": "card_not_blocked", "detail": self.detail}
+
+
+# ---------------------------------------------------------------------------
+# Card-detail extension sections (#2452)
+# ---------------------------------------------------------------------------
+
+class ExtensionValuesInvalid(CardServiceError):
+    """The submitted extension values were refused.
+
+    ``errors`` is a list for the body as a whole, or ``{field key: [message]}``.
+    Fixed OSS copy only: an extension's own exception text never gets here (it
+    may name another record, a user or a stored value).
+    """
+
+    status = 400
+
+    def __init__(self, errors):
+        self.errors = errors
+        super().__init__("Invalid extension values.")
+
+    def body(self) -> dict:
+        return {"values": self.errors}
+
+
+class ExtensionFailed(CardServiceError):
+    """The extension raised or returned an invalid section; nothing was saved.
+
+    503, not 500: OSS is healthy, the fault is the extension's, and a retry may
+    work. ``code`` is a plain string, as on the analytics 503s.
+    """
+
+    status = 503
+    detail = "This section could not be saved. Please try again."
+
+    def __init__(self):
+        super().__init__(self.detail)
+
+    def body(self) -> dict:
+        return {"detail": self.detail, "code": "extension_failed"}

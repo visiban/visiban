@@ -38,6 +38,14 @@ each surface that delivers them:
     - Their payloads use key names outside `ADMIN_ONLY_BOARD_FIELDS`, so that drop stays unconditional, and never carry the share token or the enabler.
     - `share_link.updated` rows are recorded with no actor;
 
+- role-gated events (`boards/permissions.py` `ROLE_GATED_EVENTS`:
+  `card.extension_changed`, #2452) reach only subscribers at or above the
+  `audience_min_role` published beside the envelope (`role_audience_visible`):
+
+    - An absent or malformed audience drops the frame for everyone.
+    - The payload is the card's id: no extension id, field or value.
+    - Broadcast only. No change-feed row is written and `webhooks/models.py` does not offer the type, since neither surface can judge an extension's role;
+
 - the `board.updated` that records a share link's enable, rotate, revoke or
   server-side clear is recorded with no actor (see "Share-link state events"
   below);
@@ -173,8 +181,9 @@ one surface only leaves the same field readable through another.
 1. Per-user drop (`per_user_event_visible`).
 2. After the access re-check, the admin-only event drop (`admin_only_event_visible` on `ADMIN_ONLY_EVENTS`).
 3. The second-board audience drop (`audience_gate` against the message's `audience_board_id`).
-4. `moderator_field_visible`, `site_admin_field_visible`, `invite_field_visible` on `MODERATOR_BEARING_EVENTS`, using the subscriber's re-resolved role.
-5. `without_actor_scoped_fields` against the message's `actor_id`.
+4. The role audience drop (`role_audience_visible` against the message's `audience_min_role`), on the re-resolved role (#2452).
+5. `moderator_field_visible`, `site_admin_field_visible`, `invite_field_visible` on `MODERATOR_BEARING_EVENTS`, using the subscriber's re-resolved role.
+6. `without_actor_scoped_fields` against the message's `actor_id`.
 
 - The audience is resolved by `consumers.audience_role` on the live user row of the current access window, cached per socket and audience board for at most that window, and emptied at every access re-resolve (#2449).
 - The `card.parent_changed` `siblings: true` frame is always gated and is dropped when the audience is absent or the check fails (#2443). It is never persisted, so the change feed has no row of it.
@@ -289,6 +298,8 @@ fails closed.
 | Public share link: computed values (#3224) | `boards/views/share.py` `ShareBoardView.get`; `boards/services/public_share.py` `public_computed_values` | Built only after the share gate, from an explicit allow-list |
 | Board relations read (#1387) | `boards/services/board_relations.py` `relations_for_board`; `boards/views/boards.py` `BoardViewSet.relations` | Any role on the board; both ends same-board and live; ids only. Absent from share links and MCP |
 | Outbound webhooks | `webhooks/dispatch.py` `_deliver`, `send_test` | A delivery is one change-feed row as a viewer reads it |
+| Board timeline (#446) | `boards/views/analytics.py` `BoardAnalyticsMixin.timeline`; `boards/services/timeline.py` `board_timeline_page` | Any board role, as each card's timeline. Entries come from `build_entries`, which the card timeline also uses; a deleted card shows its movements only. Tests: `boards/tests/test_board_timeline_446.py` |
+| My view, a user's own lane order (#2705) | `boards/services/lane_view.py`; `boards/views/boards.py` `BoardViewSet.lane_view` | REST only, keyed on `request.user`. No event, webhook, MCP tool or export carries it; admins read a count from `lane_order_summary` |
 | Override reason (#1923) | `boards/services/cards.py` `record_overrides`; `CardActivity` `override_used` | Same exposure as `Card.blocked_reason` |
 
 **WebSocket (group), Rule 10:**
@@ -340,6 +351,8 @@ The readers that do query `CardParentLink` directly, each allowed only for the r
     - This is allowed only because the other end must be on a board in `get_accessible_boards_queryset` for the caller, and because it returns one integer: no board, card or column. Links to a hidden board are not counted, and a missing or anonymous viewer gets 0.
     - The caller must have checked the export gate of every board it passes in. The number never goes into an exported file (ADR 0020).
     - Tests: `boards/tests/test_export_links_left_out_3512.py`.
+
+**Class of service settings on a share link (#1103).** `PublicColumnSerializer` excludes `class_wip_limits` by name, and `PublicBoardSerializer` lists its own fields and does not list `class_of_service_field`: a visitor sees no class limit and not which field is the class. MCP `list_columns` serves the limits that apply, to the board roles REST serves them to. Tests: `boards/tests/test_class_limits_settings_1103.py::ReadSurfaceTests`.
 
 **Cross-board card links: child-board column rules (#3218).**
 
@@ -454,6 +467,9 @@ means a new panel is admin-only until its author opts it in.
 |---|---|---|
 | Board summary (REST) | `boards/views/analytics.py` `BoardAnalyticsMixin.summary` | `analytics_extensions_for_role(role)` with the role from `get_board_for_user`, before any panel is called |
 | Card extension sections (REST, #2212) | `boards/views/cards.py` `CardViewSet.extensions` → `boards/services/card_extensions.py` `sections_for_card` | `card_detail_extensions_for_role(role)` with the role from `get_board_for_user` (`404` without access, Rule 7), before any `section()` is called; absent card, user or role returns `[]` |
+| Card extension edit (REST, #2452) | `boards/views/cards.py` `CardViewSet.update_extension` → `boards/services/card_extensions.py` `update_section` | The same walk as the read (`_registered`), so an extension the caller cannot see is the same `404` as an unknown one; then `card_detail_extension_editable_for_role` and the own-content rule (`403`), all before `update()` is called; absent card, user or role is a `404` |
+| Card extension live update (WebSocket, #2452) | `card.extension_changed`, sent by `update_section`, filtered in `boards/consumers.py` `BoardConsumer.board_event` | `role_audience_visible` against the extension's `min_role`; the frame names the card only (Rule 8) |
+| Card extension history row (#2452) | `CardActivity` `extension_edited`, written by `update_section` | Read by every role on the board, so it stores who and when only |
 
 No other surface calls the panels: `BoardAnalyticsMixin.analytics`, MCP, the
 WebSocket consumers, the public share link and board export don't render them.
@@ -463,6 +479,15 @@ Coverage:
 
 - `boards/tests/test_analytics_panel_min_role_1826.py`: the role matrix with call counts, owner, all-content access, group-inherited and overridden roles, non-member `404`, unset and invalid `min_role`, and `AnalyticsExtensionsEntryPointTests`, which scans the backend for any reference to `ANALYTICS_EXTENSIONS` outside `boards/hooks.py` and `boards/permissions.py`.
 - `boards/tests/test_card_detail_extensions_2212.py` covers the card sections the same way (role matrix with call counts, fail-closed `min_role`, absent inputs, `404` parity, no other read calls an extension) plus `CardDetailExtensionsEntryPointTests`, the sibling scan for `CARD_DETAIL_EXTENSIONS`.
+
+- `boards/tests/test_card_extension_edit_2452.py`: the edit's role matrix against every `edit_min_role`, the one `404` body, absent inputs, rollback, and the frame's audience.
+
+**Card extension edit:**
+
+- `edit_min_role` missing, `None` or invalid means `admin`; below member is raised to member; it is never below `min_role`; one that raises means nobody.
+- The history row names no extension, field or value. `section()` may narrow by user and an extension may be uninstalled, so OSS cannot tell later who was allowed to see it. An extension that needs an audit trail keeps its own.
+- Exception text from an extension's `section()` or `update()` never reaches a response or a log, a validation error's included. An extension's own failing `on_commit` callback is logged.
+- There is no MCP edit tool.
 
 Card sections are never on MCP, export, the public share, the card payload or `/full/`.
 
@@ -583,6 +608,7 @@ The shared implementation is `boards/permissions.py`
 | Broadcast writers | `boards/views/swimlane_custom_fields.py` `perform_create`, `perform_update`, `reorder`; `boards/services/lane_field_tiers.py` `materialize` | Opt in to the unfiltered row with `BROADCAST_PAYLOAD_CONTEXT_KEY`, so admins' open tabs keep the config; the consumer and the feed redact it |
 | Board and group export | `boards/views/import_export.py` `_json_export_sections`, read by `_write_json_export` (`BoardImportExportMixin.export`) and `_json_export_document` (`boards/views/group_bundle.py` `export_group_bundle`) | An admin-only definition is left out of a non-admin's file whole |
 | Public share link | `boards/views/share.py` | Carries no swimlane field definitions |
+| My view sort (#2705) | `boards/services/lane_view.py` `_fields` | Carries no thresholds. An admin-only field is refused as a sort below admin, with the same `400` as a missing field; its name is not stored in the row, and is not returned after a demotion |
 | MCP | `mcp_server/tools.py` | Returns no swimlane field definitions |
 
 **REST list, retrieve and write responses:**

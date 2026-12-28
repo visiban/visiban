@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import ColumnSeparator from '../components/Board/ColumnSeparator'
 
 function setup(isAdmin: boolean) {
@@ -126,3 +126,23 @@ describe('ColumnSeparator (#1990, #2300)', () => {
     expect(sep.style.width).toBe('')
   })
 })
+
+describe("ColumnSeparator beside an over-limit column (#749)", () => {
+  const base = { onOpenAdd: vi.fn(), sepIndex: 1, hoveredSepIndex: null, onSepHoverChange: vi.fn(), persistPlus: true };
+
+  it("shows the + without hover, for an admin only", () => {
+    const { container, rerender } = render(<ColumnSeparator isAdmin {...base} />);
+    expect(container).toHaveTextContent("+");
+    rerender(<ColumnSeparator isAdmin={false} {...base} />);
+    expect(container).not.toHaveTextContent("+");
+  });
+
+  it("never opens the field after a drag", () => {
+    const onOpenAdd = vi.fn();
+    render(<ColumnSeparator isAdmin {...base} onOpenAdd={onOpenAdd} currentWidth={220} setWidth={vi.fn()} />);
+    fireEvent.mouseDown(screen.getByTestId("column-separator"), { clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 160 });
+    fireEvent.mouseUp(window, { clientX: 160 });
+    expect(onOpenAdd).not.toHaveBeenCalled();
+  });
+});

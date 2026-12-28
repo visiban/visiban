@@ -29,9 +29,9 @@ One crossing of a gate on a card in a gated stage (1.3+):
 
 ## CardOverride *(1.3+)*
 
-One soft limit a card was placed past with `force`: one row per `kind` tripped (`wip`, `weight`; `entry_requirements` and `stage_gates` are reserved).
+One soft limit a card was placed past with `force`: one row per `kind` tripped (`wip`, `weight`, `class_wip`, `entry_requirements`; `stage_gates` is reserved).
 
-- `trigger` is `move`, `create`, `restore` or `weight_update`; `actor_basis` is `admin`, `site_admin` or `assignee`.
+- `trigger` is `move`, `create`, `restore`, `weight_update` or `class_update` (an edit that changed only the card's class of service); `actor_basis` is `admin`, `site_admin` or `assignee`.
 - `reason` is free text, `unmet` holds ids and operators, never field values, and `assigned_by` snapshots the assignment that made an `assignee` basis eligible.
 - Rows are append-only, keep the card's uid and title and survive a card delete; `purge_card_history` deletes them.
 
@@ -44,6 +44,7 @@ One change to an audited board setting. The audited settings are:
 - `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`
 - `weight_limits_suspended`
 - `commitment_column_uid`
+- `class_of_service_field` (the field's name)
 - a card section switch (`card_sections.<key>`)
 - a swimlane's `limit_enforcement` (`setting` is `swimlane:<uid>:limit_enforcement`)
 
@@ -63,6 +64,7 @@ One change to an audited board setting. The audited settings are:
 - `column:<uid>:is_done` (`true` / `false`)
 - `column:<uid>:policy`
 - `column:<uid>:last_sub_column_is_work` (`true` / `false`)
+- `column:<uid>:class_wip_limits`
 - `column:<uid>:entry_requirements`
 - `column:<uid>:stage`
 
@@ -71,6 +73,7 @@ Values are at most 100 characters, so the list-valued ones are a readable summar
 | Setting | Example value |
 |---|---|
 | Policy | `advisory · entry 2 · done 3 · 1a2b3c4d` |
+| Class limits | `field 12: Expedite 1, Fixed date 3` (the digest is added only when it does not fit) |
 | Requirements | `warn · 2 requirements · 1a2b3c4d` |
 | Stage | `Doing > Ready · checks: QA · 1 lane exception 1a2b3c4d` |
 
@@ -100,7 +103,7 @@ History consumers can filter out system events to focus on workflow transitions.
 
 ## CardParentUnlink *(1.3+)*
 
-One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the card history stores no reference to the other card, so this table is what answers "was this pair linked before".
+One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the link and unlink history rows store no reference to the other card, so this table is what answers "was this pair linked before".
 
 - Written when a link is removed and deleted when the same pair is linked again, both under the link write's card locks, so a pair has at most one row and only while it is unlinked.
 - Read only by the link write's archived-parent check and the Link existing picker. It has no API, export, import, event, webhook or MCP surface.

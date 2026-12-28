@@ -368,6 +368,9 @@ COMPONENT_MAP = {
     "ComputedValueGroupResult": "ComputedValueGroupResult",
     "CardRelation": "CardRelation",
     "CardTimelineEntry": "CardTimelineEntry",
+    # Board activity feed (#446).
+    "BoardTimelineCard": "BoardTimelineCard",
+    "BoardTimelineEntry": "BoardTimelineEntry",
     "Column": "Column",
     # Column.policy's shape (#1101), published by ColumnPolicySerializer.
     "ColumnPolicy": "ColumnPolicy",
@@ -418,6 +421,12 @@ COMPONENT_MAP = {
     "PublicColumn": "PublicColumn",
     "PublicSwimlane": "PublicSwimlane",
     "SavedFilter": "SavedFilter",
+    # My view, a user's own lane order (#2705).
+    "LaneView": "LaneView",
+    "LaneViewSort": "LaneViewSort",
+    "LaneViewState": "LaneViewState",
+    "BoardOrderChange": "BoardOrderChange",
+    "LaneOrderSummary": "LaneOrderSummary",
     "ShareBoardResponse": "ShareActionResponse",
     "SiteConfig": "SiteConfig",
     "SiteEmailSettingsResponse": "SiteEmailSettings",
@@ -429,6 +438,9 @@ COMPONENT_MAP = {
     "WebhookStatus": "WebhookStatus",
     "WebhookSubscription": "WebhookSubscription",
     "WebhookTestResult": "WebhookTestResult",
+    # The Welcome step of a first provider sign-in (#1318).
+    "PendingSocialSignup": "PendingSocialSignup",
+    "SocialSignupResult": "SocialSignupResult",
 }
 
 
