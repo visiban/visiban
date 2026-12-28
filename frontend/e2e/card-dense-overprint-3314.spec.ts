@@ -118,7 +118,8 @@ test('the field or its +1 is on the first line whenever anything besides the lea
   expect(outranked).toBeGreaterThan(0)
 })
 
-// #2924 (owner ruling): a pinned field that cannot fit always leaves its count, beside the lead's glyph. A 155 px card,
+// #2924 (owner ruling): without the Reassign chip, a pinned field that cannot fit leaves its count beside the lead's
+// glyph, wherever both fit beside the title's 3rem. A 155 px card,
 // and the 139 px card of a 155 px column.
 const LONG = 'Al Rajhi Capital and Investments Holding'
 const day = 86_400_000
