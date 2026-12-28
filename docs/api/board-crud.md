@@ -367,9 +367,9 @@ Since 1.2, each card in the payload also carries `external_ref` (`{ provider, re
 
 Since 1.2, also includes `custom_field_definitions` (the board's card custom field schema) and `swimlane_custom_field_definitions` (the board's [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12) schema) — both read-only lists, available to every board role. Definition schemas disclose nothing a board reader does not already have; which of a swimlane's *values* a given role may read is decided per-definition by `is_admin_only`, not by this field.
 
-*(1.3+)* `cards_can_have_children_blocked` (boolean) is `true` when [turning `cards_can_have_children` on](#patch-apiv1boardsid) would be refused right now.
+*(1.3+)* `cards_can_have_children_blocked` (boolean) is `true` when [turning `cards_can_have_children` on](#get-apiv1boardsid) would be refused right now.
 
-- It does not say why. A board admin reads the reasons from [`children-setting-blockers`](board-parents.md).
+- It does not say why. A board admin reads the reasons from [`children-setting-blockers`](board-parents.md#children-setting-blockers-since-13).
 - It is `false` while `cards_can_have_children` is on.
 - Only `/full/` carries it, and no event does. A client that needs the current value reads `/full/` again.
 

@@ -58,6 +58,17 @@ describe("hoverable tooltips (#3452)", () => {
     expect(tip()).not.toBeNull();
   });
 
+  it("a right-click in the card tooltip does not reach the cell, which would open Add card", () => {
+    const onContextMenu = vi.fn();
+    const moved = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const { container } = render(
+      <div onContextMenu={onContextMenu}><CardItem card={{ ...makeCard(), is_stale: true, last_moved_at: moved }} onClick={vi.fn()} /></div>,
+    );
+    fireEvent.mouseEnter(container.querySelector("[data-card-id]")!);
+    fireEvent.contextMenu(tip()!);
+    expect(onContextMenu).not.toHaveBeenCalled();
+  });
+
   it("a press outside ends the hover at once, and leaving does not open the summary", () => {
     const { face } = renderStale();
     fireEvent.mouseLeave(face);

@@ -872,7 +872,7 @@ class ParkedPrefetchQueryCountTests(TestCase):
     query, raise it deliberately with a note.
     """
 
-    FULL_QUERIES = 33  # +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
+    FULL_QUERIES = 35  # +2 #3502: cards_can_have_children_blocked on a flag-off board (constant); +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         from boards.models import CustomFieldDefinition

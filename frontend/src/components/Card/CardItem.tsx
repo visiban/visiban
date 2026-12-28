@@ -1536,6 +1536,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
+          // Outside [data-card-id], so the cell would read a right-click here as one on its empty space (Add card).
+          onContextMenu={(e) => e.stopPropagation()}
           className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 bg-sunken text-fg text-xs rounded px-2 py-1 shadow-lg w-max max-w-[16rem] text-center"
         >
           {agingTooltip}

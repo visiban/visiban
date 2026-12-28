@@ -1561,14 +1561,16 @@ describe('CardDetail', () => {
       await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Unassigned'))
     })
 
-    it('the same failure twice is announced twice: the alert is a new element each time', async () => {
+    it('the same failure twice is announced twice: the message is a new node in the alert that stays', async () => {
       mockUpdateCard.mockRejectedValue(new Error('Network Error'))
       render(<CardDetail {...defaultProps()} />)
       fireEvent.click(screen.getByRole('button', { name: 'High' }))
       const first = await alert()
       expect(first).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+      const firstMessage = first.firstElementChild
       fireEvent.click(screen.getByRole('button', { name: 'High' }))
-      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).not.toBe(first))
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error').firstElementChild).not.toBe(firstMessage))
+      expect(screen.getByTestId('card-field-save-error')).toBe(first)
       expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
     })
   })

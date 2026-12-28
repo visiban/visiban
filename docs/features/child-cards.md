@@ -29,7 +29,7 @@ The board checks this when it loads. If the reason comes or goes while you have 
 
 The switch can be refused, and then it stays focusable but dimmed. Only turning it **on** can be refused. Activating it moves focus to a **"A child can't also have children"** list that says why:
 
-- Cards on this board are children of cards on another board. **Show the N cards** closes settings and filters the board to them (Parent: Any parent).
+- Cards on this board, archived ones included, are children of cards on another board. **Show the N cards** closes settings and filters the board to them (Parent: Any parent).
 - Another board has this one set in **Where new child cards go**, with a **Change on \<board\>** link when you administer that board, or "Ask an admin of that board".
 
 Fix the cause and the line clears. If the server still refuses, the reason shows under the switch; if the check itself fails, "Couldn't check whether this can change" appears with **Retry**.

@@ -78,7 +78,7 @@ FULL_LINKED_BUDGET = 37  # +1 #3502 cards_can_have_children_blocked (its first q
 CARD_LIST_LINKED_BUDGET = 19  # +1 #1922 dimension_plans prefetch; 16 measured on Postgres (2026-11-20, #2424); 17 on 2026-11-22 after #2443's sibling count; +1 headroom
 # #2210: the parent-tier board of that fixture (5 parent cards, each with 20 children),
 # whose reads also resolve ``children_rollup`` (``card_links.rollups_for_viewer``).
-FULL_ROLLUP_BUDGET = 37  # +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); BenchmarkCommandCiGateTests runs this inside one; +1 #1922 dimension_plans prefetch; +1 #2570 custom_field_sets prefetch; 25 measured on Postgres (2026-11-21, #2210): the linked board's 23 + 2 rollup queries; 28 measured on Postgres 2026-11-26 after #1923's entry_requirements prefetch (+1 headroom)
+FULL_ROLLUP_BUDGET = 38  # +1 #3502: this flag-on read adds no query, but the budget stays above FULL_LINKED_BUDGET; +8 #2089 event_cursor (constant: slim access read, horizon probe plus its three savepoint statements inside a transaction on Postgres, three position reads; +5 outside one); BenchmarkCommandCiGateTests runs this inside one; +1 #1922 dimension_plans prefetch; +1 #2570 custom_field_sets prefetch; 25 measured on Postgres (2026-11-21, #2210): the linked board's 23 + 2 rollup queries; 28 measured on Postgres 2026-11-26 after #1923's entry_requirements prefetch (+1 headroom)
 CARD_LIST_ROLLUP_BUDGET = 20  # +1 #1922 dimension_plans prefetch; 17 measured on Postgres (2026-11-21, #2210); +2 headroom
 SUMMARY_BUDGET = 10  # 4 measured on Postgres (#1341)
 

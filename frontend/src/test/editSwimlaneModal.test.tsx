@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -372,8 +372,7 @@ describe('EditSwimlaneModal — URL fields (#1390)', () => {
     await user.type(screen.getByRole('textbox', { name: 'CRM' }), 'https://crm.example.com')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     // Two alerts since #2211: the field's error and the footer's save error.
-    const alerts = (await screen.findAllByRole('alert')).map((a) => a.textContent)
-    expect(alerts.some((t) => t?.includes('Enter a valid web address'))).toBe(true)
+    await waitFor(() => expect(filledAlerts().some((a) => a.textContent?.includes('Enter a valid web address'))).toBe(true))
     expect(screen.getByText(/Fix the highlighted field/)).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })

@@ -3197,7 +3197,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {!keyFactsInBody && keyFactsRow}
         <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
-        <p key={fieldSaveFailures} role="alert" data-testid={fieldSaveError ? "card-field-save-error" : undefined} className={fieldSaveError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{fieldSaveError}</p>
+        {/* The key is inside the slot: a repeat of the same message is a new node in an alert that was already there. */}
+        <p role="alert" data-testid={fieldSaveError ? "card-field-save-error" : undefined} className={fieldSaveError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{fieldSaveError && <span key={fieldSaveFailures}>{fieldSaveError}</span>}</p>
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
