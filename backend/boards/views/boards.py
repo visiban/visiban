@@ -59,14 +59,16 @@ from ..serializers import (
     EXPAND_QUERY_PARAMETER,
     BoardSerializer, BoardEventSerializer, BoardFullSerializer, BoardSettingChangeSerializer,
     BoardPreviewDescriptorSerializer, BoardPreviewLogSerializer, BoardPreviewStartSerializer,
-    BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
+    BoardMembershipSerializer, BoardRelationsSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
     LaneOrderSummarySerializer, LaneViewSeenSerializer, LaneViewStateSerializer, LaneViewWriteSerializer,
     WeightLimitsActionSerializer, WeightLimitsResultSerializer, WeightLimitsStateSerializer,
     _swimlane_custom_field_prefetch,
 )
-from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
+from ..services import board_relations, card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
 from ..services import board_preview as _board_preview, lane_view as _lane_view
+from ..services.lane_field_order import clear_lane_orders
+from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from ..services.card_links import announce_cards_removal, check_flag_flip
 from ..services.feed import (
@@ -720,9 +722,17 @@ class BoardViewSet(
             # Same for the rollup field (#2275): a field deleted or retyped
             # after validation is a 400 here, not an IntegrityError at commit.
             serializer.recheck_rollup_field_under_lock(board)
+            serializer.recheck_class_field_under_lock(board)
             # Lane details cap (#2439): materializes a legacy board's tiers and
             # refuses a cap below the Details count, against the locked rows.
             serializer.recheck_lane_details_cap_under_lock(board)
+            # One field order for every lane again (#1456): the lanes' own
+            # orders go in the same write, so none comes back if the setting is
+            # turned on later. A lane order write takes this board row first.
+            reset_lane_ids = (
+                clear_lane_orders(board.pk)
+                if serializer.validated_data.get("per_swimlane_field_order") is False else []
+            )
             # Two-tier card links (#2208): refuse a flip that would invalidate
             # existing card links (#1104), decided against the locked row.
             # card_links.create_link takes this same board lock, so a flip and
@@ -781,6 +791,10 @@ class BoardViewSet(
                 from ..services.stages import record_pinned_lane_updates
 
                 record_pinned_lane_updates(board_id, self.request.user.id)
+            # The reset lanes before board.updated (#1456): the other order would
+            # leave a client holding orders the board no longer allows. After
+            # save(), since a lane's payload reads the stored board.
+            record_lane_updates(board_id, reset_lane_ids, self.request.user.id)
             if board.group_id != old_group_id:
                 # A group-derived admin role can end with the group change; a
                 # share link enabled through it ends with it (#1865), as on
@@ -1846,6 +1860,26 @@ class BoardViewSet(
             board, request.user, lane_id=lane_id, cursor=params.get("cursor"),
             include_done=done in ("true", "1"), counts_only=counts_only in ("true", "1"),
         ))
+
+    @extend_schema(
+        operation_id="api_v1_boards_relations_list",
+        responses={
+            200: BoardRelationsSerializer,
+            404: OpenApiResponse(description="No such board, or no access."),
+        },
+        description=(
+            "Every relation between two live cards of this board (#1387, since 1.3; follows the 1.0+ "
+            "compatibility rules from 1.3 GA). `blocks` rows first, then `relates_to`, newest first within "
+            "each. At most 500 rows are returned (the number may rise); past it, `truncated` is true and "
+            "`total` counts them all. Relations of archived cards are left out. Minimum role: any role on "
+            "this board. Not available on share links."
+        ),
+    )
+    @action(detail=True, methods=["get"], url_path="relations", pagination_class=None)
+    def relations(self, request, pk=None):
+        """The board's relations, as edges between its live cards (#1387)."""
+        board, _role = get_board_for_user(pk, request.user, slim=True)
+        return Response(board_relations.relations_for_board(board))
 
     @extend_schema(
         operation_id="api_v1_boards_dimension_matrix_retrieve",

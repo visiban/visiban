@@ -23,7 +23,7 @@ Columns are the steps in your pipeline, for example Backlog, In Progress, Review
 
     - To add one before your done columns (or at the end, if the last column is not a done column), choose **Add column…** in **Board actions ⋮** or in the command palette (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>). **Add and add another** in the dialog keeps it open for the next.
     - To insert one beside a column, open that column header's **`⋮`** menu and choose **Insert column left** or **Insert column right**.
-    - As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it inserts a column there.
+    - As a mouse shortcut, hover over the vertical separator between two columns: a blue **+** handle appears at its center, and clicking it opens a name field that adds a column there (**More options…** opens the full dialog).
 - **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
 - **Everything else:** open the header's **`⋮`** menu and choose **Column settings…**: General, Limits & aging, Entering this column, Completion and Sub-columns & checks.
 

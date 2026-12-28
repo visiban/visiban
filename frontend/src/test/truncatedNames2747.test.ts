@@ -52,6 +52,8 @@ const ALLOWED: Record<string, number> = {
   // Another control or surface gives the full text, on activation or elsewhere on screen.
   'components/Admin/EmailSettingsSection.tsx': 1, // saved SMTP values, also in the form fields
   'components/Admin/UsersBulkBar.tsx': 1, // result/refusal slot clamps to two lines by the bulk-operations rule (cards.md); the Users table row and the run summary carry the detail
+  'components/Board/AttentionPanel.tsx': 2, // opens the card
+  'components/Board/AttentionStrip.tsx': 2, // an item opens the card, and "All N" lists it with every reason on its own line; the state line's longest message is cut only near 600px, and Analytics shows it in full
   'components/Board/BoardSettingsFieldsTab.tsx': 1, // field set chip; Field sets lists the name in full
   'components/Board/BoardSettingsModal.tsx': 1, // share URL, copy button
   'components/Board/BoardView.tsx': 1, // column drag ghost
@@ -177,6 +179,7 @@ function clippedWithoutTitle(): Record<string, number> {
 // drag text; a monospace token the user copies with its own button or `select-all`; a one-line preview of text
 // shown in full next to it.
 const UNTITLED_ALLOWED: Record<string, number> = {
+  'components/Board/AttentionStrip.tsx': 3, // the item's title and reason, both in full in the button's own `title` and in the list; the phone button is app copy (#1358)
   'components/Board/BoardCell.tsx': 1, // aria-hidden hint
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
   'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
@@ -215,6 +218,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/ShareBoardHeader.tsx': 1,
   'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
   'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
+  'components/Board/RelationsMap.tsx': 2, // fixed-size node: title and column, both in full in its Tooltip while clipped; on touch a tap opens the card (#1387)
   'components/Board/YourViewIndicator.tsx': 2, // saved filter name (Tooltip) and stale column; the line's title has both in full
 }
 
@@ -642,6 +646,7 @@ const BARE_NAMES_ALLOWED: Record<string, string[]> = {
     '{input(`${def.name} to`, max, (v) => onChange({ kind: "date", equals: "", op, min, max: v }))}',
   ],
   'components/Board/FilterRowEditor.tsx': ['{label}', '{label}'], // entry and planned choices, app copy
+  'components/Board/HistoryView.tsx': ['{label}'], // Moves / All activity, app copy
   'components/Board/LaneOrderControl.tsx': ['{label}', '{label}'], // sort directions, app copy
   'components/Board/StageSettingsPanel.tsx': ['{label}'], // last sub-column choices, app copy
   'components/Board/ThresholdFields.tsx': ['{d.label}'], // threshold directions, app copy

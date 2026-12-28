@@ -5,6 +5,7 @@ import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { useLateFailure } from "../../hooks/useLateFailure";
+import { limitBlockedMessage } from "../Board/moveBlockedMessages";
 import { urlErrorFromServer } from "../../utils/customFieldValue";
 import { isValueFilled } from "../../utils/fieldSets";
 import ThresholdNote from "./ThresholdNote";
@@ -24,6 +25,8 @@ interface Props {
   userTimezone?: string;
   /** Inside a field set block (#2570): an empty value is dashed, or reads "Not set" when read-only. */
   fieldSetCell?: boolean;
+  /** The viewer is a board or site admin, so a limit refusal points at the limit's setting, not at "a board admin" (#1103). */
+  isAdmin?: boolean;
 }
 
 /**
@@ -35,12 +38,15 @@ interface Props {
  * "extract a component so the hook isn't called in a loop" shape as
  * `CardDetail`'s single Weight field, just repeated per row here.
  */
-export default function CustomFieldEditRow({ definition, value, disabled, onSave: saveValue, onLateFailure, userDateFormat, userTimezone = "", fieldSetCell = false }: Props) {
+export default function CustomFieldEditRow({ definition, value, disabled, onSave: saveValue, onLateFailure, userDateFormat, userTimezone = "", fieldSetCell = false, isAdmin = false }: Props) {
   const { status, fadingOut, runSave } = useAutosaveStatus();
   const onSave = useLateFailure(saveValue, onLateFailure);
   // #1390: a URL the server refused (400) gets the editor's inline copy next
   // to the input, not just the row's generic "Failed to save".
   const [urlServerError, setUrlServerError] = useState<string | null>(null);
+  // #1103: a class of service change its column has no room for. The value has rolled back; this says why. No override
+  // here: the limit is freed or raised on the board.
+  const [limitReason, setLimitReason] = useState<string | null>(null);
   const isUrl = definition.field_type === "url";
 
   const commit = (v: string): Promise<void> | void => {
@@ -51,7 +57,13 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       void runSave(saving);
       return saving;
     }
-    if (!isUrl) { void runSave(onSave(v)); return; }
+    if (!isUrl) {
+      setLimitReason(null);
+      const saving = onSave(v).catch((err: unknown) => { setLimitReason(limitBlockedMessage(err, undefined, true, isAdmin)); throw err; });
+      void runSave(saving);
+      // Handed back for a dropdown, as for a multi-select: the editor shows the saved choice again (#1103).
+      return definition.field_type === "dropdown" ? saving : undefined;
+    }
     setUrlServerError(null);
     void runSave(
       onSave(v).catch((err: unknown) => {
@@ -96,6 +108,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-muted mt-1">{definition.help_text}</p>
       )}
+      {!disabled && limitReason && <p role="alert" data-testid="field-limit-reason" className="text-xs text-danger mt-1 break-words">{limitReason}</p>}
       {!disabled && <AutosaveIndicator status={status} fadingOut={fadingOut} />}
     </div>
   );

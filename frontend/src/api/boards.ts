@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardTimelineEntry, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 import type { LaneOrderSummary, LaneViewSeen, LaneViewState, LaneViewWrite } from "../types";
 
@@ -118,6 +118,10 @@ export const listAllBoards = () => walkBoards({});
 
 export const listBoardTemplates = () =>
   client.get<BoardTemplate[]>("/api/v1/boards/templates/").then((r) => r.data);
+
+/** Every relation between two live cards of this board, for Relations view (#1387). */
+export const getBoardRelations = (boardId: number, signal?: AbortSignal) =>
+  client.get<BoardRelations>(`/api/v1/boards/${boardId}/relations/`, { signal }).then((r) => r.data);
 
 // Sample board gallery (#1452). The file endpoint returns the raw export; the
 // caller wraps it in a File and posts it through importBoard unchanged.
@@ -350,6 +354,10 @@ export const getBoardAnalytics = (
 
 export const getBoardMovements = (boardId: number, params: Record<string, string> = {}) =>
   client.get<{ results: CardMovement[]; count: number; offset: number; page_size: number }>(`/api/v1/boards/${boardId}/movements/`, { params }).then((r) => r.data);
+
+/** One page of the board's activity (#446). Pass `next_cursor` back as `cursor`, with the same filters. */
+export const getBoardTimeline = (boardId: number, params: Record<string, string> = {}) =>
+  client.get<{ results: BoardTimelineEntry[]; next_cursor: string | null }>(`/api/v1/boards/${boardId}/timeline/`, { params }).then((r) => r.data);
 
 /**
  * The movement-history CSV for the current History filters. Served only when an

@@ -24,6 +24,7 @@
   "time_zone": null,
   "commitment_column": null,
   "swimlane_rollup_field": null,
+  "class_of_service_field": null,
   "default_preset": null,
   "health_status": "at_risk",
   "health_status_note": "In Progress is over its limit, and three changes in review wait on security.",
@@ -39,6 +40,7 @@
   "show_wip_at_limit": false,
   "show_row_chip_field_names": true,
   "always_show_column_rules": false,
+  "per_swimlane_field_order": false,
   "columns": [
     {
       "name": "Backlog",
@@ -55,7 +57,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Ready",
@@ -72,7 +75,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "In Progress",
@@ -89,7 +93,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "In Review",
@@ -112,7 +117,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Testing",
@@ -136,7 +142,8 @@
       ],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     },
     {
       "name": "Done",
@@ -153,7 +160,8 @@
       "entry_requirements": [],
       "staleness_threshold_days": null,
       "never_stale": false,
-      "last_sub_column_is_work": false
+      "last_sub_column_is_work": false,
+      "class_wip_limits": null
     }
   ],
   "swimlanes": [
@@ -175,7 +183,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Mobile",
@@ -195,7 +204,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "API",
@@ -215,7 +225,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Platform",
@@ -235,7 +246,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Infrastructure",
@@ -255,7 +267,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Quality",
@@ -275,7 +288,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Security",
@@ -295,7 +309,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     },
     {
       "name": "Developer Docs",
@@ -315,7 +330,8 @@
       "limit_columns": null,
       "health_status": null,
       "default_team": [],
-      "not_applicable_tracks": []
+      "not_applicable_tracks": [],
+      "custom_field_order": null
     }
   ],
   "labels": [

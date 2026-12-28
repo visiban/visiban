@@ -12,7 +12,7 @@ The matrix shows one row per card and one column per [check](dimension-fields.md
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Matrix view is a third view of the **Board** tab, beside **Cards** view and **Children** view. It has one row per card and one column per check, so you can see patterns across cards, such as which cards have no plan owner on a check, where one check is stuck, or how many cards are blocked on the same thing. It is read-only.
+Matrix view is a view of the **Board** tab, beside **Cards** view, **Children** view and [**Relations** view](card-relations.md#relations-view). It has one row per card and one column per check, so you can see patterns across cards, such as which cards have no plan owner on a check, where one check is stuck, or how many cards are blocked on the same thing. It is read-only.
 
 - **Opening it.** Pick **Matrix** in **View › Show as**, or press <kbd>M</kbd> until it shows.
     - Matrix appears once the board has at least one [check](dimension-fields.md), for every role and on a phone too. A board admin sets one up in Board settings › Card fields.

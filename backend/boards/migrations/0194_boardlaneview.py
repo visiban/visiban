@@ -14,7 +14,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0188_column_last_sub_column_is_work'),
+        ('boards', '0193_swimlane_custom_field_order'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

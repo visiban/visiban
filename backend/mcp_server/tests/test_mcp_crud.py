@@ -28,7 +28,7 @@ from accounts.models import (
 )
 from boards.models import (
     Board, BoardEvent, BoardMembership, Card, CardActivity, CardMovement, CardRelation,
-    ColumnEntryRequirement, CustomFieldDefinition,
+    ColumnEntryRequirement, CustomFieldDefinition, CustomFieldValue,
 )
 from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane,
@@ -100,6 +100,7 @@ class ListColumnsTests(CrudToolsTestCase):
             set(backlog),
             {"id", "uid", "name", "position", "color", "wip_limit", "policy", "card_count", "sub_columns",
              "last_sub_column_is_work",  # #3493
+             "class_wip_limits",  # #1103
              "entry_enforcement", "entry_requirements"},  # the last two: #1923
         )
         self.assertIsNone(backlog["entry_enforcement"])  # no requirements: not evaluated
@@ -254,6 +255,37 @@ class ListSwimlanesTests(CrudToolsTestCase):
         })
         card.refresh_from_db()
         self.assertEqual(card.swimlane_id, self.swimlane.id)
+
+    def test_a_class_limit_is_listed_and_refuses_a_move(self):
+        """#1103: list_columns shows only the limits that apply; move_card enforces them, with no override."""
+        field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Class", field_type="dropdown", choices_json=["Expedite"], position=0,
+        )
+        self.other_column.class_wip_limits = {"field": field.pk, "limits": {"Expedite": 1}}
+        self.other_column.save(update_fields=["class_wip_limits"])
+
+        def listed():
+            columns = self._call("list_columns", self.raw_token, board_id=self.board.id)
+            return {c["name"]: c["class_wip_limits"] for c in columns}
+
+        # Not the board's class field yet, so nothing applies.
+        self.assertEqual(listed(), {"Backlog": {}, "Doing": {}})
+        self.board.class_of_service_field = field
+        self.board.enforce_wip_limits = True
+        self.board.save(update_fields=["class_of_service_field", "enforce_wip_limits"])
+        self.assertEqual(listed(), {"Backlog": {}, "Doing": {"Expedite": 1}})
+
+        resident = _make_card(self.other_column, self.swimlane, title="Already there")
+        card = _make_card(self.column, self.swimlane, title="Mover")
+        for c in (resident, card):
+            CustomFieldValue.objects.create(card=c, field_definition=field, value="Expedite")
+        result = self._call("move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id)
+        self.assertEqual(result["error"], {
+            "code": "class_wip_limit_exceeded", "column_name": "Doing", "class_name": "Expedite",
+            "current_count": 1, "wip_limit": 1,
+        })
+        card.refresh_from_db()
+        self.assertEqual(card.column_id, self.column.id)
 
     def test_create_into_a_full_swimlane_is_a_structured_swimlane_error(self):
         self.other_swimlane.wip_limit = 1

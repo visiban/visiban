@@ -46,6 +46,10 @@ FACTORIES = {
         swimlane_name="s", column_name="c", current_count=1, wip_limit=1),
     "SwimlaneWipHardBlocked": lambda: service_errors.SwimlaneWipHardBlocked(
         swimlane_name="s", column_name="c", current_count=1, wip_limit=1),
+    "ClassWipLimitExceeded": lambda: service_errors.ClassWipLimitExceeded(
+        column_name="c", class_name="e", current_count=1, wip_limit=1),
+    "ClassWipHardBlocked": lambda: service_errors.ClassWipHardBlocked(
+        column_name="c", class_name="e", current_count=1, wip_limit=1),
     "SwimlaneWeightLimitExceeded": lambda: service_errors.SwimlaneWeightLimitExceeded(
         swimlane_name="s", column_name="c", current_weight=1, weight_limit=1, card_weight=1),
     "CardCreationNotAllowed": lambda: service_errors.CardCreationNotAllowed(),
@@ -56,6 +60,12 @@ FACTORIES = {
     "EntryRequirementsUnmet": lambda: service_errors.EntryRequirementsUnmet(
         column_name="c", mode="hard", unmet=[]),
 }
+
+# CardServiceError subclasses no MCP tool can raise, so they get no wire code: a
+# documented code that is never sent would be a promise for nothing. The tools
+# have no card-extension edit (#2452); test_rest_only_errors_have_no_mcp_path
+# fails when one is added, and the class then needs a code and a factory.
+REST_ONLY = {"ExtensionValuesInvalid", "ExtensionFailed"}
 
 # Codes that do not come from a CardServiceError: built directly in
 # mcp_server/server.py, mcp_server/throttling.py and _error_payload itself.
@@ -91,6 +101,8 @@ EXPECTED_SERVICE_CODES = {
     "WeightLimitExceeded": "weight_limit_exceeded",
     "SwimlaneWipLimitExceeded": "swimlane_wip_limit_exceeded",
     "SwimlaneWipHardBlocked": "swimlane_wip_hard_blocked",
+    "ClassWipLimitExceeded": "class_wip_limit_exceeded",  # #1103
+    "ClassWipHardBlocked": "class_wip_hard_blocked",
     "SwimlaneWeightLimitExceeded": "swimlane_weight_limit_exceeded",
     "CardCreationNotAllowed": "card_creation_not_allowed",
     "UseMoveEndpoint": "use_move_endpoint",
@@ -121,7 +133,15 @@ class ErrorCodeVocabularyTests(SimpleTestCase):
             c.__name__ for c in _all_subclasses(CardServiceError)
             if c.__module__ != __name__
         }
-        self.assertEqual(names, set(FACTORIES))
+        self.assertEqual(names, set(FACTORIES) | REST_ONLY)
+        self.assertFalse(REST_ONLY & set(FACTORIES))
+
+    def test_rest_only_errors_have_no_mcp_path(self):
+        for path in Path(tools.__file__).parent.glob("*.py"):
+            source = path.read_text()
+            for name in REST_ONLY | {"update_section"}:
+                with self.subTest(module=path.name, name=name):
+                    self.assertNotIn(name, source)
 
     def test_every_subclass_yields_its_pinned_snake_case_code(self):
         self.assertEqual(set(FACTORIES), set(EXPECTED_SERVICE_CODES))

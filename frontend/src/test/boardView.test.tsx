@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { getPageActions } from '../utils/pageActions'
 import BoardView from '../components/Board/BoardView'
+import { CARD_ACTIVITY_EVENT } from '../utils/cardActivityRequest'
 import { registerComposerDraftGuard, registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
@@ -112,7 +113,10 @@ vi.mock('../contexts/BoardContext', () => ({
   useOptionalBoardContext: () => mockBoardContextValue,
 }))
 
+import { createColumn } from '../api/boards'
+
 vi.mock('../api/boards', () => ({
+  createColumn: vi.fn(),
   exportBoardCsv: vi.fn(),
   // The Activity drawer loads saved moves on first open (#2596).
   getBoardMovements: vi.fn().mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 50 }),
@@ -183,21 +187,22 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 // The card callbacks BoardView hands its rows, for the viewer's own create or quick edit (#3508).
-const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined }))
+const rowCardProps = vi.hoisted(() => ({ onCardAdded: undefined as ((card: unknown) => void) | undefined, onCardUpdated: undefined as ((card: unknown) => void) | undefined, perSwimlaneFieldOrder: undefined as boolean | undefined }))
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ onCardAdded, onCardUpdated, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; onInsertColumn?: (colId: number) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
-    Object.assign(rowCardProps, { onCardAdded, onCardUpdated })
+  default: ({ onCardAdded, onCardUpdated, perSwimlaneFieldOrder, onInsertColumn, canModifyOthers, swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, onManageSwimlaneFields, onInsertSwimlane, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, onCardClick, contextTargetCardId, onSwimlaneUpdated, reorder, dropForecast, laneDragCue }: { onCardAdded?: (card: unknown) => void; onCardUpdated?: (card: unknown) => void; perSwimlaneFieldOrder?: boolean; onInsertColumn?: (colId: number, spot: unknown) => void; canModifyOthers?: boolean; onInsertSwimlane?: (where: 'above' | 'below') => void; dropForecast?: ReadonlyMap<string, unknown>; laneDragCue?: { was: string }; swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: (laneId: number) => void; onManageSwimlaneFields?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onCardClick?: (card: never) => void; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+    Object.assign(rowCardProps, { onCardAdded, onCardUpdated, perSwimlaneFieldOrder })
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)} data-drop-forecast={[...(dropForecast ?? new Map()).keys()].join(',')} data-lane-cue={laneDragCue?.was ?? ''} data-can-modify-others={String(canModifyOthers ?? false)}>
         {swimlane.name}
-        {onInsertColumn && <button data-testid={`lane-sep-before-11-${swimlane.id}`} onClick={() => onInsertColumn(11)}>LaneSepMock</button>}
+        {onInsertColumn && <button data-testid={`lane-sep-before-11-${swimlane.id}`} onClick={(e) => onInsertColumn(11, { anchor: e.currentTarget, x: 0, y: 0 })}>LaneSepMock</button>}
         {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
         <button data-testid={`exit-focus-btn-${swimlane.id}`} onClick={() => onExitFocus?.()}>ExitFocusMock</button>
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-above-${swimlane.id}`} onClick={() => onInsertSwimlane('above')}>AddAboveMock</button>}
         {onInsertSwimlane && <button data-testid={`insert-below-${swimlane.id}`} onClick={() => onInsertSwimlane('below')}>AddBelowMock</button>}
-        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={onEditFieldOrder}>EditOrderMock</button>}
+        {onEditFieldOrder && <button data-testid={`edit-order-${swimlane.id}`} onClick={() => onEditFieldOrder(swimlane.id)}>EditOrderMock</button>}
+        {onManageSwimlaneFields && <button data-testid={`manage-fields-${swimlane.id}`} onClick={onManageSwimlaneFields}>ManageFieldsMock</button>}
         {onToggleCardSelection && <button data-testid={`select-card-1-${swimlane.id}`} onClick={() => onToggleCardSelection(1)}>SelectCardMock</button>}
         {onOpenCardMenu && (cards ?? []).map((c) => (
           <button key={c.id} data-testid={`open-menu-${c.id}`} onClick={() => onOpenCardMenu(c as never, { top: 10, bottom: 10, left: 10 })}>OpenMenuMock</button>
@@ -257,7 +262,7 @@ vi.mock('../components/Board/AddColumnModal', async () => {
 })
 // Exposes the separator's insert action so a test can open the add-lane modal (#2205).
 vi.mock('../components/Board/RowSeparator', () => ({
-  default: ({ onInsert, dropLabel }: { onInsert: () => void; dropLabel?: string | null }) => <button data-testid="row-sep-insert" data-drop-label={dropLabel ?? ''} onClick={onInsert}>InsertLaneMock</button>,
+  default: ({ onInsert, dropLabel }: { onInsert: (spot: unknown) => void; dropLabel?: string | null }) => <button data-testid="row-sep-insert" data-drop-label={dropLabel ?? ''} onClick={(e) => onInsert({ anchor: e.currentTarget, x: 0, y: 0 })}>InsertLaneMock</button>,
 }))
 // Lane the mock modal reports as just created (#2205 new-lane notice test).
 let mockCreatedLane: { id: number; name: string } | null = null
@@ -272,7 +277,7 @@ vi.mock('../components/Swimlane/AddSwimlaneModal', () => ({
 }))
 // Captures the props BoardView hands the settings modal (#1290).
 let capturedSettingsProps: {
-  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; focusFirstStoppedWebhook?: boolean
+  currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean
   webhookTakeOverReturn?: { webhookId: number; error: string | null } | null
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
@@ -280,7 +285,7 @@ let capturedSettingsProps: {
   initialStaleColumnId?: number; initialSetting?: string
 } = {}
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
+  default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; initialSwimlaneId?: number; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
     capturedSettingsProps = props
     if (crash.settings) throw new Error('settings blew up')
     return (
@@ -549,6 +554,11 @@ function settingsBtn(): HTMLElement {
 function exportBtn(): HTMLElement {
   return overflowItem(/^Export board/)
 }
+// #749: a separator's "+" opens the inline name field; this goes on to the full dialog.
+const moreOptions = () => fireEvent.click(screen.getByRole('button', { name: 'More options…' }))
+// The inline field's "where it goes" line (read with its name).
+const inlineWhere = () => document.getElementById('inline-add-position')?.textContent
+
 function openViewPanel() {
   if (!screen.queryByTestId('view-menu-panel')) fireEvent.click(screen.getByRole('button', { name: 'View' }))
   return within(screen.getByTestId('view-menu-panel'))
@@ -606,6 +616,7 @@ describe('BoardView', () => {
       const separators = Array.from(container.querySelectorAll('[data-testid="column-separator"]'))
       fireEvent.mouseDown(separators[0])
       fireEvent.mouseUp(window)
+      moreOptions()
       expect(await screen.findByTestId('intake-takeover-note')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByTestId('intake-takeover-note')).not.toBeInTheDocument()
@@ -613,6 +624,7 @@ describe('BoardView', () => {
       // Appending at the end leaves the intake column alone: no note.
       fireEvent.mouseDown(separators[separators.length - 1])
       fireEvent.mouseUp(window)
+      moreOptions()
       await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
       expect(screen.queryByTestId('intake-takeover-note')).not.toBeInTheDocument()
     })
@@ -1050,6 +1062,16 @@ describe('BoardView', () => {
       number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '',
     }))
 
+    it('hands each row the per-swimlane field order setting (#1456)', () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ per_swimlane_field_order: true }) })
+      const { unmount } = render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBe(true)
+      unmount()
+      mockBoardContextValue = defaultContext({ board: makeBoard() })
+      render(<BoardView {...defaultProps()} />)
+      expect(rowCardProps.perSwimlaneFieldOrder).toBeFalsy()
+    })
+
     it('opens settings on Swimlane fields via the shortcut; closing resets so a reopen is on the default tab', async () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
       const user = userEvent.setup()
@@ -1062,6 +1084,21 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
       await user.click(settingsBtn())
       expect(capturedSettingsProps.initialTab).toBeUndefined()
+    })
+
+    it('opens the shortcut on its lane, and Manage swimlane fields on all lanes (#1456)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: twoDefs }) })
+      const user = userEvent.setup()
+      render(<BoardView {...defaultProps()} />)
+      await user.click(screen.getByTestId('edit-order-20'))
+      expect(capturedSettingsProps.initialSwimlaneId).toBe(20)
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(settingsBtn())
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
+      await user.click(screen.getByText('MockSettingsClose'))
+      await user.click(screen.getByTestId('manage-fields-20'))
+      expect(capturedSettingsProps.initialTab).toBe('swimlane-fields')
+      expect(capturedSettingsProps.initialSwimlaneId).toBeUndefined()
     })
 
     it('onShowChildCards closes settings and applies the Parent filter "any" (#2448)', async () => {
@@ -1413,6 +1450,37 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
       fireEvent.keyDown(document, { key: 'a' })
       expect(await screen.findByTestId('analytics-view')).toBeInTheDocument()
+    })
+
+    it('leaves an "a" keydown that a card summary already took (Caps Lock Shift+A, #761)', () => {
+      render(<BoardView {...defaultProps()} />)
+      const taken = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })
+      taken.preventDefault()
+      act(() => { document.dispatchEvent(taken) })
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.getByTestId('board-grid')).toBeInTheDocument()
+    })
+
+    it('card activity filters live moves and creations to that card, until the drawer closes (#761)', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => {
+        for (const uid of ['carduid00001', 'carduid00002']) {
+          capturedSocketEvent?.({ event: 'card.moved', data: { card: { id: 1, uid, title: `Moved ${uid}` }, movement: { id: Number(uid.slice(-1)), from_column_name: 'To Do', to_column_name: 'Done' } } })
+          capturedSocketEvent?.({ event: 'card.created', data: { id: 2, uid, title: `Made ${uid}`, column: 10, swimlane: 20, position: 0 } })
+        }
+      })
+      act(() => { window.dispatchEvent(new CustomEvent(CARD_ACTIVITY_EVENT, { detail: { uid: 'carduid00001', title: 'First card' } })) })
+      const drawer = within(screen.getByTestId('activity-drawer'))
+      expect(drawer.getByTestId('activity-card-filter')).toHaveTextContent('Card: First card')
+      expect(drawer.getByText('Moved carduid00001')).toBeInTheDocument()
+      expect(drawer.getByText('Made carduid00001')).toBeInTheDocument()
+      expect(drawer.queryByText(/carduid00002/)).not.toBeInTheDocument()
+
+      fireEvent.click(drawer.getByRole('button', { name: 'Close activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
+      const reopened = within(screen.getByTestId('activity-drawer'))
+      expect(reopened.queryByTestId('activity-card-filter')).not.toBeInTheDocument()
+      expect(reopened.getByText('Moved carduid00002')).toBeInTheDocument()
     })
 
     it('Y toggles the Archived tab of the Activity drawer', () => {
@@ -2582,7 +2650,7 @@ describe('BoardView', () => {
     expect((stored.collapsedColumnIds ?? [])).not.toContain(99)
   })
 
-  it('clicking a column separator opens AddColumnModal', async () => {
+  it('clicking a column separator opens the inline field, and More options opens AddColumnModal', async () => {
     const { container } = render(<BoardView {...defaultProps()} />)
     await act(async () => {})
     // Header ColumnSeparators fill their grid track (#2300); trigger mousedown+mouseup (no drag)
@@ -2591,6 +2659,7 @@ describe('BoardView', () => {
     const sep = separators[0] as HTMLElement
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseUp(window, { clientX: 100 })
+    moreOptions()
     expect(screen.getByTestId('add-column-modal')).toBeInTheDocument()
   })
 
@@ -2939,13 +3008,17 @@ describe('BoardView', () => {
         for (const [i, text] of [start, between, end].entries()) {
           fireEvent.mouseDown(seps[i], { clientX: 100 })
           fireEvent.mouseUp(window, { clientX: 100 })
+          expect(inlineWhere()).toBe(`Position: ${text}.`)
+          moreOptions()
           expect(line()).toBe(text)
         }
         await userEvent.setup().click(screen.getByTestId('lane-sep-before-11-20'))
+        moreOptions()
         expect(line()).toBe(between)
         // Done first, so this separator's spot (the start) differs from the default.
         await setColumns(view, [done, todo])
         await userEvent.setup().click(screen.getByTestId('lane-sep-before-11-20'))
+        moreOptions()
         expect(line()).toBe(start)
       })
 
@@ -3119,10 +3192,47 @@ describe('BoardView', () => {
     const sep = container.querySelectorAll('[data-testid="column-separator"]')[0] as HTMLElement
     fireEvent.mouseDown(sep, { clientX: 100 })
     fireEvent.mouseUp(window, { clientX: 100 })
+    moreOptions()
     await userEvent.setup().click(screen.getByText('Confirm Add'))
     const order = vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0] as number[]
     expect(order.filter((id) => id === 99)).toHaveLength(1)
     expect([...order].sort((a, b) => a - b)).toEqual(base.columns.map((c) => c.id).concat(99).sort((a, b) => a - b))
+  })
+
+  // #749: Enter in the inline field creates at the clicked separator, and saves that order.
+  it('creates a column from a separator at exactly that position', async () => {
+    const base = makeBoard()
+    const ctx = defaultContext()
+    mockBoardContextValue = ctx
+    vi.mocked(createColumn).mockResolvedValue({ ...base.columns[0], id: 99, name: 'Review' })
+    const { container } = render(<BoardView {...defaultProps()} />)
+    await act(async () => {})
+    fireEvent.mouseDown(container.querySelectorAll('[data-testid="column-separator"]')[1] as HTMLElement, { clientX: 100 })
+    fireEvent.mouseUp(window, { clientX: 100 })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.setup().type(screen.getByRole('textbox', { name: 'New column name' }), 'Review{Enter}')
+    expect(createColumn).toHaveBeenCalledWith(base.id, expect.objectContaining({ name: 'Review' }))
+    const ids = base.columns.map((c) => c.id)
+    expect(vi.mocked(ctx.reorderColumns).mock.calls.at(-1)![0]).toEqual([ids[0], 99, ...ids.slice(1)])
+    expect(screen.queryByTestId('inline-add-field')).not.toBeInTheDocument()
+  })
+
+  it('shows the "+" without hover beside a column over its WIP limit, for an admin only', async () => {
+    const base = makeBoard()
+    const [first, ...rest] = base.columns
+    const card = { ...base.cards[0], column: first.id }
+    const board = makeBoard({ columns: [{ ...first, wip_limit: 1 }, ...rest], cards: [card, { ...card, id: 9001, uid: 'over-2' }] })
+    const pluses = () => screen.getAllByTestId('column-separator').map((el) => el.textContent)
+    mockBoardContextValue = defaultContext({ board })
+    const view = render(<BoardView {...defaultProps()} />)
+    await act(async () => {})
+    expect(pluses().slice(0, 3)).toEqual(['+', '+', ''])
+    view.unmount()
+    // Not an admin: the same over-limit board shows nothing at rest.
+    mockBoardContextValue = defaultContext({ board: { ...board, current_user_role: 'member' } })
+    render(<BoardView {...defaultProps()} />)
+    await act(async () => {})
+    expect(pluses().join('')).toBe('')
   })
 
   it('collisionDetection for card drag only returns cell: containers', () => {
@@ -6154,6 +6264,7 @@ describe('BoardView lane filters (#2205)', () => {
     const { rerender } = render(<BoardView {...defaultProps()} />)
     const user = userEvent.setup()
     await user.click(screen.getAllByTestId('row-sep-insert').at(-1)!)
+    moreOptions()
     await user.click(screen.getByTestId('confirm-add-swimlane'))
     mockBoardContextValue = defaultContext({ board: boardWith([lane(20, 'Customer A', 'Priya'), created]) })
     rerender(<BoardView {...defaultProps()} />)
@@ -7273,6 +7384,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       const user = userEvent.setup()
       // First separator sits above Alpha (sorted index 0), which is board index 1.
       await user.click(screen.getAllByTestId('row-sep-insert')[0])
+      moreOptions()
       await user.click(screen.getByTestId('confirm-add-swimlane'))
       expect(reorderSwimlanes).toHaveBeenCalledWith([20, 30, 21, 22])
       mockCreatedLane = null
@@ -7319,6 +7431,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       it('the row separator names board neighbors, not the sorted ones', async () => {
         setup('lsort=name')
         await userEvent.setup().click(screen.getAllByTestId('row-sep-insert')[0])
+        moreOptions()
         expect(line()).toBe('Goes between “Zed” and “Alpha”.')
       })
 

@@ -13,7 +13,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
-from .adapter import clear_login_lockout
+from .adapter import answer_signup_for_address_in_use, clear_login_lockout
 from .credentials import finalize_password_reset
 from .models import (
     PAT_SCOPES,
@@ -27,12 +27,14 @@ from . import instance_flags
 from .forms import VisibanPasswordResetForm
 from .validators import (
     EMAIL_TAKEN_MESSAGE,
+    REGISTRATION_EMAIL_IN_USE_MESSAGE,
     USERNAME_TAKEN_MESSAGE,
     UsernameFormatValidator,
     answers_in_use_address_as_new,
     email_collides_with_identifier,
     is_username_taken,
     normalize_username_field_validators,
+    registration_email_in_use,
     username_collides_with_email,
 )
 
@@ -184,25 +186,17 @@ class RegistrationSerializer(RegisterSerializer):
         match it was.
 
         This replaces dj-rest-auth's ``validate_email`` rather than wrapping
-        it, so the two "in use" checks share one outcome; ``clean_email`` and
-        the ``UNIQUE_EMAIL`` condition are kept as dj-rest-auth has them.
+        it, so the two "in use" checks share one outcome; the rule itself is
+        ``validators.registration_email_in_use``, shared with provider signup.
         """
-        from allauth.account import app_settings as allauth_account_settings
         from allauth.account.adapter import get_adapter
-        from allauth.account.models import EmailAddress
 
         email = get_adapter().clean_email(email)
-        in_use = bool(email) and (
-            (allauth_account_settings.UNIQUE_EMAIL and EmailAddress.objects.is_verified(email))
-            or email_collides_with_identifier(email)
-        )
-        if in_use:
+        if registration_email_in_use(email):
             if answers_in_use_address_as_new():
                 self.address_in_use = True
                 return email
-            raise serializers.ValidationError(
-                "User is already registered with this e-mail address."
-            )
+            raise serializers.ValidationError(REGISTRATION_EMAIL_IN_USE_MESSAGE)
         return email
 
     def decline_in_use_address(self, request):
@@ -230,8 +224,6 @@ class RegistrationSerializer(RegisterSerializer):
         signal is sent and no session is logged in.
         """
         from allauth.account.adapter import get_adapter
-        from allauth.account.internal.flows.login import perform_login
-        from allauth.account.models import Login
 
         adapter = get_adapter()
         user = adapter.new_user(request)
@@ -241,10 +233,48 @@ class RegistrationSerializer(RegisterSerializer):
             adapter.clean_password(self.cleaned_data["password1"], user=user)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(detail=serializers.as_serializer_error(exc))
-        perform_login(
-            request,
-            Login(user=None, email=self.cleaned_data["email"], signup=True),
-        )
+        answer_signup_for_address_in_use(request, self.cleaned_data["email"])
+
+
+class SocialSignupSerializer(serializers.Serializer):
+    """What the Welcome step submits (#1318)."""
+
+    # Format only. The provider, its account id and the address's verified
+    # state come from the session, so there is no field for them (DRF ignores
+    # unknown ones). Whether the username and email are free is checked by the
+    # view, after the registration mode and the invite.
+    signup_id = serializers.CharField(help_text="The `signup_id` from the GET response.")
+    name = serializers.CharField(max_length=150, help_text="Saved as the account's display name.")
+    username = serializers.CharField(max_length=150, validators=[UsernameFormatValidator()])
+    email = serializers.EmailField(max_length=254, help_text="Always saved unverified.")
+
+
+class PendingSocialSignupSerializer(serializers.Serializer):
+    """The caller's own pending provider signup, to prefill the Welcome step (#1318)."""
+
+    signup_id = serializers.CharField(help_text="Send it back with the form.")
+    provider = serializers.CharField()
+    name = serializers.CharField(allow_blank=True)
+    username = serializers.CharField(help_text="A suggestion that is free right now.")
+    email = serializers.CharField(
+        allow_blank=True,
+        help_text="The address the provider sent but did not verify, or an empty string.",
+    )
+    email_verification = serializers.ChoiceField(choices=["none", "optional", "mandatory"])
+
+
+class SocialSignupResultSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=["signed_in", "verify_email"],
+        help_text="`verify_email`: nobody is signed in until the address is confirmed.",
+    )
+
+
+class SocialSignupRefusalSerializer(serializers.Serializer):
+    """``403`` and ``410`` bodies of the Welcome step (#1318)."""
+
+    code = serializers.CharField(required=False, help_text="Absent when the CSRF check failed.")
+    detail = serializers.CharField()
 
 
 class LoginSerializer(DjRestAuthLoginSerializer):

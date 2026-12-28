@@ -26,6 +26,7 @@ import { PRIORITY_COLORS } from "../../constants/colors";
 import { isImeComposing } from "../../utils/imeComposition";
 import Avatar from "../Common/Avatar";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
+import { limitBlockedMessage } from "../Board/moveBlockedMessages";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
@@ -381,7 +382,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     } catch (err) {
       localWrite.current = false;
       const detail = axios.isAxiosError(err) ? (err.response?.data as { detail?: unknown } | undefined)?.detail : undefined;
-      setMoveError(typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`);
+      // A limit refusal carries a code and no `detail`, so it is worded from the body.
+      setMoveError(limitBlockedMessage(err, undefined, true, childBoard.role === "admin" || childBoard.role === "site_admin") ?? (typeof detail === "string" ? detail : `Couldn't move ${child.title}. Try again.`));
     }
   };
 

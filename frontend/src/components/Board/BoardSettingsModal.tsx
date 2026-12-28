@@ -24,6 +24,9 @@ import {
   type SettingsSection,
 } from "./boardSettingsSections";
 import { useToast } from "../../contexts/useToast";
+import { FIELD_PIN_CAP } from "../../utils/dimensionChips";
+import { isDimensionField } from "../../utils/stages";
+import { CLASS_FIELD_NAME, CLASS_FIELD_TEMPLATE, classFieldOf } from "../../utils/classLimits";
 import { failureReason } from "../../utils/moveFailure";
 import { canDeleteBoard } from "../../utils/canDeleteBoard";
 import { POPOVER_VIEWPORT_MARGIN, useInputAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
@@ -53,7 +56,7 @@ import BoardColumnRulesLock from "./BoardColumnRulesLock";
 import { EMPTY_STALENESS_DRAFT, isStalenessDraftDirty } from "../../utils/stalenessSettings";
 import { InlineConfirm } from "../Page";
 import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
-import { exportBoardCsv, exportBoardJson, patchColumn, previewEntryRequirements, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
+import { createCustomFieldDefinition, updateCustomFieldDefinition, exportBoardCsv, exportBoardJson, patchColumn, previewEntryRequirements, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
 import type { BoardExportLogEntry, BoardExportMinRole, BoardMembership, WebhookChangedPayload } from "../../types";
 import type { BoardRole } from "../../api/boards";
 import { searchUsers } from "../../api/auth";
@@ -112,6 +115,8 @@ interface Props {
   onPreviewAsMember?: () => void;
   /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
   bandSlots?: number;
+  /** #1456 — the lane menu's "Change field order…" opens the Swimlane fields tab on this lane's order (with `initialTab="swimlane-fields"`). */
+  initialSwimlaneId?: number;
   onClose: () => void;
   initialTab?: SettingsInitialSection;
   /** #2931: highlight this setting on open, by its `SETTINGS_INDEX` target (mount-only, like `initialTab`; pair it with the matching `initialTab`). Unknown targets are ignored. */
@@ -297,7 +302,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, initialSwimlaneId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -329,6 +334,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     const t = resolveInitialSection(initialTab) ?? "members";
     return availableSections.has(t) ? t : "members";
   });
+  // #1456: the lane a deep link asked for, only until the section is left: coming back must not undo the admin's own pick.
+  const [deepLinkSwimlaneId, setDeepLinkSwimlaneId] = useState(initialSwimlaneId);
+  useEffect(() => { if (tab !== "swimlane-fields") setDeepLinkSwimlaneId(undefined); }, [tab]);
   // #863: the Webhooks tab can hold a one-time secret that is lost if Board
   // settings closes or switches tabs before the admin acknowledges it. The tab
   // registers a guard; Close, the backdrop and every tab button ask it first.
@@ -484,6 +492,37 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         return err;
       }
     : undefined;
+  // #1103: one step from no dropdown to a working class field. The field is kept if the setting then fails to save:
+  // it is an ordinary card field, listed in the select for a second try.
+  const [creatingClassField, setCreatingClassField] = useState(false);
+  // The select is disabled while this runs, which drops keyboard focus to <body>; hand it back afterwards,
+  // unless the user has moved on to something else.
+  const classFieldSelectRef = useRef<HTMLButtonElement | null>(null);
+  const wasCreatingClassField = useRef(false);
+  useEffect(() => {
+    if (!creatingClassField && wasCreatingClassField.current && document.activeElement === document.body) {
+      classFieldSelectRef.current?.focus();
+    }
+    wasCreatingClassField.current = creatingClassField;
+  }, [creatingClassField]);
+  const createClassField = async () => {
+    if (creatingClassField) return;
+    setCreatingClassField(true);
+    try {
+      const definitions = board.custom_field_definitions ?? [];
+      let created = await createCustomFieldDefinition(board.id, CLASS_FIELD_TEMPLATE);
+      if (definitions.filter((d) => d.show_on_card && !isDimensionField(d)).length < FIELD_PIN_CAP) {
+        // The chip on the card face is a convenience: a refused pin leaves the field usable.
+        created = await updateCustomFieldDefinition(board.id, created.id, { show_on_card: true }).catch(() => created);
+      }
+      onFieldsUpdated?.([...definitions, created]);
+      await onUpdateBoardSettings?.({ class_of_service_field: created.id });
+    } catch (err) {
+      notify({ key: "board-settings-failed", variant: "danger", title: "Class field not created", message: `${failureReason(err).replace(/^./, (c) => c.toUpperCase())}.` });
+    } finally {
+      setCreatingClassField(false);
+    }
+  };
   // #1373 — role/moderator/remove mutations used to have no catch at all (not
   // just an unsurfaced error — a genuine unhandled promise rejection). Shared
   // across the three Members-tab row actions since they all mutate the same
@@ -697,6 +736,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   }, [board.time_zone]);
   const timeZoneValue = board.time_zone && board.time_zone !== "UTC" ? board.time_zone : "none";
   const rollupField = resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions);
+  // Class of service (#1103): the chosen field while it is still a dropdown.
+  const classFields = (board.custom_field_definitions ?? []).filter((d) => d.field_type === "dropdown");
+  const classField = classFieldOf(board);
+  const classFieldIsStale = board.class_of_service_field != null && classField === null;
+  // A second "Class" would be refused by the server (field names are unique), so it is offered only while none exists.
+  const canCreateClassField = !!onFieldsUpdated && !(board.custom_field_definitions ?? []).some((d) => d.name.trim().toLowerCase() === CLASS_FIELD_NAME.toLowerCase());
   const rollupFieldIsStale = board.swimlane_rollup_field != null && rollupField === null;
   const shareExpired = shareExpiresAt !== null && new Date(shareExpiresAt).getTime() <= Date.now();
   const shareExpiryLabel = shareExpiresAt
@@ -1512,6 +1557,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               isAdmin={isAdmin}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
               onUpdateBoardSettings={onUpdateBoardSettings}
+              // #1456: the raw write, which resolves with the error; the tab shows its own, so no toast.
+              onSetPerLaneOrder={updateBoardSettingsRaw && (async (perLane) => {
+                const err = await updateBoardSettingsRaw({ per_swimlane_field_order: perLane });
+                if (err) throw err;
+              })}
+              onUpdateSwimlane={onUpdateSwimlane}
+              initialSwimlaneId={deepLinkSwimlaneId}
               bandSlots={bandSlots}
             />
             </DemoInert>
@@ -2121,6 +2173,33 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       disabledReason="Swimlane rollup: add a number field first"
                     />
                   </div>
+                  {/* #1103 — the dropdown whose choices are the board's classes of service. */}
+                  <div className="flex items-center justify-between gap-3 py-2 border-b border-line/60">
+                    <div className="min-w-0 pr-4">
+                      <label htmlFor="class-of-service-field-select" className="text-sm text-fg">Class of service</label>
+                      <p id="class-of-service-field-help" className="text-xs text-fg-muted mt-0.5">
+                        Lets each column limit how many cards of a class it holds. Priority is separate and does not change. Class limits apply as well as the column&apos;s WIP limit; set them in Column settings.
+                        {classFieldIsStale && " The chosen field is no longer a dropdown, so no class limit applies; choose another field, or choose None to clear the setting."}
+                      </p>
+                    </div>
+                    <SelectDropdown
+                      id="class-of-service-field-select"
+                      buttonRef={classFieldSelectRef}
+                      ariaDescribedBy="class-of-service-field-help"
+                      value={classField ? String(classField.id) : "none"}
+                      onChange={(v) => {
+                        if (v === "create") void createClassField(); // reports its own failures and never rejects
+                        else void onUpdateBoardSettings({ class_of_service_field: v === "none" ? null : Number(v) });
+                      }}
+                      options={[
+                        { value: "none", label: "None" },
+                        ...classFields.map((d) => ({ value: String(d.id), label: d.name })),
+                        ...(canCreateClassField ? [{ value: "create", label: "Create a Class field", description: "Adds a dropdown with Expedite, Fixed date and Standard" }] : []),
+                      ]}
+                      disabled={creatingClassField}
+                      disabledReason="Class of service: creating the Class field…"
+                    />
+                  </div>
                 </section>
               ) : (
                 <section>
@@ -2137,6 +2216,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     <p className="text-sm text-fg-secondary">Weight limits: {board.enforce_weight_limits ? "enforced" : "informational only"}</p>
                     <p className="text-sm text-fg-secondary">Assignee override: {board.allow_assignee_override ? "on" : "off"}</p>
                     <p className="text-sm text-fg-secondary">At-limit WIP indicator: {board.show_wip_at_limit ? "shown" : "hidden"}</p>
+                    <p className="text-sm text-fg-secondary">Class of service: {classField ? classField.name : "none"}</p>
                     <p className="text-sm text-fg-secondary">Swimlane rollup: {rollupField ? rollupField.name : "none"}</p>
                   </div>
                 </section>

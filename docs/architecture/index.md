@@ -4,8 +4,6 @@
 
 Technical documentation for developers and self-hosters.
 
-**Why it matters:** these pages are for developers and self-hosters; the table below says what each covers.
-
 ## Running it
 
 | Document | Description |

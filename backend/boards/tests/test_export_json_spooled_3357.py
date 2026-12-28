@@ -332,8 +332,8 @@ class PeakMemoryTests(_Fixture):
         kinds = (Card, CardComment, CardMovement, CardBlock, CardAttachment, CardExternalRef, SwimlaneCustomFieldValue)
 
         def alive():
-            # By type(), not isinstance(): that reads __class__ through a weak proxy, and
-            # raises when another test in the process left one whose target is gone.
+            # type(), not isinstance(): the live set can hold a weakref.proxy whose referent is
+            # gone, and isinstance() reads its __class__, which raises ReferenceError.
             return collections.Counter(type(obj).__name__ for obj in gc.get_objects() if issubclass(type(obj), kinds))
 
         # Once first: what the export prefetches on the board itself stays on it.

@@ -225,7 +225,7 @@ class ClientDisconnectSignalTests(SimpleTestCase):
     def test_another_scope_type_passes_through_with_no_event(self):
         self.assertEqual(self._run([], scope={"type": "lifespan"}), [None, None])
 
-    def test_the_asgi_app_wraps_django_and_not_the_mcp_mount(self):
+    def test_the_asgi_app_gives_django_requests_a_disconnect_signal(self):
         from visiban import asgi
 
         http = asgi.application.application_mapping["http"]

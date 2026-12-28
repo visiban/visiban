@@ -194,6 +194,9 @@ Everything you do with a board short of the cards inside it (see [Cards API](car
 <a id="export-and-import"></a>
 [Board labels and custom fields](board-custom-fields.md): manage [labels](board-custom-fields.md#labels), custom fields and field sets.
 
+<a id="get-apiv1boardsidrelations"></a>
+[Card relations over the API](card-relations.md#get-apiv1boardsidrelations-since-13): read every relation between a board's live cards in one call.
+
 <a id="get-apiv1boardsiddimension-matrix"></a>
 [Dimension matrix over the API](board-dimension-matrix.md): read the dimension values of each live card on a board.
 

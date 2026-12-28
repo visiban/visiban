@@ -206,6 +206,8 @@ export function forecastChipLabel(t: TrippedLimit, canOverride: boolean): string
     if (t.current === 1 && fields.length === 1 && fields[0].length <= CHIP_FIELD_MAX) return `${moveRefusalVerdict(t, canOverride)}: needs ${fields[0]}`;
     return t.mode !== "hard" && canOverride ? `${t.current} unmet, can override` : `Will refuse: ${t.current} unmet`;
   }
+  // #1103: the class names the limit; a long one gives way to the numbers, which always fit.
+  if (t.scope === "class") return `${(t.className ?? "").length <= CHIP_FIELD_MAX ? t.className : "Class"} ${t.current}/${t.limit}`;
   if (t.kind === "wip") return `WIP ${t.current}/${t.limit}`;
   return `Weight ${t.current + t.cardWeight}/${t.limit}`;
 }

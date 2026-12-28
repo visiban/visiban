@@ -35,6 +35,9 @@ export type MoveBlockedError =
   | { code: "swimlane_wip_limit_exceeded"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_wip_hard_blocked"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_weight_limit_exceeded"; column_name: string; swimlane_name: string; current_weight: number; weight_limit: number; card_weight: number; also?: string[] }
+  // Class of service limits (#1103): the column's limit for the card's class; the counters are that class's cards.
+  | { code: "class_wip_limit_exceeded"; column_name: string; class_name: string; current_count: number; wip_limit: number; also?: string[] }
+  | { code: "class_wip_hard_blocked"; column_name: string; class_name: string; current_count: number; wip_limit: number; also?: string[] }
   // Entry requirements (#1923): `mode` says whether "Move anyway" exists
   // (`block`) or not (`hard`). The server's `also` holds the other limits'
   // bodies; the client turns them into sentences before storing the error.
@@ -51,6 +54,7 @@ export type MoveBlockedError =
 const KNOWN_MOVE_ERROR_CODES = new Set<string>([
   "wip_limit_exceeded", "wip_hard_blocked", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded", "class_wip_hard_blocked",
   "version_conflict", "permission_denied", "maintenance_mode", "move_failed",
   "entry_requirements_unmet",
 ]);
@@ -69,13 +73,14 @@ export interface EntryWarning {
 const SOFT_LIMIT_CODES = new Set<string>([
   "wip_limit_exceeded", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_weight_limit_exceeded",
+  "class_wip_limit_exceeded",
 ]);
-const HARD_LIMIT_CODES = new Set<string>(["wip_hard_blocked", "swimlane_wip_hard_blocked"]);
+const HARD_LIMIT_CODES = new Set<string>(["wip_hard_blocked", "swimlane_wip_hard_blocked", "class_wip_hard_blocked"]);
 
 /** The scope and kind a limit refusal's `code` reports, to drop it from `also`. */
-function reportedLimit(code: string): { scope: "column" | "swimlane"; kind: "wip" | "weight" } {
+function reportedLimit(code: string): { scope: "column" | "swimlane" | "class"; kind: "wip" | "weight" } {
   return {
-    scope: code.startsWith("swimlane_") ? "swimlane" : "column",
+    scope: code.startsWith("swimlane_") ? "swimlane" : code.startsWith("class_") ? "class" : "column",
     kind: code.includes("weight") ? "weight" : "wip",
   };
 }
@@ -259,6 +264,20 @@ export function dropEmptyRollupsOnChildCardsOff(prev: BoardFull, next: BoardFull
     return rest;
   });
   return changed ? { ...next, cards } : next;
+}
+
+/**
+ * `next` with every lane back on the board's field order when the patch turned
+ * `per_swimlane_field_order` off (#1456), as the server does in the same write.
+ *
+ * The server's `swimlane.updated` frames say so too, but the acting client's optimistic
+ * PATCH comes before them, and orders left on the lanes would show again if the setting
+ * were turned back on.
+ */
+export function clearLaneOrdersOnPerLaneOrderOff(prev: BoardFull, next: BoardFull): BoardFull {
+  if (!prev.per_swimlane_field_order || next.per_swimlane_field_order) return next;
+  if (!next.swimlanes.some((s) => s.custom_field_order)) return next;
+  return { ...next, swimlanes: next.swimlanes.map((s) => (s.custom_field_order ? { ...s, custom_field_order: null } : s)) };
 }
 
 function replaceCardUnlessStale(cards: Card[], incoming: Card, prepare: (c: Card) => Card = (c) => c): Card[] {
@@ -1858,7 +1877,7 @@ export function useBoard() {
       const merged = 'health_status_source' in rest
         ? { ...rest, health_status_source: mergeHealthSource(b.health_status_source, rest.health_status_source ?? null) }
         : rest;
-      const next = dropEmptyRollupsOnChildCardsOff(b, { ...b, ...merged });
+      const next = clearLaneOrdersOnPerLaneOrderOff(b, dropEmptyRollupsOnChildCardsOff(b, { ...b, ...merged }));
       if (next.staleness_threshold_days !== b.staleness_threshold_days && next.staleness_threshold_days !== undefined) {
         next.columns = withBoardStaleDays(next.columns, next.staleness_threshold_days);
       }
@@ -1880,7 +1899,7 @@ export function useBoard() {
       // #2894: turning weight enforcement on over a switch to card counts ends
       // it and shows Weight again, as the server's save does.
       const endsSwitch = endsWeightLimitsSwitch(b, patch);
-      return dropEmptyRollupsOnChildCardsOff(b, {
+      return clearLaneOrdersOnPerLaneOrderOff(b, dropEmptyRollupsOnChildCardsOff(b, {
         ...b,
         ...patch,
         ...(sections ? { card_sections: sections } : {}),
@@ -1888,7 +1907,7 @@ export function useBoard() {
           weight_limits_suspended: false,
           card_sections: { ...(sections ?? b.card_sections), weight: true } as BoardFull["card_sections"],
         } : {}),
-      });
+      }));
     });
     try {
       await apiPatchBoard(boardId, patch);

@@ -13,7 +13,7 @@ A fifth, `git_lens`, adds one model but is off by default (see [Issue Board Lens
 
 **Why it matters:** `CardMovement` is the audit trail, and it is append-only. See [Key design decisions](#key-design-decisions).
 
-**Go deeper:** [Core entities](#core-entities) is the field-by-field tree; [Entity details](#entity-details) explains the non-obvious ones.
+[Core entities](#core-entities) is the field-by-field tree; [Entity details](#entity-details) explains the non-obvious ones.
 
 ## Core entities
 
@@ -117,6 +117,7 @@ Board
  ├── export_min_role (str, default viewer — minimum BoardMembership.Role required to export)
  ├── card_density (str — comfortable | standard | dense; default comfortable for new boards)
  ├── show_wip_at_limit (bool, default false — ambient "at limit" reading on swimlane WIP rows at exactly the limit; the expanded column header ignores it, the collapsed column strip shows a calm `=` cue at the limit, #972)
+ ├── per_swimlane_field_order (bool, default false — swimlanes may keep their own field order; turning it off clears those orders; 1.3+, #1456)
  ├── always_show_column_rules (bool, default false — board lock: everyone sees column rules all the time; display only; 1.3+, #3174)
  ├── show_row_chip_field_names (bool, default true — label pinned swimlane row chips with their field name; no effect on the swimlane band since 1.3, #2303)
  ├── health_status (str, nullable — on_track | at_risk | off_track; null = inherit from its group's chain; 1.3+)
@@ -125,8 +126,8 @@ Board
  ├── BoardMembership → User  (role: admin | member | collaborator | viewer)
  ├── BoardFavorite → User  (unique per user+board)
  ├── BoardLaneView → User  (unique per user+board — the user's own swimlane order; 1.3+, #2705)
- ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy)
- ├── Swimlane  (uid, position, color, is_collapsed)
+ ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy, class_wip_limits)
+ ├── Swimlane  (uid, position, color, is_collapsed; custom_field_order — the lane's own swimlane field order as field ids, null = the board order, 1.3+, #1456)
  ├── Label  (uid, name, color)
  ├── CustomFieldDefinition  (uid, name, field_type, choices_json, show_on_card, is_required, is_dimension + choice_resolutions 1.3+ — max 30/board)
  ├── SwimlaneCustomFieldDefinition  (same shape, one level up — max 30/board (15 before 1.3))

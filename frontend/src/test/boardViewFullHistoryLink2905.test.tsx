@@ -77,6 +77,16 @@ vi.mock('../api/boards', () => ({
   exportBoardJson: vi.fn(),
 }))
 
+// All activity (#446) opens a card over History, as Analytics does over itself.
+vi.mock('../components/Board/BoardTimelineView', () => ({
+  default: ({ onOpenCard, cardOpen }: { onOpenCard: (id: number) => void; cardOpen: boolean }) => (
+    <div data-testid="timeline-view" data-card-open={String(cardOpen)}>
+      <button onClick={() => onOpenCard(1)}>open from History</button>
+      <button onClick={() => onOpenCard(999)}>open a card that is gone</button>
+    </div>
+  ),
+}))
+
 vi.mock('../components/Board/SummaryView', () => ({
   default: () => <div data-testid="summary-view">Summary</div>,
 }))
@@ -289,10 +299,11 @@ describe('BoardView full-history link from the card sheet (#2905)', () => {
     expect(screen.queryByText(/most recent activities/)).toBeNull()
   })
 
-  // Both hosts of the sheet: a card opened on the board, and one opened from the Analytics view.
+  // Every host of the sheet: a card opened on the board, from the Analytics view and from History.
   describe.each([
     ['the board', '', 'open Card 1'],
     ['Analytics', 'view=analytics', 'open from Analytics'],
+    ['History', 'view=history&history=all', 'open from History'],
   ])('a card opened from %s', (_host, query, opener) => {
     const openCard = async () => {
       mockSearchParams = new URLSearchParams(query)
@@ -317,8 +328,46 @@ describe('BoardView full-history link from the card sheet (#2905)', () => {
     it('the full-history link closes the sheet and opens the history view', async () => {
       await openCard()
       fireEvent.click(screen.getByRole('button', { name: "Open the board's full history" }))
+      expect(screen.getByTestId(query.includes('history=all') ? 'timeline-view' : 'movement-history-view')).toBeInTheDocument()
+      expect(screen.queryByTestId('card-detail')).toBeNull()
+    })
+  })
+
+  describe('History (#446)', () => {
+    it('tells the list whether its card is open, and ignores a card that is not on the board', () => {
+      mockSearchParams = new URLSearchParams('view=history&history=all')
+      render(<BoardView currentUser={fakeUser} />)
+      fireEvent.click(screen.getByText('open a card that is gone'))
+      expect(screen.queryByTestId('card-detail')).toBeNull()
+      expect(screen.getByTestId('timeline-view')).toHaveAttribute('data-card-open', 'false')
+      fireEvent.click(screen.getByText('open from History'))
+      expect(screen.getByTestId('timeline-view')).toHaveAttribute('data-card-open', 'true')
+      fireEvent.click(screen.getByRole('button', { name: "Open the board's full history" }))
+      expect(screen.getByTestId('timeline-view')).toHaveAttribute('data-card-open', 'false')
+    })
+
+    it('does not draw a sheet that was open on the board when the palette opens History', () => {
+      render(<BoardView currentUser={fakeUser} />)
+      fireEvent.click(screen.getByText('open Card 1'))
+      expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+      act(() => { window.dispatchEvent(new CustomEvent('visiban:show-history')) })
       expect(screen.getByTestId('movement-history-view')).toBeInTheDocument()
       expect(screen.queryByTestId('card-detail')).toBeNull()
+    })
+
+    it('draws a card the palette opens while History is showing', () => {
+      mockSearchParams = new URLSearchParams('view=history')
+      render(<BoardView currentUser={fakeUser} />)
+      act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } })) })
+      expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+    })
+
+    it('leaving History drops its list choice and keeps the quick filters', () => {
+      mockSearchParams = new URLSearchParams('view=history&history=all&show=stale')
+      render(<BoardView currentUser={fakeUser} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Summary' }))
+      const last = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
+      expect(last(new URLSearchParams('view=history&history=all&show=stale')).toString()).toBe('view=summary&show=stale')
     })
   })
 

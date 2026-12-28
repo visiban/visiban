@@ -41,17 +41,20 @@ from django.db.models import Q
 from django.utils import timezone
 
 from boards.broadcast import BOARD_CHANNEL_EVENTS, EVT_BOARD_DELETED, EVT_PING
-from boards.permissions import ADMIN_ONLY_EVENTS, PER_USER_EVENTS
+from boards.permissions import ADMIN_ONLY_EVENTS, PER_USER_EVENTS, ROLE_GATED_EVENTS
 from visiban import crypto
 
 #: Event types a subscription may name in ``event_types``. Per-user and
 #: admin-only rows never reach a webhook (the dispatcher reads as an anonymous
-#: viewer), ``ping`` is a socket keepalive and never persisted, and
+#: viewer), a role-gated frame (#2452) has no feed row to deliver, ``ping`` is a socket keepalive and never persisted, and
 #: ``board.deleted`` is never delivered: the subscription is deleted with its
 #: board (CASCADE). ``GET status/`` returns this list so the UI never keeps its
 #: own copy.
 SUBSCRIBABLE_EVENT_TYPES = tuple(
-    sorted(BOARD_CHANNEL_EVENTS - PER_USER_EVENTS - ADMIN_ONLY_EVENTS - {EVT_PING, EVT_BOARD_DELETED})
+    sorted(
+        BOARD_CHANNEL_EVENTS - PER_USER_EVENTS - ADMIN_ONLY_EVENTS - ROLE_GATED_EVENTS
+        - {EVT_PING, EVT_BOARD_DELETED}
+    )
 )
 
 SECRET_PREFIX = "whsec_"

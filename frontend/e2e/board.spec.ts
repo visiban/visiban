@@ -192,6 +192,7 @@ test.describe('board view', () => {
     await page.mouse.move(cx + 60, cy, { steps: 4 })
     await page.mouse.up()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('inline-add-field')).toHaveCount(0)
     await expect.poll(async () => Math.abs((await lastHeader.boundingBox())!.width - before)).toBeGreaterThan(5)
   })
 
@@ -399,6 +400,7 @@ test.describe('board view', () => {
 
     // No add-column modal: a drag is not a click.
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('inline-add-field')).toHaveCount(0)
     // The dragged edge ends under the pointer: a column's saved width is an fr
     // weight, and the resize accounts for the other tracks' share (#2300), so the
     // separator follows the pointer rather than lagging behind it.

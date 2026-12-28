@@ -55,8 +55,8 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
     - They do exactly what the toolbar [Preset dropdown](filtering.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens).
     - They are not listed while the palette is acting on a card. No new shortcut key.
 - **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers these:
-    - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view (Children and Matrix do not show column rules). It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
-    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. It is listed only on the Board tab in Cards and Matrix views, where the Filter panel is (not in Children view).
+    - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view (Children, Matrix and Relations do not show column rules). It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
+    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. It is listed only on the Board tab in Cards and Matrix views, where the Filter panel is (not in Children or Relations view).
 
     Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.
 - **Add column and Add swimlane** <span class="vb-version" title="Added in 1.3">1.3+</span>: board admins get **Add column…** and **Add swimlane…** on a board's Board tab in Cards view; each opens its dialog. Neither is listed in maintenance mode (except to site admins), and both are hidden while a card is the palette's target.
@@ -92,7 +92,7 @@ In the add row: <kbd>Enter</kbd> creates and stays for a sibling, <kbd>Tab</kbd>
 | <kbd>H</kbd> | Open **Full history** (the full movement table; also in the Activity drawer footer and the **⋮** menu) |
 | <kbd>A</kbd> | Switch to **Analytics** view |
 | <kbd>L</kbd> | Switch to the [Issue Board Lens](issue-board-lens.md) view (only when a lens is configured on the board) |
-| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, skipping any view the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
+| <kbd>M</kbd> | Cycle **View › Show as**: Cards, Children, Matrix, Relations, skipping any view the board doesn't offer (only when it offers more than one, on the Board tab; not on phones) |
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
@@ -127,9 +127,9 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
     - It is the same jump as **Go to lane** in the toolbar's **Lanes** menu ([Go to a lane](swimlanes.md#go-to-a-lane)), which shows `J` `K` beside it.
     - The lane's band moves to the top of the board, focus lands on its collapse button, and screen readers hear, for example, "Lane Backend, 4 of 52, 3 overdue, 1 stale".
     - They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, and leave a collapsed lane collapsed.
-    - They do nothing in Children view, in Matrix view or on a board with one lane.
+    - They do nothing in Children view, in Matrix view, in Relations view or on a board with one lane.
     - Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
-- **`/` and `F`** work on the Board tab in Cards and Matrix views. They do nothing on Summary, History, Analytics or in Children view.
+- **`/` and `F`** work on the Board tab in Cards and Matrix views. They do nothing on Summary, History, Analytics or in Children or Relations view.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 The board toolbar gives way in a fixed order when its row runs short; the dialog lists it under **Board**, and [The board toolbar](board-toolbar.md#when-the-row-runs-short) describes each step.
@@ -149,6 +149,7 @@ Every control that gives way keeps its button, its accessible name and its toolt
 | <kbd>V</kbd> | *(1.3+)* In an open card: open the **Move** list from the card's column button (for people who can move the card) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's editable summary (pinned fields, Move to…, Open card) |
+| <kbd>Shift</kbd>+<kbd>A</kbd> | *(1.3+)* While a card's summary is open on hover, show [that card's activity](board-activity.md). Plain <kbd>A</kbd> is the Analytics view |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
@@ -171,7 +172,7 @@ Every control that gives way keeps its button, its accessible name and its toolt
     - With cards selected, it moves the selection, like <kbd>Shift+F10</kbd>.
     - If your role can't move the card, the menu opens on **Move to…** with the reason.
     - After you move one card from its menu, focus follows it to its new column (after moving a selection, focus stays where it was).
-- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children view or in Matrix view (which has its own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
+- **They don't apply** with <kbd>Ctrl</kbd>, <kbd>⌘</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> held, while a card or summary is open, on a checkbox or chip inside a card, on phones, in Children view, or in Matrix view or Relations view (which have their own arrow keys). Like the other single keys, a screen reader in browse mode keeps arrows and letters for its own navigation; switch to focus mode to use them.
 
 ## Card sheet
 
@@ -248,7 +249,7 @@ While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd>
 
 ## Card Children tab
 
-The in-app overlay lists this section, **Children view** and **Matrix view** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [check](dimension-fields.md). Its note on the arrow keys names only the views the board offers.
+The in-app overlay lists this section, **Children view**, **Matrix view** and **Relations view** only on a board that offers them: Children where its cards can have children, Matrix where the board has a [check](dimension-fields.md), Relations where a card is [blocked by another](card-relations.md#relations-view). Its note on the arrow keys names only the views the board offers.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
@@ -289,6 +290,20 @@ The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kb
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last cell in the row; with <kbd>Ctrl</kbd> or <kbd>⌘</kbd>, in the whole grid |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Move ten rows; <kbd>Page Down</kbd> on the last row loads more |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the cell's [detail panel](swimlanes.md#dimension-matrix) |
+
+<a id="relations"></a>
+
+## Relations view
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Move between cards on the map |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First or last card on the map |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card |
+
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Relations view, which has no lanes or filter bar.
 
 ## History view
 

@@ -44,6 +44,9 @@ vi.mock('../api/boards', () => ({
   sendBoardInviteEmail: vi.fn(),
   // #439 — shareable invite links.
   createBoardInviteLink: vi.fn(),
+  // #1103 — "Create a Class field".
+  createCustomFieldDefinition: vi.fn(),
+  updateCustomFieldDefinition: vi.fn(),
 }))
 
 // #863 — the Webhooks tab loads its own status/list when it mounts.
@@ -65,7 +68,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, getBoardExportFilesEstimate } from '../api/boards'
+import { createCustomFieldDefinition, updateCustomFieldDefinition, setBoardMember, removeBoardMember, exportBoardCsv, exportBoardJson, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, getBoardExportFilesEstimate } from '../api/boards'
 import { searchUsers } from '../api/auth'
 import { announced } from './confirmAnnouncer'
 import { listWebhooks } from '../api/webhooks'
@@ -519,6 +522,45 @@ describe('BoardSettingsModal — Members tab', () => {
     )
     await user.click(screen.getByRole('switch', { name: 'Show field names on row chips' }))
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger', title: 'Setting not saved' })))
+  })
+
+  it('Same for all swimlanes writes the per-swimlane flag; a refusal shows inline, not as a toast (#1456)', async () => {
+    const user = userEvent.setup()
+    const notify = vi.fn()
+    const onUpdate = vi.fn().mockResolvedValue(new Error('refused'))
+    const lanes = [{ id: 1, name: 'North', position: 0 }, { id: 2, name: 'South', position: 1 }]
+    const fields = [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] }, { id: 8, name: 'Region', field_type: 'text', position: 1, choices: [] }]
+    const board = { ...fakeBoard, swimlanes: lanes, swimlane_custom_field_definitions: fields } as never as typeof fakeBoard
+    const tab = (b: typeof fakeBoard) => (
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}>
+        <BoardSettingsModal currentUserId={null} board={b} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" initialSwimlaneId={2} onUpdateBoardSettings={onUpdate} />
+      </ToastContext.Provider>
+    )
+    const { unmount } = render(tab(board))
+    await user.click(screen.getByRole('switch', { name: 'Same for all swimlanes' }))
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ per_swimlane_field_order: true })
+    expect(await screen.findByText('Couldn’t change this setting. Try again.')).toBeInTheDocument()
+    expect(notify).not.toHaveBeenCalled()
+    unmount()
+    render(tab({ ...board, per_swimlane_field_order: true }))
+    expect(screen.getByRole('combobox', { name: 'South, Field order for' })).toBeInTheDocument()
+    // Leaving the section forgets the deep link.
+    await user.click(screen.getByRole('tab', { name: /^Display/ }))
+    await user.click(screen.getByRole('tab', { name: /^Swimlane fields/ }))
+    expect(screen.getByRole('combobox', { name: 'All swimlanes (board order), Field order for' })).toBeInTheDocument()
+  })
+
+  it('Escape in the reset dialog closes only that dialog (#1456)', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const lanes = [{ id: 1, name: 'North', position: 0, custom_field_order: [7] }, { id: 2, name: 'South', position: 1 }]
+    const board = { ...fakeBoard, per_swimlane_field_order: true, swimlanes: lanes, swimlane_custom_field_definitions: [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] }] } as never as typeof fakeBoard
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={onClose} initialTab="swimlane-fields" onUpdateBoardSettings={vi.fn()} />)
+    await user.click(screen.getByRole('switch', { name: 'Same for all swimlanes' }))
+    expect(screen.getByRole('dialog', { name: 'Reset 1 swimlane to the board order?' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: /^Reset 1 swimlane/ })).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('raises no toast when a rules toggle save succeeds (#3365)', async () => {
@@ -2464,6 +2506,123 @@ describe('BoardSettingsModal — Child cards toggle (#2208)', () => {
     const note = await screen.findByTestId('board-delete-impact')
     expect(note).toHaveTextContent("14 cards here are children of cards on Pipeline and another board you can't open. Those parents lose them from their rollups and Children tabs.")
     expect(note).toHaveTextContent('2 cards here have children on other boards. They stay there as ordinary cards.')
+  })
+})
+
+// ─── Class of service field (#1103) ───────────────────────────────────────────
+
+describe('BoardSettingsModal — Class of service field (#1103)', () => {
+  const def = (id: number, name: string, field_type: CustomFieldDefinition['field_type'] = 'dropdown', show_on_card = false) =>
+    ({ id, uid: `cf${id}`, name, field_type, choices: ['Gold'], position: id, show_on_card, choice_colors: {}, help_text: '' }) as unknown as CustomFieldDefinition
+  const withFields = { ...fakeBoard, custom_field_definitions: [def(1, 'Tier'), def(2, 'Notes', 'text')] }
+
+  beforeEach(() => { vi.clearAllMocks() })
+
+  async function openRules(board: BoardFull, isAdmin = true) {
+    const user = userEvent.setup()
+    const onUpdate = vi.fn()
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={isAdmin} onClose={vi.fn()} onUpdateBoardSettings={onUpdate} onFieldsUpdated={onFieldsUpdated} />)
+    await user.click(screen.getByRole('tab', { name: /^Rules & limits/ }))
+    return { user, onUpdate, onFieldsUpdated }
+  }
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => {
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    await user.click(screen.getByRole('option', { name }))
+  }
+
+  it('offers None, the dropdown fields and Create a Class field', async () => {
+    const { user, onUpdate } = await openRules(withFields)
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['None', 'Tier', expect.stringMatching(/^Create a Class field/)])
+    await user.click(screen.getByRole('option', { name: 'Tier' }))
+    expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 1 })
+  })
+
+  it('clears with None and does not offer a second Class field', async () => {
+    const { user, onUpdate } = await openRules({ ...withFields, custom_field_definitions: [def(1, 'class')], class_of_service_field: 1 })
+    expect(screen.getByRole('combobox', { name: 'Class of service' })).toHaveTextContent('class')
+    await user.click(screen.getByRole('combobox', { name: 'Class of service' }))
+    expect(screen.queryByRole('option', { name: /Create a Class field/ })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'None' }))
+    expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: null })
+  })
+
+  it('creates the field, pins it while a pin is free, then selects it', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    vi.mocked(updateCustomFieldDefinition).mockResolvedValue(def(9, 'Class', 'dropdown', true))
+    const { user, onUpdate, onFieldsUpdated } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+    expect(createCustomFieldDefinition).toHaveBeenCalledWith(1, {
+      name: 'Class', field_type: 'dropdown', choices: ['Expedite', 'Fixed date', 'Standard'],
+      choice_colors: { Expedite: 'violet', 'Fixed date': 'blue', Standard: 'slate' },
+    })
+    expect(updateCustomFieldDefinition).toHaveBeenCalledWith(1, 9, { show_on_card: true })
+    expect(onFieldsUpdated.mock.calls[0][0].map((d: CustomFieldDefinition) => [d.id, d.show_on_card])).toEqual([[1, false], [2, false], [9, true]])
+  })
+
+  it('leaves the pins alone when both are taken, and keeps the field when its pin is refused', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    const { user, onUpdate } = await openRules({ ...withFields, custom_field_definitions: [def(1, 'Tier', 'dropdown', true), def(2, 'Notes', 'text', true)] })
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+    expect(updateCustomFieldDefinition).not.toHaveBeenCalled()
+  })
+
+  it('still selects the field when the pin is refused', async () => {
+    vi.mocked(createCustomFieldDefinition).mockResolvedValue(def(9, 'Class'))
+    vi.mocked(updateCustomFieldDefinition).mockRejectedValue(new Error('cap'))
+    const { user, onUpdate } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ class_of_service_field: 9 }))
+  })
+
+  it('selects nothing when the field cannot be created', async () => {
+    vi.mocked(createCustomFieldDefinition).mockRejectedValue(new Error('offline'))
+    const { user, onUpdate, onFieldsUpdated } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Class of service' })).toBeEnabled())
+    expect(createCustomFieldDefinition).toHaveBeenCalled()
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(onFieldsUpdated).not.toHaveBeenCalled()
+  })
+
+  // jsdom keeps focus on a button that becomes disabled, so the drop to <body> a browser makes is done by hand
+  // here; the real one is covered in e2e/class-limits-1103.spec.ts.
+  it.each([
+    ['hands focus back to the select', false],
+    ['leaves focus where the user moved it', true],
+  ])('after creating the Class field %s', async (_name, movedOn) => {
+    let fail: (e: Error) => void = () => {}
+    vi.mocked(createCustomFieldDefinition).mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+    const { user } = await openRules(withFields)
+    await pick(user, /Create a Class field/)
+    const select = screen.getByRole('combobox', { name: /creating the Class field/ })
+    const elsewhere = screen.getByRole('tab', { name: /^Rules & limits/ })
+    act(() => {
+      if (movedOn) elsewhere.focus()
+      else {
+        select.removeAttribute('disabled')
+        select.blur()
+        select.setAttribute('disabled', '')
+      }
+    })
+    expect(document.activeElement).toBe(movedOn ? elsewhere : document.body)
+    await act(async () => fail(new Error('offline')))
+    await waitFor(() => expect(movedOn ? elsewhere : screen.getByRole('combobox', { name: 'Class of service' })).toHaveFocus())
+  })
+
+  it('says why no limit applies when the field was retyped', async () => {
+    await openRules({ ...withFields, class_of_service_field: 2 })
+    expect(screen.getByRole('combobox', { name: 'Class of service' })).toHaveTextContent('None')
+    expect(screen.getByText(/no longer a dropdown, so no class limit applies/)).toBeInTheDocument()
+  })
+
+  it('non-admins see a read-only line', async () => {
+    await openRules({ ...withFields, class_of_service_field: 1, current_user_role: 'viewer' }, false)
+    expect(screen.queryByRole('combobox', { name: 'Class of service' })).toBeNull()
+    expect(screen.getByText('Class of service: Tier')).toBeInTheDocument()
   })
 })
 
@@ -4749,7 +4908,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
       <BoardSettingsModal
         currentUserId={null}
         computedValues={{ definitions: [], failed: false, reload: vi.fn(), apply: vi.fn() }}
-        board={{ ...fakeBoard, health_auto_enabled: true, cards_can_have_children: true, columns: [{ id: 1, uid: 'coluid000001', name: 'To Do', position: 0, wip_limit: null } as never], swimlanes: [{ id: 1, name: 'Lane', position: 0 } as never] }}
+        board={{ ...fakeBoard, health_auto_enabled: true, cards_can_have_children: true, columns: [{ id: 1, uid: 'coluid000001', name: 'To Do', position: 0, wip_limit: null } as never], swimlanes: [{ id: 1, name: 'Lane', position: 0 } as never], per_swimlane_field_order: true, swimlane_custom_field_definitions: [{ id: 7, name: 'Owner', field_type: 'text', position: 0, choices: [] } as never] }}
         viewPrefs={{ hiddenColumnIds: [], hiddenSwimlaneIds: [] } as never}
         onToggleHiddenColumn={vi.fn()}
         onToggleHiddenSwimlane={vi.fn()}
@@ -4786,7 +4945,7 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
   // per-row or per-form actions); the ones worth finding have their own entries and direct tests.
   // A radio is covered by its group's legend.
   // Exempt: names that are this fixture's board data, not settings (a column and a lane).
-  const DATA_NAMES = new Set(['to do', 'lane', 'no field sets yet', 'stale after, to do, days', 'never goes stale: to do']) // the last two are one column's row
+  const DATA_NAMES = new Set(['to do', 'lane', 'find a field', 'no field sets yet', 'stale after, to do, days', 'never goes stale: to do']) // a list's search box; the last two are one column's row
   const textOf = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   const isHeading = (el: Element) => ['H3', 'H4', 'LEGEND'].includes(el.tagName)
   // `located` pairs each index entry with the element it resolves to in this panel, resolved once

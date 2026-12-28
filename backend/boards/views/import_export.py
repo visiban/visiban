@@ -35,7 +35,7 @@ from django.utils.text import slugify
 from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ErrorDetail, ParseError
+from rest_framework.exceptions import APIException, ErrorDetail, ParseError
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
@@ -67,12 +67,13 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.card_links import links_left_out_for_viewer
 from ..services.cards import active_wip_limit
+from ..services.class_limits import active_class_limits
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
 from ..services.staleness import parse_staleness_days
 from ..permissions import SITE_ADMIN, group_derived_board_roles
 from ..card_sections import board_card_sections, stored_card_sections
-from ..serializers import CardSectionsSchemaSerializer
+from ..serializers import CHOICE_COLORS_MAX, CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
@@ -595,6 +596,7 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     each card once (an import would otherwise restore it twice, live and
     deleted).
     """
+    _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
     reads = [(rows.order_by(at, "id"), at) for rows, at in _deleted_history_reads(board)]
     pages = [list(rows[:size]) for rows, _ in reads]
@@ -617,9 +619,11 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
         group.append(row_ids.pop(uid))
         held += sum(map(len, group[-1]))
         if held >= size:
+            _stop_if_client_left()
             yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
             group, held = [], 0
     if group:
+        _stop_if_client_left()
         yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
 
 
@@ -759,6 +763,29 @@ def _release_export_card(card):
     card._state.fields_cache.clear()
 
 
+class _ExportAbandoned(APIException):
+    """The client disconnected, so the export was stopped (#3447).
+
+    Nobody receives this answer. 499 and not a 5xx, like ``AnalyticsAbandoned``,
+    so it is not logged as a server error.
+    """
+
+    status_code = 499
+    default_detail = "The client closed the connection."
+    default_code = "client_disconnected"
+
+
+def _stop_if_client_left():
+    """End the export once its client has gone.
+
+    No signal (the test client, a management command, WSGI) means "never known
+    to have disconnected", so the export runs to its end.
+    """
+    gone = disconnect_signal()
+    if gone is not None and gone.is_set():
+        raise _ExportAbandoned()
+
+
 def _iter_export_rows(queryset, order):
     """Yield ``queryset`` in ``order`` (ending in ``id``), one chunk at a time (#1962).
 
@@ -794,7 +821,10 @@ def _iter_export_rows(queryset, order):
     depend on it. ``id`` breaks position ties
     (positions repeat across columns), which makes the order, and so the
     ``relations`` indexes, reproducible.
+
+    Each chunk first checks that the client is still there (#3447).
     """
+    _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
     ordered = queryset.order_by(*order)
     first_page = list(ordered[:size])
@@ -805,6 +835,7 @@ def _iter_export_rows(queryset, order):
     del first_page
     ids = list(ordered.select_related(None).prefetch_related(None).values_list("pk", flat=True))
     for start in range(0, len(ids), size):
+        _stop_if_client_left()
         window = ids[start:start + size]
         missing = [pk for pk in window if pk not in held]
         by_pk = {card.pk: card for card in queryset.filter(pk__in=missing)} if missing else {}
@@ -865,6 +896,8 @@ async def _stream_under_asgi(chunks, board_id, what="CSV export"):
             # Encoded here so that an encoding error is caught too.
             if chunk is not done and not isinstance(chunk, bytes):
                 chunk = chunk.encode("utf-8")
+        except _ExportAbandoned:
+            raise asyncio.CancelledError
         except Exception:
             logger.exception("%s of board %s failed after the response started", what, board_id)
             raise asyncio.CancelledError
@@ -1255,6 +1288,8 @@ _IMPORT_BOARD_BOOL_SETTINGS = (
     # #3174: the column-rules lock. Additive: a file without it imports with
     # the lock off, which is how every earlier export behaves.
     "always_show_column_rules",
+    # #1456. Additive: a file without it imports with one order for all lanes.
+    "per_swimlane_field_order",
 )
 _IMPORT_CARD_DENSITIES = ("comfortable", "standard", "dense")
 
@@ -1398,12 +1433,39 @@ def _validate_import_board_settings(data):
         if isinstance(warn_pct, bool) or not isinstance(warn_pct, int) or not 0 <= warn_pct <= 100:
             return None, None, "'stale_warning_pct' must be a whole number from 0 to 100."
         kwargs["stale_warning_pct"] = warn_pct
-    for key in ("commitment_column", "swimlane_rollup_field"):
+    for key in ("commitment_column", "swimlane_rollup_field", "class_of_service_field"):
         if data.get(key) is not None:
             if not isinstance(data[key], str):
                 return None, None, f"'{key}' must be a column or field name, or null."
             refs[key] = data[key]
     return kwargs, refs, None
+
+
+def _import_class_limits(board, field_name, col_data, column_map, card_field_map, skipped):
+    """Restore the class of service field and the column class limits (#1103), by name.
+
+    Only a dropdown of this file can be the class field, the API's rule. A
+    field or a class the file does not have is skipped and counted, like the
+    rollup field: the rest of the board is still worth importing.
+    """
+    field = None
+    if field_name is not None:
+        field = card_field_map.get(field_name)
+        if field is None or field.field_type != CustomFieldDefinition.FieldType.DROPDOWN:
+            field = None
+            skipped["board_settings"] += 1
+        else:
+            board.class_of_service_field = field
+            Board.objects.filter(pk=board.pk).update(class_of_service_field=field)
+    choices = set(field.choices_json or []) if field is not None else set()
+    for col in col_data:
+        submitted = col.get("class_wip_limits") or {}
+        limits = {name: n for name, n in submitted.items() if name in choices}
+        skipped["board_settings"] += len(submitted) - len(limits)
+        if limits:
+            column = column_map[col["name"]]
+            column.class_wip_limits = {"field": field.pk, "limits": limits}
+            column.save(update_fields=["class_wip_limits"])
 
 
 DIMENSIONS_REENABLED_WARNING = (
@@ -2296,6 +2358,23 @@ def _swimlane_limit_error(value):
     return None
 
 
+def _class_wip_limits_error(value):
+    """A column's ``class_wip_limits`` (#1103): null or ``{class name: limit}``.
+
+    Whether each name is a class of the file's class field is decided when the
+    column is created: an unknown one is skipped and counted, not refused.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        return "must be null or an object mapping a class to a limit"
+    if len(value) > CHOICE_COLORS_MAX:
+        return f"must have at most {CHOICE_COLORS_MAX} classes"
+    if any(limit is None or _swimlane_limit_error(limit) for limit in value.values()):
+        return f"must map each class to a whole number from 1 to {_IMPORT_INT_MAX}"
+    return None
+
+
 def _limit_enforcement_error(value):
     """A swimlane ``limit_enforcement`` (#1150): null, "block" or "hard"."""
     if value is None or (isinstance(value, str) and value in Swimlane.LimitEnforcement.values):
@@ -2611,6 +2690,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         ("never_stale", _bool_error),
         # Additive (#3493): a file without it counts the last sub-column as waiting.
         ("last_sub_column_is_work", _bool_error),
+        # Additive (#1103): a file without it limits no class.
+        ("class_wip_limits", _class_wip_limits_error),
     )
     swimlane_specs = (
         ("name", _text(_field_max_length(Swimlane, "name"))),
@@ -2629,6 +2710,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
         ("default_team", _default_team_error),
         # Dimensions marked not applicable for this lane (#1921), by name.
         ("not_applicable_tracks", _name_list_error),
+        # The lane's own field order (#1456), by swimlane field name. Additive.
+        ("custom_field_order", _name_list_error),
     )
     label_specs = (
         ("name", _text(_field_max_length(Label, "name"))),
@@ -4545,6 +4628,20 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             for i, attrs in enumerate(swimlane_field_defs)
         ])
     }
+    # Each lane's own field order (#1456), by field name. A second write because
+    # the lanes exist before their fields. A name this file does not define is
+    # dropped, as the API drops an unknown id; without the board setting no lane
+    # may hold an order, so the key is ignored.
+    if board.per_swimlane_field_order:
+        _ordered = []
+        for sw, obj in zip(sw_data, sw_objs):
+            obj.custom_field_order = [
+                swimlane_field_map[name].pk
+                for name in sw.get("custom_field_order") or () if name in swimlane_field_map
+            ] or None
+            if obj.custom_field_order:
+                _ordered.append(obj)
+        Swimlane.objects.bulk_update(_ordered, ["custom_field_order"])
     # Swimlane rollup field (#2761), by name. Only a number field of
     # this file can be summed (the API's rule); anything else is left
     # unset and counted.
@@ -4556,6 +4653,9 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
         else:
             board.swimlane_rollup_field = _field
             Board.objects.filter(pk=board.pk).update(swimlane_rollup_field=_field)
+    _import_class_limits(
+        board, board_setting_refs.get("class_of_service_field"), col_data, column_map, card_field_map, skipped,
+    )
     # Stage tracks and lane exceptions (#1921), by dimension name;
     # every name was checked against these definitions above.
     StageTrack.objects.bulk_create([
@@ -5587,6 +5687,22 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
         cards, custom_field_definitions, swimlane_field_definitions,
         _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
     ) = _export_sources(board, role)
+    # The definitions are already the ones this exporter may see.
+    _swimlane_field_names = {d.pk: d.name for d in swimlane_field_definitions}
+
+    def _swimlane_field_order_by_name(swimlane):
+        """One lane's own field order as names, or ``None`` when it has none (#1456).
+
+        Only fields the exporter may see: an admin-only field's name would
+        otherwise reach a non-admin's file, which leaves out its definition.
+        """
+        if not board.per_swimlane_field_order:
+            return None
+        return [
+            _swimlane_field_names[pk]
+            for pk in swimlane.custom_field_order or () if pk in _swimlane_field_names
+        ] or None
+
     # Prefetch columns and swimlanes onto the export-bound board in a
     # single trip so ``.all()`` reads from the prefetch cache instead
     # of issuing one ORDER BY query each (#994).  ``Meta.ordering``
@@ -5809,6 +5925,11 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
             (cf.name for cf in custom_field_definitions if cf.pk == board.swimlane_rollup_field_id),
             None,
         ),
+        # #1103. Additive, by name; the columns' "class_wip_limits" are its choices.
+        "class_of_service_field": next(
+            (cf.name for cf in custom_field_definitions if cf.pk == board.class_of_service_field_id),
+            None,
+        ),
         "default_preset": board.default_preset,
         # Manual health pin and settings only: no history, and the
         # author/time of the pin are not carried.
@@ -5830,6 +5951,8 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
         "show_row_chip_field_names": board.show_row_chip_field_names,
         # #3174. Additive; an older importer ignores it.
         "always_show_column_rules": board.always_show_column_rules,
+        # #1456. Additive; an older importer ignores it.
+        "per_swimlane_field_order": board.per_swimlane_field_order,
         "columns": [
             {
                 "name": col.name,
@@ -5862,6 +5985,9 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "never_stale": col.never_stale,
                 # What time in the last sub-column counts as (#3493). Additive.
                 "last_sub_column_is_work": col.last_sub_column_is_work,
+                # Limits per class of service (#1103), {name: limit}: only the
+                # ones that apply, without the field id. Additive.
+                "class_wip_limits": active_class_limits(board, col) or None,
             }
             for col in columns
         ],
@@ -5906,6 +6032,8 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "not_applicable_tracks": sorted(
                     exc.field_definition.name for exc in sw.track_exceptions.all()
                 ),
+                # The lane's own field order (#1456), by field name.
+                "custom_field_order": _swimlane_field_order_by_name(sw),
             }
             for sw in swimlanes
         ],
@@ -6999,6 +7127,7 @@ class BoardImportExportMixin:
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
+                        "class_of_service_field": drf_serializers.CharField(allow_null=True),
                         "default_preset": drf_serializers.CharField(allow_null=True),
                         "health_status": drf_serializers.CharField(allow_null=True),
                         "health_status_note": drf_serializers.CharField(allow_null=True),
@@ -7015,6 +7144,8 @@ class BoardImportExportMixin:
                         "show_row_chip_field_names": drf_serializers.BooleanField(),
                         # #3174, additive.
                         "always_show_column_rules": drf_serializers.BooleanField(),
+                        # #1456, additive.
+                        "per_swimlane_field_order": drf_serializers.BooleanField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),
