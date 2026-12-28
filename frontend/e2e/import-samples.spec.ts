@@ -4,15 +4,18 @@ import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, BOARD_LIST_ITEM } from './fixtures/board'
 
-// "Start from a sample" gallery in the Import Board modal (#1452). Every API
-// call is mocked.
+// The sample gallery in the Import Board modal (#1452): the setups first, every
+// other sample behind a toggle (#2978). Every API call is mocked.
 // The real gallery, from the manifest the endpoint serves.
 const SAMPLES = (JSON.parse(readFileSync(new URL('../../backend/boards/sample_boards/manifest.json', import.meta.url), 'utf8')) as {
   id: string; title: string; description: string; swimlane_theme: string; card_count: number; includes: string[]
   order: number; schema_version: number; date_anchor: string; bundle: { child: string } | null
-}[]).map(({ id, title, description, swimlane_theme, card_count, includes, order, schema_version, date_anchor, bundle }) => ({
-  id, title, description, swimlane_theme, card_count, includes, order, schema_version, date_anchor, child_sample_id: bundle?.child ?? null,
+  recipe?: { job: string; uses: string[]; leaves_out: string[] } | null
+}[]).map(({ id, title, description, swimlane_theme, card_count, includes, order, schema_version, date_anchor, bundle, recipe }) => ({
+  id, title, description, swimlane_theme, card_count, includes, order, schema_version, date_anchor, child_sample_id: bundle?.child ?? null, recipe: recipe ?? null,
 }))
+const SETUPS = SAMPLES.filter((s) => s.recipe)
+const SINGLE = SETUPS.find((s) => s.id === 'software_development')!
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const PARENT = 'Sales Territory (Overlay)'
 const CHILD = 'Deal Support'
@@ -35,20 +38,22 @@ async function routeSamples(page: Page) {
 async function openImport(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Start from a sample' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Set up for a job' })).toBeVisible()
 }
 
+const jump = (page: Page) => page.getByRole('button', { name: 'Have a file? Go to upload' })
+const dropzone = (page: Page) => page.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })
+const showOthers = (page: Page) => page.getByRole('button', { name: `Show ${SAMPLES.length - SETUPS.length} other samples` })
+
 test.describe('import board — sample gallery', () => {
-  test('on a 768px-tall laptop screen the collapsed gallery still shows the dropzone without scrolling', async ({ page }) => {
+  test('on a 768px-tall laptop screen the way to upload and the footer show without scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 768 })
     await routeSamples(page)
     await openImport(page)
     const dialog = page.getByRole('dialog')
 
-    // Two of the first four cards say so, on a line they already had (#3507).
-    await expect(dialog.getByText(/· 2 linked boards/)).toHaveCount(2)
-    await expect(page.getByText('Show all 24 samples')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByText(`${SETUPS.length} setups`)).toBeVisible()
+    await expect(jump(page)).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
 
@@ -57,32 +62,45 @@ test.describe('import board — sample gallery', () => {
     expect(panel?.width).toBeLessThanOrEqual(640)
     expect(panel?.width).toBeGreaterThan(600)
     expect(panel!.y + panel!.height).toBeLessThanOrEqual(768)
+
+    // The setups put the dropzone below the fold; the jump lands on it.
+    await jump(page).click()
+    await expect(dropzone(page)).toBeFocused()
+    await expect(dropzone(page)).toBeInViewport({ ratio: 1 })
   })
 
-  test('shows four samples in two columns, and three in one column below 560px', async ({ page }) => {
+  test('shows the setups in two columns, and in one column below 560px', async ({ page }) => {
     await routeSamples(page)
     await openImport(page)
-    await expect(page.getByRole('heading', { level: 4 })).toHaveCount(4)
-    const [a, b] = [
-      await page.getByRole('heading', { name: 'Sales Territory (Overlay)' }).boundingBox(),
-      await page.getByRole('heading', { name: 'Software Development' }).boundingBox(),
-    ]
+    const cards = page.getByRole('heading', { level: 4 })
+    await expect(cards).toHaveText(SETUPS.map((s) => s.title))
+    const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
     expect(Math.abs(a!.y - b!.y)).toBeLessThan(4) // same row
 
     await page.setViewportSize({ width: 480, height: 800 })
-    await expect(page.getByRole('heading', { level: 4 })).toHaveCount(3)
-    const [c, d] = [
-      await page.getByRole('heading', { name: 'Sales Territory (Overlay)' }).boundingBox(),
-      await page.getByRole('heading', { name: 'Software Development' }).boundingBox(),
-    ]
-    expect(c!.y).toBeGreaterThan(d!.y + 20) // stacked
+    await expect(cards).toHaveCount(SETUPS.length)
+    await expect.poll(async () => (await cards.nth(1).boundingBox())!.y - (await cards.nth(0).boundingBox())!.y).toBeGreaterThan(20) // stacked
     // The sheet never overflows the viewport sideways.
     const dialog = await page.getByRole('dialog').boundingBox()
     expect(dialog!.x).toBeGreaterThanOrEqual(0)
     expect(dialog!.x + dialog!.width).toBeLessThanOrEqual(480)
   })
 
-  test('a sample imports in two clicks with the date anchor', async ({ page }) => {
+  test('the other samples open below the setups, and the arrow keys cross into them', async ({ page }) => {
+    await routeSamples(page)
+    await openImport(page)
+    await showOthers(page).click()
+    const first = SAMPLES.find((s) => !s.recipe)!
+    await expect(page.getByRole('button', { name: `Use this sample: ${first.title}` })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Other samples' })).toBeVisible()
+    await page.keyboard.press('ArrowUp')
+    await expect(page.getByRole('list', { name: 'Set up for a job' }).locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('button', { name: `Use this sample: ${first.title}` })).toBeFocused()
+    expect((await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG_TAGS).analyze()).violations).toEqual([])
+  })
+
+  test('a setup imports in two clicks with the date anchor', async ({ page }) => {
     await routeSamples(page)
     let importBody = ''
     await page.route('**/api/v1/boards/import/', async (route) => {
@@ -95,22 +113,23 @@ test.describe('import board — sample gallery', () => {
     })
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Team Board' }).click()
+    await page.getByRole('button', { name: `Use this setup: ${SINGLE.title}` }).click()
     await expect(page.getByText(/From sample:/)).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Cards' })).toBeFocused()
+    await expect(page.getByText('To set up the board without example cards, clear Cards.')).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click()
 
     await expect(page).toHaveURL(new RegExp(`/boards/${BOARD_FULL.id}$`))
-    expect(importBody).toContain('simple_kanban.json')
+    expect(importBody).toContain('software_development.json')
     expect(importBody).toContain('shift_dates_from')
-    expect(importBody).toContain('2026-03-15')
+    expect(importBody).toContain(SINGLE.date_anchor)
   })
 
   test('clicking anywhere on a card selects it, not just the button', async ({ page }) => {
     await routeSamples(page)
     await openImport(page)
-    // The button's ::after stretches over the card; click the description's centre like a pointer would.
-    const box = await page.getByText(SAMPLES.find((s) => s.id === 'sales_pipeline')!.description).boundingBox()
+    // The button's ::after stretches over the card; click the job line's center like a pointer would.
+    const box = await page.getByText(SETUPS.find((s) => s.id === 'sales_pipeline')!.recipe!.job).boundingBox()
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
     await expect(page.getByText(/From sample:/)).toBeVisible()
     await expect(page.getByText('Sales Pipeline', { exact: true })).toBeVisible()
@@ -124,13 +143,13 @@ test.describe('import board — sample gallery', () => {
     })
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Team Board' }).click()
+    await page.getByRole('button', { name: `Use this setup: ${SINGLE.title}` }).click()
     await expect(page.getByText('Loading sample…')).toBeVisible()
     await page.keyboard.press('Escape')
 
     await expect(page.getByText('Loading canceled.')).toBeAttached()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Use this sample: Team Board' })).toBeFocused()
+    await expect(page.getByRole('button', { name: `Use this setup: ${SINGLE.title}` })).toBeFocused()
     await expect(page.getByText(/From sample:/)).toHaveCount(0)
   })
 
@@ -139,12 +158,12 @@ test.describe('import board — sample gallery', () => {
     await page.route('**/api/v1/boards/samples/*/', (route) => route.fulfill({ status: 500, body: 'boom' }))
     await openImport(page)
 
-    await page.getByRole('button', { name: 'Use this sample: Team Board' }).click()
+    await page.getByRole('button', { name: `Use this setup: ${SINGLE.title}` }).click()
     // Scoped to the dialog: the shared toast region keeps an empty sr-only alert mounted (#2060).
     // The dialog keeps empty error slots mounted too (#3381), so read the alert that says something.
     await expect(page.getByRole('dialog').getByRole('alert').filter({ hasText: /\S/ })).toContainText('Couldn’t load this sample.')
-    await expect(page.getByRole('button', { name: /Try again, Team Board sample/ })).toBeFocused()
-    await expect(page.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
+    await expect(page.getByRole('button', { name: `Try again, ${SINGLE.title} sample` })).toBeFocused()
+    await expect(dropzone(page)).toBeEnabled()
   })
 
   test('shows a banner with Retry when the sample list is unavailable', async ({ page }) => {
@@ -155,7 +174,7 @@ test.describe('import board — sample gallery', () => {
 
     await expect(page.getByText('Samples aren’t available right now.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Click to select a \.json, \.csv or \.zip file/ })).toBeEnabled()
+    await expect(dropzone(page)).toBeEnabled()
   })
 })
 
@@ -194,6 +213,7 @@ test.describe('import board: a sample with its child board (#3507)', () => {
   }
 
   async function pickParent(page: Page) {
+    await showOthers(page).click()
     await page.getByRole('button', { name: `Use this sample: ${PARENT}` }).click()
     const box = page.getByRole('checkbox', { name: `Also import its child board, ${CHILD}` })
     await expect(box).toBeFocused()
@@ -235,12 +255,16 @@ test.describe('import board: a sample with its child board (#3507)', () => {
       test('the choice is in view, large enough and never wider than the dialog', async ({ page }) => {
         await mock(page)
         await openImport(page)
-        await page.getByRole('button', { name: /^Show all/ }).click()
-        await expect(page.getByRole('heading', { level: 4 })).toHaveCount(24)
-        const fewer = page.getByRole('button', { name: /^Show fewer/ })
-        expect((await fewer.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-        await fewer.click()
-        const toggle = page.getByRole('button', { name: /^Show all/ })
+        expect((await jump(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await jump(page).tap()
+        await expect(dropzone(page)).toBeFocused()
+        await expect(dropzone(page)).toBeInViewport({ ratio: 1 })
+        await showOthers(page).click()
+        await expect(page.getByRole('heading', { level: 4 })).toHaveCount(SAMPLES.length)
+        const hide = page.getByRole('button', { name: 'Hide other samples' })
+        expect((await hide.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await hide.click()
+        const toggle = showOthers(page)
         await expect(toggle).toBeFocused()
         await expect(toggle).toBeInViewport({ ratio: 1 })
 
