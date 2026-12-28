@@ -23,10 +23,12 @@ Everything you do with a board short of the cards inside it (see [Cards API](car
 <a id="post-apiv1boardsidstar"></a>
 <a id="delete-apiv1boardsidstar"></a>
 <a id="get-apiv1boardsstarredtrue"></a>
+<a id="example-cards"></a>
+<a id="post-apiv1boardsidclear-example-cards"></a>
 <a id="sample-boards"></a>
 <a id="get-apiv1boardssamples"></a>
 <a id="get-apiv1boardssamplesid"></a>
-[Create and read boards over the API](board-crud.md): list, create, retrieve and star boards, load the full board, and start from a sample.
+[Create and read boards over the API](board-crud.md): list, create, retrieve and star boards, load the full board, add and clear example cards, and start from a sample.
 
 <a id="put-apiv1boardsid-patch-apiv1boardsid"></a>
 <a id="card-sections-since-13"></a>

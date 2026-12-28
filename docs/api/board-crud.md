@@ -537,7 +537,7 @@ Deletes the board's example cards, archived ones included, and sets `example_car
 
 **Yes, but:**
 
-- **`kept_card_uids`:** an example someone put their own work in is kept and becomes an ordinary card. That is one with a changed title, description, assignee, date, label, priority, weight or field value, or with a comment, attachment, checklist item or link. Moving, opening, archiving or restoring an example does not keep it.
+- **`kept_card_uids`:** an example someone put their own work in is kept and becomes an ordinary card. That is one with a changed title, description, assignee, date, next action, label, priority, weight or field value, or with a block, comment, attachment, checklist item, link, relation, parent or child card, or dimension plan. An edit that was later undone still counts. Moving, opening, archiving or restoring an example does not keep it.
 - **Nothing to clear:** both lists are empty, and nothing is written or broadcast. Calling it again is safe.
 - **Left out of both lists:** an example that was already deleted, or that is now on another board.
 - **History:** the movements and activity of a deleted example stay, as for any deleted card.
