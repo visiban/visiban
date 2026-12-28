@@ -1858,7 +1858,9 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     the invite is reserved for the new account instead, and the membership is
     granted when that address is confirmed (#1704).
 
-    In OPEN mode: delegates to the parent RegisterView unchanged.
+    In OPEN mode: delegates to the parent RegisterView, in this view's
+    transaction. In both modes the submitted address is locked first, so two
+    registrations for it are checked one after the other (#3555).
     In CLOSED mode: adapter.save_user raises PermissionDenied before this runs,
     for every token kind — CLOSED means no new accounts at all.
 
@@ -1896,7 +1898,11 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        from .signup_lock import lock_submitted_signup_email
+
         mode = get_registration_mode()
+        # Before the invite row lock below: see ``signup_lock`` for the order.
+        lock_submitted_signup_email(request.data)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
             return super().create(request, *args, **kwargs)
 
@@ -2124,7 +2130,7 @@ class SocialSignupView(APIView):
 
         from visiban.invite_recipient import MISMATCH_CODE, REGISTRATION_MISMATCH_DETAIL, signup_address_admits
 
-        from .adapter import SignupRefused, account_mail_deferred_to_commit
+        from .adapter import SignupAddressInUse, SignupRefused, account_mail_deferred_to_commit
         from .social_signup import clear_pending_social_signup, load_pending_social_signup
 
         self._enforce_csrf(request)
@@ -2164,8 +2170,19 @@ class SocialSignupView(APIView):
         sociallogin.user.username = username
         # Stored lowercase, as REST registration does.
         user_email(sociallogin.user, email)
+
+        def check_address():
+            if registration_email_in_use(email):
+                raise SignupAddressInUse
+
         try:
-            social_adapter.create_account(request._request, sociallogin)
+            social_adapter.create_account(request._request, sociallogin, check_address=check_address)
+        except SignupAddressInUse:
+            # Taken since the check above, unless a parallel submit of this
+            # same signup took it.
+            if pending.identity_is_linked():
+                return self._expired(request, used=True)
+            return self._address_in_use(request, pending, email)
         except SignupRefused as exc:
             return self._refuse_signup(request, pending, exc)
         except IntegrityError:
@@ -2340,6 +2357,14 @@ class VisibanSignupView(AllauthSignupView):
     for CLOSED, ``invite_required`` for INVITE_ONLY (an invite link is the only
     way in; REST invite signup goes through ``InviteRegisterView``).
     """
+
+    def post(self, request, *args, **kwargs):
+        """Validate the form and create the account under the address's signup lock (#3555)."""
+        from .signup_lock import lock_submitted_signup_email
+
+        with transaction.atomic():
+            lock_submitted_signup_email(request.POST)
+            return super().post(request, *args, **kwargs)
 
     def closed(self):
         from urllib.parse import urlencode

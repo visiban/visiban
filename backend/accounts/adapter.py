@@ -6,7 +6,7 @@ import logging
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
@@ -224,6 +224,10 @@ class SignupRefused(Exception):
     @classmethod
     def from_invite_error(cls, exc: InviteTokenError):
         return cls(_INVITE_ERROR_CODES.get(exc.code, "invite_invalid"), exc.detail)
+
+
+class SignupAddressInUse(Exception):
+    """The address was taken by the time a provider signup held its lock (#3555)."""
 
 
 def answer_signup_for_address_in_use(request, email: str) -> None:
@@ -974,21 +978,56 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         to the SPA with ``auth_error``), so the user sees a normal
         signup-refused page instead of a 500.
 
+        The checks ``pre_social_login`` made run again once the address is
+        locked, so a callback that waited for another one gets the answer it
+        would have had if it had started after it. When the other one was for
+        the same provider identity, that account exists now, so the answer is
+        "sign-in failed, try again" and trying again signs in.
+
         Nobody saw a form on this path, so the browser lands on
         ``/?signed_up=1`` and the SPA says which username the account got,
         unless the login URL asked for another destination.
         """
+        from allauth.socialaccount.models import SocialAccount
+
+        account = sociallogin.account
+
+        def identity_is_linked():
+            return SocialAccount.objects.filter(provider=account.provider, uid=account.uid).exists()
+
+        def check_address():
+            if identity_is_linked():
+                raise SignupRefused("oauth_failed", "This sign-in was already completed.")
+            self._handle_email_collision(request, sociallogin)
+
         try:
-            user = self.create_account(request, sociallogin, form)
+            user = self.create_account(request, sociallogin, form, check_address=check_address)
         except SignupRefused as exc:
             error_code = exc.code
+        except IntegrityError:
+            # The same identity with another address waits on its unique row
+            # instead of on the address lock.
+            if not identity_is_linked():
+                raise
+            error_code = "oauth_failed"
         else:
             if not sociallogin.state.get("next"):
                 sociallogin.state["next"] = f"{django_settings.FRONTEND_URL.rstrip('/')}/?signed_up=1"
             return user
         self._redirect_with_error(request, error_code)
 
-    def create_account(self, request, sociallogin, form=None):
+    @staticmethod
+    def _lock_addresses(sociallogin):
+        """Lock the addresses the new account may take as its ``User.email``."""
+        from allauth.account.utils import user_email
+
+        from .signup_lock import lock_signup_email
+
+        lock_signup_email(
+            user_email(sociallogin.user), getattr(provider_address(sociallogin), "email", None)
+        )
+
+    def create_account(self, request, sociallogin, form=None, *, check_address=None):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
 
         Raises ``SignupRefused`` when the instance's registration mode or the
@@ -1010,6 +1049,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         ``SocialAccount`` (provider, uid) row already exists, the
         ``IntegrityError`` must take the new user with it. That error, and any
         other, propagates with the pending invite token still in the session.
+
+        The transaction starts by locking the address (``signup_lock``), before
+        the invite row. *check_address* then runs under that lock and raises to
+        refuse an address that was taken in the meantime (#3555); its exception
+        propagates the same way.
         """
         mode = get_registration_mode()
         if mode == SiteSetting.RegistrationMode.CLOSED:
@@ -1018,11 +1062,17 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             raise SignupRefused("signup_closed", SIGNUP_CLOSED_DETAIL)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
             with transaction.atomic():
+                self._lock_addresses(sociallogin)
+                if check_address is not None:
+                    check_address()
                 return super().save_user(request, sociallogin, form)
 
         raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
+                self._lock_addresses(sociallogin)
+                if check_address is not None:
+                    check_address()
                 user = super().save_user(request, sociallogin, form)
                 if not raw_token:
                     # The gate requires a token, so reaching here without one

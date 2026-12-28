@@ -121,6 +121,11 @@ write the same data over MCP, a socket, an invite link or an import.
     - the registration mode and invite (`require_signup_open`), the linked identity, and the username and address checks run again on submit
     - an address in use is answered as REST registration answers it (`validators.registration_email_in_use`, `answers_in_use_address_as_new`)
     - tests: `accounts/tests/test_social_signup_welcome.py`
+- Account creations for one email address run one after the other (#3555). `accounts/signup_lock.py` `lock_signup_email` takes a PostgreSQL transaction-level advisory lock per address, and the address check runs under it, in the transaction that inserts the account:
+    - REST and invite registration (`InviteRegisterView.create`), the HTML form (`VisibanSignupView.post`), the provider callback and the Welcome step (`SocialRegistrationAdapter.create_account`), and `POST /api/v1/admin/users/`
+    - lock order: the address, then the invite row. A new path that creates an account takes the address lock first
+    - a second callback for a provider identity that was just linked redirects with `oauth_failed`; signing in again works
+    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)

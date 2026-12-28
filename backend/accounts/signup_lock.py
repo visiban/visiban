@@ -1,0 +1,47 @@
+"""One account creation at a time per email address (#3555).
+
+``User.email`` is not unique in the database, so every path that creates an
+account checks the address first and inserts after. ``lock_signup_email`` makes
+the check and the insert one step for that address: the next creation for it
+waits until this transaction ends, and then its own check sees the result.
+
+Lock order: take the email lock before any row lock. Invite registration locks
+the email and then the invite row on every path (``InviteRegisterView.create``,
+``SocialRegistrationAdapter.create_account``), so two of them cannot wait on
+each other. Run the check after the lock, in the same transaction.
+"""
+import hashlib
+
+from django.db import connection, transaction
+
+
+def _lock_key(email: str) -> int:
+    # Upper case, like the ``iexact`` lookups of the checks on PostgreSQL. Two
+    # addresses that map to one key only wait for each other.
+    normalized = email.strip().upper()
+    # A lone surrogate is valid in a JSON string; the serializer refuses it later.
+    digest = hashlib.sha256(b"visiban.signup_email:" + normalized.encode("utf-8", "surrogatepass")).digest()
+    return int.from_bytes(digest[:8], "big", signed=True)
+
+
+def lock_signup_email(*emails) -> None:
+    """Hold the signup lock of every address in *emails* until the transaction ends.
+
+    Several are locked in one fixed order. Anything that is not a non-blank
+    string is skipped: with no address there is nothing to keep unique. Only
+    PostgreSQL has these locks; SQLite already runs one writer at a time, so
+    there it does nothing.
+    """
+    if not connection.in_atomic_block:
+        raise transaction.TransactionManagementError("lock_signup_email needs an open transaction.")
+    if connection.vendor != "postgresql":
+        return
+    keys = sorted({_lock_key(email) for email in emails if isinstance(email, str) and email.strip()})
+    with connection.cursor() as cursor:
+        for key in keys:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [key])
+
+
+def lock_submitted_signup_email(data) -> None:
+    """``lock_signup_email`` for the ``email`` of a request body, before it is validated."""
+    lock_signup_email(data.get("email") if isinstance(data, dict) else None)
