@@ -91,7 +91,7 @@ export default function HealthReviewDaysInput({ value, onSave, entityKind, disab
       </div>
       <p id={`${id}-hint`} className="text-xs text-fg-muted">{hint}</p>
       <p className="text-xs min-h-4">
-        {error && <span id={`${id}-error`} role="alert" className="text-danger">{error}</span>}
+        <span id={`${id}-error`} role="alert" className={error ? "text-danger" : "sr-only"}>{error}</span>
       </p>
     </div>
   );

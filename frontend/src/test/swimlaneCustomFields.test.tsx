@@ -9,6 +9,7 @@ import SwimlaneFieldEditRow from '../components/Board/SwimlaneFieldEditRow'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { BoardFull, CardDensity, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
 import { pickOption } from "./pickOption";
+import { filledAlert } from "./findAlert";
 
 const fakeUser: User = {
   id: 1, username: 'admin', display_name: 'Admin', avatar_url: '',
@@ -1350,7 +1351,7 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     await user.type(screen.getByPlaceholderText('e.g. Account owner'), 'ARR')
     await user.click(screen.getByRole('button', { name: /# Number/ }))
     await user.type(screen.getByLabelText('Decimals'), '-1')
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter 0 to 10.')
+    expect(filledAlert()).toHaveTextContent('Enter 0 to 10.')
     await user.click(screen.getByRole('button', { name: 'Save field' }))
     expect(mockApi.createSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
   })
@@ -1588,7 +1589,7 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     await userEvent.click(band)
     expect(mockApi.updateSwimlaneCustomFieldDefinition).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Details' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Lane details hold 6 fields'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Lane details hold 6 fields'))
     expect(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Band' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -1711,6 +1712,19 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByTestId('swimlane-name-tooltip')).toBeNull()
     expect(onLower).not.toHaveBeenCalled()
+  })
+
+  it('#3452 — the lane name tooltip takes the pointer, and a press in it keeps focus and opens nothing', async () => {
+    renderRow(makeSwimlane({ name: 'Acme' }), [], false, { isAdmin: true, keepClosed: true })
+    await act(async () => { within(screen.getByTestId('swimlane-name')).getByRole('button').focus() })
+    const tip = screen.getByTestId('swimlane-name-tooltip')
+    expect(tip.className).not.toContain('pointer-events-none')
+    expect(fireEvent.mouseDown(tip)).toBe(false)
+    fireEvent.pointerDown(tip)
+    fireEvent.click(tip)
+    fireEvent.doubleClick(tip)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByTestId('swimlane-name-tooltip')).toBeInTheDocument()
   })
 
   it.each([true, false])('focusing a 60-character lane name shows it in full in a tooltip (isAdmin=%s)', async (isAdmin) => {

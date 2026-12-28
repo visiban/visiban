@@ -444,8 +444,8 @@ test.describe('card detail', () => {
     await page.getByRole('option', { name: COLUMN_DONE.name }).click()
     await popover.getByRole('button', { name: 'Move', exact: true }).click()
 
-    await expect(popover.getByRole('alert')).toContainText(`"${COLUMN_DONE.name}" has reached its limit.`)
-    await expect(popover.getByRole('alert')).toContainText('Limit 3 cards, 3 active.')
+    await expect(popover.getByRole('alert').filter({ hasText: /\S/ })).toContainText(`"${COLUMN_DONE.name}" has reached its limit.`)
+    await expect(popover.getByRole('alert').filter({ hasText: /\S/ })).toContainText('Limit 3 cards, 3 active.')
     const override = popover.getByRole('button', { name: 'Move anyway (admin override)' })
     await expect(override).toBeVisible()
     // The shared toast region mirrors the refusal behind the sheet (#2060);

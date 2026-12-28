@@ -13,6 +13,7 @@ import {
   type HealthAutoInfo,
 } from '../utils/healthStatus'
 import type { Board, BoardFull, HealthHistory, Swimlane } from '../types'
+import { filledAlert } from "./findAlert";
 
 // Auto health status (#2245): origin on the pill, the computed block in the
 // popover, Recompute now, and the shared merge helpers.
@@ -207,16 +208,16 @@ describe('HealthStatusControl on an auto board (#2245)', () => {
     await user.click(button)
     expect(screen.getByRole('button', { name: 'Recomputing…' })).toHaveAttribute('aria-busy', 'true')
     // The feedback slot is there before any result, so nothing shifts.
-    expect(screen.getByTestId('health-recompute-feedback')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('health-recompute-feedback').textContent).toBe('')
     resolve()
     await waitFor(() => expect(screen.getByText('Health status recomputed.')).toBeInTheDocument())
     expect(screen.getByTestId('health-recompute-feedback')).toHaveTextContent('Recomputed')
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Automatic health status is turned off for this board.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Automatic health status is turned off for this board.'))
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Recompute is limited to 30 times per hour. Try again later.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Recompute is limited to 30 times per hour. Try again later.'))
     await user.click(screen.getByRole('button', { name: 'Recompute now' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't recompute. Try again."))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't recompute. Try again."))
   })
 
   it('history: a computed row reads Automatic with its reason; a manual null user reads Removed account', async () => {
@@ -256,7 +257,7 @@ describe('HealthOffTrackInput (#2245)', () => {
     await user.clear(input)
     await user.type(input, '0')
     await user.tab()
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a whole number from 1 to 1000.')
+    expect(filledAlert()).toHaveTextContent('Enter a whole number from 1 to 1000.')
     expect(onSave).not.toHaveBeenCalled()
     await user.clear(input)
     await user.type(input, '9{Escape}')
@@ -268,7 +269,7 @@ describe('HealthOffTrackInput (#2245)', () => {
     await user.clear(input)
     await user.type(input, '7')
     await user.tab()
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to save the threshold.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Failed to save the threshold.'))
     expect(input).toHaveValue(3)
   })
 

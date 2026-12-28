@@ -72,7 +72,7 @@ function CustomRange({ filters, timeZone, onApply, onCancel }: {
           Cancel
         </button>
       )}
-      {error && <p id="analytics-range-error" role="alert" className="text-sm text-danger-on-tint">{error}</p>}
+      <p id="analytics-range-error" role="alert" className={error ? "text-sm text-danger-on-tint" : "sr-only"}>{error}</p>
     </form>
   );
 }

@@ -83,7 +83,7 @@ for (const width of [1280, 390, 320]) {
       // Refused: the reason is under the field, inside the section.
       await region.getByRole('button', { name: 'Signed, Stage' }).click()
       await page.getByRole('menuitem', { name: 'Lost' }).click()
-      const alert = region.getByRole('alert')
+      const alert = region.getByRole('alert').filter({ hasText: /\S/ })
       await expect(alert).toHaveText('This value was not accepted.')
       expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
       if (process.env.EXT_SHOT_DIR) await region.screenshot({ path: `${process.env.EXT_SHOT_DIR}/2452-${width}.png` })

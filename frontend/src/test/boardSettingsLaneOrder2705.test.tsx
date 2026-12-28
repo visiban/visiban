@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardSettingsLaneOrderSection from '../components/Board/BoardSettingsLaneOrderSection'
 import { getLaneOrderSummary } from '../api/boards'
 import type { LaneOrderSummary } from '../types'
+import { findAlert } from './findAlert'
 
 // #2705 — Board settings, Display: who last changed the board order, and a count of members with their own.
 
@@ -35,10 +36,15 @@ describe('Board settings: Lane order (#2705)', () => {
   it('says a failed or malformed answer failed, never "0 members", and tries again', async () => {
     get.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({} as LaneOrderSummary).mockResolvedValueOnce(summary())
     render(<BoardSettingsLaneOrderSection boardId={5} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load lane order. Please try again.')
+    // The slot is on the page before the failure, so filling it is announced (#3453).
+    const slot = screen.getByRole('alert')
+    expect(slot).toBeEmptyDOMElement()
+    expect(await findAlert('Failed to load lane order. Please try again.')).toBe(slot)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+    expect(await findAlert('Failed to load lane order. Please try again.')).toBe(slot)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('3 of 14 members use their own lane order')).toBeInTheDocument()
+    expect(slot).toBeEmptyDOMElement()
   })
 })

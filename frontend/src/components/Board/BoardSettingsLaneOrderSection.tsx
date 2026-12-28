@@ -25,12 +25,11 @@ export default function BoardSettingsLaneOrderSection({ boardId }: { boardId: nu
     <section data-lane-order-summary>
       <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Lane order</h3>
       {state === "loading" && <p role="status" className="text-sm text-fg-secondary">Loading lane order…</p>}
-      {state === "failed" && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <p role="alert" className="text-danger">Failed to load lane order. Please try again.</p>
-          <button type="button" className={buttonClasses("quiet")} onClick={load}>Try again</button>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {/* Always mounted, so a failure is a text change a screen reader announces (#3453). */}
+        <p role="alert" className={state === "failed" ? "text-danger" : "sr-only"}>{state === "failed" ? "Failed to load lane order. Please try again." : null}</p>
+        {state === "failed" && <button type="button" className={buttonClasses("quiet")} onClick={load}>Try again</button>}
+      </div>
       {s && (
         <dl className="flex flex-col gap-1 text-sm">
           {s.last_changed_by && date && (

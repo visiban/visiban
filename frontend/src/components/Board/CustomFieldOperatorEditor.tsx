@@ -105,11 +105,13 @@ export function DateFilterEditor({ definition: def, value, onChange, inputClass,
         />
       )}
       <EmptyHelp op={op} />
-      {inverted && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
-          The first date is after the second, so no cards will match.
-        </p>
-      )}
+      <p id={errorId} role="alert" className={inverted ? "text-xs text-danger" : "sr-only"}>
+        {inverted ? (
+          <>
+            The first date is after the second, so no cards will match.
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }

@@ -402,7 +402,7 @@ function InviteLinksSection({ onActiveCount }: { onActiveCount: (n: number) => v
         </div>
       )}
 
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <p role="alert" className={error ? "text-sm text-danger" : "sr-only"}>{error}</p>
 
       {links.length === 0 ? (
         <EmptyState title="No invite links yet." description="Create one to let people join without an account." headingLevel="h3" />

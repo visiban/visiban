@@ -94,7 +94,7 @@ export default function CardExtensionEditRow({ field, onSave: saveValue, onLateF
           ariaDescribedBy={reason ? reasonId : undefined}
         />
         <AutosaveIndicator status={status} fadingOut={fadingOut} />
-        {reason && <p id={reasonId} role="alert" className="text-xs text-danger break-words">{reason}</p>}
+        <p id={reasonId} role="alert" className={reason ? "text-xs text-danger break-words" : "sr-only"}>{reason}</p>
       </dd>
     </div>
   );

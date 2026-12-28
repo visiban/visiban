@@ -484,7 +484,7 @@ export function AssigneePickerDialog({ target, restoreFocusTo, onClose, onPick }
               </li>
             ))}
           </ul>
-          {saveError && <p role="alert" className="text-sm text-danger">Couldn&apos;t save. Try again.</p>}
+          <p role="alert" className={saveError ? "text-sm text-danger" : "sr-only"}>{saveError ? <>Couldn&apos;t save. Try again.</> : null}</p>
           {target.allowUnassign && (
             <div className="mt-2 pt-3 border-t border-line-subtle flex justify-end">
               <Button variant="secondary" disabled={busy} onClick={() => void pick(null)}>Unassign</Button>
