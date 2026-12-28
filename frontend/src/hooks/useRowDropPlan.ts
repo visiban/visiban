@@ -21,6 +21,12 @@ import { useSharedResizeObserver } from "./useSharedResizeObserver";
 /** The card's own padding around the Compact row (9 px a side): the card is the row plus this. */
 const CARD_ROW_INSET = 18;
 
+/**
+ * Float error allowed when exact widths are summed: a few of the browser's 1/64 px layout units. No more, because the
+ * browser wraps an item that is 0.1 px too wide: at 0.5 the plan kept a field that then dropped with no `+1` (#2924).
+ */
+const EXACT_SLACK_PX = 0.05;
+
 /** The width of an element's text as laid out on one line, even where its box is narrower or clipped. */
 export function textPx(el: HTMLElement): number {
   const range = document.createRange();
@@ -102,9 +108,8 @@ export function useRowDropPlan(
       if (id === "reassign-short") continue;
       items.push(id === "reassign" ? { id, width, shortWidth: widths.get("reassign-short") } : { id: id as RowDropId, width });
     }
-    // The planner counts a gap per item (the title takes one up); without a title the first item has none, and
-    // half a pixel absorbs float error.
-    const available = rowPx - padding + (exact ? gapPx + 0.5 : 0);
+    // The planner counts a gap per item (the title takes one up); without a title the first item has none.
+    const available = rowPx - padding + (exact ? gapPx + EXACT_SLACK_PX : 0);
     if (!exact && available <= 0) return;
     const next = planRowDrop({ items, fixed, available, gap: gapPx, titleFloor: titleFloorPx, order, alwaysHidden: alwaysHidden + (v1Out ? 1 : 0), signalCount, cardWidth: rowPx + CARD_ROW_INSET });
     if (!samePlan(planRef.current, next)) {

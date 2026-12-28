@@ -58,7 +58,8 @@ export const TOUCH_ORDER: readonly RowDropId[] = ["v2", "signalWord", "v1", "rea
 /**
  * #3329: the Dense row's right-hand cluster (lead · stale callout · secondary glyphs · field or `+1`). The lead is
  * `fixed`: its glyph alone, when it has one. The field gives way to `+1` first, then the glyphs (last first), the
- * callout and the lead's word (#2924: a pinned field that does not fit always leaves its count), and the `+1` last.
+ * callout and the lead's word, and the `+1` last (#2924: it drops only where not even the lead's glyph and the `+1` fit
+ * beside the title's minimum, or beside the Reassign chip; the widths are in ui-conventions/cards.md).
  * The Reassign short form and the title yield in CSS.
  */
 export const DENSE_ORDER: readonly RowDropId[] = ["v1", "sec-entry", "sec-stale", "sec-due-soon", "sec-overdue", "callout", "signalWord", "more"];

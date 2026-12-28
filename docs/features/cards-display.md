@@ -41,7 +41,7 @@ With [Card layout](#card-layout) set to **Compact**, density also sets each one-
 
 - If the value itself does not fit (a long text, or a value that would read as a wrong number, such as `$4` for $4,250), the field moves into the `+N` after the chips. Hover `+N` to read every hidden field in full (screen readers hear them too).
 - At Dense, a field with no room shows as `+1` after the status; hover it to read the full `Name: value`.
-- The `+1` stays in a narrow column, beside the status symbol. It gives way only on the narrowest cards: one that also shows **Reassign** or a weight, or one on a touch screen. The value is then still in the card's name for screen readers, and in the card summary and detail panel.
+- The `+1` stays in a narrow column, beside the status symbol. Two kinds of card can lose it: one that shows **Reassign**, because the chip and the title come first, and one too narrow for a readable title beside the marks (under about 130 px, or 180 px on a touch screen; 10 to 25 px more when the card shows a weight). The value is then still in the card's name for screen readers, and in the card summary and detail panel.
 
 **Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the card's time in its column against that column's stale threshold). A card [waiting until a date](blocked-cards.md#waiting-until) is not stale until that date, unless an active blocking relation blocks it, and shows a neutral **Waiting until Nov 3** line instead. A card that is on track has none.
 

@@ -21,7 +21,10 @@ const FIELD = {
   number_prefix: '', number_suffix: '', threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
 }
 
-type Opts = { card?: Record<string, unknown> & { id: number }; fields?: unknown[]; reassign?: boolean }
+/** The owner (avatar or unassigned circle): the last item right of the metadata row. */
+const OWNER = '[data-testid="card-metadata-row"] ~ :last-child'
+
+type Opts = { card?: Record<string, unknown> & { id: number }; fields?: unknown[]; reassign?: boolean; weightLimit?: boolean }
 async function openDense(page: import('@playwright/test').Page, width: number, extraColumns: number, cardWidth: number, opts: Opts = {}) {
   const theCard = opts.card ?? CARD_3314
   await page.setViewportSize({ width, height: 900 })
@@ -30,7 +33,8 @@ async function openDense(page: import('@playwright/test').Page, width: number, e
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
     route.fulfill({ json: { board: BOARD_FULL.id, count: flagged.length, cards: flagged } }))
   const extra = Array.from({ length: extraColumns }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
-  await routeBoard(page, { ...BOARD_FULL, card_density: 'dense', columns: [...BOARD_FULL.columns, ...extra], cards: [theCard], custom_field_definitions: opts.fields ?? [FIELD] } as unknown as typeof BOARD_FULL)
+  const columns = BOARD_FULL.columns.map((c) => (opts.weightLimit ? { ...c, weight_limit: 500 } : c)) // the face shows weight only under an enforced limit
+  await routeBoard(page, { ...BOARD_FULL, card_density: 'dense', enforce_weight_limits: !!opts.weightLimit, columns: [...columns, ...extra], cards: [theCard], custom_field_definitions: opts.fields ?? [FIELD] } as unknown as typeof BOARD_FULL)
   await page.goto(`/boards/${BOARD_FULL.id}`)
   const card = page.locator(`[data-card-id="${theCard.id}"]`)
   await expect(card).toBeVisible({ timeout: 10_000 })
@@ -158,6 +162,59 @@ for (const [name, lead] of Object.entries(LEADS)) {
   })
 }
 
+/** A card with an Overdue lead and one pinned field. */
+const overdueCard = (value: string, more: Record<string, unknown> = {}) =>
+  ({ ...CARD, title: CARD_3314.title, due_date: '2020-01-01', assignee: BOARD_USER, custom_field_values: [{ field_definition: 940, value }], ...more })
+
+/** At each width: the lead, and the field or its `+1` whole on the first line, with at least 3rem of title. */
+async function expectFieldOrCount(card: import('@playwright/test').Locator, widths: number[]) {
+  for (const w of widths) {
+    await setWidth(card, w)
+    const res = await card.getByTestId('card-dense-row').evaluate(measure, 48)
+    expect(res.issues, `${w}px`).toEqual([])
+    expect(res.shown.some((id) => id === 'card-dense-field' || id === 'card-dense-field-more'), `${w}px: ${res.shown.join(', ')}`).toBe(true)
+    expect(res.shown.some((id) => id === 'card-status-line' || id === 'card-blocked-indicator'), `${w}px lead`).toBe(true)
+  }
+}
+
+// The plan and the browser must agree on what fits: half a pixel of slack once kept a field that then wrapped out of
+// view, so neither it nor the +1 showed at 334-335 px (a capped value), 325 px (Blocked) and 301 px (a one-digit value).
+for (const [name, theCard, from, to] of [
+  ['Acme', overdueCard('Acme'), 330, 338],
+  ['Globex Corp', overdueCard('Globex Corp'), 330, 338],
+  ['1', overdueCard('1'), 298, 304],
+  ['a Blocked lead', overdueCard('Acme', { ...LEADS.blocked.card, due_date: null }), 322, 328],
+] as const) {
+  test(`the field turns into its +1 with no width showing neither (#2924): ${name}`, async ({ page }) => {
+    const card = await openDense(page, 1440, 0, to, { card: theCard, reassign: false })
+    await expectFieldOrCount(card, Array.from({ length: to - from + 1 }, (_, i) => to - i))
+  })
+}
+
+// 139 px is the card of a 155 px column. Each digit of the weight takes about 7 px more.
+for (const [weight, widths] of [[3, [139, 142, 155, 223]], [13, [145, 148, 155, 229]], [100, [153, 155, 183, 242]]] as const) {
+  test(`the +1 stays beside a lead and a weight of ${weight} (#2924)`, async ({ page }) => {
+    const card = await openDense(page, 1440, 0, 155, { card: overdueCard(LONG, { weight }), reassign: false, weightLimit: true })
+    await expectFieldOrCount(card, [...widths])
+    await expect(card.getByTestId('card-weight')).toBeVisible()
+  })
+}
+
+// Owner ruling 2026-12-28 (#2924): with the Reassign chip, the chip and the title's 8ch (#3314) win over the +1.
+test('with the Reassign chip, the chip and the title keep their room and the +1 gives way (#2924, ruled exception)', async ({ page }) => {
+  const card = await openDense(page, 1440, 0, 148, { card: overdueCard(LONG) })
+  for (const w of [148, 183, 220]) {
+    await setWidth(card, w)
+    const res = await card.getByTestId('card-dense-row').evaluate(measure, 56)
+    expect(res.issues, `${w}px`).toEqual([])
+    expect(res.shown, `${w}px`).toContain('card-needs-reassignment')
+    expect(res.shown, `${w}px`).not.toContain('card-dense-field-more')
+    await expect(card.getByTestId('card-dense-field-sr')).toHaveText(`Account: ${LONG}`)
+  }
+  await setWidth(card, 240)
+  expect((await card.getByTestId('card-dense-row').evaluate(measure, 56)).shown).toContain('card-dense-field-more')
+})
+
 test('an unset pinned field narrowed 688 -> 120 px becomes a +1 (nothing focusable out of view) and comes back at 688', async ({ page }) => {
   const ghost = { ...CARD_3314, custom_field_values: [] }
   const card = await openDense(page, 1440, 0, 688, { card: ghost })
@@ -197,16 +254,25 @@ test.describe('coarse pointer (touch)', () => {
     })
   }
 
-  for (const width of [320, 390]) {
-    test(`a phone at ${width}px shows the field or its +1 beside an Overdue lead (#2924)`, async ({ page }) => {
-      const theCard = { ...CARD, title: CARD_3314.title, due_date: '2020-01-01', assignee: BOARD_USER, custom_field_values: [{ field_definition: 940, value: LONG }] }
-      const card = await openDense(page, width, 0, 0, { card: theCard, reassign: false })
-      const res = await card.getByTestId('card-dense-row').evaluate(measure, 48)
-      expect(res.issues).toEqual([])
-      expect(res.shown.some((id) => id === 'card-dense-field' || id === 'card-dense-field-more'), `${JSON.stringify(await card.boundingBox())} ${res.shown.join(', ')}`).toBe(true)
-      await expect(card.getByTestId('card-status-line').locator('svg')).toBeVisible()
+  // 183 px is the track at 768 and 1024 px viewports with four extra columns.
+  for (const widths of [[183, 190], [196, 210, 240, 275]]) {
+    test(`the field or its +1 stays beside an Overdue lead, clear of the 44 px ⋯, on cards of ${widths.join(', ')} px (#2924)`, async ({ page }) => {
+      const card = await openDense(page, 1024, 4, 0, { card: overdueCard(LONG), reassign: false })
+      expect(Math.round((await card.boundingBox())!.width)).toBe(183)
+      for (const w of widths) {
+        await expectFieldOrCount(card, [w])
+        const [more, owner] = [(await card.getByTestId('card-more-actions').boundingBox())!, (await card.locator(OWNER).boundingBox())!]
+        expect(more.width, `${w}px`).toBeGreaterThanOrEqual(44)
+        expect(more.height, `${w}px`).toBeGreaterThanOrEqual(44)
+        expect(owner.x + owner.width, `${w}px: owner clear of the menu`).toBeLessThanOrEqual(more.x + 0.5)
+      }
     })
   }
+
+  test('the +1 stays beside a lead and a weight from 193 px up (#2924)', async ({ page }) => {
+    const card = await openDense(page, 1024, 0, 193, { card: overdueCard(LONG, { weight: 3 }), reassign: false, weightLimit: true })
+    await expectFieldOrCount(card, [193, 206, 287])
+  })
 
   test('a short field value actually drawn takes the 44 px row, with the lead still on the title center', async ({ page }) => {
     const card = await openDense(page, 420, 0, 420, { reassign: false })
@@ -216,7 +282,7 @@ test.describe('coarse pointer (touch)', () => {
     expect(res.metaHeight).toBe(44)
   })
 
-  // 151 px is the 420 px viewport's track; its row content is 67 px after the touch reserves (pl-5 box, pr-11 ⋯), under
+  // 151 px is the 420 px viewport's track; its row content is 75 px after the touch reserves (pl-5 box, 34 px for the ⋯), under
   // 8ch on its own, so only the owner, the chip and the overlays are pinned there.
   for (const c of [{ w: 151, minTitle: 0 }, { w: 240, minTitle: 56 }]) {
     test(`a focused, then selected, card keeps the owner inside and the title clear of the overlays: ${c.w}px card`, async ({ page }) => {
@@ -224,10 +290,12 @@ test.describe('coarse pointer (touch)', () => {
       const row = card.getByTestId('card-dense-row')
       const check = async () => {
         expect((await row.evaluate(measure, c.minTitle)).issues).toEqual([])
-        const boxes = await card.evaluate((el) => {
+        const boxes = await card.evaluate((el, OWNER) => {
           const r = (s: string) => el.querySelector(s)?.getBoundingClientRect() ?? null
-          return { more: r('[data-testid="card-more-actions"]'), owner: r('[data-testid="card-dense-row"] [data-testid="avatar"]'), title: r('[data-testid="card-dense-row"] p') }
-        })
+          return { more: r('[data-testid="card-more-actions"]'), owner: r(OWNER), title: r('[data-testid="card-dense-row"] p') }
+        }, OWNER)
+        expect(boxes.owner).not.toBeNull()
+        expect(boxes.more).not.toBeNull()
         const hit = (a: DOMRect | null, b: DOMRect | null) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
         expect(hit(boxes.more, boxes.owner)).toBe(false)
         expect(hit(boxes.more, boxes.title)).toBe(false)

@@ -3,6 +3,7 @@ import { CardSectionsContext, ALL_SECTIONS_ON } from '../components/Board/cardSe
 import { WeightLimitActiveContext } from '../components/Board/cardSections'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
+import { NeedsReassignmentContext } from '../components/Board/needsReassignment'
 import { Profiler } from 'react'
 import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
 import * as textWidth from '../utils/textWidth'
@@ -446,6 +447,29 @@ describe('CardItem — card_density (#961)', () => {
         expect(metaOf(container).className).not.toContain(dropped)
       })
 
+      it('a field 0.1 px too wide for the row turns into its +1: the browser would wrap it out of view (#2924)', () => {
+        layout(118) // lead 60 + its empty word 0 + field 50 with two gaps: exact
+        const exact = render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
+        exact.unmount()
+        layout(117.9)
+        render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
+        expect(screen.queryByTestId('card-dense-field')).toBeNull()
+        expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+      })
+
+      it('the 4px title gap goes to a card with a pinned field and no Reassign chip only (#2924)', () => {
+        const gap = '[@container(min-width:6.5rem)_and_(max-width:8.5rem)]:-mr-1'
+        const title = (c: HTMLElement) => c.querySelector('[data-testid="card-dense-row"] p')!.className
+        expect(title(render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />).container)).toContain(gap)
+        expect(title(render(<CardItem card={card()} density="dense" />).container)).not.toContain(gap)
+        const flagged = render(
+          <NeedsReassignmentContext.Provider value={new Map([[card().id, 'no_access' as const]])}>
+            <CardItem card={card()} customFieldDefinitions={[def]} density="dense" />
+          </NeedsReassignmentContext.Provider>)
+        expect(title(flagged.container)).not.toContain(gap)
+      })
+
       it('the glyphs drop before the age (last first), and the age stays when there is room for it', () => {
         layout(132) // lead 60 + callout 40 + +1 16 with two gaps = 124; the glyph would make 140
         const { container } = render(<CardItem card={busy()} customFieldDefinitions={[def]} density="dense" />)
@@ -519,13 +543,14 @@ describe('CardItem — card_density (#961)', () => {
       })
     })
 
-    it('at Dense the title takes no coarse-pointer menu reserve (the row pr-11 clears the ⋯); Standard keeps it (#3314)', () => {
+    it('at Dense the title takes no coarse-pointer menu reserve (the row 34px, inside the body 10px, clears the ⋯); Standard keeps it (#3314, #2924)', () => {
       const { container, unmount } = render(<CardItem card={makeCard({})} density="dense" selected onOpenMenu={() => {}} />)
       expect(container.querySelector('[data-testid="card-dense-row"] p')!.className).not.toContain('pr-[clamp')
-      expect(container.querySelector('[data-testid="card-dense-row"]')!.className).toContain('[@media(pointer:coarse)]:pr-11')
+      expect(container.querySelector('[data-testid="card-dense-row"]')!.className).toContain('[@media(pointer:coarse)]:pr-[34px]')
       unmount()
       const std = render(<CardItem card={makeCard({})} density="standard" selected onOpenMenu={() => {}} />)
       expect(std.container.innerHTML).toContain('[@media(pointer:coarse)]:pr-[clamp(2.75rem,calc(100%-6rem),7rem)]')
+      expect(std.container.innerHTML).toContain('[@media(pointer:coarse)]:pr-11')
     })
 
     it('the Comfortable and Standard faces do not take the Dense drop classes (#3314)', () => {

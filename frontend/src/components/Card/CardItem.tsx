@@ -679,7 +679,10 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // mouse press focuses the card (it has tabIndex), and a reserve there would shift the title 20px on every press and
   // re-wrap it (#2892 rule). So the hover-revealed box is transient and may overlap the first letters of the title.
   // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
-  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuEnabled ? " [@media(pointer:coarse)]:pr-11" : ""}`;
+  // #2924: the Dense row sits inside the body's 10 px padding, so 34 px clears the 44 px ⋯ exactly (44 from the card's
+  // inner edge); the other faces keep the full `pr-11`.
+  const menuPad = !menuEnabled ? "" : denseRow ? " [@media(pointer:coarse)]:pr-[34px]" : " [@media(pointer:coarse)]:pr-11";
+  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuPad}`;
   // The title's and parent line's room for the menu on a selected or focused card: 7rem, but never so much that less
   // than about 6rem is left (#3498). On a ~150 px card the fixed 7rem left no text width, one letter per line. The
   // floor is the 44 px ⋯ itself. % resolves against the card body, so cards from ~228 px up keep the full 7rem.
@@ -1331,10 +1334,11 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   // stays whole inside the card. The reserve: the title's gap and the owner with its gap (2rem), the short chip and
   // its gap (2.25rem), the weight and its gap (1.25rem). `cqw` is the row's own container (`[container-type:inline-size]`).
   // #2924 (owner ruling): with a pinned field, the title also gives way to the `+1` and the lead's glyph (1rem each,
-  // gap included), down to 3rem. Not with the Reassign chip, which leaves the title too little already.
+  // gap included), down to 3rem. Not with the Reassign chip, which leaves the title too little already. In a row
+  // of 6.5 to 8.5rem the title's gap is 4 px, like the gaps right of it, which keeps the `+1` on 4 px narrower cards.
   const denseTitleMin = denseField && !reassignReason
     ? (showWeight
-      ? (lead ? "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-5.25rem))]" : "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-4.25rem))]")
+      ? (lead ? "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-5.75rem))]" : "min-w-[min(8ch,max(min(3rem,100cqw-3.25rem),100cqw-4.75rem))]")
       : (lead ? "min-w-[min(8ch,max(min(3rem,100cqw-2rem),100cqw-4rem))]" : "min-w-[min(8ch,max(min(3rem,100cqw-2rem),100cqw-3rem))]"))
     : reassignReason
     ? (showWeight ? "min-w-[min(8ch,calc(100cqw-5.5rem))]" : "min-w-[min(8ch,calc(100cqw-4.25rem))]")
@@ -1775,8 +1779,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           />
         ) : (
         <RowWrap {...(oneRow ? { className: `flex items-center gap-2 [container-type:inline-size]${selectionPad}`, "data-testid": compact ? "card-compact-row" : "card-dense-row", ref: denseRowRef } : {})}>
-        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
-          // #3314: at Dense the row's own `pr-11` (selectionPad) already clears the 44 px ⋯ at coarse pointers, and the
+        <p title={compact || density !== "comfortable" ? card.title : undefined} className={`leading-snug ${oneRow ? "flex-1 min-w-0 " : ""}${denseRow ? `${denseTitleMin} ${denseField && !reassignReason ? "[@container(min-width:6.5rem)_and_(max-width:8.5rem)]:-mr-1 " : ""}` : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${denseRow ? "line-clamp-1" : "line-clamp-2"}`}${
+          // #3314: at Dense the row's own reserve (`menuPad`) already clears the 44 px ⋯ at coarse pointers, and the
           // Reassign chip, weight and owner sit right of the title, so a title reserve would only push the owner out.
           menuEnabled && !denseRow ? menuReserve : ""
         }${oneRow ? "" : selectionPad}`}>
