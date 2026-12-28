@@ -1624,7 +1624,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         holdOpened.current = false;
         let armed = peekAllowed;
         if (openOnHold) {
-          // `contains`: a press in a portaled child (a quick-edit popover) bubbles here through React.
+          // `contains` is defensive: no current portaled child's events reach this handler (the popovers are siblings).
           const target = e.target as Element;
           armed = !readOnly && !overlay && !!onClick && e.currentTarget.contains(target) && !target.closest(HOLD_EXCLUDED);
         }
