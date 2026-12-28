@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed: **no-go** for moving the default images to UBI. No Dockerfile changed. |
+| **Status** | Accepted 2026-12-27 (owner sign-off, #1548): **no-go** for moving the default images to UBI. No Dockerfile changed. The owner's ruling is recorded as a dated note under this record. |
 | **Date** | 2026-12-21 |
 | **Issues** | #1548 (related: #1198, #1528, #1074, #1200) |
 
@@ -49,3 +49,5 @@ Read the "fixable" column with care. Zero on a Debian or Red Hat image means the
 **No-go** for replacing the default images. The measured gain is fewer high findings in the backend base (6 against 51). The costs are a larger backend base, a much larger frontend base, a second registry, and unverified wheel and build behavior.
 
 **Variant, only on demand:** if an adopter needs UBI (OpenShift or RHEL policy), build an additional `-ubi` backend image from `python-312-minimal` and measure the items above first.
+
+**2026-12-27:** the owner accepted this record as written: the container images stay on Debian slim and Alpine, and a `-ubi` variant is built only if an adopter needs one.
