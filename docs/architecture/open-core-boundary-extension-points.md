@@ -15,7 +15,7 @@ The hooks, settings and seams an enterprise install registers against, and their
 | `PENDING_ACTION_EXTRA_GATED_PREFIXES` setting (`visiban/settings.py`) | Extension packages that mount their own session-based HTML pages (for example `/sso/`) | ✅ Implemented, **stable** |
 | `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting (`visiban/settings.py`) | Extension views a user with a pending forced change must still reach (for example an SSO callback) | ✅ Implemented, **stable** |
 | `TicketAuthMiddleware` (`accounts/ws_auth.py`) | WebSocket routing, including `enterprise.routing.enterprise_websocket_urlpatterns` | ✅ Implemented, **stable** |
-| `accounts.E001`–`E009`, `accounts.E011` and `accounts.W001`–`W004` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented, **stable IDs** |
+| `accounts.E001`–`E009`, `accounts.E011` and `accounts.W001`–`W005` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented, **stable IDs** |
 | Enterprise WebSocket routing extension point (`enterprise.routing.enterprise_websocket_urlpatterns`) | All enterprise WebSocket URL registrations | ✅ Implemented in `visiban/asgi.py` |
 | `post_board_created/deleted/member_added/removed` signals | Enterprise audit log (enterprise #28) | Not yet implemented — tracked in #367 |
 | Forecast service function (`boards.services.forecast.forecast_throughput(sample, target, window, seed)`, with `seed_for`) | Enterprise group and workspace forecasts, which call it with their own pooled sample (#1100) | ✅ Implemented in 1.3, **stable** — standard library only. The signature, the target types and the meaning of the percentiles are stable; the run count, the history floor and exact values may change in a minor release with a changelog entry. Pinned by `boards/tests/test_forecast_1100.py` |
@@ -98,6 +98,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - `W002`: wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS`.
     - `W003`: a certificate in the extra CA file has expired or isn't a CA certificate.
     - `W004`: allauth login by code enabled (unsupported).
+    - `W005`: `CSRF_COOKIE_DOMAIN` is set and no trusted origin is under it.
 - **Enterprise WebSocket routing extension point:**
     - Mirrors the HTTP URL extension point above. Skipped when the `enterprise` package or `enterprise.routing` is absent; any other import failure is re-raised at startup (see below).
     - Consumers registered here must refuse a handshake with `accounts.ws_auth.refuse_handshake(consumer, code)` (accept, then close at once with a 4000-4999 code), as the OSS consumers do. A close before accept reaches the client as HTTP 403 under Daphne, so its code is lost.

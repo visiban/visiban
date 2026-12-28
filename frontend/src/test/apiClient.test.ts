@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { InternalAxiosRequestConfig, AxiosHeaders } from 'axios'
 
 // We test the interceptor logic by importing the client and inspecting its
@@ -84,6 +84,26 @@ describe('API client', () => {
       }
 
       expect(result.headers['X-CSRFToken']).toBe('abc123')
+    })
+
+    it('prefers the shared-domain cookie over an older csrftoken, in either order (#3579)', async () => {
+      const client = await getClient()
+      const jar = vi.spyOn(document, 'cookie', 'get')
+      for (const cookie of [
+        'csrftoken=hostonly; other=1; csrftoken_shared=shared',
+        'csrftoken_shared=shared; csrftoken=hostonly',
+      ]) {
+        jar.mockReturnValue(cookie)
+        let sent: unknown
+        await client.get('/x', {
+          adapter: async (config) => {
+            sent = config.headers['X-CSRFToken']
+            return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+          },
+        })
+        expect(sent).toBe('shared')
+      }
+      vi.restoreAllMocks()
     })
 
     it('does not include X-CSRFToken when no csrftoken cookie', async () => {

@@ -105,3 +105,56 @@ export async function comment(dialog: Locator, text: string) {
   await dialog.getByRole('button', { name: 'Post' }).click()
   await expect(dialog.getByText(text)).toBeVisible()
 }
+
+/**
+ * Connect the stub OIDC provider from Settings, signed in, with the API on
+ * another origin than the web app (#3146, #3579). `app` is the web app's origin.
+ */
+export async function connectProvider(page: Page, data: Seed, api: string, app: string) {
+  const idp = `http://localhost:${Number(process.env.E2E_IDP_PORT) || 8112}`
+  const connectPath = '/api/v1/auth/me/connected-accounts/oidc/connect/'
+
+  const document = await page.goto('/settings?tab=security')
+  expect((await document!.allHeaders())['referrer-policy']).toBe('same-origin')
+  expect(new URL(page.url()).origin).not.toBe(api)
+
+  const row = page.getByTestId('connected-account-oidc')
+  await expect(row.getByText('Not connected')).toBeVisible()
+
+  // Every top-level visit to the provider, in order.
+  const providerVisits: string[] = []
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.url().startsWith(`${idp}/authorize?`)) {
+      providerVisits.push(request.url())
+    }
+  })
+
+  const started = page.waitForResponse((r) => r.url() === `${api}${connectPath}` && r.request().method() === 'POST')
+  await page.getByTestId('connect-oidc').click()
+  const response = await started
+  const sent = await response.request().allHeaders()
+  expect(sent.origin).toBe(app)
+  expect(sent['x-csrftoken']).toBeTruthy()
+  expect(response.status()).toBe(200)
+  expect(response.headers()['access-control-allow-origin']).toBe(app)
+  expect(response.headers()['access-control-allow-credentials']).toBe('true')
+
+  // An account with a password confirms it first (#1710): the backend's own
+  // pages, then a second trip through the provider with no second Connect.
+  await page.waitForURL((url) => url.origin === api && url.pathname === '/accounts/reauthenticate/')
+  expect(providerVisits).toHaveLength(1)
+  expect(new URL(providerVisits[0]).searchParams.get('redirect_uri')).toBe(`${api}/accounts/oidc/oidc/login/callback/`)
+  await page.locator('input[name="password"]').fill(data.password)
+  await page.getByRole('button', { name: 'Confirm' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
+
+  await page.waitForURL(`${app}/settings?tab=security`)
+  expect(providerVisits).toHaveLength(2)
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible()
+  await expect(row.getByText('Connected.', { exact: true })).toBeVisible()
+  await expect(row.getByText(/^stub-[0-9a-f]+@example\.com$/)).toBeVisible()
+
+  await page.reload()
+  await expect(row.getByText('Connected', { exact: true })).toBeVisible()
+  await expect(row.getByText(/^stub-[0-9a-f]+@example\.com$/)).toBeVisible()
+}

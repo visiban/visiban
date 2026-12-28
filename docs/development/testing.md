@@ -144,7 +144,8 @@ No spec in that directory calls `page.route()`.
 The journeys run on Chromium. Connect account also runs on Firefox and WebKit, because it depends on browser behavior: CORS, cookies, the CSRF header and referrer policy. These are Playwright's builds. WebKit is not Safari.
 
 - **Covered:** the SPA and the API on the same hostname and different ports, so different origins on the same site. The SPA document is served with `Referrer-Policy: same-origin`, as the bundled nginx configs send it.
-- **Not covered:** different hostnames such as `app.example.com` and `api.example.com`, which [does not work](../administration/configuration-env-vars.md#split-origin-hostnames). TLS is not covered either.
+- **Two hostnames:** `split-hostnames.spec.ts` runs in Chromium and Firefox on `app.e2e.localhost` and `api.e2e.localhost` with [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) set: Connect account and creating a card, in a browser that already holds host-only `csrftoken` cookies. It uses a second backend (port 8113) and a second build (port 5274); override with `E2E_SPLIT_BACKEND_PORT` and `E2E_SPLIT_FRONTEND_PORT`. Playwright's WebKit sends no session cookie between two `*.localhost` hosts, so it joins only with another domain that resolves to loopback, such as `E2E_SPLIT_DOMAIN=lvh.me` (needs DNS).
+- **Not covered:** hostnames on two different sites, and TLS.
 - **Preflight:** not asserted directly, because Playwright does not report it in every engine. The cross-origin `POST` with `X-CSRFToken` and credentials cannot succeed unless the preflight passed.
 
 The provider is a stub OpenID Connect server (`e2e-real/stub-idp.mjs`, port 8112, override with `E2E_IDP_PORT`). Only the suite's backend is configured to use it.

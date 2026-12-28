@@ -8,7 +8,11 @@ const client = axios.create({
 });
 
 client.interceptors.request.use((config) => {
-  const match = document.cookie.match(/(^| )csrftoken=([^;]+)/);
+  // `csrftoken_shared` is the name the server uses with CSRF_COOKIE_DOMAIN
+  // (#3579). It wins: an older `csrftoken` may still sit beside it.
+  const match =
+    document.cookie.match(/(^| )csrftoken_shared=([^;]+)/) ??
+    document.cookie.match(/(^| )csrftoken=([^;]+)/);
   const csrfToken = match ? match[2] : null;
   if (csrfToken) config.headers["X-CSRFToken"] = csrfToken;
   if (config.data instanceof FormData) {

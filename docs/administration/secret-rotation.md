@@ -244,7 +244,7 @@ Change the password in the database first, then give the pods the new one. Betwe
 ### When to update
 
 - Changing the domain that serves the web app and API
-- Adding or removing an origin the web app is served from, such as another port on [the same hostname](configuration-env-vars.md#split-origin-hostnames)
+- Adding or removing an origin the web app is served from, such as another port on the same hostname, or [a second hostname](configuration-env-vars.md#split-origin-hostnames)
 - Removing an origin that is no longer in use
 
 ### Steps
@@ -255,7 +255,7 @@ Change the password in the database first, then give the pods the new one. Betwe
     CORS_ALLOWED_ORIGINS=https://yourdomain.com,https://yourdomain.com:8443
     ```
 
-2. If you also need `CSRF_TRUSTED_ORIGINS` to differ from `CORS_ALLOWED_ORIGINS`, set it explicitly. It replaces the default rather than adding to it, so keep every origin that still needs to save changes. The web app and the API must still use [the same hostname](configuration-env-vars.md#split-origin-hostnames):
+2. If you also need `CSRF_TRUSTED_ORIGINS` to differ from `CORS_ALLOWED_ORIGINS`, set it explicitly. It replaces the default rather than adding to it, so keep every origin that still needs to save changes. If the web app and the API use two hostnames, also set [`CSRF_COOKIE_DOMAIN`](configuration-env-vars.md#split-origin-hostnames):
 
     ```bash
     CSRF_TRUSTED_ORIGINS=https://yourdomain.com,https://yourdomain.com:8443

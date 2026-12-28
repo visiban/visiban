@@ -6,6 +6,7 @@ import os
 import re
 
 from django.conf import settings
+from django.middleware.csrf import get_token
 from django.http import (
     HttpResponseForbidden,
     HttpResponseNotAllowed,
@@ -1263,3 +1264,30 @@ class PendingAccountActionMiddleware:
         if user is None or not user.is_authenticated:
             return False
         return account_state_denial(user, exempt=_NOT_APPLIED_HERE) is not None
+
+
+class CsrfCookieDomainMiddleware:
+    """Hand a signed-in browser the shared-domain CSRF cookie (#3579).
+
+    With ``CSRF_COOKIE_DOMAIN`` set, a session that began before the setting has
+    no shared cookie, only the API host's own, which the web app on the other
+    hostname cannot read. Every write, sign-out included, would answer 403 until that
+    session expired. The web app reads ``/api/v1/auth/user/`` on every load, so
+    that response sends the shared cookie.
+    Does nothing while the setting is unset.
+
+    Must sit after ``CsrfViewMiddleware``, which reads the incoming cookie and
+    writes the outgoing one.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if (
+            settings.CSRF_COOKIE_DOMAIN
+            and request.method == "GET"
+            and request.path_info == "/api/v1/auth/user/"
+        ):
+            get_token(request)
+        return self.get_response(request)

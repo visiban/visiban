@@ -8,6 +8,9 @@ from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
 from visiban import metrics_listener as _metrics_listener
+from visiban.cookie_domain import DEFAULT_CSRF_COOKIE_NAME as _DEFAULT_CSRF_COOKIE_NAME
+from visiban.cookie_domain import SHARED_CSRF_COOKIE_NAME as _SHARED_CSRF_COOKIE_NAME
+from visiban.cookie_domain import parse_csrf_cookie_domain as _parse_csrf_cookie_domain
 from visiban.log_format import apply_log_format, validate_log_format
 from visiban.utils import normalize_app_version
 
@@ -459,6 +462,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # A no-op unless CSRF_COOKIE_DOMAIN is set (#3579).
+    "visiban.middleware.CsrfCookieDomainMiddleware",
     # Instance-wide read-only mode (#783). Must come AFTER
     # AuthenticationMiddleware, because the site-admin exemption reads
     # request.user, and is placed ahead of the allauth/session bookkeeping
@@ -1205,6 +1210,16 @@ else:
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=CORS_ALLOWED_ORIGINS)
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # Must be False so JS can read it
+# Optional (#3579): set only when the web app and the API are on two hostnames,
+# to the parent domain they share, so the app's script can read the token. Every
+# subdomain of it can then read or overwrite the token. Unset keeps the cookie
+# host-only. SESSION_COOKIE_DOMAIN is deliberately left unset: the browser already
+# sends the API host's session cookie on the app's requests (same site), and no
+# script reads it, so widening it would only hand sessions to other subdomains.
+CSRF_COOKIE_DOMAIN = _parse_csrf_cookie_domain(env("CSRF_COOKIE_DOMAIN", default=""))
+CSRF_COOKIE_NAME = (
+    _SHARED_CSRF_COOKIE_NAME if CSRF_COOKIE_DOMAIN else _DEFAULT_CSRF_COOKIE_NAME
+)
 SESSION_COOKIE_SAMESITE = "Lax"
 # Allow operators running behind their own TLS terminator (or on an air-gapped
 # network) to disable secure cookie flags so plain-HTTP deployments work.
