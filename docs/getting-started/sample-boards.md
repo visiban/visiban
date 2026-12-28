@@ -41,7 +41,7 @@ The samples are a set of templates. The in-app gallery needs no download. The se
 
 ## Recipes
 
-*(1.3+)* Six samples are recipes: a board set up for one job. Each one uses only what the job needs, and says what it deliberately leaves out. In the app they are the boards under **Set up for a job**, and each card there says what the setup uses and leaves out. Import one, look at how it works with the example cards, then change it to fit. The [API](../api/board-crud.md#get-apiv1boardssamples) lists the same facts in each sample's `recipe`.
+*(1.3+)* Six samples are recipes: a board set up for one job. Each one uses only what the job needs, and says what it deliberately leaves out. In the app they are the boards under **Set up for a job**, and each card there says what the setup uses and leaves out. Import one, look at how it works with the sample cards, then change it to fit. The [API](../api/board-crud.md#get-apiv1boardssamples) lists the same facts in each sample's `recipe`.
 
 ### Engineering flow
 

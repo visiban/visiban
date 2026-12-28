@@ -1,6 +1,6 @@
 # Why Visiban, and when to pick something else
 
-> **Reflects 1.3.** Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel the Swimlanes view, checks, entry requirements and the Matrix view are new in 1.3; 1.2 does not have them.
+> **Reflects 1.3.** Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel, the Swimlanes view, checks, entry requirements and the Matrix view are new in 1.3; 1.2 does not have them.
 
 <a id="the-one-sentence-answer"></a>
 
