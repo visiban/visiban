@@ -25,7 +25,7 @@
 #
 # `| head` (#2820) is the same race: `head` exits once it has its lines, the
 # producer takes SIGPIPE (141) and the pipeline fails although the output is
-# complete. A pipe into `head` that the scan sees (see Known misses below) is
+# complete. A pipe into `head` that the scan sees (see Accepted limits below) is
 # rejected, whatever its flags (bare, `-1`, `-n N`, `-c N`), including inside
 # `$(...)`. A `|| true` after the pipeline or
 # on the producer does NOT satisfy the gate: it also hides real failures, and
