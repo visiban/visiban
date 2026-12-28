@@ -1021,6 +1021,19 @@ describe('Dashboard — tells the shell about board changes (#2473)', () => {
     await waitFor(() => expect(addBoard).toHaveBeenCalledWith(created))
   })
 
+  // #970: on for a first board, off once the person has one.
+  it.each([[0, true], [1, false]])('with %i boards, Add three example cards starts checked: %s', async (count, checked) => {
+    const user = userEvent.setup()
+    const row = { id: 1, name: 'Sprint Board', description: '', owner: fakeUser, group: null, group_name: null, member_count: 1, card_count: 2, archived_card_count: 0, created_at: '', updated_at: '' }
+    mockListBoards.mockResolvedValue(count ? [row] : [])
+    mockCreateBoard.mockResolvedValue({ ...row, id: 42 })
+    renderWithShell({ addBoard: vi.fn() })
+    if (count) await screen.findAllByText('Sprint Board')
+    else await screen.findByRole('button', { name: 'Create a board' })
+    await user.click(screen.getAllByRole('button', { name: 'New board' })[0])
+    expect((screen.getByRole('checkbox', { name: 'Add three example cards' }) as HTMLInputElement).checked).toBe(checked)
+  })
+
   it('removes a deleted board from the shell nav data', async () => {
     const user = userEvent.setup()
     const removeBoard = vi.fn()

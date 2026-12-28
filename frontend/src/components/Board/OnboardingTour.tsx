@@ -85,6 +85,8 @@ interface Props {
   mode?: TourBoardMode;
   /** The board draws a cell to add a card to (`hasEmptyAddableCell`); false leaves the Add a card step out (#975). */
   hasAddTarget?: boolean;
+  /** An example card is on the board: leaves the Open a card and Add a comment steps out (#970). */
+  hasExampleCards?: boolean;
 }
 
 /**
@@ -185,7 +187,7 @@ function TourTooltip({
   );
 }
 
-export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true }: Props) {
+export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: Props) {
   // #3253: the board scope (below 600px), the width at which BoardView draws the phone board, so the steps describe
   // the board on screen (at 600-639px that is the desktop grid: Swimlanes step, drag, column header menus).
   const phone = useIsPhoneViewport("board");
@@ -196,6 +198,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
     canManageColumns,
     mode,
     hasAddTarget,
+    hasExampleCards,
     phone,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));

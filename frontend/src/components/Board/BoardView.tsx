@@ -24,6 +24,7 @@ import { changedDimension, changedTrackValue, COMPACT_MARKS_TEXT, movedIntoEntry
 import { useOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { UpgradeLine } from "./FirstMeetMessage";
 import { getGroup } from "../../api/groups";
+import { clearExampleCards } from "../../api/boards";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SummaryView from "./SummaryView";
 import SummaryWidgets from "./SummaryWidgets";
@@ -168,6 +169,8 @@ import { cardMovedActivity, cardSubColumnIndex, movedBetweenSteps, isDimensionFi
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
+import ExampleCardsStrip from "./ExampleCardsStrip";
+import { clearedExamplesMessage } from "../../utils/exampleCards";
 import { hasEmptyAddableCell } from "./onboardingTourSteps";
 import { roleCanComment, roleCanEditCards } from "../../utils/boardRoles";
 import LensView from "./Lens/LensView";
@@ -2825,6 +2828,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cardActionContext is rebuilt each render; these are the fields cardRefusal reads
     [board.cards, board.current_user_role, currentUser?.id, isBoardModerator, demoMode],
   ));
+  // #970: every board payload carries a fresh array, so the set keeps its identity while its uids are the same.
+  const exampleCardUids = useStableSet(useMemo(() => new Set(board.example_card_uids ?? []), [board.example_card_uids]));
+  const hasExampleCards = useMemo(() => board.cards.some((c) => exampleCardUids.has(c.uid)), [board.cards, exampleCardUids]);
+  const clearExamples = useCallback(async () => {
+    // Read before the request: the socket echo can take the cards off the board before the answer arrives.
+    const idByUid = new Map(board.cards.map((c) => [c.uid, c.id]));
+    const result = await clearExampleCards(board.id);
+    if (latestBoardRef.current?.id === board.id) {
+      for (const uid of result.deleted_card_uids) {
+        const id = idByUid.get(uid);
+        if (id !== undefined) onCardDeleted(id);
+      }
+      mergeBoardState({ example_card_uids: null });
+    }
+    notifyToast({ key: "example-cards-cleared", variant: result.deleted_card_uids.length === 0 && result.kept_card_uids.length > 0 ? "info" : "success", title: clearedExamplesMessage(result) });
+  }, [board.id, board.cards, onCardDeleted, mergeBoardState, notifyToast]);
   // Latest state for the stable callbacks and window listeners below.
   const cardActionStateRef = useRef({ selectedCardIds, selectedCard, peekCardId, cardActionContext });
   cardActionStateRef.current = { selectedCardIds, selectedCard, peekCardId, cardActionContext };
@@ -6489,6 +6508,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {preview && <BoardPreviewBanner preview={preview} onExit={() => setPreview(null)} />}
       {!canEdit && !blockedByMaintenance && !previewing && <ViewOnlyNotice />}
       {cardActionNotice}
+      {/* #970: from board.cards, not the filtered set, so a filter that hides the examples does not hide the way out. */}
+      {view === "board" && cardsShown && isAdmin && hasExampleCards && <ExampleCardsStrip paused={movesPaused} onClear={clearExamples} />}
 
       {/* Collapsed swimlanes strip — shows count and "Expand all swimlanes" button */}
       {/* Grid-only controls are absent in Children mode, which never honors them (#2370 regression-check). */}
@@ -6673,6 +6694,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               tip={firstMeetTip ? { columnId: firstMeetTip.columnId, text: firstMeetTip.text, onDismiss: () => firstMeet.retire(firstMeetTip.key) } : undefined}
               entryUnmetByCard={entryUnmetByCard}
               moveRefusedIds={moveRefusedIds}
+              exampleCardUids={exampleCardUids}
               onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
@@ -7006,6 +7028,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       getEntryCriteria={getEntryCriteria}
                       entryUnmetByCard={entryUnmetByCard}
                       moveRefusedIds={moveRefusedIds}
+                      exampleCardUids={exampleCardUids}
                     />
                   </React.Fragment>
                 ));
@@ -7083,7 +7106,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>{/* end flex-row wrapper */}
 
         <DragOverlay dropAnimation={draggingCard || prefersReducedMotion() ? null : { duration: 200, easing: "ease" }}>
-          {activeCard && <CardItem card={activeCard} overlay canEdit={canEdit && canEditCardContent(activeCard, currentUser?.id, canModifyOthers)} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} canConfigureColumns={isAdmin} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
+          {activeCard && <CardItem card={activeCard} overlay isExample={exampleCardUids.has(activeCard.uid)} canEdit={canEdit && canEditCardContent(activeCard, currentUser?.id, canModifyOthers)} density={effectiveCardDensity} userTimezone={userTimezone} currentUserId={currentUser?.id} userDateFormat={userDateFormat} compact={cardLayout === "compact"} staleness_threshold_days={board.staleness_threshold_days ?? 14} stale_warning_pct={board.stale_warning_pct ?? 50} canConfigureColumns={isAdmin} staleColumn={board.columns.find((c) => c.id === activeCard.column)} inDoneColumn={board.columns.find((c) => c.id === activeCard.column)?.is_done ?? false} customFieldDefinitions={board.custom_field_definitions} laneNotApplicableIds={board.swimlanes.find((s) => s.id === activeCard.swimlane)?.not_applicable_field_ids} />}
           {activeColumn && (
             // No width of its own: DragOverlay sizes its wrapper from the dragged header
             // cell's rect, and a saved width is a track weight, not px (#2300).
@@ -7334,6 +7357,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
           // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).
           canManageColumns={isAdmin}
+          hasExampleCards={hasExampleCards}
           mode={currentLayout}
           hasAddTarget={hasEmptyAddableCell({
             canEdit,

@@ -77,7 +77,7 @@ export const getGroupDescendantBoardsPaged = (id: number, offset = 0, pageSize =
     )
     .then((r) => r.data);
 
-export const createGroupBoard = (id: number, data: { name: string; description?: string; template?: string; swimlane_name?: string }) =>
+export const createGroupBoard = (id: number, data: { name: string; description?: string; template?: string; swimlane_name?: string; example_cards?: boolean }) =>
   client.post<Board>(`/api/v1/groups/${id}/boards/`, data).then((r) => r.data);
 
 export const listInviteLinks = (groupId: number) =>
