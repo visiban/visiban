@@ -212,7 +212,7 @@ def fetch_merged(args):
             return json.load(fh)
     base = os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4")
     project = os.environ.get("CI_PROJECT_ID") or urllib.parse.quote(args.project, safe="")
-    token = os.environ.get("KAIZEN_API_TOKEN") or os.environ.get("GITLAB_API_TOKEN")
+    token = (os.environ.get("KAIZEN_API_TOKEN") or os.environ.get("GITLAB_API_TOKEN") or "").strip()  # a newline would be echoed by the header error
     headers = {"PRIVATE-TOKEN": token} if token else {}
     since = urllib.parse.quote(args.since_hint) if args.since_hint else ""
     mrs = {}
@@ -237,7 +237,7 @@ def fetch_merged(args):
 
 def file_issues(found, args, threshold):
     """Opt-in outward action: one issue per candidate, deduped by title."""
-    token = os.environ.get("KAIZEN_API_TOKEN")
+    token = os.environ.get("KAIZEN_API_TOKEN", "").strip()
     base = os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4")
     project = os.environ.get("CI_PROJECT_ID") or urllib.parse.quote(args.project, safe="")
     filed = []

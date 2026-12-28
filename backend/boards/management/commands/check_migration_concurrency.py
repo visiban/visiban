@@ -793,6 +793,13 @@ def _literal_text(node: ast.expr) -> str | None:
     return None
 
 
+def _unread_operands(node: ast.expr) -> list[ast.expr]:
+    """The operands of a ``+`` chain that ``_literal_text`` replaced with a placeholder."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _unread_operands(node.left) + _unread_operands(node.right)
+    return [node] if _literal_text(node) is None else []
+
+
 def _raw_foreign_key_lines(tree: ast.AST) -> list[int]:
     """One line number per raw foreign key added without NOT VALID."""
     lines: list[int] = []
@@ -803,6 +810,9 @@ def _raw_foreign_key_lines(tree: ast.AST) -> list[int]:
         if text is None:
             pending.extend(ast.iter_child_nodes(node))
             continue
+        if isinstance(node, ast.BinOp):
+            # SQL can sit inside them: ``("..." % t) + ";"``, ``"...".format(t) + ";"``.
+            pending.extend(_unread_operands(node))
         sql = SQL_COMMENT.sub(" ", text)
         for match in RAW_ADD_FOREIGN_KEY.finditer(sql):
             end = RAW_ACTION_END.search(sql, match.end())

@@ -987,6 +987,16 @@ class RawForeignKeySqlTests(SimpleTestCase):
         self.assertEqual(self._run_python(repr(self.ADD)), ["fk-raw"])
         self.assertEqual(self._run_python(repr(self.ADD + " not valid")), [])
 
+    def test_flags_sql_inside_a_concatenated_expression(self):
+        for statement in (
+            f"({self.ADD!r} % table) + ';'",
+            f"{self.ADD!r}.format(table) + ';'",
+            f"' '.join([{self.ADD!r}]) + ';'",
+            f"(({self.ADD!r} % table) + ' ') + ';'",
+        ):
+            with self.subTest(statement=statement):
+                self.assertEqual(self._run_python(statement), ["fk-raw"])
+
     def test_flags_variants(self):
         for sql in (
             "ALTER TABLE IF EXISTS cards ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id)",
