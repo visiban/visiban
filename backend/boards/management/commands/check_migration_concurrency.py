@@ -49,6 +49,9 @@ Foreign-key operations do the same damage without naming an index anywhere
    since every row is NULL, but with a default it scans every row under ACCESS
    EXCLUSIVE on this table and SHARE ROW EXCLUSIVE on the referenced one. The
    all-NULL case is deliberately not flagged: it reads no rows.
+10. Hand-written ``ADD [CONSTRAINT name] FOREIGN KEY`` SQL inside ``RunSQL`` /
+    ``RunPython`` without ``NOT VALID`` (#2639). PostgreSQL scans the whole table
+    while blocking writes to it and to the referenced table.
 
 An ``AlterField`` only states the field's new definition, so rules 7 and 8 (and the
 ``AlterField`` half of rule 6) replay each
@@ -104,6 +107,16 @@ CONCURRENT_OPERATIONS = frozenset(
 RAW_CREATE_INDEX = re.compile(
     r"create\s+(?:unique\s+)?index\s+(?!concurrently\b)", re.IGNORECASE
 )
+
+# A foreign key added by hand-written SQL (#2639), named or not. `ALTER TABLE` is
+# not matched, so IF EXISTS, ONLY and line breaks before the ADD do not matter.
+RAW_ADD_FOREIGN_KEY = re.compile(
+    r'\badd\s+(?:constraint\s+(?:"[^"]*"|[^\s"]+)\s+)?foreign\s+key\b', re.IGNORECASE
+)
+# Ends one ALTER TABLE action: NOT VALID after it belongs to a later constraint.
+RAW_ACTION_END = re.compile(r";|,\s*(?:add|alter|drop|validate)\b", re.IGNORECASE)
+RAW_NOT_VALID = re.compile(r"\bnot\s+valid\b", re.IGNORECASE)
+SQL_COMMENT = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
 
 # Inline escape hatch. A comment on the operation's own line, or on any of the
 # `EXEMPT_LOOKBACK` lines directly above it, suppresses the finding. The reason
@@ -170,6 +183,7 @@ FOREIGN_KEY_KEYS = frozenset(
         "fk-constraint",
         "fk-readd",
         "fk-validate",
+        "fk-raw",
     }
 )
 
@@ -246,6 +260,12 @@ GUIDANCE = {
     "CREATE INDEX": (
         f"add CONCURRENTLY to the statement {_ATOMIC_HINT}; keep the "
         f"schema_editor.connection.vendor guard so the migration still runs on SQLite"
+    ),
+    "fk-raw": (
+        f"this SQL adds a foreign key without NOT VALID, so PostgreSQL scans the "
+        f"whole table while blocking writes to it and to the referenced table. Add "
+        f"NOT VALID to the constraint and run VALIDATE CONSTRAINT in a later "
+        f"migration {_ATOMIC_HINT}"
     ),
     "fk-index": (
         f"Django builds the foreign key's index inline, holding its lock for the "
@@ -754,6 +774,44 @@ def _foreign_key_risks(
     return risks
 
 
+def _literal_text(node: ast.expr) -> str | None:
+    """The text a string expression builds, or None if the node is not one.
+
+    An f-string (also one made by joining adjacent literals) and ``"a" + "b"`` are
+    read as one string, with a placeholder for each interpolated value, so a
+    statement and its ``NOT VALID`` are seen together.
+    """
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.JoinedStr):
+        return "".join(_literal_text(part) or "x" for part in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _literal_text(node.left), _literal_text(node.right)
+        if left is None and right is None:
+            return None
+        return ("x" if left is None else left) + ("x" if right is None else right)
+    return None
+
+
+def _raw_foreign_key_lines(tree: ast.AST) -> list[int]:
+    """One line number per raw foreign key added without NOT VALID."""
+    lines: list[int] = []
+    pending: list[ast.AST] = [tree]
+    while pending:
+        node = pending.pop()
+        text = _literal_text(node) if isinstance(node, ast.expr) else None
+        if text is None:
+            pending.extend(ast.iter_child_nodes(node))
+            continue
+        sql = SQL_COMMENT.sub(" ", text)
+        for match in RAW_ADD_FOREIGN_KEY.finditer(sql):
+            end = RAW_ACTION_END.search(sql, match.end())
+            action = sql[match.end() : end.start() if end else len(sql)]
+            if not RAW_NOT_VALID.search(action):
+                lines.append(node.lineno)
+    return sorted(lines)
+
+
 def _scan_foreign_keys(
     tree: ast.AST, rel_path: str, prior_fields: FieldHistory | None
 ) -> list[Violation]:
@@ -825,6 +883,9 @@ def scan_source(
             if kwarg is not None:
                 report(node.lineno, f"{name}({kwarg})", kwarg)
 
+    for line in _raw_foreign_key_lines(tree):
+        report(line, "raw ADD FOREIGN KEY", "fk-raw")
+
     if rel_path not in GRANDFATHERED_FOREIGN_KEY:
         violations.extend(_scan_foreign_keys(tree, rel_path, prior_fields))
 
@@ -850,7 +911,7 @@ class Command(BaseCommand):
     help = (
         "Fail if any migration adds an index or constraint without the "
         "CONCURRENTLY / NOT VALID pattern (#1081), or builds a foreign-key index "
-        "or validates a foreign key inline (#1798, #2620)."
+        "or validates a foreign key inline (#1798, #2620, #2639)."
     )
 
     def add_arguments(self, parser):

@@ -952,6 +952,94 @@ class ForeignKeyScannerTests(SimpleTestCase):
         )
 
 
+class RawForeignKeySqlTests(SimpleTestCase):
+    """#2639: hand-written ``ADD ... FOREIGN KEY`` needs ``NOT VALID``."""
+
+    ADD = (
+        "ALTER TABLE cards ADD CONSTRAINT card_owner_fk "
+        "FOREIGN KEY (owner_id) REFERENCES users (id)"
+    )
+
+    def _keys(self, body, extra=""):
+        source = (
+            "from django.db import migrations\n"
+            f"{body}\n"
+            "class Migration(migrations.Migration):\n"
+            f"    operations = [{extra}]\n"
+        )
+        return [v.guidance_key for v in scan_source(source, "boards/migrations/0099_x.py")]
+
+    def _run_sql(self, sql):
+        return self._keys("", f"migrations.RunSQL({sql!r})")
+
+    def _run_python(self, statement):
+        return self._keys(
+            "def forwards(apps, schema_editor):\n"
+            f"    schema_editor.execute({statement})\n",
+            "migrations.RunPython(forwards)",
+        )
+
+    def test_flags_run_sql(self):
+        self.assertEqual(self._run_sql(self.ADD), ["fk-raw"])
+        self.assertEqual(self._run_sql(self.ADD + " NOT VALID"), [])
+
+    def test_flags_run_python(self):
+        self.assertEqual(self._run_python(repr(self.ADD)), ["fk-raw"])
+        self.assertEqual(self._run_python(repr(self.ADD + " not valid")), [])
+
+    def test_flags_variants(self):
+        for sql in (
+            "ALTER TABLE IF EXISTS cards ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id)",
+            "ALTER TABLE ONLY cards ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id)",
+            'ALTER TABLE cards ADD CONSTRAINT "a b" FOREIGN KEY (x) REFERENCES u (id)',
+            "ALTER TABLE cards ADD FOREIGN KEY (x) REFERENCES u (id)",
+            "ALTER TABLE cards\n  ADD CONSTRAINT a\n  FOREIGN\n  KEY (x)\n  REFERENCES u (id);",
+            "ALTER TABLE cards ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id) -- NOT VALID",
+            "ALTER TABLE c ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id); "
+            "ALTER TABLE c ADD CONSTRAINT b CHECK (x > 0) NOT VALID",
+            "ALTER TABLE c ADD CONSTRAINT a FOREIGN KEY (x) REFERENCES u (id), "
+            "ADD CONSTRAINT b FOREIGN KEY (y) REFERENCES u (id) NOT VALID",
+        ):
+            with self.subTest(sql=sql):
+                self.assertEqual(self._run_sql(sql), ["fk-raw"])
+
+    def test_reads_joined_and_interpolated_strings_as_one(self):
+        head = 'f"ALTER TABLE cards ADD CONSTRAINT {NAME} " "FOREIGN KEY (x) REFERENCES u (id) "'
+        self.assertEqual(self._run_python(head + ' "NOT VALID"'), [])
+        self.assertEqual(self._run_python(head), ["fk-raw"])
+        plus = '"ALTER TABLE cards ADD CONSTRAINT " + NAME + " FOREIGN KEY (x) REFERENCES u (id)"'
+        self.assertEqual(self._run_python(plus + ' + " NOT VALID"'), [])
+        self.assertEqual(self._run_python(plus), ["fk-raw"])
+
+    def test_counts_each_unsafe_constraint(self):
+        sql = "ALTER TABLE c ADD FOREIGN KEY (x) REFERENCES u (id); " * 2
+        self.assertEqual(self._run_sql(sql), ["fk-raw", "fk-raw"])
+
+    def test_ignores_other_constraint_sql(self):
+        for sql in (
+            "ALTER TABLE cards VALIDATE CONSTRAINT card_owner_fk",
+            "ALTER TABLE cards DROP CONSTRAINT card_owner_fk",
+            "CREATE TABLE t (x int, FOREIGN KEY (x) REFERENCES u (id))",
+        ):
+            with self.subTest(sql=sql):
+                self.assertEqual(self._run_sql(sql), [])
+
+    def test_exemption_needs_a_reason(self):
+        operation = f"\n        {{marker}}\n        migrations.RunSQL({self.ADD!r}),\n    "
+        self.assertEqual(
+            self._keys("", operation.format(marker="# concurrency-exempt: new, empty table")), []
+        )
+        self.assertEqual(
+            self._keys("", operation.format(marker="# concurrency-exempt:")), ["fk-raw"]
+        )
+
+    def test_finding_explains_the_fix(self):
+        source = f"x = {self.ADD!r}\n"
+        [finding] = scan_source(source, "boards/migrations/0099_x.py")
+        self.assertIn("NOT VALID", finding.render())
+        self.assertIn("VALIDATE CONSTRAINT", finding.render())
+
+
 class CheckCommandTests(SimpleTestCase):
     def test_repository_baseline_is_clean(self):
         """Every migration outside the grandfathered set is already concurrent.
