@@ -22,6 +22,8 @@ interface Snapshot {
   loadFailures: number;
   /** Try again was pressed and has not been answered. `status` stays "failed": the board keeps showing. */
   retrying: boolean;
+  /** A view that is on arrived too late to apply by itself. It waits for `applyLate`, and `status` stays "failed". */
+  lateView: boolean;
   /** Failed saves since the last one that worked; 0 means everything is saved. */
   saveFailures: number;
   /** Someone else changed the board order since this user last looked at it; null once they have. */
@@ -60,7 +62,7 @@ function localView(body: LaneViewWrite, prev: LaneView | null): LaneView | null 
  * that arrives late. It is a class rather than hook state so that the queue drains after the board is left.
  */
 class LaneViewStore {
-  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, retrying: false, saveFailures: 0, boardOrderChange: null, newLanes: new Set() };
+  private snap: Snapshot = { status: "loading", view: null, loadFailures: 0, retrying: false, lateView: false, saveFailures: 0, boardOrderChange: null, newLanes: new Set() };
   /** Lanes this user added during the visit: never "new" to them. */
   private readonly ownLanes = new Set<number>();
   /** What to tell the server was looked at, once no change to the view is waiting. */
@@ -69,6 +71,8 @@ class LaneViewStore {
   private loadSeq = 0;
   /** The request the board stopped waiting for. */
   private gaveUpSeq = 0;
+  /** The late answer behind `lateView`. */
+  private late: Pick<Snapshot, "view" | "boardOrderChange"> | null = null;
   private queued: Op | null = null;
   private busy = false;
 
@@ -84,22 +88,37 @@ class LaneViewStore {
 
   load = async () => {
     const seq = ++this.loadSeq;
-    if (this.snap.status === "failed") this.set({ retrying: true });
+    this.late = null;
+    if (this.snap.status === "failed") this.set({ retrying: true, lateView: false });
     try {
       await writing.get(this.boardId);
       const { view, board_order_change } = await getLaneView(this.boardId);
       // An answer without the key is not "no view": taking it for one would let the next change overwrite the record.
       if (view === undefined) throw new Error("not a lane view");
       if (seq !== this.loadSeq) return;
-      // Too late for a view that is on: lanes must not move under the viewer. Any other answer moves nothing.
-      if (seq === this.gaveUpSeq && view?.is_active) return;
-      this.set({ status: "ready", retrying: false, view, boardOrderChange: board_order_change ?? null });
+      const got = { view, boardOrderChange: board_order_change ?? null };
+      // Too late for a view that is on: lanes must not move under the viewer, so it is held until they ask.
+      // Any other answer moves nothing.
+      if (seq === this.gaveUpSeq && view?.is_active) { this.late = got; this.set({ lateView: true }); return; }
+      this.set({ status: "ready", retrying: false, lateView: false, ...got });
     } catch {
       // A request given up on has been counted already.
       if (seq === this.loadSeq && seq !== this.gaveUpSeq) this.fail();
     }
   };
-  private fail() { this.set({ status: "failed", retrying: false, loadFailures: this.snap.loadFailures + 1 }); }
+  private fail() {
+    this.late = null;
+    this.set({ status: "failed", retrying: false, lateView: false, loadFailures: this.snap.loadFailures + 1 });
+  }
+  /** Applies the held answer without asking again: a server that is always slow would time out on every press. */
+  applyLate = () => {
+    const got = this.late;
+    if (!got) return;
+    this.late = null;
+    this.set({ status: "ready", lateView: false, ...got });
+    // Board order changes that arrived while it was held were not noted.
+    void this.refreshBoardOrderChange();
+  };
   /** Stops waiting: the board is shown without it, or Try again is offered again. */
   giveUp = () => {
     if (this.snap.status !== "loading" && !this.snap.retrying) return;
@@ -226,6 +245,8 @@ export interface LaneViewApi extends Snapshot {
   /** Deletes the record, with a toast that offers Undo. `clean` is applied to what Undo saves, when it is pressed. */
   reset: (clean?: (body: LaneViewWrite) => LaneViewWrite) => Promise<void>;
   retryLoad: () => void;
+  /** Turns on the view that arrived too late (`lateView`). */
+  applyLate: () => void;
   noticeLanes: (ids: number[]) => void;
   /** This user just added the lane, so it is not new to them. */
   ownLane: (id: number) => void;
@@ -279,7 +300,7 @@ export function useLaneView(boardId: number, boardReady: boolean, enabled: boole
   }, [store, notify, write]);
 
   return useMemo(
-    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load(), noticeLanes: store.noticeLanes, ownLane: store.ownLane, noteBoardOrderChange: store.noteBoardOrderChange, refreshBoardOrderChange: store.refreshBoardOrderChange, boardOrderSeen: store.boardOrderSeen } : null),
+    () => (enabled ? { ...snap, waiting, write, reset, retryLoad: () => void store.load(), applyLate: store.applyLate, noticeLanes: store.noticeLanes, ownLane: store.ownLane, noteBoardOrderChange: store.noteBoardOrderChange, refreshBoardOrderChange: store.refreshBoardOrderChange, boardOrderSeen: store.boardOrderSeen } : null),
     [enabled, snap, waiting, write, reset, store],
   );
 }
