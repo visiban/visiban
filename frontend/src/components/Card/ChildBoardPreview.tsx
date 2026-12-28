@@ -123,8 +123,8 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
       return (
         <div className="flex flex-col gap-2" data-testid="preview-skeleton">
           <p className="text-sm text-fg-muted">Loading preview…</p>
-          <div aria-hidden="true" className="h-1.5 w-full rounded bg-surface-hover" />
-          <div aria-hidden="true" className="flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-10 flex-1 rounded bg-surface-hover" />)}</div>
+          <div aria-hidden="true" className="h-1.5 w-full rounded bg-surface-active" />
+          <div aria-hidden="true" className="flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-10 flex-1 rounded bg-surface-active" />)}</div>
         </div>
       );
     }
