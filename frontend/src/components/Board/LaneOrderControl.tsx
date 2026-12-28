@@ -47,6 +47,8 @@ const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
 const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
 // It arrived, but only after the board was shown without it (#3589).
 const READY_LATE = "Your saved view is ready. Showing the board order until you apply it.";
+// A link's sort is what the lanes show then, not the board order.
+const READY_LATE_SORTED = "Your saved view is ready. Showing your sort until you apply it.";
 const NOT_SAVED = "Your view wasn't saved. It will be lost when you leave this board.";
 const NOTHING = "__nothing__";
 
@@ -256,7 +258,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const loadFailed = myView?.status === "failed";
   const lateView = !!myView?.lateView;
   // Different words after Try again, so a second failure can be seen as well as heard.
-  const notLoaded = lateView ? READY_LATE : (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
+  const notLoaded = lateView ? (sort ? READY_LATE_SORTED : READY_LATE) : (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
   const unsaved = !!myView?.saveFailures;
   // Said for every way it comes on: the switch, Undo, a load that worked on the second try, a link's sort cleared.
   const wasMine = useRef(!!mine);
@@ -321,7 +323,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const lineCls = (key: string, collapsed = "max-[599px]:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // On a phone a newer line collapses the older ones. A focused button there is no longer drawn, and the browser
   // would drop focus to <body>: "N more" takes it first (#3588). Narrowing the window onto such a button is not
-  // covered, because the board's phone layout mounts a new `statusHost` and these lines with it.
+  // covered, because the board's phone layout mounts a new `statusHost` and these lines with it (#3590).
   const rootRef = useRef<HTMLDivElement>(null);
   // A layout effect: it has to run before the browser notices that the button is gone.
   useLayoutEffect(() => {

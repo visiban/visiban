@@ -314,6 +314,12 @@ describe('Who sees this order (#2705)', () => {
     await waitFor(() => expect(document.querySelector('[data-status-line="myview-load"]')).not.toBeNull(), { timeout: LANE_VIEW_WAIT_MS + 1000 })
     await act(async () => { answer({ view: { is_active: true, kind: 'manual', sort: null, lane_ids: [3, 1, 2] }, board_order_change: null }) })
     expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])
+    // The lanes show the link's sort, so the line must not say board order.
+    const ready = 'Your saved view is ready. Showing your sort until you apply it.'
+    expect(await failure()).toHaveTextContent(ready)
+    const dialog = await open(user)
+    expect(dialog.getByRole('button', { name: 'Just for me' })).toHaveAccessibleDescription(ready)
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Apply my view' }))
     expect(search()).toBe('')
     expect(order()).toEqual(['Charlie', 'Alpha', 'Bravo'])
@@ -358,12 +364,49 @@ describe('Who sees this order (#2705)', () => {
       expect(retry).toHaveFocus()
     })
 
+    /** A failed load with a newer filter line above it, and a way to render again without moving focus. */
+    const twoLines = async () => {
+      get.mockRejectedValueOnce(new Error('500'))
+      const { withDefs } = await renderControl()
+      await failure()
+      act(() => { addFilterLine() })
+      return () => withDefs([field(7, 'Priority'), field(8, 'Tier')])
+    }
+
+    it('leaves focus on a button of the newest line when it renders again', async () => {
+      const again = await twoLines()
+      const newest = screen.getByRole('button', { name: 'Edit lane filters' })
+      act(() => { newest.focus() })
+      act(again)
+      expect(newest).toHaveFocus()
+    })
+
+    it('leaves focus on an older line\'s button after "N more"', async () => {
+      const again = await twoLines()
+      await userEvent.setup().click(more())
+      const older = screen.getByRole('button', { name: 'Try again' })
+      act(() => { older.focus() })
+      act(again)
+      expect(older).toHaveFocus()
+    })
+
     it('leaves focus alone when it is not on a collapsed line', async () => {
       await failedLoad()
       act(() => { trigger().focus() })
       act(() => { addFilterLine() })
       expect(trigger()).toHaveFocus()
     })
+  })
+
+  it('from 600px leaves focus on an older line\'s button, which is still drawn (#3588)', async () => {
+    get.mockRejectedValueOnce(new Error('500'))
+    const { withDefs } = await renderControl()
+    await failure()
+    act(() => { addFilterLine() })
+    const older = screen.getByRole('button', { name: 'Try again' })
+    act(() => { older.focus() })
+    act(() => withDefs([field(7, 'Priority'), field(8, 'Tier')]))
+    expect(older).toHaveFocus()
   })
 
   it('says a failed save, keeps the order, never claims it was saved, and Try again sends it', async () => {
