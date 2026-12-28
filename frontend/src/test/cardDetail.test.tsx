@@ -177,6 +177,7 @@ async function removeAndCommit(title: string) {
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { announced } from './confirmAnnouncer'
+import { filledAlert, filledAlerts } from "./findAlert";
 // #967: the card tab is session memory at module level; start every test on Details.
 beforeEach(() => rememberCardDetailTab('details'))
 
@@ -1560,14 +1561,16 @@ describe('CardDetail', () => {
       await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Unassigned'))
     })
 
-    it('the same failure twice is announced twice: the alert is a new element each time', async () => {
+    it('the same failure twice is announced twice: the message is a new node in the alert that stays', async () => {
       mockUpdateCard.mockRejectedValue(new Error('Network Error'))
       render(<CardDetail {...defaultProps()} />)
       fireEvent.click(screen.getByRole('button', { name: 'High' }))
       const first = await alert()
       expect(first).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
+      const firstMessage = first.firstElementChild
       fireEvent.click(screen.getByRole('button', { name: 'High' }))
-      await waitFor(() => expect(screen.getByTestId('card-field-save-error')).not.toBe(first))
+      await waitFor(() => expect(screen.getByTestId('card-field-save-error').firstElementChild).not.toBe(firstMessage))
+      expect(screen.getByTestId('card-field-save-error')).toBe(first)
       expect(screen.getByTestId('card-field-save-error')).toHaveTextContent("Couldn't save the priority. Check your connection and try again.")
     })
   })
@@ -1928,7 +1931,7 @@ describe('CardDetail', () => {
     await user.click((await revealChecklist(), screen.getByText('Bulk')))
     await user.type(screen.getByPlaceholderText(/Buy milk/), 'One')
     await user.click(screen.getByRole('button', { name: 'Add items' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    await waitFor(() => expect(filledAlert()).toBeInTheDocument())
     // The backdrop is the dialog's aria-hidden previous sibling.
     fireEvent.click(screen.getByRole('dialog', { name: 'Add checklist items' }).previousElementSibling as Element)
     expect(screen.queryByText('Add checklist items')).not.toBeInTheDocument()
@@ -2706,11 +2709,11 @@ describe('CardDetail', () => {
       const mockGetComments = getCardComments as ReturnType<typeof vi.fn>
       mockGetComments.mockRejectedValueOnce(new Error('network error'))
       render(<CardDetail {...defaultProps()} />)
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/failed to load/i))
+      await waitFor(() => expect(filledAlert()).toHaveTextContent(/failed to load/i))
     })
 
     // Error slots stay mounted and empty (#3381), so only alerts with a message count.
-    const shownAlerts = () => screen.queryAllByRole('alert').map((el) => el.textContent).filter(Boolean)
+    const shownAlerts = () => filledAlerts().map((el) => el.textContent).filter(Boolean)
 
     it('does not show a load error when all three initial fetches succeed', async () => {
       render(<CardDetail {...defaultProps()} />)
@@ -3311,7 +3314,7 @@ describe('CardDetail', () => {
       it('says why when the move fails', async () => {
         renderWith({}, vi.fn().mockResolvedValue({ ok: false, error: new Error('boom') }))
         await userEvent.click(screen.getByRole('button', { name: 'Move earlier' }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/could not be moved/i))
+        await waitFor(() => expect(filledAlert()).toHaveTextContent(/could not be moved/i))
       })
 
       it('keeps focus on the pressed step while the move is in flight, by aria-disabled rather than disabled', async () => {
@@ -3484,7 +3487,7 @@ describe('CardDetail', () => {
       const onMoveCard = vi.fn().mockResolvedValue({ ok: false, error: Object.assign(new Error('Network Error'), { isAxiosError: true }) })
       await submitMove(onMoveCard)
       await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved — a network error occurred.')
+        expect(filledAlert()).toHaveTextContent('Card could not be moved — a network error occurred.')
       })
       expect(screen.queryByText(/limit/)).not.toBeInTheDocument()
       // Popover stays open and the breadcrumb still shows the original column.
@@ -4199,7 +4202,7 @@ describe('CardDetail', () => {
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
         await user.click(screen.getByRole('button', { name: 'Move' }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Card could not be moved/))
+        await waitFor(() => expect(filledAlert()).toHaveTextContent(/Card could not be moved/))
         return { ...utils, user, props, board, onMoveCard, onForceMoveCard }
       }
 
@@ -4219,7 +4222,7 @@ describe('CardDetail', () => {
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
         await user.click(screen.getByText('In Progress'))
         await user.click(screen.getByRole('button', { name: 'Move' }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Card could not be moved/))
+        await waitFor(() => expect(filledAlert()).toHaveTextContent(/Card could not be moved/))
         return { user, onForceMoveCard, card: base.card }
       }
 
@@ -4311,7 +4314,7 @@ describe('CardDetail', () => {
 
       it('admin + wip_limit_exceeded: shows the numbers and the override, described by the alert', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) } })
-        const alert = screen.getByRole('alert')
+        const alert = filledAlert()
         expect(alert).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
         expect(alert).toHaveTextContent('Limit 3 cards, 3 active.')
         const override = screen.getByRole('button', { name: overrideName })
@@ -4325,13 +4328,13 @@ describe('CardDetail', () => {
 
       it('member: shows the numbers but no override', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, role: 'member' })
-        expect(screen.getByRole('alert')).toHaveTextContent('Limit 3 cards, 3 active.')
+        expect(filledAlert()).toHaveTextContent('Limit 3 cards, 3 active.')
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
       it('admin + wip_hard_blocked: shows the numbers but no override', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, hardBody) } })
-        expect(screen.getByRole('alert')).toHaveTextContent('Limit 3 cards, 3 active.')
+        expect(filledAlert()).toHaveTextContent('Limit 3 cards, 3 active.')
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
@@ -4340,7 +4343,7 @@ describe('CardDetail', () => {
       it('admin + swimlane_wip_limit_exceeded: names the swimlane and offers the override', async () => {
         const body = { code: 'swimlane_wip_limit_exceeded', column_name: 'In Progress', swimlane_name: 'Customer A', current_count: 2, wip_limit: 2 }
         await setup({ moveResult: { ok: false, error: axiosFailure(409, body) } })
-        const alert = screen.getByRole('alert')
+        const alert = filledAlert()
         expect(alert).toHaveTextContent('Card could not be moved — swimlane "Customer A" has reached its limit.')
         expect(alert).toHaveTextContent('Swimlane "Customer A": limit 2 cards, 2 active.')
         expect(screen.getByRole('button', { name: overrideName })).toBeInTheDocument()
@@ -4349,13 +4352,13 @@ describe('CardDetail', () => {
       it('admin + swimlane_wip_hard_blocked: no override', async () => {
         const body = { code: 'swimlane_wip_hard_blocked', detail: 'x', column_name: 'In Progress', swimlane_name: 'Customer A', current_count: 1, wip_limit: 1 }
         await setup({ moveResult: { ok: false, error: axiosFailure(409, body) } })
-        expect(screen.getByRole('alert')).toHaveTextContent('Swimlane "Customer A": limit 1 card, 1 active.')
+        expect(filledAlert()).toHaveTextContent('Swimlane "Customer A": limit 1 card, 1 active.')
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
       it('admin + weight_limit_exceeded: shows the weight line and the override', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, weightBody) }, role: 'site_admin' })
-        expect(screen.getByRole('alert')).toHaveTextContent('Weight would reach 11 of 10 (this card +3).')
+        expect(filledAlert()).toHaveTextContent('Weight would reach 11 of 10 (this card +3).')
         expect(screen.getByRole('button', { name: overrideName })).toBeInTheDocument()
       })
 
@@ -4365,14 +4368,14 @@ describe('CardDetail', () => {
         ['a version conflict', axiosFailure(409, { code: 'version_conflict', detail: 'stale', current_version: 2 })],
       ])('admin + %s: no override and no numbers', async (_label, error) => {
         await setup({ moveResult: { ok: false, error } })
-        const alert = screen.getByRole('alert')
+        const alert = filledAlert()
         expect(alert).not.toHaveTextContent(/Limit \d|Weight would reach/)
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
       it('shows no override when onForceMoveCard is not provided', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, onForceMoveCard: null })
-        expect(screen.getByRole('alert')).toHaveTextContent('Limit 3 cards, 3 active.')
+        expect(filledAlert()).toHaveTextContent('Limit 3 cards, 3 active.')
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
@@ -4448,8 +4451,8 @@ describe('CardDetail', () => {
         const onForceMoveCard = vi.fn<ForceFn>().mockResolvedValue({ ok: false, error: Object.assign(new Error('Network Error'), { isAxiosError: true }) })
         const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, onForceMoveCard })
         await user.click(screen.getByRole('button', { name: overrideName }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved — a network error occurred.'))
-        expect(screen.getByRole('alert')).not.toHaveTextContent('Limit 3 cards')
+        await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved — a network error occurred.'))
+        expect(filledAlert()).not.toHaveTextContent('Limit 3 cards')
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
         expect(screen.getByText('Move to')).toBeInTheDocument()
         await waitFor(() => expect(screen.getByRole('button', { name: 'Move' })).toHaveFocus())
@@ -4460,8 +4463,8 @@ describe('CardDetail', () => {
         const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, onForceMoveCard })
         await user.click(screen.getByRole('button', { name: overrideName }))
         await waitFor(() => expect(screen.queryByRole('button', { name: /Move anyway|Moving anyway/ })).not.toBeInTheDocument())
-        expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
-        expect(screen.getByRole('alert')).toHaveTextContent('Limit 3 cards, 3 active.')
+        expect(filledAlert()).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
+        expect(filledAlert()).toHaveTextContent('Limit 3 cards, 3 active.')
         await waitFor(() => expect(screen.getByRole('button', { name: 'Move' })).toHaveFocus())
       })
 
@@ -4469,7 +4472,7 @@ describe('CardDetail', () => {
         const onForceMoveCard = vi.fn<ForceFn>().mockResolvedValue({ ok: false, error: axiosFailure(409, weightBody) })
         const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, onForceMoveCard })
         await user.click(screen.getByRole('button', { name: overrideName }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Weight would reach 11 of 10 (this card +3).'))
+        await waitFor(() => expect(filledAlert()).toHaveTextContent('Weight would reach 11 of 10 (this card +3).'))
         const override = screen.getByRole('button', { name: overrideName })
         expect(override).toHaveAttribute('aria-disabled', 'false')
         expect(override).toHaveFocus()
@@ -4480,7 +4483,7 @@ describe('CardDetail', () => {
         const onForceMoveCard = vi.fn<ForceFn>().mockRejectedValue(new Error('boom'))
         const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, wipBody) }, onForceMoveCard })
         await user.click(screen.getByRole('button', { name: overrideName }))
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Card could not be moved — a network error occurred.'))
+        await waitFor(() => expect(filledAlert()).toHaveTextContent('Card could not be moved — a network error occurred.'))
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
         expect(screen.getByText('Move to')).toBeInTheDocument()
         await waitFor(() => expect(screen.getByRole('button', { name: 'Move' })).toHaveFocus())
@@ -4493,7 +4496,7 @@ describe('CardDetail', () => {
         const colTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('In Progress'))!
         await user.click(colTrigger)
         await user.click(screen.getByRole('option', { name: 'To Do' }))
-        expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+        expect(filledAlerts()).toHaveLength(0)
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
 
@@ -4504,7 +4507,7 @@ describe('CardDetail', () => {
         const laneTrigger = Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('Customer A'))!
         await user.click(laneTrigger)
         await user.click(screen.getByRole('option', { name: 'Customer B' }))
-        expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+        expect(filledAlerts()).toHaveLength(0)
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
       })
     })
@@ -7555,7 +7558,7 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(document.activeElement).toBe(column)
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
     expect(within(popover).queryByRole('textbox')).toBeNull()
-    expect(within(popover).getByRole('alert')).toBeEmptyDOMElement()
+    expect(filledAlerts(popover)).toHaveLength(0)
     expect(onForceMoveCard).not.toHaveBeenCalled()
   })
 
@@ -7578,7 +7581,7 @@ describe('CardDetail stale Move pick (#3471)', () => {
     swap({ current_user_role: 'admin', columns: [columns[0], columns[2]] })
     await act(async () => { answer({ ok: false, error }) })
     expect(screen.queryByRole('button', { name: /anyway/i })).toBeNull()
-    expect(within(popover).getByRole('alert')).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
+    expect(filledAlert(popover)).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
     expect(column).toHaveTextContent('To Do')
     expect(column).toHaveFocus()
   })

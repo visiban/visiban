@@ -134,7 +134,7 @@ async function mockApi(page: Page): Promise<void> {
       const body: BoardFlows = { links: [{ upstream: PIPELINE_ID, downstream: BOARD_ID }] }
       return json(route, body)
     }
-    // My view (#2705): none. The empty default would draw "Your view didn't load" on every board shot.
+    // My view (#2705): none. The empty default would draw the My view load error on every board shot.
     if (/^\/api\/v1\/boards\/\d+\/lane-view\/$/.test(p)) return json(route, { view: null, board_order_change: null })
     if (p === `/api/v1/boards/${BOARD_ID}/full/`) return json(route, BOARD_FULL)
     if (p === `/api/v1/boards/${BOARD_ID}/`) return json(route, BOARDS[0])

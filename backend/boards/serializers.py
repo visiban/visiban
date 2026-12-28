@@ -7730,6 +7730,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         read_only=True, allow_null=True, help_text=CLASS_OF_SERVICE_FIELD_HELP,
     )
 
+    # Additive (#3502): whether turning cards_can_have_children on would be refused.
+    cards_can_have_children_blocked = serializers.SerializerMethodField()
     example_card_uids = _example_card_uids_field()
 
     # Additive (#2089): a change-feed position computed by BoardViewSet.full()
@@ -7772,6 +7774,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "weight_limits_suspended",
             # Additive (#1103): the class of service field; written via PATCH /boards/{id}/.
             "class_of_service_field",
+            # Additive (#3502): read-only, computed; /full/ only, never on board.updated.
+            "cards_can_have_children_blocked",
             # Additive (#970): read-only; cleared by POST /boards/{id}/clear-example-cards/.
             "example_card_uids",
         ]
@@ -7796,6 +7800,18 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         snapshot. ``0`` is a real cursor, so it must not collapse into it.
         """
         return self.context.get("event_cursor")
+
+    @extend_schema_field(serializers.BooleanField(
+        help_text=(
+            "Added in 1.3 (#3502). `true` when turning `cards_can_have_children` on would be "
+            "refused right now. It does not say why. Always `false` while the setting is on. "
+            "Computed on each read and not sent on `board.updated`."
+        ),
+    ))
+    def get_cards_can_have_children_blocked(self, obj) -> bool:
+        from .services import card_links
+
+        return card_links.turning_on_refused(obj)
 
     def get_archived_card_count(self, obj) -> int:
         # BoardViewSet.full() annotates this via get_board_for_user(

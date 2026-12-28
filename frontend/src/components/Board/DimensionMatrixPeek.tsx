@@ -85,7 +85,7 @@ export default function DimensionMatrixPeek({
           </p>
         )}
       </div>
-      {!card && <p role="alert" data-testid="peek-load-failed" className="px-4 pb-3 text-sm text-fg-secondary">Couldn&apos;t load this card&apos;s plan.</p>}
+      {!card && <p data-testid="peek-load-failed" className="px-4 pb-3 text-sm text-fg-secondary">Couldn&apos;t load this card&apos;s plan.</p>}
       {card && <div className="px-4 pb-3">
         <h3 className="text-sm font-semibold text-fg">Checks</h3>
         <p className="text-xs text-fg-secondary mb-2">{summary}</p>

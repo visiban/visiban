@@ -69,7 +69,7 @@ The server log carries one `Cache unreachable (...)` warning per affected compon
 }
 ```
 
-Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. (Before 1.3 a Valkey failure returned `503` with a `redis` key; it now returns the `200` `degraded` response above.) Failure details are written to the server log, not the response.
+Only the database can fail readiness, so `db` is the only key that appears in `errors`, with the fixed value `unavailable`. Failure details are written to the server log, not the response.
 
 Use this as a **readiness probe**. Traffic should not be routed to the instance until it returns `200`.
 

@@ -394,6 +394,8 @@ export const BOARD_FULL: BoardFull = {
   commitment_column_uid: null,
   time_zone: null,
   cards_can_have_children: false,
+  // The pipeline board sends its new child cards here.
+  cards_can_have_children_blocked: true,
   default_child_board: null,
   parent_name_singular: "",
   parent_name_plural: "",

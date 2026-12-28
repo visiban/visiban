@@ -197,7 +197,7 @@ test('a view that does not load says so, shows the board order, and Try again br
   await openBoard(page, server)
   await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
   const failed = line(page, 'myview-load')
-  await expect(failed.getByRole('alert')).toHaveText("Your view didn't load. Showing the board order.")
+  await expect(failed.getByRole('alert')).toHaveText("Couldn't check for a saved view. Showing the board order.")
   const popover = await openPopover(page)
   await expect(popover.getByRole('button', { name: 'Just for me' })).toHaveAttribute('aria-disabled', 'true')
   await shoot(page, 'not-loaded')
@@ -209,6 +209,48 @@ test('a view that does not load says so, shows the board order, and Try again br
   await failed.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
   await expect(failed).toHaveCount(0)
+  await expect(trigger(page)).toBeFocused()
+  expect(server.puts).toEqual([])
+})
+
+test('a slow answer with no view leaves no message on the board', async ({ page }) => {
+  await openBoard(page, newServer())
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  // Registered after openBoard, so it answers instead of the stand-in server.
+  await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/`, async (route) => {
+    await held
+    await route.fulfill({ json: { view: null, board_order_change: null } })
+  })
+  await page.reload()
+  const failed = line(page, 'myview-load')
+  await expect(failed.getByRole('alert')).toBeVisible()
+  release()
+  await expect(failed).toHaveCount(0)
+  const popover = await openPopover(page)
+  await expect(popover.getByRole('button', { name: 'Just for me' })).not.toHaveAttribute('aria-disabled')
+})
+
+test('a view that arrives too late is offered, and moves no lane until Apply is pressed', async ({ page }) => {
+  const server = newServer(MINE)
+  await openBoard(page, server)
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/`, async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.reload()
+  const slow = line(page, 'myview-load')
+  await expect(slow.getByRole('alert')).toHaveText("Couldn't check for a saved view. Showing the board order.")
+  release()
+  await expect(slow.getByRole('alert')).toHaveText('Your saved view is ready. Showing the board order until you apply it.')
+  expect(await laneOrder(page)).toEqual(['1', '2', '3'])
+  await shoot(page, 'ready-late')
+  await slow.getByRole('button', { name: 'Apply my view' }).click()
+  await expect.poll(() => laneOrder(page)).toEqual(['2', '3', '1'])
+  await expect(slow).toHaveCount(0)
   await expect(trigger(page)).toBeFocused()
   expect(server.puts).toEqual([])
 })
@@ -452,6 +494,65 @@ test('Board settings tells an admin who changed the board order and how many mem
   await expect(section.getByRole('button')).toHaveCount(0)
   await shoot(page, 'settings')
 })
+
+// #3588 — below 600px a second status line collapses the older one, whose Try again must not stay focusable.
+for (const failing of ['load', 'save'] as const) {
+  test.describe(`a collapsed "${failing}" line on a 390px phone`, () => {
+    test.use({ viewport: { width: 390, height: 740 }, hasTouch: true })
+
+    test('has no focusable button until "N more" opens it, and focus moves there', async ({ page }) => {
+      const server = newServer()
+      server.fail[failing === 'load' ? 'get' : 'put'] = true
+      let socket: WebSocketRoute | null = null
+      await openBoard(page, server, { query: '?lsort=f%3A7', onSocket: (ws) => { socket = ws } })
+      await expect(page.getByTestId('phone-lane')).toHaveCount(3, { timeout: 15_000 })
+      await expect.poll(() => socket !== null, { timeout: 15_000 }).toBe(true)
+      if (failing === 'save') {
+        // Held until My view's own line is up, so the warning is the newer of the two.
+        let answer!: () => void
+        const held = new Promise<void>((resolve) => { answer = resolve })
+        await page.route(`**/api/v1/boards/${BOARD.id}/lane-view/`, async (route) => {
+          if (route.request().method() === 'PUT') await held
+          await route.fallback()
+        })
+        await trigger(page).tap()
+        await page.getByRole('button', { name: /^Sort lanes by: / }).tap()
+        const sheet = page.getByRole('dialog', { name: 'Lane order' })
+        await sheet.getByRole('button', { name: 'Just for me' }).tap()
+        await sheet.getByRole('button', { name: 'Done' }).tap()
+        await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Close' }).tap()
+        await expect(line(page, 'myview')).toBeVisible()
+        answer()
+      }
+      const failed = line(page, `myview-${failing}`)
+      // A CSS locator: a role one would skip the button once it is hidden.
+      const retry = failed.locator('button')
+      await expect(retry).toBeVisible()
+      await retry.focus()
+      await expect(retry).toBeFocused()
+
+      // A newer line: the sorted field is deleted.
+      socket!.send(JSON.stringify({ event: 'swimlane_custom_field.deleted', data: { swimlane_custom_field_uid: PRIORITY.uid } }))
+      await expect(line(page, 'notice')).toBeVisible()
+      const more = page.getByRole('button', { name: /more status message/ })
+      await expect(more).toBeFocused()
+      await expect(retry).toBeHidden()
+      expect(await retry.evaluate((el: HTMLElement) => { el.focus(); return document.activeElement === el })).toBe(false)
+      // The text stays in the accessibility tree, once.
+      await expect(failed.getByRole('alert')).toHaveCount(1)
+      await more.focus()
+      for (const key of ['Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab', 'Tab']) {
+        await page.keyboard.press(key)
+        await expect(retry).not.toBeFocused()
+      }
+
+      await more.tap()
+      await expect(retry).toBeVisible()
+      await retry.focus()
+      await expect(retry).toBeFocused()
+    })
+  })
+}
 
 for (const width of [390, 320]) {
   test.describe(`on a ${width}px phone`, () => {

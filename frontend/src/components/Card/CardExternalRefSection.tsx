@@ -339,9 +339,7 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
                 </>
               )}
             </div>
-            {canEdit && removeError && (
-              <p role="alert" className="text-xs text-danger mt-1">{removeError}</p>
-            )}
+            <p role="alert" className={(canEdit && removeError) ? "text-xs text-danger mt-1" : "sr-only"}>{(canEdit && removeError) ? removeError : null}</p>
           </>
         ) : demoReason ? (
           <button

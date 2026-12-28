@@ -200,12 +200,14 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
           {ignoredNote}
         </p>
       )}
-      {landed && failed && (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 max-[599px]:px-4 py-1 text-xs text-fg border-b border-line bg-surface">
-          Couldn't refresh relations. This may be out of date.
-          {retryButton}
-        </div>
-      )}
+      <div role="alert" className={(landed && failed) ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 max-[599px]:px-4 py-1 text-xs text-fg border-b border-line bg-surface" : "sr-only"}>
+        {(landed && failed) ? (
+          <>
+            Couldn't refresh relations. This may be out of date.
+            {retryButton}
+          </>
+        ) : null}
+      </div>
       {!landed ? (failed ? (
         <div role="alert" className="flex flex-col items-center gap-2 p-8 text-center">
           <p className="text-sm font-semibold text-fg">Couldn't load relations</p>

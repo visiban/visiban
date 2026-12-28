@@ -338,7 +338,7 @@ Only boards where you are admin, whose cards cannot have children, that have a s
 - **Never listed:** boards whose cards can have children, and this board itself.
 - **Current value:** this board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot.
 
-The read costs the same number of queries however many boards qualify (pinned in `boards/tests/test_query_counts.py`).
+The read costs the same number of queries however many boards qualify.
 
 ## Delete impact (since 1.3)
 

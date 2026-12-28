@@ -15,6 +15,7 @@ import {
 } from '../utils/entryRequirementsEditor'
 import { entryNeedsLine, limitBlockedMessage, toastBody, unmetRequirementLabel } from '../components/Board/moveBlockedMessages'
 import { optionTexts, pickOption } from "./pickOption";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 // #2718: "is less than" / "is at most", and bounds shown in the field's number format.
 
@@ -152,9 +153,9 @@ describe('editor operand box (#2718)', () => {
     setup({ initialColumnId: 2 })
     const box = screen.getByRole('textbox', { name: 'Condition 1 value' })
     fireEvent.paste(box, { clipboardData: { getData: () => 'lots' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('Paste a number, like 1,234.50.')
+    expect(filledAlert()).toHaveTextContent('Paste a number, like 1,234.50.')
     fireEvent.change(box, { target: { value: '25' } })
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
   })
 
   it('shows a prefix for a money field and nothing for a plain one, and none for min_count', async () => {

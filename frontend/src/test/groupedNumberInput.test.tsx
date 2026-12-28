@@ -8,6 +8,7 @@ import { PASTE_NUMBER_ERROR, groupTypedNumber, sanitizeTypedNumber } from "../ho
 import { matchesNumberFilter } from "../utils/numberFilter";
 import { isValidForType } from "../utils/customFieldValue";
 import type { CustomFieldDefinition } from "../types";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 const budget = {
   id: 1, name: "Budget", field_type: "number", choices: [], number_prefix: "$", number_suffix: "",
@@ -188,11 +189,11 @@ describe("number field value editor (#3018)", () => {
     const input = screen.getByRole("textbox", { name: "Budget ($)" });
     expect(input).toHaveValue("1,234");
     fireEvent.paste(input, { clipboardData: { getData: () => "lots" } });
-    expect(screen.getByRole("alert")).toHaveTextContent(PASTE_NUMBER_ERROR);
+    expect(filledAlert()).toHaveTextContent(PASTE_NUMBER_ERROR);
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input.parentElement!.className).toContain("border-danger");
     fireEvent.change(input, { target: { value: "1,2345" } });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     expect(onCommit).toHaveBeenCalledWith("12345");
   });
 

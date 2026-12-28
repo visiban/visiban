@@ -4,6 +4,10 @@ How CI keeps the OpenAPI schema valid and fuzzes the API against it. This page i
 
 **Go deeper:** [OpenAPI spec](../api/openapi.md) for the contract itself, [CI/CD pipeline](ci-pipeline.md), [Testing](testing.md).
 
+## Schema artifact
+
+There is no per-release schema artifact (nothing attached to a GitLab release or tagged build). Producing one would be release-tooling work (`scripts/release.sh`), not a schema-accuracy fix.
+
 ## CI validation
 
 The CI pipeline runs `manage.py spectacular --validate` on every change to the backend. This catches schema regressions (missing serializers, ambiguous response shapes) before merge.
@@ -339,4 +343,4 @@ Neither blocked this flip: both were recorded as scoped, justified entries in `b
 
 An entry carries a `"reason"` field. Schemathesis's baseline format round-trips any key it doesn't itself define (see the `extra` dict in `schemathesis/baseline/model.py`), so this is a plain documentation field, not something `st run` reads.
 
-A new entry's reason should name an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't match the schema is an `@extend_schema` annotation (see [Adding annotations](../api/openapi.md#adding-annotations)). Read the file for the current entries; it may be empty.
+A new entry's reason should name an open issue. The usual fix for an `@action` or APIView endpoint whose response doesn't match the schema is an `@extend_schema` annotation (see [Adding annotations](openapi-annotations.md#adding-annotations)). Read the file for the current entries; it may be empty.

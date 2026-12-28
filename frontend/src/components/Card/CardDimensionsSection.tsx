@@ -706,13 +706,15 @@ function DimensionBlockView({
       </div>
 
       <p role="status" className={valueStatus ? "mt-1 text-xs text-fg-secondary" : "sr-only"}>{valueStatus}</p>
-      {forbidden && <p role="alert" className="mt-1 text-xs text-danger-on-tint">Only the card's creator or an admin can edit this. Your change was not saved.</p>}
-      {valueErrorShown && (
-        <p role="alert" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
-          <span className="min-w-0 break-words">{`Couldn't change the value to ${valueError.choice || "Not set"}, so it is back to ${valueError.base || "Not set"}.`}</span>
-          <button ref={valueRetryRef} type="button" onClick={() => void saveValue(valueError.choice)} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
-        </p>
-      )}
+      <p role="alert" className={forbidden ? "mt-1 text-xs text-danger-on-tint" : "sr-only"}>{forbidden ? <>Only the card's creator or an admin can edit this. Your change was not saved.</> : null}</p>
+      <p role="alert" className={valueErrorShown ? "mt-1 flex flex-wrap items-center gap-2 text-xs text-danger-on-tint" : "sr-only"}>
+        {valueErrorShown ? (
+          <>
+            <span className="min-w-0 break-words">{`Couldn't change the value to ${valueError.choice || "Not set"}, so it is back to ${valueError.base || "Not set"}.`}</span>
+            <button ref={valueRetryRef} type="button" onClick={() => void saveValue(valueError.choice)} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+          </>
+        ) : null}
+      </p>
       {block.fromLane && (
         <p className="mt-1 text-xs text-fg-secondary">
           {`The ${laneName ?? "swimlane"} swimlane marks this not applicable, so its value can't be changed here. This card's own value, ${block.value ? block.value : "Not set"}, is kept and shows again if the card moves to another swimlane or the rule is removed.`}
@@ -832,12 +834,14 @@ function DimensionBlockView({
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>
-              {shownErrors.length > 0 && (
-                <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger-on-tint">
-                  <span>{errorText(errors, shownErrors)}</span>
-                  <button ref={retryButtonRef} data-part={shownErrors[0]} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
-                </p>
-              )}
+              <p role="alert" className={(shownErrors.length > 0) ? "flex flex-wrap items-center gap-2 text-xs text-danger-on-tint" : "sr-only"}>
+                {(shownErrors.length > 0) ? (
+                  <>
+                    <span>{errorText(errors, shownErrors)}</span>
+                    <button ref={retryButtonRef} data-part={shownErrors[0]} type="button" aria-disabled={retryBusy || undefined} onClick={() => void retry()} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40">{retryBusy ? "Retrying…" : "Retry"}</button>
+                  </>
+                ) : null}
+              </p>
             </>
           ) : (
             <dl className="grid grid-cols-1 gap-1 text-sm text-fg-secondary sm:grid-cols-2">
@@ -987,13 +991,15 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
         </p>
       </div>
       {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading the "To finish" section</p>}
-      {activitiesState === "error" && (
-        <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
-          <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
-          <span>The "To finish" section didn't load.</span>
-          <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
-        </p>
-      )}
+      <p role="alert" className={(activitiesState === "error") ? "flex items-center gap-2 text-xs text-danger-on-tint" : "sr-only"}>
+        {(activitiesState === "error") ? (
+          <>
+            <span data-testid="dimension-history-error-icon" className="inline-flex"><WarningIcon size={12} /></span>
+            <span>The "To finish" section didn't load.</span>
+            <button ref={historyRetryRef} type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
+          </>
+        ) : null}
+      </p>
       <div className="flex flex-col gap-2">
         {shown.map((b) => (
           <DimensionBlockView

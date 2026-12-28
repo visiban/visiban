@@ -10,7 +10,7 @@ import {
 // layers, and that the drawer opens over the page.
 
 /** The page's own failure line: the throughput forecast (#1100) keeps alert regions of its own mounted. */
-const pageAlert = (page: Page) => page.getByTestId('flow-metrics').locator('[role="alert"]:not([data-testid="throughput-forecast"] *)')
+const pageAlert = (page: Page) => page.getByTestId('flow-metrics').locator('[role="alert"]:not([data-testid="throughput-forecast"] *)').filter({ hasText: /\S/ })
 
 test.describe('flow metrics dashboard', () => {
   test('names the bottleneck, states the headline numbers, and one filter refetches every panel in one request', async ({ page }) => {

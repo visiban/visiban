@@ -105,7 +105,7 @@ Limits and exceptions:
     - Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring.
 - **`needs_reassignment` rows:**
     - One notification per board admin per board while that board has cards whose assignee can no longer be assigned.
-    - Since 1.3. See [Needs reassignment queue](card-query.md#needs-reassignment-queue-since-13-3033). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
+    - Since 1.3. See [Needs reassignment queue](card-query.md#needs-reassignment-queue-since-13). `card_id` and `card_title` are `null`; `board_id` and `board_name` name the board.
     - The `verb` carries a count only, never card titles (for example `3 cards need reassignment`, or `1 card needs reassignment`).
     - The row is updated in place as the count changes (and marked unread again when it does) and removed when the queue empties or you stop being a board admin.
 - **`mention_source`:**
@@ -135,13 +135,13 @@ Mark notifications as read. Requires authentication.
 
 **Response** `{ "ok": true }`
 
-**Watch out:** Since 1.2, a body that is not a JSON object, an `ids` value that is not a list, and an `ids` entry that is not an integer within the 64-bit range return `400 Bad Request` (they returned `500` before).
+**Watch out:** Since 1.2, a body that is not a JSON object, an `ids` value that is not a list, and an `ids` entry that is not an integer within the 64-bit range return `400 Bad Request`.
 
 ---
 
 ### `GET /api/v1/notifications/unread-count/`
 Return the count of unread notifications for the current user. Used by the navbar bell badge. Requires authentication.
 
-The count is uncapped and covers every unread notification on a board you can still access (plus notifications with no board). It can exceed the 50 the list endpoint returns. Since 1.3, rows on boards you have lost access to no longer reduce the count when they fall inside the newest 50.
+The count is uncapped and covers every unread notification on a board you can still access (plus notifications with no board). It can exceed the 50 the list endpoint returns. *(1.3+)* Rows on boards you have lost access to do not reduce the count, even when they fall inside the newest 50.
 
 **Response** `{ "count": 5 }`

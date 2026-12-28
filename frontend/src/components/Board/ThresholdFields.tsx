@@ -96,9 +96,8 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn }: Pr
       </div>
       {/* Reserved slot (§ Inline status messages): the legend by default, the error when invalid. */}
       <p id={`${id}-help`} className="text-xs min-h-8 mt-1">
-        {error ? (
-          <span role="alert" className="text-danger">{error}</span>
-        ) : (
+        <span role="alert" className={error ? "text-danger" : "sr-only"}>{error}</span>
+        {!error && (
           <span className="inline-flex flex-wrap items-center gap-1 text-fg-muted" data-testid="threshold-legend">
             <ThresholdMark level="warn" direction={draft.direction || "above"} />
             <span>warning,</span>

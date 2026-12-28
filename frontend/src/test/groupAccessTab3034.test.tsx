@@ -7,6 +7,7 @@ import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { directRoleChange, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { pickOption } from "./pickOption";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 const user = (id: number, name: string) => ({ id, username: name.toLowerCase(), display_name: name } as GroupMembership["user"]);
 const row = (over: Partial<GroupMembership> & { id: number | null; user: GroupMembership["user"] }): GroupMembership => ({
@@ -101,7 +102,7 @@ describe("GroupAccessTab (#3034)", () => {
     await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
     expect(calls).toEqual([[1, "member"]]);
     expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("shows the server's refusal", async () => {
@@ -116,7 +117,7 @@ describe("GroupAccessTab (#3034)", () => {
     fireEvent.keyDown(select, { key: "Escape" });
     expect(select).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByRole("button", { name: "Save role for Maya Rivera" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("cannot be lower than admin"));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("cannot be lower than admin"));
     fireEvent.keyDown(select, { key: "Escape" });
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("button", { name: "Change role for Maya Rivera" })).toHaveFocus();
@@ -131,7 +132,7 @@ describe("GroupAccessTab (#3034)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change role for Maya Rivera" }));
     pickOption(screen.getByRole("combobox"), "Viewer");
     fireEvent.click(screen.getByRole("button", { name: "Save role for Maya Rivera" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Failed to change member role"));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Failed to change member role"));
     fireEvent.click(screen.getByRole("button", { name: "Cancel role change for Maya Rivera" }));
     expect(screen.queryByRole("combobox")).toBeNull();
   });
@@ -202,7 +203,7 @@ describe("GroupPageTabs (#3034)", () => {
   it("says a failed first page failed, with Retry, never an empty list", () => {
     const retry = vi.fn();
     renderTab({ members: [], total: 0, failed: true, onRetry: retry });
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load people.");
+    expect(filledAlert()).toHaveTextContent("Couldn't load people.");
     expect(screen.queryByText("No people match.")).toBeNull();
     expect(screen.queryByText("All 0")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));

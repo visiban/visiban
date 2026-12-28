@@ -79,7 +79,7 @@ The whole-import limit is counted from the file before anything is written, what
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters. This covers column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`.
-    - A plain number or `true`/`false` is stored as its text (`5` → `"5"`, `true` → `"True"`), as in earlier releases.
+    - A plain number or `true`/`false` is stored as its text (`5` → `"5"`, `true` → `"True"`).
     - The exception is `color` on columns, swimlanes, and labels, which must be hex (since 1.3): a number or boolean there is replaced by the default and counted in `import_summary.skipped.colors`.
     - `NaN` and `Infinity` are refused. A key left out takes its default.
 - Text values stored in a limited column must fit it: column and swimlane `name` (255), label `name` (50), `color` (7), `contact_email` (254), card `title` (500), card `next_action` (200), checklist `text` (500), movement `notes` (500), the column and swimlane names in a movement (255), the `name` form field (255), usernames in `assignee`, checklist item `assignee`, dimension plan `owner`, swimlane `default_team`, `moved_by`, and `actor` (150), and `imported_from_username` on movements, activities, and comments (150).
@@ -112,7 +112,7 @@ Limits and exceptions:
 
 ### Import with files (since 1.3)
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexportformatzip) as `file`.
+Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexportformatzip) as `file`.
 
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
@@ -149,7 +149,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
 Errors in `board.json` itself return the JSON import errors above (`invalid_import`, `limit_exceeded`, ...). A refused import creates no board and keeps no files.
 
-The `201` response's `import_summary` gains a `files` object <span class="vb-version" title="Added in 1.3">1.3+</span>, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
+The `201` response's `import_summary` gains a `files` object *(1.3+)*, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
 
 ```json
 {
@@ -176,7 +176,7 @@ Limits and exceptions:
 
 ### Default board name
 
-> **Changed in 1.2** — earlier releases named a JSON import after the file's `name` verbatim and every CSV import `Imported Board`. API callers that relied on the old default should send `name` explicitly.
+> **Changed in 1.2** — the default board name changed. API callers that relied on the old default should send `name` explicitly.
 
 Without a `name` field, both formats name the new board `Imported: <name>`:
 
@@ -279,7 +279,7 @@ The shipped [sample boards](../getting-started/sample-boards.md) are generated a
 1. `shift_dates` is `false`: nothing moves.
 2. Otherwise the source day is `shift_dates_from` when sent. An explicit option always wins over the file.
 3. Otherwise it is the file's `date_anchor`, when the file has one.
-4. With no source day, nothing moves. A file without `date_anchor`, which includes every board export, imports exactly as in earlier releases.
+4. With no source day, nothing moves. A file without `date_anchor`, which includes every board export, imports with no dates moved.
 
 Dates then move by whole days from the source day to `shift_dates_to`, default today's UTC date. The importer, not the web client, reads the anchor, so the import dialog, `curl` and any API client get the same board from the same file. A used file anchor is reported in `options_applied.shift_dates_from`.
 
@@ -384,7 +384,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
   `[{"column": "Custom: Points", "field_type": "number"}]` (empty when nothing was typed;
   absent when the option was not `true`).
 
-- <a id="csv-formula-escaping"></a>**Formula escaping is undone.** <span class="vb-version" title="Changed in 1.3">1.3+</span>
+- <a id="csv-formula-escaping"></a>**Formula escaping is undone.** *Changed in 1.3.*
   This applies to every cell, not only custom fields. A cell whose first character is an
   apostrophe, where one or more apostrophes are followed by `=`, `+`, `-`, `@`, a tab or a
   carriage return, loses one apostrophe: `'-5` imports as `-5`, and `''=x` as `'=x`. Every
@@ -416,7 +416,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
   [dimension](../features/dimension-fields.md#dimension-fields-13), so a dimension's column
   imports as an ordinary field, and no [dimension plan](cards.md#dimension-plans-since-13)
   is created. A header the importer does not know, such as a hand-added plan column, is
-  ignored (#2715, decided; see
+  ignored (decided; see
   [Decision record](../adr/0019-dimension-plans-templates-csv.md#dimension-plans-templates-csv)).
   Use JSON to keep dimensions and their plans.
 - **Blank cells** create no value. A value longer than 500 characters, one containing a NUL

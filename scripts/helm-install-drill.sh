@@ -325,8 +325,8 @@ if [ -n "${DOCKERHUB_MIRROR:-}" ]; then
   # the same way postgres:17 does, or kind-loading it won't match what the pod
   # spec actually requests and kubelet will attempt a live pull anyway.
   VALKEY_VALUES_BLOCK="$(sed -n '/^valkey:/,/^[a-zA-Z]/p' "$CHART/values.yaml")"
-  VALKEY_REPO="$(printf '%s\n' "$VALKEY_VALUES_BLOCK" | grep -m1 '^[[:space:]]*repository:' | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
-  VALKEY_TAG="$(printf '%s\n' "$VALKEY_VALUES_BLOCK" | grep -m1 '^[[:space:]]*tag:' | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  VALKEY_REPO="$(grep -m1 '^[[:space:]]*repository:' <<<"$VALKEY_VALUES_BLOCK" | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  VALKEY_TAG="$(grep -m1 '^[[:space:]]*tag:' <<<"$VALKEY_VALUES_BLOCK" | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
   [ -n "$VALKEY_REPO" ] && [ -n "$VALKEY_TAG" ] ||
     die "could not derive valkey.image.{repository,tag} from $CHART/values.yaml (helm/visiban chart layout changed?)"
   VALKEY_IMAGE="${VALKEY_REPO}:${VALKEY_TAG}"
@@ -896,8 +896,8 @@ if [ "${DRILL_EXTERNAL_REDIS:-0}" = "1" ]; then
   if [ -z "${VALKEY_IMAGE:-}" ]; then
     # Only set by the DOCKERHUB_MIRROR branch above; derive it the same way.
     EXT_VALUES_BLOCK="$(sed -n '/^valkey:/,/^[a-zA-Z]/p' "$CHART/values.yaml")"
-    EXT_REPO="$(printf '%s\n' "$EXT_VALUES_BLOCK" | grep -m1 '^[[:space:]]*repository:' | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
-    EXT_TAG="$(printf '%s\n' "$EXT_VALUES_BLOCK" | grep -m1 '^[[:space:]]*tag:' | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+    EXT_REPO="$(grep -m1 '^[[:space:]]*repository:' <<<"$EXT_VALUES_BLOCK" | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+    EXT_TAG="$(grep -m1 '^[[:space:]]*tag:' <<<"$EXT_VALUES_BLOCK" | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
     [ -n "$EXT_REPO" ] && [ -n "$EXT_TAG" ] || die "could not derive valkey.image.{repository,tag} from $CHART/values.yaml"
     VALKEY_IMAGE="${EXT_REPO}:${EXT_TAG}"
   fi

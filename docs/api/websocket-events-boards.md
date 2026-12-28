@@ -7,10 +7,7 @@ Triggers and `data` shapes for board, saved filter, column, swimlane and label e
 ## Event reference
 
 !!! note "This table is enforced, not maintained by hand"
-    Every name below is checked by CI against the event registries in the backend and the
-    event handlers in the web client — a name missing from any of the three fails the
-    build. If you are adding an event, see
-    [WebSocket event contract](../development/websocket-event-contract.md).
+    Every name below is checked automatically against the server and the web client.
 
 ### Board events
 
@@ -18,8 +15,8 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full `BoardSerializer` object. |
-| `board.updated` | Board name, description, or settings changed; *(1.3+)* its owner or group changed (see below); *(1.3+)* its [example cards](board-crud.md#example-cards) were cleared (after one `card.deleted` per deleted card) | Full `BoardSerializer` object. |
+| `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full [board object](board-crud.md#get-apiv1boardsid). |
+| `board.updated` | Board name, description, or settings changed; *(1.3+)* its owner or group changed (see below); *(1.3+)* its [example cards](board-crud.md#example-cards) were cleared (after one `card.deleted` per deleted card) | Full board object. |
 | `board.deleted` | Board was deleted, with everything on it. | `{ "board_uid": <string> }` |
 | `board.star_changed` | Board starred or unstarred. | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
 | `saved_filter.created` | Saved filter created. | `{ "filter_id": <int>, "user_id": <int> }` |
@@ -49,10 +46,10 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `column.created` | New column created | Full `ColumnSerializer` object |
-| `column.updated` | Column renamed, recolored, or settings or [policy](../features/column-policies.md) (since 1.3) changed | Full `ColumnSerializer` object. |
+| `column.created` | New column created | Full [column object](board-columns.md#get-apiv1boardsidcolumns) |
+| `column.updated` | Column renamed, recolored, or settings or [policy](../features/column-policies.md) (since 1.3) changed | Full column object. |
 | `column.deleted` | Column deleted, with every card in it (archived cards included). | `{ "column_uid": <string> }` |
-| `column.reordered` | Column order changed (since 1.1) | `{ "columns": [<ColumnSerializer>, ...] }` — all columns in new order |
+| `column.reordered` | Column order changed (since 1.1) | `{ "columns": [<column>, ...] }` — all columns in new order |
 
 **Yes, but:**
 
@@ -65,10 +62,10 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `swimlane.created` | New swimlane created | `SwimlaneSerializer` object (public fields only — `contact_email` and `notes` are omitted regardless of role) |
-| `swimlane.updated` | Swimlane updated | `SwimlaneSerializer` object (same field rules as above). |
+| `swimlane.created` | New swimlane created | The [swimlane object](board-swimlanes.md#get-apiv1boardsidswimlanes) (public fields only — `contact_email` and `notes` are omitted regardless of role) |
+| `swimlane.updated` | Swimlane updated | The swimlane object (same field rules as above). |
 | `swimlane.deleted` | Swimlane deleted, with every card in it (archived cards included). | `{ "swimlane_uid": <string> }` |
-| `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order. |
+| `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<swimlane>, ...] }` — all swimlanes in new order. |
 
 **Yes, but:**
 
@@ -98,8 +95,8 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `label.created` | New label created | Full `LabelSerializer` object |
-| `label.updated` | Label renamed or recolored | Full `LabelSerializer` object |
+| `label.created` | New label created | Full [label object](board-custom-fields.md#get-apiv1boardsidlabels) |
+| `label.updated` | Label renamed or recolored | Full label object |
 | `label.deleted` | Label deleted. | `{ "label_uid": <string> }` |
 
 **Yes, but:**

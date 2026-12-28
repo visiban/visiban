@@ -130,6 +130,11 @@ echo 'NEW_HELPER_NAMES = frozenset({"record_cascade_updated"})' >> "$TMP/newcons
 expect_fail "undocumented new constant" "$TMP/newconst" "defines NEW_HELPER_NAMES"
 
 # 7. Missing doc, or a doc without its Registry constants / Triggers section, cannot run (exit 2).
+# Backend *ALLOWLIST*/*EXEMPT* names must be named in the doc (#2868).
+mk_tree "$TMP/backend"; printf 'NEW_EXEMPT_PATHS = ("/x/",)\n' > "$TMP/backend/backend/mw.py"
+expect_fail "undocumented backend exempt name" "$TMP/backend" "defines NEW_EXEMPT_PATHS"
+printf 'Needs no update: `NEW_EXEMPT_PATHS`.\n' >> "$TMP/backend/$DOC"
+expect_pass "backend exempt name once the doc names it" "$TMP/backend"
 mk_tree "$TMP/nodoc"; rm "$TMP/nodoc/$DOC"
 expect_exit2 "missing doc exits 2" "$TMP/nodoc"
 mk_tree "$TMP/notrig"; sed -i.bak 's/^## Triggers/## Something else/' "$TMP/notrig/$DOC"

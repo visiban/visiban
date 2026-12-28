@@ -45,7 +45,7 @@ interface Args {
 const NONE: ReadonlySet<number> = new Set();
 
 /** What the Lanes control needs to offer My view (#2705). `shown` is the lane ids on screen, top to bottom. */
-export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "saveFailures" | "retryLoad" | "boardOrderChange" | "boardOrderSeen"> {
+export interface MyViewControls extends Pick<LaneViewApi, "status" | "loadFailures" | "retrying" | "saveFailures" | "retryLoad" | "lateView" | "applyLate" | "boardOrderChange" | "boardOrderSeen"> {
   /** The board order change moved no lane in My view, as far as this tab can know. */
   viewUnchanged: boolean;
   /** Turns My view on: the saved one if there is one, else what is on screen. */
@@ -202,8 +202,12 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     return {
       status: personal.status,
       loadFailures: personal.loadFailures,
+      retrying: personal.retrying,
       saveFailures: personal.saveFailures,
       retryLoad: personal.retryLoad,
+      lateView: personal.lateView,
+      // A sort in the URL comes before My view, so it has to go or Apply would change nothing on screen.
+      applyLate: () => { setNotice(null); if (fromUrl) writeSort(null); personal.applyLate(); },
       retrySave: () => saveView(saved),
       reset: () => { setNotice(null); void personal.reset(usableBody); },
       justForMe: (shown) => show(personal.view ? saved
