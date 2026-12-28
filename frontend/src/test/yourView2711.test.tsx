@@ -396,3 +396,73 @@ describe('LinkedViewAnnouncer (#2711)', () => {
     } finally { vi.useRealTimers() }
   })
 })
+
+// #3590: the phone and desktop toolbars are different trees, and the status lines must live through the switch.
+describe('the status lines under the toolbar when the window crosses 600px (#3590)', () => {
+  let phone = false
+  const listeners = new Set<() => void>()
+  const isPhoneQuery = (q: string) => /^\(max-width: (599|639)px\)$/.test(q)
+  const cross = (to: 'phone' | 'desktop') => act(() => { phone = to === 'phone'; [...listeners].forEach((l) => l()) })
+  beforeEach(() => {
+    vi.clearAllMocks(); localStorage.clear(); useBoard(); listeners.clear(); phone = false
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      get matches() { return isPhoneQuery(q) && phone }, media: q,
+      addEventListener: (_: string, l: () => void) => { listeners.add(l) }, removeEventListener: (_: string, l: () => void) => { listeners.delete(l) },
+    }))
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+  const lanesTrigger = () => screen.getByTestId('lanes-menu-trigger')
+
+  it.each([
+    ['Your view', '?lsort=name', undefined, 'Clear sort'],
+    ['a notice', '?lsort=f:999', undefined, 'Dismiss'],
+    ['Your view on a board with one lane', '?f_labels=5', { swimlanes: [lane(20, 'Only')] }, 'Clear filters'],
+  ] as const)('keeps focus on the same button of %s, both ways', (_name, url, board, button) => {
+    if (board) useBoard(board as unknown as Partial<BoardFull>)
+    mount(inApp(url))
+    const el = within(screen.getByTestId('lane-order-status-host')).getByRole('button', { name: button })
+    act(() => { el.focus() })
+    for (const to of ['phone', 'desktop'] as const) {
+      cross(to)
+      // The same node: nothing in the line was drawn again, so a live region in it says nothing again.
+      expect(within(screen.getByTestId('lane-order-status-host')).getByRole('button', { name: button })).toBe(el)
+      expect(el).toHaveFocus()
+    }
+  })
+
+  it('moves focus to "N more" when narrowing collapses the line, and to the Lanes control when widening removes "N more"', () => {
+    mount(inApp('?lsort=f:999&f_labels=5'))
+    const lines = [...document.querySelectorAll<HTMLElement>('[data-status-line]')]
+    expect(lines).toHaveLength(2)
+    const older = lines.find((l) => l.className.includes('max-[599px]:sr-only'))!
+    act(() => { older.querySelector('button')!.focus() })
+    cross('phone')
+    expect(screen.getByRole('button', { name: '1 more status message' })).toHaveFocus()
+    cross('desktop')
+    expect(lanesTrigger()).toHaveFocus()
+  })
+
+  it('leaves focus alone when it is not in a status line', () => {
+    mount(inApp('?lsort=f:999&f_labels=5'))
+    const outside = document.body.appendChild(document.createElement('button'))
+    try {
+      act(() => { outside.focus() })
+      cross('phone')
+      expect(outside).toHaveFocus()
+      cross('desktop')
+      expect(outside).toHaveFocus()
+    } finally { outside.remove() }
+  })
+
+  it('closes the Lanes sheet and the order sheet in it, and returns focus to the Lanes control', async () => {
+    phone = true
+    mount(inApp('?lsort=name'))
+    fireEvent.click(lanesTrigger())
+    fireEvent.click(screen.getByRole('button', { name: /^Sort lanes by: / }))
+    expect(screen.getByRole('dialog', { name: 'Lane order' })).toBeInTheDocument()
+    cross('desktop')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(lanesTrigger()).toHaveFocus())
+    expect(lanesTrigger()).toHaveAttribute('aria-expanded', 'false')
+  })
+})

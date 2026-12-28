@@ -178,6 +178,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
       document.removeEventListener("focusin", onFocusIn);
     };
   }, [open, isPhone]);
+  // Crossing 600px swaps the popover for the sheet, as in the Lanes menu around it: start closed (#3590).
+  useEffect(() => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoMove(null); }, [isPhone]);
   // Move focus inside on open so it is announced and reachable (ux-review, #2698).
   useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
   // The mode swap unmounts the pressed button, so focus moves on purpose (#2702).
@@ -327,11 +329,12 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-[599px]:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // On a phone a newer line collapses the older ones. A focused button there is no longer drawn, and the browser
-  // would drop focus to <body>: "N more" takes it first (#3588). Narrowing the window onto such a button is not
-  // covered, because the board's phone layout mounts a new `statusHost` and these lines with it (#3590).
+  // would drop focus to <body>: "N more" takes it first (#3588), also when narrowing the window is what collapses the
+  // line. Widening it takes "N more" itself away, and the Lanes control takes the focus (#3590).
   const rootRef = useRef<HTMLDivElement>(null);
   // A layout effect: it has to run before the browser notices that the button is gone.
   useLayoutEffect(() => {
+    if (!isPhone && moreRef.current && document.activeElement === moreRef.current) reachableTrigger(triggerRef.current)?.focus();
     if (!isPhone || linesOpen) return;
     const line = document.activeElement?.closest<HTMLElement>("[data-status-line]");
     // The lines may be portaled into `statusHost`, outside this element.

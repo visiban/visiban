@@ -637,3 +637,50 @@ for (const width of [390, 320]) {
     })
   })
 }
+
+// #3590 — the toolbar's phone and desktop layouts are different trees; focus in a status line must survive the switch.
+test.describe('focus in a status line when the window crosses 600px', () => {
+  const WIDE = { width: 1000, height: 740 }
+  const NARROW = { width: 390, height: 740 }
+  const phoneLayout = (page: Page) => expect(page.getByTestId('phone-lane')).toHaveCount(3, { timeout: 15_000 })
+  const desktopLayout = (page: Page) => expect(page.getByTestId('phone-lane')).toHaveCount(0, { timeout: 15_000 })
+
+  for (const start of ['wide', 'narrow'] as const) {
+    test(`stays on Try again, starting ${start}`, async ({ page }) => {
+      await page.setViewportSize(start === 'wide' ? WIDE : NARROW)
+      const server = newServer(MINE)
+      server.fail.get = true
+      await openBoard(page, server)
+      const retry = line(page, 'myview-load').getByRole('button', { name: 'Try again' })
+      await retry.focus()
+      await retry.evaluate((el) => { (window as unknown as { pressed: Element }).pressed = el })
+      for (const to of start === 'wide' ? [NARROW, WIDE] : [WIDE, NARROW]) {
+        await page.setViewportSize(to)
+        await (to === NARROW ? phoneLayout(page) : desktopLayout(page))
+        await expect(retry).toBeFocused()
+        await expect(retry).toBeInViewport()
+        // The same element, so its alert was not drawn, and announced, again.
+        expect(await page.evaluate(() => document.activeElement === (window as unknown as { pressed: Element }).pressed)).toBe(true)
+      }
+    })
+  }
+
+  test('goes to "N more" when narrowing hides the button, and to Lanes when widening hides "N more"', async ({ page }) => {
+    await page.setViewportSize(WIDE)
+    const server = newServer(MINE)
+    server.fail.get = true
+    await openBoard(page, server, { query: '?lsort=f%3A999' })
+    const lines = page.locator('[data-status-line]')
+    await expect(lines).toHaveCount(2)
+    const older = page.locator('[data-status-line][class*="sr-only"]').getByRole('button').first()
+    await older.focus()
+    await page.setViewportSize(NARROW)
+    await phoneLayout(page)
+    const more = page.getByRole('button', { name: '1 more status message' })
+    await expect(more).toBeFocused()
+    await page.setViewportSize(WIDE)
+    await desktopLayout(page)
+    await expect(more).toBeHidden()
+    await expect(trigger(page)).toBeFocused()
+  })
+})

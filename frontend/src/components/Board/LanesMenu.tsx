@@ -85,6 +85,9 @@ export default function LanesMenu(props: Props) {
     setOpen(true);
   };
 
+  // One instance serves both layouts (#3590), and crossing 600px swaps the panel for the sheet: start closed.
+  useEffect(() => setOpen(false), [phone]);
+
   // Outside press, resize and an outside scroll close it, as the other anchored toolbar menus do. A board scrollTop
   // compensation while the tabs fold moves nothing on screen, so it lets that one pass (utils/compensatingScroll).
   useEffect(() => {

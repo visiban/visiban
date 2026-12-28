@@ -100,6 +100,18 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
   const close = useCallback(() => { setOpen(false); setAnchor(null); pointerInside.current = false; }, []);
   // Crossing 600px swaps the panel for the sheet, which has no anchor: start closed.
   useEffect(() => close, [phone, close]);
+  // It also swaps the strip's own buttons. Read during render, before the commit removes the focused one (#3590).
+  const drawnPhone = useRef(phone);
+  const lostFocus = useRef(false);
+  if (drawnPhone.current !== phone) {
+    drawnPhone.current = phone;
+    lostFocus.current = !!rootRef.current?.contains(document.activeElement);
+  }
+  useEffect(() => {
+    if (!lostFocus.current) return;
+    lostFocus.current = false;
+    focusTarget()?.focus({ preventScroll: true });
+  }, [phone]);
   const closeToTrigger = () => { close(); focusTarget()?.focus(); };
   useDropdownEscape(open, closeToTrigger, allRef, 25);
   useFocusTrap(panelRef, open && phone, focusTarget);

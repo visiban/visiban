@@ -6217,8 +6217,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const lanesMenuLabel = myViewShown ? myViewSummary(laneSort.sort, laneSort.options, laneSort.sort?.pins.length ?? 0) : laneSort.sort
     ? laneOrderToolbarLabel(laneSortSummary(laneSort.sort, laneSort.options, laneSort.sort.pins.length), true)
     : "Lanes";
+  // #3590 — the key keeps one instance across 600px, where the control's place in the row changes: LaneOrderControl
+  // inside it owns the status lines, and a new instance would redraw them and drop the focus in them.
   const lanesMenu = (
     <LanesMenu
+      key="lanes-menu"
       label={lanesMenuLabel}
       accessibleName={myViewShown ? myViewAccessibleName(laneSort.sort, laneSort.options, laneSort.sort?.pins.length ?? 0) : undefined}
       mine={myViewShown}
