@@ -109,7 +109,7 @@ def _positive_int(raw: str, default: int) -> int:
     an injected-but-unread variable (#1038 blocker 1) gets back in.
 
     A malformed value falls back rather than crashing: this runs as the first
-    init container of every backend pod, and refusing to start the whole
+    init container of every backend and analytics pod, and refusing to start the whole
     deployment over a typo in a tuning knob is a worse outcome than using the
     default.
     """
@@ -285,8 +285,9 @@ class Command(BaseCommand):
                 raise CommandError(
                     f"migrate_with_lock: another process has held the migration lock for more "
                     f"than {timeout}s. Refusing to start the application against a schema that "
-                    "may be half-migrated. Check the other backend pods' migrate init "
-                    "containers, then retry."
+                    "may be half-migrated. Check the other backend and analytics pods' "
+                    "migrate init containers (on Compose, the other backend containers' "
+                    "logs), then retry."
                 )
             if not waited:
                 waited = True

@@ -43,9 +43,9 @@ _SCAN_SKIP_PARTS = {"tests", "mcp_server", "migrations", ".venv", "node_modules"
 _REGEX_LOCATION = re.compile(r"^\s*location ~ (\S+) \{\s*$", re.MULTILINE)
 
 
-# The chart's analytics location limits when nginx may re-send a request to the
-# visiban_analytics backup (the main process); /api/ has no backup and no such lines.
-_HELM_FALLBACK_LIMITS = ["proxy_next_upstream error;", "proxy_next_upstream_timeout 2s;"]
+# The one directive the chart's analytics location adds to what /api/ carries:
+# its Service is separate, so an unanswered connection gives up early (#3006).
+_HELM_ONLY_LINES = ["proxy_connect_timeout 2s;"]
 
 
 def _location_block(conf, opener):
@@ -194,13 +194,13 @@ class ProxyConfigParityTests(SimpleTestCase):
                 api = _location_block(conf, "location /api/ {")
                 analytics = _location_block(conf, f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
                 api_rest = [line for line in api if not line.startswith("proxy_pass ")]
-                # The chart's location also narrows the upstream fallback; those two
-                # exact lines are the only ones /api/ does not carry (asserted in
-                # test_helm_fallback_is_limited_to_connection_failures).
+                # The chart's location also shortens the connect timeout; that
+                # exact line is the only one /api/ does not carry (asserted in
+                # test_helm_analytics_has_its_own_connect_timeout_and_no_fallback).
                 analytics_rest = [
                     line
                     for line in analytics
-                    if not line.startswith("proxy_pass ") and line not in _HELM_FALLBACK_LIMITS
+                    if not line.startswith("proxy_pass ") and line not in _HELM_ONLY_LINES
                 ]
                 self.assertEqual(analytics_rest, api_rest)
                 self.assertEqual(sum(line.startswith("proxy_pass ") for line in analytics), 1)
@@ -210,50 +210,28 @@ class ProxyConfigParityTests(SimpleTestCase):
         expected = {
             "app.conf.template": "proxy_pass http://${ANALYTICS_UPSTREAM}:8000;",
             "app-http.conf.template": "proxy_pass http://${ANALYTICS_UPSTREAM}:8000;",
-            "frontend-configmap.yaml": "proxy_pass http://visiban_analytics;",
+            "frontend-configmap.yaml": 'proxy_pass http://{{ include "visiban.analytics.fullname" . }}:8001;',
         }
         for path, conf in _configs():
             with self.subTest(config=path.name):
                 analytics = _location_block(conf, f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
                 self.assertIn(expected[path.name], analytics)
 
-    def test_helm_upstream_falls_back_to_the_main_process(self):
-        # The chart's frontend pods restart before the new backend pods on an
-        # upgrade, so for that window no pod has the analytics port. The main
-        # process is the upstream's backup (never a round-robin peer, or the
-        # isolation is gone), so analytics is served rather than a 502.
-        upstream = _location_block(HELM_CONFIGMAP.read_text(), "upstream visiban_analytics {")
-        svc = '{{ include "visiban.fullname" . }}-backend'
-        # max_fails=0: nginx never marks 8001 unavailable, so a failed request
-        # (a timeout included) cannot divert the following ones to the backup.
-        self.assertEqual(
-            upstream,
-            [f"server {svc}:8001 max_fails=0;", f"server {svc}:{{{{ .Values.backend.service.port }}}} backup;"],
-        )
-
-    def test_helm_fallback_is_limited_to_connection_failures(self):
-        # nginx's default (`error timeout`) re-sends a timed-out replay to the
-        # main process, the one this split protects. `error` alone drops that,
-        # and the 2s limit stops a replay whose process died mid-request from
-        # being re-sent; a refused connection fails well inside it.
+    def test_helm_analytics_has_its_own_connect_timeout_and_no_fallback(self):
         analytics = _location_block(HELM_CONFIGMAP.read_text(), f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
-        self.assertEqual([line for line in analytics if line.startswith("proxy_next_upstream")], _HELM_FALLBACK_LIMITS)
-        # Compose has one upstream and no backup, so the directives belong to the chart only.
-        for path in COMPOSE_TEMPLATES:
-            self.assertNotIn("proxy_next_upstream", path.read_text(), path.name)
-
-    def test_helm_upstream_renders_only_when_enabled(self):
-        conf = HELM_CONFIGMAP.read_text()
-        opener = conf.index("upstream visiban_analytics {")
-        guard = conf.rfind("{{- if", 0, opener)
-        self.assertIn(".Values.backend.analyticsProcess.enabled", conf[guard:opener])
-        self.assertLess(opener, conf.index("server {"), "an upstream block must sit at http level, outside server {}")
+        self.assertEqual([line for line in analytics if line.startswith("proxy_connect_timeout")], _HELM_ONLY_LINES)
+        for path, conf in _configs():
+            with self.subTest(config=path.name):
+                directives = [line.strip() for line in conf.splitlines() if not line.strip().startswith("#")]
+                self.assertFalse([d for d in directives if d.startswith("proxy_next_upstream")])
+                self.assertFalse([d for d in directives if d.startswith("server ") and d.endswith(" backup;")])
+        self.assertNotIn("upstream visiban_analytics", HELM_CONFIGMAP.read_text())
 
     def test_helm_location_renders_only_when_enabled(self):
         conf = HELM_CONFIGMAP.read_text()
         opener = conf.index(f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
         guard = conf.rfind("{{- if", 0, opener)
-        self.assertIn(".Values.backend.analyticsProcess.enabled", conf[guard:opener])
+        self.assertIn('include "visiban.analyticsEnabled" .', conf[guard:opener])
 
 
 # --- docs must not describe the pre-analytics-process pod (#2881) ----------------
@@ -263,6 +241,25 @@ class ProxyConfigParityTests(SimpleTestCase):
 _UPGRADE_13_STALE = (
     "`requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged",
     "The backend pod may now use up to 1 GiB.",
+)
+# The analytics process was a second container in the backend pod until #3006.
+_SIDECAR_STALE = (
+    "container in the backend pod",
+    "Service port `8001`",
+    "backend Service's port `8001`",
+    "`analytics` container in the backend",
+    "over both containers",
+)
+_SIDECAR_PAGES = (
+    "docs/administration/analytics-process.md",
+    "docs/administration/configuration-network.md",
+    "docs/administration/upgrade/1.3-deployment.md",
+    "docs/administration/helm-operations.md",
+    "docs/architecture/deployment.md",
+    "docs/architecture/scaling.md",
+    "docs/administration/sizing.md",
+    "docs/getting-started/kubernetes.md",
+    "helm/visiban/README.md",
 )
 _STALE_PHRASES = {
     # The 1.3 upgrade note is four pages; a stale sentence on any of them misleads.
@@ -290,6 +287,10 @@ _COMPOSE_BACKEND_ONLY_ALLOWLIST = {
 # The command itself: up to the end of the line or the closing backtick of inline code.
 _COMPOSE_COMMAND = re.compile(r"docker compose\b[^`\n]*")
 _COMPOSE_BACKEND_ONLY = re.compile(r"\b(up -d|restart)\b.*(?<![-\w])backend(?![-\w])")
+
+
+for _page in _SIDECAR_PAGES:
+    _STALE_PHRASES[REPO_ROOT / _page] = _STALE_PHRASES.get(REPO_ROOT / _page, ()) + _SIDECAR_STALE
 
 
 def stale_phrases_in(texts):
