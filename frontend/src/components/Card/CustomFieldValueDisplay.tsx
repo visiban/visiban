@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FieldDefinitionShape } from "../../types";
 import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, laneThreshold } from "../../utils/customFieldValue";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
@@ -135,8 +136,11 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // #2954: the phone band (`full`: wraps, never clips) has nothing to reveal but a hidden field name, which
     // only a title named, and a title does not reach touch. #2217: a mark is the same case, its words are nowhere on screen.
     const revealPath = band && (marked || (!!singleLine && !wrapFull) || (wrapFull && hiddenName));
+    // Where the pair wraps, a mark stays on the line of the words it belongs to.
+    const together = (parts: ReactNode) => wrapFull ? <span className="inline-flex min-w-0 max-w-full items-center gap-1">{parts}</span> : parts;
     const pair = (
       <>
+        {together(<>
         {adminOnly && <AdminOnlyFieldGlyph />}
         {dot}
         {hideName && definition.field_type !== "checkbox" ? (
@@ -145,6 +149,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
         ) : (
           <span className={`text-fg-tertiary ${clip} ${multiEntries ? "shrink-[3]" : ""}`}>{definition.name}{band ? "" : ":"}</span>
         )}
+        </>)}
         {isUrl ? (
           // stopPropagation: the swimlane band is a double-click-to-edit
           // surface for admins, and the link must not select or edit the row.
@@ -154,7 +159,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} omitTitles={revealPath} />
         ) : colorKey ? (
           <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
-        ) : (
+        ) : together(
           <>
             <ThresholdMark level={level} direction={definition.threshold_direction ?? ""} />
             <span className={`${band ? `text-fg ${marked ? "font-semibold" : "font-medium"}` : "text-fg-secondary"} ${clip}`} data-threshold-level={marked ? level : undefined}>

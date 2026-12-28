@@ -864,7 +864,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
         Checks {shown.length} of {all.length}
       </button>
       {open && (
-        <div role="dialog" aria-label="Checks" className="absolute left-0 top-full mt-1 z-40 w-72 max-[599px]:fixed max-[599px]:inset-x-4 max-[599px]:top-auto max-[599px]:w-auto bg-surface border border-line-strong rounded-lg shadow-lg py-1">
+        <div role="dialog" aria-label="Checks" className="absolute left-0 top-full mt-1 z-40 w-72 max-[599px]:fixed max-[599px]:inset-x-4 max-[599px]:top-auto max-[599px]:w-auto max-[599px]:max-h-[50dvh] max-[599px]:overflow-y-auto bg-surface border border-line-strong rounded-lg shadow-lg py-1">
           {ordered.map((d) => {
             const on = shownIds.has(d.id);
             const idx = shown.findIndex((x) => x.id === d.id);

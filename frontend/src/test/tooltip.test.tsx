@@ -104,6 +104,13 @@ describe('Tooltip wrap and describe (#3113, #3114)', () => {
     expect(tip.style.left).toBe('158px')
   })
 
+  it('pulls a tooltip with no `wrap` back inside too, so a long name is not cut at the edge (#2883)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    render(<Tooltip content="Name" delay={0}><button type="button">edge</button></Tooltip>)
+    fireEvent.focus(screen.getByRole('button'))
+    expect((await screen.findByRole('tooltip')).style.left).toBe('158px')
+  })
+
   it('mouseenter then focus (a tap) leaves no timer that reopens it after blur', () => {
     vi.useFakeTimers()
     render(<Tooltip content="Name" delay={300}><button type="button">tap</button></Tooltip>)

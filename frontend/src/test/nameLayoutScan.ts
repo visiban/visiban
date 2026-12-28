@@ -109,12 +109,14 @@ function boxesAbove(node: ts.Node, constants: Map<string, string>): Box[] {
 /** The class names in `cls`, without their variants: `max-sm:min-w-0` reads as `min-w-0`. */
 const classNames = (cls: string) => cls.split(/[\s"'`{}]+/).map((c) => c.replace(/^(?:[\w-]*(?:\[[^\]]*\])?:)+/, ''))
 const has = (cls: string, name: RegExp) => classNames(cls).some((c) => name.test(c))
+/** As `has`, but a class that starts at a breakpoint (`sm:max-w-xs`) does not count: it leaves a phone uncovered. */
+const everyWidth = (cls: string, name: RegExp) => cls.split(/[\s"'`{}]+/).some((c) => name.test(c))
 const isFlex = (b: Box) => has(b.cls, /^(inline-)?flex$/)
 const isRow = (b: Box) => isFlex(b) && !has(b.cls, /^flex-col(-reverse)?$/)
 const isGrid = (b: Box) => has(b.cls, /^(inline-)?grid$/) && !/minmax\(0/.test(b.cls) && !has(b.cls, /^grid-cols-\d+$/)
 const CAPPED = /^(max-w-(?!full|none|max|fit|min)|w-(?!fit|max|auto|full|min)|inset-x-|inset-0$)/
 /** A width of its own, or leave to go below min-content. */
-const bounded = (b: Box) => has(b.cls, /^(min-w-|max-w-|w-(?!fit|max|auto)|size-|inset-x-|inset-0$|overflow-)/)
+const bounded = (b: Box) => everyWidth(b.cls, /^(min-w-(?!max|fit|min)|max-w-|w-(?!fit|max|auto)|size-|inset-x-|inset-0$|overflow-)/)
 
 /** Why a name inside `boxes` (innermost first) could not wrap, or how it does. */
 export function verdictFor(all: Box[]): [Verdict, string] {
@@ -139,7 +141,7 @@ export function verdictFor(all: Box[]): [Verdict, string] {
     }
     if (/^[A-Z]/.test(box.tag) && !/^(Link|NavLink)$/.test(box.tag) && !box.cls) continue
     // A definite width or maximum caps the min-content width of every box around it too.
-    if (has(box.cls, CAPPED)) return ['wraps', label(box)]
+    if (everyWidth(box.cls, CAPPED)) return ['wraps', label(box)]
     if (bounded(box)) continue
     if (parent && (isRow(parent) || isGrid(parent))) return unsafe('flex-item', i)
     const centered = parent && isFlex(parent) && has(parent.cls, /^items-(start|center|end|baseline)$/)

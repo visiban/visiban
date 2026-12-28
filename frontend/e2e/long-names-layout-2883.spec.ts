@@ -354,5 +354,11 @@ test('a group lifted in Organize names itself inside its drag chip (#2883)', asy
   await page.waitForTimeout(350)
   await page.mouse.move(box.x + 30, box.y + 20, { steps: 4 })
   await fits(page.getByTestId('organize-banner'))
+  // The chip hangs out of a wrapper the size of the grip, so it is measured against itself; it is tilted by one degree.
+  const chip = page.locator('.-rotate-1').filter({ hasText: named(3) })
+  const size = await chip.evaluate((el) => ({ past: el.scrollWidth - el.clientWidth, width: el.clientWidth, right: el.getBoundingClientRect().right - window.innerWidth }))
+  expect(size.past).toBeLessThanOrEqual(0)
+  expect(size.width).toBeLessThanOrEqual(384)
+  expect(size.right).toBeLessThanOrEqual(0)
   await page.mouse.up()
 })

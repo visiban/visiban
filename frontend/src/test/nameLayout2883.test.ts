@@ -13,7 +13,7 @@ const FIX: Partial<Record<Verdict, string>> = {
   bare: 'a bare string in a flex box cannot shrink: put it in a `<span className="min-w-0">`',
   'flex-item': 'add `min-w-0` (`min-w-[8ch]` beside a sibling that keeps its own width)',
   'shrink-to-fit': 'add `max-w-full`: this box is as wide as its longest word',
-  'table-cell': 'add `[overflow-wrap:anywhere]` with a `min-w-*`, or wrap the name in a `max-w-*` block',
+  'table-cell': 'wrap the name in a `<div className="min-w-[9rem] [overflow-wrap:anywhere]">`, or in a `max-w-*` block',
 }
 
 // Sites that look like a name to the scan and are safe as they are. Each count is exact.
@@ -29,10 +29,14 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Card/CardItem.tsx': [3, 'a choice on the card face (2): ChoiceBadge cuts it with the field in full in Card detail; a due date'],
   'components/Common/SingleSelectDropdown.tsx': [1, 'a caller that passes `labelClassName` truncates; opening lists the options'],
   'components/Auth/ProviderButtons.tsx': [2, 'the sign-in provider name, set in the server configuration'],
+  'pages/SettingsPage.tsx': [1, 'a sign-in provider name; the prompt is capped from `sm` up and fills the column below it'],
   // App copy, numbers and dates.
   'components/Admin/UserActionsSheet.tsx': [1, 'action'],
   'components/Board/BoardSettingsModal.tsx': [1, 'share link setting'],
   'components/Board/BoardSettingsStalenessSection.tsx': [1, 'state tag'],
+  'components/Board/BoardView.tsx': [1, 'view tab'],
+  'components/Board/SampleGallery.tsx': [1, 'use-sample button'],
+  'components/Card/RichTextEditor.tsx': [1, 'toolbar button icon'],
   'components/Board/BoardViewMenu.tsx': [1, 'segment'],
   'components/Board/ColumnSettingsDialog.tsx': [1, 'setting'],
   'components/Board/ColumnStaleCountButton.tsx': [2, 'stale count'],
@@ -98,6 +102,7 @@ describe('a user-entered name stays inside its box (#2883)', () => {
     ['a bare string in a flex box', 'bare', '<label className="flex gap-2"><input />{field.name}</label>'],
     ['a flex item with no floor', 'flex-item', '<div className="flex"><span className="flex-1">{field.name}</span></div>'],
     ['the same item with one', 'wraps', '<div className="flex"><span className="flex-1 min-w-0">{field.name}</span></div>'],
+    ['an item bounded only from a breakpoint up', 'flex-item', '<div className="flex"><span className="sm:min-w-0">{field.name}</span></div>'],
     ['an outer item with no floor', 'flex-item', '<div className="flex"><div><p>{field.name}</p></div></div>'],
     ['a column flex item', 'wraps', '<div className="flex flex-col"><span>{field.name}</span></div>'],
     ['a centered column flex item', 'shrink-to-fit', '<div className="flex flex-col items-center"><h1>{group.name}</h1></div>'],

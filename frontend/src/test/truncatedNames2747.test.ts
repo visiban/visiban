@@ -441,7 +441,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
   ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0"', 'panel ? "break-words min-w-0"'],
   ['pages/ShareBoardPage.tsx', 'min-w-0 max-w-full text-sm text-fg-secondary break-words', '"min-w-0 text-sm text-fg-secondary break-words"'],
-  ['components/Group/Access/GroupAccessTab.tsx', 'sm:inline-block sm:max-w-full', 'underline rounded sm:whitespace-nowrap'],
+  ['components/Group/Access/GroupAccessTab.tsx', 'max-w-full sm:inline-block', 'underline rounded sm:whitespace-nowrap'],
   // Third audit: sites whose name sits inside a sentence or beside a sibling element.
   ['components/Board/BoardSettingsEntryRequirementsSection.tsx', 'min-w-0 break-words text-sm font-medium text-fg">Entering {selected.name}', 'className="text-sm font-medium text-fg">Entering {selected.name}'],
   ['components/Board/BoardSettingsFieldsTab.tsx', 'text-fg-muted mb-2 break-words">Pin <span', 'text-fg-muted mb-2">Pin <span'],

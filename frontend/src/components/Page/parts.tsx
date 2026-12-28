@@ -169,7 +169,7 @@ export function FilterPill({ label, count, selected, onClick }: { label: string;
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex max-w-full items-center gap-1.5 min-h-[34px] max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-3 rounded-full border text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`inline-flex max-w-full items-center gap-1.5 min-h-[34px] max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-3 py-1 rounded-[22px] border text-left text-sm text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         selected ? "bg-primary/[0.22] border-info font-semibold" : "bg-surface border-line-strong font-medium hover:bg-surface-hover"
       }`}
     >

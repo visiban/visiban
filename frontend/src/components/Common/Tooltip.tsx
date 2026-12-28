@@ -60,14 +60,14 @@ export default function Tooltip({ content, children, position = "bottom", delay 
     setVisible(false);
   }, [disabled]);
 
-  // A wrapped tooltip is wide enough to run off screen when its trigger sits near an edge, so its center
+  // A wide tooltip runs off screen when its trigger sits near an edge (a long name does this too, #2883), so its center
   // is pulled in by half its measured width.
   useLayoutEffect(() => {
     const el = tooltipRef.current;
-    if (!wrap || !visible || !el || !coords) return;
+    if (!visible || !el || !coords) return;
     const half = el.offsetWidth / 2;
     el.style.left = `${Math.max(8 + half, Math.min(coords.left, window.innerWidth - 8 - half))}px`;
-  }, [wrap, visible, coords, content]);
+  }, [visible, coords, content]);
 
   const show = () => {
     if (disabled) return;

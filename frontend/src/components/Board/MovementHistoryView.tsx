@@ -597,10 +597,12 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                             : <span className="text-fg-muted italic">Unknown</span>}
                           <ImportedNoteText importedFrom={m.imported_from_username} className="block break-all text-fg-muted" />
                         </td>
-                        <td className="px-4 py-2 min-w-[5rem] sm:min-w-[9rem] text-xs text-fg align-top [overflow-wrap:anywhere]">
-                          {m.card_title}
+                        <td className="px-4 py-2 text-xs text-fg align-top">
+                          {/* On a block, not the cell: CSS leaves a minimum width on a table cell undefined (#2883). */}
+                          <div className="min-w-[5rem] sm:min-w-[9rem] [overflow-wrap:anywhere]">{m.card_title}</div>
                         </td>
-                        <td className="px-4 py-2 min-w-[5rem] sm:min-w-[9rem] text-xs text-fg-tertiary align-top [overflow-wrap:anywhere]">
+                        <td className="px-4 py-2 text-xs text-fg-tertiary align-top">
+                          <div className="min-w-[5rem] sm:min-w-[9rem] [overflow-wrap:anywhere]">
                           {m.movement_type === 'archived' ? (
                             <span className="text-fg-tertiary italic">Archived</span>
                           ) : m.movement_type === 'unarchived' ? (
@@ -624,6 +626,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                               )}
                             </>
                           )}
+                          </div>
                         </td>
                       </tr>
                     );
