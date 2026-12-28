@@ -34,7 +34,7 @@ State, milestone, label, and assignee are applied **at the provider**, before is
 
 ## Closed issues
 
-On a repository with a long history, closed issues used to fill the **Done** column and use up the issue cap, crowding out open work. Since 1.3 the lens loads **open issues first**, with the whole issue cap, and then the **50 most recently updated closed issues** on top. Closed issues never count against the cap for open ones.
+Since 1.3 the lens loads **open issues first**, with the whole issue cap, and then the **50 most recently updated closed issues** on top. Closed issues never count against the cap for open ones.
 
 Change the number with the **Closed** filter. **Hidden** shows open issues only. **All** makes open and closed issues share the cap.
 

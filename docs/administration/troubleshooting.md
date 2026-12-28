@@ -2,8 +2,6 @@
 
 Find what you see below, try the first check, then follow the link.
 
-**Why it matters:** the fix depends on which service is failing, and the symptom usually tells you where to look.
-
 Start with the service list and the backend log. On Kubernetes, use the [matching commands](monitoring.md#kubernetes).
 
 ```bash

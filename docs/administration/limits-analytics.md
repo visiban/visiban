@@ -50,7 +50,7 @@ One Analytics request's memory grows with the movement rows it holds, so the siz
 baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_MAX_MOVEMENTS) < the pod's memory limit
 ```
 
-- **Two server processes by default:** since 1.3 the bundled proxies send board analytics to a second `daphne` process, the [analytics process](configuration-network.md#analytics-process) (Compose: the `backend-analytics` service; Helm: the `<fullname>-analytics` Deployment, with its own memory limit). The limits are counted in each process, not across them.
+- **Two server processes by default:** the bundled proxies send board analytics to a second `daphne` process, the [analytics process](configuration-network.md#analytics-process) (Compose: the `backend-analytics` service; Helm: the `<fullname>-analytics` Deployment, with its own memory limit). The limits are counted in each process, not across them.
     - Apply the formula to the analytics process on its own: it serves the REST analytics requests, so its baseline plus `ANALYTICS_MAX_CONCURRENT` requests must fit its own limit (Helm: `backend.analyticsProcess.resources`).
     - The main process still serves the MCP analytics tools, which take slots from its own counter. So in the worst case one of each process computes `2 × ANALYTICS_MAX_CONCURRENT` analytics requests at once, one set in each, and one user can have `2` requests in flight in each.
     - With the analytics process turned off, or behind a proxy that does not carry its route, everything runs in one process and the formula applies to it as before.

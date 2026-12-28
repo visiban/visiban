@@ -41,7 +41,7 @@ One filter bar drives every panel on the page, the heatmap, stalled and blocked 
 
 - **Date range:** the last 30, 90, 180 or 365 days. **90 by default**, because a weekly median needs five whole weeks and percentiles need enough finished cards.
 
-    <span class="vb-version" title="Added in 1.3">1.3+</span> **Custom range…** opens **From** and **To** date fields for a specific window, such as the two weeks around an outage:
+    **Custom range…** opens **From** and **To** date fields for a specific window, such as the two weeks around an outage:
 
     - **Apply** (or Enter in either field) sets both at once.
     - A new window starts as the last two weeks, ending today in the board's time zone.

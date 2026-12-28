@@ -21,8 +21,6 @@ Click **Upload** (or **File or image** in the **Add to this card** row on a card
 
 ## Paste or drop onto the card
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 With a card open and no text field selected, paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>⌘V</kbd> on a Mac) adds what is on your clipboard to **Links and files**:
 
 - **A screenshot or image** uploads at once. While it uploads you can name it (it starts as *Screenshot* and the date and time) and describe what people should notice. Press <kbd>Enter</kbd> to save, or <kbd>Esc</kbd> to keep the default name.

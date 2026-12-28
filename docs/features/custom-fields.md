@@ -176,8 +176,6 @@ Renaming or removing a choice **never changes values already on cards or swimlan
 
 ### Choice colors
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
 Each dropdown or multi-select choice, on card or [swimlane fields](swimlane-fields.md), can have a color. In the field editor, click its round swatch and pick **Slate**, **Blue**, **Green**, **Amber**, **Red**, **Violet**, **Pink**, or **Teal**, or **Reset to automatic** (a small automatic dot); it saves with **Save field**.
 
 - **Custom color <span class="vb-version" title="Added in 1.3">1.3+</span>:** **+ Custom** opens a color square, hue slider and **Hex** and **R/G/B** fields; **Apply** sets it.

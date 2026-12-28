@@ -180,8 +180,6 @@ Clearing access flags:
 - Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer. Links where they are still a group admin by membership are kept.
 - Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
 
-> **Added in 1.2**
-
 Clearing `is_site_admin` revokes the user's unused site invite links. Site invite links create accounts only while their creator is an active site admin (see [`GET /api/v1/admin/invite-links/`](admin-invites.md#get-apiv1admininvite-links)).
 
 **Request**

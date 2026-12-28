@@ -65,7 +65,7 @@ The receiver is outside the board, so it gets the narrowest view the board offer
 
 You can limit a webhook to some event types. **All events** also includes event types added in later versions; receivers should ignore an `event` they do not recognize.
 
-An event's `data` can also gain fields in a later version, so receivers should ignore keys they do not recognize. For example, since 1.3 a `card.moved` body carries `sibling_positions`, the other cards whose position the move changed (see [Sibling positions on `card.moved`](../api/websocket-events-cards.md#sibling-positions-on-cardmoved-since-13)).
+An event's `data` can also gain fields in a later version, so receivers should ignore keys they do not recognize. For example, a `card.moved` body carries `sibling_positions`, the other cards whose position the move changed (see [Sibling positions on `card.moved`](../api/websocket-events-cards.md#sibling-positions-on-cardmoved-since-13)).
 
 ## Set up a webhook (board admins)
 
@@ -108,7 +108,7 @@ A webhook keeps delivering only while the person who last set it up (created it,
 
 Another board admin can **take it over**: that turns it back on with them as the owner, and asks for their current password first (or, for an account that signs in through SSO, a fresh SSO sign-in).
 
-- If your SSO sign-in is more than a few minutes old, the confirm offers **Continue with** your provider: it takes you through the provider and brings you back to the same webhook, where you confirm the take-over (1.3).
+- If your SSO sign-in is more than a few minutes old, the confirm offers **Continue with** your provider: it takes you through the provider and brings you back to the same webhook, where you confirm the take-over.
 - Only providers your account is connected to and the instance still has configured are offered; with none, sign out and sign in again instead.
 - If you cancel at the provider, or the sign-in fails, you come back to the same confirm with a message and can try again.
 
@@ -215,7 +215,7 @@ If outbound HTTPS goes through a proxy that re-signs it with a corporate root CA
 
 ### Through an egress proxy
 
-Added in 1.3. If your network requires every outbound connection to go through an explicit proxy, set `WEBHOOK_EGRESS_PROXY` (Helm: `backend.settings.webhookEgressProxy`) on every service that runs the backend image, including the dispatcher:
+If your network requires every outbound connection to go through an explicit proxy, set `WEBHOOK_EGRESS_PROXY` (Helm: `backend.settings.webhookEgressProxy`) on every service that runs the backend image, including the dispatcher:
 
 ```bash
 WEBHOOK_EGRESS_PROXY=http://proxy.internal:3128
@@ -249,7 +249,7 @@ The reasoning behind this design is in [Webhooks tunnel through a proxy to the c
 
 ### Dispatcher egress policy (Kubernetes)
 
-Added in 1.3. The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed.
+The dispatcher already checks every destination address itself, so this is a second layer: an optional Kubernetes NetworkPolicy that stops the dispatcher pod reaching cluster-internal ranges even if that check were bypassed.
 
 It is off by default and needs a CNI that enforces NetworkPolicy (Calico, Cilium). It does nothing on kind's default networking.
 

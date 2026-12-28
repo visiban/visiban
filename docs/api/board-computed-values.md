@@ -119,7 +119,7 @@ All fields are optional except as noted in the table (`field` for any aggregate 
     - `label` is over 24 characters;
     - the board is at the cap of the definition's placement: `{"detail": "This board has 8 of 8 swimlane values, the most allowed. Remove one to add another."}` or `{"detail": "This board has 8 of 8 Summary widgets, the most allowed. Remove one to add another."}`.
 - A field or label deleted while the request was in flight answers the same `400` as an id that does not exist.
-- `400 Bad Request` *(since 1.3)* if `show_on_share_link` is `true` on a Summary widget (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`).
+- `400 Bad Request` if `show_on_share_link` is `true` on a Summary widget (`{"show_on_share_link": ["Summary widgets are not shown on share links."]}`).
 - `403 Forbidden` below board admin; `404 Not Found` without access to the board.
 
 ### `PATCH /api/v1/boards/{id}/computed-values/{value_id}/` / `PUT /api/v1/boards/{id}/computed-values/{value_id}/`
@@ -159,7 +159,7 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
 
 Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
 
-*(since 1.3)* Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds. Hold that entry back until the definitions catch up, rather than showing the new number under the old label.
+Each entry carries `version`: the definition [`version`](#computed-values-since-13) its numbers were computed for. A client whose definition list is behind an edit (its `computed_value.updated` not yet received) gets a `version` that differs from the one it holds. Hold that entry back until the definitions catch up, rather than showing the new number under the old label.
 
 ```json
 [

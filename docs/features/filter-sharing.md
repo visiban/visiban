@@ -40,8 +40,6 @@ By default a card must match **every** active filter. Once two or more are activ
 
 ### Labels: all or any
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 On a board with two or more labels, the Label filter's editor in the Filter panel shows **Match labels: All / Any**, the same switch as **Match filters with**, within one filter. It applies once two or more labels are checked (until then it says "applies with 2+ labels").
 
 - **All** (the default) shows cards carrying every checked label; **Any** shows cards carrying at least one.

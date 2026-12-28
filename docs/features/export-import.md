@@ -292,10 +292,10 @@ The line under the checkbox says which applies, for example "Dated around 06/01/
 
     | Resource | Limit |
     |----------|-------|
-    | Cards | 5,000 (500 before 1.3) |
+    | Cards | 5,000 |
     | Columns | 50 |
     | Swimlanes | 100 |
-    | File size | 25 MB by default (10 MB before 1.3); your administrator can change it |
+    | File size | 25 MB by default; your administrator can change it |
 
     A JSON export carries movement history, activity, comments and checklists, so a board with long history hits another limit first: with typical history, the 50,000 rows an import may write at about 2,850 cards, and the default 25 MB file at about 4,700. 5,000 cards fit with little history.
 

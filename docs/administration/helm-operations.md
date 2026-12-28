@@ -650,7 +650,7 @@ helm uninstall visiban --namespace visiban
 
 **What's removed:** every Kubernetes resource the chart created. The chart declares no Helm install hooks, and hook resources are the ones Helm would leave behind.
 
-**Yes, but: PersistentVolumeClaims stay.** The bundled PostgreSQL's PVC comes from its StatefulSet, which Kubernetes never deletes; the media PVC and the backup PVC are annotated `helm.sh/resource-policy: keep` *(1.3+; before 1.3, uninstall deleted the media PVC)*. Delete them by hand to remove all data:
+**Yes, but: PersistentVolumeClaims stay.** The bundled PostgreSQL's PVC comes from its StatefulSet, which Kubernetes never deletes; the media PVC and the backup PVC are annotated `helm.sh/resource-policy: keep` (the media PVC since 1.3). Delete them by hand to remove all data:
 
 ```bash
 kubectl delete pvc -n visiban -l app.kubernetes.io/instance=visiban

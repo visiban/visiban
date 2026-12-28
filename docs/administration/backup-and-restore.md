@@ -5,7 +5,7 @@ Schedule `scripts/backup.sh` (Docker Compose) or the chart's backup CronJob (Kub
 **Why it matters:** Visiban keeps no backups of its own. Board deletion is permanent, and the bundled PostgreSQL is a single instance with no replica. If the disk or volume is lost, the only copy of your boards is the last backup you took.
 
 !!! note "Added in 1.3"
-    Before 1.3, backups were manual `pg_dump` and `tar` commands. 1.3 ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back, and so do parent/child links, planned children's needed-at columns and default child boards.
+    Visiban ships `scripts/backup.sh`, `scripts/restore.sh`, an opt-in Compose scheduler (the `backup` profile), and an opt-in Helm CronJob (`backup.enabled`). CI backs up a seeded Compose install, restores it into a fresh one and checks that boards, cards, movements and attachments come back, and so do parent/child links, planned children's needed-at columns and default child boards.
 
 ## What to back up
 
@@ -38,7 +38,7 @@ The dump is **plain SQL**, so it restores with `psql`, not `pg_restore`. Compose
 
 **Permissions:** sets are created `0700` and their files `0600`. They hold every board, card and attachment. No password is printed or logged.
 
-**A board export is not a backup of the install.** An [export with files](../features/export-import.md#export-with-files) (1.3+) moves one board, with its attachments, to another instance; it is imported as a new board, under the importer's name, with new ids. It leaves out members' accounts, other boards and site settings. Use the backup sets on this page to recover an install, and an export with files to copy or hand over a single board.
+**A board export is not a backup of the install.** An [export with files](../features/export-import.md#export-with-files) moves one board, with its attachments, to another instance; it is imported as a new board, under the importer's name, with new ids. It leaves out members' accounts, other boards and site settings. Use the backup sets on this page to recover an install, and an export with files to copy or hand over a single board.
 
 **Watch out: restore only sets you made.** A dump is SQL run as the database owner, so a set from an unknown source can run commands on the database server. The checksums prove a set is intact, not where it came from. If you need that proof, keep each set's `SHA256SUMS` somewhere the backups are not.
 
@@ -299,7 +299,7 @@ If the backup PVC survived (`helm uninstall` keeps it; see below), skip the copy
 
 ### What `helm uninstall` keeps
 
-- **The media PVC is kept** (`helm.sh/resource-policy: keep`, on by default through `backend.mediaPersistence.keepOnUninstall`). Before 1.3 it was deleted with the release, taking every attachment with it.
+- **The media PVC is kept** since 1.3 (`helm.sh/resource-policy: keep`, on by default through `backend.mediaPersistence.keepOnUninstall`).
 - **The backup PVC is kept** (`backup.persistence.keepOnUninstall`), so uninstalling never deletes the data and its backups together.
 - **The bundled PostgreSQL PVC is kept.** It comes from the StatefulSet's `volumeClaimTemplates`, and Kubernetes never deletes those with the StatefulSet.
 

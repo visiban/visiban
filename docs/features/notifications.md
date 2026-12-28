@@ -43,12 +43,10 @@ Each user can enable or disable individual notification triggers in **Settings �
 | Board invites | On | No | — |
 
 > **Changed in 1.2**
-> Staleness notifications are user-configurable, and always were — they were
-> gated on the **Due date approaching** preference, which is not what that
-> preference says it does. 1.2 splits them apart: staleness now has its own
-> **Card has gone stale** toggle, and **Due date approaching** finally controls
-> the due-date warning it is named after. Your existing setting was copied
-> across on upgrade, so nothing you receive today changes.
+> Staleness notifications have their own **Card has gone stale** toggle, and
+> **Due date approaching** controls only the due-date warning. Your existing
+> **Due date approaching** setting was copied to **Card has gone stale** on
+> upgrade, so nothing you receive changes.
 
 ## Assignment notifications
 
@@ -125,7 +123,7 @@ Pass `--days N` to widen the window. `Card.due_date` is a date, not a timestamp,
 - An assignee who has since lost access to the board is skipped. The assignee field is not cleared when a member is removed, and card titles are board content.
 
 !!! note "Added in 1.2"
-    The due-date notification is new in 1.2. On an
+    On an
     older release the preference toggle is there but has no effect.
 
 ## Card moved notifications
@@ -145,9 +143,8 @@ It appears in the bell dropdown with a **View board →** link, so it is clear t
 ## Comment added notifications
 
 > **Changed in 1.2**
-> Before 1.2 the **Comment on a watched card** toggle was saved but never
-> created a notification. It now works as described below, and can
-> also be delivered by email.
+> The **Comment on a watched card** toggle creates a notification, as
+> described below, and can also be delivered by email.
 
 When someone comments on a card you are **watching**, you get a notification in the bell:
 
@@ -171,7 +168,7 @@ The notice carries a count only (`action_type` `needs_reassignment`, no card), a
 
 Cards that have been in their current column longer than that column's stale threshold are **stale** (*changed in 1.3*, along with the notification text below).
 
-The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards. Only those who have the **Card has gone stale** preference on are notified (it was **Due date approaching** before 1.2 — see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
+The `notify_stale_cards` management command scans all boards and notifies assignees and board admins of stale cards. Only those who have the **Card has gone stale** preference on are notified (see the note in [Notification preferences](#notification-preferences)). A card [waiting until a date](blocked-cards.md#waiting-until) *(1.3+)* is left out until that date, unless an active blocking relation blocks it.
 
 The notification text is `"<card title>" has been in <column> for N days (board: <board name>)`.
 
