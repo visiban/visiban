@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER } from '../components/Board/FilterBar'
@@ -222,6 +222,23 @@ describe('Filter panel type-ahead (#2693)', () => {
       await openPanel(u)
       await u.type(box(), 'card 3')
       expect(active()).toBe(first('Text search'))
+    })
+
+    it.each([
+      ['a value row', 'expansion'],
+      ['a field row', 'due da'],
+      ['the Blocked switch', 'blocked'],
+      ['a lane field row', 'tier'],
+      ['the Text search row', 'card 3'],
+    ])('rings %s while the search input has focus, and drops the ring on blur (#3568)', async (_n, typed) => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      await u.type(box(), typed)
+      const row = active()!
+      expect(row).toHaveClass('ring-1', 'ring-inset', 'ring-primary-emphasis')
+      expect(document.querySelectorAll('[data-fp-result].ring-1')).toHaveLength(1)
+      act(() => box().blur())
+      expect(row).not.toHaveClass('ring-1')
     })
 
     it('is absent, with aria-controls, when nothing is typed or nothing matches', async () => {

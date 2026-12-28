@@ -27,8 +27,8 @@ function PhoneSkeleton() {
       {[40, 52, 32, 44, 36, 48].map((w, i) => (
         <div key={i} aria-hidden="true" className="flex items-center min-h-14 pl-4 pr-3 border-b border-line-subtle last:border-b-0">
           <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <span className="h-3.5 rounded bg-surface-hover motion-safe:animate-pulse" style={{ width: `${w * 2}%`, maxWidth: "100%" }} />
-            <span className="h-3 w-2/3 rounded bg-surface-hover motion-safe:animate-pulse" />
+            <span className="h-3.5 rounded bg-surface-active motion-safe:animate-pulse" style={{ width: `${w * 2}%`, maxWidth: "100%" }} />
+            <span className="h-3 w-2/3 rounded bg-surface-active motion-safe:animate-pulse" />
           </div>
         </div>
       ))}

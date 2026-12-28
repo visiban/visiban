@@ -30,12 +30,16 @@ Usage:
   python3 scripts/kaizen_yield_watch.py --input mrs.json      # offline
   python3 scripts/kaizen_yield_watch.py --self-test
 
-Fails OPEN: any inconclusive GitLab API lookup is a warning and exit 0 -- this
-is signal gathering, not a correctness gate, and must never block an MR.
+Exit codes: 0 the run reached its watermark; 3 partial (a merged-MR lookup
+failed, the page cap was hit, or an unexpected error), in which case nothing is
+folded, filed or written, so a partial result can never be committed (#2688);
+2 a path argument escapes its roots. Issue lookup and filing failures stay a
+warning. The job is schedule-only, so a partial run never blocks an MR.
 """
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -54,6 +58,8 @@ DEFAULT_DECLINED = os.path.join(REPO_ROOT, ".claude", "kaizen-declined.json")
 THRESHOLD = ledger.MIN_RUNS_FOR_VERDICT  # consecutive zero-finding runs
 SHAPES = ("feat", "fix", "docs", "chore")
 STATE_VERSION = 1
+EXIT_PARTIAL = 3
+MAX_PAGES = 100  # a runaway bound (10,000 MRs), not a window: pages stop at the watermark
 
 
 def warn(msg):
@@ -195,38 +201,43 @@ def api(method, url, token, data=None):
 
 
 def fetch_merged(args):
-    """Merged MRs newer than the state watermark. Returns None on API failure."""
+    """Every merged MR newer than the state watermark, or None when that set is incomplete.
+
+    ``updated_after`` the watermark covers every MR merged after it, so a short
+    page means the watermark was reached. Sorted by creation, which does not
+    move while paging (``updated_at`` does, and could skip an MR at a page edge).
+    """
     if args.input:
         with open(resolve_within(cli_roots(), args.input), encoding="utf-8") as fh:
             return json.load(fh)
     base = os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4")
     project = os.environ.get("CI_PROJECT_ID") or urllib.parse.quote(args.project, safe="")
-    token = os.environ.get("KAIZEN_API_TOKEN") or os.environ.get("GITLAB_API_TOKEN")
+    token = (os.environ.get("KAIZEN_API_TOKEN") or os.environ.get("GITLAB_API_TOKEN") or "").strip()  # a newline would be echoed by the header error
     headers = {"PRIVATE-TOKEN": token} if token else {}
     since = urllib.parse.quote(args.since_hint) if args.since_hint else ""
-    mrs = []
+    mrs = {}
     for page in range(1, args.max_pages + 1):
         url = (f"{base}/projects/{project}/merge_requests?state=merged&per_page=100"
-               f"&page={page}&order_by=updated_at&sort=desc"
+               f"&page={page}&order_by=created_at&sort=desc"
                + (f"&updated_after={since}" if since else ""))
         try:
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=30) as resp:
                 batch = json.loads(resp.read().decode())
         except (urllib.error.URLError, ValueError, OSError) as exc:
-            warn(f"could not fetch merged MRs ({exc}); failing open")
+            warn(f"could not fetch merged MRs ({exc}); PARTIAL, watermark not reached")
             return None
-        mrs.extend(batch)
+        mrs.update((m.get("iid"), m) for m in batch)
         if len(batch) < 100:
-            break
-        if page == args.max_pages:
-            warn(f"hit the {args.max_pages}-page cap; MRs may be missing - commit the state artifact more often")
-    return mrs
+            return list(mrs.values())
+    warn(f"PARTIAL: hit the {args.max_pages}-page cap before reaching the watermark; "
+         "re-run with a higher --max-pages")
+    return None
 
 
 def file_issues(found, args, threshold):
     """Opt-in outward action: one issue per candidate, deduped by title."""
-    token = os.environ.get("KAIZEN_API_TOKEN")
+    token = os.environ.get("KAIZEN_API_TOKEN", "").strip()
     base = os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4")
     project = os.environ.get("CI_PROJECT_ID") or urllib.parse.quote(args.project, safe="")
     filed = []
@@ -254,12 +265,12 @@ def file_issues(found, args, threshold):
 
 
 def run(args):
-    """Fail-open advisory run: returns nothing; main() exits 0 (2 only on a path escape)."""
+    """One advisory run: returns the exit code (0, or EXIT_PARTIAL with nothing written)."""
     state = load_state(args.state)
     args.since_hint = state["last_merged_at"]
     mrs = fetch_merged(args)
     if mrs is None:
-        return
+        return EXIT_PARTIAL
     n = fold(state, mrs)
     found = candidates(state, load_declined(args.declined))
     print(f"kaizen-yield-watch: folded {n} newly merged MR(s); watermark "
@@ -282,6 +293,7 @@ def run(args):
             json.dump(state, fh, indent=2, sort_keys=True)
             fh.write("\n")
         print(f"State written to {out_path} (commit it to persist the running count).")
+    return 0
 
 
 def self_test():
@@ -339,7 +351,16 @@ def self_test():
                                 input=inp, file_issues=True, write_state=os.path.join(d, "out.json"),
                                 project="x/y", max_pages=1)
         os.environ.pop("KAIZEN_API_TOKEN", None)
-        check(run(ns) is None and os.path.exists(ns.write_state), "end-to-end run must fail open without a token")
+        check(run(ns) == 0 and os.path.exists(ns.write_state), "end-to-end run must fail open without a token")
+        # A full last page means the watermark was not reached: partial, nothing written.
+        ns.input, ns.write_state = None, os.path.join(d, "partial.json")
+        real, urllib.request.urlopen = urllib.request.urlopen, lambda *a, **k: io.BytesIO(
+            json.dumps([{"iid": i} for i in range(100)]).encode())
+        try:
+            check(run(ns) == EXIT_PARTIAL and not os.path.exists(ns.write_state),
+                  "a run that hits the page cap must report partial and write no state")
+        finally:
+            urllib.request.urlopen = real
     if ok:
         print("kaizen-yield-watch --self-test: OK - fires on a 10-zero streak; ignores n/a, skipped, "
               "deliverables; resets on findings; idempotent; does not pool shapes.")
@@ -353,7 +374,7 @@ def main():
     ap.add_argument("--declined", default=DEFAULT_DECLINED)
     ap.add_argument("--input", help="offline: JSON list of MR objects (iid, merged_at, source_branch, description)")
     ap.add_argument("--project", type=ledger.validate_project, default=ledger.DEFAULT_PROJECT)
-    ap.add_argument("--max-pages", type=int, default=5)
+    ap.add_argument("--max-pages", type=int, default=MAX_PAGES)
     ap.add_argument("--write-state", metavar="FILE")
     ap.add_argument("--file-issues", action="store_true", help="opt-in: file one issue per new candidate")
     ap.add_argument("--self-test", action="store_true")
@@ -361,16 +382,15 @@ def main():
     if args.self_test:
         sys.exit(self_test())
     try:
-        run(args)
-        sys.exit(0)
+        sys.exit(run(args))
     except PathEscapeError as exc:
         # A bad path is operator error, not signal-gathering flakiness: exit
         # non-zero without filing anything rather than failing open.
         print(f"kaizen-yield-watch: {exc}", file=sys.stderr)
         sys.exit(2)
-    except Exception as exc:  # fail open: never block an MR on signal gathering
-        warn(f"unexpected error ({type(exc).__name__}: {exc}); failing open")
-        sys.exit(0)
+    except Exception as exc:  # advisory, but never reported as success
+        warn(f"unexpected error ({type(exc).__name__}: {exc}); PARTIAL")
+        sys.exit(EXIT_PARTIAL)
 
 
 if __name__ == "__main__":

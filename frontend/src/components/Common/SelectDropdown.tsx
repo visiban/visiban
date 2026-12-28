@@ -338,7 +338,7 @@ export default function SelectDropdown<T extends string>({
         }}
         className={`${groupRuns.length > 0 ? "scroll-mt-7 " : ""}w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm transition ${opt.disabled
           ? "cursor-not-allowed text-fg-muted"
-          : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
+          : `group cursor-pointer hover:bg-surface-hover ${i === activeIndex ? "bg-surface-hover ring-1 ring-inset ring-primary-emphasis" : ""} ${opt.value === value ? "text-info" : "text-fg-secondary"}`}`}
       >
         <span className="flex items-start gap-2">
           {/* Non-color selection cue (#2171). Reserves its width on every option so labels stay aligned. */}

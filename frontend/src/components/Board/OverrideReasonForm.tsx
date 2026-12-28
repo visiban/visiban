@@ -69,7 +69,7 @@ export default function OverrideReasonForm({ busy = false, onSubmit, onCancel, e
           onClick={() => { if (!blocked) onSubmit(trimmed); }}
           aria-disabled={blocked}
           aria-describedby={helpId}
-          className="max-sm:min-h-11 text-sm font-medium bg-warning-bg hover:bg-warning-bg-hover text-on-warning px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-warning-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+          className="max-sm:min-h-11 text-sm font-medium bg-warning-bg hover:bg-warning-bg-hover text-on-warning px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-warning aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
         >{busy ? "Moving anyway…" : "Move anyway"}</button>
       </div>
     </div>

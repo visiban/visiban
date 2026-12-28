@@ -1102,7 +1102,7 @@ function FieldEditPanel({
       {pendingTypeChange && (
         <div className="mb-3 flex items-center gap-2 text-xs">
           <span className="text-warning">If cards already have values for this field, the save will be refused. To use a different type, add a new field of that type, then delete this one. Continue?</span>
-          <button onClick={onConfirmTypeChange} className="text-warning hover:underline focus:outline-none focus:ring-2 focus:ring-warning-emphasis rounded">Change type</button>
+          <button onClick={onConfirmTypeChange} className="text-warning hover:underline focus:outline-none focus:ring-2 focus:ring-warning rounded">Change type</button>
           <button onClick={onCancelTypeChange} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded">Cancel</button>
         </div>
       )}

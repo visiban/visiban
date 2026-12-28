@@ -169,7 +169,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
               </div>
             ) : !preview ? (
               <div aria-busy="true" aria-label="Loading the access impact" className="flex flex-col gap-2">
-                {[0, 1, 2].map((i) => <div key={i} className="h-8 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
+                {[0, 1, 2].map((i) => <div key={i} className="h-8 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" />)}
               </div>
             ) : (
               <>

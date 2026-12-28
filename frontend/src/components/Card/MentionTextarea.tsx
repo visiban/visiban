@@ -283,7 +283,7 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
               aria-selected={i === selectedIndex}
               onMouseDown={(e) => { e.preventDefault(); insertMention(u.username); }}
               className={`w-full max-sm:min-h-11 text-left px-3 py-2 text-sm group flex flex-col cursor-pointer hover:bg-surface-hover transition ${
-                i === selectedIndex ? "bg-surface-hover" : ""
+                i === selectedIndex ? "bg-surface-hover ring-1 ring-inset ring-primary-emphasis" : ""
               }`}
             >
               <span className="font-medium text-fg break-all">@{u.username}</span>

@@ -402,7 +402,7 @@ export default function LinksAndFiles(props: Props) {
       )}
       {loadFailed && <div className="mb-2"><SectionLoadFailure what="links and files" attempt={loadFailures} onRetry={retryLoad} /></div>}
       {loading ? (
-        <div className="h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
+        <div className="h-14 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
       ) : items.length === 0 ? (
         // A failed load is not an empty list, and the open form replaces the zone. A reader gets no
         // empty line (#3305): the card collapses an empty section, so this shows only to a writer.

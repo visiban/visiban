@@ -36,7 +36,7 @@ export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
   // filled Danger is kept for the confirm's own action, so the trigger reads lower than the
   // commit. The classes are the ones the group page spelled out on `secondary` before #2504.
   "danger-outline": "px-3 bg-surface border border-danger/40 text-danger font-medium hover:bg-danger/20 hover:text-danger-on-tint focus:ring-danger-emphasis",
-  warning: "px-3 bg-warning-bg hover:bg-warning-bg-hover text-on-warning font-medium focus:ring-warning-emphasis",
+  warning: "px-3 bg-warning-bg hover:bg-warning-bg-hover text-on-warning font-medium focus:ring-warning",
   icon: "shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:ring-primary-emphasis",
 };
 

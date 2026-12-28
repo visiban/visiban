@@ -499,7 +499,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
     />
   );
 
-  const bandTint = color ? { backgroundColor: `color-mix(in srgb, ${color} 12%, rgb(var(--surface)))`, borderColor: `color-mix(in srgb, ${color} 45%, rgb(var(--border)))` } : {};
+  const bandTint = color ? { backgroundColor: `color-mix(in srgb, ${color} 12%, rgb(var(--surface)))`, borderColor: `color-mix(in srgb, ${color} 45%, rgb(var(--border-default)))` } : {};
 
   return (
     <>

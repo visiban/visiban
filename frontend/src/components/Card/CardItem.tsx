@@ -1727,7 +1727,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>
       )}
-      <div id={bodyId} ref={bodyRef} className={`relative ${compact ? `px-2 ${COMPACT_PY[density]} flex flex-col justify-center [@media(pointer:coarse)]:min-h-11` : "py-2 px-2.5"}${bodyOpacityClass && !compact ? ` ${bodyOpacityClass}` : ""}`}>
+      <div id={bodyId} ref={bodyRef} className={`relative ${compact ? `px-2 ${COMPACT_PY[density]} flex flex-col justify-center [@media(pointer:coarse)]:min-h-11` : "py-2 px-2.5"}${bodyOpacityClass && !compact ? ` card-aging-body ${bodyOpacityClass}` : ""}`}>
         {/* #970: the dashed border says it to the eye only. */}
         {isExample && <span className="sr-only">Example card. </span>}
         {/* The word straddles the card's top edge, right of the title's reserve and left of the coarse ⋯, so it overlaps no text or control; aria-hidden because the board's live region announces the move (#2892 ux-review). */}

@@ -127,7 +127,7 @@ function SignalsText({ board, counts, className = "", wipClassName = "", skeleto
     <span className={`block text-fg-secondary tabular-nums ${className}`}>
       {counts.status === "loading" && (
         <span aria-hidden="true" data-testid="signals-skeleton" className={`flex h-4 items-center ${wipClassName}`}>
-          <span className={`h-3 ${skeletonWidth} rounded bg-surface-hover animate-pulse motion-reduce:animate-none`} />
+          <span className={`h-3 ${skeletonWidth} rounded bg-surface-active animate-pulse motion-reduce:animate-none`} />
         </span>
       )}
       {counts.status === "error" && <span className="text-fg-tertiary">Stale, blocked: couldn&apos;t load</span>}
@@ -563,9 +563,9 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     <div data-testid="home-skeleton" role="status" aria-busy="true" className="flex flex-col gap-3">
       <span className="sr-only">Loading boards</span>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-[10px] bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
+        {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-[10px] bg-surface-active animate-pulse motion-reduce:animate-none" />)}
       </div>
-      {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />)}
+      {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" />)}
     </div>
   );
 
@@ -670,7 +670,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           {!stackedRail && !loadingGroups && (listedGroups.length > 0 || loadFailed) && newGroupButton}
         </div>
         {loadingGroups ? (
-          <div className="m-[18px] h-16 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+          <div className="m-[18px] h-16 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" aria-hidden="true" />
         ) : listedGroups.length === 0 ? (
           <div className="px-[18px] pb-[18px]">
             {loadFailed ? <p className="mt-3 text-sm text-fg-secondary">Couldn't load groups.</p> : (

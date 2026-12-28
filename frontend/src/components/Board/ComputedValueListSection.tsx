@@ -17,6 +17,7 @@ import {
   formatComputedValue, previewComputedValue, summaryWidgetMeta,
 } from "../../utils/computedValues";
 import OverflowMenu from "../Layout/OverflowMenu";
+import { buttonClasses } from "../Page/buttonClasses";
 import ModalWrapper from "../shared/ModalWrapper";
 import ComputedValueForm from "./ComputedValueForm";
 import { GripIcon } from "../Layout/shellIcons";
@@ -350,7 +351,7 @@ export default function ComputedValueListSection({ board, isAdmin, values, place
                   disabled={atLimit}
                   aria-describedby={atLimit ? limitId : undefined}
                   onClick={() => { setFormError(null); setLostEdit(null); setEditing("new"); }}
-                  className="min-h-9 px-3 py-1.5 text-sm rounded border border-line text-fg-secondary hover:text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className={buttonClasses("secondary")}
                 >
                   {copy.addButton}
                 </button>

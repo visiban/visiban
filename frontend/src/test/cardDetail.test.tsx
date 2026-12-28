@@ -1376,7 +1376,7 @@ describe('CardDetail', () => {
 
   it('Archive and Delete buttons carry focus rings', () => {
     render(<CardDetail {...defaultProps()} />)
-    expect(screen.getByRole('button', { name: 'Archive card' }).className).toContain('focus:ring-warning-emphasis')
+    expect(screen.getByRole('button', { name: 'Archive card' }).className).toContain('focus:ring-warning')
     expect(screen.getByRole('button', { name: 'Delete card' }).className).toContain('focus:ring-danger-emphasis')
   })
 

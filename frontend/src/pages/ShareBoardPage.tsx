@@ -486,9 +486,9 @@ function ShareBoardSkeleton() {
         <div aria-hidden="true" className="flex gap-3">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="w-[220px] shrink-0 flex flex-col gap-2">
-            <div className="h-9 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />
-            <div className="h-24 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />
-            <div className="h-16 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" />
+            <div className="h-9 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" />
+            <div className="h-24 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" />
+            <div className="h-16 rounded-lg bg-surface-active animate-pulse motion-reduce:animate-none" />
           </div>
         ))}
         </div>

@@ -569,7 +569,7 @@ export default function CommandPalette({
                     onClick={() => activate(item)}
                     onMouseEnter={() => setActiveIndex(i)}
                     className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 flex items-center gap-2 transition ${
-                      isActive ? "bg-surface-hover/60" : "hover:bg-surface-hover/40"
+                      isActive ? "bg-surface-hover/60 ring-1 ring-inset ring-primary-emphasis" : "hover:bg-surface-hover/40"
                     }`}
                   >
                     <span aria-hidden="true" className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded border border-line text-fg-tertiary">
@@ -618,7 +618,7 @@ export default function CommandPalette({
                   onClick={() => activate(item)}
                   onMouseEnter={() => setActiveIndex(i)}
                   className={`w-full text-left px-3 py-1.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 flex items-center gap-2 transition ${
-                    isActive ? "bg-surface-hover/60" : "hover:bg-surface-hover/40"
+                    isActive ? "bg-surface-hover/60 ring-1 ring-inset ring-primary-emphasis" : "hover:bg-surface-hover/40"
                   } ${disabled ? "cursor-not-allowed" : ""}`}
                 >
                   {item.kind === "choice" && item.choice?.dot && (

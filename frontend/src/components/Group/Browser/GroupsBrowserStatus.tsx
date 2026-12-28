@@ -9,7 +9,7 @@ const SKELETON_ROWS = [
   { depth: 1, name: "w-36" }, { depth: 0, name: "w-52" }, { depth: 1, name: "w-44" },
 ] as const;
 
-const BAR = "rounded bg-surface-hover motion-safe:animate-pulse";
+const BAR = "rounded bg-surface-active motion-safe:animate-pulse";
 
 /**
  * Loading placeholder for the tree: same row height and the same fixed

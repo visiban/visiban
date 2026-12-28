@@ -54,8 +54,8 @@ function TilePlaceholder({ label, failed }: { label: string; failed: boolean }) 
         <p className="text-xs text-fg-tertiary">Could not load.</p>
       ) : (
         <div aria-hidden="true" className="flex flex-col gap-2">
-          <div className="h-8 w-16 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
-          <div className="h-8 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
+          <div className="h-8 w-16 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />
+          <div className="h-8 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />
         </div>
       )}
     </div>

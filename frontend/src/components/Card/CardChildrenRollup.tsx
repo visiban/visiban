@@ -249,8 +249,8 @@ export function CardChildrenCountSkeleton() {
   return (
     <span role="status" aria-busy="true" data-testid="card-children-count-loading" className="inline-flex items-center gap-0.5 shrink-0">
       <span className="sr-only">Loading children</span>
-      <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-surface-hover animate-pulse motion-reduce:animate-none" />
-      <span aria-hidden="true" className="h-2.5 w-6 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
+      <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-surface-active animate-pulse motion-reduce:animate-none" />
+      <span aria-hidden="true" className="h-2.5 w-6 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />
     </span>
   );
 }

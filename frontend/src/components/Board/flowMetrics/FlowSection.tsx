@@ -63,7 +63,7 @@ function flowNote(row: ReturnType<typeof buildFlowRow>): string {
 function Loading({ failed }: { failed: boolean }) {
   return failed
     ? <p className="text-sm text-fg-tertiary py-8 text-center">Could not load how work flows.</p>
-    : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
+    : <div aria-hidden="true" className="h-40 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />;
 }
 
 function TableBody({ analytics, mode, onModeChange, days, canExport, timeZone, fromDate, toDate, onOpenCell }: Pick<Props, "analytics" | "mode" | "onModeChange" | "timeZone"> & { days: number; canExport: boolean; fromDate?: string; toDate?: string; onOpenCell?: (col: string, lane: { id: number; name: string }) => (() => void) | null }) {

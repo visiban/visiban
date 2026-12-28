@@ -96,8 +96,8 @@ function BottleneckPanel({
         <p id="analytics-bottleneck-heading" className="text-sm text-fg-tertiary">Could not load the bottleneck.</p>
       ) : (
         <div aria-hidden="true" className="flex flex-col gap-3">
-          <div className="h-6 w-32 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
-          <div className="h-12 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />
+          <div className="h-6 w-32 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />
+          <div className="h-12 rounded bg-surface-active animate-pulse motion-reduce:animate-none" />
         </div>
       )}
     </section>
