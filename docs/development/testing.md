@@ -10,7 +10,7 @@ Visiban ships several layers of automated tests. Run the one that matches what y
 | Backend unit / integration | `backend/<app>/tests/` | `pytest` (Django test runner) | Every model change, serializer change, view change |
 | Frontend unit / component | `frontend/src/test/` | Vitest + React Testing Library | Every component, hook, or utility change |
 | End-to-end | `frontend/e2e/` | Playwright (Chromium) | User-visible flows that span multiple components |
-| End-to-end, real backend | `frontend/e2e-real/` | Playwright (Chromium), own config | The few journeys that must prove browser to database |
+| End-to-end, real backend | `frontend/e2e-real/` | Playwright (Chromium; Connect account also Firefox and WebKit), own config | The few journeys that must prove browser to database |
 | Marketing screenshots (opt-in) | `frontend/e2e/marketing/` | Playwright (Chromium), own config | Only when a product surface changes; never part of the regression run |
 
 ## Backend tests
@@ -126,7 +126,7 @@ Prefer `@testing-library/react` queries in the order:
 Mock API calls at the module boundary with Vitest (`vi.mock('../api/boards')`). Never mock `axios` directly — mock the function that uses it.
 
 ## Real-backend journeys
-`frontend/e2e-real/` holds five Playwright journeys that run against a real backend (#1422). The specs in `frontend/e2e/` mock the API, so they cannot see a serializer and frontend drifting apart. These can.
+`frontend/e2e-real/` holds Playwright journeys that run against a real backend (#1422). The specs in `frontend/e2e/` mock the API, so they cannot see a serializer and frontend drifting apart. These can.
 
 | Journey | What it proves |
 |---|---|
@@ -135,8 +135,19 @@ Mock API calls at the module boundary with Vitest (`vi.mock('../api/boards')`). 
 | Roles | A viewer cannot add or comment; a collaborator comments but cannot move; a member moves |
 | Realtime | A move in one browser appears in another over the WebSocket |
 | Archive | An archived card is gone after a reload |
+| Connect account | Connecting a sign-in provider works with the SPA and API on different origins (#3146) |
 
 No spec in that directory calls `page.route()`.
+
+### Browsers and the split-origin case
+
+The journeys run on Chromium. Connect account also runs on Firefox and WebKit, because it depends on browser behavior: CORS, cookies, the CSRF header and referrer policy. These are Playwright's builds. WebKit is not Safari.
+
+- **Covered:** the SPA and the API on the same hostname and different ports, so different origins on the same site. The SPA document is served with `Referrer-Policy: same-origin`, as the bundled nginx configs send it.
+- **Not covered:** different hostnames such as `app.example.com` and `api.example.com`, which [does not work](../administration/configuration-env-vars.md#split-origin-hostnames). TLS is not covered either.
+- **Preflight:** not asserted directly, because Playwright does not report it in every engine. The cross-origin `POST` with `X-CSRFToken` and credentials cannot succeed unless the preflight passed.
+
+The provider is a stub OpenID Connect server (`e2e-real/stub-idp.mjs`, port 8112, override with `E2E_IDP_PORT`). Only the suite's backend is configured to use it.
 
 ### Run it locally
 
@@ -147,6 +158,7 @@ docker run -d --name visiban-e2e-pg -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e 
 docker run -d --name visiban-e2e-valkey -p 127.0.0.1:26490:6379 valkey/valkey:8-alpine
 
 cd frontend
+npx playwright install chromium firefox webkit   # one-time
 E2E_DATABASE_URL=postgres://postgres:e2e@localhost:25490/e2e \
 E2E_REDIS_URL=redis://localhost:26490/0 \
 E2E_REDIS_CACHE_URL=redis://localhost:26490/1 \
@@ -156,7 +168,7 @@ npx playwright test -c playwright.real.config.ts
 docker rm -f visiban-e2e-pg visiban-e2e-valkey
 ```
 
-The config starts `daphne` on port 8111 (after `migrate`) and a production build served by `vite preview` on port 5273. Override them with `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` if they are taken. `E2E_DATABASE_URL` is required, so a missing variable cannot fall back to `backend/.env`.
+The config starts `daphne` on port 8111 (after `migrate`) and a production build served by `vite preview` on port 5273. The stub provider listens on port 8112. Override them with `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT` and `E2E_IDP_PORT` if they are taken. `E2E_DATABASE_URL` is required, so a missing variable cannot fall back to `backend/.env`.
 
 ### Choices
 
