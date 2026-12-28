@@ -40,14 +40,24 @@ For each **gate** and **diff shape** it tracks the current streak of consecutive
 
 - Each run folds in only MRs merged after the file's `(last_merged_at, last_iid)` watermark, so re-running against an unchanged file never double counts.
 - The job uses the file as its baseline and uploads the updated state as an artifact. Commit it in a chore MR to advance the baseline.
-- If nobody does, the baseline stays stale (see the caveat below before committing it).
+- If nobody does, each run reads more pages, and the committed copy gives old streaks.
 
 **Role of the committed copy (settled in #2686).**
 
-- It is live *baseline*, not a seed: `kaizen_yield_watch.py` reads it by default (`--state`, `DEFAULT_STATE`), as does `kaizen_fastpath_proposal.py`, and `scripts/tests/kaizen_yield_watch.test.sh` validates its shape, so it must not be deleted. It goes stale whenever nobody commits the artifact (its watermark was !925, 2026-09-26, while the schedule job kept passing).
-- To refresh it, download the `kaizen-yield-state.json` artifact from the latest scheduled `kaizen-yield-watch` job, copy it over `.claude/kaizen-yield-state.json`, and commit it in a chore MR. **Caveat:** the script fetches merged MRs newest-first, 100 per page, up to `--max-pages` (default 5), and the CI job passes no `--max-pages`.
-- Roughly 1,200 MRs have merged since the committed watermark, so every run hits the cap, logs `hit the 5-page cap; MRs may be missing`, and drops the oldest MRs after the watermark; committing that artifact would advance the watermark past them permanently. Only commit the artifact when the job log does NOT contain that page-cap warning.
-- The cap and the catch-up are tracked in #2688. Only the artifact reflects current state; do not read the committed copy for current streaks.
+It is the live *baseline*, not a seed: `kaizen_yield_watch.py` reads it by default (`--state`, `DEFAULT_STATE`), as does `kaizen_fastpath_proposal.py`, and `scripts/tests/kaizen_yield_watch.test.sh` validates its shape, so it must not be deleted. Read the job artifact, not the committed copy, for current streaks.
+
+<a id="refreshing"></a>
+
+**Refresh it** at each dot-release close, or sooner when `kaizen_fastpath_proposal.py` warns that the watermark is over 30 days old:
+
+1. Download the `kaizen-yield-state.json` artifact from the latest scheduled `kaizen-yield-watch` job.
+2. Copy it over `.claude/kaizen-yield-state.json` and commit it in a chore MR.
+
+A partial run writes no artifact, so any artifact that exists is safe to commit (#2688). The refresh is manual on purpose: a scheduled job that opens the MR would need a stored token with write access to the repository, for a file that only needs to move a few times per release.
+
+## Partial runs
+
+The script pages through merged MRs updated since the watermark until it reaches the last page. When it cannot (a GitLab API error, the 100-page runaway bound, or an unexpected error), it exits **3**: nothing is folded, filed or written. The job sets `allow_failure: exit_codes: 3`, so a partial run shows as a warning rather than a pass, and any other failure (such as the self-test) turns the job red. Raise `--max-pages` if the bound is ever the cause.
 
 ## Argument validation
 
@@ -65,7 +75,7 @@ See [CI gate scripts and path containment](../development/ci-gates.md#path-conta
 
 - **Why daily:** it's more often than needed, but it's one small job in a pipeline that runs anyway. A separate weekly schedule would spawn a whole extra full pipeline just for this report.
 - **No double counting:** each run folds only MRs past the committed watermark.
-- **Fails open:** the job is `allow_failure: true`, and an inconclusive GitLab API lookup is a warning and exit 0, matching `scripts/check-suppression-issues.sh`.
+- **Never blocks an MR:** the job runs only on a schedule. A failed merged-MR lookup is a [partial run](#partial-runs); a failed issue lookup or filing is only a warning.
 
 ## Auto-filing issues (opt-in)
 

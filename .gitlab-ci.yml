@@ -4848,7 +4848,8 @@ kaizen-yield-watch:
   stage: lint
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  allow_failure: true
+  allow_failure:
+    exit_codes: 3  # partial run (#2688): a warning, never a pass; other failures are red
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $KAIZEN_YIELD_WATCH == "true"'
   script:

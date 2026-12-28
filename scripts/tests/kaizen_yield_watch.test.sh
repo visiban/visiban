@@ -4,7 +4,7 @@
 # Unit test for scripts/kaizen_yield_watch.py (#1144) - the incremental,
 # continuous half of /kaizen. No network: uses --input fixtures. Verifies the
 # threshold, the n/a / skipped / 0-findings distinction, the incremental
-# watermark, dry-run default, and fail-open behavior.
+# watermark, dry-run default, and partial-run behavior.
 #
 # Run: bash scripts/tests/kaizen_yield_watch.test.sh
 set -euo pipefail
@@ -81,6 +81,12 @@ check "--self-test passes" "$(python3 "$WATCH" --self-test >/dev/null 2>&1 && ec
 # a --declined path outside the allowed roots must fail loudly (not fall back to "nothing declined")
 rc=0; python3 "$WATCH" --state "$TMP/none.json" --declined /etc/passwd --input "$TMP/ten_zero.json" >/dev/null 2>&1 || rc=$?
 check "declined path escape exits 2" "$([ "$rc" -eq 2 ] && echo 0 || echo 1)"
+
+# A run that cannot reach its watermark is partial: exit 3 and no state file (#2688).
+rc=0; CI_API_V4_URL="http://127.0.0.1:9" python3 "$WATCH" --state "$TMP/state.json" --declined "$TMP/none.json" \
+  --write-state "$TMP/partial.json" >/dev/null 2>&1 || rc=$?
+check "failed fetch exits 3" "$([ "$rc" -eq 3 ] && echo 0 || echo 1)"
+check "failed fetch writes no state" "$([ ! -e "$TMP/partial.json" ] && echo 0 || echo 1)"
 
 echo ""
 if [[ "$fail" -eq 0 ]]; then echo "kaizen_yield_watch.test.sh: all $pass checks passed"; else echo "kaizen_yield_watch.test.sh: $fail failed, $pass passed"; exit 1; fi

@@ -1,46 +1,182 @@
 {
-  "last_iid": 925,
-  "last_merged_at": "2026-09-26T19:39:56.057Z",
+  "last_iid": 2678,
+  "last_merged_at": "2026-12-28T02:00:05.978Z",
   "pairs": {
     "api-docs|feat": {
+      "evidence": [],
+      "positive": 131,
+      "runs": 171,
+      "streak": 0,
+      "zero": 40
+    },
+    "api-docs|fix": {
       "evidence": [
-        915,
-        920
+        2634
       ],
-      "positive": 8,
-      "runs": 11,
-      "streak": 2,
-      "zero": 3
+      "positive": 10,
+      "runs": 14,
+      "streak": 1,
+      "zero": 4
     },
     "architect|feat": {
       "evidence": [],
-      "positive": 22,
-      "runs": 22,
+      "positive": 96,
+      "runs": 109,
+      "streak": 0,
+      "zero": 13
+    },
+    "architect|fix": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
       "streak": 0,
       "zero": 0
     },
+    "broadcast-check/fix-diff|feat": {
+      "evidence": [
+        1555
+      ],
+      "positive": 0,
+      "runs": 1,
+      "streak": 1,
+      "zero": 1
+    },
     "broadcast-check|feat": {
       "evidence": [],
-      "positive": 7,
+      "positive": 78,
+      "runs": 160,
+      "streak": 0,
+      "zero": 82
+    },
+    "broadcast-check|fix": {
+      "evidence": [
+        2141,
+        2504,
+        2583
+      ],
+      "positive": 3,
       "runs": 9,
+      "streak": 3,
+      "zero": 6
+    },
+    "completeness-check/fix-diff-2|feat": {
+      "evidence": [],
+      "positive": 4,
+      "runs": 5,
+      "streak": 0,
+      "zero": 1
+    },
+    "completeness-check/fix-diff|chore": {
+      "evidence": [
+        2180,
+        2680
+      ],
+      "positive": 1,
+      "runs": 3,
+      "streak": 2,
+      "zero": 2
+    },
+    "completeness-check/fix-diff|docs": {
+      "evidence": [],
+      "positive": 3,
+      "runs": 5,
       "streak": 0,
       "zero": 2
     },
-    "dependency|feat": {
+    "completeness-check/fix-diff|feat": {
+      "evidence": [],
+      "positive": 201,
+      "runs": 349,
+      "streak": 0,
+      "zero": 148
+    },
+    "completeness-check/fix-diff|fix": {
+      "evidence": [
+        2639,
+        2656
+      ],
+      "positive": 12,
+      "runs": 23,
+      "streak": 2,
+      "zero": 11
+    },
+    "completeness-check/fix-diff|other": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "completeness-check/round-2|feat": {
       "evidence": [],
       "positive": 2,
-      "runs": 4,
+      "runs": 2,
+      "streak": 0,
+      "zero": 0
+    },
+    "completeness-check/round-2|fix": {
+      "evidence": [],
+      "positive": 2,
+      "runs": 2,
+      "streak": 0,
+      "zero": 0
+    },
+    "completeness-check|chore": {
+      "evidence": [],
+      "positive": 11,
+      "runs": 13,
       "streak": 0,
       "zero": 2
+    },
+    "completeness-check|docs": {
+      "evidence": [],
+      "positive": 43,
+      "runs": 46,
+      "streak": 0,
+      "zero": 3
+    },
+    "completeness-check|feat": {
+      "evidence": [],
+      "positive": 1346,
+      "runs": 1425,
+      "streak": 0,
+      "zero": 79
+    },
+    "completeness-check|fix": {
+      "evidence": [],
+      "positive": 105,
+      "runs": 110,
+      "streak": 0,
+      "zero": 5
+    },
+    "completeness-check|other": {
+      "evidence": [],
+      "positive": 2,
+      "runs": 2,
+      "streak": 0,
+      "zero": 0
+    },
+    "dependency|feat": {
+      "evidence": [
+        2005,
+        1996,
+        2034
+      ],
+      "positive": 6,
+      "runs": 27,
+      "streak": 3,
+      "zero": 21
     },
     "dependency|fix": {
       "evidence": [
-        900
+        900,
+        1031,
+        2245
       ],
       "positive": 1,
-      "runs": 2,
-      "streak": 1,
-      "zero": 1
+      "runs": 4,
+      "streak": 3,
+      "zero": 3
     },
     "duplicate-check|fix": {
       "evidence": [
@@ -51,95 +187,340 @@
       "streak": 1,
       "zero": 1
     },
-    "enterprise-check|feat": {
+    "enterprise-check|docs": {
       "evidence": [],
-      "positive": 2,
-      "runs": 2,
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "enterprise-check|feat": {
+      "evidence": [
+        2659
+      ],
+      "positive": 3,
+      "runs": 5,
+      "streak": 1,
+      "zero": 2
+    },
+    "migration-check/rescue|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
       "streak": 0,
       "zero": 0
     },
     "migration-check|feat": {
+      "evidence": [],
+      "positive": 38,
+      "runs": 137,
+      "streak": 0,
+      "zero": 99
+    },
+    "migration-check|fix": {
       "evidence": [
-        914,
-        915
+        2584
       ],
-      "positive": 2,
-      "runs": 12,
-      "streak": 2,
-      "zero": 10
+      "positive": 1,
+      "runs": 5,
+      "streak": 1,
+      "zero": 4
     },
     "perf-bench|feat": {
       "evidence": [
-        889
+        889,
+        1975
+      ],
+      "positive": 0,
+      "runs": 2,
+      "streak": 2,
+      "zero": 2
+    },
+    "perf-check/fix-diff|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "perf-check|feat": {
+      "evidence": [],
+      "positive": 215,
+      "runs": 412,
+      "streak": 0,
+      "zero": 197
+    },
+    "perf-check|fix": {
+      "evidence": [
+        2608,
+        2625
+      ],
+      "positive": 10,
+      "runs": 33,
+      "streak": 2,
+      "zero": 23
+    },
+    "perf-check|other": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "rbac-check/fix-diff|feat": {
+      "evidence": [
+        1681
+      ],
+      "positive": 1,
+      "runs": 2,
+      "streak": 1,
+      "zero": 1
+    },
+    "rbac-check/fix-diff|fix": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "rbac-check|chore": {
+      "evidence": [
+        2568
       ],
       "positive": 0,
       "runs": 1,
       "streak": 1,
       "zero": 1
     },
-    "perf-check|feat": {
-      "evidence": [],
-      "positive": 14,
-      "runs": 20,
-      "streak": 0,
-      "zero": 6
-    },
     "rbac-check|feat": {
-      "evidence": [
-        915
-      ],
-      "positive": 12,
-      "runs": 20,
-      "streak": 1,
-      "zero": 8
-    },
-    "regression-check|feat": {
       "evidence": [],
-      "positive": 26,
-      "runs": 47,
+      "positive": 173,
+      "runs": 424,
       "streak": 0,
-      "zero": 21
+      "zero": 251
     },
-    "regression-check|fix": {
+    "rbac-check|fix": {
       "evidence": [
-        901,
-        922,
-        925
+        2625
       ],
-      "positive": 3,
-      "runs": 7,
-      "streak": 3,
-      "zero": 4
-    },
-    "security-review|feat": {
-      "evidence": [
-        919
-      ],
-      "positive": 18,
-      "runs": 24,
+      "positive": 29,
+      "runs": 56,
       "streak": 1,
-      "zero": 6
+      "zero": 27
     },
-    "ux-design|feat": {
+    "rbac-check|other": {
+      "evidence": [
+        2138
+      ],
+      "positive": 0,
+      "runs": 1,
+      "streak": 1,
+      "zero": 1
+    },
+    "regression-check/fix-commit|feat": {
+      "evidence": [
+        1290
+      ],
+      "positive": 0,
+      "runs": 1,
+      "streak": 1,
+      "zero": 1
+    },
+    "regression-check/fix-diff|feat": {
       "evidence": [],
       "positive": 7,
-      "runs": 8,
+      "runs": 20,
+      "streak": 0,
+      "zero": 13
+    },
+    "regression-check/fix-diff|fix": {
+      "evidence": [
+        1537,
+        1539
+      ],
+      "positive": 0,
+      "runs": 2,
+      "streak": 2,
+      "zero": 2
+    },
+    "regression-check/fix-round|feat": {
+      "evidence": [
+        2079
+      ],
+      "positive": 0,
+      "runs": 1,
+      "streak": 1,
+      "zero": 1
+    },
+    "regression-check/rescue|feat": {
+      "evidence": [
+        1972
+      ],
+      "positive": 0,
+      "runs": 1,
+      "streak": 1,
+      "zero": 1
+    },
+    "regression-check|chore": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 6,
+      "streak": 0,
+      "zero": 5
+    },
+    "regression-check|docs": {
+      "evidence": [],
+      "positive": 4,
+      "runs": 5,
       "streak": 0,
       "zero": 1
     },
-    "ux-review|feat": {
+    "regression-check|feat": {
       "evidence": [],
-      "positive": 14,
-      "runs": 14,
+      "positive": 576,
+      "runs": 1309,
+      "streak": 0,
+      "zero": 733
+    },
+    "regression-check|fix": {
+      "evidence": [
+        2639,
+        2656
+      ],
+      "positive": 44,
+      "runs": 114,
+      "streak": 2,
+      "zero": 70
+    },
+    "regression-check|other": {
+      "evidence": [],
+      "positive": 2,
+      "runs": 2,
       "streak": 0,
       "zero": 0
     },
-    "voc|feat": {
+    "security-review/fix-diff|feat": {
+      "evidence": [
+        1559,
+        1610,
+        1611,
+        1639,
+        1677,
+        1681,
+        2422
+      ],
+      "positive": 0,
+      "runs": 7,
+      "streak": 7,
+      "zero": 7
+    },
+    "security-review|docs": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "security-review|feat": {
+      "evidence": [
+        2677,
+        2678
+      ],
+      "positive": 287,
+      "runs": 538,
+      "streak": 2,
+      "zero": 251
+    },
+    "security-review|fix": {
+      "evidence": [],
+      "positive": 48,
+      "runs": 75,
+      "streak": 0,
+      "zero": 27
+    },
+    "security-review|other": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "threat-model|feat": {
       "evidence": [],
       "positive": 5,
       "runs": 5,
       "streak": 0,
       "zero": 0
+    },
+    "ux-design|feat": {
+      "evidence": [],
+      "positive": 35,
+      "runs": 49,
+      "streak": 0,
+      "zero": 14
+    },
+    "ux-review/2193|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "ux-review/fix-diff|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "ux-review/re-pass|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "ux-review/toolbar|feat": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "ux-review|feat": {
+      "evidence": [],
+      "positive": 497,
+      "runs": 527,
+      "streak": 0,
+      "zero": 30
+    },
+    "ux-review|fix": {
+      "evidence": [],
+      "positive": 6,
+      "runs": 6,
+      "streak": 0,
+      "zero": 0
+    },
+    "voc|docs": {
+      "evidence": [],
+      "positive": 1,
+      "runs": 1,
+      "streak": 0,
+      "zero": 0
+    },
+    "voc|feat": {
+      "evidence": [],
+      "positive": 17,
+      "runs": 18,
+      "streak": 0,
+      "zero": 1
+    },
+    "voice-of-customer|feat": {
+      "evidence": [],
+      "positive": 6,
+      "runs": 7,
+      "streak": 0,
+      "zero": 1
     }
   },
   "proposed": [],
