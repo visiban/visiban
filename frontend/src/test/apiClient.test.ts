@@ -112,6 +112,22 @@ describe('API client', () => {
       vi.restoreAllMocks()
     })
 
+    it('uses the last shared-domain cookie, as Django does (#3579)', async () => {
+      // Two of them exist after CSRF_COOKIE_DOMAIN changes value.
+      const client = await getClient()
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('csrftoken_shared=old; other=1; csrftoken_shared=new')
+      let sent: unknown
+      await client.get('/x', {
+        baseURL: `http://api.${window.location.hostname}`,
+        adapter: async (config) => {
+          sent = config.headers['X-CSRFToken']
+          return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+        },
+      })
+      expect(sent).toBe('new')
+      vi.restoreAllMocks()
+    })
+
     it('does not include X-CSRFToken when no csrftoken cookie', async () => {
       const client = await getClient()
       const config: InternalAxiosRequestConfig = {

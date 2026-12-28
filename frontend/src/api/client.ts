@@ -12,10 +12,10 @@ client.interceptors.request.use((config) => {
   // (#3579), which is only for an API on another hostname. It wins only there,
   // so that on one hostname a neighbor's cookie on a parent domain never does.
   const split = new URL(config.baseURL || "", window.location.href).hostname !== window.location.hostname;
-  const plain = document.cookie.match(/(^| )csrftoken=([^;]+)/);
-  const shared = document.cookie.match(/(^| )csrftoken_shared=([^;]+)/);
-  const match = split ? (shared ?? plain) : (plain ?? shared);
-  const csrfToken = match ? match[2] : null;
+  const plain = document.cookie.match(/(?:^| )csrftoken=([^;]+)/)?.[1];
+  // A changed CSRF_COOKIE_DOMAIN leaves two; Django reads the last one.
+  const shared = [...document.cookie.matchAll(/(?:^| )csrftoken_shared=([^;]+)/g)].at(-1)?.[1];
+  const csrfToken = split ? (shared ?? plain) : (plain ?? shared);
   if (csrfToken) config.headers["X-CSRFToken"] = csrfToken;
   if (config.data instanceof FormData) {
     delete config.headers["Content-Type"];

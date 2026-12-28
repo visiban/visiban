@@ -79,9 +79,10 @@ Only the first three are required. The rest default to safe local values, but pr
     - **What it fixes:** without it, sign-in succeeds but saving changes fails with `403 CSRF token missing`, because the web app cannot read a cookie that the other hostname set.
     - **Value:** the parent domain both hostnames share, with no scheme or port. For `app.example.com` and `api.example.com`, set `CSRF_COOKIE_DOMAIN=example.com`. Two unrelated domains cannot work. A value that is not a domain name stops startup, and `manage.py check` warns (`accounts.W005`) when no trusted origin is under it. Do not use a public suffix such as `co.uk`: browsers reject the cookie.
     - **Also set:** `ALLOWED_HOSTS` to the API hostname, and `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to the web app's origin.
-    - **Trade-off:** every subdomain of that domain can read or overwrite the CSRF token. Do not set it if you do not control every one of them. Two Visiban installs under one parent domain would share the cookie and break each other's saves. Only the CSRF cookie is shared: the session cookie stays on the API hostname.
+    - **Trade-off:** every subdomain of that domain can read or overwrite the CSRF token. Do not set it if you do not control every one of them. Two Visiban installs under one parent domain with the same value share the token, and saves keep working. With different, nested values (`example.com` and `corp.example.com`), saves can break. Only the CSRF cookie is shared: the session cookie stays on the API hostname.
     - **Cookie name:** with the setting on, the CSRF cookie is named `csrftoken_shared`. A client of your own that signs in with a session must read that name.
     - **Existing sign-ins:** no need to clear cookies. The web app's next page load gets the shared cookie.
+    - **Changing the value:** browsers keep the old value's cookie beside the new one. The web app and the server both use the last one listed, but a browser may not list the two in the same order for both. If saving then fails with `403`, clear the site's cookies.
     - **Turning it off again:** the server goes back to the `csrftoken` cookie. A browser that has only `csrftoken_shared` cannot save until its user clears the site's cookies.
     - Helm: `backend.settings.csrfCookieDomain`.
 - **`EMAIL_VERIFICATION`:**
