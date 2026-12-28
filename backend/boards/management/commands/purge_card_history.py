@@ -193,6 +193,24 @@ def _redact_override(data):
     return data
 
 
+def _redact_gate_transitions(data):
+    """Null the free text of a ``card.moved`` frame's ``gate_transitions`` (#1102).
+
+    ``reason`` is what the mover typed when sending the card back, and
+    ``card_title`` the title snapshot; the ``CardGateTransition`` rows holding
+    the same text are deleted. Who, when and which sub-column stay, like the
+    movement's.
+    """
+    rows = data.get("gate_transitions")
+    if not isinstance(rows, list):
+        return data
+    return {**data, "gate_transitions": [
+        {k: (None if k in ("card_title", "reason") else v) for k, v in row.items()}
+        if isinstance(row, dict) else None
+        for row in rows
+    ]}
+
+
 def redact_card_event_payload(event, data):
     """Return the stored *data* of a card feed event with card content nulled.
 
@@ -216,7 +234,7 @@ def redact_card_event_payload(event, data):
             out["movement"] = {
                 k: (None if k in _MOVEMENT_CONTENT_KEYS else v) for k, v in movement.items()
             }
-        return _redact_override(out)
+        return _redact_gate_transitions(_redact_override(out))
     return data
 
 

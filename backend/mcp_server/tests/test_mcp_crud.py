@@ -1091,6 +1091,22 @@ class MoveCardTests(CrudToolsTestCase):
         card.refresh_from_db()
         self.assertEqual(card.column_id, self.other_column.id)
 
+    def test_gate_reason_is_recorded_when_the_card_goes_back(self):
+        from boards.models import SubColumn
+
+        for i, name in enumerate(["Doing", "Ready"]):
+            SubColumn.objects.create(column=self.column, position=i, name=name)
+        card = _make_card(self.column, self.swimlane, title="Reworked")
+        args = {"card_id": card.id, "to_column_id": self.column.id}
+        passed = self._call("move_card", self.write_token, gates_passed=1, gate_reason="n/a", **args)
+        self.assertEqual(passed["gate_transitions"][0]["reason"], "")
+        back = self._call("move_card", self.write_token, gates_passed=0, gate_reason=" Needs rework ", **args)
+        self.assertEqual(
+            [(t["kind"], t["reason"]) for t in back["gate_transitions"]], [("reopen", "Needs rework")],
+        )
+        refused = self._call("move_card", self.write_token, gates_passed=0, gate_reason="x" * 501, **args)
+        self.assertEqual(refused["error"]["code"], "invalid_gate_reason")
+
     def test_omitted_swimlane_keeps_the_lane_another_user_set(self):
         from unittest.mock import patch
 
@@ -2274,6 +2290,7 @@ class ToolResultEnvelopeTests(CrudToolsTestCase):
             "card_id", "to_column_id", "to_swimlane_id", "position",
             "version",  # optional, #1974
             "gates_passed",  # optional, #1102
+            "gate_reason",  # optional, #1102
         })
         self.assertEqual(schemas["move_card"]["required"], ["card_id"])
         for tool in tools_:

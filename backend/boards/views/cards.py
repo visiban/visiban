@@ -1739,6 +1739,15 @@ class CardViewSet(viewsets.ModelViewSet):
                         "invalid value is a 400 `invalid_gates_passed`."
                     ),
                 ),
+                "gate_reason": serializers.CharField(
+                    required=False, allow_null=True, allow_blank=True, max_length=500,
+                    help_text=(
+                        "Since 1.3 (#1102): why the card goes back a sub-column. Stored as "
+                        "`reason` on each `reopen` gate transition the move writes, and "
+                        "visible to everyone on the board; ignored when the move reopens "
+                        "none. Leading and trailing spaces are removed."
+                    ),
+                ),
             },
         ),
         responses={
@@ -1755,7 +1764,9 @@ class CardViewSet(viewsets.ModelViewSet):
                 description=(
                     "`version` or `position` was supplied but was not an integer; or "
                     "`invalid_gates_passed` (#1102): `gates_passed` is not an integer, is "
-                    "negative, or is past the target column's last sub-column."
+                    "negative, or is past the target column's last sub-column; or "
+                    "`invalid_gate_reason` (#1102): `gate_reason` is not a string, is over "
+                    "500 characters or holds a NUL byte."
                 ),
                 response=inline_serializer(
                     name="CardMoveVersionTypeError",
@@ -1898,6 +1909,7 @@ class CardViewSet(viewsets.ModelViewSet):
             render=render,
             # Passed raw for the same reason as ``version`` (#1102).
             gates_passed=request.data.get("gates_passed"),
+            gate_reason=request.data.get("gate_reason"),
         )
         return Response(result.payload)
 

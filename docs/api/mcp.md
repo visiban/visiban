@@ -337,6 +337,7 @@ Most errors also carry a human-readable `detail`. Exactly seven codes do not: `w
 | `invalid_version` | Reserved: the supplied `version` is not an integer |
 | `invalid_position` | Reserved: the supplied move `position` is not an integer |
 | `invalid_gates_passed` | `move_card`: `gates_passed` (since 1.3) is not an integer, is negative, or is past the target stage's last sub-column. |
+| `invalid_gate_reason` | `move_card`: `gate_reason` (since 1.3) is over 500 characters or holds a NUL byte. |
 | `analytics_busy` | No analytics slot is free on this server right now |
 | `analytics_timeout` | The call ran longer than one analytics request may on this server |
 | `analytics_too_large` | The request needs more of the board's movement history than one analytics request may hold |

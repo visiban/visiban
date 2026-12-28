@@ -3462,7 +3462,7 @@ describe('CardDetail', () => {
     })
 
     // useBoard.moveCard never rejects — it reports failure as { ok: false, error } (#1761).
-    const submitMove = async (onMoveCard: (...a: (number | undefined)[]) => Promise<MoveOutcome | void>) => {
+    const submitMove = async (onMoveCard: (...a: (number | string | undefined)[]) => Promise<MoveOutcome | void>) => {
       const board = makeBoardWithTwoCols()
       const user = userEvent.setup()
       const { container } = render(<CardDetail {...defaultProps()} board={board} onMoveCard={onMoveCard} />)
@@ -7525,6 +7525,20 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(column).toHaveTextContent('Disc: Ready')
     await userEvent.click(move)
     expect(props.onMoveCard).toHaveBeenCalledWith(1, 13, 20, 9999, 0)
+  })
+
+  it('offers an optional reason for a move back a sub-column and sends it (#1102)', async () => {
+    const onMoveCard = vi.fn().mockResolvedValue({ ok: true })
+    const base = defaultProps()
+    const props = { ...base, onMoveCard: onMoveCard as never, card: { ...base.card, column: 13, gates_passed: 1 } }
+    render(<CardDetail {...props} board={full} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Move card: in / }))
+    const column = within(document.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[1]
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(column, 'Disc: Doing')
+    await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Scope changed ')
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    expect(onMoveCard).toHaveBeenCalledWith(1, 13, 20, 9999, 0, 'Scope changed')
   })
 
   it('falls back when the picked sub-column is removed', async () => {

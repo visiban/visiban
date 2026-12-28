@@ -1875,6 +1875,26 @@ describe('useBoard', () => {
     expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 11, swimlane_id: 20, position: 0, override_reason: 'Again' }, true)
   })
 
+  it('sends gate_reason only when given one, and keeps it when a refused move is replayed (#1102)', async () => {
+    const board = makeBoard()
+    mockGetBoardFull.mockResolvedValue(board)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], position: 0 } })
+    await act(async () => { await result.current.moveCard(100, 11, 20, 0, 0) })
+    expect(mockMoveCard.mock.lastCall![2]).not.toHaveProperty('gate_reason')
+    mockMoveCard.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'swimlane_wip_limit_exceeded', swimlane_name: 'EMEA', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
+    })
+    await act(async () => { await result.current.moveCard(100, 11, 20, 0, 0, 'Rework') })
+    expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ gates_passed: 0, gate_reason: 'Rework' })
+    await act(async () => { await result.current.forceMoveCard() })
+    expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ gates_passed: 0, gate_reason: 'Rework' })
+    await act(async () => { await result.current.forceMoveCardTo(100, 11, 20, 0, 0, undefined, 'Again') })
+    expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ gate_reason: 'Again' })
+    expect(mockMoveCard.mock.lastCall![2]).not.toHaveProperty('override_reason')
+  })
+
   it('forceMoveCard rolls back and surfaces a generic move_failed when the retry fails with an unknown code', async () => {
     const board = makeBoard()
     mockGetBoardFull.mockResolvedValue(board)

@@ -249,13 +249,15 @@ export function activityLabel(
  * delete); one with no name falls back to its 1-based position.
  */
 export function gateTransitionLabel(
-  g: Pick<CardGateTransition, "kind" | "column_name" | "sub_column_name" | "to_index" | "cause">,
+  g: Pick<CardGateTransition, "kind" | "column_name" | "sub_column_name" | "to_index" | "cause"> & { reason?: string },
 ): string {
   const where = gateWhere(g);
   // A stage-settings remap is a system change, not a person moving the card,
   // so it never uses a user-action verb (Jordan reads this in retrospectives).
   if (g.cause === "stage_edited") return `Now in ${where} (column edited)`;
-  return g.kind === "reopen" ? `Moved back to ${where}` : `Moved to ${where}`;
+  if (g.kind !== "reopen") return `Moved to ${where}`;
+  // The mover's optional reason (#1102), worded as an override's is.
+  return g.reason ? `Moved back to ${where}. Reason: ${g.reason}` : `Moved back to ${where}`;
 }
 
 function gateWhere(

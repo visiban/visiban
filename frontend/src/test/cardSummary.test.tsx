@@ -785,6 +785,35 @@ describe('CardSummary on a gated stage (#2278)', () => {
     expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 1)
   })
 
+  it('offers an optional reason only for a move back a sub-column, and sends it trimmed (#1102)', async () => {
+    const p = setup({ board: gatedBoard, card: { ...gatedCard, gates_passed: 1 } as unknown as Card })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    const select = screen.getByLabelText(/, Column$/)
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(select, 'Qualified: Doing')
+    await userEvent.type(screen.getByLabelText('Reason (optional)'), ' Budget not confirmed ')
+    // A place that reopens nothing hides the box and never sends what was typed.
+    pickOption(select, 'Discovery')
+    expect(screen.queryByLabelText('Reason (optional)')).toBeNull()
+    pickOption(select, 'Qualified: Doing')
+    await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+    expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 0, 'Budget not confirmed')
+  })
+
+  it('moves back with no reason in one press, and keeps the reason on a forced retry (#1102)', async () => {
+    const refusal = { isAxiosError: true, response: { status: 409, data: { code: 'swimlane_wip_limit_exceeded', swimlane_name: 'EMEA', column_name: 'Qualified', wip_limit: 2, current_count: 2 } } }
+    const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
+    const p = setup({ board: { ...gatedBoard, current_user_role: 'admin' } as unknown as BoardFull, card: { ...gatedCard, gates_passed: 1 } as unknown as Card, onForceMoveCard,
+      onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: refusal }) })
+    await userEvent.click(screen.getByRole('button', { name: /^Move to/ }))
+    pickOption(screen.getByLabelText(/, Column$/), 'Qualified: Doing')
+    await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
+    expect(p.onMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 0)
+    await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Rework')
+    await userEvent.click(await screen.findByRole('button', { name: /Move anyway/ }))
+    expect(onForceMoveCard).toHaveBeenCalledWith(9, 2, 5, 9999, 0, undefined, 'Rework')
+  })
+
   it('marks the current sub-column with aria-current only, in a list (G7)', () => {
     setup({ board: gatedBoard, card: gatedCard })
     const list = screen.getByTestId('card-summary-sub-columns')

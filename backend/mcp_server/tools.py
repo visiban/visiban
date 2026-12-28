@@ -1169,7 +1169,7 @@ def create_card(*, board_id, column_id, swimlane_id, title, description=None,
 
 
 def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, version=None,
-              gates_passed=None):
+              gates_passed=None, gate_reason=None):
     """Move a card to a new column, swimlane, and/or position.
 
     At least one of ``to_column_id``/``to_swimlane_id`` is required; the other
@@ -1198,6 +1198,8 @@ def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, ve
     the same service argument: omitted keeps the card's sub-column within its
     column and starts it at 0 in a new one. When the move crosses a gate the
     result carries ``gate_transitions`` in the REST shape (Rule 10).
+    ``gate_reason`` is the REST move's optional reason for going back, stored on
+    each gate the move reopens and ignored when it reopens none.
     """
     user = get_current_user()
     if to_column_id is None and to_swimlane_id is None:
@@ -1217,6 +1219,7 @@ def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, ve
             target_swimlane_id=to_swimlane_id,
             position=position if position is not None else 0,
             render=render.moved, expected_version=version, gates_passed=gates_passed,
+            gate_reason=gate_reason,
         )
         out = {"card": render.tool_card, "movement": render.tool_movement}
         if "gate_transitions" in result.payload:

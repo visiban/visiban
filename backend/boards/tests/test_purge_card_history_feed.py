@@ -1042,6 +1042,20 @@ class RedactPayloadUnitTests(TestCase):
             {"card": {"uid": "u", "title": None}, "sibling_positions": siblings},
         )
 
+    def test_gate_transition_reason_and_title_are_nulled_and_the_rest_kept(self):
+        # #1102: the mover's free text and the title snapshot of the deleted rows.
+        row = {"id": 1, "card_uid": "u", "card_title": "t", "kind": "reopen", "reason": "why", "actor": "a"}
+        data = {"card": {"uid": "u"}, "gate_transitions": [row, "junk", {"id": 2}]}
+        self.assertEqual(
+            redact_card_event_payload("card.moved", data),
+            {"card": {"uid": "u"}, "gate_transitions": [
+                {**row, "card_title": None, "reason": None}, None, {"id": 2},
+            ]},
+        )
+        self.assertEqual(row["reason"], "why")  # the input is not mutated
+        malformed = {"card": {"uid": "u"}, "gate_transitions": None}
+        self.assertEqual(redact_card_event_payload("card.moved", malformed), malformed)
+
     def test_dimension_plan_next_action_is_nulled_and_the_rest_kept(self):
         # #1922: next_action is user text; field, owner and date are structure.
         plan = {

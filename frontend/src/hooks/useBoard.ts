@@ -158,6 +158,8 @@ export interface PendingMove {
   position: number;
   /** Gated stages (#1102): the sub-column the move targets; omitted = server default. */
   gatesPassed?: number;
+  /** The reason given for going back a sub-column (#1102), kept so a replay still records it. */
+  gateReason?: string;
   /** The refused move was to the end of the cell: a replay lands at the end as it is then, not at `position` (#3360). */
   append?: boolean;
 }
@@ -1044,6 +1046,7 @@ export function useBoard() {
     swimlaneId: number,
     position: number,
     gatesPassed?: number,
+    gateReason?: string,
   ): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
 
@@ -1085,6 +1088,7 @@ export function useBoard() {
       const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position, version: cardVersion,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
+        ...(gateReason ? { gate_reason: gateReason } : {}),
       });
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
@@ -1159,7 +1163,7 @@ export function useBoard() {
           setMoveError({ ...data, also: alsoSentences(data.also) });
           // Hard too (#2571): "Fill in and move" replays it without force; no
           // surface offers force on a Hard refusal, and the server refuses it.
-          setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
+          setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, gateReason, append });
         } else if (data?.code && (SOFT_LIMIT_CODES.has(data.code) || HARD_LIMIT_CODES.has(data.code))) {
           const board = boardRef.current;
           const predicted = board ? otherTrippedLimits(board, before, columnId, swimlaneId, data.code) : [];
@@ -1171,7 +1175,7 @@ export function useBoard() {
           // Server `also` is absent here unless an entry requirement tripped, so `fromServer` is then non-empty.
           surfaced = true; setMoveError(also.length > 0 ? { ...data, also } as MoveBlockedError : data);
           // Hard-blocked moves have no retry path — never set pendingMove.
-          if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
+          if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, gateReason, append });
         }
       }
       // Every failure gets a visible message; the branches above only cover the
@@ -1199,7 +1203,7 @@ export function useBoard() {
   // refusal (only a WIP limit still trips) replaces the toast with its own.
   const runForcedMove = useCallback(async (move: PendingMove, reason?: string, keepRefusal = false, force = true): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
-    const { cardId, columnId, swimlaneId, gatesPassed } = move;
+    const { cardId, columnId, swimlaneId, gatesPassed, gateReason } = move;
     // Never lower than the refused position: a caller's "last" sentinel (9999) stays as sent.
     const position = move.append
       ? Math.max(move.position, appendPosition(otherCardsInCell(boardRef.current.cards, move)))
@@ -1224,6 +1228,7 @@ export function useBoard() {
       const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
+        ...(gateReason ? { gate_reason: gateReason } : {}),
         ...(reason ? { override_reason: reason } : {}),
       }, force);
       // A socket frame for a later change (a remote edit, or another move) can
@@ -1299,8 +1304,8 @@ export function useBoard() {
 
   // Force a move to an explicit target, independent of pendingMove (#1772).
   const forceMoveCardTo = useCallback(
-    (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string): Promise<MoveOutcome> =>
-      runForcedMove({ cardId, columnId, swimlaneId, position, gatesPassed }, reason),
+    (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string, gateReason?: string): Promise<MoveOutcome> =>
+      runForcedMove({ cardId, columnId, swimlaneId, position, gatesPassed, gateReason }, reason),
     [runForcedMove],
   );
 
