@@ -6,18 +6,18 @@ import { pluralize } from "./flowFormat";
 export const PARENT_MIN_FINISHED = 5;
 
 export interface ParentBreakdownRow {
-  /** React key: the parent id, "other" or "none". */
+  /** React key: "g:<group key>", "other" or "none". The prefix keeps a choice named "other" or "none" apart (#1103). */
   id: string;
   kind: "parent" | "other" | "none";
   label: string;
   finished: number;
   /** Median cycle time, or null under the sample-size rule. */
   p50: number | null;
-  /** The parent to filter to; only a named parent has one. */
+  /** The parent to filter to; only a named parent has one, so a choice named "42" never links to card 42. */
   parentId: number | null;
-  /** The dot color; null draws the hollow "No initiative" dot. */
+  /** The dot color; null draws the hollow "No initiative" / "No value" dot. */
   color: string | null;
-  /** The row's index in the response's groups, for legend isolation; null for "No <term>", which is in no group. */
+  /** The row's index in the response's groups, for legend isolation; null for the ungrouped row, which is in no group. */
   groupIndex: number | null;
 }
 
@@ -25,17 +25,18 @@ export interface ParentBreakdownRow {
 export const noParentLabel = (term: string | undefined) => `No ${(term ?? "Parent").toLowerCase()}`;
 
 /**
- * The rows of "Cycle time by <term>" (#2754 design note): the named parents slowest first (a
- * parent under the sample-size rule after them, most finished first), then "Other · N" (N
- * parents folded into it), then "No <term>" last. Only visible parents ever reach the
- * grouping, so the cards of a hidden parent are in "No <term>" with the cards that have none.
+ * The rows of "Cycle time by <term or field>" (#2754 design note; card fields since #1103): the
+ * named groups slowest first (a group under the sample-size rule after them, most finished
+ * first), then "Other · N" (N groups folded into it), then "No <term>" (parents) or "No value"
+ * (fields) last. Only visible parents ever reach the grouping, so the cards of a hidden parent
+ * are in "No <term>" with the cards that have none.
  */
 export function parentBreakdownRows(grouping: FlowGrouping<FlowCycleTimeGroup>, term: string | undefined): ParentBreakdownRow[] {
   const { groups } = grouping;
   const median = (g: FlowCycleTimeGroup) => (g.sample_size >= PARENT_MIN_FINISHED ? g.percentiles.p50 : null);
   const named: ParentBreakdownRow[] = groups.flatMap((g, index) => (g.key === null ? [] : [{
-    id: g.key, kind: "parent" as const, label: groupName(g), finished: g.sample_size, p50: median(g),
-    parentId: Number(g.key), color: colorOfGroup(groups, index), groupIndex: index,
+    id: `g:${g.key}`, kind: "parent" as const, label: groupName(g), finished: g.sample_size, p50: median(g),
+    parentId: grouping.by === "parent" ? Number(g.key) : null, color: colorOfGroup(groups, index), groupIndex: index,
   }]));
   const measured = named.filter((r) => r.p50 !== null).sort((a, b) => (b.p50 ?? 0) - (a.p50 ?? 0));
   const tooFew = named.filter((r) => r.p50 === null).sort((a, b) => b.finished - a.finished);
@@ -50,7 +51,7 @@ export function parentBreakdownRows(grouping: FlowGrouping<FlowCycleTimeGroup>, 
   }
   if (grouping.excluded > 0) {
     const p50 = grouping.excluded >= PARENT_MIN_FINISHED ? grouping.excluded_percentiles?.p50 ?? null : null;
-    rows.push({ id: "none", kind: "none", label: noParentLabel(term), finished: grouping.excluded, p50, parentId: null, color: null, groupIndex: null });
+    rows.push({ id: "none", kind: "none", label: grouping.by === "parent" ? noParentLabel(term) : "No value", finished: grouping.excluded, p50, parentId: null, color: null, groupIndex: null });
   }
   return rows;
 }

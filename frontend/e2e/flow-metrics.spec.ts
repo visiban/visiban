@@ -684,3 +684,36 @@ test.describe('throughput forecast', () => {
     })
   }
 })
+
+test.describe('cycle time by a card field (#1103)', () => {
+  const CHOICE = 'Expedite because the regulator set a filing date that cannot move at all'
+  const UNBROKEN = 'Expedite-or-else-the-whole-quarterly-filing-is-late-again'
+  const board = {
+    ...BOARD_FULL,
+    custom_field_definitions: [{ id: 3, name: 'Class', field_type: 'dropdown', choices: [CHOICE, UNBROKEN], position: 0 }],
+  } as typeof BOARD_FULL
+
+  for (const width of [390, 768, 1280]) {
+    test(`long choice names fit the panel at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openAnalytics(page, { board })
+      answerMetric(page, 'cycle-time', (url) => {
+        if (url.searchParams.get('group_by') !== 'custom_field') return undefined
+        const groups = [CHOICE, UNBROKEN].map((name, i) => ({ key: name, name, member_keys: [name], archived: false, sample_size: i === 0 ? 12 : 3, percentiles: cycleTime.percentiles }))
+        return { ...cycleTime, grouping: { by: 'custom_field', field_id: 3, excluded: 7, excluded_percentiles: cycleTime.percentiles, groups } }
+      })
+      await page.getByRole('button', { name: 'Break down by Class' }).click()
+      const panel = page.getByTestId('parent-breakdown')
+      await expect(panel.getByRole('heading', { name: 'Cycle time by Class' })).toBeVisible()
+      await expect(panel.getByTestId('parent-breakdown-row')).toHaveCount(3)
+      await expect(panel.getByRole('button')).toHaveCount(0)
+      // The app shell hides page overflow, so measure the panel and each row's parts instead.
+      const spill = await panel.evaluate((el) => {
+        const right = el.getBoundingClientRect().right
+        return [el, ...Array.from(el.querySelectorAll('*'))].filter((n) => n.getBoundingClientRect().right > right + 0.5 || n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0).length
+      })
+      expect(spill).toBe(0)
+      await panel.screenshot({ path: `test-results/class-cycle-time-1103-${width}.png` })
+    })
+  }
+})

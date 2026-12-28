@@ -196,7 +196,7 @@ describe('Break down by control (#2268)', () => {
     const legend = await screen.findByTestId('group-legend')
     expect(cycleMock).toHaveBeenLastCalledWith(9, expect.anything(), { by: 'custom_field', fieldId: 11 })
     expect(legend).toHaveTextContent('Colored by Size')
-    expect(legend).toHaveTextContent('Cards with no value for this field are left out.')
+    expect(legend).toHaveTextContent('Cards with no value for this field are in no group.')
   })
 
   it('a member sees the same card-field entries: card fields carry no admin-only flag', async () => {

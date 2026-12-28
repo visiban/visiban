@@ -545,9 +545,9 @@ export default function AnalyticsOverview({
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
-            {cycle?.grouping?.by === "parent" && (
+            {(cycle?.grouping?.by === "parent" || cycle?.grouping?.by === "custom_field") && (
               <RegionSlot busy={busy}>
-                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} activeParentId={shownFilters.parentId ?? null} isolated={isolated} />
+                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} noun={noun} onSelectParent={selectParent} activeParentId={shownFilters.parentId ?? null} isolated={isolated} />
               </RegionSlot>
             )}
             {/* Not in a RegionSlot: a filter change clears the forecast instead of dimming it (#1100). */}

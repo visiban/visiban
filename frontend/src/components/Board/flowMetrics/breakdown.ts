@@ -104,7 +104,7 @@ export function markOpacityAttr(groups: readonly FlowGroupBase[], isolated: numb
 /** The legend note for what a breakdown leaves out or double counts. */
 export function breakdownNote(by: Breakdown["by"]): string | null {
   if (by === "label") return "A card with several labels is counted once in each.";
-  if (by === "custom_field") return "Cards with no value for this field are left out.";
+  if (by === "custom_field") return "Cards with no value for this field are in no group.";
   return null;
 }
 
