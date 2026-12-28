@@ -205,7 +205,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
                         }}
                         onMouseEnter={() => setActive(i)}
                         className={`flex items-center gap-2.5 min-h-9 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 mx-1 rounded-md text-sm cursor-pointer ${
-                          i === active ? "bg-surface-hover text-fg" : "text-fg-secondary"
+                          i === active ? "bg-surface-hover text-fg ring-1 ring-inset ring-primary-emphasis" : "text-fg-secondary"
                         }`}
                       >
                         <StatusDot tone={o.tone} />
