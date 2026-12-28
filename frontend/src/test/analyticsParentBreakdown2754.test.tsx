@@ -359,3 +359,26 @@ describe('Parent filter on the page (#2754)', () => {
     await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledWith(9, expect.objectContaining({ parentId: 1 }), undefined, expect.anything()))
   })
 })
+
+describe('Which breakdowns add the per-group cycle time panel (#1103)', () => {
+  const percentiles = { p50: 4, p85: null, p95: null }
+  const cycleWith = (by: 'custom_field' | 'swimlane' | 'label' | null) => ({
+    definition: 'd', sample_size: 6, excluded_incomplete_history: 0, percentiles, samples: [], cards: [],
+    ...(by && { grouping: { by, field_id: by === 'custom_field' ? 3 : null, excluded: 0, overlapping: false, groups: [{ key: 'Expedite', name: 'Expedite', member_keys: ['Expedite'], archived: false, sample_size: 6, percentiles }] } }),
+  })
+  const draw = () => render(<AnalyticsOverview boardId={9} swimlanes={[]} labels={[]} filters={FILTERS} onFiltersChange={vi.fn()} headingRef={createRef<HTMLHeadingElement>()} />)
+
+  it('shows it for a card field', async () => {
+    vi.mocked(getFlowCycleTime).mockResolvedValueOnce(cycleWith('custom_field'))
+    draw()
+    expect(await screen.findByTestId('parent-breakdown')).toHaveTextContent('Expedite')
+  })
+
+  it.each(['swimlane', 'label', null] as const)('does not show it under %s', async (by) => {
+    vi.mocked(getFlowCycleTime).mockResolvedValueOnce(cycleWith(by))
+    draw()
+    await screen.findByTestId('breakdown-control')
+    await waitFor(() => expect(screen.getByTestId('flow-metrics').querySelector('[aria-busy="true"]')).toBeNull())
+    expect(screen.queryByTestId('parent-breakdown')).toBeNull()
+  })
+})

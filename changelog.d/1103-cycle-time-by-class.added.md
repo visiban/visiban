@@ -1,0 +1,1 @@
+- **Cycle time by a card field** (#1103): under **Analytics › Break down by** a dropdown or checkbox card field, for example your class of service, the page now shows each choice's median cycle time, slowest first, with a **No value** row for finished cards without one. It uses each card's current value. The legend note now says cards with no value are in no group.
