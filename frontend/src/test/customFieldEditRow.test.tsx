@@ -70,7 +70,7 @@ describe('CustomFieldEditRow — help_text rendering (#1349)', () => {
     // The only other <p> in the row is AutosaveIndicator's status paragraph
     // (`aria-live="polite"`) — excluding it isolates the name-label and
     // help_text paragraphs. Only the name label should remain.
-    const nonStatusParagraphs = container.querySelectorAll('p:not([aria-live])')
+    const nonStatusParagraphs = container.querySelectorAll('p:not([aria-live]):not([role="alert"])')
     expect(nonStatusParagraphs).toHaveLength(1)
     expect(nonStatusParagraphs[0].textContent).toBe('Status')
   })

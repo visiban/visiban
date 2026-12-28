@@ -82,7 +82,7 @@ test.describe('save as board order', () => {
     await page.getByRole('button', { name: 'Save as board order…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
     await dialog.getByRole('button', { name: 'Save board order' }).click()
-    await expect(dialog.getByRole('alert')).toHaveText("Dana Okafor changed the board order a moment ago. The preview now starts from Dana Okafor's order.")
+    await expect(dialog.getByRole('alert').filter({ hasText: /\S/ })).toHaveText("Dana Okafor changed the board order a moment ago. The preview now starts from Dana Okafor's order.")
     await expect(dialog.getByRole('list', { name: 'New board order' }).getByRole('listitem').first()).toContainText('Up 1')
     if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/2699-conflict-dark.png` })
   })

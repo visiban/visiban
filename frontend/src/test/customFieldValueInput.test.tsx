@@ -5,6 +5,7 @@ import CustomFieldValueInput from '../components/Card/CustomFieldValueInput'
 import type { FieldDefinitionShape } from '../types'
 import { useEscapeStack } from '../hooks/useEscapeStack'
 import { stallEventLoopAfterWaitFor } from './eventLoopStall'
+import { filledAlert, filledAlerts } from "./findAlert";
 
 /**
  * #1236 — CustomFieldValueInput owns real, documented state logic (per-type
@@ -1039,13 +1040,13 @@ describe('CustomFieldValueInput — url (#1390)', () => {
     expect(input).not.toHaveAttribute('aria-describedby')
     fireEvent.change(input, { target: { value: 'ftp://nope' } })
     fireEvent.blur(input)
-    const alert = screen.getByRole('alert')
+    const alert = filledAlert()
     expect(alert).toHaveTextContent('Enter a web address starting with http:// or https://')
     expect(input).toHaveAttribute('aria-describedby', alert.id)
     input.focus()
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(input).not.toHaveAttribute('aria-describedby')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
   })
 
   it('edits a legacy javascript: value through the blur/Enter editor, never per keystroke', () => {
@@ -1072,7 +1073,7 @@ describe('CustomFieldValueInput — url (#1390)', () => {
     expect(onCommit).toHaveBeenCalledWith('https://example.com')
     // The save is refused; the stored legacy value is unchanged.
     rerender(<CustomFieldValueInput definition={urlDef()} value="javascript:alert(1)" onCommit={onCommit} serverError="Enter a valid web address" />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid web address')
+    expect(filledAlert()).toHaveTextContent('Enter a valid web address')
     expect(input).toHaveValue('https://example.com')
   })
 })

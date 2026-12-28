@@ -449,9 +449,7 @@ export default function MultiSelectDropdown({
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </button>
-      {error && (
-        <p role="alert" className="text-xs text-danger mt-1">{error}</p>
-      )}
+      <p role="alert" className={error ? "text-xs text-danger mt-1" : "sr-only"}>{error}</p>
       {open && createPortal(menu, document.body)}
     </div>
   );

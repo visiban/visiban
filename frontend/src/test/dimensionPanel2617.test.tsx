@@ -7,6 +7,7 @@ import { buildKeyFacts } from "../utils/cardKeyFacts";
 import * as panel from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
 import { optionTexts, pickOption } from "./pickOption";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 const getActivities = vi.fn();
 const putPlan = vi.fn();
@@ -218,13 +219,13 @@ describe("CardDimensionsSection (#2617)", () => {
     const box = screen.getAllByLabelText("Next action")[0] as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Draft text" } });
     fireEvent.blur(box);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save. Your text is kept here."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't save. Your text is kept here."));
     expect(box.value).toBe("Draft text");
     putPlan.mockResolvedValueOnce(makeCard({}, [plan(1, { next_action: "Draft text" })]));
     fetchCard.mockResolvedValueOnce(makeCard({}));
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(putPlan).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument());
   });
 
   it("owner picker offers Unassigned and assignable members only, saves on change, and reverts with a message on failure", async () => {
@@ -233,7 +234,7 @@ describe("CardDimensionsSection (#2617)", () => {
     const select = screen.getAllByLabelText(/, Owner$/)[0];
     expect(optionTexts(select)).toEqual(["Unassigned", "Marcus Hale", "Priya Raman"]);
     pickOption(select, "Priya Raman");
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't change owner to Priya Raman, so it is back to Marcus Hale."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't change owner to Priya Raman, so it is back to Marcus Hale."));
     expect(select).toHaveTextContent("Marcus Hale");
   });
 
@@ -397,7 +398,7 @@ describe("a refused plan save (#3089)", () => {
     putPlan.mockRejectedValueOnce(refusal({ detail: "You can only edit cards you created." }));
     renderSection(makeCard({}, [plan(1, { owner: user(1, "Marcus Hale") })]));
     const box = typeAndLeave();
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Only the card's creator or an admin can edit this."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Only the card's creator or an admin can edit this."));
     expect(box.value).toBe("Draft text");
     expect(box.readOnly).toBe(true);
     expect(screen.getAllByLabelText(/, Owner$/)[0]).toBeDisabled();

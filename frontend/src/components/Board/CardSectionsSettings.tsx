@@ -227,7 +227,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
 
         <section aria-labelledby={`${baseId}-sections`}>
           <h3 id={`${baseId}-sections`} className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-tertiary">Card sections</h3>
-          {error && !weightPrompt && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
+          <p role="alert" className={(error && !weightPrompt) ? "mb-2 text-sm text-danger" : "sr-only"}>{(error && !weightPrompt) ? error : null}</p>
           <ul className="flex flex-col divide-y divide-line">
             {CARD_SECTION_ROWS.map((row) => {
               const labelId = `${baseId}-${row.key}-label`;

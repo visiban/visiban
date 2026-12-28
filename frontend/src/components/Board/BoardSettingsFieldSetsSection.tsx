@@ -279,7 +279,7 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
       </p>
       {isAdmin && atCap && <p id="field-set-cap-reason" className="text-xs text-fg-muted">This board has reached its {SET_CAP}-set limit. Delete a set to add a new one.</p>}
       {!isAdmin && <p className="text-xs text-fg-muted">Only board admins can add or edit field sets.</p>}
-      {error?.where === "section" && <p role="alert" className="text-xs text-danger">{error.text}</p>}
+      <p role="alert" className={(error?.where === "section") ? "text-xs text-danger" : "sr-only"}>{(error?.where === "section") ? error.text : null}</p>
       {copyOpen && isAdmin && (
         <CopyFieldSetDialog board={board} onClose={closeCopy} onCopied={async (created) => {
           onFieldSetsUpdated((prev) => (prev.some((s) => s.id === created.id) ? prev : [...prev, created]));
@@ -427,7 +427,7 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
                         onClick={() => { if (!nameMissing) void requestSave(); }}>Save field set</button>
                     </div>
                   )}
-                  {error?.where === "editor" && <p role="alert" className="text-xs text-danger">{error.text}</p>}
+                  <p role="alert" className={(error?.where === "editor") ? "text-xs text-danger" : "sr-only"}>{(error?.where === "editor") ? error.text : null}</p>
                 </div>
               )}
             </>

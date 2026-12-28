@@ -12,7 +12,7 @@ vi.mock('../api/flowMetrics', async () => ({
 
 import { getBoardAnalytics } from '../api/boards'
 import { getFlowCycleTime, getFlowSwimlanes } from '../api/flowMetrics'
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlerts } from "./findAlert";
 
 const points = (v: number | null) => Array.from({ length: 8 }, (_, i) => ({ at: `2026-10-0${i + 1}`, median_days: v, sample_size: 6 }))
 const row = (over: Record<string, unknown>) => ({
@@ -249,7 +249,7 @@ describe('Swimlanes view', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     const alert = await findFilledAlert()
     await user.click(within(alert).getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull())
     expect(document.activeElement).toBe(screen.getByTestId('analytics-swimlanes'))
   })
 
@@ -264,7 +264,7 @@ describe('Swimlanes view', () => {
     expect(screen.getAllByTestId('swimlane-row').length).toBeGreaterThan(0)
     vi.mocked(getFlowSwimlanes).mockResolvedValue(data([]))
     await user.click(within(alert).getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await waitFor(() => expect((filledAlerts()[0] ?? null)).toBeNull())
     expect(screen.queryByTestId('swimlanes-legend')).toBeNull()
     expect(screen.getByText('This board has no swimlanes.')).toBeInTheDocument()
   })

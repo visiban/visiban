@@ -161,11 +161,8 @@ export default function NumberFormatFields({ draft, onChange }: Props) {
       </div>
       {/* Reserved slot (§ Inline status messages): helper by default, the error when invalid. */}
       <p id={`${id}-decimals`} className="text-xs min-h-4 mt-1">
-        {invalid ? (
-          <span role="alert" className="text-danger">Enter 0 to 10.</span>
-        ) : (
-          <span className="text-fg-tertiary">Preview: {preview}</span>
-        )}
+        <span role="alert" className={invalid ? "text-danger" : "sr-only"}>{invalid ? "Enter 0 to 10." : null}</span>
+        {!invalid && <span className="text-fg-tertiary">Preview: {preview}</span>}
       </p>
     </div>
   );
