@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0193_swimlane_custom_field_order'),
+        ('boards', '0194_boardlaneview'),
     ]
 
     operations = [

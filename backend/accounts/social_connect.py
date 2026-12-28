@@ -35,6 +35,13 @@ PENDING_CONNECT_TTL_SECONDS = 10 * 60
 # which is also what allauth stores in ``SocialAccount.provider`` for it.
 KNOWN_PROVIDER_IDS = ("google", "github", "gitlab", "oidc")
 
+# Provider names used in account emails.
+PROVIDER_LABELS: dict[str, str] = {
+    "google": "Google",
+    "github": "GitHub",
+    "gitlab": "GitLab",
+}
+
 
 def configured_provider_ids() -> list[str]:
     """Provider ids with credentials configured on this instance, in display order.
@@ -59,6 +66,29 @@ REAUTH_STATE_KEY = "visiban_reauth"
 
 # Longest ``return_to`` a re-authentication accepts.
 RETURN_TO_MAX_LENGTH = 512
+
+
+def linked_provider_names(user) -> list[str]:
+    """Display names of the sign-in providers connected to *user*, for an account email.
+
+    One entry per provider, in the order they were connected. A provider with
+    more than one connected account says how many, because Settings lists a
+    provider once. The generic OIDC provider uses the operator's
+    ``OIDC_PROVIDER_NAME``. Names only: nothing that identifies the account at
+    the provider (its id, username or email) is returned.
+    """
+    labels = dict(PROVIDER_LABELS)
+    for app in settings.SOCIALACCOUNT_PROVIDERS.get("openid_connect", {}).get("APPS", []):
+        if app.get("provider_id") and app.get("name"):
+            labels[app["provider_id"]] = app["name"]
+    labels.setdefault("oidc", "SSO")
+    counts: dict[str, int] = {}
+    for provider in user.socialaccount_set.order_by("date_joined", "pk").values_list("provider", flat=True):
+        counts[provider] = counts.get(provider, 0) + 1
+    return [
+        labels.get(provider, provider) + (f" ({count} accounts)" if count > 1 else "")
+        for provider, count in counts.items()
+    ]
 
 
 def safe_return_path(value) -> str | None:

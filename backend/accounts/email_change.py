@@ -454,12 +454,16 @@ def send_previous_address_notice(user_id: int, previous_email: str) -> None:
     send_fixed_text_notice(user_id, previous_email, "accounts/email/email_changed_notice")
 
 
-def send_fixed_text_notice(user_id: int, recipient: str, template: str, connection=None) -> None:
+def send_fixed_text_notice(
+    user_id: int, recipient: str, template: str, connection=None, *, provider_names=()
+) -> None:
     """Mail one fixed-text account notice to *recipient*.
 
     *template* names a ``<template>_subject.txt`` / ``<template>_message.txt``
-    pair rendered with the site name as the only context value, so no name or
-    other user-chosen string reaches an address the account may have picked.
+    pair rendered with the site name and *provider_names* (display names of
+    sign-in providers, ``accounts.social_connect.linked_provider_names``) as the
+    only context values, so no user-chosen string reaches an address the account
+    may have picked.
     One recipient per message, so the account's addresses are never shown to
     each other. Never raises: a notice is sent after the change it reports has
     committed, and a mail failure must not turn that change into an error.
@@ -480,7 +484,7 @@ def send_fixed_text_notice(user_id: int, recipient: str, template: str, connecti
     logger = logging.getLogger(__name__)
     if not recipient:
         return
-    context = {"site_name": SITE_NAME}
+    context = {"site_name": SITE_NAME, "provider_names": list(provider_names)}
     owns_connection = connection is None
     try:
         if owns_connection:

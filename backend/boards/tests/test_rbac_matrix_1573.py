@@ -51,6 +51,7 @@ from boards.models import (
     Board,
     BoardFavorite,
     BoardInviteLink,
+    BoardLaneView,
     BoardMembership,
     CardAttachment,
     CardDimensionPlan,
@@ -85,7 +86,7 @@ from webhooks.models import WebhookSubscription
 # card-family models ``_denied_write_counts`` already audits.
 _EXTRA_AUDITED = (
     Board, BoardMembership, BoardInviteLink, Column, CustomFieldDefinition, CustomFieldSet,
-    Label, SavedFilter, Swimlane, CardDimensionPlan, BoardFavorite, CardAttachment, CardRelation,
+    Label, SavedFilter, BoardLaneView, Swimlane, CardDimensionPlan, BoardFavorite, CardAttachment, CardRelation,
     CardParentLink, ComputedValueDefinition, SwimlaneCustomFieldDefinition, WebhookSubscription,
     Group, GroupMembership, GroupInviteLink, GroupLabel, GroupFavorite,
 )
@@ -235,6 +236,9 @@ EXPECTED = {
     ("POST", "/api/v1/boards/{id}/members/"): "admin",
     ("DELETE", "/api/v1/boards/{id}/members/{user_id}/"): "admin",
     ("POST", "/api/v1/boards/{id}/move-group/"): "admin",
+    ("PUT", "/api/v1/boards/{id}/lane-view/"): "any_member",
+    ("DELETE", "/api/v1/boards/{id}/lane-view/"): "any_member",
+    ("POST", "/api/v1/boards/{id}/lane-view/seen/"): "any_member",
     ("POST", "/api/v1/boards/{id}/saved-filters/"): "any_member",
     ("DELETE", "/api/v1/boards/{id}/saved-filters/{filter_pk}/"): "any_member",
     ("DELETE", "/api/v1/boards/{id}/share/"): "admin",

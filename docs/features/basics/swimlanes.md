@@ -18,7 +18,7 @@ You need the Admin role on the board.
 
 ![The menu on a swimlane band: Focus lane, Copy link, Edit swimlane, Change field order, Add swimlane above and below](../images/basics-swimlane-menu.png)
 
-On a phone, tap **Lane actions** on the lane for **Edit**, **Field order**, **Focus**, **Move earlier** and **Move later**. To add a lane, tap **+ Add swimlane** below the board.
+On a phone, tap **Lane actions** on the lane for **Edit**, **Field order**, **Focus**, **Move earlier** and **Move later** (not while a lane sort is on). To add a lane, tap **+ Add swimlane** below the board.
 
 ## Delete a swimlane
 

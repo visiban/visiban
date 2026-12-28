@@ -95,8 +95,8 @@ function ToastItem({ toast, pending, onClose, onAction }: ItemProps) {
       <div className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm text-fg ${SHELL[variant]}`}>
         <ToastGlyph variant={variant} hard={toast.hardGlyph} />
         <div className="flex-1 min-w-0">
-          {/* Wraps to three lines on a phone; the full text stays in `title`. */}
-          <p className="break-words max-[640px]:line-clamp-3" title={fullText}>
+          {/* Wraps to three lines on a phone (the full text stays in `title`), unless the toast asks for all of it. */}
+          <p className={`break-words ${toast.fullText ? "" : "max-[640px]:line-clamp-3"}`} title={fullText}>
             <span className={`font-medium ${TOAST_TEXT_TONE[variant]}`}>{title}</span>
             {message && <> — {message}</>}
           </p>

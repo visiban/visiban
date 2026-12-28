@@ -205,6 +205,14 @@ NO_BROADCAST_BY_DESIGN: dict[str, str] = {
         "and nothing else (see docs/api/websockets.md). The asymmetry is the "
         "leak boundary, not an oversight."
     ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view [delete,put]": (
+        "My view (#2705) is private to request.user: no other member's screen "
+        "depends on it, and the owner ruled it is neither broadcast nor in Activity. "
+        "The owner's other open tabs read it on their next load."
+    ),
+    "backend/boards/views/boards.py::BoardViewSet::@action lane_view_seen [post]": (
+        "Same private row as lane_view: what the caller has already looked at."
+    ),
 }
 
 # Fan-outs that legitimately call an emit function inside a loop, because the

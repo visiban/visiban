@@ -81,6 +81,8 @@ Everything you do with a board short of the cards inside it (see [Cards API](car
 <a id="delete-apiv1boardsidsaved-filtersfilter_id"></a>
 [Saved filters over the API](board-saved-filters.md): list, save and delete your own private, named board filters.
 
+[Your own swimlane order over the API](board-lane-view.md): save an order of the swimlanes that only you see, and count the members who use one.
+
 <a id="export-import"></a>
 <a id="get-apiv1boardsidexport"></a>
 <a id="get-apiv1boardsidexport-history"></a>
