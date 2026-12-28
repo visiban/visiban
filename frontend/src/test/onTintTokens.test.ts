@@ -1074,3 +1074,27 @@ describe('commitment point bar and glyph contrast (#2931)', () => {
     }
   })
 })
+
+// #3569: in light, surface-hover IS the canvas color, so a skeleton block filled with it vanished.
+describe('loading skeleton blocks (#3569)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: surface-active is visible on canvas, sunken and surface', (_n, block) => {
+    for (const ground of ['canvas', 'surface-sunken', 'surface']) {
+      expect(ratio(rgbOf(block, 'surface-active'), rgbOf(block, ground)), ground).toBeGreaterThan(1.1)
+    }
+  })
+
+  it('no pulsing block is filled with surface-hover', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith('test'))
+      .flatMap((f) =>
+        readFileSync(`src/${f}`, 'utf8')
+          .split('\n')
+          .filter((l) => /(^|[\s"`])bg-surface-hover\b/.test(l) && l.includes('animate-pulse'))
+          .map(() => f),
+      )
+    expect(offenders).toEqual([])
+  })
+})

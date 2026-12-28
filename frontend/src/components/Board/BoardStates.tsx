@@ -7,7 +7,7 @@ import { emptyBoardSentence } from "./boardStateCopy";
 import { BAND_MAX_WIDTH } from "./boardGrid";
 import { focusSurvivor } from "../../utils/focusSurvivor";
 
-const BLOCK = "bg-surface-hover rounded-lg animate-pulse motion-reduce:animate-none";
+const BLOCK = "bg-surface-active rounded-lg animate-pulse motion-reduce:animate-none";
 
 /** Skeleton at the final sizes of column headers, one lane band and card blocks. */
 export function BoardSkeleton() {
