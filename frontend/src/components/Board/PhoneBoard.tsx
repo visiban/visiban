@@ -81,6 +81,8 @@ interface Props {
   entryUnmetByCard?: ReadonlyMap<number, number>;
   /** #3174: cards this viewer may not drag. */
   moveRefusedIds?: ReadonlySet<number>;
+  /** #970: uids of the board's example cards. */
+  exampleCardUids?: ReadonlySet<string>;
   /** Editing surfaces (#2277): the same gates and modals as the grid, so phones lose no controls. */
   isAdmin?: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers` (a board with no tiers set grows it to fit, #2658). */
@@ -221,7 +223,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
 interface PhoneLaneCardsProps extends Pick<Props,
   "boardId" | "canEdit" | "canModifyOthers" | "isAdmin" | "selectedCardIds" | "highlightedCardId" | "currentCardId" | "contextTargetCardId" |
   "onCardClick" | "onToggleCardSelection" | "onOpenCardMenu" | "onCardUpdated" | "density" | "userTimezone" | "currentUserId" | "userDateFormat" |
-  "staleness_threshold_days" | "stale_warning_pct" | "customFieldDefinitions" | "entryUnmetByCard" | "moveRefusedIds"> {
+  "staleness_threshold_days" | "stale_warning_pct" | "customFieldDefinitions" | "entryUnmetByCard" | "moveRefusedIds" | "exampleCardUids"> {
   /** The lane's cards to draw, in order. */
   cards: Card[];
   emptyText: string;
@@ -243,7 +245,7 @@ function samePhoneLane(prev: PhoneLaneCardsProps, next: PhoneLaneCardsProps): bo
 const PhoneLaneCards = memo(function PhoneLaneCards({
   cards, emptyText, column, lane, gateNames, boardId, canEdit, canModifyOthers = false, isAdmin, selectedCardIds, highlightedCardId, currentCardId,
   contextTargetCardId, onCardClick, onToggleCardSelection, onOpenCardMenu, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds,
+  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
 }: PhoneLaneCardsProps) {
   return (
     <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
@@ -280,6 +282,7 @@ const PhoneLaneCards = memo(function PhoneLaneCards({
             gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
             entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
             moveRefused={moveRefusedIds?.has(card.id) ?? false}
+            isExample={exampleCardUids?.has(card.uid) ?? false}
           />
         ))}
       </div>
@@ -303,7 +306,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds,
+  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -948,6 +951,7 @@ export default function PhoneBoard({
                   customFieldDefinitions={customFieldDefinitions}
                   entryUnmetByCard={entryUnmetByCard}
                   moveRefusedIds={moveRefusedIds}
+                  exampleCardUids={exampleCardUids}
                 />
               )}
             </section>

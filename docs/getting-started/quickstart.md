@@ -37,7 +37,7 @@ No password file? See [First boot](first-boot.md#no-password-file-reset-the-pass
 2. Enter a **Board name**.
 3. Pick the **Sales Pipeline** template.
 4. Under **First Account (swimlane)**, enter a name such as `Acme Corp`. A swimlane is a row on the board, and you need one to hold a card.
-5. Click **Create Board**.
+5. Click **Create Board**. On your first board, **Add three example cards** is already ticked; clear the cards later with **Clear examples**, or untick it to start empty.
 
 A guided tour starts on your first board. Click **Skip tour** for now.
 

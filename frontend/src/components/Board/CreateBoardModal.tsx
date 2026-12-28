@@ -89,21 +89,23 @@ const FALLBACK_ICON = (
 
 interface Props {
   /**
-   * Called with (boardName, templateSlug, swimlaneName, setAsDefault).
+   * Called with (boardName, templateSlug, swimlaneName, setAsDefault, exampleCards).
    * setAsDefault=true means the caller should PATCH /api/auth/me/ with the
    * new board's ID after it is created.
    */
-  onConfirm: (name: string, template: string, swimlaneName: string, setAsDefault: boolean) => Promise<void>;
+  onConfirm: (name: string, template: string, swimlaneName: string, setAsDefault: boolean, exampleCards: boolean) => Promise<void>;
   onCancel: () => void;
   /** Current user — used to show the default-board tip. */
   user?: User | null;
+  /** #970: the person has no boards yet, so "Add three example cards" starts checked. Read once, on open. */
+  hasNoBoards?: boolean;
 }
 
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
-export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
+export default function CreateBoardModal({ onConfirm, onCancel, user, hasNoBoards = false }: Props) {
   const [name, setName] = useState("");
   const [templates, setTemplates] = useState<BoardTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
@@ -111,6 +113,8 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
   const [selectedSlug, setSelectedSlug] = useState("simple_kanban");
   const [swimlaneName, setSwimlaneName] = useState("");
   const [setAsDefault, setSetAsDefault] = useState(false);
+  // The person's own choice: a template with no columns overrides it below without changing it, so it comes back.
+  const [wantsExamples, setWantsExamples] = useState(hasNoBoards);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [nameInvalid, setNameInvalid] = useState(false);
@@ -152,6 +156,9 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
 
   const selected = templates.find((t) => t.slug === selectedSlug) ?? null;
 
+  const examplesUnavailable = selected != null && selected.columns_json.length === 0;
+  const exampleCards = wantsExamples && !examplesUnavailable;
+
   const handleSelectTemplate = (slug: string) => {
     setSelectedSlug(slug);
     // Do not clear the swimlane name or steal focus — the user may have already
@@ -164,7 +171,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
     setSubmitError(null);
     setSubmitting(true);
     try {
-      await onConfirm(name.trim(), selectedSlug, swimlaneName.trim(), setAsDefault);
+      await onConfirm(name.trim(), selectedSlug, swimlaneName.trim(), setAsDefault, exampleCards);
     } catch (err: unknown) {
       const data = (err as { response?: { data?: { name?: string[]; detail?: string } } }).response?.data;
       const msg = data?.name?.[0] ?? data?.detail ?? "Something went wrong. Please try again.";
@@ -363,8 +370,35 @@ export default function CreateBoardModal({ onConfirm, onCancel, user }: Props) {
               className="w-full bg-surface border border-line focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent text-fg-secondary rounded px-3 py-1.5 text-sm placeholder-fg-muted transition"
             />
             <p className="text-fg-muted text-xs mt-1">
-              Leave blank to start with no swimlanes — you can add them later.
+              {exampleCards && !swimlaneName.trim()
+                ? "Example cards need a swimlane. Leave this blank to add one named General."
+                : "Leave blank to start with no swimlanes — you can add them later."}
             </p>
+          </div>
+
+          {/* Example cards (#970) */}
+          <div className="flex items-start gap-3">
+            <label className="flex items-start justify-center max-sm:min-w-11 max-sm:items-center [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center">
+              <input
+                id="add-example-cards"
+                type="checkbox"
+                checked={exampleCards}
+                disabled={examplesUnavailable}
+                aria-describedby="add-example-cards-hint"
+                onChange={(e) => setWantsExamples(e.target.checked)}
+                className="mt-0.5 accent-primary w-4 h-4 rounded border-line-strong bg-surface text-info focus:ring-primary-emphasis focus:ring-offset-sunken cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+              />
+            </label>
+            <div>
+              <label htmlFor="add-example-cards" className={`text-sm text-fg-secondary ${examplesUnavailable ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                Add three example cards
+              </label>
+              <p id="add-example-cards-hint" className="text-xs mt-0.5 min-h-[1rem] text-fg-muted">
+                {examplesUnavailable
+                  ? "Pick a template with columns to add example cards."
+                  : "They show how to move, open, and archive a card. You can clear them in one click."}
+              </p>
+            </div>
           </div>
 
           {/* Set as default board */}

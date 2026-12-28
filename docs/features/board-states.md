@@ -1,6 +1,6 @@
 # Board colors and empty states
 
-Custom colors, and what the board shows while loading, empty or failing.
+Custom colors, example cards, and what the board shows while loading, empty or failing.
 
 Part of [Board layout](board.md).
 
@@ -19,6 +19,24 @@ Columns, swimlanes, new card labels and a [group's shared labels](groups.md#grou
 - **When you apply a custom color, it fills the control**, so you can see it and change it later. A value that matches a preset selects that preset instead.
 - **In the new-label row on a card**, once the label has a name, the button reads **Create label** and applying creates the label in that color, as clicking a preset swatch does.
 - **From the keyboard:** Tab to the control and press Enter or Space to open it; focus starts on the square. Arrow keys move the square and the hue slider. Tab reaches the fields and buttons in order, and Enter in any field or slider applies.
+
+## Example cards
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A new board can start with three example cards, one each for moving, opening and archiving a card.
+
+- **To add them:** in the **New Board** dialog, tick **Add three example cards**. It is already ticked when Home shows you have no boards yet.
+    - They need a template with columns, so the box is unavailable for **Blank Board**.
+    - They need a swimlane. Leave the swimlane name blank and Visiban adds one named **General**.
+- **To spot them:** they have a dashed border, and screen readers announce "Example card" before the title. Otherwise they are ordinary cards: move, edit or archive them freely.
+- **To clear them:** choose **Clear examples** in the line above the board. There is no confirmation, and cleared cards do not come back.
+    - Only board admins see the line, in Cards view, while at least one example card is on the board. It stays when a filter hides the cards.
+    - A card that someone changed is kept as an ordinary card, and the message says how many were kept.
+    - While the board is offline the button is unavailable until the board is live again.
+- **After the last one is gone:** an empty board shows "No cards yet" (see [Board states](#board-states)).
+
+While an example card is on the board, the [guided tour](../getting-started/onboarding-tour.md) leaves out its two card steps.
 
 ## Board states
 

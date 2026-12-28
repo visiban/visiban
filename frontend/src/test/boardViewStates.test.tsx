@@ -4,10 +4,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
 import BoardView from '../components/Board/BoardView'
+import { ToastContext } from '../contexts/useToast'
 import type { BoardFull, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -59,9 +60,12 @@ vi.mock('react-router-dom', () => ({
 const mockGetGroup = vi.hoisted(() => vi.fn())
 vi.mock('../api/groups', () => ({ getGroup: mockGetGroup }))
 
-const socketState = vi.hoisted(() => ({ status: 'connected' }))
+const socketState = vi.hoisted(() => ({ status: 'connected', onEvent: (_e: unknown) => {} }))
 vi.mock('../hooks/useBoardSocket', () => ({
-  useBoardSocket: () => ({ connected: true, status: socketState.status, lastEventAt: null, reconnectAttempt: 0 }),
+  useBoardSocket: (_id: unknown, onEvent: (e: unknown) => void) => {
+    socketState.onEvent = onEvent
+    return { connected: true, status: socketState.status, lastEventAt: null, reconnectAttempt: 0 }
+  },
 }))
 
 vi.mock('../hooks/useBoardPan', () => ({
@@ -73,7 +77,9 @@ vi.mock('../contexts/BoardContext', () => ({
   useBoardContext: () => mockBoardContextValue,
 }))
 
+const mockClearExamples = vi.hoisted(() => vi.fn())
 vi.mock('../api/boards', () => ({
+  clearExampleCards: mockClearExamples,
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
 }))
@@ -514,5 +520,109 @@ describe('BoardView states (#2324, #2214, #2337)', () => {
     render(<BoardView />)
     await userEvent.keyboard('/')
     expect(filterBarProps.current.ignoredLaneRuleCount).toBe(0)
+  })
+})
+
+describe('BoardView example cards (#970, #262)', () => {
+  const EX1 = { ...CARD, id: 201, uid: 'exuid0000001', title: 'Drag me' } as BoardFull['cards'][number]
+  const EX2 = { ...CARD, id: 202, uid: 'exuid0000002', title: 'Open me' } as BoardFull['cards'][number]
+  const withExamples = (over: Partial<BoardFull> = {}) => makeBoard({ cards: [EX1, EX2], example_card_uids: [EX1.uid, EX2.uid], ...over })
+  const notify = vi.fn()
+  const ui = () => <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}><BoardView /></ToastContext.Provider>
+  const clearButton = () => screen.getByRole('button', { name: 'Clear examples' })
+  const strip = () => screen.queryByTestId('example-cards-strip')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    socketState.status = 'connected'
+    localStorage.clear()
+    mockBoardContextValue = defaultContext({ board: withExamples() })
+  })
+
+  it('hides the empty-board hint while examples are there, and shows it after Clear, with focus on the board', async () => {
+    mockClearExamples.mockResolvedValue({ deleted_card_uids: [EX1.uid, EX2.uid], kept_card_uids: [] })
+    const { rerender } = render(ui())
+    expect(screen.queryByTestId('board-empty-state')).not.toBeInTheDocument()
+    expect(strip()).toHaveTextContent('Dashed cards are examples.')
+    await userEvent.click(clearButton())
+    expect(mockClearExamples).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(mockBoardContextValue.mergeBoardState).toHaveBeenCalledWith({ example_card_uids: null }))
+    expect(mockBoardContextValue.removeCard).toHaveBeenCalledWith(201)
+    expect(mockBoardContextValue.removeCard).toHaveBeenCalledWith(202)
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success', title: 'Example cards cleared.' }))
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [], example_card_uids: null }) })
+    rerender(ui())
+    expect(strip()).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-empty-state')).toHaveTextContent('No cards yet')
+    expect(document.querySelector('[data-board-scroll]')).toHaveFocus()
+  })
+
+  it.each([
+    [[EX1.uid], [EX2.uid], 'Example cards cleared. Kept 1 card that was changed.', 'success'],
+    [['x'], [EX1.uid, EX2.uid], 'Example cards cleared. Kept 2 cards that were changed.', 'success'],
+    [[], [EX1.uid, EX2.uid], 'Nothing was deleted. The example cards were changed, so they are ordinary cards now.', 'info'],
+    [[], [], 'Example cards cleared.', 'success'],
+  ])('deleted %j, kept %j says so', async (deleted_card_uids, kept_card_uids, title, variant) => {
+    mockClearExamples.mockResolvedValue({ deleted_card_uids, kept_card_uids })
+    render(ui())
+    await userEvent.click(clearButton())
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title, variant })))
+  })
+
+  it('sends one request while clearing, keeps focus, and a failure is an alert that Try again clears', async () => {
+    let fail!: (e: Error) => void
+    mockClearExamples.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+    render(ui())
+    const button = clearButton()
+    await userEvent.click(button)
+    expect(button).toHaveTextContent('Clearing…')
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(button)
+    expect(mockClearExamples).toHaveBeenCalledTimes(1)
+    await act(async () => { fail(new Error('500')) })
+    expect(strip()!.querySelector('[role="alert"]')).toHaveTextContent('Couldn’t clear the example cards. Try again.')
+    expect(button).toHaveFocus()
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(mockBoardContextValue.mergeBoardState).not.toHaveBeenCalledWith({ example_card_uids: null })
+    mockClearExamples.mockReturnValueOnce(new Promise(() => {}))
+    await userEvent.click(button)
+    expect(strip()!.querySelector('[role="alert"]')).toBeEmptyDOMElement()
+  })
+
+  it.each(['reconnecting', 'failed'])('is paused with a reason while the socket is %s', async (status) => {
+    socketState.status = status
+    render(ui())
+    expect(clearButton()).toHaveAttribute('aria-disabled', 'true')
+    expect(clearButton()).toHaveAccessibleDescription('Dashed cards are examples. You can clear them when the board is live again.')
+    await userEvent.click(clearButton())
+    expect(mockClearExamples).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a member', { current_user_role: 'member' as const }],
+    ['a board whose example cards are gone', { cards: [CARD] }],
+    ['a cleared board', { example_card_uids: null }],
+    ['an older server', { example_card_uids: undefined }],
+  ])('is not shown to %s', (_label, over) => {
+    mockBoardContextValue = defaultContext({ board: withExamples(over) })
+    render(ui())
+    expect(strip()).not.toBeInTheDocument()
+  })
+
+  it('stays when a filter hides every example, and goes in another view', async () => {
+    mockSearchParams = new URLSearchParams('show=due_soon')
+    const { unmount } = render(ui())
+    expect(strip()).toBeInTheDocument()
+    unmount()
+    mockSearchParams = new URLSearchParams('view=summary')
+    render(ui())
+    expect(strip()).not.toBeInTheDocument()
+  })
+
+  it('merges example_card_uids from a board.updated frame', () => {
+    render(ui())
+    act(() => socketState.onEvent({ event: 'board.updated', data: { example_card_uids: null } }))
+    expect(mockBoardContextValue.mergeBoardState).toHaveBeenCalledWith({ example_card_uids: null })
   })
 })
