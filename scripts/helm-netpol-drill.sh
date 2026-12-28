@@ -199,8 +199,8 @@ if [ -n "${DOCKERHUB_MIRROR:-}" ]; then
   # templates/valkey.yaml actually renders or kind-loading it won't satisfy
   # kubelet's pull check).
   VALKEY_VALUES_BLOCK="$(sed -n '/^valkey:/,/^[a-zA-Z]/p' "$CHART/values.yaml")"
-  VALKEY_REPO="$(printf '%s\n' "$VALKEY_VALUES_BLOCK" | grep -m1 '^[[:space:]]*repository:' | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
-  VALKEY_TAG="$(printf '%s\n' "$VALKEY_VALUES_BLOCK" | grep -m1 '^[[:space:]]*tag:' | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  VALKEY_REPO="$(grep -m1 '^[[:space:]]*repository:' <<<"$VALKEY_VALUES_BLOCK" | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  VALKEY_TAG="$(grep -m1 '^[[:space:]]*tag:' <<<"$VALKEY_VALUES_BLOCK" | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
   [ -n "$VALKEY_REPO" ] && [ -n "$VALKEY_TAG" ] ||
     die "could not derive valkey.image.{repository,tag} from $CHART/values.yaml (helm/visiban chart layout changed?)"
   VALKEY_IMAGE="${VALKEY_REPO}:${VALKEY_TAG}"

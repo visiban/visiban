@@ -36,6 +36,9 @@
 #   grep -m1 PAT <<<"$OUT"         # bash only
 # `head file` and `head -c 300 file` are not pipelines.
 #
+# `| grep -m N` / `--max-count` (#2821) stops early too and is rejected under the
+# grep-q rule: `cmd | grep PAT | sed -n '1p'`, or `grep -m1 PAT <<<"$OUT"`.
+#
 # Scope: tracked *.sh files (plus scripts/wt) that contain a `set ... pipefail`
 # line or a `#!... pipefail` shebang, including helm/visiban/files, repo-root
 # and .claude/hooks scripts; and the CI YAML (.gitlab-ci.yml, .gitlab/**/*.yml),
@@ -50,15 +53,20 @@
 # multi-line single-quoted program.
 # Single-stage `grep -q PAT file` and `grep -q PAT <<<"$x"` are not pipelines.
 #
-# Known misses (tracked in #2821): this is a line-based scan, not a shell
-# parser, so a clean run does not prove there is no such pipeline. It passes:
-#   - a pipe on the closing line of a multi-line double-quoted string or `$(...)`
-#   - a pipe after a `case` pattern's `)` inside a quoted `$(...)`
-#   - a pipe after an ANSI-C string with an escaped quote (`$'don\'t'`)
-#   - `cmd | # comment` with `head` on the next line
-#   - `| env X=1 head`, `| /usr/bin/head`, `| \head`
+# Accepted limits (#2821): this is a line-based scan, not a shell parser, so a
+# clean run does not prove there is no such pipeline. It passes:
+#   - a pipe after a `case` pattern's `)` inside a quoted `$(...)` (telling
+#     that `)` from the one closing the substitution needs a parser)
 #   - a pipeline inside a plain quoted string (`bash -c '...'`, a generated
 #     script)
+#   - a reader other than grep and head that exits early (`awk '... exit'`,
+#     `sed q`, `read`): its program is quoted text. Write awk so it reads all
+#     input (`cmd | awk '$1==k && !f{print; f=1}'`)
+#   - a reader reached through a wrapper not listed above (`xargs`, `timeout`,
+#     `$HEAD`)
+#   - a heredoc body with an unbalanced quote, which can leave the carried
+#     reading inverted until the next such quote (the line's own reading still
+#     applies)
 #
 # Escape hatches (grep-able, never silent), one per rule so that exempting one
 # never silences the other: `# pipefail-grep-q-exempt: <reason>` (grep -q) and
@@ -83,15 +91,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# A real pipe (not `||`), then optionally `&`, `{`, `builtin`, then grep/egrep/
-# fgrep with a quiet flag anywhere among its options (matched after quoted text
-# is blanked, so `grep -E 'a|b' -q` is one grep, not two pipeline stages).
-PATTERN='[^|]\|&?[[:space:]]*(\{[[:space:]]*)?(builtin[[:space:]]+)?[ef]?grep[[:space:]]+([^|;&<>]*[[:space:]])?(-[a-zA-Z0-9]*q[a-zA-Z0-9]*|--quiet)([[:space:]]|$)'
+# What may stand between the pipe and the reader: `&`, `{`/`(`, `VAR=x`,
+# `command`/`builtin`/`env` (with env's own flags and assignments), then `\` or
+# an absolute path on the reader itself (#2821).
+ASSIGN='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]|;&]*[[:space:]]+'
+PREFIX='&?[[:space:]]*([({][[:space:]]*)?('"$ASSIGN"')*((command|builtin|env)[[:space:]]+(-[uC][[:space:]]+[^[:space:]|;&-][^[:space:]|;&]*[[:space:]]+|-[A-Za-z0-9-]*[[:space:]]+|'"$ASSIGN"')*)?(\\|/([A-Za-z0-9_.+-]+/)*)?'
 
-# A real pipe (not `||` or `>|`), then optionally `&`, `{`/`(`, `VAR=x`,
-# `command`/`env`, then `head` as a whole word (not `header`, `head.sh`,
+# A real pipe (not `||` or `>|`), then grep/egrep/fgrep with a quiet flag, or one
+# that stops after N matches (`-m N`, `--max-count`), anywhere among its options
+# (matched after quoted text is blanked, so `grep -E 'a|b' -q` is one grep, not
+# two pipeline stages).
+PATTERN='(^|[^|>])\|'"$PREFIX"'[ef]?grep[[:space:]]+([^|;&<>]*[[:space:]])?(-[a-zA-Z0-9]*q[a-zA-Z0-9]*([[:space:]]|$)|--quiet([[:space:]]|$)|-[a-zA-Z]*m[[:space:]]*[0-9]|--max-count)'
+
+# The same pipe, then `head` as a whole word (not `header`, `head.sh`,
 # `head_x`, `head-x`).
-HEAD_PATTERN='(^|[^|>])\|&?[[:space:]]*([({][[:space:]]*)?([A-Za-z_][A-Za-z0-9_]*=[^[:space:]|;&]*[[:space:]]+)*((command|builtin|env)[[:space:]]+)?head([^A-Za-z0-9_./=-]|$)'
+HEAD_PATTERN='(^|[^|>])\|'"$PREFIX"'head([^A-Za-z0-9_./=-]|$)'
 
 # Prints "<line>:<rule>:<text>" (rule: grep-q or head) for each violating logical line (lines continued by a
 # trailing `\` or `|` joined; the reported line is where the logical line
@@ -103,15 +117,18 @@ find_hits() {
     BEGIN { sq = sprintf("%c", 39) }
     # Blank the contents of quoted strings, keeping the quotes themselves.
     # A substitution inside double quotes is code again, so keep a stack:
-    # c = code, s = single quoted, d = double quoted, b = backtick code.
-    # insq = 1 starts inside a single-quoted string; OPEN_SQ reports whether the
-    # text ends inside one. An unquoted `#` starting a word ends the scan.
-    function unquote(s, insq,   o, i, c, n, top, st, depth, m) {
+    # c = code, s = single quoted, a = ANSI-C `$\x27...\x27` (a backslash
+    # escapes there), d = double quoted, b = backtick code.
+    # carry = 1 starts in the state the previous logical line left open (kst);
+    # either way the state this text ends in is left in st/depth/top. An
+    # unquoted `#` starting a word ends the scan, at position CUTPOS.
+    function unquote(s, carry,   o, i, c, n, m) {
       CUT = 0; o = ""; top = 0; st[0] = "c"; depth[0] = 0; n = length(s)
-      if (insq) st[++top] = "s"
+      if (carry) for (i = 1; i <= ktop; i++) { st[i] = kst[i]; depth[i] = kdepth[i]; top = i }
       for (i = 1; i <= n; i++) {
         c = substr(s, i, 1); m = st[top]
         if (m == "s") { if (c == sq) { top--; o = o c }; continue }
+        if (m == "a") { if (c == "\\") i++; else if (c == sq) { top--; o = o c }; continue }
         if (m == "d") {
           if (c == "\\") i++
           else if (c == "\"") { top--; o = o c }
@@ -121,7 +138,8 @@ find_hits() {
           continue
         }
         if (c == "\\") { o = o substr(s, i, 2); i++; continue }
-        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:]]/)) { CUT = 1; break }
+        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:]]/)) { CUT = 1; CUTPOS = i; break }
+        if (c == "$" && substr(s, i + 1, 1) == sq) { st[++top] = "a"; o = o "$" sq; i++; continue }
         if (c == sq) st[++top] = "s"
         else if (c == "\"") st[++top] = "d"
         else if (c == "(") depth[top]++
@@ -129,14 +147,13 @@ find_hits() {
         else if (c == "`" && m == "b") top--
         o = o c
       }
-      OPEN_SQ = (st[top] == "s")
       return o
     }
     # 1 when the text ends in a comment under both readings, so a trailing
     # `|` or `\` in it continues nothing.
     function in_comment(s) {
       unquote(s, 0); if (!CUT) return 0
-      unquote(s, open_sq); return CUT
+      unquote(s, 1); return CUT
     }
     # `- '\''cmd'\''` / `- "cmd"`: YAML quoting around a whole script item.
     function unyaml(s,   pre, rest) {
@@ -154,19 +171,27 @@ find_hits() {
     }
     { l = $0
       if (ENVIRON["MODE"] == "yaml") l = unyaml(l)
+      if (buf != "" && l ~ /^[[:space:]]*#/) next  # comment inside a continued pipeline
+      # `cmd | # comment` still continues: drop the comment first.
+      if (l ~ /\|&?[[:space:]]+#/) {
+        unquote(buf l, 0)
+        if (CUT && substr(buf l, 1, CUTPOS - 1) ~ /[^|]\|&?[[:space:]]*$/) l = substr(l, 1, CUTPOS - 1 - length(buf))
+      }
       if (l ~ /\\$/ && !in_comment(buf l)) { sub(/\\$/, "", l); buf = buf l " "; if (!start) start = NR; next }
       # A trailing pipe continues the pipeline; a YAML block-scalar indicator
       # (`- |`, `script: |`) and a comment do not.
-      if (l ~ /[^|]\|[[:space:]]*$/ && !in_comment(buf l) &&
+      if (l ~ /[^|]\|&?[[:space:]]*$/ && !in_comment(buf l) &&
           l !~ /^[[:space:]]*(-[[:space:]]+)?([^[:space:]]+:[[:space:]]+)?\|[[:space:]]*$/) {
         buf = buf l " "; if (!start) start = NR; next }
       line = buf l; s = start ? start : NR; buf = ""; start = 0
-      if (line ~ /^[[:space:]]*#/) next
+      if (line ~ /^[[:space:]]*#/ && !ktop) next  # not inside an open string
       # Two readings, either one flags: the line on its own, and the line as
-      # the rest of a multi-line single-quoted program (awk, jq, yq) opened
-      # above. A misread quote can still hide a hit (Known misses, #2821).
+      # the rest of a multi-line quoted string or substitution (an awk, jq or
+      # yq program, a long message) opened above. A misread quote can still
+      # hide a hit (Accepted limits, above).
       code = unquote(line, 0)
-      carried = unquote(line, open_sq); was_open = open_sq; open_sq = OPEN_SQ
+      carried = unquote(line, 1); was_open = (ktop > 0)
+      ktop = top; for (i = 1; i <= top; i++) { kst[i] = st[i]; kdepth[i] = depth[i] }
       if (was_open) code = code "\n" carried
       if (ENVIRON["SKIPQ"] != "1" && line !~ /#[[:space:]]*pipefail-grep-q-exempt:/ &&
           code ~ ENVIRON["PAT"]) print s ":grep-q:" line
@@ -307,6 +332,24 @@ if [ "$SELF_TEST" -eq 1 ]; then
   for ok in 1 2 3 4 5 6 7 8 9; do expect "hok$ok clean" 0 "$tmp/hok$ok"; done
   for b in bad17 bad18 yhbad1 yhbad2; do expect "$b detected" 1 "$tmp/$b"; done
   expect "yhok1 clean" 0 "$tmp/yhok1"
+  # Former blind spots and the other early-exit reader (#2821).
+  mk xbad1 "$pre"$'x="first\nlast" | head -1'
+  mk xbad2 "$pre"$'x="$(\n  cmd\n)" | head -1'
+  mk xbad3 "$pre"$'x="a\n# b" | head -1'
+  mk xbad4 "$pre"$'x=$\'don\\\'t\' ; cmd | head -1'
+  mk xbad5 "$pre"$'cmd | # why\n  head -1'
+  mk xbad6 "$pre"$'cmd |\n  # why\n  head -1'
+  mk xbad7 "$pre"'cmd | env X=1 head'
+  mk xbad8 "$pre"'cmd | env -u X Y=1 head -1'
+  mk xbad9 "$pre"'cmd | /usr/bin/head -1'
+  mk xbad10 "$pre"'cmd | \head -1'
+  mk xbad11 "$pre"'cmd | \grep -q x'
+  mk xbad12 "$pre"'cmd | LC_ALL=C /bin/grep -q x'
+  mk xbad13 "$pre"'x="$(printf %s "$b" | grep -m1 ^k | sed s/a//)"'
+  mk xbad14 "$pre"'cmd | grep --max-count=1 x'
+  mk xok1 "$pre"$'x=$\'don\\\'t | head\'\ncmd || # why\n  head -1 f\ngrep -m1 x f\ncmd | grep x | sed -n 1p'
+  for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do expect "xbad$b detected" 1 "$tmp/xbad$b"; done
+  expect "xok1 clean" 0 "$tmp/xok1"
   # The message names the rule that fired.
   scan "$tmp/hbad1" >"$tmp/out" 2>&1 || true
   grep >/dev/null 'pipeline into head' "$tmp/out" || { echo "self-test FAIL: head message"; fail=1; }
