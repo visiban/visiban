@@ -270,7 +270,9 @@ There is no way to fetch the rows past the 50th from this endpoint. A card with 
 
 ---
 
-## Needs reassignment queue (since 1.3, #3033)
+<a id="needs-reassignment-queue-since-13-3033"></a>
+
+## Needs reassignment queue (since 1.3)
 
 Open cards whose assignee can no longer be assigned on the card's board: the assignee lost access (or their account was deactivated), or kept only view-only access. The flag is derived at read time, so it clears as soon as access comes back or the card is reassigned. For the user-facing behavior see [Needs Reassignment](../features/needs-reassignment.md).
 
@@ -337,7 +339,7 @@ Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not 
 ### `GET /api/v1/boards/{id}/needs-reassignment/`
 
 !!! warning "Experimental in 1.3"
-    This endpoint may change in a minor release. It is listed in `scripts/compat-baseline/experimental.json` and is not covered by the 1.x compatibility promise until it is declared stable.
+    This endpoint may change in a minor release. It is not covered by the 1.x compatibility promise until it is declared stable.
 
 The flagged cards on one board, for the in-board cue. **Board admins only**: your current role on the board must be admin, or you must be a site admin.
 
@@ -367,7 +369,7 @@ Rows are ordered by card id. A board with nothing flagged returns `count` `0` an
 
 - **`cards[].reason`:** treat an unrecognized value as a generic reason.
 
-The flag is deliberately **not** a field on card payloads. It is absent from `CardSerializer`, `/full/`, WebSocket broadcasts, the change feed, MCP, export and webhooks, because showing it to non-admins would reveal that a teammate was removed, demoted or deactivated. Clients fetch this endpoint separately, and only when the reader is a board admin.
+The flag is deliberately **not** a field on card payloads. It is absent from REST card responses, `/full/`, WebSocket broadcasts, the change feed, MCP, export and webhooks, because showing it to non-admins would reveal that a teammate was removed, demoted or deactivated. Clients fetch this endpoint separately, and only when the reader is a board admin.
 
 A scoped token needs the `read` scope, as for the queue.
 

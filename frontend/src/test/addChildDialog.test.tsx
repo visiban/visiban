@@ -6,7 +6,7 @@ import AddChildDialog from '../components/Card/AddChildDialog'
 import { addChild, getChildBoardOptions } from '../api/cards'
 import { patchBoard } from '../api/boards'
 import type { ChildBoardOptions } from '../types'
-import { findFilledAlert } from './findAlert'
+import { findFilledAlert, filledAlert } from "./findAlert";
 import { pickOption } from './pickOption'
 
 vi.mock('../api/cards', () => ({ addChild: vi.fn(), getChildBoardOptions: vi.fn() }))
@@ -152,8 +152,8 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a fixed board the viewer cannot add to disables Add child and says why', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: false } })
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("you can't add cards there"))
-    expect(screen.getByRole('alert')).toHaveTextContent('Ops')
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("you can't add cards there"))
+    expect(filledAlert()).toHaveTextContent('Ops')
     expect(screen.getByRole('button', { name: 'Add to Ops' })).toBeDisabled()
     expect(screen.queryByLabelText('Title')).toBeNull()
     expect(screen.queryByText(/no longer available/)).toBeNull()
@@ -161,7 +161,7 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a fixed board that fails the child rule says why, from the unavailable list (#2719)', async () => {
     setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: false }, unavailable: [{ id: 8, name: 'Ops', reason: 'no_swimlane' }] })
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('add a swimlane first'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('add a swimlane first'))
   })
 
   it('a fixed board refused with no unavailable entry gets generic copy that names the swimlane (#2719)', async () => {
@@ -191,7 +191,7 @@ describe('AddChildDialog (#2208)', () => {
 
   it('a hidden fixed board disables Add child', async () => {
     setup({ ...BASE, fixed_board: { hidden: true } })
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("on a board you can't open"))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("on a board you can't open"))
     expect(screen.getByRole('button', { name: 'Add child' })).toBeDisabled()
     expect(screen.queryByLabelText('Title')).toBeNull()
   })
@@ -207,7 +207,7 @@ describe('AddChildDialog (#2208)', () => {
     await user.type(await screen.findByLabelText('Title'), 'Task')
     vi.mocked(addChild).mockRejectedValue(axiosError(404))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('That board is no longer available'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('That board is no longer available'))
     await waitFor(() => expect(getChildBoardOptions).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toBeEnabled()
   })
@@ -218,20 +218,20 @@ describe('AddChildDialog (#2208)', () => {
     // The real body of a link rule is CodedValidationError's `{code, detail}`: the detail is shown, never the code.
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(400, { code: 'children_limit', detail: 'A card can have at most 100 children.' }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('A card can have at most 100 children.'))
-    expect(screen.getByRole('alert')).not.toHaveTextContent('children_limit')
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('A card can have at most 100 children.'))
+    expect(filledAlert()).not.toHaveTextContent('children_limit')
     // A code with no detail maps to its copy (#2447), never the raw `parent_archived`.
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(400, { code: 'parent_archived' }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('That card is archived. Restore it before adding children.'))
-    expect(screen.getByRole('alert')).not.toHaveTextContent('parent_archived')
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('That card is archived. Restore it before adding children.'))
+    expect(filledAlert()).not.toHaveTextContent('parent_archived')
     // A field error still shows its first message.
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(400, { title: ['This field may not be blank.'] }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This field may not be blank.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('This field may not be blank.'))
     vi.mocked(addChild).mockRejectedValueOnce(new Error('boom'))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't add the child"))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't add the child"))
   })
 
   it('a column-limit refusal names the cause and the next step (#3231)', async () => {
@@ -239,17 +239,17 @@ describe('AddChildDialog (#2208)', () => {
     await user.type(await screen.findByLabelText('Title'), 'Task')
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('"Doing" is at its limit of 3 cards (3 active). Move a card out of "Doing" first, or ask a board admin to raise the limit.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('"Doing" is at its limit of 3 cards (3 active). Move a card out of "Doing" first, or ask a board admin to raise the limit.'))
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_hard_blocked', column_name: 'Doing', current_count: 1, wip_limit: 1 }))
     await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('To unblock, move a card out of "Doing", or ask an admin to raise the WIP limit.'))
-    expect(screen.getByRole('alert')).not.toHaveTextContent("Couldn't add the child")
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('To unblock, move a card out of "Doing", or ask an admin to raise the WIP limit.'))
+    expect(filledAlert()).not.toHaveTextContent("Couldn't add the child")
     expect(getChildBoardOptions).toHaveBeenCalledTimes(1)
   })
 
   it('an archived parent disables Add and says why, before any write (#2447)', async () => {
     setup({ ...BASE, default: { id: 7, name: 'Delivery' }, disabled_reason: 'parent_archived' })
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This card is archived. Restore it before adding children.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('This card is archived. Restore it before adding children.'))
     expect(screen.queryByLabelText('Title')).toBeNull()
     expect(screen.queryByLabelText('Board for the child card')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add to Delivery' })).toBeDisabled()
@@ -273,7 +273,7 @@ describe('AddChildDialog (#2208)', () => {
   it('a failed options read says so', async () => {
     vi.mocked(getChildBoardOptions).mockRejectedValue(new Error('x'))
     render(<AddChildDialog boardId={1} boardName="Pipeline" cardId={5} onClose={vi.fn()} onAdded={vi.fn()} />)
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the boards"))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't load the boards"))
   })
 
   it('a failed options read offers Retry, which reads again and recovers (#2448)', async () => {

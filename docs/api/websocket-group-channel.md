@@ -27,19 +27,19 @@ The server checks that the user is a member of the group or one of its ancestors
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object |
-| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed, or its [example cards](board-crud.md#example-cards) were cleared | Full `BoardSerializer` object |
+| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full [board object](board-crud.md#get-apiv1boardsid) |
+| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed, or its [example cards](board-crud.md#example-cards) were cleared | Full board object |
 | `board.deleted` | Board deleted, or moved out of this group | `{ "board_uid": <string> }`, plus `board_id` on move-out |
 | `board.star_changed` | A board in this group was starred or unstarred | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
-| `group.created` | Subgroup created under this group, or this group itself created | Full `GroupSerializer` object |
-| `group.updated` | The group or its listing changed (see below) | Full `GroupSerializer` object |
+| `group.created` | Subgroup created under this group, or this group itself created | Full [group object](group-crud.md#get-apiv1groupsid) |
+| `group.updated` | The group or its listing changed (see below) | Full group object |
 | `group.deleted` | Group deleted | `{ "id": <int> }` |
 | `group.star_changed` | This group was starred or unstarred | `{ "id": <int>, "user_id": <int>, "is_starred": <bool> }` |
-| `group.label.created` | Group shared label created | Full `GroupLabelSerializer` object |
-| `group.label.updated` | Group shared label renamed or recolored | Full `GroupLabelSerializer` object |
+| `group.label.created` | Group shared label created | Full [group label object](group-crud.md#get-apiv1groupsidlabels) |
+| `group.label.updated` | Group shared label renamed or recolored | Full group label object |
 | `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
-| `member.added` | User joined this group via an invite link | Full `GroupMembershipSerializer` object |
-| `member.updated` | Group membership role changed | Full `GroupMembershipSerializer` object; *(1.3+)* for an inherited row, `id` is `null` |
+| `member.added` | User joined this group via an invite link | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
+| `member.updated` | Group membership role changed | Full group membership object; *(1.3+)* for an inherited row, `id` is `null` |
 | `member.removed` | User removed from this group | `{ "user_id": <int> }` |
 | `invite_link.created` | An invite link for this group was emailed to someone (new in 1.2) | `{ "id": <int> }` |
 | `invite_link.revoked` | An invite link for this group was revoked | `{ "id": <int> }` |
@@ -64,7 +64,7 @@ For group events.
 
 - **`group.created`, channels:** Creating a group fires on both the new group's channel and the parent's channel.
 - **`group.created`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). Use `group.star_changed` for per-user star state.
-- **`group.created`, omitted fields:** `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
+- **`group.created`, omitted fields:** `ancestors` is not included, although `GET /groups/{id}/` returns it. `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
 - **`group.created`, `managed_by`:** *(1.3+)* `managed_by` (string or `null`) is included. The Visiban web client refetches the group on these events.
 - **`group.updated`, edits:** Group renamed, board defaults changed, ownership transferred, or *(1.3+)* health status changed.
 - **`group.updated`, move:** *(1.3+)* The group moved (`POST /groups/{id}/move/`, PATCH `parent` or an undo).
@@ -76,7 +76,7 @@ For group events.
 - **`group.updated`, member change delivery:** That frame is sent to the parent of the group whose membership changed, whose own count may have changed, unless it is top-level, and to the parent of each descendant that gets the ancestor role change frame. It is one frame per parent per affected user, counted within the same 500-frame bound, with the changed group's parent counted first.
 - **`group.updated`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). A client merging the payload keeps its own value. Use `group.star_changed` for per-user star state.
 - **`group.updated`, constant `false`:** On a Django-admin ownership transfer there is no request, so the value the admin user receives is a constant `false`. *(1.3+)* The same holds for the `group.updated` a member change sends to a descendant, and for the parent frames of a move (and, *(1.3+)*, its subtree frames) or of those member changes: the acting user receives a constant `is_starred: false` there too.
-- **`group.updated`, omitted fields:** `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
+- **`group.updated`, omitted fields:** `ancestors` is not included, although `GET /groups/{id}/` returns it. `can_place_boards` is not included: it is per-viewer and REST-only. Neither `current_user_role` nor `current_user_role_source` is included *(1.3+)*.
 - **`group.updated`, `managed_by`:** *(1.3+)* `managed_by` (string or `null`) is included.
 - **`group.updated`, web client:** The Visiban web client refetches the group on these events, and *(1.3+)* its subgroup and board lists, whose inherited health status may have changed. *(1.3+)* The subgroup refetch also carries each subgroup's "Custom (+N direct)" count, and an open History tab refetches its first page.
 - **`group.updated`, parent payload:** A frame sent to a parent carries the parent's own payload, never the subgroup's, so a client that merges the payload by `id` stays correct.

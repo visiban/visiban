@@ -3804,10 +3804,9 @@ renovate-config-check:
 # it. Every test under scripts/tests/ now runs in a job: most in their own gate's
 # job above, the rest here. `check-script-tests-wired.sh` fails when a new test
 # file is added without wiring it (or an entry in
-# scripts/tests/unwired-allowlist.txt with a reason). wt-list/wt-prune are
-# allowlisted: #1648 owns wiring them; wt-forge-timeout runs in the Debian-based
-# `script-tests-glibc` job below because it needs glibc/procps process-group
-# semantics (#2189).
+# scripts/tests/unwired-allowlist.txt with a reason). wt-forge-timeout runs in the
+# Debian-based `script-tests-glibc` job below because it needs glibc/procps
+# process-group semantics (#2189).
 #
 # rules fire on any change under scripts/ (the scripts and their tests), the
 # backend/frontend trees some tests read as fixtures, and this file.
@@ -3834,6 +3833,8 @@ script-tests:
         - backend/groups/**/*
         - backend/git_lens/**/*
         - backend/webhooks/**/*
+        # check-new-resource-checklist.py scans all of backend/ (#2868).
+        - backend/**/*.py
         - frontend/src/hooks/**/*
         - frontend/src/components/Board/BoardView.tsx
         - frontend/src/pages/GroupDetail.tsx
@@ -3843,7 +3844,7 @@ script-tests:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *script-tests-paths
   before_script:
-    - apk add --no-cache bash git python3 py3-yaml jq nodejs npm perl perl-utils coreutils grep gawk patch  # py3-yaml: check-ci-retry.sh
+    - apk add --no-cache bash git python3 py3-yaml jq nodejs npm perl perl-utils coreutils grep gawk patch openssh-keygen  # py3-yaml: check-ci-retry.sh; openssh-keygen: wt-prune.test.sh signing case
     - git config --global --add safe.directory '*'
     - git config --global user.email ci@example.invalid
     - git config --global user.name ci
@@ -3888,6 +3889,8 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/resolve-docs-version.sh --self-test  # gate-selftest-parity (#2019)
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-list.test.sh  # #1648
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-prune.test.sh  # #1648
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-sweep.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
@@ -4147,6 +4150,7 @@ frontend-test:
         - backend/boards/tests/fixtures/lane_field_tiers.json
         - backend/boards/tests/fixtures/overdue_rule_cases.json
         - backend/boards/tests/fixtures/waiting_rule_cases.json
+        - docs/maintainers/security-scanners.md
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   before_script:
     - cd frontend
@@ -4835,7 +4839,8 @@ stale-mr-report:
 # any pair at the /kaizen threshold (10 consecutive 0-finding runs). It never
 # edits CLAUDE.md or the fast-path table. Report-only unless the schedule sets
 # KAIZEN_FILE_ISSUES=true AND a KAIZEN_API_TOKEN variable (opt-in; files at
-# most one issue per candidate). Fails open: never blocks anything. Opt-in
+# most one issue per candidate). Schedule-only, so never blocks an MR; exit 3
+# (partial) is a warning, any other failure is red. Opt-in
 # schedule variable KAIZEN_YIELD_WATCH=true, set on the consolidated Nightly
 # schedule (#1383): daily is more often than it needs, but it is one small job
 # in a pipeline that runs anyway, where a separate weekly schedule would spawn
@@ -4847,7 +4852,8 @@ kaizen-yield-watch:
   stage: lint
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  allow_failure: true
+  allow_failure:
+    exit_codes: 3  # partial run (#2688): a warning, never a pass; other failures are red
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $KAIZEN_YIELD_WATCH == "true"'
   script:

@@ -311,6 +311,8 @@ export default function JoinPage({ user }: Props) {
 
       {user ? (
         <div className="flex flex-col items-center gap-3 min-h-[4rem] justify-center text-center">
+          {/* Outside the branches below, so it exists before a failed join fills it (#3453). */}
+          <p role="alert" className={!joining && joinError ? "text-danger text-sm break-words" : "sr-only"}>{joining ? null : joinError}</p>
           {joining ? (
             <div role="status" className="flex items-center gap-2">
               <span aria-hidden="true" className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -318,7 +320,6 @@ export default function JoinPage({ user }: Props) {
             </div>
           ) : joinError ? (
             <>
-              <p role="alert" className="text-danger text-sm break-words">{joinError}</p>
               {mismatch ? (
                 <Button variant="primary" size="lg" fullWidth onClick={handleSwitchAccount}>Sign out and switch account</Button>
               ) : (

@@ -111,7 +111,7 @@ test.describe('map, 1280', () => {
   test('no relations is an empty state, not an error', async ({ page }) => {
     await open(page, { relations: [] })
     await expect(page.getByTestId('relations-empty')).toContainText('No relations on this board')
-    await expect(page.getByTestId('relations-view').getByRole('alert')).toHaveCount(0)
+    await expect(page.getByTestId('relations-view').getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
     await page.getByRole('button', { name: 'Back to Cards view' }).click()
     await expect(page.locator('[data-card-id="1"]')).toBeVisible()
   })

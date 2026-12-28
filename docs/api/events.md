@@ -1,6 +1,6 @@
 # Replay missed board changes with one cursor request
 
-`GET /api/v1/boards/{id}/events/?after=<cursor>` returns what happened on a board after that event id, in order. Use the last row `id` the feed itself returned (it equals `next_cursor` when a page has one; after an empty page, keep the `after` you sent). A WebSocket frame's `event_id` is not a gap-free cursor, so never resume from one ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
+`GET /api/v1/boards/{id}/events/?after=<cursor>` returns what happened on a board after that event id, in order. Use the last row `id` the feed itself returned (it equals `next_cursor` when a page has one; after an empty page, keep the `after` you sent). A WebSocket frame's `event_id` is not a gap-free cursor, so never resume from one.
 
 ```bash
 curl -H "Authorization: Token $TOKEN" \
@@ -8,7 +8,7 @@ curl -H "Authorization: Token $TOKEN" \
 # 200 {"results": [{"id": 84213, "event": "card.moved", ...}], "next_cursor": 84213, "next": 84213}
 ```
 
-Every board mutation is appended to a durable, ordered feed. A consumer outside the Django process (a second front end, a CRM sync job, the MCP REST client) reads it with a cursor instead of hoping a WebSocket never drops, and after dropping offline resumes from its last cursor, missing nothing and without re-fetching the whole board.
+Every board mutation is appended to a durable, ordered feed. A consumer outside the Django process (a second front end, a CRM sync job) reads it with a cursor instead of hoping a WebSocket never drops, and after dropping offline resumes from its last cursor, missing nothing and without re-fetching the whole board.
 
 **Yes, but:** history is bounded by an operator-set retention window, so handle `410 Gone` by re-fetching `GET /api/v1/boards/{id}/full/`. See [Retention](#retention).
 
@@ -255,8 +255,6 @@ Two consequences worth knowing:
   lower `id` can commit after a higher one. The feed therefore stops each page
   below any event that is still committing on that board.
 
-    - **Before 1.3:** a page could include the higher `id`, and a reader that
-      moved its cursor there never saw the lower one.
     - **Empty page:** while a write to the board is committing, a page can come
       back empty with `next_cursor: null` even though a newer event is already
       committed; since 1.3 such a page has `held_back: true`. Poll again: it is
@@ -351,7 +349,7 @@ Two consequences worth knowing:
     `board.star_changed`, or read `GET /api/v1/boards/{id}/` for the caller's
     own value.
 - `share_token`, `share_token_expires_at`, `share_link_active` (1.2+) and
-  `share_token_hash` (which no serializer declares) are dropped from every
+  `share_token_hash` are dropped from every
   payload for every reader, whatever their role. Board admins read them over
   REST only (`GET /api/v1/boards/{id}/full/` and the share action response;
   `share_token` on `/full/` is deprecated since 1.2, see
@@ -507,22 +505,9 @@ Every outside consumer writes the same loop: hold a cursor, page the feed, save 
 
 **Late-committing rows.** Ids follow insertion, not commit (see [Event coverage](#event-coverage)). Against a 1.3 or later server the feed never hands out a page that reaches past an event still committing, so the clients' cursor never skips one, and they need no overlap option. Against an earlier server a paging reader can step past a row that commits a moment later and never see it; a consumer that needs every row there can re-read a short overlap itself and deduplicate on `id`.
 
-**Verifying webhooks.** The same packages include `verify_signature` / `verifySignature` for [webhook deliveries](webhooks.md#verifying-signatures). It is **experimental** until the webhooks API is declared stable ([#2070](https://gitlab.com/visiban/visiban/-/issues/2070)). In TypeScript it lives in the separate `@visiban/client/webhooks` entry point, so the main entry stays free of `node:crypto` and browser-safe.
+**Verifying webhooks.** The same packages include `verify_signature` / `verifySignature` for [webhook deliveries](webhooks.md#verifying-signatures). It is **experimental** until the webhooks API is declared stable. In TypeScript it lives in the separate `@visiban/client/webhooks` entry point, so the main entry stays free of `node:crypto` and browser-safe.
 
-**Tested against a real server.** The `clients-contract` CI job boots a backend and runs both packages' live tests, with the `VISIBAN_CONTRACT_REQUIRED` flag set so missing configuration fails the job instead of skipping.
-
-It runs on merge request and `main` pipelines (never on schedules) when any of these change:
-
-- `clients/**`
-- the boards feed code (views, serializers, models, URLs, permissions, broadcast, `services/feed.py`, the pruner)
-- `backend/accounts/**`
-- `backend/visiban/` settings, URLs, permissions or exceptions
-- `backend/webhooks/**`
-- `backend/requirements.txt`
-- `.gitlab-ci.yml`
-- the events and webhooks docs
-
-A shared fixture file drives both languages' unit suites, keeping them alike on the scenarios it covers, not proving they match elsewhere.
+**Tested against a real server.** CI runs both packages' live tests against a booted backend: see [how the clients are tested](../development/testing.md#change-feed-client-jobs).
 
 ---
 
@@ -542,10 +527,10 @@ The change feed is a public contract from 1.2 and follows the same compatibility
 - **`next_cursor` is the cursor; `next` is deprecated.** `next_cursor` is the documented cursor field.
 
     `next`, the 1.2.0-beta.1 name, is still emitted with an identical value in every response, so beta clients keep working. New clients should read `next_cursor`; `next` is removed only at a major version bump. See [Pagination shapes](#pagination-shapes).
-- **When `410` fires was corrected in 1.3.** It now fires when an event after the cursor that you could have read was pruned.
+- **When `410` fires (corrected in 1.3).** It fires when an event after the cursor that you could have read was pruned.
 
-    - **What differs:** an idle consumer whose own cursor event was pruned no longer gets it, and a consumer whose missed events were all pruned now does, rather than an empty page.
-    - **Response:** the status, `code` and `resync_url` are unchanged, and the body gained `next_cursor`, the cursor to resume from after re-syncing.
+    - **Edge cases:** an idle consumer whose own cursor event was pruned does not get it, and a consumer whose missed events were all pruned does, rather than an empty page.
+    - **Response:** besides the status, `code` and `resync_url`, the body carries `next_cursor`, the cursor to resume from after re-syncing.
     - **Clients:** one that handles `410` by re-syncing keeps working; reading `next_cursor` lets it resume the feed from a feed row id instead of a socket `event_id`.
     - **`detail`:** the text of a `410` is unchanged, and the "newest event id" it mentions means a row `id` of the feed, never a WebSocket frame's `event_id`. See [When a cursor expires](#errors).
 - A part of the feed that must go away is marked deprecated here for at least one minor release, and removal needs a major version bump.

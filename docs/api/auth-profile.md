@@ -20,7 +20,7 @@ Read and update the signed-in user's profile and preferences.
 
 **The rule:** new instance-level flags go on [`GET /api/v1/auth/site-config/`](auth-registration.md#get-apiv1authsite-config) (or a capabilities payload), never on this object. Only per-user state belongs here.
 
-All of them except `uploads_enabled` also appear on `site-config`: `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at`. Both copies come from the same code, so they always report the same values and types. Tests pin both field sets (`backend/accounts/tests/test_current_user_instance_flags_frozen_1664.py` and `test_site_config_instance_flags_1872.py`), and a type assertion keeps the TypeScript `User` and `SiteConfig` in step.
+All of them except `uploads_enabled` also appear on `site-config`: `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at`. Both copies come from the same code, so they always report the same values and types.
 
 !!! warning "Deprecated in 1.2: read instance flags from `site-config`"
     `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at` on `/auth/user/` and `/auth/me/` are **deprecated**. Read them from [`GET /api/v1/auth/site-config/`](auth-registration.md#get-apiv1authsite-config).
@@ -37,8 +37,7 @@ Returns the authenticated user's profile.
 
 !!! note
     `GET /api/v1/auth/user/` (dj-rest-auth's built-in endpoint, and the one the bundled SPA
-    bootstraps from) returns the identical shape — both are served by
-    `CurrentUserSerializer`. This section documents the fields once, under `/auth/me/`.
+    bootstraps from) returns the identical shape. This section documents the fields once, under `/auth/me/`.
 
 **Permission:** Requires authentication.
 
@@ -220,7 +219,7 @@ Apart from those provider names, the notices contain fixed text only, and a fail
 - An address already verified by another account, or (1.2+) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](auth-registration.md#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
 - `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](auth-login.md#api-token-on-password-change) does remove the never-confirmed ones (since 1.3).
 
-With `optional` (the default) or `none`, `email` is written directly, as before (including `""` to clear it), and `pending_email` stays `null`.
+With `optional` (the default) or `none`, `email` is written directly (including `""` to clear it), and `pending_email` stays `null`.
 
 **Example — set theme**
 
@@ -258,7 +257,7 @@ The `403` rows also apply to `PATCH` and `PUT /api/v1/auth/user/`. In them, "tok
 
 ### `GET /api/v1/auth/user/` / `PUT /api/v1/auth/user/` / `PATCH /api/v1/auth/user/`
 
-The same profile as `/auth/me/`, served by dj-rest-auth: it reads and writes through the same `CurrentUserSerializer`, so the response fields, writable fields, validation and errors are those of [`GET`](#get-apiv1authme) and [`PATCH /api/v1/auth/me/`](#patch-apiv1authme). **Permission:** requires authentication. Like `/auth/me/`, it stays reachable while a forced password or username change is pending, so the app can read those flags.
+The same profile as `/auth/me/`, served by dj-rest-auth: it reads and writes the same user object, so the response fields, writable fields, validation and errors are those of [`GET`](#get-apiv1authme) and [`PATCH /api/v1/auth/me/`](#patch-apiv1authme). **Permission:** requires authentication. Like `/auth/me/`, it stays reachable while a forced password or username change is pending, so the app can read those flags.
 
 - `PATCH` changes only the fields you send; none is required.
 - `PUT` requires `username` (`400` with `{"username": ["This field is required."]}` without it). Any other writable field you leave out keeps its current value; it is not reset.

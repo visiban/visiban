@@ -547,7 +547,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               {consequences.map((line) => <li key={line}>{line}</li>)}
             </ul>
           )}
-          {subError && <p id={`${uid}-suberr`} className="mt-1 text-xs text-danger" role="alert">{subError}</p>}
+          <p id={`${uid}-suberr`} className={subError ? "mt-1 text-xs text-danger" : "sr-only"} role="alert">{subError}</p>
           {/* #3493: named after the last row's live draft, so a reorder or an add shows which sub-column takes it. */}
           {onLastIsWorkChange && subs.length >= SUB_COLUMN_MIN && (
             <fieldset className="mt-3 min-w-0" data-testid="last-sub-column-choice">
@@ -599,7 +599,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               </li>
             ))}
           </ul>
-          {trackError && <p id={`${uid}-trackerr`} className="mt-1 text-xs text-danger" role="alert">{trackError}</p>}
+          <p id={`${uid}-trackerr`} className={trackError ? "mt-1 text-xs text-danger" : "sr-only"} role="alert">{trackError}</p>
           {reapplied.length > 0 && (
             <ul id={reappliedId} data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
               {reapplied.map((w) => (

@@ -1,0 +1,1 @@
+- The new-resource checklist now covers the auth, maintenance, group-membership and storage-budget allow-lists, and its check fails when a backend `*ALLOWLIST*` or `*EXEMPT*` constant is not named on the page (#2868).

@@ -11,6 +11,7 @@ import {
 } from "../components/Card/nextAction";
 import { NextActionPanel } from "../components/Card/NextActionPanel";
 import { LINKED_CARD_HIDDEN } from "../components/Card/cardParent";
+import { filledAlert, filledAlerts } from "./findAlert";
 
 const user = (id: number, name: string) => ({ id, username: name, display_name: name }) as unknown as BoardUser;
 
@@ -122,14 +123,14 @@ describe("NextActionPanel (#2893)", () => {
   it("a failed children read shows the failure and Retry, never Not set (#2905)", () => {
     const onRetry = vi.fn();
     const { rerender } = render(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} onSave={vi.fn()} failed onRetry={onRetry} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load the next action. Please try again.");
+    expect(filledAlert()).toHaveTextContent("Failed to load the next action. Please try again.");
     expect(screen.queryByText("Not set")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalledOnce();
     // A value found before the children (typed or checklist) still shows: the failure does not matter then.
     rerender(<NextActionPanel action={{ kind: "typed", text: "Ship it" }} typed="Ship it" canEdit={false} onSave={vi.fn()} failed onRetry={onRetry} />);
     expect(screen.getByText("Ship it")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
     // While loading, the loading text wins over a stale failure.
     rerender(<NextActionPanel action={{ kind: "none" }} typed="" canEdit={false} onSave={vi.fn()} failed loading />);
     expect(screen.getByText("Loading…")).toBeInTheDocument();
@@ -158,12 +159,12 @@ describe("NextActionPanel (#2893)", () => {
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "New" } });
     fireEvent.blur(input);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save the next action. Please try again."));
+    await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't save the next action. Please try again."));
     // The editor stays open with the draft, tied to the error, which clears on typing.
     expect(input).toHaveValue("New");
     expect(input).toHaveAttribute("aria-describedby");
     fireEvent.change(input, { target: { value: "Newer" } });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect((filledAlerts()[0] ?? null)).toBeNull();
   });
 
   it("ticks the checklist item it came from", () => {
@@ -399,7 +400,7 @@ describe("NextActionPanel, leaving without a blur (#3472)", () => {
       type("Old");
       fireEvent.blur(input);
       await act(async () => failed(new Error("offline")));
-      expect(screen.queryByRole("alert")).toBeNull();
+      expect((filledAlerts()[0] ?? null)).toBeNull();
     });
   });
 

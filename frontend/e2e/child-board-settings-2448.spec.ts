@@ -162,10 +162,10 @@ for (const theme of ['light', 'dark'] as const) for (const size of [{ name: 'des
       failing = true
       await page.getByRole('button', { name: /^Add child/ }).first().click()
       const dialog = page.getByRole('dialog', { name: /^Add child/ })
-      await expect(dialog.getByRole('alert')).toContainText("Couldn't load the boards")
+      await expect(dialog.getByRole('alert').filter({ hasText: /\S/ })).toContainText("Couldn't load the boards")
       const retry = dialog.getByRole('button', { name: 'Retry' })
       if (size.width < 640) expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
-      const alert = dialog.getByRole('alert')
+      const alert = dialog.getByRole('alert').filter({ hasText: /\S/ })
       const ratios = {
         alert: contrastRatio(await textColor(alert), await effectiveBackground(alert)),
         retry: contrastRatio(await textColor(retry), await effectiveBackground(retry)),

@@ -453,6 +453,7 @@ export const sidebar = [
         ['testing', 'Testing'],
         ['ci-pipeline', 'CI/CD Pipeline'],
         ['schema-validation-ci', 'Schema Validation and Fuzzing in CI'],
+        ['openapi-annotations', 'OpenAPI Annotations'],
         ['a11y-axe', 'Accessibility Scans (axe-core)'],
         ['style-guide', 'Style guide'],
         ['database-migrations', 'Database Migrations'],

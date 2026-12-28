@@ -104,8 +104,8 @@ values_image() {
   body="$(sed -n "/^${block}:/,/^[a-zA-Z]/p" "$file")"
   repo="$(printf '%s\n' "$body" | sed -n -E 's/^  image:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' | sed -n '1p')"
   if [ -n "$repo" ]; then printf '%s\n' "$repo"; return; fi
-  repo="$(printf '%s\n' "$body" | grep -m1 '^[[:space:]]*repository:' | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
-  tag="$(printf '%s\n' "$body" | grep -m1 '^[[:space:]]*tag:' | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  repo="$(grep -m1 '^[[:space:]]*repository:' <<<"$body" | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
+  tag="$(grep -m1 '^[[:space:]]*tag:' <<<"$body" | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
   [ -n "$repo" ] && [ -n "$tag" ] || die "could not read ${block} image from $file"
   printf '%s:%s\n' "$repo" "$tag"
 }
@@ -147,7 +147,7 @@ backend_pod_on() {
   # land on a pod the rollout is still terminating.
   kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/component=backend \
     -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{" "}{.spec.containers[?(@.name=="backend")].image}{"\n"}{end}' \
-    | awk -v img="$1" '$2==img{print $1; exit}'
+    | awk -v img="$1" '$2==img && !f{print $1; f=1}'
 }
 
 probe() {

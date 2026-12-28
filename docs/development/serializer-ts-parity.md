@@ -536,3 +536,7 @@ same treatment.
 If you add a serializer *and* an interface, add the pair to `COMPONENT_MAP` in
 the same MR — the gate doesn't discover pairs on its own, and an unmapped pair
 is unchecked silently.
+
+## Instance flags on `User` and `SiteConfig`
+
+Tests pin both field sets (`backend/accounts/tests/test_current_user_instance_flags_frozen_1664.py` and `test_site_config_instance_flags_1872.py`), and a type assertion keeps the TypeScript `User` and `SiteConfig` in step.

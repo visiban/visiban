@@ -316,7 +316,7 @@ export default function LoginPage({ onLogin }: Props) {
           <Button variant="primary" size="lg" fullWidth className="mt-3" onClick={handleExploreDemo} disabled={submittingDemo}>
             {submittingDemo ? "Please wait…" : "Explore the demo"}
           </Button>
-          {demoError && <p className="mt-2 text-danger text-xs" role="alert">{demoError}</p>}
+          <p className={demoError ? "mt-2 text-danger text-xs" : "sr-only"} role="alert">{demoError}</p>
           <p className="mt-2 text-xs text-fg-secondary">
             or sign in manually with <code className="font-mono text-fg select-all">{demoLogin.username}</code> /{" "}
             <code className="font-mono text-fg select-all">{demoLogin.password}</code> below.
@@ -326,26 +326,26 @@ export default function LoginPage({ onLogin }: Props) {
 
       {/* OAuth email-collision banner (#1314) — sits in the same slot as the
           notices above, never in the thin error line under the form. */}
-      {banner && (
-        <div
-          role="alert"
-          data-testid="account-exists-banner"
-          className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]"
-        >
-          <p className="font-medium">You already have a Visiban account</p>
-          <p className="mt-1">
-            {banner.kind === "account_exists"
-              ? `This email is already registered. Log in with your password once and we'll connect ${labelFor(banner.provider)} for next time.`
-              : `This email signs in with ${labelFor(banner.via)}. Continue with ${labelFor(banner.via)} and we'll connect ${labelFor(banner.provider)} afterwards.`}
-          </p>
-        </div>
-      )}
+      <div
+        role="alert"
+        data-testid={banner ? "account-exists-banner" : undefined}
+        className={banner ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]" : "sr-only"}
+      >
+        {banner ? (
+          <>
+            <p className="font-medium">You already have a Visiban account</p>
+            <p className="mt-1">
+              {banner.kind === "account_exists"
+                ? `This email is already registered. Log in with your password once and we'll connect ${labelFor(banner.provider)} for next time.`
+                : `This email signs in with ${labelFor(banner.via)}. Continue with ${labelFor(banner.via)} and we'll connect ${labelFor(banner.provider)} afterwards.`}
+            </p>
+          </>
+        ) : null}
+      </div>
 
-      {oauthError && (
-        <div role="alert" data-testid="auth-error" className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint">
-          {oauthError}
-        </div>
-      )}
+      <div role="alert" data-testid={oauthError ? "auth-error" : undefined} className={oauthError ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint" : "sr-only"}>
+        {oauthError}
+      </div>
 
       {banner?.kind === "account_exists_provider" ? (
         <div className="flex flex-col gap-3">
@@ -412,7 +412,7 @@ export default function LoginPage({ onLogin }: Props) {
                 An invite link is required to create an account.
               </p>
             )}
-            {error && <p className="text-danger text-xs" role="alert">{error}</p>}
+            <p className={error ? "text-danger text-xs" : "sr-only"} role="alert">{error}</p>
             <button
               type="submit"
               disabled={submitting || (mode === "register" && !registrationOpen && !hasInviteToken)}

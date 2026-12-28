@@ -35,7 +35,7 @@ The Visiban schedules:
     - `dep-scan-osv` (blocking on HIGH/CRITICAL, warns otherwise).
     - `trivy-scan` (blocking since #1072: HIGH/CRITICAL vulnerability, misconfiguration and secret findings all count; it runs on MRs that change its inputs and on Nightly via `CVE_SCAN=true`, not on every `main` push (#1267), and accepted findings live in `.trivyignore.yaml` with an expiry).
     - `sonar:scan`, `backend-schema-fuzz-deep`, `backend-test-slow` (blocking, #2524), `check-release-attestations` (blocking, #1542).
-    - `kaizen-yield-watch` (`allow_failure: true`).
+    - `kaizen-yield-watch` (`allow_failure: exit_codes: 3`, a partial run).
     - `docs-external-links` (`allow_failure: true`, #3428: checks every external link written in `docs/`; see [Documentation site](../maintainers/docs-site.md)).
     - `stale-mr-report` (`allow_failure: true`, #2867: lists open MRs more than 100 commits behind `main` or with a head pipeline over 14 days old, via `scripts/check-stale-mrs.sh`; needs `GITLAB_API_TOKEN`, otherwise it only warns)
     - **Red:** a dependency on `main` has a new HIGH/CRITICAL advisory, a `trivy-scan` finding appears (a new misconfiguration or secret counts too) or a `.trivyignore.yaml` entry expires, or one of the `main` jobs it still runs failed (see below).
@@ -114,6 +114,6 @@ The badge can go red for three reasons:
 - An ordinary `main` job fails in a scheduled run (for example, the 2026-10-01
   `frontend-test` red).
 
-Deep fuzz, Sonar and kaizen are `allow_failure: true` and **can't** turn the badge red.
+Deep fuzz and Sonar are `allow_failure: true` and **can't** turn the badge red. Nor can a partial `kaizen-yield-watch` run (exit 3); any other failure of that job does.
 
 **Yes, but:** The load test is the case most likely to reopen this decision. If its noise starts making the badge meaningless, the fix belongs in the load test's budgets, not in the badge. To revisit the decision, change this section and `README.md` together.

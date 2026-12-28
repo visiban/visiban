@@ -279,6 +279,16 @@ describe('CardItem — per-column threshold (#2918)', () => {
     },
   )
 
+  it('a touch press on the aging tooltip closes it, so it cannot swallow taps (#3452)', () => {
+    const { container } = renderAged(20)
+    fireEvent.mouseEnter(container.querySelector('[data-card-id]') as HTMLElement)
+    const tip = screen.getByRole('tooltip')
+    fireEvent.pointerDown(tip, { pointerType: 'mouse' })
+    expect(screen.getByRole('tooltip')).toBe(tip)
+    fireEvent.pointerDown(tip, { pointerType: 'touch' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it.each([[true], [false]])(
     'card tooltip for a card released from planned names the release, not column entry (#3200), admin=%s',
     (canConfigureColumns) => {

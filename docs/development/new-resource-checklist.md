@@ -18,6 +18,10 @@ The `regression-check` agent maps the diff's new symbols to the rows below and r
 | A new field or model in the `boards` app | Export parity |
 | A new view action or viewset | `PUBLIC_BY_DESIGN`, `VIEWER_PERMITTED_WRITES`, `AGENT_REVIEWED`, `AGENT_REVIEWED_GUARDS`, `NO_BROADCAST_BY_DESIGN`, `REST_GATE_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
 | A new non-DRF Django view or route | `NON_DRF_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
+| A new route under `/accounts/` or `/admin/` | `FORCED_CHANGE_ROUTE_DECISIONS`, `FORCED_CHANGE_ADMIN_SITE_EXEMPT`, `PENDING_ACTION_EXEMPT_VIEWS`, `PENDING_ACTION_EXEMPT_PATHS` |
+| A new write route that must work during maintenance | `_MAINTENANCE_EXEMPT_PREFIXES` |
+| A new writer of a board's group, a group's parent or a group membership | `GROUP_PLACEMENT_PINS`, `ALLOWLIST`, `PARENT_ALLOWLIST`, `ROLE_ALLOWLIST` |
+| A new attachment writer | `_RULE21_EXEMPT` |
 | A new view module or directory | `SCOPE_DIRS`, `SCOPE_FILES`, `VIEW_DIRS`, `VIEW_FILES` |
 | A new backend app | `SOURCE_ROOTS`, `BOARD`, `GROUP` |
 | A new view base class (new `*APIView` or `*ViewSet` suffix) | `VIEW_BASE_SUFFIXES` |
@@ -109,7 +113,7 @@ These live in backend code and tests, not in `scripts/check-*.py`. When the firs
 
 | Registry | Where | Add an entry when | Verify |
 |---|---|---|---|
-| Export parity | `EXPORTED`, `EXPORT_ONLY`, `EXEMPT` and `EXEMPT_MODELS` in `backend/boards/tests/export_parity_registry.py`; `backend/boards/tests/fixtures/board_export_schema_keys.json` | A field or model is added to the `boards` app: carry it in the JSON export and import, or exempt it with a category and reason (#2973). Set a non-default value for a new exported key in the test's `BASE_PAYLOAD`; a `pending` reason cites its issue as `SUPPRESSED-UNTIL(#NNNN)`. A new export key regenerates the snapshot with `UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`; a removed, renamed or re-meant key bumps `schema_version` and adds a `board_export_v<N>.json` fixture | `cd backend && pytest boards/tests/test_export_import_parity_2973.py -q` (or `bash scripts/pre-push-guards.sh --only export-import-parity`) |
+| Export parity | `EXPORTED`, `EXPORT_ONLY`, `EXEMPT`, `EXEMPT_MODELS` and `EXEMPT_FOREIGN_MODELS` in `backend/boards/tests/export_parity_registry.py`; `backend/boards/tests/fixtures/board_export_schema_keys.json` | A field or model is added to the `boards` app: carry it in the JSON export and import, or exempt it with a category and reason (#2973). Set a non-default value for a new exported key in the test's `BASE_PAYLOAD`; a `pending` reason cites its issue as `SUPPRESSED-UNTIL(#NNNN)`. A new export key regenerates the snapshot with `UPDATE_EXPORT_SCHEMA_SNAPSHOT=1`; a removed, renamed or re-meant key bumps `schema_version` and adds a `board_export_v<N>.json` fixture in `backend/boards/tests/fixtures/` (the test suite imports one of each version; every earlier version stays importable) | `cd backend && pytest boards/tests/test_export_import_parity_2973.py -q` (or `bash scripts/pre-push-guards.sh --only export-import-parity`) |
 | Webhook subscribable types | `backend/webhooks/tests/test_dispatch.py::SubscribableTypesTests` and the "Event coverage" list in `docs/api/events.md` | A new event type on the board channel that webhooks may subscribe to | `cd backend && pytest webhooks/tests/test_dispatch.py -q` |
 | Schemathesis real-id hooks | `backend/boards/tests/test_schemathesis_hooks.py` (`LoadRealIdsTests` expected keys) | A new resource with an id path parameter | `cd backend && pytest boards/tests/test_schemathesis_hooks.py -q` |
 | Serializer and TS parity | `frontend/src/types/index.ts` | A new serializer field or TS type alias | `python3 scripts/check-serializer-ts-parity.py` |
@@ -120,8 +124,32 @@ These live in backend code and tests, not in `scripts/check-*.py`. When the firs
 | `GROUP_PLACEMENT_ALLOWLIST` | `backend/accounts/tests/test_auth_entry_points.py` | A new function writes a board's `group`/`group_id` without the shared placement check, with the reason that is safe | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
 | `DEMO_ALLOWED_WRITES` | `backend/visiban/demo.py` (pinned by `backend/accounts/tests/test_demo_mode.py`) | A new write the public demo visitor must be able to make; every other write is refused in `DEMO_MODE` | `cd backend && pytest accounts/tests/test_demo_mode.py -q` |
 | `ALLOWED_WRITABLE` | `backend/accounts/tests/test_views.py` | A new field on `CurrentUserSerializer` that `PATCH /api/auth/me/` may write | `cd backend && pytest accounts/tests/test_views.py -q` |
+| `FORCED_CHANGE_ROUTE_DECISIONS` | `backend/accounts/tests/test_auth_entry_points.py` | A new session route under `/accounts/` or `/admin/` (or an extra gated prefix) that the Django admin site does not serve: record `gated` or `exempt: <reason>` | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `FORCED_CHANGE_ADMIN_SITE_EXEMPT` | `backend/accounts/tests/test_auth_entry_points.py` | A Django admin site route a user with a pending password or 2FA change must still reach (admin site routes are otherwise `gated` with no entry) | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `GROUP_PLACEMENT_PINS` | `backend/accounts/tests/test_auth_entry_points.py` | A new wrapper around the shared group placement check, so the scan can count its callers as checked | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `PENDING_ACTION_EXEMPT_VIEWS` | `backend/visiban/middleware.py` | A view under a gated prefix that a user with a pending change may still reach, under the admission rule in [Authorization entry points](authorization-entry-points.md) | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `PENDING_ACTION_EXEMPT_PATHS` | `backend/visiban/middleware.py` | An exact path (sign-out only today) that a user with a pending change may still reach | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `_MAINTENANCE_EXEMPT_PREFIXES` | `backend/visiban/middleware.py` | A write route that must keep working during maintenance mode, such as a sign-in or recovery path | `cd backend && pytest accounts/tests/test_maintenance_mode.py -q` |
+| `ALLOWLIST` | `backend/groups/tests/test_group_member_guards.py` | A function removes or demotes a group membership without `lock_membership_for_removal_or_demotion`, with the reason that is safe | `cd backend && pytest groups/tests/test_group_member_guards.py -q` |
+| `PARENT_ALLOWLIST` | `backend/groups/tests/test_group_parent_writer_scan_3036.py` | A function assigns a group `parent` outside `reparent_group`, with the reason that is safe | `cd backend && pytest groups/tests/test_group_parent_writer_scan_3036.py -q` |
+| `ROLE_ALLOWLIST` | `backend/groups/tests/test_group_parent_writer_scan_3036.py` | A function writes a group membership role outside `set_member_role`, with the reason that is safe | `cd backend && pytest groups/tests/test_group_parent_writer_scan_3036.py -q` |
+| `_RULE21_EXEMPT` | `backend/boards/tests/test_storage_budget_2418.py` | An operator-run or fixture writer of `CardAttachment` with no user-supplied bytes skips the storage budget check | `cd backend && pytest boards/tests/test_storage_budget_2418.py -q` |
 
 **Watch out:** A `type X = ...` alias in `frontend/src/types/index.ts` without a trailing semicolon swallows the next alias in the parity regex. That caused the !2257 parity failure. End every alias with `;`.
+
+## Backend names that need no update
+
+The checker also requires every module-level `*ALLOWLIST*` or `*EXEMPT*` assignment under `backend/` to be named on this page, in the table above or here, so the list cannot grow unseen (#2868).
+
+- `EXEMPT_MARKER`, `EXEMPT_LOOKBACK`: the inline-comment syntax of the two migration checkers, not a list of entries.
+- `EMPTY_ALLOWLIST` (`visiban/egress.py`): the empty default of the egress allowlist type.
+- `EXTENSION_ALLOWLIST_MODULE`: the module name an extension package registers its auth entries in.
+- `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` (`visiban/settings.py`): the extension setting, empty in OSS.
+- `_COMPOSE_BACKEND_ONLY_ALLOWLIST`: docs pages allowed to restart only `backend`; a new view or write path never extends it.
+
+## Actor fields in a new response
+
+A new board-scoped actor field is a nested `BoardUser`. A new invite-link serializer uses `created_by_username`, so the invite family stays uniform. No other resource gains a new `*_username` field. The shapes are listed in the [API overview](../api/index.md).
 
 ## Not a registry
 

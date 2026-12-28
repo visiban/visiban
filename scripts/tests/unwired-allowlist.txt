@@ -1,3 +1,1 @@
 # scripts/tests/*.test.sh intentionally NOT run by CI. Format: <file><TAB><reason>. See scripts/check-script-tests-wired.sh (#2117).
-wt-list.test.sh	Owned by #1648 (wires wt-list and wt-prune together); remove both entries when it lands
-wt-prune.test.sh	Owned by #1648 (wires wt-list and wt-prune together); remove both entries when it lands

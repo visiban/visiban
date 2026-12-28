@@ -95,12 +95,14 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
       {mode === "lte" && <div className="flex">{maxInput}</div>}
       {mode === "empty" && <p className="text-xs text-fg-muted">Matches cards where this field is empty.</p>}
       {mode === "not_empty" && <p className="text-xs text-fg-muted">Matches cards where this field has any value.</p>}
-      {pasteError && <p role="alert" className="text-xs text-danger">{pasteError}</p>}
-      {inverted && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
-          Minimum is greater than maximum, so no cards will match.
-        </p>
-      )}
+      <p role="alert" className={pasteError ? "text-xs text-danger" : "sr-only"}>{pasteError}</p>
+      <p id={errorId} role="alert" className={inverted ? "text-xs text-danger" : "sr-only"}>
+        {inverted ? (
+          <>
+            Minimum is greater than maximum, so no cards will match.
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }

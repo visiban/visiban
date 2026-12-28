@@ -2700,6 +2700,12 @@ export interface BoardFull {
    * Readable by every member; only a board admin can change it.
    */
   cards_can_have_children: boolean;
+  /**
+   * #3502: true when the server would refuse to turn `cards_can_have_children`
+   * on right now; it does not say why. As old as the last `/full/` load: no
+   * event carries it. Absent from an older server (read as unknown).
+   */
+  cards_can_have_children_blocked?: boolean;
   /** #2891: card section switches; absent from an older server (read as all on). */
   card_sections?: CardSections;
   /**

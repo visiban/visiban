@@ -9,6 +9,7 @@ import { buttonClasses } from "../components/Page/buttonClasses";
 import { SECTION_GROUPS, SECTION_LABELS, SETTINGS_INDEX } from "../components/Board/boardSettingsSections";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import type { BoardFull, ComputedValueDefinition } from "../types";
+import { filledAlert } from "./findAlert";
 
 vi.unmock("../api/computedValues");
 vi.mock("../api/client", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
@@ -207,7 +208,7 @@ describe("ComputedValueForm: Group by (#2664)", () => {
 
   it("on Edit says the grouping field is gone, and never sends placement", async () => {
     const onSave = form({ initial: def(1, { group_by: "field", group_field: 5 }) });
-    expect(screen.getByRole("alert")).toHaveTextContent("The field this widget grouped by is no longer a dropdown. Choose a dropdown field, or group by column or swimlane.");
+    expect(filledAlert()).toHaveTextContent("The field this widget grouped by is no longer a dropdown. Choose a dropdown field, or group by column or swimlane.");
     await userEvent.click(screen.getByRole("radio", { name: "Swimlane" }));
     await userEvent.click(screen.getByRole("button", { name: "Save widget" }));
     const sent = onSave.mock.calls[0][0];

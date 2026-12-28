@@ -5,7 +5,7 @@ Read a board's summary, analytics and card movement history.
 **Why it matters:** these reads are what dashboards and reports are built on, and some panels are limited by role.
 
 ## `GET /api/v1/boards/{id}/summary/`
-Board health summary: per-swimlane card counts, stage distribution and velocity, in a fixed number of queries at any board size. *Changed in 1.3*: velocity and cycle time replay the history of cards that entered a done column in the last 30 days, so cost grows with recent completions, not the board's whole history (before, SQL aggregates only).
+Board health summary: per-swimlane card counts, stage distribution and velocity, in a fixed number of queries at any board size. *Changed in 1.3*: velocity and cycle time replay the history of cards that entered a done column in the last 30 days, so cost grows with recent completions, not the board's whole history.
 
 **Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3*. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
 
@@ -427,7 +427,7 @@ Limits and exceptions:
     - This is how every Analytics blocked-time figure is computed (`metrics/blocked`, `blocked_days`, the MCP tools), and the card's block record stays open.
     - An open block whose card was hard-deleted is left out. A closed block of a hard-deleted card still counts up to its unblock, although that card's movements are not in the heatmap. Relation blocks are not timed.
 - **`swimlanes[].stalled_cards`:**
-    - *(1.3+)* before, the list held cards not moved for longer than `stalled_threshold_days`. Each entry is `{ "id", "uid", "title", "days_since_move", "days_since_move_exact" }`.
+    - *(Changed in 1.3)* The list holds the cards whose `column_age_days` is past their column's stale threshold. Each entry is `{ "id", "uid", "title", "days_since_move", "days_since_move_exact" }`.
     - `days_since_move` is whole days, floored (a card unmoved 7.9 days reads `7`). `days_since_move_exact` (*new in 1.3*) is the same span rounded to 0.1, matching the Needs attention list.
     - `column_age_days` (*new in 1.3*) is the days since the card entered its current column (or since its release, for a card released from planned, if that is later), rounded to 0.1. It is what is compared against the column's threshold.
     - A [planned child](../features/child-cards.md#planned-children) is never listed, and a released one counts from its release if that is later than its last move (*new in 1.3*).
@@ -487,7 +487,7 @@ Board-level movement history for all cards, sorted newest first. For comments, f
 
 `export_min_role` also applies to movement exports requested with `?export=<format>`: a caller below the threshold receives the same `403` with `code: "export_restricted"` as the board export, and each successful export is recorded in the [export history](board-export.md#get-apiv1boardsidexport-history). Movement exports share the board export rate limit (20 exports/hour per authenticated user, scope `board_export`; `429 Too Many Requests` when exceeded). Ordinary movement reads are not rate limited by it.
 
-*Changed in 1.3:* `moved_after` and `moved_before` are days in the board's [`time_zone`](board-crud.md#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days, as before.
+*Changed in 1.3:* `moved_after` and `moved_before` are days in the board's [`time_zone`](board-crud.md#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days.
 
 With neither `moved_after` nor `moved_before`, the full history is returned (no default cutoff); the fixed `page_size: 50` prevents a runaway query.
 
