@@ -227,6 +227,18 @@ describe('Who sees this order (#2705)', () => {
     expect(trigger()).toHaveFocus()
   })
 
+  it('says "your sort", not the board order, when the load fails under a sort in the URL (#3591)', async () => {
+    get.mockRejectedValueOnce(new Error('500')).mockRejectedValueOnce(new Error('500'))
+    const { user } = await renderControl({ url: '/b?lsort=f:7' })
+    const first = "Couldn't check for a saved view. Showing your sort."
+    expect(await failure()).toHaveTextContent(first)
+    expect((await open(user)).getByRole('button', { name: 'Just for me' })).toHaveAccessibleDescription(first)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    const again = "Still couldn't check for a saved view. Showing your sort."
+    await waitFor(async () => expect(await failure()).toHaveTextContent(again))
+    expect((await open(user)).getByRole('button', { name: 'Just for me' })).toHaveAccessibleDescription(again)
+  })
+
   it('shows Try again working, keeps focus on it, and words a second failure differently', async () => {
     get.mockRejectedValueOnce(new Error('500'))
     const { user } = await renderControl()

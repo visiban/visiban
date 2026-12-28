@@ -45,6 +45,9 @@ const MINE_HELP = "Only you see this order. It follows you to every device. Team
 // The app does not know whether there is a view, so neither text says there is one (#3580).
 const NOT_LOADED = "Couldn't check for a saved view. Showing the board order.";
 const STILL_NOT_LOADED = "Still couldn't check for a saved view. Showing the board order.";
+// With a sort in the URL on, the lanes are in that sort (#3591).
+const NOT_LOADED_SORTED = "Couldn't check for a saved view. Showing your sort.";
+const STILL_NOT_LOADED_SORTED = "Still couldn't check for a saved view. Showing your sort.";
 // It arrived, but only after the board was shown without it (#3589).
 const READY_LATE = "Your saved view is ready. Showing the board order until you apply it.";
 // A sort in the URL is what the lanes show then, not the board order.
@@ -258,7 +261,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, onReorderLanes
   const loadFailed = myView?.status === "failed";
   const lateView = !!myView?.lateView;
   // Different words after Try again, so a second failure can be seen as well as heard.
-  const notLoaded = lateView ? (sort ? READY_LATE_SORTED : READY_LATE) : (myView?.loadFailures ?? 0) > 1 ? STILL_NOT_LOADED : NOT_LOADED;
+  const failedAgain = (myView?.loadFailures ?? 0) > 1;
+  const notLoaded = lateView ? (sort ? READY_LATE_SORTED : READY_LATE)
+    : failedAgain ? (sort ? STILL_NOT_LOADED_SORTED : STILL_NOT_LOADED) : sort ? NOT_LOADED_SORTED : NOT_LOADED;
   const unsaved = !!myView?.saveFailures;
   // Said for every way it comes on: the switch, Undo, a load that worked on the second try, a link's sort cleared.
   const wasMine = useRef(!!mine);
