@@ -269,6 +269,7 @@ const PhoneLaneCards = memo(function PhoneLaneCards({
             highlighted={highlightedCardId === card.id}
             current={currentCardId === card.id}
             peekSuppressed
+            openOnHold
             onToggleSelection={canEdit && currentCardId == null ? onToggleCardSelection : undefined}
             density={density}
             userTimezone={userTimezone}

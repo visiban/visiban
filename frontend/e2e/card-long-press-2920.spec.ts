@@ -114,8 +114,8 @@ test.describe('touch long-press opens the read-only summary (#2920)', () => {
 })
 
 // Below 600 px (the board phone scope, #3253) the phone layout passes `peekSuppressed` to every card (PhoneBoard) and BoardView gives the grid no drag
-// sensors, so a long press is not a summary gesture: the release's click opens the card, the same as a tap. The phone
-// path to the read-only summary is Summary in the card's actions menu (fix-diff re-check docs finding).
+// sensors, so a long press is not a summary gesture: the release opens the card, the same as a tap, without waiting for
+// a click (#2104). The phone path to the read-only summary is Summary in the card's actions menu.
 const { defaultBrowserType: _ignoredPhone, ...pixel5 } = devices['Pixel 5']
 test.describe('touch long-press on a phone (#2920)', () => {
   test.use({ ...pixel5 })
@@ -132,5 +132,41 @@ test.describe('touch long-press on a phone (#2920)', () => {
     await expect(page.getByTestId('card-detail-dialog')).toBeVisible()
     await expect(page.getByRole('dialog', { name: /^Card summary:/ })).toHaveCount(0)
     expect(moves).toHaveLength(0)
+  })
+})
+
+test.describe('touch hold then lift on a phone with no usable click (#2104)', () => {
+  test.use({ ...pixel5 })
+  test.beforeEach(async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page)
+  })
+
+  // Real iOS Safari and Android Chrome likely send no click after a long hold (not reproduced on a device).
+  test('a 600 ms hold opens the card detail sheet when every click is swallowed', async ({ page }) => {
+    const { moves, cdp, at } = await setup(page)
+    await page.evaluate(() => window.addEventListener('click', (e) => e.stopImmediatePropagation(), true))
+    await touch(cdp, 'touchStart', at)
+    await page.waitForTimeout(600)
+    await touch(cdp, 'touchEnd')
+    await expect(page.getByTestId('card-detail-dialog')).toBeVisible()
+    expect(moves).toHaveLength(0)
+  })
+
+  // The sheet is under the finger once it opens: a late click from the same touch must not press anything in it.
+  test('the release sends no late click or mouse press into the opened sheet', async ({ page }) => {
+    const { cdp, at } = await setup(page)
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { seen2104: string[] }).seen2104 = seen
+      for (const type of ['mousedown', 'click']) window.addEventListener(type, () => seen.push(type), true)
+    })
+    await touch(cdp, 'touchStart', at)
+    await page.waitForTimeout(600)
+    await touch(cdp, 'touchEnd')
+    await expect(page.getByTestId('card-detail-dialog')).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => (window as unknown as { seen2104: string[] }).seen2104)).toEqual([])
+    await expect(page.getByTestId('card-detail-dialog')).toBeVisible()
   })
 })

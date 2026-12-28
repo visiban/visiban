@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
-import { act, waitFor, render, screen, within, cleanup } from '@testing-library/react'
+import { act, waitFor, render, screen, within, cleanup, fireEvent } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { createCard } from '../api/cards'
@@ -88,6 +88,25 @@ describe('PhoneBoard (#2277)', () => {
     await user.click(screen.getByRole('tab', { name: /Qualified/ }))
     expect(screen.getByText('Card 4')).toBeInTheDocument()
     expect(screen.queryByText('Card 1')).not.toBeInTheDocument()
+  })
+
+  it('a touch hold then lift opens the card with no click (#2104)', () => {
+    vi.useFakeTimers()
+    try {
+      const onCardClick = vi.fn()
+      setup({ onCardClick })
+      const face = screen.getByText('Card 1').closest('[data-card-id]')!
+      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true }
+      fireEvent.pointerDown(face, touch)
+      vi.advanceTimersByTime(600)
+      fireEvent.pointerUp(face, touch)
+      expect(onCardClick).toHaveBeenCalledTimes(1)
+      expect(onCardClick).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), undefined)
+      // The sheet returns focus to its opener, so the held card must be the one focused.
+      expect(document.activeElement).toBe(face)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('column tabs: the visible "name count" sits inside the accessible name (label-in-name, #3306)', () => {

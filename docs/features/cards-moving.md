@@ -30,7 +30,7 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 
 > **Changed in 1.2** — on a tablet, **press and hold** a card for about a quarter of a second, then drag it. A quick swipe scrolls the board instead, so you can still pan a wide board with one finger. The same press-and-hold picks up a column header or swimlane handle (board admins) and reorders custom fields in Board Settings.
 
-To move a card without dragging, open it and tap the column button at the top of the panel, for example **Review ▾**. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](cards-actions.md#card-actions-menu).
+To move a card without dragging, open it and tap the column button at the top of the panel, for example **Review ▾**. Or tap the **⋯ More actions** button on the card, and choose **Move to…** from its [actions menu](cards-actions.md#card-actions-menu).
 
 On a phone (below 600 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
 
@@ -50,7 +50,7 @@ Swimlanes stack. Each lane's band shows its name and how many cards it has in th
 - Board admins also get **Column actions** beside the column's limit line (**Column settings**, **Delete column…**, **Move earlier** / **Move later**), and **Add swimlane** and **Add column** at the end of the board. They open the same dialogs as on a larger screen.
 - The Show chips sit in one row that scrolls sideways.
 
-Cards cannot be dragged at this width. Tap a card to open it, then tap the column button, for example **Review ▾**, or use the **⋯ More actions** button on a selected card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
+Cards cannot be dragged at this width. Tap a card to open it, then tap the column button, for example **Review ▾**, or use the **⋯ More actions** button on the card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
 
 - **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
 - **Delete column…** in **Column actions** opens the same delete confirmation as the column menu on a larger screen (board admins).
