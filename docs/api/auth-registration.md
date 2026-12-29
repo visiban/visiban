@@ -94,7 +94,7 @@ Create an account, as allowed by the instance's `registration_mode`.
 
 Register a new user account. Behavior depends on the instance's current `registration_mode` (see `GET /api/v1/auth/site-config/` above).
 
-**Permission:** None — public endpoint.
+**Permission:** None — public endpoint. *(1.3+)* A request sent by a web page must come from an origin the instance trusts, or it answers `403` with `code: "untrusted_origin"`, as for [login](authentication.md#1-obtain-a-token).
 
 #### Open mode
 
