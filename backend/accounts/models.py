@@ -5,14 +5,15 @@ from datetime import timedelta
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.hashers import acheck_password, check_password
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import UniqueConstraint
+from django.db.models import Case, F, Q, UniqueConstraint, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 logger = logging.getLogger(__name__)
 
@@ -727,8 +728,39 @@ class SiteEmailSetting(models.Model):
         return True
 
 
+def _session_epoch_after(is_active):
+    """The ``session_epoch`` to store with *is_active*, as an UPDATE expression.
+
+    A new value when the stored ``is_active`` differs from the one being
+    written, in either direction; the stored value otherwise. The database
+    makes the comparison inside the same UPDATE, so it needs no extra read and
+    no lock, and an instance loaded earlier cannot write an old epoch back.
+    """
+    return Case(
+        When(~Q(is_active=is_active), then=Value(secrets.token_hex(16))),
+        default=F("session_epoch"),
+    )
+
+
+class AccountQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        # Accounts can be switched off and on without ``User.save()``: a script
+        # or an extension may call ``update()`` or ``bulk_update()`` (#3604).
+        if "is_active" in kwargs and "session_epoch" not in kwargs:
+            kwargs["session_epoch"] = _session_epoch_after(kwargs["is_active"])
+        return super().update(**kwargs)
+
+    update.alters_data = True
+
+
+class AccountManager(UserManager.from_queryset(AccountQuerySet)):
+    """Django's ``UserManager`` over ``AccountQuerySet``."""
+
+
 class User(AbstractUser):
     """Extended user model. django-allauth handles OAuth linkage."""
+
+    objects = AccountManager()
 
     class Theme(models.TextChoices):
         SYSTEM = "system", "Follow operating system preference"
@@ -854,6 +886,58 @@ class User(AbstractUser):
         related_name="+",
         db_index=False,
     )
+
+    # --- Sessions end when the account is deactivated (#3604) ---------------
+    # Part of the session auth hash, next to the password. ``save()`` and
+    # ``AccountQuerySet.update()`` give it a new value whenever the stored
+    # ``is_active`` changes, so a session signed in before a deactivation does
+    # not match after a reactivation, whichever route made either change. That
+    # is the mechanism a password change already uses to end sessions, so REST,
+    # the server-rendered pages and open WebSockets follow it with no code of
+    # their own, on every session engine and without a scan of the sessions.
+    # Changing it on reactivation as well covers accounts deactivated before
+    # this column existed. Null: never deactivated or reactivated since then,
+    # and the hash is Django's own, so an upgrade signs nobody out. Not a
+    # secret (the hash is keyed by SECRET_KEY) and never served by the API.
+    session_epoch = models.CharField(max_length=32, null=True, blank=True, editable=False)
+
+    def _get_session_auth_hash(self, secret=None):
+        """Django's session auth hash, with ``session_epoch`` once it is set.
+
+        Overrides the private method because it is the one both public ones
+        (``get_session_auth_hash`` and ``get_session_auth_fallback_hash``)
+        call, so the epoch also counts under a ``SECRET_KEY_FALLBACKS`` key.
+        """
+        password_hash = super()._get_session_auth_hash(secret=secret)
+        if self.session_epoch is None:
+            return password_hash
+        return salted_hmac(
+            "accounts.models.User.session_epoch",
+            f"{self.session_epoch}:{password_hash}",
+            secret=secret,
+            algorithm="sha256",
+        ).hexdigest()
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        # A full save of an instance loaded without ``is_active`` leaves that
+        # column out, and reading it here would add it to the save.
+        writes_is_active = (
+            "is_active" not in self.get_deferred_fields()
+            if update_fields is None
+            else "is_active" in update_fields
+        )
+        if self.pk is None or self._state.adding or not writes_is_active:
+            return super().save(*args, **kwargs)
+        self.session_epoch = _session_epoch_after(self.is_active)
+        if update_fields is not None:
+            kwargs["update_fields"] = {*update_fields, "session_epoch"}
+        try:
+            return super().save(*args, **kwargs)
+        finally:
+            # The attribute holds an expression, not the stored value. Without
+            # it the field is deferred and is read again when next used.
+            self.__dict__.pop("session_epoch", None)
 
     # --- Login-time password hash upgrade (#1601) ---------------------------
     # Django's check_password() rewrites the stored hash when it was made with a

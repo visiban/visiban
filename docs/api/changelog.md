@@ -53,6 +53,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Import size:** native imports accept 25 MB by default instead of 10 MB.
 - **CSV export:** streamed, so the response has no `Content-Length`. Formula-like text gets a leading apostrophe.
 - **Sign-in and registration from a web page:** the page's origin must be the API's own or one in `CSRF_TRUSTED_ORIGINS`, or the answer is `403` `untrusted_origin`. Clients that send no browser headers are unchanged. See [Obtain a token](authentication.md#1-obtain-a-token).
+- **Reactivated accounts:** a session from before the deactivation stays signed out (`401`). The user signs in again.
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.

@@ -26,6 +26,7 @@ User
  ├── can_access_all_content (bool — read/write access to all boards and groups, independent of is_site_admin for non-superusers; always true for a superuser)
  ├── must_change_password (bool)
  ├── must_change_username (bool — set when a CI collision renames the account)
+ ├── session_epoch (str or null, default null — part of the session auth hash; gets a new value when is_active changes; not in the API; 1.3+, #3604)
  ├── close_editor_on_enter (bool — submit new-card input on Enter; default true)
  ├── default_board → Board (nullable — post-login redirect target)
  ├── timezone (str)
