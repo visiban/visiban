@@ -124,6 +124,25 @@ test.describe('safe-area insets under viewport-fit=cover (#3217)', () => {
     expect(await frame.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeGreaterThanOrEqual(BOTTOM)
   })
 
+  test('on the card sheet\'s Comments and history tab the pinned Archive and Delete footer owns the inset (#3539)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.getByText(CARD.title).first().click()
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toHaveAttribute('data-sheet-mode', 'fullscreen')
+    await sheet.getByRole('tab', { name: /^Comments and history/ }).click()
+    const footer = sheet.getByTestId('card-sheet-footer')
+    await expect(footer).toBeVisible()
+    expect(await pad(page, 'card-sheet-footer', 'Bottom')).toBe(BOTTOM)
+    // Padded once: the composer above keeps only its own 16px.
+    const composer = sheet.getByTestId('comment-composer-thread').locator('..')
+    expect(await composer.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBeLessThan(BOTTOM)
+    const del = (await footer.getByRole('button', { name: 'Delete card' }).boundingBox())!
+    await expect.poll(async () => { const b = (await footer.boundingBox())!; return b.y + b.height }).toBeLessThanOrEqual(844)
+    expect(del.y + del.height).toBeLessThanOrEqual(844 - BOTTOM)
+  })
+
   test('the insets are inert (zero) when the emulation is cleared, so the floors alone apply', async ({ page }) => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, bottom: 0, right: 0 } })

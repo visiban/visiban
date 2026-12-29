@@ -3137,7 +3137,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // and history has no bar and its composer sticks to the body's foot, so its footer stays pinned.
   // In landscape nothing pins at the sheet's foot, so it ends the body on every tab (#3561).
   const footerInBody = phoneLandscape || (phoneSheet && tab !== "comments");
-  const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 border-t border-line";
+  // #3539: a pinned footer is the sheet's last row, so on a phone it pads the home indicator (keeping its 12px floor).
+  const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line";
   const sheetFooter = demoMode ? (
     // Shared demo (frame 7): no destructive or removing action here.
     <div className={footerFrame}>
@@ -3165,6 +3166,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       )}
     </div>
   );
+  // With a footer pinned under the body, nothing above it may pad the home indicator a second time (#3539).
+  const footerPinned = !footerInBody && !!sheetFooter;
 
   return (
     <InlineRenameContext.Provider value={inlineRename}>
@@ -3403,7 +3406,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"} ${phoneLandscape && !(tab === "details" && canComment && composerShown) ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}>
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${footerPinned || (canComment && (tab === "details" || tab === "comments")) ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"} ${phoneLandscape && !(tab === "details" && canComment && composerShown) ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}>
           {phoneLandscape && commentsLoadFailed && tab !== "comments" && <div className="-mt-2 mb-6">{commentsFailure}</div>}
           {tab === "details" ? (
             <div className="flex flex-col gap-6 phone-land:gap-4">
@@ -4564,7 +4567,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   <CardCommentComposer
                     idSuffix="thread"
                     tourStep="comment-composer"
-                    className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] phone-land:static phone-land:mb-0 phone-land:pb-2 pt-2 bg-surface border-t border-line"
+                    className={`sticky -bottom-4 -mb-4 pb-4 ${footerPinned ? "" : "max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]"} phone-land:static phone-land:mb-0 phone-land:pb-2 pt-2 bg-surface border-t border-line`}
                     value={commentBody}
                     onChange={changeComposer}
                     onSubmit={handleComment}
