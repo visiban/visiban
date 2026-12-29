@@ -62,7 +62,11 @@ test('on a board: keys do nothing, hints are gone, chords and menus still work',
   }
 
   await page.keyboard.press('ControlOrMeta+k')
-  await expect(page.getByRole('dialog', { name: /search|command/i })).toBeVisible()
+  const palette = page.getByRole('dialog', { name: /search|command/i })
+  await expect(palette.getByRole('combobox')).toBeFocused()
+  await palette.getByRole('combobox').fill('keyboard shortcuts')
+  await expect(palette.getByRole('option', { name: /Show keyboard shortcuts/ })).toBeVisible()
+  expect(await advertised(page)).toEqual([])
 })
 
 test('on the Groups page and in the drawer', async ({ page }) => {

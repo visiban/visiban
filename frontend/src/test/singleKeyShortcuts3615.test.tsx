@@ -128,6 +128,12 @@ describe('every single-key handler and hint follows the setting', () => {
     expect(handlers.filter((f) => !f.text.includes('singleKeyShortcutBlocked(')).map((f) => f.path)).toEqual(MODIFIER_ONLY)
   })
 
+  it('a key named in data is drawn by SingleKeyHint', () => {
+    const named = files.filter((f) => /\b(hint|shortcut): "[^"]"/.test(f.text))
+    expect(named.map((f) => f.path)).toEqual(['components/Common/CommandPalette.tsx'])
+    expect(named.every((f) => f.text.includes('<SingleKeyHint'))).toBe(true)
+  })
+
   it('no aria-keyshortcuts names a single key unconditionally', () => {
     expect(files.filter((f) => /aria-keyshortcuts="[^"]"/.test(f.text)).map((f) => f.path)).toEqual([])
   })

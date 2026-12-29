@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, useId } from "react"
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import SingleKeyHint from "./SingleKeyHint";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useRecentBoardsPref } from "../../hooks/useRecentBoardsPref";
 import { listAllBoards } from "../../api/boards";
@@ -47,6 +48,7 @@ function PaletteHighlight({ text, query }: { text: string; query: string }) {
 export interface StaticAction {
   id: string;
   label: string;
+  /** A single-key shortcut: drawn by `SingleKeyHint`, so it goes away with the setting (#3615). */
   hint?: string;
   /** When true the action is only surfaced on board routes — it acts on the
    * currently-open board and has no meaning on Dashboard/Group/Settings/Admin. */
@@ -667,9 +669,9 @@ export default function CommandPalette({
                     <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted shrink-0" title="Card actions">→</kbd>
                   )}
                   {item.kind === "action" && item.action?.hint && (
-                    <kbd className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted ml-auto shrink-0">
+                    <SingleKeyHint className="text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted ml-auto shrink-0">
                       {item.action.hint}
-                    </kbd>
+                    </SingleKeyHint>
                   )}
                 </button>
               </div>
