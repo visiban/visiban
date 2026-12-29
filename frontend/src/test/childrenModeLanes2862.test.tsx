@@ -60,7 +60,7 @@ describe('Children lane actions (#2862)', () => {
     // No focus handler, no Focus item.
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Copy link'])
     await user.click(screen.getByRole('menuitem', { name: 'Copy link' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/boards/4?show=children&lane=1')))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/boards/4?layout=children&lane=1')))
     const copied = await screen.findByRole('button', { name: 'Link copied' })
     expect(copied.className).not.toContain('opacity-0')
   })

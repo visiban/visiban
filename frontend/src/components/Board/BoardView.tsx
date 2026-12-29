@@ -249,7 +249,7 @@ import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCountsFrom, useChildrenLaneRollups } from "../../hooks/useChildrenLaneCounts";
-import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
+import { childBoardHint, isChildrenParams, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, writeChildrenParams, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
 import { appendPosition, groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
@@ -2468,8 +2468,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_tracks");
       if (alsoView) {
         writeLaneSortParams(prev, alsoView.sort);
-        // Children mode shares the `show` param and has no quick filters: an Undo pressed there leaves the mode alone.
-        if (prev.get("show") !== "children") writeShowChips(prev, alsoView.showChips);
+        // Children mode has no quick filters, and its old `show=children` alias shares the param: an Undo pressed there leaves both alone.
+        if (!isChildrenParams(prev)) writeShowChips(prev, alsoView.showChips);
       }
       if (toView) {
         prev.set("view", toView);
@@ -3608,8 +3608,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Show chips (#2272): a quick view in the URL (`?show=`), deliberately not in
   // the persisted or saved filter state. It narrows the Filter panel's result
   // further, so both apply; column and lane counts keep reading the whole board.
-  // `?show=children` is Children mode (#2370), not a chip: parseShowChips reads it as
-  // no chip, and the chip setter never clears it, so the two share the param.
+  // `?show=children` is the old spelling of Children mode (#2370, #3609), not a chip: parseShowChips
+  // reads it as no chip, and the chip setter never clears it.
   // Several chips can be on (#2934): `?show=overdue,stale`; a single value still reads.
   const showParamRaw = searchParams.get("show");
   const showChips = useMemo(() => parseShowChips(showParamRaw), [showParamRaw]);
@@ -3674,18 +3674,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // own chip (ColumnStaleChip), cleared by Escape or the chip's x. Not in the URL: a glance, not a view.
   const [staleColumnId, setStaleColumnId] = useState<number | null>(null);
 
-  // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
+  // Children mode (#2370): `?layout=children&lane=<lane id>` (#3609; `?show=children` still reads), remembered per board. Only where cards can have
   // children; BoardView never renders on a public share link, so a shared board has no Show as.
   const childrenModeAvailable = board.cards_can_have_children === true;
-  const showParam = searchParams.get("show");
+  const childrenInUrl = isChildrenParams(searchParams);
+  const urlNamesView = searchParams.get("show") !== null || searchParams.get("layout") !== null;
   // The remembered mode is restored by the effect below; until it lands, this render is already Children mode, so
   // the Cards-mode lane counts never read once for nothing (#2370 fix A12).
   // Picking Cards clears the stored mode, so this is true only until the restore below lands.
   const restoringChildren = useMemo(
-    () => childrenModeAvailable && showParam === null && loadShowMode(board.id) === "children",
-    [childrenModeAvailable, showParam, board.id],
+    () => childrenModeAvailable && !urlNamesView && loadShowMode(board.id) === "children",
+    [childrenModeAvailable, urlNamesView, board.id],
   );
-  const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
+  const childrenMode = childrenModeAvailable && (childrenInUrl || restoringChildren);
   childrenModeRef.current = childrenMode;
   // Opening Children mode inside a counts window gets no frame for it (#2849), so one recheck follows the load.
   useEffect(() => {
@@ -3792,12 +3793,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     relationsRestoreFor.current = board.id;
     if (searchParams.get("show") !== null || searchParams.get("layout") !== null) return;
     const remembered = loadShowMode(board.id);
-    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => { prev.set("show", "children"); return prev; }, { replace: true });
+    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => writeChildrenParams(prev), { replace: true });
     else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
     else if (remembered === "relations" && relationsAvailable && opening) setSearchParams((prev) => { prev.set("layout", "relations"); return prev; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
   }, [board.id, childrenModeAvailable, matrixAvailable]);
-  // #3495 — quick filters live in `?show=`, which Children view overwrites and Matrix view clears, by Show as, M, a
+  // #3495 — quick filters live in `?show=`, which Children and Matrix view clear, by Show as, M, a
   // lane action or a link. The set last seen is kept while another view is shown and written back on return; Cards
   // view with none forgets it. A page reload drops it (URL only).
   const cardsShown = currentLayout === "cards";
@@ -3807,7 +3808,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const setShowMode = useCallback((mode: BoardShowMode) => {
     saveShowMode(board.id, mode);
     setSearchParams((prev) => {
-      if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
+      if (mode === "children") writeChildrenParams(prev);
       else if (mode === "matrix" || mode === "relations") { prev.set("layout", mode); prev.delete("show"); prev.delete("lane"); }
       else {
         const chips = parseShowChips(prev.get("show"));
@@ -3817,12 +3818,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return prev;
     }, { replace: true });
   }, [board.id, setSearchParams, heldChips]);
-  // The Children lane action: Children mode at that lane (`?show=children&lane=<id>`), remembered like the switch.
+  // The Children lane action: Children mode at that lane (`?layout=children&lane=<id>`), remembered like the switch.
   const openChildrenLane = useCallback((laneId: number) => {
     saveShowMode(board.id, "children");
     setChildrenLaneFocus(laneId);
     // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
-    setSearchParams((prev) => { prev.set("show", "children"); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
+    setSearchParams((prev) => { writeChildrenParams(prev); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
   }, [board.id, setSearchParams]);
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),

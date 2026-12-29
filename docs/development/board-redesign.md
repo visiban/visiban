@@ -144,7 +144,7 @@ A full-width band replaces the left label panel. Left to right:
 - lane color square and lane name (17px, semibold);
 - the lane's health status (the pill when set, the unset icon when not: one slot), then the lane actions beside the name (#2353): **Focus** and **Copy link** buttons and a `⋮` menu, all for every role. There is no action cluster at the far right.
     - The menu holds Focus lane and Copy link first, then the admin items: "Edit swimlane…" and "Change field order…", plus "Add swimlane above…" and "Add swimlane below…" (#3026) when the board shows the add-swimlane control (`addSwimlaneShown`: admin who can edit, Cards mode, not a phone, at least one lane).
-    - Two additions (#2370): **Children** (everyone, on every band of a board where cards can have children, with the lane's in-progress count, "Children 12 in progress"; it opens Children mode at that lane) and, in Cards mode too, **Copy link** (copies the `?focus=<lane id>` link; Children mode copies `?show=children&lane=<lane id>`). Both bands use the order Focus, Copy link, `⋮`;
+    - Two additions (#2370): **Children** (everyone, on every band of a board where cards can have children, with the lane's in-progress count, "Children 12 in progress"; it opens Children mode at that lane) and, in Cards mode too, **Copy link** (copies the `?focus=<lane id>` link; Children mode copies `?layout=children&lane=<lane id>`). Both bands use the order Focus, Copy link, `⋮`;
 - lane fields as "Label value": the Band fields (below; a board with no tiers set derives them by position, #2658);
 - a "Show N more" toggle that opens the lane details on their own line in the band (#2354, #2439; the pre-1.3 "N fields" toggle is gone since #2658);
 

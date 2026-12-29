@@ -317,7 +317,7 @@ test.describe('Marketing snapshots', () => {
   })
 
   test('08 — Account pipeline in Children mode: execution work under each opportunity', async ({ page }) => {
-    await page.goto(`/boards/${PIPELINE_ID}?show=children`)
+    await page.goto(`/boards/${PIPELINE_ID}?layout=children`)
     const mode = page.getByTestId('children-mode')
     await expect(mode).toBeVisible({ timeout: 15_000 })
     await expect(mode.getByText('Warehouse data migration').first()).toBeVisible()
