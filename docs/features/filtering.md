@@ -89,6 +89,10 @@ The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are describe
 - The browser may show the comma in `?show=overdue,stale` as `%2C`, and links with a single value keep working.
 - Screen readers hear which are on when you change them, for example "Showing 9 of 114 cards, overdue or stale".
 
+## Filter to your cards from the command palette
+
+<kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) offers **Filter: assigned to me**, which filters the board to your cards and opens the filter bar. It is listed only on the Board tab in Cards and Matrix views, where the filter bar is (not on Summary, Analytics, History or the Lens, or in Children or Relations view).
+
 ## Go further
 
 <a id="filtering"></a>

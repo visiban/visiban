@@ -98,6 +98,8 @@ interface Props {
   /** #3211: each column's rules in one short line (`columnRulesById`), shown under its name in the Move choices. */
   columnRules?: ReadonlyMap<number, string>;
   isAdmin?: boolean;
+  /** #3543: the board's filter bar is on screen. Unless true, "Filter: assigned to me" is not listed. */
+  filterBarDrawn?: boolean;
   /** Adaptive placeholder text. Supplied by the shell-level owner per
    * surface so the copy matches the scope the palette can actually cover. */
   placeholder?: string;
@@ -129,6 +131,7 @@ export default function CommandPalette({
   columns,
   columnRules,
   isAdmin,
+  filterBarDrawn = false,
   placeholder = "Jump to anything…",
   onClose,
   onOpenCard,
@@ -299,6 +302,7 @@ export default function CommandPalette({
     const actionMatches = [...(pageActions ?? []), ...STATIC_ACTIONS].filter((a) => {
       if (a.boardOnly && !boardMode) return false;
       if (a.id === "settings" && !isAdmin) return false;
+      if (a.id === "my-cards" && !filterBarDrawn) return false;
       return a.label.toLowerCase().includes(q);
     });
     for (const action of actionMatches) {

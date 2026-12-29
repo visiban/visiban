@@ -5,6 +5,7 @@ import GlobalCommandPalette from "../components/Common/GlobalCommandPalette";
 import { publishPageActions } from "../utils/pageActions";
 import { BoardProvider } from "../contexts/BoardContext";
 import type { BoardFull } from "../types";
+import { publishAdvancedFiltersBoard } from "../utils/columnRulesSwitchStore";
 
 // #869 — the command palette is hoisted to the authenticated-shell level
 // so ⌘K fires on every route and sub-tab. These tests exercise the shell
@@ -347,6 +348,7 @@ describe("GlobalCommandPalette — board mode (inside BoardProvider)", () => {
     const { useBoard } = await import("../hooks/useBoard");
     vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: boardFixture, getLastFullFetchAt: () => null });
 
+    act(() => publishAdvancedFiltersBoard(5));
     render(
       <MemoryRouter initialEntries={["/boards/5"]}>
         <BoardProvider>
@@ -365,6 +367,28 @@ describe("GlobalCommandPalette — board mode (inside BoardProvider)", () => {
     // Board-scoped actions are visible.
     expect(screen.getByText("Filter: assigned to me")).toBeInTheDocument();
     expect(screen.getByText("Open board settings")).toBeInTheDocument();
+  });
+
+  // #3543: no filter bar (Summary, Analytics, History, Children, Lens) or another board's: not listed.
+  it("omits Filter: assigned to me where no filter bar is drawn", async () => {
+    const { useBoard } = await import("../hooks/useBoard");
+    vi.mocked(useBoard).mockReturnValue({ ...emptyBoardContext(), unavailable: false, board: boardFixture, getLastFullFetchAt: () => null });
+    act(() => publishAdvancedFiltersBoard(null));
+    render(
+      <MemoryRouter initialEntries={["/boards/5"]}>
+        <BoardProvider>
+          <GlobalCommandPalette />
+        </BoardProvider>
+      </MemoryRouter>
+    );
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    expect(screen.getByText("Open board settings")).toBeInTheDocument();
+    expect(screen.queryByText("Filter: assigned to me")).not.toBeInTheDocument();
+    act(() => publishAdvancedFiltersBoard(99));
+    expect(screen.queryByText("Filter: assigned to me")).not.toBeInTheDocument();
+    act(() => publishAdvancedFiltersBoard(5));
+    expect(screen.getByText("Filter: assigned to me")).toBeInTheDocument();
+    act(() => publishAdvancedFiltersBoard(null));
   });
 
   it("hides Open board settings from an admin while previewing as a member (#3202)", async () => {
