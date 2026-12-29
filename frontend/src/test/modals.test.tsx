@@ -319,8 +319,31 @@ describe('MoveBoardModal', () => {
     await waitFor(() => expect(screen.getByText('Move')).toHaveFocus())
   })
 
-  it('shows a generic message when a move to personal fails', async () => {
+  it('says only an admin of the current group can move the board out when a move to personal is refused', async () => {
     mockMoveBoardToGroup.mockRejectedValueOnce(httpError(403))
+    const boardInGroup: Board = { ...fakeBoard, group: 5 }
+    render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByText('Personal (no group)'))
+    await user.click(screen.getByText('Move'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only an admin of that group can move it.')
+  })
+
+  it('names both groups when a move from one group to another is refused', async () => {
+    mockMoveBoardToGroup.mockRejectedValueOnce(httpError(403))
+    mockListGroups.mockResolvedValueOnce([teamGroup])
+    const boardInGroup: Board = { ...fakeBoard, group: 5 }
+    render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByText('Team Group'))
+    await user.click(screen.getByText('Move'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "You must be an admin of this board's group and of the group you are moving it to.",
+    )
+  })
+
+  it('shows a generic message when a move to personal fails', async () => {
+    mockMoveBoardToGroup.mockRejectedValueOnce(httpError(500))
     const boardInGroup: Board = { ...fakeBoard, group: 5 }
     render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
     const user = userEvent.setup()
@@ -381,14 +404,54 @@ describe('MoveBoardModal group placement rights', () => {
     expect(row).toHaveAccessibleDescription('Current group')
     expect(screen.queryByText('Group admins only')).not.toBeInTheDocument()
     const user = userEvent.setup()
-    // Leaving the group is possible, and so is choosing it again.
-    await user.click(screen.getByText('Personal (no group)'))
-    expect(screen.getByText('Move')).not.toBeDisabled()
+    // Leaving a group needs admin standing on it, so Personal is blocked with
+    // the reason; choosing the current group again stays possible.
+    const personal = await rowFor('Personal (no group)')
+    expect(personal).toHaveAttribute('aria-disabled', 'true')
+    expect(personal).toHaveAccessibleDescription('Current group admins only')
+    await user.click(personal)
+    expect(personal).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Move')).toBeDisabled()
     await user.click(row)
     expect(row).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Move')).toBeDisabled()
     expect(mockMoveBoardToGroup).not.toHaveBeenCalled()
-    expect(screen.getByText('You can only place boards in groups where you are an admin.')).toBeInTheDocument()
+    expect(screen.getByText("Only an admin of this board's current group can move it out of that group.")).toBeInTheDocument()
+  })
+
+  it('without admin standing on the current group, every other destination is blocked with the reason', async () => {
+    const design = { id: 20, name: 'Design', parent: null, can_place_boards: true } as never
+    mockListGroups.mockResolvedValueOnce([lockedParent, openChild, design])
+    const boardInLocked: Board = { ...fakeBoard, group: 10 }
+    render(<MoveBoardModal board={boardInLocked} onMoved={vi.fn()} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    for (const name of ['Personal (no group)', 'Open Child', 'Design']) {
+      const row = await rowFor(name)
+      expect(row).toHaveAttribute('aria-disabled', 'true')
+      expect(row).toHaveAccessibleDescription('Current group admins only')
+      await user.click(row)
+      expect(row).toHaveAttribute('aria-pressed', 'false')
+    }
+    expect(await rowFor('Locked Parent')).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByText('Move')).toBeDisabled()
+  })
+
+  it('with admin standing on the current group, Personal and placeable groups are open', async () => {
+    const eng = { id: 21, name: 'Eng', parent: null, can_place_boards: true } as never
+    const design = { id: 20, name: 'Design', parent: null, can_place_boards: true } as never
+    mockListGroups.mockResolvedValueOnce([eng, design])
+    const boardInEng: Board = { ...fakeBoard, group: 21 }
+    render(<MoveBoardModal board={boardInEng} onMoved={vi.fn()} onClose={vi.fn()} />)
+    expect(await rowFor('Personal (no group)')).not.toHaveAttribute('aria-disabled')
+    expect(await rowFor('Design')).not.toHaveAttribute('aria-disabled')
+    expect(screen.queryByText('Current group admins only')).not.toBeInTheDocument()
+  })
+
+  it('a current group missing from the list leaves the decision to the server', async () => {
+    mockListGroups.mockResolvedValueOnce([lockedLeaf])
+    const boardElsewhere: Board = { ...fakeBoard, group: 99 }
+    render(<MoveBoardModal board={boardElsewhere} onMoved={vi.fn()} onClose={vi.fn()} />)
+    expect(await rowFor('Personal (no group)')).not.toHaveAttribute('aria-disabled')
   })
 
   it('opens a blocked parent with a placeable child and moves into the child', async () => {

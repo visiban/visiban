@@ -124,11 +124,11 @@ Any board can move to a different group or back to personal boards from the **Mo
 - on the dashboard, **Move to group** on a board in the **Favorite Boards** list or in **My Boards** (your personal boards);
 - on a group page, **Move to another group** on a board in the group's **Boards** list.
 
-Only board admins and site admins can move a board, and moving a board into a group also requires being an admin of that group (or of one of its parent groups). Importing or creating a board in a group needs the same group role.
+Only board admins and site admins can move a board, and moving a board into a group also requires being an admin of that group (or of one of its parent groups). Importing or creating a board in a group needs the same group role. *(1.2.1+)* Moving a board out of its group, to personal or to another group, also requires being an admin of the group it is leaving (or of one of its parent groups).
 
 > **Added in 1.2**
 
-The dialog lists every group you can see, but groups you can't place boards in are shown disabled, with **Group admins only** next to the name. Their subgroups stay listed, and a parent group opens automatically when a subgroup you can use sits under it. If the board's current group is one you can't place boards in, it is not disabled; it shows **Current group** so you can switch back to it. If you can't place boards in any group, the dialog says so. On a group page, **+ New board** and **Import** appear only when you can place boards in that group.
+The dialog lists every group you can see, but groups you can't place boards in are shown disabled, with **Group admins only** next to the name. Their subgroups stay listed, and a parent group opens automatically when a subgroup you can use sits under it. If the board's current group is one you can't place boards in, it is not disabled; it shows **Current group** so you can switch back to it. If you can't place boards in any group, the dialog says so. *(1.2.1+)* If the board is in a group you are not an admin of, **Personal (no group)** and every other group you could otherwise choose are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. On a group page, **+ New board** and **Import** appear only when you can place boards in that group.
 
 **API:** `POST /api/v1/boards/{id}/move-group/` with `{ "group_id": 5 }` or `{ "group_id": null }` for personal.
 

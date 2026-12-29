@@ -1,0 +1,1 @@
+Taking a board out of its group, to personal or to another group, now needs admin of that group (or a parent group) or all-content access, the same standing as placing a board in a group. Otherwise `move-group` and a board `PATCH`/`PUT` that changes `group` answer `403`. The **Move board** dialog shows those destinations disabled, with the reason

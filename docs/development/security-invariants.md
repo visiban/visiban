@@ -307,6 +307,28 @@ its admins, so the role needed must not depend on which endpoint is used.
 | JSON, CSV and Trello import | `boards/views/import_export.py` `_resolve_import_group` | `resolve_group_for_board_placement` | Same as move group |
 | Django admin board form | `boards/admin.py` `BoardAdmin` / `BoardAdminForm` (`fields = "__all__"`, so `group` is editable) | Not covered by this rule | Staff-only surface; see the exception below |
 
+**Leaving a group** *(since 1.2.1)*. The same standing is needed to take a
+board out of the group it is in, to no group or to another one: admin of the
+group being left or of an ancestor, or all-content access. Board admin or board
+owner alone is not enough. The guard is
+`groups.views.require_group_admin_to_leave`. It fails closed (an anonymous
+caller, a missing user or a group that cannot be read is denied) and reads the
+group being left again, from the locked board row where there is one.
+
+| Surface | Entry point | Enforced via | Refusal |
+|---|---|---|---|
+| Board `group` field (`PATCH`/`PUT`) | `BoardSerializer._check_group_change` (at validation, and again under the board lock through `recheck_group_under_lock`) | `require_group_admin_to_leave` | `403` |
+| Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
+| Move board dialog | `frontend/src/components/Board/MoveBoardModal.tsx` | Disables the destinations from the current group's `can_place_boards`; the API rows decide | |
+| Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
+| Deleting a group | `groups/views.py` `GroupViewSet.destroy` | Not covered by this rule; it has its own permission check | |
+| Django admin board form | Staff-only, as above | Not covered by this rule | |
+
+Coverage: `boards/tests/test_board_group_field_validation.py`
+(`RequireGroupAdminToLeaveAbsentInputTests` builds the guard without its inputs)
+and `boards/tests/test_group_placement_roles.py`; `GROUP_PLACEMENT_PINS` in
+`accounts/tests/test_auth_entry_points.py` pins the calls.
+
 Exception: the Django admin board form is limited to staff accounts holding the
 board model permissions and is a site-operator tool, not a group-scoped API, so
 it is intentionally outside the enumeration. The API rows are covered per

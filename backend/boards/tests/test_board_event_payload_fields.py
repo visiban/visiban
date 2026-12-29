@@ -88,6 +88,8 @@ class BoardEventPayloadFieldTests(TestCase):
         self._assert_feed_clean_for_viewer()
 
     def test_move_group(self):
+        # Leaving the board's current group needs admin standing there too.
+        GroupMembership.objects.create(group=self.group, user=self.admin, role=GroupMembership.Role.ADMIN)
         session_client(self.admin).post(f"/api/v1/boards/{self.board.id}/share/", {}, format="json")
         GroupMembership.objects.create(group=self.other_group, user=self.admin, role=GroupMembership.Role.ADMIN)
         with _capture_layer() as sent, self.captureOnCommitCallbacks(execute=True):
