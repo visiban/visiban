@@ -4,6 +4,7 @@ and rows are read only up to one past the card cap."""
 import csv
 import io
 import itertools
+import tracemalloc
 import types
 from unittest import mock
 
@@ -151,3 +152,18 @@ class CsvRowReadTests(_Base):
 
     def test_empty_file_is_still_reported_empty(self):
         self.assert_refused(self.post_csv(""), "CSV file is empty.")
+
+    def test_padded_header_names_are_not_copied_into_every_row(self):
+        # 100 padded 5,000-character names at 4 bytes per character: a copy in
+        # each of 100 rows would hold about 200 MB.
+        names = ["Title", "Column", "Swimlane"]
+        names += [" \U0001f600" + "x" * 5000 + str(i) for i in range(WIDTH - 3)]
+        body = ",".join(names) + "\n" + "t,A,B\n" * 100
+        tracemalloc.start()
+        try:
+            resp = self.post_csv(body)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.content[:300])
+        self.assertLess(peak, 60 * 1024 * 1024)
