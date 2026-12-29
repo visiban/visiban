@@ -75,3 +75,22 @@ for (const [name, testid] of [['Lanes', 'lanes-menu-trigger'], ['View', 'view-me
     await expect(opener).toBeFocused()
   })
 }
+
+// The page header's own two openers. The switcher stays open at 900px, so only the 600px swap is checked.
+for (const [name, opener] of [
+  ['Health status', (page: Page) => page.getByRole('banner').locator('button[data-health-status]')],
+  ['Board switcher', (page: Page) => page.getByRole('button', { name: /switch board$/ })],
+] as const) {
+  for (const [from, to] of [[1000, 390], [390, 900]]) {
+    test(`${name} popover, focus inside, resized from ${from}px to ${to}px`, async ({ page }) => {
+      await page.setViewportSize({ width: from, height: 800 })
+      await open(page)
+      await opener(page).click()
+      const popover = page.locator('[role="dialog"]:visible')
+      await popover.locator('button, input').first().focus()
+      await page.setViewportSize({ width: to, height: 800 })
+      await expect(popover).toHaveCount(0)
+      await expect(opener(page)).toBeFocused()
+    })
+  }
+}

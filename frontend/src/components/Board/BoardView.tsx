@@ -1014,7 +1014,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   };
   // Phone width (#2277): one column at a time, no drag.
   const isPhone = useIsPhoneViewport("board");
-  // #3593: View, Filters, the board actions and the connection status are drawn anew across 600px.
+  // #3593: View, Filters, the board actions, the connection status, the health pill and the board switcher are drawn anew across 600px.
   useFocusAcrossLayoutSwap(isPhone);
   const presetPickerRef = useRef<HTMLSpanElement>(null);
   const focusPresetTrigger = useCallback(() => {

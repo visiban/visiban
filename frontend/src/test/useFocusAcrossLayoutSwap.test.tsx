@@ -1,6 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import HealthStatusControl from '../components/Common/HealthStatusControl'
+import BoardSwitcher from '../components/Layout/BoardSwitcher'
 import { useFocusAcrossLayoutSwap } from '../hooks/useFocusAcrossLayoutSwap'
 
 // #3593 — the two layouts draw the opener in different places, so React mounts a new button.
@@ -78,5 +81,45 @@ describe('useFocusAcrossLayoutSwap (#3593)', () => {
     await Promise.resolve()
     view.rerender(<Board phone />)
     expect(screen.getByRole('button', { name: 'Live phone' })).toHaveFocus()
+  })
+})
+
+// The page header draws these two in a different place per layout, so both are mounted anew, popover closed.
+describe.each([
+  ['health status', /^Health status/, () => (
+    <HealthStatusControl entityKind="board" entityName="Roadmap" parentName={null} canEdit health_status={null}
+      effective_health_status={null} health_status_source={null} onSave={vi.fn()} />
+  )],
+  ['board switcher', /switch board$/, () => <BoardSwitcher board={{ id: 1, name: 'Roadmap', group: null }} />],
+] as const)('the header %s opener (#3593)', (_, name, control) => {
+  function Header({ phone }: { phone: boolean }) {
+    useFocusAcrossLayoutSwap(phone)
+    return (
+      <MemoryRouter>
+        <input aria-label="other" />
+        {phone ? <section>{control()}</section> : <div>{control()}</div>}
+      </MemoryRouter>
+    )
+  }
+  const open = () => {
+    const view = render(<Header phone={false} />)
+    fireEvent.click(screen.getByRole('button', { name }))
+    return view
+  }
+
+  it('gets focus back when it was inside the popover', () => {
+    const view = open()
+    const panel = screen.getByRole('dialog')
+    panel.querySelector<HTMLElement>('input, button')!.focus()
+    expect(panel).toContainElement(document.activeElement as HTMLElement)
+    view.rerender(<Header phone />)
+    expect(screen.getByRole('button', { name })).toHaveFocus()
+  })
+
+  it('leaves focus elsewhere alone', () => {
+    const view = open()
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    view.rerender(<Header phone />)
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
   })
 })

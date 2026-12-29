@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useId } from "react";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { HEALTH_STATUS_LABELS, type HealthStatus } from "../../constants/healthStatus";
 import {
@@ -211,6 +211,9 @@ export default function HealthStatusControl({
   const liveRegion = <span role="status" aria-live="polite" className="sr-only">{announcement}</span>;
 
   const open = anchorRect !== null;
+  // #3593: the board header draws its pill anew across 600px, so focus has to be able to follow it.
+  const popoverId = useId();
+  const triggerProps = { controls: open ? popoverId : undefined, focusKey: entityKind === "board" ? "health" : undefined };
   const openFromTrigger = () => {
     if (open) { close(false); return; }
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -218,6 +221,7 @@ export default function HealthStatusControl({
   };
   const popover = (readOnly: boolean) => open && (
     <HealthStatusPopover
+      id={popoverId}
       entityKind={entityKind}
       entityName={entityName}
       parentName={parentName}
@@ -265,6 +269,7 @@ export default function HealthStatusControl({
             shapeOnly={shapeOnly}
             srPrefix={srPrefix}
             expanded={open}
+            {...triggerProps}
             title={healthTitle(display, "readonly", attribution, health_status_source, entityKind, auto)}
             {...pillAuto}
             className={className}
@@ -330,6 +335,7 @@ export default function HealthStatusControl({
           shapeOnly={shapeOnly}
           srPrefix={srPrefix}
           expanded={open}
+          {...triggerProps}
           ariaDisabled={demoMode}
           title={healthTitle(display, demoMode ? "demo" : "interactive", attribution, health_status_source, entityKind, auto)}
           {...pillAuto}

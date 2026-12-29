@@ -15,6 +15,10 @@ interface Props {
   onClick?: () => void;
   /** Popover open state, for `aria-expanded` and the open ring. */
   expanded?: boolean;
+  /** Id of the open popover, for `aria-controls`. */
+  controls?: string;
+  /** `data-focus-key` on the trigger, for a layout that draws it anew (`useFocusAcrossLayoutSwap`). */
+  focusKey?: string;
   busy?: boolean;
   /** Demo mode: focusable, but clicks do nothing (see `onClick` guard at the caller). */
   ariaDisabled?: boolean;
@@ -78,7 +82,7 @@ const SCOPE_SPACING = { header: "gap-1.5 px-2", lane: "gap-1 px-1.5" } as const;
  */
 const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthStatusPill(
   {
-    value, inheritedFrom, collapseLabel, onClick, expanded, busy, ariaDisabled, title, className = "",
+    value, inheritedFrom, collapseLabel, onClick, expanded, controls, focusKey, busy, ariaDisabled, title, className = "",
     scope = "header", shapeOnly = false, srPrefix = "Health status: ", origin = null, srSuffix = "", description,
   },
   ref,
@@ -133,6 +137,8 @@ const HealthStatusPill = forwardRef<HTMLButtonElement, Props>(function HealthSta
         // A demo trigger never opens, so it does not advertise a popup.
         aria-haspopup={ariaDisabled ? undefined : "dialog"}
         aria-expanded={ariaDisabled ? undefined : (expanded ?? false)}
+        aria-controls={controls}
+        data-focus-key={focusKey}
         aria-disabled={ariaDisabled ? true : undefined}
         aria-busy={busy ? true : undefined}
         aria-describedby={describedText ? descriptionId : undefined}

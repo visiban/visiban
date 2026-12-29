@@ -132,6 +132,9 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
         aria-label={`${board.name}, switch board`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? `${baseId}-panel` : undefined}
+        // #3593: the header draws this button anew across 600px, so focus has to be able to follow it.
+        data-focus-key="board-switcher"
         style={{ "--name-w": `${nameWidth}px` } as CSSProperties}
         className={`inline-flex items-center gap-1 min-w-0 md:min-w-[max(2.75rem,calc(min(12ch,var(--name-w))+33px))] max-w-[200px] min-[900px]:max-w-[240px] min-[1180px]:max-w-[320px] h-9 max-[599px]:max-w-none max-[599px]:w-full max-[599px]:h-auto max-[599px]:min-h-11 max-[599px]:py-1 max-[599px]:text-left max-[599px]:text-base [@media(pointer:coarse)]:min-h-11 max-md:[@media(pointer:coarse)]:min-w-11 px-1.5 rounded-md border text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "text-info-on-tint bg-info/10 border-primary-soft" : "text-fg hover:bg-surface-hover border-transparent"}`}
       >
@@ -146,6 +149,7 @@ export default function BoardSwitcher({ board, triggerRef: externalTriggerRef }:
           {!isPhone && anchor?.notch != null && <MenuNotch top={anchor.top} left={anchor.notch} />}
           <div
             ref={panelRef}
+            id={`${baseId}-panel`}
             role="dialog"
             aria-label={isPhone ? undefined : "Switch board"}
             aria-labelledby={isPhone ? `${baseId}-title` : undefined}
