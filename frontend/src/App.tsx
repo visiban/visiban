@@ -704,6 +704,12 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             unmet={entryResolve.unmet}
             definitions={board.custom_field_definitions}
             sets={board.custom_field_sets}
+            eligibility={overrideEligibility({
+              role: previewing ? "viewer" : board.current_user_role,
+              userId: user.id,
+              allowAssigneeOverride: board.allow_assignee_override,
+              card: resolveCard,
+            })}
             mode={entryResolve.mode}
             save={async (values) => {
               const saved = await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values });

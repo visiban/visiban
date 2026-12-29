@@ -201,7 +201,7 @@ describe('EntryResolveDialog (#2571)', () => {
   const setup = (over: Partial<Parameters<typeof EntryResolveDialog>[0]> = {}) => {
     const props = {
       open: true, card: makeCard(), columnName: 'Proposal', unmet: [amountReq], definitions: [amount, owner],
-      mode: 'move' as const, save: vi.fn().mockResolvedValue(undefined), retry: vi.fn().mockResolvedValue({ ok: true }),
+      eligibility: { kind: 'none' } as OverrideEligibility, mode: 'move' as const, save: vi.fn().mockResolvedValue(undefined), retry: vi.fn().mockResolvedValue({ ok: true }),
       onClose: vi.fn(), onSurfaced: vi.fn(), ...over,
     }
     render(<EntryResolveDialog {...props} />)
@@ -259,7 +259,7 @@ describe('EntryResolveDialog (#2571)', () => {
     const regionsReq: EntryUnmetItem = { ...ownerReq, requirement_uid: 'r6', field_uid: 'f-regions', field_name: 'Regions' }
     const card = (value?: string) => makeCard({ custom_field_values: value ? [{ field_definition: 6, value }] : [] })
     const props = (over = {}) => ({
-      open: true, columnName: 'Proposal', unmet: unmetRegions, definitions: [regions], mode: 'move' as const,
+      open: true, columnName: 'Proposal', unmet: unmetRegions, definitions: [regions], mode: 'move' as const, eligibility: { kind: 'none' } as OverrideEligibility,
       save: vi.fn().mockResolvedValue({}), retry: vi.fn().mockResolvedValue({ ok: true }), onClose: vi.fn(), ...over,
     })
     const unmetRegions = [regionsReq]
@@ -334,6 +334,23 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(screen.getByText('Owner')).toBeInTheDocument()
   })
 
+  it.each<[string, 'block' | 'hard', OverrideEligibility, string | null]>([
+    ['Block, no override', 'block', { kind: 'none' }, 'A board admin can move it anyway.'],
+    ['Hard, admin', 'hard', { kind: 'admin' }, "No one can override this column's requirements. Only a board admin can change them."],
+    ['Block, self-assigned', 'block', { kind: 'self_assigned' }, 'You assigned this card to yourself, so a board admin needs to move it anyway.'],
+    ['Block, other member', 'block', { kind: 'other_member', assigneeName: 'Bo' }, "Ask Bo (the card's assignee) or a board admin to move it anyway."],
+    ['Block, admin', 'block', { kind: 'admin' }, null],
+    ['Block, assignee', 'block', { kind: 'assignee' }, null],
+  ])('refused again says who can clear it, in the status region: %s (#3626)', async (_name, mode, eligibility, line) => {
+    const user = userEvent.setup()
+    setup({ eligibility, retry: vi.fn().mockResolvedValue({ ok: false, error: httpError(409, refusal(mode)) }) })
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await user.click(screen.getByRole('button', { name: 'Save and move' }))
+    await screen.findByText('Still needed:')
+    expect(screen.getByRole('status').textContent).toBe(`Still needed:${line ?? ''}`)
+    expect(screen.queryByRole('button', { name: /Move anyway/ })).toBeNull()
+  })
+
   it('only a WIP limit still trips: closes and tells the host', async () => {
     const user = userEvent.setup()
     const props = setup({ retry: vi.fn().mockResolvedValue({ ok: false, error: httpError(409, { code: 'wip_limit_exceeded' }), surfaced: true }) })
@@ -375,7 +392,7 @@ describe('EntryResolveDialog (#2571)', () => {
         <div data-testid="col-dst">{column === 'dst' && card}</div>
         {open && (
           <EntryResolveDialog
-            open card={makeCard()} columnName="Proposal" unmet={[amountReq]} definitions={[amount, owner]} mode="move"
+            open card={makeCard()} columnName="Proposal" unmet={[amountReq]} definitions={[amount, owner]} mode="move" eligibility={{ kind: 'none' }}
             save={vi.fn().mockResolvedValue(undefined)}
             retry={async () => { if (moveTo) setColumn(moveTo); return { ok: true } }}
             onClose={() => setOpen(false)}

@@ -9,9 +9,10 @@ import { mergeMultiSelect, withCustomFieldValue } from "../../utils/customFieldV
 import { lateSaveFailureToast } from "../../utils/fieldSaveFailure";
 import { useMountedRef } from "../../hooks/useMountedRef";
 import { useToast } from "../../contexts/useToast";
+import { overrideHint, type OverrideEligibility } from "../../utils/forceOverride";
 import { entryNeedLabel } from "../../utils/entryRequirements";
 import { failureReason } from "../../utils/moveFailure";
-import { entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
+import { entryNextStep, entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
 import { ENTRY_RESOLVE_EDITOR_ESCAPE, requirementHint, unmetEditors } from "./entryResolve";
 
 interface Props {
@@ -21,6 +22,8 @@ interface Props {
   unmet: EntryUnmetItem[];
   definitions: CustomFieldDefinition[];
   sets?: CustomFieldSet[];
+  /** The viewer's "Move anyway" eligibility for this card, for the who-can-clear line on a repeat refusal (#3626). */
+  eligibility: OverrideEligibility;
   /**
    * `move`: the move was refused; "Save and move" saves, then sends it again.
    * `warn`: the move went through (Warn column); "Save" only saves.
@@ -42,10 +45,11 @@ interface Props {
  * refusal for another reason closes the dialog, and the host adds "Your values
  * were saved." to that refusal's toast.
  */
-export default function EntryResolveDialog({ open, card, columnName, unmet, definitions, sets, mode, save, retry, onClose, onSurfaced }: Props) {
+export default function EntryResolveDialog({ open, card, columnName, unmet, definitions, sets, eligibility, mode, save, retry, onClose, onSurfaced }: Props) {
   const [values, setValues] = useState(card.custom_field_values);
   const [remaining, setRemaining] = useState<EntryUnmetItem[]>(unmet);
-  const [stillNeeded, setStillNeeded] = useState(false);
+  // The column mode of a repeat refusal; null until the retry is refused.
+  const [refusedMode, setRefusedMode] = useState<"block" | "hard" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // The fields filled in here. Only these are saved: sending the card's whole list would write back values a
@@ -63,13 +67,16 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     base.current = card.custom_field_values;
     edited.current.clear();
     setRemaining(unmet);
-    setStillNeeded(false);
+    setRefusedMode(null);
     setError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset per opening, not on every board update of the card
   }, [open, unmet, card.id]);
 
   const isPhone = useIsPhoneViewport();
   const editors = useMemo(() => unmetEditors(remaining, card, definitions, sets), [remaining, card, definitions, sets]);
+  // As the toast says it: Hard has no override for anyone; on Block a member's hint names who to ask.
+  const whoCanClear = refusedMode === null ? null
+    : (refusedMode === "block" ? overrideHint(eligibility) : null) ?? entryNextStep(refusedMode, eligibility);
   const valueOf = (id: number) => values.find((v) => v.field_definition === id)?.value;
 
   const submit = async () => {
@@ -105,7 +112,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       const again = entryRefusal(outcome.error);
       if (again) {
         setRemaining(again.unmet);
-        setStillNeeded(true);
+        setRefusedMode(again.mode);
         setError("");
         return;
       }
@@ -144,9 +151,10 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     >
       <div data-testid="entry-resolve-dialog" className="flex flex-col gap-3">
         {/* Always mounted, so a refused retry that swaps the editors announces it. */}
-        <p role="status" aria-atomic="true" className={stillNeeded ? "text-sm font-medium text-warning-on-tint" : "sr-only"}>
-          {stillNeeded ? "Still needed:" : ""}
-        </p>
+        <div role="status" aria-atomic="true" className={refusedMode ? "flex flex-col gap-1" : "sr-only"}>
+          {refusedMode && <p className="text-sm font-medium text-warning-on-tint">Still needed:</p>}
+          {whoCanClear && <p className="text-xs text-fg-tertiary">{whoCanClear}</p>}
+        </div>
         <ul className="flex flex-col gap-3">
           {editors.map(({ item, fields }) => (
             <li key={item.requirement_uid} className="flex flex-col gap-1">

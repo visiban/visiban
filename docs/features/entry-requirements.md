@@ -56,7 +56,7 @@ offers **Fill in and move**. It opens a short form, "Required to enter
 
 - If the save fails, the form stays open with your values and says why.
 - If something is still not met, the form stays open and shows what is still
-  needed.
+  needed. If you cannot move it anyway, it also says who can clear it.
 - If only a WIP or weight limit still stops the move, the form closes and the
   limit notice says your values were saved.
 
