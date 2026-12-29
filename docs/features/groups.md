@@ -157,12 +157,12 @@ All group members, including viewers, can see its boards; see [Group membership 
 
 On the Groups page, select a group and press `M`, or choose **Move…** in its detail panel (on a phone, in the group's detail screen). You can move a group if you are an admin of a group above it, or of the group itself when it is at the top level, or a site admin. As an admin of a group above it, you can move it anywhere inside that group; to move it out of its whole tree, or to the top level, you must be an admin of its top-level group.
 
-**Move to…** shows the group tree with a **Top level** option. Groups you can't pick say why: "Not an admin here", "Inside the moving group", "Already its parent", "Can't move into itself", "Parent group admins only" (the move would take it out of a group whose admins decide) or "Would exceed 6 levels". Pick one and choose **Review move**.
+**Move to…** shows the group tree with a **Top level** option. Groups you can't pick say why: "Not an admin here", "Inside the moving group", "Already its parent", "Can't move into itself", "Parent group admins only: Acme" (the move would take it out of a group whose admins decide, and names that group) or "Would exceed 6 levels". **Top level** says so too when only the admins of the top-level group can choose it. Pick one and choose **Review move**.
 
 The confirmation shows:
 
 - **Now** and **After**: the group's path before and after.
-- A line saying the group moves with its subgroups, that nothing is deleted, and that the move can be undone. The title names the new parent: Move “Infrastructure” to Backend?
+- A line saying the group moves with its subgroups, that nothing is deleted, and that the move can be undone. If you would not be allowed to move the group back from its new place, it says that you can't undo the move and names the group whose admins can move it back. The title names the new parent: Move “Infrastructure” to Backend?
 - **Moves with it**: its boards, the number of groups including this one, and its direct members. Direct (custom) access travels with the group; only access inherited from the parent chain changes. Subgroups can't be restricted, so to isolate a group, move it.
 - **Inherited access will change**: how many people lose access ("they only had it through" the old parent), gain it ("through" the new parent), change role, or stay the same.
     - **See who** on any of those rows lists the people, up to eight names and "and N more".
@@ -234,6 +234,8 @@ A current group you can't use shows **Current group**, so you can switch back. I
 <span class="vb-version" title="Added in 1.3">1.3+</span> If the board is in a group you are not an admin of, **Personal (no group)** and every other group are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it.
 
 If the board is in a subgroup, you can move it anywhere inside a group you administer. Unless you are an admin of the top-level group, **Personal (no group)** and the groups outside are marked **Parent group admins only**, and the dialog names the top-level group.
+
+If moving a board to Personal ends your own access to it, the board leaves your lists and a message says so.
 
 **New board** and **Import** appear on a group page only if you can place boards there.
 

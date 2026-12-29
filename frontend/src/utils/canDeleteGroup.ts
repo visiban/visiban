@@ -25,6 +25,15 @@ export function canDeleteGroup(args: {
 }
 
 /**
+ * True while the groups above a subgroup are still loading, so whether the
+ * viewer may delete it is not known yet: show neither the control nor a reason.
+ * Once the load ends, parents that are missing block nothing (below).
+ */
+export function deleteStandingPending(group: Group, byId: ReadonlyMap<number, Group>, loading: boolean): boolean {
+  return loading && group.parent !== null && leaveAuthority(group, null, byId) === undefined;
+}
+
+/**
  * Why the owner of a subgroup may not delete it (#3605), or null. The boards
  * of a deleted subtree become personal, so with boards in it the delete needs
  * admin on the top-level group; without, admin on any group above. Computed

@@ -4,7 +4,7 @@ import type { BoardUser, Group, GroupMovePreview, GroupMoveResult } from "../../
 import ModalWrapper from "../shared/ModalWrapper";
 import { Button, ListWell } from "../Page";
 import { WarningIcon } from "../Common/StatusIcons";
-import { MAX_GROUP_LEVEL, moveTargetReason, pathWithSelf, subtreeHeight, topLevelReason } from "../../utils/groupParents";
+import { MAX_GROUP_LEVEL, moveTargetReason, pathWithSelf, subtreeHeight, topLevelReason, undoAuthorityMissing } from "../../utils/groupParents";
 import GroupParentPicker from "./GroupParentPicker";
 
 type Change = "lost" | "gained" | "role_changed" | "unchanged";
@@ -61,7 +61,8 @@ const PILLS: Record<Change, string> = {
 export default function MoveGroupDialog({ group, groups, onMoved, onClose, initialTarget, placement = "center" }: {
   group: Group;
   groups: Group[];
-  onMoved: (result: GroupMoveResult, parentName: string | null) => void;
+  /** `canUndo` is false when the viewer has no standing to move the group back (`undoAuthorityMissing`). */
+  onMoved: (result: GroupMoveResult, parentName: string | null, canUndo: boolean) => void;
   onClose: () => void;
   /** Preselect a target and open on the confirmation ("Move back…"). Undefined: start at the picker. */
   initialTarget?: number | null;
@@ -83,7 +84,10 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const [open, setOpen] = useState<Change | null>(null);
   const [saving, setSaving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const pickedReason = !picked ? null : target === null ? topLevelReason(group, byId) : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
+  const topReason = useMemo(() => topLevelReason(group, byId), [group, byId]);
+  // Moving back needs standing in the new place; said before the move, not when Undo is refused.
+  const undoNeeds = useMemo(() => undoAuthorityMissing(group, target, byId), [group, target, byId]);
+  const pickedReason = !picked ? null : target === null ? topReason : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
 
   useEffect(() => {
     if (step !== "confirm") return;
@@ -111,7 +115,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
     setMoveError(null);
     try {
       const result = await moveGroup(group.id, target, cards);
-      onMoved(result, target === null ? null : byId.get(target)?.name ?? preview?.new_path.at(-1)?.name ?? null);
+      onMoved(result, target === null ? null : byId.get(target)?.name ?? preview?.new_path.at(-1)?.name ?? null, undoNeeds === null);
     } catch (err) {
       setMoveError(apiDetail(err));
       setSaving(false);
@@ -139,7 +143,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
       {step === "pick" ? (
         <div className="flex flex-col gap-3 p-4">
           {/* -1 matches no row and is not Top level: nothing is selected until the user picks. */}
-          <GroupParentPicker groups={groups} value={picked ? target : -1} onChange={(v) => { setTarget(v); setPicked(true); }} disabledReason={disabledReason} label="New parent" currentValue={group.parent} />
+          <GroupParentPicker groups={groups} value={picked ? target : -1} onChange={(v) => { setTarget(v); setPicked(true); }} disabledReason={disabledReason} topLevelReason={topReason} label="New parent" currentValue={group.parent} />
           {pickedReason && <p className="text-xs text-fg-secondary">{pickedReason}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>
@@ -175,7 +179,10 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                 <section aria-label="Moves with it" className="flex flex-col gap-1.5">
                   <h3 className="text-xs font-semibold text-fg-secondary">Moves with it</h3>
                   <p className="text-sm text-fg">
-                    {preview.moves.groups > 1 ? `It moves with its ${plural(preview.moves.groups - 1, "subgroup", "subgroups")}.` : "It has no subgroups."} Nothing is deleted, and the move can be undone.
+                    {preview.moves.groups > 1 ? `It moves with its ${plural(preview.moves.groups - 1, "subgroup", "subgroups")}.` : "It has no subgroups."}{" "}
+                    {undoNeeds === null
+                      ? "Nothing is deleted, and the move can be undone."
+                      : `Nothing is deleted. You won’t be able to undo this move: only an admin of ${undoNeeds.name} can move it back.`}
                   </p>
                   <ListWell>
                     <p className="px-2 py-1 text-sm text-fg">
@@ -208,7 +215,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                   </ListWell>
                   {(preview.links_revoked.invite > 0 || preview.links_revoked.share > 0) && (
                     <p className="text-xs text-fg-secondary">
-                      {plural(preview.links_revoked.invite, "invite link", "invite links")} and {plural(preview.links_revoked.share, "share link", "share links")} will be revoked. Undo doesn&rsquo;t restore them.
+                      {plural(preview.links_revoked.invite, "invite link", "invite links")} and {plural(preview.links_revoked.share, "share link", "share links")} will be revoked.{undoNeeds === null && <> Undo doesn&rsquo;t restore them.</>}
                     </p>
                   )}
                 </section>
@@ -218,7 +225,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
                       Cards assigned to people who lose access · {preview.cards_assigned_to_losers}
                     </h3>
                     <div role="radiogroup" aria-label="Cards assigned to people who lose access" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {([["keep_flag", "Keep assignments and flag them", "They stay assigned and show in Needs reassignment."], ["unassign", "Unassign these cards now", "Undo puts them back."]] as const).map(([value, title, hint]) => (
+                      {([["keep_flag", "Keep assignments and flag them", "They stay assigned and show in Needs reassignment."], ["unassign", "Unassign these cards now", undoNeeds === null ? "Undo puts them back." : "They stay unassigned."]] as const).map(([value, title, hint]) => (
                         <label key={value} className={`flex flex-col gap-0.5 rounded-lg border p-3 cursor-pointer focus-within:ring-2 focus-within:ring-primary-emphasis ${cards === value ? "border-primary-emphasis bg-primary-emphasis/20" : "border-line bg-surface"}`}>
                           <input type="radio" className="sr-only" name={`${labelId}-cards`} value={value} checked={cards === value} onChange={() => setCards(value)} />
                           <span className="flex items-center gap-2 text-sm font-semibold text-fg">
@@ -257,7 +264,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
             <p className="flex items-center gap-1.5 text-xs text-fg-tertiary">
               <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="8" cy="8" r="6.25" /><path d="M8 4.5V8l2.5 1.5" /></svg>
-              Logged in the audit trail. You can undo for 10 seconds.
+              Logged in the audit trail. {undoNeeds === null ? "You can undo for 10 seconds." : "You can’t undo this move."}
             </p>
             <div className="flex gap-2">
               <Button variant="quiet" className="[@media(pointer:coarse)]:min-h-11" onClick={onClose}>Cancel</Button>

@@ -73,7 +73,7 @@ function moveErrorMessage(currentGroupId: number | null, selected: number | null
   // leave-specific copy.
   if (currentGroupId !== null && code === 403) {
     if (selected === null) {
-      return "Could not move this board out of its group. Only an admin of that group can move it. For a subgroup, that means an admin of its top-level group.";
+      return "Could not move this board out of its group. Only an admin of that group (for a subgroup, of its top-level group) can move it.";
     }
     return "You must be an admin of this board's group and of the group you are moving it to. Moving a board out of a subgroup also needs an admin of a group that stays above it, or of its top-level group.";
   }
@@ -106,9 +106,11 @@ interface Props {
   board: Board;
   onMoved: (updated: Board) => void;
   onClose: () => void;
+  /** Where focus goes when the board's own row, which opened the dialog, left the page with the move. */
+  restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
+export default function MoveBoardModal({ board, onMoved, onClose, restoreFocusTo }: Props) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -200,7 +202,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
   const hint = leaveHint(personalReason, board, byId);
 
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm">
+    <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm" restoreFocusTo={restoreFocusTo}>
       <p className="text-sm text-fg-tertiary mb-4 break-words">
         Moving <span className="font-medium text-fg">"{board.name}"</span> to:
       </p>
@@ -211,6 +213,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
       {loading ? (
         <p className="text-sm text-fg-muted py-4 text-center">Loading groups…</p>
       ) : loadError ? null : (
+        <>
         <div ref={groupRef} role="radiogroup" aria-label="Destination group" onKeyDown={handleGroupKeyDown} className="flex flex-col max-h-72 relative overflow-y-auto -mx-2 px-2">
           <PickerRow
             label="Personal (no group)"
@@ -239,14 +242,16 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
           {groups.length === 0 && (
             <p className="text-sm text-fg-muted px-3 py-2">No groups available.</p>
           )}
-          {hint ? (
-            <p className="text-xs text-fg-tertiary px-3 py-2">{hint}</p>
-          ) : groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
-            <p className="text-xs text-fg-tertiary px-3 py-2">
-              You can only place boards in groups where you are an admin.
-            </p>
-          )}
         </div>
+        {/* Below the scrolling list, so it shows however long the tree is, and is not part of the radio group. */}
+        {hint ? (
+          <p className="text-xs text-fg-tertiary mt-2 px-1 break-words">{hint}</p>
+        ) : groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
+          <p className="text-xs text-fg-tertiary mt-2 px-1">
+            You can only place boards in groups where you are an admin.
+          </p>
+        )}
+        </>
       )}
 
       <p role="alert" aria-live="assertive" aria-atomic="true" className="text-xs text-danger mt-3 min-h-4">

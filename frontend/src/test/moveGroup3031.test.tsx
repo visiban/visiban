@@ -13,8 +13,8 @@ import { getMovePreview, getMovePreviewPeople, moveGroup } from '../api/groups'
 import MoveGroupDialog from '../components/Group/MoveGroupDialog'
 import GroupDetailPanel from '../components/Group/Browser/GroupDetailPanel'
 import {
-  REASON_ALREADY_PARENT, REASON_INSIDE, REASON_LEAVES_PARENTS, REASON_NOT_ADMIN, REASON_SELF, REASON_TOO_DEEP,
-  canMoveGroup, leaveAuthority, mayLeave, moveTargetReason, subtreeHeight, subtreeHoldsBoards, topLevelReason,
+  REASON_ALREADY_PARENT, REASON_INSIDE, REASON_NOT_ADMIN, REASON_SELF, REASON_TOO_DEEP,
+  canMoveGroup, leaveAuthority, leavesParentsReason, mayLeave, moveTargetReason, subtreeHeight, subtreeHoldsBoards, topLevelReason, undoAuthorityMissing,
 } from '../utils/groupParents'
 
 const grp = (over: Partial<Group>) => ({
@@ -75,8 +75,8 @@ describe('move target reasons (#3031)', () => {
     // Platform's admin, with no role on Root: inside Platform only.
     const mid = new Map([...byId, [1, { ...root, can_place_boards: false }]])
     expect(moveTargetReason(platform, sub, mid, 1)).toBeNull()
-    expect(moveTargetReason(backend, sub, mid, 1)).toBe(REASON_LEAVES_PARENTS)
-    expect(topLevelReason(sub, mid)).toBe(REASON_LEAVES_PARENTS)
+    expect(moveTargetReason(backend, sub, mid, 1)).toBe(leavesParentsReason('Root'))
+    expect(topLevelReason(sub, mid)).toBe('Parent group admins only: Root')
     expect(topLevelReason(sub, byId)).toBeNull()
     expect(topLevelReason(root, byId)).toBe(REASON_ALREADY_PARENT)
   })
@@ -84,6 +84,24 @@ describe('move target reasons (#3031)', () => {
     const partial = new Map([[5, sub], [4, team]])
     expect(leaveAuthority(sub, null, partial)).toBeUndefined()
     expect(mayLeave(sub, null, partial)).toBe(true)
+  })
+  it('names whose admins could undo a move the viewer could not (#3605)', () => {
+    // Inside one tree the same admin can move it back.
+    expect(undoAuthorityMissing(sub, backend.id, byId)).toBeNull()
+    // From the viewer's own top-level group into a subgroup whose top-level group they do not administer.
+    const mine = grp({ id: 8, name: 'Mine', parent: null })
+    const inOutside = grp({ id: 9, name: 'Inner', parent: 6 })
+    const all = new Map([...byId, [8, mine], [9, inOutside]])
+    expect(undoAuthorityMissing(mine, 9, all)).toBe(outside)
+    expect(undoAuthorityMissing(sub, 9, all)).toBe(outside)
+    // At top level only a role on the group itself is left.
+    expect(undoAuthorityMissing(sub, null, byId)).toBeNull()
+    const inherited = grp({ ...sub, current_user_role_source: { id: 1, name: 'Root' } })
+    expect(undoAuthorityMissing(inherited, null, byId)).toBe(inherited)
+    expect(undoAuthorityMissing(grp({ ...inherited, current_user_role: 'site_admin' }), null, byId)).toBeNull()
+    // Not known: the server decides.
+    expect(undoAuthorityMissing(grp({ ...sub, current_user_role: undefined }), null, byId)).toBeNull()
+    expect(undoAuthorityMissing(sub, 404, byId)).toBeNull()
   })
   it('sees boards anywhere in the subtree (#3605)', () => {
     const full = groups.map((g) => (g.id === 5 ? { ...g, board_count: 1 } : g))
@@ -143,7 +161,7 @@ describe('MoveGroupDialog (#3031)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
     await waitFor(() => expect(onMoved).toHaveBeenCalled())
     expect(moveGroup).toHaveBeenCalledWith(4, 3, 'unassign')
-    expect(onMoved.mock.calls[0][1]).toBe('Backend')
+    expect(onMoved.mock.calls[0].slice(1)).toEqual(['Backend', true])
   })
 
   it('offers See who on the unchanged row too, asking for change=unchanged', async () => {
@@ -255,6 +273,31 @@ describe('MoveGroupDialog (#3031)', () => {
     await screen.findByText('Inherited access will change')
     expect(getMovePreview).toHaveBeenCalledWith(4, null)
     expect(screen.getByTestId('move-after-path')).toHaveTextContent('Top level › Team')
+  })
+
+  it('blocks Top level in the picker with the group whose admins decide (#3605)', () => {
+    const limited = groups.map((g) => (g.id === 1 ? { ...g, can_place_boards: false } : g))
+    render(<MoveGroupDialog group={team} groups={limited} onMoved={() => {}} onClose={() => {}} />)
+    const top = screen.getByRole('button', { name: /^Top level/ })
+    expect(top).toHaveAttribute('aria-disabled', 'true')
+    expect(top).toHaveAccessibleDescription('Parent group admins only: Root')
+    fireEvent.click(top)
+    expect(top).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Review move' })).toBeDisabled()
+  })
+
+  it('says before the move that it cannot be undone, and whose admins can move it back (#3605)', async () => {
+    const inherited = grp({ ...team, current_user_role_source: { id: 1, name: 'Root' } })
+    vi.mocked(getMovePreview).mockResolvedValue(preview({ new_path: [], links_revoked: { invite: 1, share: 0 } }))
+    vi.mocked(moveGroup).mockResolvedValue({ group: inherited, history_entry_id: 9, undo_expires_at: '', cards_unassigned: 0 })
+    const onMoved = vi.fn()
+    render(<MoveGroupDialog group={inherited} groups={groups.map((g) => (g.id === 4 ? inherited : g))} onMoved={onMoved} onClose={() => {}} initialTarget={null} />)
+    expect(await screen.findByText(/Nothing is deleted\. You won’t be able to undo this move: only an admin of Team can move it back\./)).toBeInTheDocument()
+    expect(screen.getByText('Logged in the audit trail. You can’t undo this move.')).toBeInTheDocument()
+    expect(screen.getByText('They stay unassigned.')).toBeInTheDocument()
+    expect(screen.queryByText(/can be undone|You can undo|Undo puts|Undo doesn/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Move group' }))
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith(expect.anything(), null, false))
   })
 
   it('omits the reasons on zero-count rows and names the fallbacks', async () => {

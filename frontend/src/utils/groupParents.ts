@@ -84,6 +84,8 @@ export function isInside(candidate: Group, group: Group, byId: ReadonlyMap<numbe
 
 /** Shown where the viewer administers what moves but not a group that stays above it (#3605). */
 export const REASON_LEAVES_PARENTS = "Parent group admins only";
+/** The same reason with the group whose admins decide, for a surface with no line that names it. */
+export const leavesParentsReason = (authority: string) => `${REASON_LEAVES_PARENTS}: ${authority}`;
 
 /**
  * The group whose admins decide whether something may go from `from` to
@@ -107,10 +109,35 @@ export function mayLeave(from: Group, destination: number | null, byId: Readonly
   return authority === undefined || (!authority.navigation_only && authority.can_place_boards === true);
 }
 
+/** `leavesParentsReason` for a move from `from` to `destination`, or null when the viewer may make it. */
+function leaveReason(from: Group, destination: number | null, byId: ReadonlyMap<number, Group>): string | null {
+  if (mayLeave(from, destination, byId)) return null;
+  const authority = leaveAuthority(from, destination, byId);
+  return authority ? leavesParentsReason(authority.name) : REASON_LEAVES_PARENTS;
+}
+
 /** Why `moving` cannot become a top-level group, or null. */
 export function topLevelReason(moving: Group, byId: ReadonlyMap<number, Group>): string | null {
   if (moving.parent === null) return REASON_ALREADY_PARENT;
-  return mayLeave(moving, null, byId) ? null : REASON_LEAVES_PARENTS;
+  return leaveReason(moving, null, byId);
+}
+
+/**
+ * The group whose admins could undo moving `moving` under `target`, when the
+ * viewer is not one of them; null when the viewer can undo it (#3605). An undo
+ * is a move back, so the same rule decides it, from the new place in the tree.
+ * At top level only a role on the group itself is left: a role inherited from
+ * the old parents ends with the move. Unknown counts as able, as in `mayLeave`.
+ */
+export function undoAuthorityMissing(moving: Group, target: number | null, byId: ReadonlyMap<number, Group>): Group | null {
+  if (target === null) {
+    const role = moving.current_user_role;
+    if (role === undefined || role === "site_admin") return null;
+    return role === "admin" && !moving.current_user_role_source ? null : moving;
+  }
+  const moved: Group = { ...moving, parent: target };
+  const after = new Map(byId).set(moved.id, moved);
+  return mayLeave(moved, moving.parent, after) ? null : leaveAuthority(moved, moving.parent, after) ?? null;
 }
 
 /** True when `group` or a group below it holds a board, from the loaded list. */
@@ -130,7 +157,8 @@ export function moveTargetReason(target: Group, moving: Group, byId: ReadonlyMap
   if (isInside(target, moving, byId)) return REASON_INSIDE;
   if (target.id === moving.parent) return REASON_ALREADY_PARENT;
   if (target.navigation_only || !target.can_place_boards) return REASON_NOT_ADMIN;
-  if (!mayLeave(moving, target.id, byId)) return REASON_LEAVES_PARENTS;
+  const leaves = leaveReason(moving, target.id, byId);
+  if (leaves !== null) return leaves;
   if (groupLevel(target, byId) + height > MAX_GROUP_LEVEL) return REASON_TOO_DEEP;
   return null;
 }

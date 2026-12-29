@@ -532,6 +532,7 @@ describe('Dashboard', () => {
     await waitFor(() => expect(getBoard).toHaveBeenCalledWith(1))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'More actions for Team Board' }) !== null).toBe(kept))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    if (!kept) await waitFor(() => expect(document.body).not.toHaveFocus())
   })
 
   it('renders groups when available', async () => {

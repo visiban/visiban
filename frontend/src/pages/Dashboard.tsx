@@ -1,7 +1,6 @@
-import axios from "axios";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard, getBoard } from "../api/boards";
+import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
 import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
@@ -25,6 +24,7 @@ import { forSampleImport, hasImportSkips } from "../utils/importSummary";
 import { DEMO_IMPORT_REASON, DEMO_NEW_BOARD_REASON, DEMO_NEW_GROUP_REASON, DEMO_STAR_REASON } from "../constants/demoCopy";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import { useGroupImport } from "../hooks/useGroupImport";
 import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
@@ -391,18 +391,12 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     }
   };
 
-  // A move to Personal can end the viewer's own access to the board (they
-  // administered its group but are not on the board). The move response does
-  // not say so, so ask, and drop the row when the board is no longer found.
+  const dropUnreadableBoard = useDropUnreadableBoard(user.id);
   const dropIfNoLongerReadable = async (b: Board) => {
-    if (b.group !== null || b.owner.id === user.id) return;
-    try {
-      await getBoard(b.id);
-    } catch (err) {
-      if (!axios.isAxiosError(err) || err.response?.status !== 404) return;
-      setBoards((prev) => prev.filter((x) => x.id !== b.id));
-      shellRemoveBoard(b.id);
-    }
+    if (!(await dropUnreadableBoard(b))) return;
+    setBoards((prev) => prev.filter((x) => x.id !== b.id));
+    // The dialog gave focus back to the row that is leaving.
+    setTimeout(() => { if (document.activeElement === document.body) allBoardsRef.current?.focus(); }, 0);
   };
 
   const handleImportBoard = async (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => {

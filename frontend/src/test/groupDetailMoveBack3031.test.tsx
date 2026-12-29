@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import GroupDetail from '../pages/GroupDetail'
-import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA } from '../contexts/ShellNavContext'
-import type { Group, GroupHistoryEntry, GroupMembership, User } from '../types'
+import { ToastProvider } from '../contexts/ToastContext'
+import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA, type ShellNavData } from '../contexts/ShellNavContext'
+import type { Board, Group, GroupHistoryEntry, GroupMembership, User } from '../types'
 
 // #3031: GroupDetail offers History's Move back… only to someone who may move the group
 // (docs/features/groups.md), and never preselects Top level for a from-parent the viewer
@@ -44,10 +45,10 @@ vi.mock('../api/groups', () => ({
   createGroupBoard: vi.fn(), removeGroupMember: vi.fn(), updateGroupMemberRole: vi.fn(), updateGroup: vi.fn(),
   setGroupHealthStatus: vi.fn(), getGroupHealthHistory: vi.fn(), deleteGroup: vi.fn(),
   listInviteLinks: vi.fn().mockResolvedValue([]), createInviteLink: vi.fn(), revokeInviteLink: vi.fn(),
-  transferGroupOwnership: vi.fn(), starGroup: vi.fn().mockResolvedValue({}), unstarGroup: vi.fn().mockResolvedValue({}),
+  listAllGroups: vi.fn().mockResolvedValue([]), transferGroupOwnership: vi.fn(), starGroup: vi.fn().mockResolvedValue({}), unstarGroup: vi.fn().mockResolvedValue({}),
   createGroupLabel: vi.fn(), deleteGroupLabel: vi.fn(), updateGroupBoardDefaults: vi.fn(),
 }))
-vi.mock('../api/boards', () => ({ importBoard: vi.fn(), deleteBoard: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../api/boards', () => ({ importBoard: vi.fn(), deleteBoard: vi.fn().mockResolvedValue(undefined), moveBoardToGroup: vi.fn(), getBoard: vi.fn() }))
 vi.mock('../api/notifications', () => ({
   getUnreadCount: vi.fn().mockResolvedValue(0), listNotifications: vi.fn().mockResolvedValue([]), markAllRead: vi.fn(), markRead: vi.fn(),
 }))
@@ -57,6 +58,7 @@ vi.mock('../api/auth', () => ({
 }))
 
 import { getGroup, getGroupMembers, getGroupMembersPaged, getSubgroups, getGroupBoards, deleteGroup } from '../api/groups'
+import { getBoard, moveBoardToGroup } from '../api/boards'
 
 const mkUser = (id: number, name: string, over: Partial<User> = {}): User => ({
   id, username: name.toLowerCase(), email: `${name}@example.com`, first_name: name, last_name: '', avatar_url: '',
@@ -80,21 +82,23 @@ const moveEntry = (fromParent: GroupHistoryEntry['from_parent']) => ({
   undone_at: null, undo_deadline: null,
 }) as unknown as GroupHistoryEntry
 
-function renderHistory(parent: Group | Group[], user: User = ada, query = 'tab=history', over: Partial<Group> = {}) {
+function renderHistory(parent: Group | Group[], user: User = ada, query = 'tab=history', over: Partial<Group> = {}, shellOver: Partial<ShellNavData> = {}, boards: Board[] = []) {
   vi.mocked(getGroup).mockResolvedValue(mkGroup(over))
   const rows = [{ id: 1, user: ada, role: 'admin', joined_at: '' }] as unknown as GroupMembership[]
   vi.mocked(getGroupMembers).mockResolvedValue(rows)
   vi.mocked(getGroupMembersPaged).mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: rows } as never)
   vi.mocked(getSubgroups).mockResolvedValue([])
-  vi.mocked(getGroupBoards).mockResolvedValue([])
-  const shell = { ...EMPTY_SHELL_NAV_DATA, groups: [parent].flat(), addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn() }
+  vi.mocked(getGroupBoards).mockResolvedValue(boards)
+  const shell = { ...EMPTY_SHELL_NAV_DATA, groups: [parent].flat(), addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn(), ...shellOver }
   return render(
     <ShellNavDataContext.Provider value={shell}>
-      <MemoryRouter initialEntries={[`/groups/1?${query}`]}>
-        <Routes>
-          <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={vi.fn()} onUserUpdated={vi.fn()} />} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[`/groups/1?${query}`]}>
+          <Routes>
+            <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={vi.fn()} onUserUpdated={vi.fn()} />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </ShellNavDataContext.Provider>,
   )
 }
@@ -166,6 +170,12 @@ describe('GroupDetail Delete group on a subgroup (#3605)', () => {
     expect(await screen.findByRole('button', { name: 'Delete group' })).toBeInTheDocument()
   })
 
+  it('shows neither the button nor a reason while the groups above are loading', async () => {
+    renderHistory([], ada, danger, { owner: ada }, { loading: true })
+    expect(await screen.findByText('Checking whether you can delete this group…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument()
+  })
+
   it('shows the reason the server gives for a refusal', async () => {
     const detail = 'You must also be an admin of a group above this subgroup to delete it.'
     vi.mocked(deleteGroup).mockRejectedValue({ response: { status: 403, data: { detail } } })
@@ -177,5 +187,46 @@ describe('GroupDetail Delete group on a subgroup (#3605)', () => {
     await actor.type(within(dialog).getByRole('textbox'), 'Engineering')
     await actor.click(within(dialog).getByRole('button', { name: 'Delete group' }))
     expect(await screen.findByText(detail)).toHaveAttribute('role', 'status')
+  })
+})
+
+describe('GroupDetail after a board moves to Personal (#3605)', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+  const gone = 'Moved to Personal. You no longer have access to this board.'
+  const board = (ownerId: number) => ({
+    id: 40, name: 'Roadmap', description: '', owner: mkUser(ownerId, 'Owen'), group: 1, group_name: 'Engineering',
+    member_count: 1, card_count: 0, archived_card_count: 0, created_at: '', updated_at: '',
+  }) as unknown as Board
+
+  it.each([
+    ['drops it from the shell lists and says so when it is no longer found', 9, 404, true],
+    ['keeps it when it can still be read', 9, null, false],
+    ['keeps it when the check fails for another reason', 9, 500, false],
+    ['does not check a board the mover owns', 1, 404, false],
+  ])('%s', async (_name, ownerId, status, dropped) => {
+    const removeBoard = vi.fn()
+    const moved = { ...board(ownerId), group: null, group_name: null }
+    vi.mocked(moveBoardToGroup).mockResolvedValue(moved as never)
+    if (status === null) vi.mocked(getBoard).mockResolvedValue(moved as never)
+    else vi.mocked(getBoard).mockRejectedValue(Object.assign(new Error('x'), { isAxiosError: true, response: { status } }))
+    const actor = userEvent.setup()
+    renderHistory(mkGroup({ id: 2, name: 'Platform', parent: null }), ada, '', {}, { removeBoard }, [board(ownerId)])
+    await actor.click(await screen.findByRole('button', { name: 'More actions for Roadmap' }))
+    await actor.click(await screen.findByRole('menuitem', { name: 'Move to another group' }))
+    await actor.click(await screen.findByRole('radio', { name: /Personal/ }))
+    await actor.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // The row that opened the dialog is gone; focus is on the group's heading, not <body>.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /Engineering/ })).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'More actions for Roadmap' })).not.toBeInTheDocument()
+    if (dropped) {
+      expect((await screen.findAllByText(gone)).length).toBeGreaterThan(0)
+      expect(removeBoard).toHaveBeenCalledWith(40)
+    } else {
+      if (ownerId === 1) expect(getBoard).not.toHaveBeenCalled()
+      else await waitFor(() => expect(getBoard).toHaveBeenCalledWith(40))
+      expect(removeBoard).not.toHaveBeenCalled()
+      expect(screen.queryByText(gone)).not.toBeInTheDocument()
+    }
   })
 })

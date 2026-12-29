@@ -430,7 +430,7 @@ describe('MoveBoardModal', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByText('Personal (no group)'))
     await user.click(screen.getByText('Move'))
-    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group can move it.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group (for a subgroup, of its top-level group) can move it.'))
   })
 
   it('shows a generic message when a move to personal fails', async () => {

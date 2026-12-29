@@ -130,7 +130,9 @@ describe('MoveBoardModal flow', () => {
       for (const name of open) {
         expect(screen.getByRole('radio', { name })).not.toHaveAttribute('aria-disabled')
       }
-      expect(screen.getByText('Only an admin of Company can move this board out of Company.')).toBeInTheDocument()
+      const hint = screen.getByText('Only an admin of Company can move this board out of Company.')
+      // Outside the scrolling list, so it shows whatever the scroll position.
+      expect(screen.getByRole('radiogroup')).not.toContainElement(hint)
     })
 
     it('an admin of the top-level group may choose every group and Personal', async () => {
@@ -200,7 +202,7 @@ describe('MoveBoardModal flow', () => {
     setup(5)
     await user.click(await screen.findByRole('radio', { name: /Personal/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group can move it.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group (for a subgroup, of its top-level group) can move it.'))
   })
 
   it('a 403 moving between two groups names both admin requirements, not only the leave rule', async () => {
@@ -214,7 +216,7 @@ describe('MoveBoardModal flow', () => {
         "You must be an admin of this board's group and of the group you are moving it to.",
       ),
     )
-    expect(filledAlert()).not.toHaveTextContent('Only an admin of that group can move it.')
+    expect(filledAlert()).not.toHaveTextContent('Only an admin of that group (for a subgroup, of its top-level group) can move it.')
     expect(props.onClose).not.toHaveBeenCalled()
   })
 

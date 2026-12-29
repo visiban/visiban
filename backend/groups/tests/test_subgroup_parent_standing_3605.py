@@ -324,6 +324,21 @@ class RuleTests(_Tree):
         self.assertEqual(client.post(undo).status_code, 403)
         self.assertEqual(_client(self.root_admin).post(undo).status_code, 201)
 
+    def test_the_mover_needs_standing_in_the_new_place_to_undo(self):
+        # Other, placed under Team, leaves Root's tree again only with admin on Root. Division 2,
+        # made top level, is moved only by its own admins; Root's admin can no longer open it.
+        for mover, group, parent, undone in (
+            (self.lead, self.other, self.team.pk, 403),
+            (self.root_admin, self.division2, None, 404),
+        ):
+            with self.subTest(mover=mover.username, group=group.name):
+                url = f"/api/v1/groups/{group.pk}/"
+                moved = _client(mover).post(f"{url}move/", {"parent": parent}, format="json")
+                self.assertEqual(moved.status_code, 200, moved.content)
+                entry = moved.json()["history_entry_id"]
+                undo = _client(mover).post(f"{url}history/{entry}/undo/")
+                self.assertEqual(undo.status_code, undone, undo.content)
+
     def test_no_destination_is_the_strictest_case(self):
         self._make_admin(self.lead, self.division)
         require_group_admin_to_leave(self.lead, self.team.pk, self.team2.pk)

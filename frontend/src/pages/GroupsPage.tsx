@@ -360,10 +360,10 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           groups={groups}
           placement={phone ? "bottom" : "center"}
           onClose={() => setMovingState(null)}
-          onMoved={(result, parentName) => {
+          onMoved={(result, parentName, canUndo) => {
             setMovingState(null);
             addGroup(result.group);
-            announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id });
+            announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id, canUndo });
           }}
         />
       )}

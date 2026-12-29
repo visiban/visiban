@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResyncedState } from "../hooks/useResyncedState";
-import { canDeleteGroup, deleteBlockedAbove } from "../utils/canDeleteGroup";
+import { canDeleteGroup, deleteBlockedAbove, deleteStandingPending } from "../utils/canDeleteGroup";
 import { canMoveGroup } from "../utils/groupParents";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -63,6 +63,7 @@ import { DEMO_GROUP_STAR_REASON } from "../constants/demoCopy";
 import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, OverviewLayout, PageFrame, PageHeading, SettingsCard, SettingsLayout } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
@@ -181,7 +182,8 @@ const SG_TEXT_BUTTON = "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 flex i
 export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
   const { id } = useParams<{ id: string }>();
   const groupId = Number(id);
-  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups } = useShellNavData();
+  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups, loading: shellLoading } = useShellNavData();
+  const dropUnreadableBoard = useDropUnreadableBoard(user.id);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1428,17 +1430,20 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
 
   // Delete is owner-or-all-content only, narrower than isAdmin (#2129), and a
   // subgroup also needs admin above it (#3605, `deleteBlockedAbove`).
-  const deleteBlocked = useMemo(() => {
-    if (!group) return null;
+  const { deleteBlocked, deletePending } = useMemo(() => {
+    if (!group) return { deleteBlocked: null, deletePending: false };
     const byId = new Map(shellGroups.map((g) => [g.id, g] as const));
     byId.set(group.id, group);
-    return deleteBlockedAbove(group, shellGroups, byId);
-  }, [group, shellGroups]);
+    return {
+      deleteBlocked: deleteBlockedAbove(group, shellGroups, byId),
+      deletePending: deleteStandingPending(group, byId, shellLoading),
+    };
+  }, [group, shellGroups, shellLoading]);
   const userCanDeleteGroup = canDeleteGroup({
     ownerId: group?.owner.id,
     userId: user.id,
     hasAllContentAccess: user.can_access_all_content === true,
-    isAdminAbove: deleteBlocked === null,
+    isAdminAbove: deleteBlocked === null && !deletePending,
   });
 
 
@@ -2352,7 +2357,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         {!userCanDeleteGroup && (
           <p className="text-sm text-fg-secondary break-words">
             {group.owner.id === user.id
-              ? deleteBlocked
+              ? deleteBlocked ?? "Checking whether you can delete this group…"
               : `Only the group owner (${group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.`}
           </p>
         )}
@@ -2402,11 +2407,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   initialTarget={movingBack.from_parent === null ? null : movingBack.from_parent.id ?? undefined}
                   placement={phoneViewport ? "bottom" : "center"}
                   onClose={() => setMovingBack(null)}
-                  onMoved={(result, parentName) => {
+                  onMoved={(result, parentName, canUndo) => {
                     setMovingBack(null);
                     shellAddGroup(result.group);
                     refetchGroup();
-                    announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id });
+                    announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id, canUndo });
                   }}
                 />
               )}
@@ -2479,8 +2484,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               shiftSgWindow([updated.id]);
             }
             setMovingBoard(null);
+            void dropUnreadableBoard(updated);
           }}
           onClose={() => setMovingBoard(null)}
+          restoreFocusTo={() => viewHeadingRef.current}
         />
       )}
 

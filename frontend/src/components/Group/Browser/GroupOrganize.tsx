@@ -101,9 +101,9 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
 function TopLevelZone({ reason }: { reason: string | null }) {
   const { setNodeRef, isOver } = useDroppable({ id: TOP_LEVEL_DROP_ID, disabled: reason !== null });
   return (
-    <div ref={setNodeRef} data-testid="top-level-drop" className={`sticky top-0 z-10 mx-3 my-2 h-10 flex items-center gap-2 px-3 border border-dashed rounded-lg text-sm text-fg-secondary ${isOver && !reason ? "border-primary-emphasis bg-primary-emphasis/10" : "border-line-boundary bg-surface"}`}>
+    <div ref={setNodeRef} data-testid="top-level-drop" className={`sticky top-0 z-10 mx-3 my-2 min-h-10 py-1 flex flex-wrap items-center gap-x-2 px-3 border border-dashed rounded-lg text-sm text-fg-secondary ${isOver && !reason ? "border-primary-emphasis bg-primary-emphasis/10" : "border-line-boundary bg-surface"}`}>
       {TOP_LEVEL_ZONE}
-      {reason ? <span className="text-xs text-fg-tertiary">{reason}</span> : isOver && <span className="text-xs font-semibold text-info-on-tint">{DROP_HERE}</span>}
+      {reason ? <span className="min-w-0 break-words text-xs text-fg-tertiary">{reason}</span> : isOver && <span className="text-xs font-semibold text-info-on-tint">{DROP_HERE}</span>}
     </div>
   );
 }
@@ -152,7 +152,7 @@ export function OrganizeDropSlot({ group }: { group: Group }) {
   if (!ctx) return null;
   return (
     <span ref={ref} className="contents">
-      {ctx.active && reason && <span className="ml-2 text-xs text-fg-secondary whitespace-nowrap">{reason}</span>}
+      {ctx.active && reason && <span className="ml-2 min-w-0 break-words text-xs text-fg-secondary">{reason}</span>}
       {ctx.active && !reason && ctx.overId === String(group.id) && (
         <span className="ml-2 text-xs font-semibold text-info-on-tint whitespace-nowrap">{DROP_HERE}</span>
       )}
