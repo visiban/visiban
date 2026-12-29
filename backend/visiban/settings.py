@@ -282,6 +282,9 @@ MIDDLEWARE = [
     # a refused request does no session, CSRF or database work. A no-op unless
     # DEMO_MODE is on. See visiban/demo.py.
     "visiban.middleware.DemoModeMiddleware",
+    # allauth's sign-in views accept GET, HEAD and POST only. Before
+    # CsrfViewMiddleware, so other methods get the 405.
+    "visiban.middleware.SignInMethodsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",

@@ -5,7 +5,12 @@ import os
 import re
 
 from django.conf import settings
-from django.http import HttpResponseForbidden, HttpResponseRedirect, JsonResponse
+from django.http import (
+    HttpResponseForbidden,
+    HttpResponseNotAllowed,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.urls import Resolver404, resolve
 
 from accounts.models import get_maintenance_message, get_maintenance_state
@@ -57,6 +62,48 @@ class HeadAsGetMiddleware:
             return self.get_response(request)
         finally:
             request.method = "HEAD"
+
+
+class SignInMethodsMiddleware:
+    """Accept GET, HEAD and POST on allauth's views; answer 405 to any other method.
+
+    Covers the provider login and callback URLs of every provider (OIDC
+    included) and the pages allauth's own views render under ``/accounts/``,
+    including subclasses of those views and providers installed later. Those
+    pages are links and HTML forms, so they need no other method. HEAD reaches
+    this as GET (``HeadAsGetMiddleware``). Pages that only redirect are
+    unchanged.
+
+    DRF views are left to DRF's own method handling, even where one inherits
+    from an allauth view (the REST email verification endpoint does).
+
+    The refusal is made in ``process_view``, so the view does not run. Keep it ahead of
+    ``CsrfViewMiddleware`` in ``MIDDLEWARE`` so the answer is the 405. A CORS
+    preflight is answered by ``CorsMiddleware`` before it gets here.
+    """
+
+    ALLOWED_METHODS = ("GET", "HEAD", "POST")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.method in self.ALLOWED_METHODS:
+            return None
+        # ``APIView.as_view()`` sets ``cls`` on the function it returns.
+        if getattr(view_func, "cls", None) is not None:
+            return None
+        # The class hierarchy for a class-based view, so a project subclass of
+        # an allauth view counts; the function itself otherwise (allauth's
+        # provider views are functions defined in its own modules).
+        view_class = getattr(view_func, "view_class", None)
+        owners = view_class.__mro__ if view_class else (view_func,)
+        if any(owner.__module__.startswith("allauth.") for owner in owners):
+            return HttpResponseNotAllowed(self.ALLOWED_METHODS)
+        return None
 
 
 class AdminIPRestrictionMiddleware:

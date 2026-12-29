@@ -439,6 +439,9 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "`HEAD` requests are answered as `GET`"
     A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
 
+!!! note "Sign-in pages accept `GET`, `HEAD` and `POST`"
+    Since 1.2.1 the provider sign-in and callback URLs, and allauth's other pages under `/accounts/`, answer any other method with `405 Method Not Allowed` (#3564). Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.SignInMethodsMiddleware` before `django.middleware.csrf.CsrfViewMiddleware`; there is no system check for it.
+
 !!! note "Confirming another address keeps the account email"
     Since 1.2.1 an address a user adds and confirms on the `/accounts/email/` page is added to the account and never replaces the account's email (#3446). To change the account's email, use **Settings → Profile** or **Make Primary** on that page. An account with no email takes the first address it confirms.
 
