@@ -12,7 +12,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | Any pre-1.0 beta or RC | 1.0.x | **No — maintenance window required** | Run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration. See [Upgrading to 1.0.0](#upgrading-to-100). |
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
-| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. See [Upgrading to 1.2.1](#upgrading-to-121). |
+| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses: read [Upgrading to 1.2.1](#upgrading-to-121) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -358,6 +358,8 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 ### Upgrading to 1.2.1
 
+These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
+
 !!! note "nginx and the backend write a new request log format"
     Each request line now holds the method, a route-shaped path, the status and the size: fixed words and numeric ids are kept, any other part of the path is `*`, and the query string and referrer are left out. nginx also writes the request time and the backend's address and status, and reports a failed or refused request in that line instead of in its error log. See [Request log format](configuration.md#request-log-format).
 
@@ -372,6 +374,56 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
     - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
     - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
     - **Existing log files.** Files written before the upgrade keep the old format. Limit who can read your logs and any copies of them, and set a retention period.
+
+!!! note "Accounts keep only their current email address after a change"
+    Since 1.2.1 changing an account's email also removes the previous address from the account's list of addresses (#3343). Earlier releases could leave the previous address there. The migration `accounts.0041` cleans up accounts whose current address is not their primary one: it deletes the out-of-date primary address and every never-confirmed address on the account, including a change still waiting for confirmation (request it again). The account's email then becomes its primary address, unconfirmed unless the user had already confirmed it. Accounts whose primary address already matches are not touched, and nobody is signed out.
+
+    - **Check these accounts before you upgrade.** The account's own **Email address** decides which address is current. This query lists every account whose primary address differs from it:
+
+        ```sql
+        SELECT u.id, u.username, u.email AS account_email, e.email AS primary_address, e.verified
+        FROM users u
+        JOIN account_emailaddress e ON e.user_id = u.id AND e."primary"
+        WHERE UPPER(e.email) <> UPPER(u.email)
+        ORDER BY u.id;
+        ```
+
+        For each account listed, set **Email address** on the user in the Django admin to the address the person uses. If that is already `account_email`, there is nothing to do.
+    - **Accounts without a primary address are cleaned too.** The query above does not list an account that has no primary address but has a never-confirmed one other than its email. The migration deletes that address and makes the account's email the primary one. The user can add the address again.
+    - **With `EMAIL_VERIFICATION=mandatory`, the current address must be confirmed before the next sign-in.** If the migration removes an account's only confirmed address, the person cannot sign in, with a provider or a password, until the current address is confirmed. Signing in with the provider sends the confirmation mail to that address; the password form on the sign-in page only refuses. Check before you upgrade that Visiban can send mail and that each address in the list above is one the person can read. A superuser can also confirm an address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. Enter addresses in lowercase: in this mode the sign-in page refuses the password of an account whose **Email address** contains capital letters, even once it is confirmed. Changing only the case keeps the address confirmed.
+    - **Accounts with a blank email, with `EMAIL_VERIFICATION=mandatory`.** The migration skips them, because there is no address to send a confirmation to. They keep their old addresses. Find them, before or after the upgrade, with:
+
+        ```sql
+        SELECT u.id, u.username, e.email AS old_address, e."primary", e.verified
+        FROM users u
+        JOIN account_emailaddress e ON e.user_id = u.id
+        WHERE TRIM(u.email) = ''
+        ORDER BY u.id;
+        ```
+
+        For each account, after the upgrade, set **Email address** on the user in the Django admin to the address the person uses. If that is the old primary address, it stays as it is. If it is a different one, the old primary address is removed and the new one must be confirmed as described above, unless the account had already confirmed it. Then delete any other address the person no longer uses under **Email addresses**. Until then the sign-in page refuses the person's password, as it did before 1.2.1. Signing in with a provider works as long as an address on the account is confirmed.
+    - **Accounts with a blank email, with `optional` (the default) or `none`.** The primary address is deleted even if it was confirmed, and the account is left with no address to send a password reset link to. The person can still sign in with their provider, or with their username and password. If they need a reset, an administrator has to set an email or a password for them.
+    - **Addresses corrected only under Email addresses in the Django admin.** Editing that list does not change the account's email, so the corrected address counts as out of date and is deleted. Set it on the user as well.
+    - **Changing an email in the Django admin has the same effect from now on.** Setting **Email address** on a user removes the previous address and leaves the new one unconfirmed, unless the account had already confirmed it. With `EMAIL_VERIFICATION=mandatory` the person must confirm it before the next sign-in. Do not clear the field in that mode: with no confirmed address left the person cannot sign in, and no confirmation mail can be sent.
+    - **Accounts without a password.** A password reset link goes only to a confirmed address, so a user who signs in only with an identity provider, and whose current address was never confirmed, cannot use **Forgot password?** until it is. With `EMAIL_VERIFICATION=optional` or `none`, signing in with the provider is unaffected; with `mandatory` it also needs a confirmed address, as above.
+    - **Confirmed secondary addresses are kept,** because they cannot be told apart from ones a user added on purpose. A user who no longer controls one should remove it on the `/accounts/email/` page.
+    - **Rolling upgrades.** An email changed while a 1.2.0 pod is still serving can leave the previous address behind again. Changing the password removes it if it was never confirmed; changing the email again removes it either way.
+    - **Rolling back.** The deleted rows are not restored; 1.2.0 works without them.
+    - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice, and removes only what became out of date in between.
+
+!!! note "Setting a password cancels a waiting email change"
+    Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
+
+!!! note "Changing email settings requires a superuser"
+    `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
+
+!!! note "Attachments: the extension must match the type, and non-images download as files"
+    Since 1.2.1 an upload whose file name extension does not match the declared `Content-Type`, or that has no extension, is refused with `400`. A script that uploads `notes.md` as `text/plain` must rename the file. See [allowed file types](../api/cards.md#post-apiv1boardsboard_idcardsidattachments).
+
+    A download of any file that is not a JPEG, PNG, GIF or WebP is sent as `application/octet-stream` with an `attachment` disposition, including files uploaded before 1.2.1. A script that relied on the download's `Content-Type` should go by the file name.
+
+!!! note "`HEAD` requests are answered as `GET`"
+    A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
 
 ### Upgrading to 1.2.x
 

@@ -66,6 +66,7 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
    **Admin → Settings → Email**. If the stored password can no longer be decrypted the
    page says so explicitly and outbound mail is blocked until you re-enter it. Type the
    password again and save, then use **Send test email** to confirm delivery.
+   Saving needs a superuser (1.2.1+).
 
     Instances configured via the `EMAIL_*` environment variables are unaffected — skip
     this step.
@@ -95,7 +96,8 @@ invalidating stored secrets.
    backend refuses to start if the value is not 32 bytes of URL-safe base64.
 
 3. Re-enter any stored SMTP password in **Admin → Settings → Email** — existing secrets
-   were encrypted under the old key and are not migrated automatically.
+   were encrypted under the old key and are not migrated automatically. Saving needs a
+   superuser (1.2.1+).
 
 !!! note "Set it before storing secrets, not after"
 

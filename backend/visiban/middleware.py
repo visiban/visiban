@@ -25,6 +25,40 @@ logger = logging.getLogger(__name__)
 _LOOPBACK_IPS = ("127.0.0.1", "::1")
 
 
+class HeadAsGetMiddleware:
+    """Hand a HEAD request to everything after this point as the GET of the same URL.
+
+    HTTP defines HEAD as a GET whose response has no body. Mapping the method
+    once, here, means a view, a permission class or a middleware has one
+    read method to think about, and no route has to opt in: DRF viewsets,
+    ``APIView``s, plain Django views, the admin and extension routes all sit
+    behind it (registry Rule 15, ``docs/development/security-invariants.md``).
+
+    The client gets the GET's status and headers; the server leaves out the body
+    by looking at the method on the wire, which ``request.META["REQUEST_METHOD"]``
+    keeps throughout. ``request.method`` is put back once the response exists, so
+    the code outside this middleware sees the request as it was sent. A streaming
+    response body runs after that, so it must not decide anything by the method.
+
+    Must come before any middleware that reads the method; the
+    ``accounts.E011`` system check refuses a ``MIDDLEWARE`` setting that drops
+    it or puts it later. WhiteNoise stays ahead of it and answers HEAD for
+    static files itself.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.method != "HEAD":
+            return self.get_response(request)
+        request.method = "GET"
+        try:
+            return self.get_response(request)
+        finally:
+            request.method = "HEAD"
+
+
 class AdminIPRestrictionMiddleware:
     """Block access to /admin/ for any IP (or CIDR range) not in the allowlist.
 

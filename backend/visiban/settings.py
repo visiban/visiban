@@ -267,6 +267,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    # Hands HEAD to everything below as the GET of the same URL. Before any
+    # middleware that reads request.method (accounts.E011), after WhiteNoise,
+    # which answers HEAD for static files itself.
+    "visiban.middleware.HeadAsGetMiddleware",
     # Restrict /admin/ to loopback (or DJANGO_ADMIN_ALLOWED_IPS) in production.
     # Placed early so the check runs before session/auth processing.
     "visiban.middleware.AdminIPRestrictionMiddleware",

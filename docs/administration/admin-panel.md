@@ -30,6 +30,8 @@ Feature changes take effect within approximately 60 seconds due to server-side c
 
 Configure the SMTP server used for password-reset and email-verification messages, without editing environment variables or restarting the backend. Available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](../administration/configuration.md#configuring-smtp-from-the-admin-ui).
 
+*(1.2.1+)* **Who can change it:** only a superuser. Other site admins can view the settings and send a test email, but saving a change is refused. If none of your admins is a superuser, create one with `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
+
 ### Maintenance mode
 
 > **Added in 1.2**

@@ -9,8 +9,7 @@ GCS, or Azure Blob.
 
 ## Attachment upload validation
 
-Every file uploaded as a card attachment is validated by two independent
-checks before it is written to storage.
+Three checks validate every card attachment before it is written to storage.
 
 ### MIME type allowlist
 
@@ -32,6 +31,13 @@ allowlist of permitted types. Anything not in the list is rejected with
     types, but text types (`text/plain`, `text/csv`) are trusted on their
     declared MIME alone because they have no distinguishing byte signatures.
 
+### File name extension
+
+The file name's extension must match the declared type, ignoring case. A
+mismatch, or a name with no extension, is rejected with `HTTP 400`. The
+[API reference](../api/cards.md#post-apiv1boardsboard_idcardsidattachments)
+lists the accepted extensions.
+
 ### Magic-byte validation
 
 For all binary file types, Visiban reads the first 12 bytes of the uploaded
@@ -46,10 +52,15 @@ storage.
 
 ### Content-Disposition
 
-Attachment download URLs include `Content-Disposition: attachment` so that
-browsers always prompt the user to save the file rather than rendering it
-inline. The frontend also sets the HTML `download` attribute on attachment
-links as defense-in-depth.
+The stored file name decides how a download is sent:
+
+| File name | `Content-Type` | `Content-Disposition` |
+|---|---|---|
+| JPEG, PNG, GIF or WebP extension | The image type | `inline` |
+| Anything else | `application/octet-stream` | `attachment`, so browsers save the file instead of showing it |
+
+This applies to files stored by earlier releases too. The frontend also sets
+the HTML `download` attribute on attachment links as defense-in-depth.
 
 ### Authenticated serving, not a bare static-file mount
 
