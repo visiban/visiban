@@ -203,7 +203,7 @@ delivered to their email address as well as the bell. Five events support it:
 
 Two things have to be true before any email is sent:
 
-1. **An administrator has configured outgoing email** — either the `EMAIL_*`
+1. **A superuser has configured outgoing email** — either the `EMAIL_*`
    environment variables or **Admin → Settings → Email**. See
    [Configuration](../administration/configuration.md#email-smtp). Nothing is
    sent, and nothing is queued, if email is unconfigured.

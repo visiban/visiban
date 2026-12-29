@@ -261,7 +261,7 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
 > **Added in 1.2**
 
-Site admins can configure outbound email from **Admin → Settings → Email** without shell
+*(1.2.1+)* A superuser can configure outbound email from **Admin → Settings → Email** without shell
 access or a container restart — useful on managed and cloud deployments.
 
 1. Fill in the server, port, sender address, and credentials.

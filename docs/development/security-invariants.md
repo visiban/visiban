@@ -46,8 +46,8 @@ allowlisted.
 It also pins the registration and OAuth adapter call sites to the shared
 functions and to `registration_token_kind` (Rule 4 dispatch). It does not
 enumerate Rule 3 (the revocation table is a review checklist), Rule 5, Rule 9,
-Rule 10 or Rule 13 (review checklists, pinned by the tests named under each), and it
-does not test locking; the concurrent tests for each consume-once path do.
+Rule 10, Rule 13 or Rule 14 (review checklists, pinned by the tests named under
+each), and it does not test locking; the concurrent tests for each consume-once path do.
 Rules 11 and 12 are enumerated by their own tests instead:
 `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests`
 (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py`
@@ -604,6 +604,26 @@ ones, directly and under `migrate`), `groups/tests/test_groups.py`
 `boards/tests/test_board_invites.py` (the board create serializer),
 `boards/tests/test_seed_demo_data.py`
 (`test_demo_group_has_label_and_invite_link`).
+
+## Rule 14: Changing the outbound-mail configuration is superuser-only
+
+**Rule.** Only an active superuser changes the instance's email settings. A site
+admin who isn't a superuser, including one holding `can_access_all_content`,
+can read them and send a test email, and nothing else. No route accepts
+server overrides from a non-superuser.
+
+**Why.** The settings are a higher-trust configuration than the rest of the site-admin surface.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Admin API (change) | `accounts/admin_views.py` `AdminEmailSettingsView.patch` | `accounts/permissions.py` `IsSiteAdminReadOrSuperuserWrite`: any non-safe method needs an active superuser, else `403` |
+| Admin API (read) | `AdminEmailSettingsView.get` | Any site admin (same permission class, safe methods) |
+| Admin API (test send) | `accounts/admin_views.py` `AdminEmailTestView.post` | Site admin. Sends to the caller's own address through the stored configuration; accepts no host, port or recipient from the body |
+| Django admin | `accounts/admin.py` | Doesn't register `SiteEmailSetting` |
+| Admin panel | `frontend/src/components/Admin/EmailSettingsSection.tsx` | Shows the form to every site admin; saving goes through the Admin API row above, which refuses anyone else |
+| MCP, imports | `mcp_server/tools.py` | Don't write the settings |
+
+Coverage: `accounts/tests/test_email_settings.py` `EmailSettingsSuperuserOnlyTests`.
 
 ## How to add a rule
 

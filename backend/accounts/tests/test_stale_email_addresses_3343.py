@@ -85,7 +85,7 @@ def _reset_link_recipients(testcase, email):
 
 @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
 class MandatoryVerificationAdminEditTests(TestCase):
-    """What the 1.3 upgrade guide says about Django admin email edits."""
+    """What the 1.2.1 upgrade notes say about Django admin email edits."""
 
     def setUp(self):
         cache.clear()  # allauth's limit on confirmation mails per address
