@@ -1286,6 +1286,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             "visible_group_ids": set(names),
             "group_names": names,
             "viewer_id": request.user.pk,
+            "viewer": request.user,
             "latest_move_ids": latest,
         }
 

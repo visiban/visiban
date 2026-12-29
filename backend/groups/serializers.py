@@ -1529,7 +1529,8 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
     and ``group_names`` (``{id: name}`` for those ids). A missing
     ``visible_group_ids`` resolves every group as not visible (absent-input
     guard, #1075), never as visible. ``undo_deadline`` is non-null only for
-    the move's own actor (``viewer_id``); a missing viewer can undo nothing.
+    the move's own actor (``viewer_id``) while they hold the standing the undo
+    needs (``viewer``); a missing viewer can undo nothing.
     """
 
     id = serializers.IntegerField()
@@ -1581,12 +1582,17 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
 
         The window shown is ``UNDO_WINDOW_SECONDS``; the server accepts a short
         grace past it for latency. Only the move's actor, only an un-undone
-        move that is still the group's latest (``latest_move_ids`` context).
+        move that is still the group's latest (``latest_move_ids`` context),
+        and only while they could make the reverse move. The standing is read
+        only while the server would still accept an undo, so older rows cost
+        no query.
         """
         from datetime import timedelta
 
+        from django.utils import timezone
+
         from .models import GroupHistoryEvent
-        from .moves import UNDO_WINDOW_SECONDS
+        from .moves import UNDO_GRACE_SECONDS, UNDO_WINDOW_SECONDS
 
         viewer_id = self.context.get("viewer_id")
         latest = self.context.get("latest_move_ids") or set()
@@ -1598,9 +1604,30 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
             or obj.pk not in latest
         ):
             return None
+        accepted_until = obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS + UNDO_GRACE_SECONDS)
+        if timezone.now() <= accepted_until and not self._may_undo(obj):
+            return None
         return serializers.DateTimeField().to_representation(
             obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS)
         )
+
+    def _may_undo(self, obj):
+        """The standing ``history_undo`` enforces: group admin, then the move rules.
+
+        An absent viewer, group or old parent answers False (#1075).
+        """
+        viewer = self.context.get("viewer")
+        if viewer is None:
+            return False
+        groups = Group.objects.select_related(*_PARENT_CHAIN_RELATED)
+        group = groups.filter(pk=obj.group_id).first()
+        if group is None or not user_is_group_admin(viewer, group):
+            return False
+        if obj.from_parent_id is not None:
+            old_parent = groups.filter(pk=obj.from_parent_id).first()
+            if old_parent is None or not user_is_group_admin(viewer, old_parent):
+                return False
+        return user_may_end_group_access(viewer, group, obj.from_parent_id)
 
 
 # ── Move a group from the UI (#3031) ─────────────────────────────────────────

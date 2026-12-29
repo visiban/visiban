@@ -128,7 +128,7 @@ An open History tab picks up a new entry without a reload. After a move or a mem
 
 Entries can't be edited or deleted. They are deleted with the group and are never included in an import or export. A group you can't see, whether a parent or the group that was moved into or out of this one, is shown as "a group you can't see", never by name.
 
-**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, and only while it is still the group's latest move; other admins see the entry without an action.
+**Undo a move.** For 10 seconds after a move, the person who made it can undo it from the group's newest History entry, which shows **Undo · Ns** with the seconds left. Only that person sees it, only while it is still the group's latest move, and only when they could also move the group back; otherwise, and for other admins, the entry has no Undo.
 
 An undo is a new move: it is checked against your rights and the move rules again and adds its own History entry. It also gives back cards the move unassigned (**Unassign these cards now**) to their previous assignee when that person can be assigned on the board again, the card is not archived, and nobody has assigned it since.
 
@@ -177,7 +177,7 @@ The confirmation shows:
 
 The numbers are a preview. **Move group** checks everything again at the moment of the move, and the History entry records what actually happened. After **Keep assignments and flag them**, its card count is the cards whose assignee could be assigned before the move and can't after it, going by each board's member list, which can include cards that were not newly flagged.
 
-After the move, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores.
+After the move, if you could also move the group back, a toast offers **Undo** for 10 seconds, and ⌘Z (Ctrl+Z on Windows and Linux) does the same while the toast is showing, unless you are typing in a field, where the field's own undo wins. See [History](#history) for what an undo restores. If a move to **Top level** ends your own access to the group, it leaves your group list and a toast says so instead.
 
 **Organize mode.** On a wide screen, people who can move at least one group see **Organize** next to the filters. A banner above the tree says "Organize mode · you can create, move and restructure groups you administer". It adds a grip to each group you can move.
 

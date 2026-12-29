@@ -18,8 +18,11 @@ vi.mock('../components/Group/History/GroupHistoryTab', () => ({
   ),
 }))
 vi.mock('../components/Group/MoveGroupDialog', () => ({
-  default: ({ initialTarget }: { initialTarget?: number | null }) => (
-    <div data-testid="move-dialog">{initialTarget === undefined ? 'picker' : `target:${String(initialTarget)}`}</div>
+  default: ({ initialTarget, onMoved }: { initialTarget?: number | null; onMoved: (r: unknown, parentName: string, canUndo: boolean) => void }) => (
+    <div data-testid="move-dialog">
+      {initialTarget === undefined ? 'picker' : `target:${String(initialTarget)}`}
+      <button onClick={() => onMoved({ group: { id: 1, name: 'Engineering', parent: null }, history_entry_id: 9 }, 'Top level', true)}>Confirm move</button>
+    </div>
   ),
 }))
 const mockNavigate = vi.fn()
@@ -105,6 +108,27 @@ function renderHistory(parent: Group | Group[], user: User = ada, query = 'tab=h
 
 describe('GroupDetail Move back… wiring (#3031)', () => {
   beforeEach(() => { vi.clearAllMocks() })
+
+  it('leaves the page after a move back that ends the mover’s access (#3605)', async () => {
+    hist.entry = moveEntry(null)
+    const removeGroup = vi.fn()
+    renderHistory(mkGroup({ id: 2, name: 'Platform', parent: null }), ada, 'tab=history', {}, { removeGroup })
+    fireEvent.click(await screen.findByRole('button', { name: 'Move back…' }))
+    vi.mocked(getGroup).mockRejectedValue(Object.assign(new Error('404'), { isAxiosError: true, response: { status: 404 } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm move' }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/groups', { replace: true }))
+    expect(removeGroup).toHaveBeenCalledWith(1)
+    expect(screen.getAllByText('Moved to Top level. You no longer have access to this group.').length).toBeGreaterThan(0)
+  })
+
+  it('stays on the page after a move back the mover keeps access through (#3605)', async () => {
+    hist.entry = moveEntry(null)
+    renderHistory(mkGroup({ id: 2, name: 'Platform', parent: null }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move back…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm move' }))
+    expect(await screen.findByRole('button', { name: /Undo/ })).toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalledWith('/groups', { replace: true })
+  })
 
   it('offers no Move back… to a group admin who does not administer the parent chain', async () => {
     renderHistory(mkGroup({ id: 2, name: 'Platform', parent: null, can_place_boards: false, current_user_role: null }))

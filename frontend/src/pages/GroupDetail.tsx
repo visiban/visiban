@@ -64,6 +64,7 @@ import { Button, buttonClasses, CardHeading, InlineConfirm, ListRow, ListWell, O
 import type { SettingsSection } from "../components/Page";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
+import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
 import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
@@ -184,6 +185,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   const groupId = Number(id);
   const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups, loading: shellLoading } = useShellNavData();
   const dropUnreadableBoard = useDropUnreadableBoard(user.id);
+  const dropUnreadableGroup = useDropUnreadableGroup();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -2410,8 +2412,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   onMoved={(result, parentName, canUndo) => {
                     setMovingBack(null);
                     shellAddGroup(result.group);
-                    refetchGroup();
-                    announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id, canUndo });
+                    void dropUnreadableGroup(result.group).then((dropped) => {
+                      // Nothing on this page can be read any more, so leave it.
+                      if (dropped) { void navigate("/groups", { replace: true }); return; }
+                      refetchGroup();
+                      announceMove({ groupId: group.id, groupName: group.name, parentName, entryId: result.history_entry_id, canUndo });
+                    });
                   }}
                 />
               )}
