@@ -638,9 +638,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         account's email. The same rule for every provider, and an invite does
         not skip it: it says who may sign up, not that the address is theirs.
 
-        An ``email_verified`` that is not a boolean ``True`` does not count,
-        and on the silent path every address's flag is reduced to that strict
-        reading before allauth saves it.
+        ``email_verified`` counts when it is ``true``, as a boolean or as text
+        (see ``idp_email_is_verified``), and on the silent path every address's
+        flag is reduced to that reading before allauth saves it.
         """
         from .social_signup import stash_social_signup
 
