@@ -246,6 +246,8 @@ Read the failed container's logs and fix the underlying cause:
 kubectl logs -n visiban <new-pod-name> -c migrate
 ```
 
+If the log says an index already exists, or the migration was interrupted while building one, first [drop the invalid index](upgrade.md#a-failed-or-interrupted-index-build).
+
 Then either delete the stuck pod (the Deployment recreates it, and it retries `migrate` from
 scratch) or roll back per below. A `CommandError` naming a lock or connection timeout, rather
 than a Django migration error, means it never got to your schema change at all — see
@@ -260,6 +262,8 @@ require restoring the backup taken in checklist step 5.
 ### The rollout itself is unhealthy (§2 Step 3 or 4)
 
 The schema is already forward-compatible with the old code, which is what made the rolling upgrade safe, so reverting the *Deployment* is enough. No migration rollback is needed.
+
+**From 1.3 back to 1.2.0,** some deletes then fail with `IntegrityError`, such as deleting a board that had a permanently deleted card, or a user who dismissed a tip. See [Going back from 1.3 to 1.2.0](upgrade.md#going-back-from-13-to-120).
 
 ```bash
 kubectl rollout undo deployment/visiban-backend -n visiban

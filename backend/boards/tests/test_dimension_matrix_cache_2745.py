@@ -233,7 +233,7 @@ class ViewerIsolationTests(_CacheBase):
         self.assertNotEqual(base, key(sort="attention"))
         self.assertNotEqual(base, key(column=str(self.todo.pk)))
         self.assertEqual(base, key(page_size="7"))
-        self.assertEqual(base, key(cursor="anything"))
+        self.assertEqual(base, key(cursor=dimension_matrix.encode_cursor((0,) * 6)))
         # Set order does not split the key.
         self.assertEqual(key(column=f"{self.todo.pk},{self.demo.pk}"), key(column=f"{self.demo.pk},{self.todo.pk}"))
 

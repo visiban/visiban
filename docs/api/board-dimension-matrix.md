@@ -208,6 +208,8 @@ choice has no mapped resolution, or a choice since removed, is `open`.
 | `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
 | `404 Not Found` | `{"detail": "..."}` | No such board, or no access |
 | `429 Too Many Requests` | `{"detail": "Request was throttled. ...", "code": "throttled"}`, `Retry-After` header | Throttle scope `dimension_matrix` |
+| `503 Service Unavailable` | `{"code": "analytics_busy", "detail": "..."}`, `Retry-After` header | No analytics slot came free in time |
+| `503 Service Unavailable` | `{"code": "analytics_timeout", "detail": "..."}` | The request ran past `ANALYTICS_MAX_SECONDS` |
 
 Limits and exceptions:
 
@@ -222,6 +224,10 @@ Limits and exceptions:
 - **`429 Too Many Requests`:**
     - The limit is 60 requests per minute per user in production.
     - Cursor pages count too.
+- **`503 Service Unavailable`:**
+    - The Matrix view uses the same request limits as the other analytics reads. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
+    - Cursor pages take a slot too.
+    - A bad parameter is still a `400`, and a board you can't open a `404`, whatever the limits.
 
 **Cost.** A fixed number of queries whatever the page size or card count: the
 board and your role, the dimension fields, columns, lanes, lane exceptions,

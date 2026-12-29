@@ -159,6 +159,7 @@ from ._load_test_fixtures import (
     LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
     LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME,
     LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME,
+    LOAD_TEST_READS_BOARD_NAME,
     LOAD_TEST_LINKED_BOARD_NAME,
     LOAD_TEST_MOVE_BOARD_PREFIX,
     LOAD_TEST_MOVE_GROUP_NAME,
@@ -174,6 +175,7 @@ from ._load_test_fixtures import (
     seed_computed_values_board,
     seed_dimension_matrix_boards,
     seed_owned_checks_boards,
+    seed_reads_board,
     seed_gate_rows,
     seed_linked_boards,
     seed_move_preview_group,
@@ -917,6 +919,7 @@ class Command(BaseCommand):
                         LOAD_TEST_CHILDREN_VIEW_BOARD_NAME, LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
                         LOAD_TEST_COMPUTED_VALUES_BOARD_NAME, LOAD_TEST_SHARE_LINK_BOARD_NAME,
                         LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME, LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME,
+                        LOAD_TEST_READS_BOARD_NAME,
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
                     | Q(name__startswith=LOAD_TEST_MOVE_BOARD_PREFIX)
@@ -1035,6 +1038,8 @@ class Command(BaseCommand):
             self.stdout.write(f"Seeded the linked-board fixture: {n_links} card parent links.")
             _, _, n_cv = seed_children_view_boards(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the children-view fixture: {n_cv} card parent links.")
+            seed_reads_board(ensure_analytics_user(), self._create_columns)
+            self.stdout.write("Seeded the feed and relations fixture.")
         if options["computed_values_board"]:
             _, n_defs = seed_computed_values_board(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the computed-values fixture: {n_defs} definitions.")

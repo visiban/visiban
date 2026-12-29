@@ -39,6 +39,9 @@ A third limit bounds how long one admitted request may run:
   checks it once per card it analyzes, the metric functions at each section
   boundary (``check_deadline``), and the slot once more when its body ends,
   so an answer finished past the deadline is refused rather than sent late.
+  The one exception is optional work after a finished answer: the summary's
+  extension panels are dropped at the deadline and the core data is still sent
+  (``Ticket.allow_finish``, #3617).
   A REST view renders its response inside the slot (``finalize_response``
   and ``render`` before the ``with`` ends), so encoding counts against both
   the concurrency limit and the deadline. Past the deadline the request
@@ -101,6 +104,11 @@ MAX_WAITERS = 4
 # never wait.
 REST_WAIT_SECONDS = 8.0
 RETRY_AFTER_SECONDS = 10
+# How long a request may still take to send an answer it has already computed,
+# after optional work (the extension panels) used the time it had left
+# (``Ticket.allow_finish``, #3617). Small, so that the slot wait, the default
+# time limit and this stay under a proxy's 60 s read timeout.
+FINISH_SECONDS = 5
 # How often a waiting request looks whether its client has gone. The event is
 # set on the event loop, which must not take ``_cond`` to wake the waiter.
 WAIT_DISCONNECT_POLL_SECONDS = 0.5
@@ -121,7 +129,8 @@ STREAMED_ROWS_MULTIPLE = 4
 # processes serve the full URLconf, so this routing only changes latency: a
 # proxy without the route (a custom ingress) serves analytics from the main
 # process exactly as before. The set is the actions that take
-# ``_analytics_slot`` (the gated replays), keyed by URL suffix; metrics/parents
+# ``_analytics_slot`` (the gated replays, and the Matrix view's whole-board
+# read, #3607), keyed by URL suffix; metrics/parents
 # is cheap and ungated, so it stays on the main process. MCP analytics tools
 # are served by the main process (the /mcp location is not split).
 #
@@ -132,6 +141,7 @@ STREAMED_ROWS_MULTIPLE = 4
 ANALYTICS_PROCESS_ACTIONS = {
     "summary": "summary",
     "analytics": "analytics",
+    "dimension_matrix": "dimension-matrix",
     "metrics_cycle_time": "metrics/cycle-time",
     "metrics_swimlanes": "metrics/swimlanes",
     "metrics_throughput": "metrics/throughput",
@@ -144,7 +154,7 @@ ANALYTICS_PROCESS_ACTIONS = {
     "metrics_forecast": "metrics/forecast",
 }
 ANALYTICS_PROCESS_PATH_REGEX = (
-    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput"
     r"|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$"
 )
 
@@ -281,6 +291,15 @@ class Ticket:
             raise AnalyticsAbandoned()
         if self.remaining() <= 0:
             raise AnalyticsTimedOut()
+
+    def allow_finish(self):
+        """Leave at least ``FINISH_SECONDS`` to send an answer that is already computed.
+
+        Call it only after optional work that ran inside the deadline or was
+        cut off by it, with the required part finished in time. It never
+        shortens the deadline, and a client that has gone still ends the request.
+        """
+        self.deadline = max(self.deadline, time.monotonic() + FINISH_SECONDS)
 
     def count_rows(self, n, *, held):
         """Count ``n`` rows just read; raise ``AnalyticsTooLarge`` past the limit.

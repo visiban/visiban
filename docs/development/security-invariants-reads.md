@@ -528,6 +528,7 @@ The deadline:
 - A REST request whose client disconnects ends at the same checks with `AnalyticsAbandoned` (#2846, `visiban/client_disconnect.py`).
 - That signal is an addition, never the bound: with no signal (MCP, a direct caller) the deadline applies alone. Tests: `test_analytics_disconnect_2846.py`.
 - A direct caller's fresh counter has a deadline too.
+- The summary's extension panels are optional work (#3617): past the deadline they are dropped, and the core data, which must itself be on time, is still sent. `Ticket.allow_finish` gives that last step `FINISH_SECONDS`; nothing else extends a deadline. Tests: `test_analytics_panel_time_limit_3617.py`.
 
 The refusal bodies (`analytics_busy` `503`, `analytics_timeout` `503`,
 `analytics_too_large` `422`) and `Retry-After` are constant: no counts, limits or
@@ -536,6 +537,7 @@ queue positions.
 | Surface | Entry point | Enforcement |
 |---|---|---|
 | REST | `boards/views/analytics.py` `BoardAnalyticsMixin`: `summary`, `analytics`, `metrics_cycle_time`, `metrics_swimlanes`, `metrics_throughput`, `metrics_cumulative_flow` (with and without `date`), `metrics_wip_age`, `metrics_dwell`, `metrics_blocked`, `metrics_attention`, `metrics_overview`, `metrics_forecast` | `_analytics_slot(request, board, "<action>")` after `get_board_for_user` and parameter validation; waits a bounded time, then `503` |
+| REST | `boards/views/boards.py` `BoardViewSet.dimension_matrix` (#3607) | The same `_analytics_slot` after `get_board_for_user` and parameter validation (the cursor included). It reads no movement rows, so the slot and the deadline bound it, not the row budget. Tests: `boards/tests/test_dimension_matrix_limits_3607.py` |
 | MCP | `mcp_server/tools.py` `board_flow_metrics`, `aging_cards`, `needs_attention` | `analytics_slot(..., wait=False)` after `_resolve_board` and argument validation, inside the tool body; refusals through `_error_payload` |
 | Direct service callers (enterprise, management commands) | `boards/services/flow_metrics.py` `_movement_rows`, `analytics_admission.row_counter` | With no active slot, each read gets its own fresh budget and deadline |
 

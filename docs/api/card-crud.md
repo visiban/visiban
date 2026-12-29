@@ -199,14 +199,21 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `custom_field_values` | array | no | no | Values for the board's [custom fields](boards.md#custom-fields-since-12), as `[{ field_definition, value }]` |
 | `dimension_plans` | array | yes | no | *Added in 1.3*. One entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13) |
 | `dimension_states` | array | yes | no | *Added in 1.3*. When each [dimension](../features/dimension-fields.md#dimension-fields-13)'s value last changed |
+| `gates_passed` | integer | yes | no | *Added in 1.3*. How many sub-column [gates](card-stages.md#gated-stages-and-gate-transitions-13-1102) the card has passed in its column; `0` is the first sub-column |
+| `assigned_by` | integer / null | yes | yes | *Added in 1.3*. User id of who set the current `assignee`; `null` when unassigned, not recorded (imported and seeded cards), or the assigner's account was deleted |
 | `external_ref` | object / null | no | no | Link to the GitLab/GitHub merge request, pull request, or issue that implements this card (since 1.2) |
 | `is_blocked` | boolean | yes | no | `true` when the card is blocked manually or by at least one active `blocks` relation (*added in 1.3*) |
-| `blocked_at` | string / null | yes | no | *Added in 1.3*. When the card's open [manual block](card-moves.md#block-and-unblock-since-13) started |
+| `blocked_at` | string / null | yes | yes | *Added in 1.3*. When the card's open [manual block](card-moves.md#block-and-unblock-since-13) started |
 | `blocked_reason` | string | yes | no | *Added in 1.3*. The open manual block's reason |
-| `blocked_until` | string / null | yes | no | *Added in 1.3*. The open manual block's "Waiting until" date (`YYYY-MM-DD`), or `null` |
-| `entry_override_at` | string (ISO 8601) \| null | yes | no | When an override last got the card past its **current** column's entry requirements (*added in 1.3*) |
+| `blocked_until` | string / null | yes | yes | *Added in 1.3*. The open manual block's "Waiting until" date (`YYYY-MM-DD`), or `null` |
+| `entry_override_at` | string (ISO 8601) \| null | yes | yes | When an override last got the card past its **current** column's entry requirements (*added in 1.3*) |
 | `entry_override_reason` | string | yes | no | *Added in 1.3*. The reason recorded with that override |
 | `blocker_count` | integer | yes | no | Number of active cards blocking this one (see [Relations](card-relations.md#relations-since-12)) |
+
+Some reads add more card fields, documented with their features. Write responses don't carry them:
+
+- [`parent`](card-relations.md#parent-on-a-card) and [`children_rollup`](card-relations.md#children_rollup-since-13)
+- `planned`, `needed_now`, `needed_at_column`, `needed_at_column_name`, `planned_released_at` and `needed_now_reason`: see [Planned children](card-relations.md#planned-children-since-13)
 
 **Yes, but:**
 

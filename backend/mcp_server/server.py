@@ -494,12 +494,12 @@ def build_mcp_server():
             "(YYYY-MM-DD, inclusive, in the board's time zone, at most 366 days; not with window_days), optionally cut "
             "to one swimlane_id and/or one label_id (cards now in that swimlane / carrying that label): cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
-            "blocked (blocked days in total, per column, and top reasons). A percentile is null "
+            "blocked_summary (blocked days in total and per column, and top reasons by blocked time). A percentile is null "
             "below the sample-size rule (p50 needs 5 samples, p85 7, p95 20) and throughput counts "
             "whole Mon-Sun weeks only, so a short window can have a null median or no weeks: null "
             "means too little data, not zero. For a board with a gated stage it also returns split_work_days, "
             "split_wait_days (time in last sub-columns, except in columns that count it as work) and split_finished, null with no gated stage or under 5 cards. "
-            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days, swimlane and label; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
+            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days, swimlane and label; blocked_summary equals REST metrics/blocked; WIP comes from the same flow service (no REST twin for per-column WIP). "
             "Any board role; requires mcp:read."
         ),
     )

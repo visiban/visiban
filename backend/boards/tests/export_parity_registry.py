@@ -110,7 +110,6 @@ EXPORTED = {
         "enforce_wip_limits": "enforce_wip_limits", "enforce_wip_hard": "enforce_wip_hard",
         "enforce_weight_limits": "enforce_weight_limits",
         "weight_limits_suspended": "weight_limits_suspended",
-        "weight_limits_restore_enforcement": "weight_limits_restore_enforcement",
         "allow_assignee_override": "allow_assignee_override",
         "card_density": "card_density", "show_wip_at_limit": "show_wip_at_limit",
         "show_row_chip_field_names": "show_row_chip_field_names",
@@ -257,6 +256,9 @@ EXEMPT = {
         "not carried: the restriction is reset to the default on restore, and the import notice "
         "says so and points to Board settings > Export (#2973; "
         "design: docs/features/export-import.md#what-a-json-backup-carries)",
+    ),
+    ("Board", "weight_limits_restore_enforcement"): (
+        EXCLUDED, "internal to the weight-limit switch; an import of a switched board sets it (#3611)",
     ),
     ("Board", "health_status_changed_at"): (INSTANCE, "the pin is attributed to the importer (#2242)"),
     ("Board", "health_status_changed_by"): (INSTANCE, "the pin is attributed to the importer (#2242)"),

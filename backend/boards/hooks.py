@@ -80,6 +80,22 @@ MOVEMENT_EXPORT_BACKENDS: list = []
 # never iterate this list directly (Security Invariants Rule 12).
 # The OSS summary endpoint returns an empty extension_panels list when this list is empty.
 # Called from a read-only (GET) context — no transaction.on_commit wrapping.
+#
+# Time limit (#3617, 1.3): panels run one after another, in list order, inside the
+# summary's analytics slot, in what is left of its ANALYTICS_MAX_SECONDS after the core
+# data is computed. The limit is for the whole request, not per panel.
+#   - A panel that is still running at the deadline is dropped when it returns, and every
+#     panel after it is dropped without being called. The core summary is still sent.
+#   - OSS does not interrupt a running panel. Each query it starts inside the slot
+#     raises AnalyticsTimedOut past the deadline (on PostgreSQL a running statement is
+#     cancelled); a long loop can call
+#     boards.services.analytics_admission.check_deadline() to stop at the same point.
+#     Set your own timeout on anything else (an HTTP call, a lock): until the panel
+#     returns, it holds the response and one of the server's analytics slots.
+#   - Let AnalyticsTimedOut and AnalyticsAbandoned propagate.
+# A dropped panel is absent from extension_panels, whatever the reason; the response does
+# not say so. The server logs a warning with the callable's name and "time limit" or the
+# exception type.
 ANALYTICS_EXTENSIONS: list = []
 
 # Card-detail extension sections (#2212, 1.3, EXPERIMENTAL until the first real

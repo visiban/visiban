@@ -315,8 +315,9 @@ check.
 
 **Weight limits switched, removed or restored (#2894):** import.
 
-- JSON import carries `enforce_weight_limits` and both markers through `boards/views/import_export.py` `_validate_import_parent_settings`.
-- They are booleans only, `weight_limits_suspended` only with `enforce_weight_limits` false (an absent flag counts as its default, on), and `weight_limits_restore_enforcement` only with `weight_limits_suspended`; anything else is a 400.
+- JSON import carries `enforce_weight_limits` and `weight_limits_suspended` through `boards/views/import_export.py` `_validate_import_parent_settings`.
+- They are booleans only, `weight_limits_suspended` only with `enforce_weight_limits` false (an absent flag counts as its default, on); anything else is a 400.
+- `weight_limits_restore_enforcement` is not in the file (#3611). A switched board imports with it on, so a restore there enforces every weight limit; a value in a 1.3 alpha's file is ignored.
 - Tests: `boards/tests/test_weight_off_conversion.py`, `test_limit_enforcement_paths.py` `WeightLimitsSwitchedToCardCountsTests`, `mcp_server/tests/test_mcp_crud.py` `WeightLimitsSwitchedOverMcpTests`.
 
 **JSON, CSV and Trello import; seed commands:** JSON import restores swimlane limits as exported (`limit_columns` by name, re-keyed to the new column ids).

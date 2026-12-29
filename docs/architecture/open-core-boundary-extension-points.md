@@ -121,6 +121,13 @@ The hooks, settings and seams an enterprise install registers against, and their
     - Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`). OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel.
     - An unset or invalid `min_role` means `admin` (fail closed, changed in 1.2).
     - The callable signature `(board, request) -> dict` is unchanged.
+    - **Time limit** (*since 1.3*, #3617): panels run in list order in what is left of the summary's `ANALYTICS_MAX_SECONDS` after the core data is computed. The limit is for the whole request, not per panel.
+        - A panel still running at the deadline is dropped when it returns, and later panels are dropped without being called. The core summary is still sent.
+        - OSS does not interrupt a running panel. A query it starts past the deadline raises `AnalyticsTimedOut`, and on PostgreSQL a running statement is canceled. In a long loop, call `boards.services.analytics_admission.check_deadline()`.
+        - Set your own timeout on anything else, such as an HTTP call: until the panel returns, it holds the response and an analytics slot.
+        - Let `AnalyticsTimedOut` and `AnalyticsAbandoned` propagate.
+        - A dropped panel is absent from `extension_panels`, and the server logs a warning with the callable's name and `time limit`.
+        - Pinned by `boards/tests/test_analytics_panel_time_limit_3617.py`.
 - **`SWIMLANE_CUSTOM_FIELD_VALIDATORS` list:** a separate list from the card one, not a widening of it: a validator registered against the card signature may read card-only attributes, so feeding it a swimlane definition could raise. A validator that is generic across both levels registers in both lists.
 - **`custom_field_value_changed` signal:** sent from `boards/services/custom_fields.py`, once per changed value. Since 1.3 a dimension choice rename that updates its cards also sends it, once per card, archived cards included, all in one transaction. Not sent by bulk import; see [Board import](open-core-boundary.md#board-import-oss-vs-migration-wizard-enterprise).
 - **`swimlane_custom_field_value_changed` signal:**
@@ -209,6 +216,14 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` (or a subclass), it makes a cache outage answer the documented `503` with `code: "session_unavailable"` on requests that authenticate with or read the session, and keep the session cookie. For every other engine it does nothing.
     - Dropping it brings back the pre-1.3 behavior: a cache outage reads as no session, REST answers `401`, the web app signs the user out and the session cookie is deleted.
     - There is no system check for it, so this bullet is the only guard.
+
+- `MIDDLEWARE` must keep `visiban.middleware.CsrfCookieDomainMiddleware`, after `django.middleware.csrf.CsrfViewMiddleware`, which reads the incoming CSRF cookie and writes the outgoing one (since 1.3).
+    - With `CSRF_COOKIE_DOMAIN` set (or recently unset), it sends the CSRF cookie with `GET /api/v1/auth/user/`, so a session that began before the change can still write.
+    - There is no system check for it.
+
+- `MIDDLEWARE` must keep `accounts.middleware.LegacyTokenDeprecationMiddleware` (since 1.3). It has no ordering requirement; the shipped settings list it last.
+    - It adds the `Deprecation` and `Link` headers to responses to a legacy (unscoped) personal access token.
+    - There is no system check for it.
 
 - `EXCEPTION_HANDLER` must stay `visiban.exceptions.api_exception_handler` (#2073), or an override must chain to it. It answers the upload-limit errors Django raises outside a parser (a query string over `DATA_UPLOAD_MAX_NUMBER_FIELDS`, a `request.body` read over `DATA_UPLOAD_MAX_MEMORY_SIZE`) with the documented JSON `400`; dropping it returns those to an HTML `400` on every view, enterprise ones included.
 

@@ -89,7 +89,7 @@ from ._helpers import (
     get_accessible_boards_queryset, lock_board_row_or_404, lock_container_cascade,
     publish_blocked_peers, require_present_or_404,
 )
-from .analytics import BoardAnalyticsMixin
+from .analytics import _ADMISSION_RESPONSES, BoardAnalyticsMixin, _analytics_slot, _rendered
 from .import_export import BoardImportExportMixin
 from .invites import BoardInviteLinksMixin
 
@@ -2073,6 +2073,7 @@ class BoardViewSet(
                 response=INVALID_QUERY_PARAM_SCHEMA,
             ),
             404: OpenApiResponse(description="No such board, or no access."),
+            503: _ADMISSION_RESPONSES[503],
         },
         description=(
             "Dimension matrix (#2652, since 1.3): one row per live card, one cell per dimension field, "
@@ -2090,8 +2091,13 @@ class BoardViewSet(
         parsed = _dimension_matrix.parse_params(
             request.query_params, dims=dims, search=query_text(request, "search").strip(),
         )
-        # The viewer scopes the cursor-page snapshot cache (#2745): never shared across users or roles.
-        return Response(_dimension_matrix.matrix_for_viewer(board, parsed, viewer=(request.user.pk, role)))
+        # The same slot and deadline as the other whole-board analytics reads (#3607), after the
+        # board check and parameter validation so a refusal never answers for either.
+        with _analytics_slot(request, board, "dimension_matrix"):
+            # The viewer scopes the cursor-page snapshot cache (#2745): never shared across users or roles.
+            return _rendered(
+                self, request, _dimension_matrix.matrix_for_viewer(board, parsed, viewer=(request.user.pk, role)),
+            )
 
     @extend_schema(
         operation_id="api_v1_boards_events_list",

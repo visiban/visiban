@@ -101,11 +101,12 @@ class BoardFlowMetricsTests(McpFlowFixture):
         self.assertEqual(wip["Doing"]["column_uid"], self.doing.uid)
         self.assertEqual(result["throughput"]["period"], "week")
         self.assertEqual(result["throughput"]["total"], sum(w["count"] for w in result["throughput"]["weeks"]))
-        self.assertEqual(result["blocked"]["total"]["blocks"], 1)
-        self.assertEqual(result["blocked"]["days_per_column"]["Review"], 1)
+        blocked = result["blocked_summary"]
+        self.assertEqual((blocked["total"]["blocks"], blocked["blocked_now"]), (1, 1))
+        self.assertAlmostEqual(next(c for c in blocked["columns"] if c["column_name"] == "Review")["days"], 1)
 
     def test_blocked_summary_ranks_reasons_by_time_like_the_rest_endpoint(self):
-        # #2297: "blocked" ranks by count; "blocked_summary" is metrics/blocked, ranked by time.
+        # #2297: "blocked_summary" is metrics/blocked, ranked by time and not by block count.
         card = self.path(self.backlog, 20, self.doing, 15)
         for start, end in ((10, 9.5), (9, 8.5)):
             CardBlock.objects.create(
@@ -117,7 +118,6 @@ class BoardFlowMetricsTests(McpFlowFixture):
             unblocked_at=self.ago(3),
         )
         result = self.call("board_flow_metrics", board_id=self.board.id)
-        self.assertEqual([r["reason"] for r in result["blocked"]["top_reasons"]], ["Often", "Long"])
         summary = result["blocked_summary"]
         self.assertEqual([r["reason"] for r in summary["reasons"]], ["Long", "Often"])
         client = APIClient()
@@ -180,12 +180,13 @@ class BoardFlowMetricsTests(McpFlowFixture):
             self.call("aging_cards", board_id=self.board.id)
         self.assertEqual(spy.call_args.kwargs["zone"], zoneinfo.ZoneInfo("Pacific/Kiritimati"))
 
-    def test_both_blocked_shapes_come_from_one_read_of_the_blocks(self):
+    def test_blocked_time_has_one_key_and_one_read_of_the_blocks(self):
         # Two reads would charge the same rows twice against the size limit (#2775, #2428).
+        # One shape only (#3610): the REST metrics/blocked one, never the /analytics/ block too.
         with mock.patch.object(flow_metrics, "_block_spans", wraps=flow_metrics._block_spans) as spy:
             result = self.call("board_flow_metrics", board_id=self.board.id)
         self.assertEqual(spy.call_count, 1)
-        self.assertIn("blocked", result)
+        self.assertNotIn("blocked", result)
         self.assertIn("blocked_summary", result)
 
     def test_payload_keys_are_a_subset_of_rest_and_carry_no_per_card_lists(self):
@@ -227,9 +228,9 @@ class BoardFlowMetricsTests(McpFlowFixture):
         )
         short = self.call("board_flow_metrics", board_id=self.board.id, window_days=10)
         longer = self.call("board_flow_metrics", board_id=self.board.id, window_days=30)
-        self.assertEqual(short["blocked"]["total"]["blocks"], 0)
-        self.assertEqual(longer["blocked"]["total"]["blocks"], 1)
-        self.assertAlmostEqual(longer["blocked"]["total"]["days"], 5)
+        self.assertEqual(short["blocked_summary"]["total"]["blocks"], 0)
+        self.assertEqual(longer["blocked_summary"]["total"]["blocks"], 1)
+        self.assertAlmostEqual(longer["blocked_summary"]["total"]["days"], 5)
 
     def test_default_window_is_ninety_days(self):
         self.seed_completed()
@@ -250,7 +251,7 @@ class BoardFlowMetricsTests(McpFlowFixture):
         self.assertEqual(result["throughput"]["total"], 0)
         self.assertEqual(result["throughput"]["median"], 0)  # twelve whole weeks of zero
         self.assertTrue(all(c["count"] == 0 for c in result["wip"]["columns"]))
-        self.assertEqual(result["blocked"]["total"]["blocks"], 0)
+        self.assertEqual(result["blocked_summary"]["total"]["blocks"], 0)
 
     def test_bad_arguments_are_validation_errors(self):
         for field, value in (

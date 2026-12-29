@@ -22,11 +22,11 @@ The bundled proxies send the board analytics routes to a second `daphne` process
     - `false` makes nginx send analytics to `backend` and leaves the `backend-analytics` container idle.
     - The Helm equivalent is `backend.analyticsProcess.enabled`.
 
-**Routed:** `summary/`, `analytics/` and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
+**Routed:** `summary/`, `analytics/`, `dimension-matrix/` (the Matrix view) and the `metrics/` actions `cycle-time`, `swimlanes`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked`, `attention`, `overview` and `forecast`, under `/api/v1/boards/<id>/`. `metrics/parents/`, `movements/`, the exports, the WebSocket and the MCP server (including its analytics tools) stay on the main process.
 
 **On Helm** the analytics process is its own Deployment and Service, `<fullname>-analytics`. Restarting it does not affect boards and cards.
 
-- **While no analytics pod is Ready** (a restart with one replica, or the first start after an upgrade), Analytics and Summary may show an error until the new analytics pod is ready: the Analytics view offers **Try again** and the Summary tab offers **Retry**. The rest of the API is unaffected.
+- **While no analytics pod is Ready** (a restart with one replica, or the first start after an upgrade), Analytics, Summary and the Matrix view may show an error until the new analytics pod is ready: the Analytics and Matrix views offer **Try again** and the Summary tab offers **Retry**. The rest of the API is unaffected.
 - **No fallback:** nginx does not send analytics requests to the main process, which keeps its capacity for boards and cards. Compose behaves the same way while `backend-analytics` is down.
 - **Connect timeout:** nginx gives up on a connection that gets no reply after 2 seconds (`504`); a refused connection is answered at once (`502`). Measured on nginx 1.30: `504` in 2.0 s when the connection is dropped, `502` in 1 ms when it is refused.
 
@@ -37,7 +37,7 @@ The bundled proxies send the board analytics routes to a second `daphne` process
 **Behind your own reverse proxy or ingress:** a proxy that sends all of `/api/` to the main process keeps working, without the separation. To get it, route the paths above to the analytics process with the same headers and timeouts as `/api/`. For nginx, before your `/api/` location (a regex location wins over a prefix location either way):
 
 ```nginx
-location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
+location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
     proxy_pass         http://backend-analytics:8000;   # Helm: http://<fullname>-analytics:8001 (visiban-analytics for release visiban, my-release-visiban-analytics for my-release)
     proxy_set_header   Host              $host;
     proxy_set_header   X-Real-IP         $remote_addr;

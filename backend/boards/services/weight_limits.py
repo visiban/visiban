@@ -48,7 +48,8 @@ weight), and doubles as the restore marker: a board that was merely configured
 with ``enforce_weight_limits`` off, before or without this switch, is never
 offered a restore. ``weight_limits_restore_enforcement`` (internal) records
 the board flag the switch turned off, so the restore turns back on only what
-was enforced before it.
+was enforced before it. It is not in an export (#3611): a switched board that
+was imported restores with the board flag on.
 
 Atomic and serialized: the board row is locked first (the same ``FOR NO KEY
 UPDATE`` the other board-scoped writes take), then the board's columns and

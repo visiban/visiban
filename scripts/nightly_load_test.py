@@ -49,6 +49,13 @@ re-derived after that change (#2063).
   - dimension_matrix        GET  .../{dimension matrix board}/dimension-matrix/?group=column&sort=<first field>:age  (#2745, 2,000 cards x 12 dimensions, page 1)
   - dimension_matrix_next_page  the same read with page 1's next_cursor ("Show 50 more", served from the page-1 snapshot)
   - dimension_matrix_500    the page-1 read on the 500-card board (the #2652 acceptance size)
+  - board_list_multi_board  GET  /api/v1/boards/  (#3620, as demo3: 200 boards)
+  - flow_forecast           GET  .../{load-test board}/metrics/forecast/?cards=20  (#3549, #3620)
+  - group_list, group_detail, group_subgroups, group_members, group_boards  (#3620, on the move-preview groups)
+  - board_flows             GET  /api/v1/boards/flows/  (#3620)
+  - parent_metrics          GET  .../{children-view child board}/metrics/parents/  (#3620, 500 parents)
+  - board_events, board_relations, needs_reassignment_board  GET  .../{reads board}/...  (#3620)
+  - needs_reassignment_list GET  /api/v1/needs-reassignment/  (#3620, every board loadtest_analytics administers)
   - ws_access_recheck       PATCH a card until the last of 100 sockets on its board has the frame (#2008)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
@@ -693,6 +700,18 @@ DIMENSION_MATRIX_SMALL_CARDS = 500
 MOVE_PREVIEW_GROUP_NAME = "Visiban Load Test Move Group"
 MOVE_PREVIEW_TARGET_GROUP_NAME = "Visiban Load Test Move Target"
 MOVE_PREVIEW_BOARDS = 4
+# #3620: the group and flow reads added in 1.3. The group reads use the move-preview fixture's groups;
+# events, relations and needs-reassignment use their own board (seed_reads_board).
+_GROUP_READ_SCENARIOS = ("group_list", "group_detail", "group_subgroups", "group_members", "group_boards")
+_BOARD_READ_SCENARIOS = (
+    "board_flows", "parent_metrics", "board_events", "board_relations",
+    "needs_reassignment_board", "needs_reassignment_list",
+)
+_MULTI_BOARD_LIST_SCENARIOS = ("board_list_multi_board",)
+_FORECAST_SCENARIOS = ("flow_forecast",)
+MOVE_SOURCE_GROUP_NAME = "Visiban Load Test Move Source"
+READS_BOARD_NAME = "Visiban Load Test Reads Board"
+CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Child Board"
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 # #3186: Home's live stale and blocked counts for every board the multi-board user (demo3) can see,
 # the 2,400-card load-test board among them: one aggregate over every open card of 200 boards.
@@ -730,7 +749,7 @@ _FILTERED_MOVEMENT_SCENARIOS = ("board_movements_exclude_type", "board_movements
 _FILTERED_SCENARIOS = _FILTERED_FLOW_SCENARIOS + _FILTERED_MOVEMENT_SCENARIOS
 _MEMORY_GATED = (
     ("board_summary", "board_analytics") + _FLOW_SCENARIOS + _AGED_SCENARIOS + _FANOUT_SCENARIOS
-    + _CHILDREN_VIEW_SCENARIOS + _FILTERED_FLOW_SCENARIOS
+    + _CHILDREN_VIEW_SCENARIOS + _FILTERED_FLOW_SCENARIOS + _FORECAST_SCENARIOS
 )
 
 # The overview's two reads, which this script fires together into one server process. This is a
@@ -767,6 +786,7 @@ def _check_measured(names, budgets, key, why):
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
     + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS + _MOVE_PREVIEW_SCENARIOS + _DIMENSION_MATRIX_SCENARIOS
+    + _GROUP_READ_SCENARIOS + _BOARD_READ_SCENARIOS
 )
 
 
@@ -813,7 +833,7 @@ def _run_cleanups(cleanups):
 
 
 def _check_analytics_measured(analytics_session, budgets):
-    """The 21 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):
@@ -1095,6 +1115,47 @@ def _find_group(session, base_url, group_name):
     )
 
 
+def _group_read_endpoints(base_url, group_id, source_group_id):
+    """The group reads (#3620): detail and boards on the moved group, subgroups and members on its parent."""
+    root = f"{base_url}/api/v1/groups/"
+    return {"group_list": root,
+            "group_detail": f"{root}{group_id}/",
+            "group_subgroups": f"{root}{source_group_id}/subgroups/",
+            "group_members": f"{root}{source_group_id}/members/",
+            "group_boards": f"{root}{group_id}/boards/"}
+
+
+def _board_read_endpoints(base_url, reads_board_id, child_board_id):
+    """The board reads (#3620) measured as loadtest_analytics."""
+    reads = f"{base_url}/api/v1/boards/{reads_board_id}"
+    return {"board_flows": f"{base_url}/api/v1/boards/flows/",
+            "parent_metrics": f"{base_url}/api/v1/boards/{child_board_id}/metrics/parents/",
+            "board_events": f"{reads}/events/",
+            "board_relations": f"{reads}/relations/",
+            "needs_reassignment_board": f"{reads}/needs-reassignment/",
+            "needs_reassignment_list": f"{base_url}/api/v1/needs-reassignment/"}
+
+
+# The part of each read's body that must be non-empty, so no scenario times an empty answer. None
+# means the body itself is the list; group_detail is one object.
+_READ_BODY_KEYS = {
+    "group_list": "results", "group_detail": "id", "group_subgroups": None, "group_members": None,
+    "group_boards": None, "board_flows": "links", "parent_metrics": "parents", "board_events": "results",
+    "board_relations": "results", "needs_reassignment_board": "cards", "needs_reassignment_list": "results",
+}
+
+
+def _check_read_body(name, body):
+    """Raise unless the read named *name* returned rows (#3620)."""
+    key = _READ_BODY_KEYS[name]
+    rows = body if key is None else (body.get(key) if isinstance(body, dict) else None)
+    if not rows:
+        raise RuntimeError(
+            f"{name} returned no rows. Seed with `manage.py seed_demo_data --force --scale N "
+            "--linked-boards --move-preview-group` (#3620)."
+        )
+
+
 def _share_link_endpoints(base_url, token):
     """The scenario measured on the share-link board (#3054), name -> URL.
 
@@ -1198,7 +1259,7 @@ def _overview_urls(base_url, board_id):
 # backend/boards/services/analytics_admission.py, not an import (this script runs outside the
 # Django project); boards/tests/test_analytics_process_routing_2881.py pins the two equal.
 _ANALYTICS_PROCESS_PATH_REGEX = (
-    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput"
     r"|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$"
 )
 _ANALYTICS_PROCESS_PATH_RE = re.compile(_ANALYTICS_PROCESS_PATH_REGEX)
@@ -1361,7 +1422,7 @@ def _quiet_remeasure_failures(contended=None, attempts_for=None, host=None):
     try:
         msg, res, slept, gate = case([(900.0, 0.98), (500.0, 0.06)], idle=[0.9, 0.9, 0.05])
         check("a contended breach then a quiet pass must recover, waiting for quiet first",
-              msg is None and res["remeasure_outcome"] == "recovered" and res["remeasure"]["p95_ms"] == 500.0
+              msg is None and res["remeasure_outcome"] == "recovered" and math.isclose(res["remeasure"]["p95_ms"], 500.0)
               and len(res["remeasure_attempts"]) == 2 and slept == [QUIET_SAMPLE_SECONDS] * 4
               and res["remeasure_wait_seconds"] == gate.waited == 4 * QUIET_SAMPLE_SECONDS,
               (msg, res, slept))
@@ -1827,6 +1888,20 @@ def _self_test():
                  {**_mp, "cards_assigned_to_losers": None}, {**_mp, "unassign_max": None}):
         if not _raises(_check_move_preview_fixture, _bad):
             failures.append(f"_check_move_preview_fixture passed {_bad} (#3148)")
+    # #3620: the group and board reads.
+    _gr = _group_read_endpoints("https://x", 3, 5)
+    _br = _board_read_endpoints("https://x", 7, 8)
+    if set(_gr) != set(_GROUP_READ_SCENARIOS) or set(_br) != set(_BOARD_READ_SCENARIOS) \
+            or set({**_gr, **_br}) != set(_READ_BODY_KEYS):
+        failures.append("the group and board read endpoints must match their scenario lists (#3620)")
+    if _gr["group_members"] != "https://x/api/v1/groups/5/members/" \
+            or _br["parent_metrics"] != "https://x/api/v1/boards/8/metrics/parents/":
+        failures.append("the group and board reads must name the right group and board (#3620)")
+    for _name, _key in _READ_BODY_KEYS.items():
+        if _raises(_check_read_body, _name, [1] if _key is None else {_key: [1]}):
+            failures.append(f"_check_read_body refused a populated {_name} body (#3620)")
+        if not _raises(_check_read_body, _name, [] if _key is None else {_key: []}):
+            failures.append(f"_check_read_body accepted an empty {_name} body (#3620)")
     # #2745: the dimension matrix reads, page 1 and the cursor page on the big board, page 1 on the small one.
     _dm = _dimension_matrix_endpoints("https://x", 4, 5, 11, 12, "abc")
     if _dm != {
@@ -1979,7 +2054,8 @@ def _self_test():
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
                  + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS + _SHARE_LINK_SCENARIOS
-                 + _MOVE_PREVIEW_SCENARIOS + _DIMENSION_MATRIX_SCENARIOS):
+                 + _MOVE_PREVIEW_SCENARIOS + _DIMENSION_MATRIX_SCENARIOS + _GROUP_READ_SCENARIOS + _BOARD_READ_SCENARIOS
+                 + _MULTI_BOARD_LIST_SCENARIOS + _FORECAST_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -4927,6 +5003,28 @@ def _run_measurements(args, cleanups):
     fixture["my_checks_count"] = checks_probe.json()["count"]
     for name, url in checks_urls.items():
         measure(name, lambda url=url: _time_requests(checks_session, url, args.iterations, args.warmup),
+                args.iterations, args.warmup)
+
+    # #3620: the 1.3 group and flow reads. After every earlier read, so no committed peak-RSS
+    # budget sees a different server heap.
+    extra = {
+        "board_list_multi_board": (sessions["card_search_multi_board"], f"{base_url}/api/v1/boards/"),
+        "flow_forecast": (session, f"{base_url}/api/v1/boards/{board_id}/metrics/forecast/?cards=20"),
+    }
+    if analytics_session is not None:
+        group_urls = _group_read_endpoints(
+            base_url, _find_group(analytics_session, base_url, MOVE_PREVIEW_GROUP_NAME)["id"],
+            _find_group(analytics_session, base_url, MOVE_SOURCE_GROUP_NAME)["id"])
+        board_urls = _board_read_endpoints(
+            base_url, _find_board(analytics_session, base_url, READS_BOARD_NAME)["id"],
+            _find_board(analytics_session, base_url, CHILDREN_VIEW_CHILD_BOARD_NAME)["id"])
+        for name, url in {**group_urls, **board_urls}.items():
+            probe = analytics_session.get(url, timeout=60)
+            probe.raise_for_status()
+            _check_read_body(name, probe.json())
+            extra[name] = (analytics_session, url)
+    for name, (sess, url) in extra.items():
+        measure(name, lambda sess=sess, url=url: _time_requests(sess, url, args.iterations, args.warmup),
                 args.iterations, args.warmup)
 
     def write_output(remeasure_record):

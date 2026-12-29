@@ -533,9 +533,9 @@ class ExportImportTests(_Fixture, TestCase):
         self.assertEqual(self._post(self.admin, "card_counts").status_code, 200)
         data = self._export()
         self.assertEqual(
-            (data["enforce_weight_limits"], data["weight_limits_suspended"], data["weight_limits_restore_enforcement"]),
-            (False, True, True),
+            (data["enforce_weight_limits"], data["weight_limits_suspended"]), (False, True),
         )
+        self.assertNotIn("weight_limits_restore_enforcement", data)  # internal (#3611)
         res = self._import(data)
         self.assertEqual(res.status_code, 201, res.content)
         imported = Board.objects.get(pk=res.data["id"])
@@ -559,9 +559,47 @@ class ExportImportTests(_Fixture, TestCase):
         imported.refresh_from_db()
         self.assertTrue(imported.enforce_weight_limits)
 
+    def test_a_switch_that_enforced_only_a_lane_limit_restores_every_limit_after_an_import(self):
+        # #3611: the file does not say whether the board flag was on before the
+        # switch. The import takes the default, on, so a restore there also
+        # enforces the column limits; the source board restores only the lane's.
+        self.platform.limit_enforcement = Swimlane.LimitEnforcement.BLOCK
+        self.platform.save(update_fields=["limit_enforcement"])
+        Board.objects.filter(pk=self.board.pk).update(enforce_weight_limits=False)
+        self.assertEqual(self._post(self.admin, "card_counts").status_code, 200)
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.weight_limits_restore_enforcement)
+        res = self._import(self._export())
+        self.assertEqual(res.status_code, 201, res.content)
+        imported = Board.objects.get(pk=res.data["id"])
+        # The settings page lists what the restore enforces, before the admin confirms it.
+        offered = self.client.get(f"/api/v1/boards/{imported.pk}/weight-limits/").data
+        self.assertTrue(offered["restorable"])
+        self.assertIn("column", {item["kind"] for item in offered["limits"]})
+        res = self.client.post(f"/api/v1/boards/{imported.pk}/weight-limits/", {"action": "restore"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        imported.refresh_from_db()
+        self.assertEqual((imported.enforce_weight_limits, imported.weight_limits_suspended), (True, False))
+
+    def test_a_1_3_alpha_file_with_the_internal_key_imports_whatever_its_value(self):
+        # #3611: 1.3 alphas wrote weight_limits_restore_enforcement. It is ignored.
+        data = self._export()
+        for value in (False, True, None, "yes", 3, {"a": 1}):
+            with self.subTest(value=value):
+                res = self._import({**data, "weight_limits_restore_enforcement": value})
+                self.assertEqual(res.status_code, 201, res.content)
+                imported = Board.objects.get(pk=res.data["id"])
+                self.assertFalse(imported.weight_limits_restore_enforcement)
+                res = self._import({
+                    **data, "enforce_weight_limits": False, "weight_limits_suspended": True,
+                    "weight_limits_restore_enforcement": value,
+                })
+                self.assertEqual(res.status_code, 201, res.content)
+                self.assertTrue(Board.objects.get(pk=res.data["id"]).weight_limits_restore_enforcement)
+
     def test_an_older_file_without_the_keys_imports_as_before(self):
         data = self._export()
-        for key in ("enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement"):
+        for key in ("enforce_weight_limits", "weight_limits_suspended"):
             data.pop(key)
         res = self._import(data)
         self.assertEqual(res.status_code, 201, res.content)
@@ -583,10 +621,8 @@ class ExportImportTests(_Fixture, TestCase):
         before = Board.objects.count()
         for patch_ in (
             {"weight_limits_suspended": True},  # with enforcement on
-            {"enforce_weight_limits": False, "weight_limits_suspended": False, "weight_limits_restore_enforcement": True},
             {"enforce_weight_limits": "false"},
             {"weight_limits_suspended": 1, "enforce_weight_limits": False},
-            {"weight_limits_restore_enforcement": "yes"},
         ):
             res = self._import({**base, **patch_})
             self.assertEqual(res.status_code, 400, patch_)

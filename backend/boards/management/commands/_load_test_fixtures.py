@@ -39,6 +39,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from boards.broadcast import EVT_CARD_UPDATED, persist_board_event
 from boards.models import (
     Board,
     BoardMembership,
@@ -52,6 +53,7 @@ from boards.models import (
     CardMovement,
     CardDimensionPlan,
     CardParentLink,
+    CardRelation,
     Column,
     ColumnEntryRequirement,
     SubColumn,
@@ -74,6 +76,12 @@ LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Chil
 #: reads with ``?placement=summary``. Each scenario reads one placement, as the web app does.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
 LOAD_TEST_SHARE_LINK_BOARD_NAME = "Visiban Load Test Share Link Board"
+LOAD_TEST_READS_BOARD_NAME = "Visiban Load Test Reads Board"
+LOAD_TEST_DEPARTED_USERNAME = "loadtest_departed"
+READS_CARDS = 1000
+READS_RELATIONS = 600  # over BOARD_RELATIONS_LIMIT, so the read is truncated
+READS_EVENTS = 5000
+READS_UNASSIGNABLE_CARDS = 400
 #: #2745: the dimension matrix boards, 2,000 and 500 cards (the #2652 acceptance size) x 12 dimensions.
 LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME = "Visiban Load Test Dimension Matrix Board"
 LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME = "Visiban Load Test Dimension Matrix 500 Board"
@@ -359,6 +367,48 @@ def seed_children_view_boards(owner, create_columns):
         ], batch_size=_BULK_BATCH)
         total += len(children)
     return parent_board, child_board, total
+
+
+def seed_reads_board(owner, create_columns):
+    """Create the #3620 fixture for a board's change feed, relations and needs-reassignment reads.
+
+    One board owned by ``owner`` alone: ``READS_CARDS`` cards, ``READS_RELATIONS`` relations,
+    ``READS_EVENTS`` feed rows, and ``READS_UNASSIGNABLE_CARDS`` cards assigned to a user with no
+    access to the board. The rest are assigned to ``owner``. Returns the board.
+    """
+    departed, created = get_user_model().objects.get_or_create(
+        username=LOAD_TEST_DEPARTED_USERNAME,
+        defaults={"email": f"{LOAD_TEST_DEPARTED_USERNAME}@visiban.example"},
+    )
+    if created:
+        departed.set_unusable_password()
+        departed.save()
+    board = Board.objects.create(
+        name=LOAD_TEST_READS_BOARD_NAME, description="Feed and relations load-test fixture (#3620). Not for demos.",
+        owner=owner, staleness_threshold_days=7,
+    )
+    BoardMembership.objects.create(board=board, user=owner, role=BoardMembership.Role.ADMIN)
+    columns = create_columns(board)
+    lane = Swimlane.objects.create(board=board, name="Lane 1", position=0)
+    cards = Card.objects.bulk_create([
+        Card(board=board, column=columns[i % len(columns)], swimlane=lane, title=f"Read {i + 1}",
+             position=i, created_by=owner, assignee=departed if i < READS_UNASSIGNABLE_CARDS else owner)
+        for i in range(READS_CARDS)
+    ], batch_size=_BULK_BATCH)
+    CardRelation.objects.bulk_create([
+        CardRelation(from_card=cards[i], to_card=cards[(i + 1) % len(cards)], created_by=owner,
+                     relation_type=CardRelation.Type.BLOCKS)
+        for i in range(READS_RELATIONS)
+    ], batch_size=_BULK_BATCH)
+    # Feed rows go through the one sanctioned writer, which also takes the board's feed lock.
+    # One transaction, so 5,000 rows are one commit.
+    with transaction.atomic():
+        for i in range(READS_EVENTS):
+            card = cards[i % len(cards)]
+            persist_board_event(
+                board.pk, EVT_CARD_UPDATED, {"id": card.pk, "title": card.title}, actor_id=owner.pk,
+            )
+    return board
 
 
 def seed_gate_rows(board, columns):

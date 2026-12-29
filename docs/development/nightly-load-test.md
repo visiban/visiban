@@ -165,6 +165,22 @@ A limit alone is not enough. The preview computes its totals, done count, column
 - The [#2237](https://gitlab.com/visiban/visiban/-/issues/2237) `board_movements` scenario times the same first page **without** `exclude_type`, on the load-test board. The filter adds a `movement_type` condition to the page query and to the `COUNT`.
 - `board_movements_exclude_type` ([#2785](nightly-load-test-query-plans.md#filtered-grouped-and-ranged-reads--2785)) times that exact query string, on the load-test board; its budget is committed at 100 ms p95.
 
+## Group and flow reads — #3620
+
+These 1.3 reads are timed after the other HTTP reads, on fixtures the job already seeds. The script checks that each analytics-user read returns rows before it times it.
+
+| Scenario | Read | Viewer and fixture |
+|---|---|---|
+| `board_list_multi_board` | `GET /api/v1/boards/` | `demo3`, who can open 200 boards |
+| `flow_forecast` | `GET .../metrics/forecast/?cards=20` | `demo2`, the load-test board. Peak memory too ([#3549](https://gitlab.com/visiban/visiban/-/issues/3549)) |
+| `group_list`, `group_detail`, `group_subgroups`, `group_members`, `group_boards` | the `/api/v1/groups/` reads | the `--move-preview-group` groups |
+| `board_flows` | `GET /api/v1/boards/flows/` | every board `loadtest_analytics` can open |
+| `parent_metrics` | `GET .../metrics/parents/` | the children-view child board (500 parents) |
+| `board_events`, `board_relations`, `needs_reassignment_board` | `events/`, `relations/`, `needs-reassignment/` | "Visiban Load Test Reads Board", seeded with `--linked-boards`: 1,000 cards, 600 relations, 5,000 feed rows, 400 cards to reassign |
+| `needs_reassignment_list` | `GET /api/v1/needs-reassignment/` | every board `loadtest_analytics` administers |
+
+None has a budget yet. Each is pending ([#3620](https://gitlab.com/visiban/visiban/-/issues/3620), or #3549 for `flow_forecast`), so it is measured and not gated until a NUC run sets it (see [Pending budgets](#pending-budgets)).
+
 ## Running it
 
 ```bash
@@ -186,15 +202,15 @@ The other flags shown are the script's defaults. The CI job provisions five toke
 
 | Flag | User | Used for |
 |---|---|---|
-| `--token-file` | `demo2` (a plain member) | every scenario except `board_list`, `card_search_multi_board`, `home_attention_counts`, `my_cards`, `my_checks` and the 21 `--analytics-token-file` scenarios (`linked_*`, `children_view`, `aged_*`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board`, `move_preview`) |
+| `--token-file` | `demo2` (a plain member) | every scenario except `board_list`, `card_search_multi_board`, `home_attention_counts`, `my_cards`, `my_checks`, `board_list_multi_board` and the 35 `--analytics-token-file` scenarios (`linked_*`, `children_view`, `aged_*`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board`, `move_preview`, `dimension_matrix*` and the [group and flow reads](#group-and-flow-reads--3620)) |
 | `--owner-token-file` | `demo1` (the board owner) | `board_list`, and the card `PATCH` of `ws_access_recheck` |
-| `--multi-board-token-file` | `demo3` (can access 200 boards) | `card_search_multi_board`, `home_attention_counts` (#3186) and `my_cards` (#3192) |
+| `--multi-board-token-file` | `demo3` (can access 200 boards) | `card_search_multi_board`, `home_attention_counts` (#3186), `my_cards` (#3192) and `board_list_multi_board` (#3620) |
 | `--checks-token-file` | `loadtest_checks` (sole member of the owned-checks boards) | `my_checks` (#3503) |
-| `--analytics-token-file` | `loadtest_analytics` (sole member of the aged, linked, parent, children-view, computed-values and move-preview boards) | the `aged_*`, `linked_*`, `children_view`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board` and `move_preview` scenarios ([#2430](https://gitlab.com/visiban/visiban/-/issues/2430), [#2424](https://gitlab.com/visiban/visiban/-/issues/2424), [#2858](https://gitlab.com/visiban/visiban/-/issues/2858)) |
+| `--analytics-token-file` | `loadtest_analytics` (sole member of the aged, linked, parent, children-view, computed-values and move-preview boards) | the `aged_*`, `linked_*`, `children_view`, `aged_analytics_overview`, `computed_values_results`, `computed_values_summary_results`, `share_link_board`, `move_preview`, `dimension_matrix*` and group and flow read scenarios ([#2430](https://gitlab.com/visiban/visiban/-/issues/2430), [#2424](https://gitlab.com/visiban/visiban/-/issues/2424), [#2858](https://gitlab.com/visiban/visiban/-/issues/2858)) |
 
 `--analytics-token-file` is optional: without it the aged and linked scenarios are skipped, with a `NOTE` line, so a local run against a plain fixture still works.
 
-- **Skipping can fail the run.** Once any of those 21 scenarios has a committed budget (p95 or peak memory) in the baseline, skipping them fails the run instead: a gate that measured nothing must not pass.
+- **Skipping can fail the run.** Once any of those 35 scenarios has a committed budget (p95 or peak memory) in the baseline, skipping them fails the run instead: a gate that measured nothing must not pass.
 - **Pending budgets only.** A scenario with only a pending budget keeps it a `NOTE`. One committed budget in the set is enough to fail the run.
 - **Fixture checks.** CI always passes the flag, and the script fails before timing anything if:
     - the aged board has fewer than `--min-aged-archived` archived cards (default 1,000)

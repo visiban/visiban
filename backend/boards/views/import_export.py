@@ -1263,18 +1263,23 @@ def _validate_import_parent_settings(data):
     # them a switched board imports with the model default (enforced), so every
     # weight limit, a lane's own included, refuses by a weight the hidden
     # Weight section no longer shows. Absent keys (an older file) keep the
-    # defaults: enforced, not switched. The markers are only valid as the
-    # service writes them: switched requires enforcement off, and the
-    # restore marker requires a switch.
-    for key in ("enforce_weight_limits", "weight_limits_suspended", "weight_limits_restore_enforcement"):
+    # defaults: enforced, not switched. The marker is only valid as the
+    # service writes it: switched requires enforcement off.
+    for key in ("enforce_weight_limits", "weight_limits_suspended"):
         if data.get(key) is not None:
             if not isinstance(data[key], bool):
                 return None, f"'{key}' must be true or false."
             out[key] = data[key]
     if out.get("weight_limits_suspended") and out.get("enforce_weight_limits", True):
         return None, "'weight_limits_suspended' is true only with 'enforce_weight_limits' false."
-    if out.get("weight_limits_restore_enforcement") and not out.get("weight_limits_suspended"):
-        return None, "'weight_limits_restore_enforcement' is true only with 'weight_limits_suspended' true."
+    # #3611: what a restore puts back is internal and not in the file. A
+    # switched board imports so that a restore enforces every weight limit
+    # again, as on a new board: with it off, a restore would leave the column
+    # limits informational, or not be offered at all. Files from the 1.3
+    # alphas carry a ``weight_limits_restore_enforcement`` key; it is ignored
+    # whatever its value.
+    if out.get("weight_limits_suspended"):
+        out["weight_limits_restore_enforcement"] = True
     return out, None
 
 
@@ -5913,7 +5918,6 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
         # of a file without them enforces weight limits, as before.
         "enforce_weight_limits": board.enforce_weight_limits,
         "weight_limits_suspended": board.weight_limits_suspended,
-        "weight_limits_restore_enforcement": board.weight_limits_restore_enforcement,
         # #2761. Additive keys; an older file imports with the defaults.
         # The commitment column and rollup field are carried by name
         # (a file keys columns and fields by name; import mints ids).
@@ -7126,7 +7130,6 @@ class BoardImportExportMixin:
                         "card_sections": CardSectionsSchemaSerializer(),
                         "enforce_weight_limits": drf_serializers.BooleanField(),
                         "weight_limits_suspended": drf_serializers.BooleanField(),
-                        "weight_limits_restore_enforcement": drf_serializers.BooleanField(),
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),

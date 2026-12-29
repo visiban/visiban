@@ -1698,13 +1698,11 @@ def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id
     ``metrics/cycle-time`` (and its ``lead_time``) and ``metrics/throughput`` responses, minus their
     per-card lists (``samples``, ``card_uids``), which would make the payload
     scale with the board, and minus throughput's ``completed_in_range``, which
-    MCP does not return. WIP and ``blocked`` come from the same service but
-    match no REST response: WIP is ``flow_metrics.wip``, and ``blocked`` is the
-    older ``blocked_time`` shape the ``/analytics/`` response serves (days
-    rounded to 0.1, keyed by column name, reasons ranked by block count).
-    ``blocked_summary`` is the REST ``metrics/blocked`` response itself (by
-    column uid, unrounded, reasons ranked by time), so an MCP client can rank
-    reasons the way the Analytics page does (#2297). Both are cut by ``swimlane_id`` and ``label_id``
+    MCP does not return. WIP comes from the same service but matches no REST
+    response: it is ``flow_metrics.wip``. ``blocked_summary`` is the REST
+    ``metrics/blocked`` response itself (by column uid, unrounded, reasons
+    ranked by time), so an MCP client can rank reasons the way the Analytics
+    page does (#2297). It is the only blocked-time key (#3610). It is cut by ``swimlane_id`` and ``label_id``
     (#2789) like the rest, because ``_block_spans`` reads the flow's filters (#2280). Percentiles stay
     ``null`` below the service's sample-size rule, and throughput counts whole
     ISO weeks only, dropping the partial week at each end of the window, so a
@@ -1734,7 +1732,7 @@ def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id
     try:
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_board_flow_metrics", wait=False):
             # Range-bounded like REST's metrics/* endpoints (#2445): every number here
-            # (cycle time, throughput, WIP, both blocked shapes) is the same as on a
+            # (cycle time, throughput, WIP, blocked time) is the same as on a
             # whole-history load (RangeNarrowingServiceTests, BoardFlowMetricsAgedTests).
             flow = flow_metrics.load_range_flow(
                 board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
@@ -1744,7 +1742,7 @@ def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id
             lead = flow_metrics.lead_time(flow, flow_range)
             throughput = flow_metrics.throughput(flow, flow_range, "week")
             wip = flow_metrics.wip(flow)
-            blocked, blocked_summary = flow_metrics.blocked_time_and_summary(flow, flow_range)
+            blocked_summary = flow_metrics.blocked_summary(flow, flow_range)
             column_ids = {c.uid: c.id for c in flow.columns}
             return {
                 "window_days": window_days,
@@ -1784,7 +1782,6 @@ def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id
                         for c in wip["columns"]
                     ],
                 },
-                "blocked": blocked,
                 "blocked_summary": blocked_summary,
                 # Additive (#2751): metrics/swimlanes' board split, from the same service.
                 **flow_metrics.split_fields(flow, list(flow_metrics.split_by_swimlane(flow, flow_range).values())),

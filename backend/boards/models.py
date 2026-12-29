@@ -167,7 +167,9 @@ class Board(models.Model):
     # enforcement the switch turned off and never turns on a board flag that
     # was off (on such a board only the lanes with their own
     # ``limit_enforcement`` enforced a weight limit; a column's stored limit
-    # was informational and must stay so). Internal: never on a serializer.
+    # was informational and must stay so). Internal: never on a serializer
+    # and never in an export (#3611). Importing a switched board sets it,
+    # so a restore of an imported board does turn the board flag on.
     # Meaningful only while ``weight_limits_suspended`` is set; cleared with it.
     weight_limits_restore_enforcement = models.BooleanField(
         default=False,

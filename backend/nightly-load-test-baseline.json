@@ -593,6 +593,126 @@
       "measured_p99_ms": 70.2,
       "budget_p95_ms": 100,
       "note": "Home's My checks list (#3497), as loadtest_checks: 12,000 checks owned on 4 boards of 500 cards x 6 checks (--owned-checks-boards). 8,400 are on live cards outside a done column and are read and judged in Python; 4,840 of them are open. At most 50 rows are returned, so the cost is linear in the checks owned, not in the page. Not memory-gated: the 8,400 candidates are held in a Python list, but as narrow tuples of four values, not as model rows. Budget from job 19320913525 (the 2026-12-26 scheduled run, pipeline 3248920986, `main`, Runner-03-NUC; load1 about 1)."
+    },
+    "board_list_multi_board": {
+      "method": "GET",
+      "path": "/api/v1/boards/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The board list as demo3, who can open 200 boards (#3620)."
+    },
+    "flow_forecast": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/metrics/forecast/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3549",
+      "measured_peak_rss_mb": null,
+      "budget_peak_rss_mb": null,
+      "pending_memory_budget": "#3549",
+      "note": "The forecast read on the load-test board, ?cards=20 (#3549, #3620)."
+    },
+    "group_list": {
+      "method": "GET",
+      "path": "/api/v1/groups/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "Group list as loadtest_analytics, on the move-preview fixture's four groups (#3620)."
+    },
+    "group_detail": {
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "Detail of the move-preview group (#3620)."
+    },
+    "group_subgroups": {
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/subgroups/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "Subgroups of the move-preview source group (#3620)."
+    },
+    "group_members": {
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/members/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The source group's 21 members (#3620)."
+    },
+    "group_boards": {
+      "method": "GET",
+      "path": "/api/v1/groups/{id}/boards/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The move-preview group's own boards (#3620)."
+    },
+    "board_flows": {
+      "method": "GET",
+      "path": "/api/v1/boards/flows/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "Flows between every board loadtest_analytics can open (#3620)."
+    },
+    "parent_metrics": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/metrics/parents/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The parent list of the children-view child board, 500 parents (#3620)."
+    },
+    "board_events": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/events/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "First page of the change feed on the reads board, 5,000 rows (#3620)."
+    },
+    "board_relations": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/relations/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The reads board's 600 relations, over the 500 limit (#3620)."
+    },
+    "needs_reassignment_board": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/needs-reassignment/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "One board with 400 cards to reassign (#3620)."
+    },
+    "needs_reassignment_list": {
+      "method": "GET",
+      "path": "/api/v1/needs-reassignment/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#3620",
+      "note": "The queue across every board loadtest_analytics administers (#3620)."
     }
   }
 }

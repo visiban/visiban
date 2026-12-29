@@ -10,11 +10,9 @@ An agent can report on flow without pulling every card and doing the math itself
 
 > **Added in 1.3**
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (both default to 90 days). Cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`. WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](board-flow-metrics.md) (both default to 90 days). Cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`. `blocked_summary` equals `/metrics/blocked` the same way. WIP counts come from the same service.
 
 WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
-
-The `blocked` block follows the window, `swimlane_id` and `label_id`, but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](mcp.md#rate-limiting).
 
@@ -48,8 +46,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 | `split_work_days`, `split_wait_days`, `split_finished` | The board-level work/wait split of In-period visits to columns with sub-columns |
 | `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}` |
 | `wip` | `{definition, columns: [{column_id, column_uid, column_name, count}]}` |
-| `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}], reason_count}` |
-| `blocked_summary` | The same payload as the REST `metrics/blocked` endpoint |
+| `blocked_summary` | `{definition, total: {days, blocks}, blocked_now, columns: [{column_uid, column_name, days, blocks}], reasons: [{reason, days, blocks}], reason_count}`, the same payload as the REST `metrics/blocked` endpoint |
 
 Limits and exceptions:
 
@@ -66,10 +63,9 @@ Limits and exceptions:
 - **`throughput`, `median`:** needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks.
 - **`throughput`, time zone:** the weeks run Monday to Sunday in the board's [`time_zone`](boards.md#boards) (UTC when it is `null`), the same dating as `GET /boards/{id}/metrics/throughput/`.
 - **`wip`:** counts cards, not archived, currently in each not-done column.
-- **`blocked`:**
-    - Keyed by column name; the same object as the `/analytics/` blocked-time block, cut by `swimlane_id` when one is given.
-    - `days` and `total_days` are rounded to 0.1. `top_reasons` is ordered by block count, then by time, and holds at most 10. `reason_count` is the number of distinct reasons before that cut.
-- **`blocked_summary`:** for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`).
+- **`blocked_summary`:**
+    - For the same window, `swimlane_id` and `label_id`. Days are not rounded.
+    - `reasons` is ordered by blocked time and holds at most 10. `reason_count` is the number of distinct reasons before that cut.
 
 The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts). Use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
 

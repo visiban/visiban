@@ -234,9 +234,12 @@ Since 1.3, the payload also carries the board's [`card_sections`](board-settings
 - A file with `dimensions` off and an entry requirement with operator `satisfied`, or a stage track, imports with `dimensions` turned back **on** and a warning in `import_summary.warnings`, rather than being refused.
 - CSV import and export do not carry it.
 
-Since 1.3, the payload also carries `enforce_weight_limits`, `weight_limits_suspended` and `weight_limits_restore_enforcement` (booleans), so a board whose [weight limits were switched to card counts](board-columns.md#weight-limits-since-13) imports switched and can still be restored. Additive: `schema_version` stays `2`, and a file without them (or with `null`) imports with weight limits enforced and not switched.
+Since 1.3, the payload also carries `enforce_weight_limits` and `weight_limits_suspended` (booleans), so a board whose [weight limits were switched to card counts](board-columns.md#weight-limits-since-13) imports switched and can still be restored. Additive: `schema_version` stays `2`, and a file without them (or with `null`) imports with weight limits enforced and not switched.
 
-JSON import refuses (`400`, code `invalid_import`) a non-boolean value, `weight_limits_suspended: true` unless `enforce_weight_limits` is `false`, and `weight_limits_restore_enforcement: true` unless `weight_limits_suspended` is `true`. CSV import and export do not carry them.
+JSON import refuses (`400`, code `invalid_import`) a non-boolean value, and `weight_limits_suspended: true` unless `enforce_weight_limits` is `false`. CSV import and export do not carry them.
+
+- **Restore after an import:** restoring the weight limits on an imported board turns `enforce_weight_limits` on, so every column and swimlane weight limit is enforced again. The file does not say whether only a swimlane's own limit was enforced before the switch.
+- **Files from a 1.3 alpha:** they also hold `weight_limits_restore_enforcement`. Import ignores it, whatever its value. `schema_version` stays `2`: no stable release wrote that key.
 
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
