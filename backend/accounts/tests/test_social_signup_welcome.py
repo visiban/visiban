@@ -103,6 +103,7 @@ class TriggerTests(WelcomeTestCase):
                     {**primary, "verified": True},
                 ])),
                 ("oidc", self._oidc(**good, email_verified=True)),
+                ("oidc", self._oidc(**good, email_verified="true")),
             ],
             "welcome": [
                 ("google", self._google(**good, email_verified=False)),
@@ -120,7 +121,7 @@ class TriggerTests(WelcomeTestCase):
                 ("oidc", self._oidc()),
                 *[
                     ("oidc", self._oidc(**good, email_verified=value))
-                    for value in (False, None, "true", "false", 1)
+                    for value in (False, None, "false", "yes", 1)
                 ],
             ],
         }
@@ -158,10 +159,10 @@ class TriggerTests(WelcomeTestCase):
                             self.assertIn(STASH, client.session)
                             self.assertNotIn("_auth_user_id", client.session)
 
-    def test_a_non_boolean_flag_on_a_secondary_address_is_saved_unverified(self):
+    def test_an_unrecognized_flag_on_a_secondary_address_is_saved_unverified(self):
         payload = self._github([
             {"email": self.ADDRESS, "primary": True, "verified": True},
-            {"email": "second@example.com", "primary": False, "verified": "true"},
+            {"email": "second@example.com", "primary": False, "verified": 1},
         ])
         callback(self.client, "github", payload)
         self.assertTrue(EmailAddress.objects.get(email=self.ADDRESS).verified)

@@ -31,6 +31,7 @@ from rest_framework.test import APIClient
 
 from accounts import credentials
 from accounts.models import User
+from accounts.tests.provider_sign_in_helpers import write_authentication_records
 
 FRONTEND = "https://app.example.com"
 PROVIDERS = {"github": {"APP": {"client_id": "gh-id", "secret": "gh-secret"}}}
@@ -106,14 +107,16 @@ class SessionRecentlySignedInHelperTests(TestCase):
 
     def test_unlinked_identity_is_not_recent_even_with_no_linked_accounts(self):
         request = _anonymous_request()
-        request.session[AUTHENTICATION_METHODS_SESSION_KEY] = [
+        write_authentication_records(request.session, self.user.pk, [
             {"method": "socialaccount", "at": time.time(), "provider": "github", "uid": "x"}
-        ]
+        ])
         self.assertFalse(credentials.session_recently_signed_in_by_provider(request, self.user))
 
     def test_malformed_records_are_ignored(self):
         request = _anonymous_request()
-        request.session[AUTHENTICATION_METHODS_SESSION_KEY] = ["junk", {"method": "socialaccount"}]
+        write_authentication_records(
+            request.session, self.user.pk, ["junk", {"method": "socialaccount"}]
+        )
         self.assertFalse(credentials.session_recently_signed_in_by_provider(request, self.user))
 
     def test_account_with_usable_password_is_never_asked(self):

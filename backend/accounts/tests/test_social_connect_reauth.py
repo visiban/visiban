@@ -1,7 +1,7 @@
 """Connecting a sign-in provider: recent authentication and the no-password notice (#1710).
 
 - An account with a usable password connects a new provider identity only
-  after a recent authentication (allauth's ``did_recently_authenticate``);
+  after a recent authentication (``credentials.session_recently_authenticated``);
   otherwise the callback redirects to ``/accounts/reauthenticate/`` with
   ``next`` pointing back at the provider's connect start, and nothing is
   linked.

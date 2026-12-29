@@ -37,11 +37,12 @@ __all__ = [
 
 
 def idp_email_is_verified(address) -> bool:
-    """Parse the provider's email-verified flag strictly.
+    """Read the provider's email-verified flag strictly.
 
-    Providers may hand the raw claim through unconverted, so the value is not
-    always a boolean. Only a boolean ``True`` counts; any other value,
-    including an absent attribute, is treated as not verified.
+    allauth's bundled providers parse the claim: a boolean ``true`` or the text
+    ``"true"`` is verified, anything else is not. Another provider class may hand
+    the raw claim through unconverted, so only a boolean ``True`` counts here;
+    any other value, including an absent attribute, is treated as not verified.
     """
     return getattr(address, "verified", False) is True
 
@@ -76,10 +77,9 @@ def account_lockout_cache_seed(site_domain: str, user) -> str:
 
     Keyed on the primary key, not the username, so a renamed account keeps its
     bucket and two usernames differing only in case never share one. The
-    ``#`` separator can never be produced by allauth's own submitted-string
-    seed (``f"{domain}:{identifier}"``) — the domain is the same prefix and the
-    next character differs — so no typed identifier, however crafted, can land
-    in (and pre-exhaust or collide with) an account's bucket by string
+    seed starts with the site's domain, while allauth's own submitted-string
+    seed always starts with ``login:``, so no typed identifier, however crafted,
+    can land in (and pre-exhaust or collide with) an account's bucket by string
     coincidence. allauth hashes the seed before it reaches the cache, so the
     pk is never stored in the clear either.
     """
@@ -111,8 +111,9 @@ def clear_login_lockout(request, user) -> None:
     unique email) consumes one account-scoped bucket
     (``account_lockout_cache_seed``), so that is the key that normally holds
     the lockout. The string keys below are still cleared for the cases that
-    fall back to allauth's default keying, and for buckets written before
-    #1206. The history of why the string keys were needed:
+    fall back to allauth's default keying. They come from allauth's own
+    ``_get_login_attempts_cache_key``, not a copy of its format, so they follow
+    a change to it. The history of why the string keys were needed:
 
     Even allauth's own recovery path above only clears the email-keyed
     bucket. That is incomplete here: ``ACCOUNT_LOGIN_METHODS = {"username",
@@ -127,15 +128,14 @@ def clear_login_lockout(request, user) -> None:
     is a no-op: deleting a cache key that doesn't exist is safe and costs
     nothing.
 
-    Why this does NOT use allauth's public ``ratelimit.clear()``
+    Why this does NOT use allauth's own ``ratelimit.clear()``
     ----------------------------------------------------------------
     ``ACCOUNT_RATE_LIMITS["login_failed"]`` configures TWO rates —
     ``"10/m/ip,5/300s/key"`` (visiban/settings.py) — and allauth's
-    ``ratelimit.clear(request, action=..., key=...)`` clears the cache bucket
-    for *every* configured rate of that action in one call (confirmed against
-    ``allauth.core.internal.ratelimit.clear`` in 65.14.3), computing the
-    per-IP rate's cache key from ``request``'s OWN client IP regardless of the
-    ``key`` argument passed in. Calling it here would therefore also delete
+    public ``allauth.core.ratelimit.clear(request, action=..., key=...)`` clears
+    the cache bucket for *every* configured rate of that action in one call
+    (confirmed in 65.23.4), computing the per-IP rate's cache key from
+    ``request``'s OWN client IP regardless of the ``key`` argument passed in. Calling it here would therefore also delete
     the per-IP bucket for whoever is making *this* request — the resetting
     user's IP on a password reset, or the admin's IP on the admin unlock
     endpoint — as an undocumented side effect on every call, silently
@@ -145,20 +145,24 @@ def clear_login_lockout(request, user) -> None:
     correct, so only the key-scoped rate(s) are targeted explicitly below —
     using allauth's own (non-underscored, but internal-module) cache-key
     builder to stay byte-identical with what ``pre_authenticate()`` wrote,
-    rather than reimplementing the sha256 hashing ourselves.
+    rather than reimplementing the sha256 hashing ourselves. The internal
+    ``allauth.core.internal.ratelimit.clear`` can be limited to ``per="key"``,
+    but it takes the bucket's short-lived cache lock first and skips the delete
+    when it cannot get it. An unlock must not be skipped, so the keys are
+    deleted directly.
     """
     # Deferred: this module is wired in as ACCOUNT_ADAPTER, which Django can
     # resolve while apps are still loading — importing django.contrib.sites
     # (get_current_site queries the Site model) at module level risks
     # AppRegistryNotReady at startup. The allauth imports are deferred
     # alongside it purely for locality: they are only ever used here.
-    from allauth.account.app_settings import RATE_LIMITS as ACCOUNT_RATE_LIMITS_RUNTIME
-    from allauth.core.internal.ratelimit import get_cache_key, parse_rates
+    from allauth.core.internal.ratelimit import get_cache_key, get_rates
     from django.contrib.sites.shortcuts import get_current_site
     from django.core.cache import cache
 
+    app = "allauth.account"
     key_rates = [
-        rate for rate in parse_rates(ACCOUNT_RATE_LIMITS_RUNTIME.get("login_failed"))
+        rate for rate in get_rates(app=app, action="login_failed")
         if rate.per == "key"
     ]
     if not key_rates:
@@ -169,13 +173,19 @@ def clear_login_lockout(request, user) -> None:
     # user now consumes (#1206 — see RegistrationAdapter.
     # _get_login_attempts_cache_key). The username/email string keys are still
     # cleared too: an email shared by several accounts resolves to none of
-    # them and keeps allauth's submitted-string key, and buckets written before
-    # the upgrade used the string keys.
+    # them and keeps allauth's submitted-string key.
+    allauth_adapter = DefaultAccountAdapter(request)
     seeds = {account_lockout_cache_seed(site_domain, user)}
-    seeds |= {f"{site_domain}:{value.lower()}" for value in (user.username, user.email) if value}
+    seeds |= {
+        allauth_adapter._get_login_attempts_cache_key(request, username=value)
+        for value in (user.username, user.email)
+        if value
+    }
     for cache_key_seed in seeds:
         for rate in key_rates:
-            cache.delete(get_cache_key(request, action="login_failed", rate=rate, key=cache_key_seed))
+            cache.delete(
+                get_cache_key(request, app=app, action="login_failed", rate=rate, key=cache_key_seed)
+            )
 
 # Session key used to pass an invite token through the OAuth redirect flow.
 # The frontend appends ?invite_token=vbnl_xxx (or an emailed group invite's
@@ -445,7 +455,7 @@ class RegistrationAdapter(DefaultAccountAdapter):
 
         This is an override of a private allauth method; it is the single
         place allauth computes this key (``pre_authenticate`` and allauth's own
-        password-reset clear both call it), verified against 65.14.3.
+        password-reset clear both call it), verified against 65.23.4.
         """
         from django.contrib.sites.shortcuts import get_current_site
 
@@ -466,8 +476,9 @@ class RegistrationAdapter(DefaultAccountAdapter):
         signup, password reset, ...) was one bucket shared by every client.
         Delegating to ``visiban.utils.get_client_ip`` makes allauth honor the
         same ``NUM_PROXIES`` as the DRF throttles, so the two controls always
-        agree on who the client is. The fallback address is never empty, so
-        the base class's "unable to determine client IP" refusal cannot fire.
+        agree on who the client is. allauth then groups IPv6 clients by network
+        (``ALLAUTH_RATE_LIMIT_IPV6_PREFIX``, default /64) for its own limits. The fallback
+        address is never empty, so the base class's "unable to determine client IP" refusal cannot fire.
         """
         from visiban.utils import get_client_ip
 
@@ -903,8 +914,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
     def _require_recent_authentication(request, sociallogin):
         """Send a connect without a recent authentication to allauth's reauthenticate page (#1710).
 
-        "Recent" is allauth's ``did_recently_authenticate``: an authentication
-        recorded in this session within ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
+        "Recent" is ``credentials.session_recently_authenticated``: an
+        authentication of this user recorded in this session within
+        ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
         (a provider sign-in, or the reauthenticate page; a REST API login
         records none). Only called for accounts with a usable password: an
         account without one has no password to confirm, and gets a notice
@@ -920,10 +932,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         """
         from urllib.parse import urlencode
 
-        from allauth.account.internal.flows.reauthentication import did_recently_authenticate
         from django.urls import reverse
 
-        if did_recently_authenticate(request):
+        from .credentials import session_recently_authenticated
+
+        if session_recently_authenticated(request, request.user):
             return
         retry = sociallogin.provider.get_login_url(request, process="connect")
         raise ImmediateHttpResponse(HttpResponseRedirect(

@@ -2354,7 +2354,7 @@ class SocialSignupRedirectView(APIView):
     """Safety-net for allauth's ``socialaccount_signup`` view (#1321).
 
     Unlike EmailConfirmRedirectView above, the dead-end this guards against
-    is NOT a crash: allauth 65.14.3 ships its own
+    is NOT a crash: allauth 65.23.4 ships its own
     ``socialaccount/signup.html`` and Visiban's ``TEMPLATES`` has
     ``APP_DIRS=True``, so ``GET /accounts/3rdparty/signup/`` renders
     allauth's stock, unstyled signup form instead of raising
@@ -2475,9 +2475,8 @@ class VisibanEmailView(AllauthEmailView):
         asking: ``ReauthenticationRequired`` is turned into a redirect to
         ``/accounts/reauthenticate/`` by ``AccountMiddleware`` and the action
         resumes once the password is confirmed. An account with no usable
-        password has no reauthentication method (allauth would treat it as
-        always recent), so it needs a recent provider sign-in to the account
-        recorded in this session instead, the same rule as the API
+        password has no reauthentication method, so it needs a recent
+        provider sign-in to the account recorded in this session instead, the same rule as the API
         (``accounts.credentials.email_change_requires_recent_login``, #1932);
         without one the action is refused with an error message and nothing is
         added or changed.
@@ -2490,11 +2489,10 @@ class VisibanEmailView(AllauthEmailView):
         """
         if "action_add" in request.POST or "action_primary" in request.POST:
             if request.user.has_usable_password():
-                from allauth.account.internal.flows.reauthentication import (
-                    raise_if_reauthentication_required,
-                )
+                from allauth.core.exceptions import ReauthenticationRequired
 
-                raise_if_reauthentication_required(request)
+                if not credentials.session_recently_authenticated(request, request.user):
+                    raise ReauthenticationRequired()
             elif not credentials.session_recently_signed_in_by_provider(request, request.user):
                 get_adapter(request).add_message(
                     request,

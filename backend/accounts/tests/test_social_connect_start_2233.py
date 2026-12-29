@@ -60,7 +60,7 @@ class ConnectStartTests(TestCase):
         state_id = parse_qs(urlparse(response.json()["authorization_url"]).query)["state"][0]
         stored = _states(self.client)
         self.assertIn(state_id, stored)
-        state, _created_at = stored[state_id]
+        state, *_ = stored[state_id]
         # The callback connects to the session's user only for process=connect.
         self.assertEqual(state["process"], "connect")
         # No caller-supplied next URL: nothing can steer where the flow lands.
@@ -78,7 +78,7 @@ class ConnectStartTests(TestCase):
         self.assertNotIn("evil.example", url)
         query = parse_qs(urlparse(url).query)
         self.assertNotIn("repo", query.get("scope", [""])[0].split())
-        state, _ = _states(self.client)[query["state"][0]]
+        state, *_ = _states(self.client)[query["state"][0]]
         self.assertIsNone(state.get("next"))
         self.assertEqual(state["process"], "connect")
 
@@ -97,7 +97,7 @@ class ConnectStartTests(TestCase):
             response = self.client.post(start_url("google"))
         query = parse_qs(urlparse(response.json()["authorization_url"]).query)
         self.assertEqual(query["code_challenge_method"], ["S256"])
-        state, _ = _states(self.client)[query["state"][0]]
+        state, *_ = _states(self.client)[query["state"][0]]
         self.assertTrue(state["pkce_code_verifier"])
 
     def test_unauthenticated_is_refused(self):
@@ -235,7 +235,7 @@ class ConnectStartOidcTests(TestCase):
         self.assertEqual((url.netloc, url.path), ("sso.example.com", "/realms/r/auth"))
         query = parse_qs(url.query)
         self.assertEqual(query["client_id"], ["oidc-id"])
-        state, _ = _states(self.client)[query["state"][0]]
+        state, *_ = _states(self.client)[query["state"][0]]
         self.assertEqual(state["process"], "connect")
 
     def test_oidc_discovery_outage_is_a_502(self):

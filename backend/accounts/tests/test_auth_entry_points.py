@@ -250,27 +250,34 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
         "accounts/password/change/",
         "accounts/password/set/",
     ),
-    "allauth.account.views.AccountInactiveView": _allow(_ALLAUTH_SESSION, "accounts/inactive/"),
-    "allauth.account.views.ConfirmEmailView": _allow(_ALLAUTH_SESSION, r"accounts/^confirm-email/(?P<key>[-:\w]+)/$"),
-    "allauth.account.views.ConfirmLoginCodeView": _allow(_ALLAUTH_SESSION, "accounts/login/code/confirm/"),
-    "allauth.account.views.EmailView": _allow(_ALLAUTH_SESSION, "accounts/email/"),
-    "allauth.account.views.LoginView": _allow(_ALLAUTH_SESSION, "accounts/login/"),
-    "allauth.account.views.LogoutView": _allow(_ALLAUTH_SESSION, "accounts/logout/"),
+    "allauth.account.views._account.AccountInactiveView": _allow(_ALLAUTH_SESSION, "accounts/inactive/"),
+    "allauth.account.views._email_verification.ConfirmEmailView": _allow(_ALLAUTH_SESSION, r"accounts/^confirm-email/(?P<key>[-:\w]+)/$"),
+    "allauth.account.views._login.ConfirmLoginCodeView": _allow(_ALLAUTH_SESSION, "accounts/login/code/confirm/"),
+    "allauth.account.views._email_change.EmailView": _allow(_ALLAUTH_SESSION, "accounts/email/"),
+    "allauth.account.views._login.LoginView": _allow(_ALLAUTH_SESSION, "accounts/login/"),
+    "allauth.account.views._logout.LogoutView": _allow(_ALLAUTH_SESSION, "accounts/logout/"),
     # Shadowed by the project's redirect to the SPA (#1561); listed because
     # allauth's urlconf still routes them.
-    "allauth.account.views.PasswordChangeView": _allow(_ALLAUTH_SESSION, "accounts/password/change/"),
-    "allauth.account.views.PasswordResetDoneView": _allow(_ALLAUTH_SESSION, "accounts/password/reset/done/"),
-    "allauth.account.views.PasswordResetFromKeyDoneView": _allow(
+    "allauth.account.views._password_change.PasswordChangeView": _allow(_ALLAUTH_SESSION, "accounts/password/change/"),
+    "allauth.account.views._password_reset.PasswordResetDoneView": _allow(_ALLAUTH_SESSION, "accounts/password/reset/done/"),
+    "allauth.account.views._password_reset.PasswordResetFromKeyDoneView": _allow(
         _ALLAUTH_SESSION, "accounts/password/reset/key/done/"
     ),
-    "allauth.account.views.PasswordResetFromKeyView": _allow(
+    "allauth.account.views._password_reset.PasswordResetFromKeyView": _allow(
         _ALLAUTH_SESSION, r"accounts/^password/reset/key/(?P<uidb36>[0-9A-Za-z]+)-(?P<key>.+)/$"
     ),
-    "allauth.account.views.PasswordResetView": _allow(_ALLAUTH_SESSION, "accounts/password/reset/"),
-    "allauth.account.views.PasswordSetView": _allow(_ALLAUTH_SESSION, "accounts/password/set/"),
-    "allauth.account.views.ReauthenticateView": _allow(_ALLAUTH_SESSION, "accounts/reauthenticate/"),
-    "allauth.account.views.SignupView": _allow(_ALLAUTH_SESSION, "accounts/signup/"),
-    "allauth.account.views.email_verification_sent": _allow(_ALLAUTH_SESSION, "accounts/confirm-email/"),
+    "allauth.account.views._password_reset.PasswordResetView": _allow(_ALLAUTH_SESSION, "accounts/password/reset/"),
+    "allauth.account.views._password_change.PasswordSetView": _allow(_ALLAUTH_SESSION, "accounts/password/set/"),
+    "allauth.account.views._reauthenticate.ReauthenticateView": _allow(_ALLAUTH_SESSION, "accounts/reauthenticate/"),
+    # Answer 403: ACCOUNT_REAUTHENTICATION_METHODS leaves the emailed code out.
+    "allauth.account.views._reauthenticate.RequestReauthenticationCodeView": _allow(
+        _ALLAUTH_SESSION, "accounts/reauthenticate/code/"
+    ),
+    "allauth.account.views._reauthenticate.ConfirmReauthenticationCodeView": _allow(
+        _ALLAUTH_SESSION, "accounts/reauthenticate/code/confirm/"
+    ),
+    "allauth.account.views._signup.SignupView": _allow(_ALLAUTH_SESSION, "accounts/signup/"),
+    "allauth.account.views._email_verification.email_verification_sent": _allow(_ALLAUTH_SESSION, "accounts/confirm-email/"),
     "allauth.socialaccount.views.ConnectionsView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/"),
     "allauth.socialaccount.views.LoginCancelledView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/cancelled/"),
     "allauth.socialaccount.views.LoginErrorView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/error/"),
@@ -1029,6 +1036,8 @@ FORCED_CHANGE_ROUTE_DECISIONS: dict[str, str] = {
     "accounts/logout/": _exempt("ends the session; logging out grants nothing"),
     "accounts/inactive/": _exempt("static page; " + _ANON),
     "accounts/reauthenticate/": GATED,
+    "accounts/reauthenticate/code/": GATED,
+    "accounts/reauthenticate/code/confirm/": GATED,
     "accounts/confirm-email/": GATED,
     r"accounts/^confirm-email/(?P<key>[-:\w]+)/$": _exempt(
         "shadowed by the project's confirm-email redirect above"

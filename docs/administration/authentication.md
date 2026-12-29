@@ -102,9 +102,9 @@ What happens the first time someone signs in with a provider depends on whether 
 | Google | Only when Google reports the address as unverified |
 | GitHub | Only when the primary address is unverified, or GitHub shares none |
 | GitLab | Always: GitLab sign-ins never report a verified address to Visiban |
-| Generic OIDC | Unless the provider sends `email_verified` as the boolean `true` |
+| Generic OIDC | Unless the provider sends `email_verified` as `true` (the boolean or the text) |
 
-To let your OIDC users skip the page, have the provider send `email_verified: true`. A missing claim, or the text `"true"`, does not count.
+To let your OIDC users skip the page, have the provider send `email_verified: true`. The text `"true"` counts too; a missing claim or any other value does not.
 
 An address entered on the Welcome page is saved as unverified. What follows is set by `EMAIL_VERIFICATION`:
 
