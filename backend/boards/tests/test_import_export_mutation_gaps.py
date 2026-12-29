@@ -536,7 +536,7 @@ class ImportCapTests(ImportBase):
         over = head + "".join(f"t{i},A,B\n" for i in range(501))
         self.assert_400(
             self.post_csv(over),
-            "Import contains 501 rows, which exceeds the card limit of 500.",
+            "Import contains more than 500 rows, which exceeds the card limit of 500.",
         )
 
     def test_csv_columns_50_accepted_51_rejected(self):

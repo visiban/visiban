@@ -361,7 +361,7 @@ class ImportItemCountCeilingTests(TestCase):
             format="multipart",
         )
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("501", r.data["detail"])
+        self.assertIn("more than 500 rows", r.data["detail"])
 
     def test_csv_rejects_over_50_columns(self):
         rows = [{"Title": f"Card {i}", "Column": f"Col{i}", "Swimlane": "General"} for i in range(51)]

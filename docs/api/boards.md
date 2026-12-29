@@ -741,6 +741,10 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 **Import limits:** up to 500 cards, 50 columns, and 100 swimlanes per import. Payloads exceeding these limits return `400 Bad Request`.
 
+Since 1.2.1 a CSV header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400 Bad Request` before any row is read; a board's own CSV export has at most 60. A CSV with more than 500 rows is refused without the rest being read, so the message says "more than 500 rows" rather than the exact count.
+
+Since 1.2.1 a JSON import is also refused with `400 Bad Request`, before it is parsed, when the file holds more than 500,000 JSON objects and arrays or more than 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read. A board within the card and row limits holds far fewer values than this, and the default 10 MB upload limit cannot reach the memory limit.
+
 A JSON import also caps its child collections (#1507). The caps sit well above what a real board carries, but they are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
 
 | Collection | Limit |
@@ -1073,6 +1077,7 @@ Unmatched members are listed in the preview by their Trello name (from the uploa
 | Attachments (all cards) | 20,000 |
 | Label or member references on one card | 500 |
 | JSON objects and arrays in the file | 1,000,000 |
+| Commas between JSON values in the file (since 1.2.1) | 2,000,000 |
 
 **Rate limits**
 

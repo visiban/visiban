@@ -1,0 +1,1 @@
+CSV board imports now refuse a header line wider than 100 columns and stop reading a file one row past the 500-card limit. A board's own export is not affected; remove unneeded columns from a wider file and import it again
