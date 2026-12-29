@@ -1365,6 +1365,7 @@ export default function FilterPanel({
           type="button"
           data-tour-step="filter"
           data-filters-trigger
+          data-focus-key="filters"
           aria-pressed={filterBarShown}
           onClick={toggle}
           onKeyDown={onTriggerKeyDown}

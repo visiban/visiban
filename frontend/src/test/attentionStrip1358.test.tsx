@@ -331,3 +331,35 @@ describe('useAttentionStripPref (#1358)', () => {
     spies.forEach((s) => s.mockRestore())
   })
 })
+
+describe('AttentionStrip panel closed by a resize (#3593)', () => {
+  beforeEach(() => {
+    resetAttentionQueueCache()
+    get.mockReset()
+    get.mockResolvedValue(payload([item(3), item(1), item(2), item(4)]))
+  })
+  const open = async () => {
+    const user = userEvent.setup()
+    setup()
+    await screen.findAllByTestId('attention-item')
+    await user.click(all())
+  }
+
+  it('moves focus from inside the panel to All N', async () => {
+    await open()
+    screen.getByRole('button', { name: 'Open in Analytics' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByTestId('attention-panel')).toBeNull()
+    expect(all()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    await open()
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByTestId('attention-panel')).toBeNull()
+    expect(other).toHaveFocus()
+    other.remove()
+  })
+})

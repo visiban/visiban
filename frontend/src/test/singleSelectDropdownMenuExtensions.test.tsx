@@ -271,3 +271,26 @@ describe('SingleSelectDropdown unselectedLabel (#2388)', () => {
     expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
   })
 })
+
+describe('SingleSelectDropdown portaled menu closed by a resize (#3593)', () => {
+  const open = async () => {
+    render(<><input aria-label="other" /><SingleSelectDropdown label="Pick" portalMenu options={OPTIONS} selected={null} onChange={vi.fn()} /></>)
+    await userEvent.click(screen.getByRole('button', { name: 'Pick' }))
+  }
+
+  it('moves focus from inside the menu to the trigger', async () => {
+    await open()
+    screen.getByRole('menuitem', { name: 'Beta' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pick' })).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    await open()
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

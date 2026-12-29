@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode, type RefObject, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacementFit, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import type { MenuAnchor } from "../../utils/menuAnchor";
 
@@ -62,10 +63,17 @@ export default function AnchoredMenuPanel({
   inputAnchored = false, deps = [], onPlaced, returnFocusRef, className = "", children, ...aria
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
+  // Stable, so a re-render between two resize listeners cannot swap this one out mid-dispatch.
+  const dismissRef = useRef({ onDismiss, returnFocusRef });
+  dismissRef.current = { onDismiss, returnFocusRef };
+  const dismissForResize = useCallback(() => {
+    refocusOpener(panelRef.current, dismissRef.current.returnFocusRef?.current);
+    dismissRef.current.onDismiss();
+  }, [panelRef]);
   const { top, maxHeight: inputMaxHeight } = useAnchoredPlacementFit(panelRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,
     deps,
-    onResize: onDismiss,
+    onResize: dismissForResize,
     onOutsideScroll: onDismiss,
     ignoreScrollFrom,
     inputAnchored,

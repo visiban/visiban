@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
 import { useTypeahead } from "../../hooks/useTypeahead";
@@ -116,6 +117,8 @@ interface OverflowMenuProps {
   /** A non-interactive line above the items (the column menu's color dot and name, #3115). Decorative: the menu's
    *  `ariaLabel` already names what it acts on, so it is aria-hidden and never takes focus. */
   heading?: ReactNode;
+  /** `data-focus-key` on the trigger, for a layout that draws it anew (`useFocusAcrossLayoutSwap`). */
+  triggerFocusKey?: string;
 }
 
 /**
@@ -153,6 +156,7 @@ export default function OverflowMenu({
   escapePriority,
   footer,
   heading,
+  triggerFocusKey,
 }: OverflowMenuProps) {
   const isControlled = externalOpen !== undefined;
   const [internalOpen, setInternalOpen] = useState(false);
@@ -182,13 +186,14 @@ export default function OverflowMenu({
   const setOpenRef = useRef(setOpen);
   setOpenRef.current = setOpen;
   const closeFromViewport = useCallback(() => setOpenRef.current(false), []);
+  const closeFromResize = useCallback(() => { refocusOpener(panelRef.current, triggerRef.current); setOpenRef.current(false); }, []);
   const top = useAnchoredPlacement(panelRef, {
     // The hook's gap is 4px; an attached menu sits 8px off its trigger, so the anchor grows by the difference.
     anchor: anchor ? (attached
       ? { top: anchor.top - (MENU_ATTACH_GAP - 4), bottom: anchor.bottom + (MENU_ATTACH_GAP - 4) }
       : { top: anchor.top, bottom: anchor.bottom }) : null,
     deps: [items.length],
-    onResize: closeFromViewport,
+    onResize: closeFromResize,
     onOutsideScroll: closeFromViewport,
   });
   const placed = top !== null;
@@ -464,6 +469,7 @@ export default function OverflowMenu({
         aria-describedby={triggerDescribedBy}
         title={triggerTitle ?? triggerAriaLabel ?? ariaLabel}
         data-testid={triggerTestId}
+        data-focus-key={triggerFocusKey}
         aria-keyshortcuts={triggerAriaKeyshortcuts}
         className={triggerClassName ?? `relative p-1.5 max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 ${coarseTarget ? "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 " : ""}rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${attached ? "border " : ""}${
           open

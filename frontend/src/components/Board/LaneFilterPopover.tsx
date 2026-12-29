@@ -177,7 +177,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
       const widthChanged = window.innerWidth !== lastWidthRef.current;
       lastWidthRef.current = window.innerWidth;
       if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
-      onClose(false);
+      onClose(!!panelRef.current?.contains(document.activeElement));
     },
     onOutsideScroll: () => onClose(false),
   });

@@ -1,3 +1,5 @@
+import SingleSelectDropdown from '../components/Common/SingleSelectDropdown'
+import { act } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -176,5 +178,54 @@ describe('LanesMenu (#3124)', () => {
     await user.click(trigger())
     await user.click(panel().getByRole('button', { name: 'Save as board order…' }))
     expect(screen.getByTestId('lanes-menu-panel')).toHaveAttribute('hidden')
+  })
+})
+
+describe('LanesMenu closed by a resize (#3593)', () => {
+  const resize = () => act(() => { window.dispatchEvent(new Event('resize')) })
+  const picker = <SingleSelectDropdown label="Then by" portalMenu options={[{ value: 'a', label: 'Alpha' }]} selected={null} onChange={() => {}} />
+
+  it('moves focus from inside the panel, where the order popover sits, to the trigger', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    panel().getByRole('button', { name: 'Board order' }).focus()
+    resize()
+    expect(screen.queryByRole('dialog', { name: 'Lanes' })).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('counts a menu that the panel portaled elsewhere as inside it', async () => {
+    const user = userEvent.setup()
+    setup({ laneOrder: picker })
+    await user.click(trigger())
+    await user.click(panel().getByRole('button', { name: 'Then by' }))
+    screen.getByRole('menuitem', { name: 'Alpha' }).focus()
+    expect(screen.getByRole('dialog', { name: 'Lanes' })).not.toContainElement(document.activeElement as HTMLElement)
+    resize()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('hands focus to the trigger when a phone sheet is widened to the desktop layout', async () => {
+    const user = userEvent.setup()
+    const props = { label: 'Lanes', laneCount: 3, cardCount: 29, inProgress: 12, isAdmin: true, allCollapsed: false, allExpanded: true, onCollapseAll: vi.fn(), onExpandAll: vi.fn() }
+    const view = render(<LanesMenu {...props} phone />)
+    await user.click(trigger())
+    panel().getByRole('button', { name: 'Collapse all' }).focus()
+    view.rerender(<LanesMenu {...props} phone={false} />)
+    expect(screen.queryByRole('dialog', { name: 'Lanes' })).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    const user = userEvent.setup()
+    setup()
+    const other = document.body.appendChild(document.createElement('input'))
+    await user.click(trigger())
+    other.focus()
+    resize()
+    expect(screen.queryByRole('dialog', { name: 'Lanes' })).toBeNull()
+    expect(other).toHaveFocus()
+    other.remove()
   })
 })

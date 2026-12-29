@@ -514,3 +514,26 @@ describe('OverflowMenu — 44px rows on a phone (#3201)', () => {
     expect(menu.className).toMatch(/\[&_\[role\^=menuitem\]\]:min-h-11/)
   })
 })
+
+describe('OverflowMenu closed by a resize (#3593)', () => {
+  const open = async () => {
+    render(<><input aria-label="other" /><OverflowMenu items={[item('a', 'Alpha')]} /></>)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Board actions' }))
+  }
+
+  it('moves focus from inside the menu to the kebab', async () => {
+    await open()
+    screen.getByRole('menuitem', { name: 'Alpha' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Board actions' })).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    await open()
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

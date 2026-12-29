@@ -259,3 +259,26 @@ describe("SavedFiltersDropdown menu (#1482)", () => {
     expect(screen.getByPlaceholderText(/filter name/i)).toBeInTheDocument();
   });
 });
+
+describe('AnchoredMenuPanel closed by a resize (#3593)', () => {
+  const open = async () => {
+    render(<><input aria-label="other" /><CheckboxDropdown label="Label" options={OPTIONS} selected={[]} onChange={() => {}} /></>)
+    await userEvent.setup().click(screen.getByRole("button", { name: /label/i }))
+  }
+
+  it("moves focus from inside the menu to its trigger", async () => {
+    await open()
+    expect(screen.getByRole("checkbox", { name: /alpha/i })).toHaveFocus()
+    act(() => { window.dispatchEvent(new Event("resize")) })
+    expect(screen.queryByRole("group", { name: "Label" })).toBeNull()
+    expect(screen.getByRole("button", { name: /label/i })).toHaveFocus()
+  })
+
+  it("leaves focus that was elsewhere alone", async () => {
+    await open()
+    screen.getByRole("textbox", { name: "other" }).focus()
+    act(() => { window.dispatchEvent(new Event("resize")) })
+    expect(screen.queryByRole("group", { name: "Label" })).toBeNull()
+    expect(screen.getByRole("textbox", { name: "other" })).toHaveFocus()
+  })
+})

@@ -251,3 +251,27 @@ describe('ConnectionStatus on phones (#2348)', () => {
     expect(container.querySelector('[role="status"]')).toBeNull()
   })
 })
+
+describe('ConnectionStatus panel closed by a resize (#3593)', () => {
+  const trigger = () => screen.getByRole('button', { name: /Real-time updates active/i })
+  const open = async () => {
+    vi.useRealTimers()
+    render(<><input aria-label="other" /><ConnectionStatus status="connected" lastEventAt={Date.now()} onRefresh={() => {}} /></>)
+    await userEvent.setup().click(trigger())
+  }
+
+  it('moves focus from inside the panel to the status button', async () => {
+    await open()
+    screen.getByRole('button', { name: 'Refresh board' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    await open()
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

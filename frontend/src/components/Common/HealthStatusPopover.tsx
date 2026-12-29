@@ -29,6 +29,8 @@ import { focusSurvivor } from "../../utils/focusSurvivor";
 type Draft = HealthStatus | "inherit";
 
 export interface HealthStatusPopoverProps extends HealthFields, Partial<HealthAttribution> {
+  /** Id of the dialog, so the trigger's `aria-controls` can name it. */
+  id?: string;
   /**
    * `"swimlane"` (#2243): no Inherit choice (parentName is always null, so the
    * reset is "No status") and a line saying the lane is separate from the
@@ -214,7 +216,7 @@ function RadioCard({ name, value, checked, onSelect, shape, label, description, 
  * the state line but never the draft.
  */
 export default function HealthStatusPopover({
-  entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false, phoneSheet = false, phoneScope = "app",
+  id, entityKind, entityName, parentName, anchorRect, triggerRef, onDismiss, onSave, attached = false, phoneSheet = false, phoneScope = "app",
   mode: requestedMode = "detailed", onConfirm, fetchHistory, readOnly = false, datePrefs, reviewCue = null,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at, health_status_changed_by, health_status_note, health_status_origin,
@@ -431,6 +433,7 @@ export default function HealthStatusPopover({
       : notch}
     <div
       ref={panelRef}
+      id={id}
       role="dialog"
       tabIndex={-1}
       aria-modal={sheet || undefined}
