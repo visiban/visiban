@@ -283,7 +283,7 @@ If a `transfers` item is malformed (missing or non-integer `board_id` or `transf
 
 ### `POST /api/v1/admin/users/{id}/clear-lockout/`
 
-Clear the target user's per-account login lockout early. The `login_failed` lockout (5 failed login or password-change attempts / 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting)) normally expires on its own. This endpoint lets a site admin lift it at once, for a user who can't wait and either can't complete a password reset (the other early-recovery path, which clears it automatically) or has no need to change their password.
+Clear the target user's per-account login lockout early. The `login_failed` lockout (5 failed login, password-change or password-confirmation attempts / 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting)) normally expires on its own. This endpoint lets a site admin lift it at once, for a user who can't wait and either can't complete a password reset (the other early-recovery path, which clears it automatically) or has no need to change their password.
 
 **Permission:** `IsSiteAdmin`. Only a superuser can clear the lockout of a superuser account (`400` otherwise).
 
