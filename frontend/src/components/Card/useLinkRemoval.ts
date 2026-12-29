@@ -9,6 +9,7 @@ import { deleteCardReference } from "../../api/cards";
 import { useToast } from "../../contexts/useToast";
 import { REMOVE_UNDO_MS, itemTitle } from "./linksAndFilesItems";
 import type { LinkItem } from "./linksAndFilesItems";
+import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 interface Pending {
   items: LinkItem[];
@@ -47,6 +48,8 @@ export function useLinkRemoval(
   cardId: number,
   /** Sends a file's DELETE and updates the card's count; rejects on failure. */
   onRemoveAttachment: (id: number) => Promise<void>,
+  /** A DELETE refused after the sheet closed (#3528). */
+  onLateFailure: ReportActionFailure,
 ): LinkRemoval {
   const toast = useToast();
   const [pendingItems, setPendingItems] = useState<LinkItem[]>([]);
@@ -56,6 +59,8 @@ export function useLinkRemoval(
   const listener: LinkRemoval["listener"] = useRef(null);
   const removeAttachmentRef = useRef(onRemoveAttachment);
   removeAttachmentRef.current = onRemoveAttachment;
+  const lateFailureRef = useRef(onLateFailure);
+  lateFailureRef.current = onLateFailure;
   const toastKey = `links-remove:${cardId}`;
   const label = (items: LinkItem[]) => (items.length > 1 ? `${items.length} files` : items.length ? itemTitle(items[0]) : "");
   const mounted = useRef(true);
@@ -68,6 +73,8 @@ export function useLinkRemoval(
   };
   const failure = (item: LinkItem) => `Failed to remove ${itemTitle(item)}. Please try again.`;
 
+  const reportLate = (item: LinkItem, err: unknown) => lateFailureRef.current(`“${itemTitle(item)}” not removed`, err);
+
   const commit = async (items: LinkItem[]) => {
     if (current.current?.items === items) {
       listener.current?.settling();
@@ -77,7 +84,8 @@ export function useLinkRemoval(
     await Promise.all(items.map(async (item) => {
       try {
         await send(item);
-      } catch {
+      } catch (err) {
+        if (!mounted.current) reportLate(item, err);
         unhide(item.key);
         setError(failure(item));
       }
@@ -95,9 +103,9 @@ export function useLinkRemoval(
     listener.current?.undone(p.items[0].key);
   };
 
-  // No sheet left to offer Undo on: send now, and report a failure as a toast.
+  // No sheet left to offer Undo on: send now, and report a failure as a toast naming the card.
   const sendNow = (items: LinkItem[]) => {
-    for (const item of items) void send(item).catch(() => toast.notify({ variant: "danger", title: failure(item) }));
+    for (const item of items) void send(item).catch((err: unknown) => reportLate(item, err));
   };
 
   const remove = (...items: LinkItem[]) => {

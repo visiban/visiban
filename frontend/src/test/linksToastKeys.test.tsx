@@ -26,7 +26,7 @@ const host: UploadHost = {
 };
 
 function Removal() {
-  const removal = useLinkRemoval(1, 3, () => Promise.resolve());
+  const removal = useLinkRemoval(1, 3, () => Promise.resolve(), () => {});
   useEffect(() => { live.removal = removal; });
   return null;
 }

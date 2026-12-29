@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import type { CardAttachment, CardReference } from "../types";
 import { useState } from "react";
 import type { LinksCommand } from "../components/Card/LinksAndFiles";
@@ -14,7 +14,6 @@ vi.mock("../api/cards", () => ({
 }));
 
 import * as api from "../api/cards";
-import { ToastContext } from "../contexts/useToast";
 import LinksAndFiles from "../components/Card/LinksAndFiles";
 import { useLinkRemoval } from "../components/Card/useLinkRemoval";
 import { REMOVE_UNDO_MS, fileHref, formatSize, sortItems, metaSource } from "../components/Card/linksAndFilesItems";
@@ -43,12 +42,14 @@ function att(over: Partial<CardAttachment> = {}): CardAttachment {
 
 type HostProps = Omit<React.ComponentProps<typeof LinksAndFiles>, "removal"> & {
   onRemoveAttachment: (id: number) => Promise<void>;
+  /** The sheet's report for a removal refused after it closed (#3528). */
+  onRemovalLateFailure?: (failed: string, err: unknown) => void;
   /** Stands in for the sheet's tab switch, which unmounts the list only. */
   hideList?: boolean;
 };
 
-function Host({ onRemoveAttachment, hideList, ...props }: HostProps) {
-  const removal = useLinkRemoval(props.boardId, props.cardId, onRemoveAttachment);
+function Host({ onRemoveAttachment, onRemovalLateFailure = () => {}, hideList, ...props }: HostProps) {
+  const removal = useLinkRemoval(props.boardId, props.cardId, onRemoveAttachment, onRemovalLateFailure);
   return hideList ? null : <LinksAndFiles {...props} removal={removal} />;
 }
 
@@ -306,21 +307,15 @@ describe("LinksAndFiles", () => {
     expect(screen.getByText("Too big.")).toBeInTheDocument();
   });
 
-  it("raises a danger toast when the DELETE sent on sheet close fails", async () => {
+  it("reports a DELETE sent on sheet close that fails (#3528)", async () => {
     vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
     vi.mocked(api.deleteCardReference).mockRejectedValue(new Error("boom"));
-    const notify = vi.fn();
-    const { props } = setup();
-    cleanup();
-    const view = render(
-      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}><Host {...props} /></ToastContext.Provider>,
-    );
+    const report = vi.fn();
+    const view = setup({ onRemovalLateFailure: report });
     fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     view.unmount();
-    await waitFor(() => expect(notify).toHaveBeenCalledWith(
-      { variant: "danger", title: "Failed to remove Affected tenants. Please try again." },
-    ));
+    await waitFor(() => expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error)));
   });
 
   it("the add form moves to Title only on a pasted link, never on blur", async () => {

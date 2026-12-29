@@ -71,7 +71,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { ChangedElsewhereError, fieldSaveFailureReason, lateSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -1311,6 +1311,20 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     showFieldSaveError(subject, err);
     lateFailureOf.current = key;
   };
+  /**
+   * #3528: see `ReportActionFailure`. A section calls this only once its own inline message is unmounted; the
+   * handlers here call it only once the sheet is, so an open sheet never gets a second message.
+   */
+  const reportActionFailure: ReportActionFailure = (failed, err, reason) => {
+    const why = reason ?? fieldSaveFailureReason(err, "card", viewerIsAdmin);
+    if (!mountedRef.current) {
+      toast.notify(lateActionFailureToast(card, failed, why));
+      return;
+    }
+    lateFailureOf.current = null;
+    setFieldSaveError(`${failed}. ${why}`);
+    setFieldSaveFailures((n) => n + 1);
+  };
   const reportLateCustomField = (definitionId: number, err: unknown) =>
     reportLateFailure(`field:${definitionId}`, board.custom_field_definitions?.find((d) => d.id === definitionId)?.name ?? "the field", err);
   /**
@@ -1405,6 +1419,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // minimum, so an overdue date is not shown as invalid.
   const dueDateMin = localCard.due_date ? undefined : todayInTimezone(userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+  // The sentences of a failed description and weight save, for the header when the Card tab is not open (#3528).
+  const [descFailure, setDescFailure] = useState<string | null>(null);
+  const [weightFailure, setWeightFailure] = useState<string | null>(null);
   const saveWeight = async (weight: number) => {
     setWeightLimitRefused(false);
     try {
@@ -1416,6 +1433,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
+      setWeightFailure(`Couldn't save the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
       throw err;
     }
   };
@@ -1687,8 +1705,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     labelCreateInFlight.current = true;
     setLabelError(null);
     const color = colorOverride ?? newLabelColor;
+    let created = false;
     try {
       const label = await createLabel(board.id, { name: newLabelName.trim(), color });
+      created = true;
       // Do not call onLabelAdded here — the WebSocket label.created broadcast is
       // the source of truth for board.labels and will add it once. Calling it here
       // too produces a duplicate label in the board's label list.
@@ -1697,7 +1717,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setNewLabelName("");
       focusNewLabelTriggerRef.current = true;
       setAddingLabel(false);
-    } catch {
+    } catch (err) {
+      // #3528. A label that was made but not put on the card is reported by `save`.
+      if (!created && !mountedRef.current) reportActionFailure("Label not created", err);
       setLabelError("Failed to create label. Only board admins can create labels.");
     } finally {
       labelCreateInFlight.current = false;
@@ -1736,6 +1758,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       finishCommentPost(commentKey, commentBody, false);
       // Typed text is kept so the user can retry without retyping. A refusal
       // that says why (the card's comment cap, #2376) is shown as sent.
+      // With the sheet closed (#3528) the draft is still stored for this card: only the message is missing.
+      if (!mountedRef.current) reportActionFailure("Comment not posted", err, refusalDetail(err) ?? undefined);
       setCommentError(refusalDetail(err) ?? "Could not post comment.");
     } finally {
       commentInFlight.current = false;
@@ -1828,7 +1852,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   };
 
   // Held here, not in the list: the list unmounts on a tab switch.
-  const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment);
+  const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment, reportActionFailure);
   // Paste, drop and the phone Add sheet (#2895): held here so an upload in flight survives a tab switch.
   const cardUploads = useCardUploads({
     cardId: card.id,
@@ -2131,6 +2155,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // own rules and keep `canEdit`. An unknown user or creator denies.
   const canEditContent = canEdit && canEditCardContent(localCard, currentUser?.id, canModifyInDemo);
   const readOnlyNoteId = `card-readonly-${card.id}`;
+  // #3528: a checklist, description or weight failure says so inside the Card tab. On another tab the same failure is
+  // shown under the header instead, so only one of the two is ever on screen.
+  const offCardTabError = tab === "details" ? null
+    : checklistError !== null ? `Checklist: ${checklistError}`
+      : descStatus === "error" ? descFailure
+        : weightStatus === "error" || weightLimitReason !== null ? weightFailure : null;
+  const headerError = fieldSaveError ?? offCardTabError;
   const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.
   // A UI restriction only: the demo fence would allow the archive itself.
@@ -3313,7 +3344,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
         {/* The key is inside the slot: a repeat of the same message is a new node in an alert that was already there. */}
-        <p role="alert" data-testid={fieldSaveError ? "card-field-save-error" : undefined} className={fieldSaveError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{fieldSaveError && <span key={fieldSaveFailures}>{fieldSaveError}</span>}</p>
+        <p role="alert" data-testid={headerError ? "card-field-save-error" : undefined} className={headerError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{headerError && <span key={fieldSaveFailures}>{headerError}</span>}</p>
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -3434,7 +3465,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   the canvas "The child's side". Renders nothing on a parent
                   board, or with no parent and nothing to link to. Reads the
                   live `card`, whose `parent` the store refreshes. */}
-              <CardParentSection board={board} card={card} canEdit={canEdit} demoMode={demoMode} />
+              <CardParentSection board={board} card={card} canEdit={canEdit} demoMode={demoMode} onLateFailure={reportActionFailure} />
 
               {/* Manual blocked state (#1149): first in the body, because a
                   blocked card's most important fact is that it is blocked. */}
@@ -3673,6 +3704,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     // "error" on failure — it never rejects itself.
                     const saved = save({ description: md });
                     void descRunSave(saved);
+                    saved.catch((err: unknown) => setDescFailure(`Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`));
                     // The editor removes "Remove file" images only once this resolves (#3309).
                     return saved;
                   }}
@@ -4228,6 +4260,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
               {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}
               <LinksAndFiles
+                onLateFailure={reportActionFailure}
                 boardId={board.id}
                 cardId={localCard.id}
                 externalRef={localCard.external_ref ?? null}
@@ -4280,6 +4313,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   and renders nothing at all for a reader with no relations to
                   read. */}
               {cardSections.relations && <CardRelationsSection
+                onLateFailure={reportActionFailure}
                 board={board}
                 card={localCard}
                 canEdit={canEdit}
@@ -4362,6 +4396,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             </div>
           ) : tab === "children" ? (
             <CardChildrenTab
+              onLateFailure={reportActionFailure}
               board={board}
               currentUserId={currentUser?.id}
               cardId={card.id}
@@ -4489,6 +4524,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                               onDiscardImages={discardInline}
                               removedImageIds={removedInlineIds}
                               onSave={(body) => handleEditComment(c.id, body)}
+                              onLateFailure={reportActionFailure}
                               onCancel={() => setEditingCommentId(null)}
                             />
                           ) : (

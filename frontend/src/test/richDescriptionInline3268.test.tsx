@@ -378,7 +378,7 @@ describe("description editor, Remove file feeds the removed-id sync", () => {
   const att = { type: "attachment", key: "a42", att: SHOT } as unknown as LinkItem;
   const live: { removal: LinkRemoval | null } = { removal: null };
   function Probe() {
-    const removal = useLinkRemoval(1, 3, () => Promise.resolve());
+    const removal = useLinkRemoval(1, 3, () => Promise.resolve(), () => {});
     useEffect(() => { live.removal = removal; });
     return <span data-testid="ids">{hiddenAttachmentIds(removal.hidden).join(",")}</span>;
   }
@@ -399,7 +399,7 @@ describe("description editor, Remove file feeds the removed-id sync", () => {
   it("a removal asked for after the sheet closed is sent at once (#3309)", () => {
     const send = vi.fn(() => Promise.resolve());
     function Sheet() {
-      const removal = useLinkRemoval(1, 3, send);
+      const removal = useLinkRemoval(1, 3, send, () => {});
       useEffect(() => { live.removal = removal; });
       return null;
     }

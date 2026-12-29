@@ -58,6 +58,18 @@ export const lateSaveFailureToast = (card: { id: number; title: string }, what: 
   key: `late-save:${card.id}:${what}`, variant: "danger", title: `${what} not saved on “${card.title}”`, message: fieldSaveFailureReason(err, "card", isAdmin),
 });
 
+/**
+ * Reports a card action (not a field edit) that failed where its own inline message is gone (#3528).
+ * `failed` says which action, e.g. "Relation not removed"; `reason` overrides the sentence made from `err`.
+ * CardDetail provides it: a toast naming the card when the sheet is closed, else the line under its header.
+ */
+export type ReportActionFailure = (failed: string, err: unknown, reason?: string) => void;
+
+/** The toast for such a failure once the sheet is closed. */
+export const lateActionFailureToast = (card: { id: number; title: string }, failed: string, reason: string): ToastInput => ({
+  key: `late-action:${card.id}:${failed}`, variant: "danger", title: `${failed} on “${card.title}”`, message: reason,
+});
+
 /** The same for a swimlane's settings, which are saved all at once (#3508). */
 export const lateLaneSaveFailureToast = (lane: { id: number; name: string }, err: unknown): ToastInput => ({
   key: `late-lane-save:${lane.id}`, variant: "danger", title: `Changes not saved on “${lane.name}”`, message: fieldSaveFailureReason(err, "swimlane"),

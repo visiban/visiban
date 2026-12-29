@@ -3,6 +3,8 @@ import type { CardAttachment, CardComment, EffectiveBoardMember } from "../../ty
 import RichCommentEditor from "./RichCommentEditor";
 import DiscardDraftQuestion from "./DiscardDraftQuestion";
 import { plainToMarkdown } from "../../utils/richComment";
+import { useLateFailure } from "../../hooks/useLateFailure";
+import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 interface CommentEditFormProps {
   initialBody: string;
@@ -19,6 +21,8 @@ interface CommentEditFormProps {
   onDiscardImages?: (ids: number[]) => void;
   /** Attachment ids deleted since (an upload's Undo): their images leave the draft (#3268). */
   removedImageIds?: ReadonlySet<number>;
+  /** A save refused after this form closed (#3528). */
+  onLateFailure?: ReportActionFailure;
 }
 
 /** The server's reason for refusing the body (a 400 on `body`), else null. */
@@ -35,8 +39,9 @@ function bodyRefusal(err: unknown): string | null {
  */
 export default function CommentEditForm({
   initialBody, initialFormat = "markdown", onSave, onCancel, members, attachments, onUploadImage, onUploadFiles, onDiscardImages,
-  removedImageIds,
+  removedImageIds, onLateFailure,
 }: CommentEditFormProps) {
+  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure("Comment edit not saved", err, bodyRefusal(err) ?? undefined)));
   const [draft, setDraft] = useState(() => (initialFormat === "markdown" ? initialBody : plainToMarkdown(initialBody)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +71,7 @@ export default function CommentEditForm({
     setSaving(true);
     setError(null);
     try {
-      await onSave(draft);
+      await send(draft);
     } catch (err) {
       // A refused body says why (an image whose file was removed since): retrying would not help.
       setError(bodyRefusal(err) ?? "Couldn't save your edit. Please try again.");

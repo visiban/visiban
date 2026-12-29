@@ -8,6 +8,8 @@ import { descriptionDraftBlocks } from "./descriptionDraftGuard";
 import ParentCardPicker from "./ParentCardPicker";
 import { parentSingular } from "../../utils/parentItemNames";
 import { LINKED_CARD_HIDDEN, LINKED_CARD_HIDDEN_DETAIL, requestCardParentRefetch } from "./cardParent";
+import { useLateFailure } from "../../hooks/useLateFailure";
+import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 interface Props {
   board: BoardFull;
@@ -17,6 +19,8 @@ interface Props {
   canEdit: boolean;
   /** Hosted demo (#1193): the link writes are not on DEMO_ALLOWED_WRITES. */
   demoMode?: boolean;
+  /** An unlink refused after this row unmounted (#3528). */
+  onLateFailure?: ReportActionFailure;
 }
 
 
@@ -36,7 +40,11 @@ const UNLINK_CLASS =
  * the link can be restored from the picker. It edits only this card, so it is
  * offered for a parent the viewer can't open too.
  */
-export default function CardParentSection({ board, card, canEdit, demoMode = false }: Props) {
+export default function CardParentSection({ board, card, canEdit, demoMode = false, onLateFailure }: Props) {
+  const unlinkParent = useLateFailure(unlinkCardParent, onLateFailure && ((err) => {
+    // 404: there was no parent left to unlink, which is what was asked.
+    if ((err as { response?: { status?: number } })?.response?.status !== 404) onLateFailure("Parent not unlinked", err);
+  }));
   const inRouter = useInRouterContext();
   const { notify, dismiss } = useToast();
   // A leftover parent on a board whose switch was turned off (#2446) is a parent, not a child: the
@@ -159,7 +167,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
     setError(null);
     focusFallback.current = headingRef.current?.closest<HTMLElement>('[role="dialog"][tabindex]') ?? null;
     try {
-      await unlinkCardParent(board.id, card.id);
+      await unlinkParent(board.id, card.id);
       focusAfterUnlink.current = true;
       setOverride({ value: null, base: storeParent });
       requestCardParentRefetch([card.id]);
