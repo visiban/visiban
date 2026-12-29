@@ -439,6 +439,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const commitmentButton = (compact: boolean) => (
     <Tooltip content="Commitment point: cycle time and age start here" disabled={commitmentRect !== null}>
       <button
+        data-focus-key={`commitment-point-${column.id}`}
         ref={commitmentTriggerRef}
         type="button"
         aria-label="About the commitment point"

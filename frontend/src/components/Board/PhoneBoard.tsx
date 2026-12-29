@@ -560,6 +560,7 @@ export default function PhoneBoard({
               {/* Text-xs, not the canvas's 13px: frontend/CLAUDE.md § Typography sets 12px as the floor and has no 13px step.
                   The 44px target is negative margins on a text-height button, so the line gains no height. */}
               <button
+                data-focus-key={`commitment-point-${column.id}`}
                 ref={commitmentTriggerRef}
                 type="button"
                 data-testid="phone-clock-starts-here"

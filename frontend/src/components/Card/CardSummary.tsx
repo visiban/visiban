@@ -822,6 +822,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
+                        // A second press keeps the open editor: reopening it would keep the old draft against a new base (#2921).
+                        if (quickEdit?.fieldId === definition.id) return;
                         quickEditTrigger.current = e.currentTarget;
                         openEditor(definition.id, liveValueOf(definition.id), e.currentTarget.getBoundingClientRect());
                       }}
