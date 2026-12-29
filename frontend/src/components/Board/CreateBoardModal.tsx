@@ -315,7 +315,7 @@ export default function CreateBoardModal({ onConfirm, onCancel, user, hasNoBoard
                             <span className="text-fg text-sm font-medium">{blankTemplate.name}</span>
                             <p className="text-fg-tertiary text-xs leading-snug mt-0.5">{blankTemplate.description}</p>
                           </div>
-                          <span className="text-fg-muted text-xs flex-shrink-0">No preset columns</span>
+                          <span className="text-fg-tertiary text-xs flex-shrink-0">No preset columns</span>
                           {/* Reserved slot so selecting the row does not shift its text. */}
                           <SelectedCheck selected={isSelected} testId="template-selected-mark" slotClassName="w-3.5 h-3.5 shrink-0 flex items-center justify-center text-info" iconClassName="w-3.5 h-3.5" />
                         </label>

@@ -102,7 +102,7 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
                 />
                 <div>
                   <span className="text-sm text-fg font-medium">{fmt.toUpperCase()}</span>
-                  <p className="text-xs text-fg-muted mt-0.5">
+                  <p className="text-xs text-fg-tertiary mt-0.5">
                     {EXPORT_FORMAT_HELP[fmt]}
                   </p>
                 </div>

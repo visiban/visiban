@@ -1184,3 +1184,15 @@ describe('teal and cyan avatar initials (#3572)', () => {
     expect(worst).toBeGreaterThanOrEqual(floor)
   })
 })
+
+// #3586: the description line of a selected option card. fg-muted is under AA there in dark.
+describe('option card description on the selected fill (#3586)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: fg-tertiary holds 4.5:1 on primary-emphasis/10 over a raised surface', (_n, block) => {
+    const tint = rgbOf(block, 'primary-emphasis')
+    const fill = rgbOf(block, 'surface-raised').map((v, i) => 0.1 * tint[i] + 0.9 * v)
+    expect(ratio(rgbOf(block, 'fg-tertiary'), fill)).toBeGreaterThanOrEqual(4.5)
+  })
+})

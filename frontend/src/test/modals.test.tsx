@@ -317,6 +317,7 @@ describe('CreateBoardModal', () => {
     await user.click(salesLabel)
     expect(within(salesLabel).getByTestId('template-selected-mark')).toBeInTheDocument()
     expect(screen.getAllByTestId('template-selected-mark')).toHaveLength(1)
+    expect(screen.getByText('No preset columns')).toHaveClass('text-fg-tertiary') // #3586
     const blankLabel = screen.getByText('No preset columns').closest('label')!
     await user.click(blankLabel)
     expect(within(blankLabel).getByTestId('template-selected-mark')).toBeInTheDocument()

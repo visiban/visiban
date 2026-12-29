@@ -116,7 +116,7 @@ export default function TrelloReviewStep({
                 <li key={`${u.kind}-${i}`}>{unmappableLine(u.kind, u.count)}</li>
               ))}
             </ul>
-            <p className="text-xs text-fg-muted mt-1.5">Everything else will import normally.</p>
+            <p className="text-xs text-fg-secondary mt-1.5">Everything else will import normally.</p>
           </div>
         </div>
       )}

@@ -2640,7 +2640,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       />
                       <div>
                         <span className="text-sm text-fg font-medium">{fmt.toUpperCase()}</span>
-                        <p className="text-xs text-fg-muted mt-0.5">
+                        <p className="text-xs text-fg-tertiary mt-0.5">
                           {EXPORT_FORMAT_HELP[fmt]}
                         </p>
                       </div>
@@ -2895,7 +2895,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           />
                           <span className="flex-1">
                             <span className="block text-sm text-fg font-medium">{label}</span>
-                            <span className="block text-xs text-fg-muted mt-0.5">{description}</span>
+                            <span className="block text-xs text-fg-tertiary mt-0.5">{description}</span>
                           </span>
                         </label>
                       );
@@ -2992,7 +2992,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                               />
                               <span className="flex-1">
                                 <span className="block text-sm text-fg font-medium">{label}</span>
-                                <span className="block text-xs text-fg-muted mt-0.5">{description}</span>
+                                <span className="block text-xs text-fg-tertiary mt-0.5">{description}</span>
                               </span>
                             </label>
                           );
@@ -3036,7 +3036,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           />
                           <span className="flex-1">
                             <span className="block text-sm text-fg font-medium">{label}</span>
-                            <span className="block text-xs text-fg-muted mt-0.5">{description}</span>
+                            <span className="block text-xs text-fg-tertiary mt-0.5">{description}</span>
                           </span>
                         </label>
                       );
