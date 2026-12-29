@@ -374,6 +374,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
         ```
 
         For each account listed, set **Email address** on the user in the Django admin to the address the person uses. If that is already `account_email`, there is nothing to do.
+    - **Accounts without a primary address are cleaned too.** The query above does not list an account that has no primary address but has a never-confirmed one other than its email. The migration deletes that address and makes the account's email the primary one. The user can add the address again.
     - **With `EMAIL_VERIFICATION=mandatory`, the current address must be confirmed before the next sign-in.** If the migration removes an account's only confirmed address, the person cannot sign in, with a provider or a password, until the current address is confirmed. Signing in with the provider sends the confirmation mail to that address; the password form on the sign-in page only refuses. Check before you upgrade that Visiban can send mail and that each address in the list above is one the person can read. A superuser can also confirm an address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. Enter addresses in lowercase: in this mode the sign-in page refuses the password of an account whose **Email address** contains capital letters, even once it is confirmed. Changing only the case keeps the address confirmed.
     - **Accounts with a blank email, with `EMAIL_VERIFICATION=mandatory`.** The migration skips them, because there is no address to send a confirmation to. They keep their old addresses. Find them, before or after the upgrade, with:
 
@@ -393,7 +394,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Confirmed secondary addresses are kept,** because they cannot be told apart from ones a user added on purpose. A user who no longer controls one should remove it on the `/accounts/email/` page.
     - **Rolling upgrades.** An email changed while a 1.2.0 pod is still serving can leave the previous address behind again. Changing the password removes it if it was never confirmed; changing the email again removes it either way.
     - **Rolling back.** The deleted rows are not restored; 1.2.0 works without them.
-    - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice.
+    - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice, and removes only what became out of date in between.
 
 !!! note "Setting a password cancels a waiting email change"
     Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.

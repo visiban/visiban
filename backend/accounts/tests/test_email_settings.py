@@ -21,10 +21,11 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework import status
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from accounts.admin_views import EMAIL_TEST_ERROR_DETAILS
-from accounts.models import AdminActionLog, SiteEmailSetting, User
+from accounts.models import AdminActionLog, PersonalAccessToken, SiteEmailSetting, User
 from boards.tests.test_move_schema_contract import _openapi3_nullable_to_jsonschema
 from visiban.crypto import (
     SecretDecryptionError,
@@ -863,6 +864,38 @@ class EmailSettingsSuperuserOnlyTests(TestCase):
                 request = getattr(factory, method)(SETTINGS_URL)
                 request.user = user
                 self.assertTrue(perm.has_permission(request, None), method)
+
+    def test_permission_class_refuses_a_request_without_a_user(self):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.test import APIRequestFactory
+
+        from accounts.permissions import IsSiteAdminReadOrSuperuserWrite
+
+        for user in (None, AnonymousUser()):
+            for method in ("get", "patch"):
+                request = getattr(APIRequestFactory(), method)(SETTINGS_URL)
+                request.user = user
+                self.assertFalse(
+                    IsSiteAdminReadOrSuperuserWrite().has_permission(request, None), (user, method)
+                )
+
+    def test_token_callers_follow_the_same_rule(self):
+        def pat(user, scopes):
+            return PersonalAccessToken.generate(user=user, name="t", scopes=scopes)[1]
+
+        full = ["read", "write", "admin"]
+        for raw, expected in (
+            (pat(self.site_admin, full), status.HTTP_403_FORBIDDEN),
+            (Token.objects.create(user=self.site_admin).key, status.HTTP_403_FORBIDDEN),
+            (pat(self.superuser, ["read", "write"]), status.HTTP_403_FORBIDDEN),
+            (pat(self.superuser, full), status.HTTP_200_OK),
+        ):
+            client = APIClient()
+            client.credentials(HTTP_AUTHORIZATION=f"Token {raw}")
+            response = client.patch(SETTINGS_URL, {"host": "smtp.other.test"}, format="json")
+            self.assertEqual(response.status_code, expected)
+            stored = "smtp.other.test" if expected == status.HTTP_200_OK else ""
+            self.assertEqual(SiteEmailSetting.get().host, stored)
 
     def test_non_admin_read_gets_the_site_admin_message(self):
         member = User.objects.create_user(username="plain", email="p@visiban.test", password="pw")
