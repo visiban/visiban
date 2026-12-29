@@ -383,7 +383,8 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
   required job and a new `manual` job missing from the exemptions. The guard reads its lists
   from the tagged commit, so fix them on `main` and cut a **new** tag. A patch release from a
   `release/X.Y` branch cannot do that; see the next bullet.
-- **A refused patch release reuses its version.** The next patch number needs a green guard on
+- **A refused patch release reuses its version.** Try a retry of the failed job and then the
+  guard first. If that cannot clear it: the next patch number needs a green guard on
   this one, and a commit on top of the refused head moves the merge request's diff start. If
   nothing was published: delete the tag, rebuild one branch from the previous release tag with new
   commits (carrying any fix), and release the same number. Steps, including the protection

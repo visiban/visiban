@@ -477,6 +477,7 @@ branch, follow [Recovering a refused patch release](#recovering-a-refused-patch-
 
 ### Recovering a refused patch release
 
+Use this only when retrying the failed job and then the guard cannot clear the refusal.
 A patch line cannot skip a number or fix forward. For `vX.Y.(Z+1)` the guard requires a protected
 `vX.Y.Z` tag with a green guard, which a refused `vX.Y.Z` does not have. A fix committed on top of
 the refused head fails too: that head is already in `release/X.Y`, so the new merge request's diff
@@ -498,6 +499,9 @@ published artifact must never be replaced by different content under the same ve
    diff start. `release/X.Y` has to go back to the commit before the refused merge (the merge
    commit's first parent). This **changes branch protection**: a Maintainer temporarily allows
    force push on `release/X.Y`, resets it, and turns force push off again before anything else.
+   The reset recomputes the merge request's diff, so then run a new pipeline in the merge
+   request and wait for it to finish green before merging. Check that the mirrors took the
+   rewritten branch.
 
 **What the guard checks:**
 
@@ -564,7 +568,7 @@ add the `main-fix` label.
 
 More on some of these refusals:
 
-- **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped. A patch release cannot do that; see [Recovering a refused patch release](#recovering-a-refused-patch-release).
+- **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped. A patch release can retry, but cannot fix forward under a new tag; see [Recovering a refused patch release](#recovering-a-refused-patch-release).
 - **Jobs `canceled`:**
     - The auto-cancel is #2421; see [Superseded pipelines end `canceled`](#superseded-pipelines-end-canceled). The guard still judges the tagged commit, never a newer one.
     - **Retry** re-runs the canceled jobs at the tagged commit. Once it is green, retry `release-main-pipeline-guard` in the tag pipeline.
