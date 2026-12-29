@@ -11,7 +11,7 @@ from unittest import mock
 from boards.models import CustomFieldSet, SwimlaneCustomFieldDefinition
 from boards.serializers import CustomFieldSetSerializer
 from boards.services import lane_field_tiers as tiers
-from boards.tests.test_custom_fields import CustomFieldTestBase, T, _definition
+from boards.tests.test_custom_fields import CustomFieldTestBase
 from boards.views import field_sets as views_field_sets
 
 

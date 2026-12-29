@@ -29,6 +29,7 @@ from ..models import (
     Board, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, CustomFieldValue,
     SwimlaneTrackException,
 )
+from .column_config import as_lists
 
 _Op = ColumnEntryRequirement.Operator
 _FT = CustomFieldDefinition.FieldType
@@ -289,11 +290,19 @@ def snapshot(unmet):
 # ---------------------------------------------------------------------------
 
 class EntryRequirementsInvalid(Exception):
-    """A 400 for the replace-all write; ``errors`` is the response body."""
+    """A 400 for the replace-all write; ``errors`` is the response body.
+
+    Field messages are held in lists, per-index ones included. DRF keeps a
+    dict detail as given, so the view would otherwise render bare strings
+    (#3600). ``detail`` is not a field and stays a string.
+    """
 
     def __init__(self, errors):
-        self.errors = errors
-        super().__init__(errors)
+        self.errors = {
+            key: value if key == "detail" else as_lists(value)
+            for key, value in errors.items()
+        }
+        super().__init__(self.errors)
 
 
 def _clean_operand(operator, raw, index):

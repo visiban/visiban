@@ -37,6 +37,7 @@ from boards.permissions import SITE_ADMIN
 from boards.serializers import ColumnSerializer, PublicColumnSerializer
 from boards.services import cards as card_services
 from boards.services.entry_requirements import applies_in_lane, condition_met
+from boards.services.entry_requirements import EntryRequirementsInvalid, clean_requirements
 from boards.services.errors import EntryRequirementsUnmet, ForceNotPermitted
 
 R = BoardMembership.Role
@@ -449,6 +450,21 @@ class ReplaceAllWriteTests(_Fixture):
             resp = self._client(user).put(url, data, format="json")
         return resp, sent
 
+    def assertListLeaves(self, response):
+        self.assertEqual(response.status_code, 400, response.content)
+        body = response.json()
+        self.assertTrue(body)
+        for value in body.values():
+            for leaf in value.values() if isinstance(value, dict) else [value]:
+                self.assertIsInstance(leaf, list, body)
+                self.assertIsInstance(leaf[0], str, body)
+
+    def test_a_detail_error_stays_a_string(self):
+        # The views reject a non-object body first, so only the service reaches this.
+        with self.assertRaises(EntryRequirementsInvalid) as caught:
+            clean_requirements(board=self.board, column=self.dst, data=[])
+        self.assertEqual(caught.exception.errors, {"detail": "Expected a JSON object."})
+
     def test_admin_saves_first_rows_in_warn_and_broadcasts(self):
         resp, sent = self._put(self.admin, {"requirements": [
             {"field_uid": self.amount.uid, "operator": "gte", "operand": "1000"},
@@ -541,10 +557,18 @@ class ReplaceAllWriteTests(_Fixture):
             {"requirements": [{"operator": "filled"}]},
             {"requirements": [{"field_uid": self.amount.uid, "operator": "filled"}] * 11},
         ]
+        preview = f"/api/v1/boards/{self.board.pk}/columns/{self.dst.pk}/entry-requirements-preview/"
         for data in bad:
             with self.subTest(data=str(data)[:60]):
                 resp, _ = self._put(self.admin, data)
-                self.assertEqual(resp.status_code, 400)
+                self.assertListLeaves(resp)
+                self.assertListLeaves(self._client(self.admin).post(preview, data, format="json"))
+        # The per-row shape: {"requirements": {"<index>": [message]}}.
+        row = {"field_uid": self.amount.uid, "operator": "nope"}
+        resp, _ = self._put(self.admin, {"requirements": [row]})
+        expected = {"requirements": {"0": ["A number field takes: filled, gt, gte, lt, lte."]}}
+        self.assertEqual(resp.json(), expected)
+        self.assertEqual(self._client(self.admin).post(preview, {"requirements": [row]}, format="json").json(), expected)
         multi = CustomFieldDefinition.objects.create(
             board=self.board, name="Tags", field_type="multi_select", position=4, choices_json=["a", "b"],
         )
