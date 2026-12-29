@@ -468,9 +468,8 @@ def reissue_auth_token(user) -> str:
 def disconnect_providers_of_unused_account(user) -> None:
     """Drop the provider links of an account nobody has confirmed or signed in to (#3601).
 
-    A provider sign-up that was never finished can leave a provider link on an
-    account whose address is not confirmed. A password set by reset link,
-    operator or administrator starts such an account over, so the link goes.
+    A password set by reset link, operator or administrator starts such an
+    account over, so the link goes.
 
     The conditions are allauth's own, from its ``finalize_password_reset`` and
     ``wipe_credentials``: email verification is mandatory, the account has
