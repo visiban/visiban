@@ -53,6 +53,21 @@ for var in DB_PASSWORD REDIS_PASSWORD; do
     echo "       connection URL it is placed into. Regenerate it with: openssl rand -hex 32"
     exit 1
   fi
+  # The value .env.example ships is public. A first install is refused. An
+  # existing one only gets a warning, because its database keeps the password it
+  # was created with and refusing would block the upgrade. Existing means this
+  # script has rendered nginx/active.conf.template before, or the database volume
+  # is there (an upgrade from a fresh checkout has only the volume).
+  if [[ "${!var}" == "change-me-in-production" ]]; then
+    if [[ ! -f nginx/active.conf.template ]] \
+      && ! docker volume inspect "${COMPOSE_PROJECT_NAME:-visiban}_pgdata" >/dev/null 2>&1; then
+      echo "ERROR: ${var} in .env is still the placeholder from .env.example."
+      echo "       Generate your own with: openssl rand -hex 32"
+      exit 1
+    fi
+    echo "WARNING: ${var} in .env is still the public placeholder from .env.example."
+    echo "         Change it: see ${var} in docs/administration/secret-rotation.md."
+  fi
 done
 
 TLS_MODE="${TLS_MODE:-letsencrypt}"

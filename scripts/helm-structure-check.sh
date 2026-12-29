@@ -1471,6 +1471,39 @@ check_valkey_auth() {
 }
 
 # ---------------------------------------------------------------------------
+# 11b3. An unprotected bundled Valkey is called out in NOTES.txt (#3346).
+# ---------------------------------------------------------------------------
+# valkey.auth and networkPolicy both default to off so an upgrade changes
+# nothing, which leaves NOTES.txt as the only thing that tells the operator.
+check_valkey_unprotected_notes() {
+  section "11b3. NOTES.txt warns about an unprotected bundled Valkey (#3346)"
+
+  local label want notes bad=0 err
+  err="$(mktemp)"
+  # label|expected line (empty: no Valkey message at all)|helm flags
+  # RENDER_ARGS turns networkPolicy on, so the default is restated here.
+  local case flags
+  for case in \
+    "defaults|WARNING: The bundled Valkey is open|--set networkPolicy.enabled=false" \
+    "networkPolicy only|NOTE: The bundled Valkey has no password|--set networkPolicy.enabled=true" \
+    "password only||--set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
+    "external Valkey||--set valkey.enabled=false --set externalRedis.url=redis://h:6379/0 --set externalRedis.cacheUrl=redis://h:6379/1"; do
+    label="${case%%|*}"; want="${case#*|}"; flags="${want#*|}"; want="${want%%|*}"
+    # shellcheck disable=SC2086
+    if ! notes="$(render_notes "$CHART_UNDER_TEST" $flags 2>"$err")"; then
+      fail "$label: NOTES.txt does not render: $(head -3 "$err" | tr '\n' ' ')"; bad=1; continue
+    fi
+    if [ -n "$want" ]; then
+      grep -qF "$want" <<< "$notes" || { fail "$label: NOTES.txt lacks '$want'"; bad=1; }
+    elif grep -qF 'The bundled Valkey' <<< "$notes"; then
+      fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
+    fi
+  done
+  rm -f "$err"
+  [ "$bad" -eq 0 ] && pass "NOTES.txt warns when the bundled Valkey has no password and no NetworkPolicy, notes the missing password with a NetworkPolicy, and is silent otherwise"
+}
+
+# ---------------------------------------------------------------------------
 # 11c. An external Valkey/Redis password stays in a Secret (#1361).
 # ---------------------------------------------------------------------------
 # The external-instance half of 11b. With valkey.enabled=false and
@@ -2182,6 +2215,7 @@ run_all_checks() {
   check_demo_guards
   check_image_pins
   check_valkey_auth
+  check_valkey_unprotected_notes
   check_external_redis_auth
   check_legacy_redis_alias
   check_email_password_wiring
@@ -2298,6 +2332,8 @@ self_test() {
     "11b backend loses REDIS_URL_PASSWORD|templates/_backend-env.tpl|s/- name: REDIS_URL_PASSWORD/- name: REDIS_PASSWORD/"
     # 11b: a crackable hash of the password comes back as a pod annotation.
     "11b password sha256 in a pod annotation|templates/valkey.yaml|s/checksum\/config: {{ .Values.valkey.commonConfiguration | toString | sha256sum }}/checksum\/config: {{ printf \"%v\" .Values.valkey.auth.password | sha256sum }}/"
+    # 11b3 (#3346): the warning about an unprotected Valkey disappears.
+    "11b3 unprotected Valkey warning removed|templates/NOTES.txt|s/WARNING: The bundled Valkey is open/The bundled Valkey/"
     # 11b: the server starts without --requirepass while clients present one.
     "11b valkey server started without requirepass|templates/valkey.yaml|s/ --requirepass \"\$REDISCLI_AUTH\"'/'/"
     # 11c (#1361): one backend container loses the external password env.

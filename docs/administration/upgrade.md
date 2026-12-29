@@ -425,6 +425,12 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Keep the bucket private.** See [Block public access](media-security.md#block-public-access).
     - **Plan a move to a shared volume.** Use a volume that every replica shares; see [Attachment storage](../architecture/scaling.md#attachment-storage). Back up the bucket first. Stop uploads until the switch is done. Copy the files under `MEDIA_ROOT`, keeping the same relative paths (`attachments/<year>/<month>/...`), then set `STORAGES` back to the default. The copied files and folders must be owned by the user the backend runs as (UID 1001 in the shipped images). There is no tool or tested procedure for this, so try it on a copy first.
 
+!!! note "Warnings about an unprotected Valkey and placeholder passwords"
+    No default changed, and nothing here stops an upgrade.
+
+    - **Helm.** The notes that `helm upgrade` prints warn when the bundled Valkey has neither a password nor a NetworkPolicy. **The upgrade does not turn either on:** follow [Valkey password](../getting-started/kubernetes.md#valkey-password), or set `networkPolicy.enabled=true` if your CNI enforces NetworkPolicy. Turning the password on restarts Valkey and the backend once.
+    - **Compose.** `init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` is still the placeholder from `.env.example`, and refuses it on a first install. To replace it, see [Secret rotation](secret-rotation.md#redis_password).
+
 !!! note "Development Compose ports listen on this machine only"
     Production installs (`docker-compose.prod.yml` and Helm) are not affected. The development files `docker-compose.yml` and `docker-compose.oidc.yml` now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1`. If you connect to one of them from another machine, set [`DEV_BIND_ADDRESS`](../getting-started/installation.md#dev-bind-address) in `.env`. The backend and frontend ports are unchanged.
 

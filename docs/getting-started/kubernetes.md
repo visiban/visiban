@@ -385,10 +385,17 @@ runs without persistence by default. The values it reads:
 
 ### Valkey password
 
-By default the bundled Valkey has no password. Access to it is restricted only
+!!! warning "Protect the bundled Valkey"
+    Only the backend should reach Valkey. With `valkey.auth.enabled` and
+    `networkPolicy.enabled` both off (the chart defaults), every pod in the
+    cluster can. Turn on at least one of the two, and both on a shared cluster.
+    Since 1.2.1 the notes printed by `helm install` and `helm upgrade` warn
+    until you do.
+
+By default the bundled Valkey has no password, so that upgrading an existing
+install changes nothing. Access to it is restricted only
 by the [network policies](#network-policies) below, and those are off by
-default and enforced only by a CNI that implements them. On a shared cluster,
-turn password authentication on. (`docker-compose.prod.yml` always runs Valkey
+default and enforced only by a CNI that implements them. (`docker-compose.prod.yml` always runs Valkey
 with a password.)
 
 Set `valkey.auth.enabled=true` and **exactly one** password source. The install

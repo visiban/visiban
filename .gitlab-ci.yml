@@ -435,6 +435,8 @@ compose-hygiene:
         - nginx/app.conf.template
         - nginx/app-http.conf.template
         - init-prod.sh
+        - .env.example  # scripts/tests/init-prod.test.sh reads its placeholder
+        - scripts/tests/init-prod.test.sh
         - scripts/render-nginx-hsts.sh
         - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -448,6 +450,8 @@ compose-hygiene:
     - bash scripts/check-compose-project-names.sh
     - bash scripts/check-compose-dev-bind.sh --self-test
     - bash scripts/check-compose-dev-bind.sh
+    # init-prod.sh's .env checks, docker stubbed (#3346).
+    - bash scripts/tests/init-prod.test.sh
     - bash scripts/render-nginx-hsts.sh --self-test
     - bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
     # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.
