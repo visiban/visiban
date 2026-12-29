@@ -1111,6 +1111,21 @@ describe('BoardView — the old ?show=children address (#3609)', () => {
     expect(mockSearchParams.get('layout')).toBe(search.split('&')[0].split('=')[1])
   })
 
+  // With no `show` at all, `layout` alone still names the view.
+  it.each([['matrix'], ['cards']])('?layout=%s wins over a remembered Children view', async (layout) => {
+    // Children data is ready to draw, so a restored Children view would show its total.
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null } as never)
+    mockSearchParams = new URLSearchParams(`layout=${layout}`)
+    const board = makeBoard({ cards_can_have_children: true, custom_field_definitions: [dimension] as never })
+    localStorage.setItem(`board:${board.id}:show-mode`, 'children')
+    mockBoardContextValue = makeContext({ board })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(screen.queryByTestId('children-board-total')).toBeNull()
+    expect(screen.queryByTestId('dimension-matrix') !== null).toBe(layout === 'matrix')
+    expect(mockSearchParams.get('layout')).toBe(layout)
+  })
+
   it('a quick filter in ?show= beside layout=children waits for Cards view', async () => {
     vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null } as never)
     mockSearchParams = new URLSearchParams('layout=children&show=overdue')
