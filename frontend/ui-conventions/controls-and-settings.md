@@ -134,6 +134,10 @@ Group the options in a `<fieldset>` with a `<legend>` (`sr-only` when there is n
 
 The action button following a radio group uses the primary variant (`bg-button-primary hover:bg-button-primary-hover text-on-primary`) and its label should reflect the current selection (e.g. "Export JSON" / "Export CSV") to eliminate ambiguity.
 
+## Switch colors (#3535)
+
+Every switch (`Toggle`, `Page/parts` `Switch`, the Child cards row, the filter bar mini switch) draws `bg-switch-thumb` on `bg-primary` (on) or `bg-switch-track-off` (off). The knob is light in both themes (slate-200 dark, white light); never `bg-fg`, which is near-black in light. Knob to track is at least 3:1: 4.2 on / 6.15 off dark, 5.17 on / 4.76 off light. The light off track is slate-500 rather than `bg-surface-active` (white on slate-200 is 1.23:1).
+
 ## Subordinate settings blocks (toggle/checkbox-gated)
 
 When a block of settings is only relevant while a toggle or checkbox directly above it is on (e.g. the Rules & limits section's Hard-WIP-mode options gated by "Enforce WIP limits", or the Display section's personal density radio group gated by "Use my own density"), indent and rule off that block with exactly:

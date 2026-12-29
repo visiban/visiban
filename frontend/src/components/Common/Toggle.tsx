@@ -60,11 +60,11 @@ export function Toggle({ checked, onChange, disabled, ariaDisabled, id, "aria-la
     >
       <span
         className={`relative inline-flex ${lg ? "h-8 w-[52px]" : "h-5 w-9"} shrink-0 items-center rounded-full transition-colors group-focus/toggle:ring-2 group-focus/toggle:ring-primary-emphasis group-focus/toggle:ring-offset-1 ${
-          checked ? "bg-primary" : "bg-surface-active"
+          checked ? "bg-primary" : "bg-switch-track-off"
         }`}
       >
         <span
-          className={`inline-block ${lg ? "h-6 w-6" : "h-3.5 w-3.5"} rounded-full bg-fg shadow transition-transform ${
+          className={`inline-block ${lg ? "h-6 w-6" : "h-3.5 w-3.5"} rounded-full bg-switch-thumb shadow transition-transform ${
             checked ? (lg ? "translate-x-[24px]" : "translate-x-[18px]") : (lg ? "translate-x-[4px]" : "translate-x-[3px]")
           }`}
         />

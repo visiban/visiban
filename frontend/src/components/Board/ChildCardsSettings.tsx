@@ -248,9 +248,9 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
         </span>
         <span
           aria-hidden="true"
-          className={`relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors ${checked ? "bg-primary" : "bg-surface-active"} ${blocked ? "opacity-40" : ""}`}
+          className={`relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors ${checked ? "bg-primary" : "bg-switch-track-off"} ${blocked ? "opacity-40" : ""}`}
         >
-          <span className={`inline-block h-5 w-5 rounded-full bg-fg shadow transition-transform ${checked ? "translate-x-[21px]" : "translate-x-[3px]"}`} />
+          <span className={`inline-block h-5 w-5 rounded-full bg-switch-thumb shadow transition-transform ${checked ? "translate-x-[21px]" : "translate-x-[3px]"}`} />
         </span>
       </button>
       <p id={statusId} data-testid="children-status" className="text-xs text-fg-muted">

@@ -73,6 +73,10 @@ export default {
         "chart-cat-4": "rgb(var(--chart-cat-4) / <alpha-value>)",
         "chart-cat-5": "rgb(var(--chart-cat-5) / <alpha-value>)",
 
+        // Switch parts (#3535).
+        "switch-thumb": "rgb(var(--switch-thumb) / <alpha-value>)",
+        "switch-track-off": "rgb(var(--switch-track-off) / <alpha-value>)",
+
         // Primary CTA fill — darker than `--primary` in light mode (issue #855) so
         // white-on-fill comfortably clears WCAG AAA. Matches `--primary` in dark mode.
         "button-primary": "rgb(var(--button-primary) / <alpha-value>)",

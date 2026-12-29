@@ -329,6 +329,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Column settings dialog (#3115)** — One dialog with a rail of sections (General, Limits & aging, Entering, Completion, Stage), each showing its value and "Edited" as text; one footer Save, discard guard, full-screen sheet on phones. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
+- **Switch colors (#3535)** — A light `bg-switch-thumb` on `bg-primary` / `bg-switch-track-off`, 3:1 in both themes; never `bg-fg`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board-level field chooser settings row (#2275)** — A setting that picks one custom field is one settings row shaped like the toggles around it. → `frontend/ui-conventions/controls-and-settings.md`
 - **Inline description fields (non-RTE)** — Inline-editable plain-text descriptions: a button in view state, textarea on edit, commit on blur. → `frontend/ui-conventions/controls-and-settings.md`

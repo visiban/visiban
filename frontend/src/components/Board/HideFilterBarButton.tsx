@@ -55,9 +55,9 @@ export function FilterBarSwitch({ shown, onToggle, fullWidth = false }: { shown:
           <span
             aria-hidden="true"
             data-testid="filter-bar-switch-track"
-            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors ${shown ? "bg-primary border-primary" : "bg-surface-active border-line-boundary"}`}
+            className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors ${shown ? "bg-primary border-primary" : "bg-switch-track-off border-line-boundary"}`}
           >
-            <span className={`inline-block h-3 w-3 rounded-full bg-fg shadow transition-transform ${shown ? "translate-x-[12px]" : "translate-x-[1px]"}`} />
+            <span className={`inline-block h-3 w-3 rounded-full bg-switch-thumb shadow transition-transform ${shown ? "translate-x-[12px]" : "translate-x-[1px]"}`} />
           </span>
         </button>
       </span>

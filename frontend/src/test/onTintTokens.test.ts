@@ -1227,3 +1227,29 @@ describe('card shadow tokens (#3337)', () => {
     }
   })
 })
+
+// #3535: every switch draws the same light knob, 3:1 on the on and off tracks in both themes.
+describe('switch thumb contrast (#3535)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: the thumb holds 3:1 on both tracks', (_n, block) => {
+    const thumb = rgbOf(block, 'switch-thumb')
+    expect(lum(thumb)).toBeGreaterThan(0.7)
+    for (const track of ['primary', 'switch-track-off']) {
+      expect(ratio(thumb, rgbOf(block, track))).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each([
+    'src/components/Common/Toggle.tsx',
+    'src/components/Page/parts.tsx',
+    'src/components/Board/ChildCardsSettings.tsx',
+    'src/components/Board/HideFilterBarButton.tsx',
+  ])('%s uses the switch tokens', (file) => {
+    const src = readFileSync(file, 'utf8')
+    expect(src).toContain('bg-switch-thumb')
+    expect(src).toContain('bg-switch-track-off')
+    expect(src).not.toMatch(/bg-fg shadow/)
+  })
+})
