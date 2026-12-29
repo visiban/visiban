@@ -1,9 +1,9 @@
 """#1662 — pin the 1.1 -> 1.2 migration graph edges the upgrade path relies on.
 
 accounts 0031 and 0033 depend on django-allauth's
-``account.0009_emailaddress_unique_primary_email``. 1.1.0 and 1.2 both pin
-django-allauth 65.14.3, which ships that migration. If a future allauth pin
-drift removes or renames it, this fails loudly instead of ``migrate`` failing
+``account.0009_emailaddress_unique_primary_email``. 1.1.0 and 1.2.0
+pin django-allauth 65.14.3 and 1.2.1 pins 65.23.4; both ship that migration. If a future allauth
+pin drift removes or renames it, this fails loudly instead of ``migrate`` failing
 with NodeNotFoundError on an operator's install.
 """
 

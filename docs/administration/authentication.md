@@ -49,6 +49,8 @@ Users with a password-based account can reset their own password from the login 
 
 **Older reset links and allauth's pages** — *Changed in 1.2 (#1554).* The server-rendered password-reset pages under `/accounts/password/reset/` (request, done, link, and link-done) now redirect to the app's `/forgot-password` page, so password reset has one implementation. A reset link already sitting in an inbox, which has the form `/accounts/password/reset/key/<uid>-<key>/`, redirects to the app's reset page with the same uid and key and keeps working until it expires; a malformed link under `/accounts/password/reset/key/` redirects to `/forgot-password`. The other pages under `/accounts/` stay mounted on purpose: `login/`, `login/code/confirm/`, `logout/`, `inactive/` and `reauthenticate/` (sign-in, sign-out and the inactive-account flow), `signup/`, `email/` and `confirm-email/` (project overrides or redirects to the app), and the social pages (`3rdparty/*`, its `social/*` aliases, and each configured provider's login and callback routes), which SSO needs. Nothing changes for SSO sign-in or the reset email sent from the app.
 
+*Changed in 1.2.1.* Also mounted: `reauthenticate/code/` and its confirm page, `reauthenticate/code/confirm/` (both answer `403 Forbidden` to a signed-in user and redirect a signed-out visitor to `/accounts/login/`), and, when generic OIDC is configured, `oidc/<provider_id>/logout/`, `oidc/<provider_id>/logout/callback/` and `oidc/<provider_id>/logout/backchannel/`.
+
 **Connected sign-in providers** (**added in 1.2.1**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
 There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address (**changed in 1.2.1**). Its owner can connect a provider again after signing in.
@@ -110,6 +112,8 @@ Generic OIDC is available in the OSS edition via `allauth.socialaccount.provider
 The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job. See `docker-compose.oidc.yml` for local development with Keycloak.
 
 Use this when your identity provider supports standard OIDC but is not one of the pre-configured providers (Google, GitHub, GitLab). Common examples: Keycloak, Authentik, Dex, Okta, and any other OIDC-compliant IdP.
+
+With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider *(1.2.1+)*.
 
 ### Configuration via environment variables (recommended)
 

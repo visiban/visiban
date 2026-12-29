@@ -171,7 +171,9 @@ class AddressNoticeTests(TestCase):
         self.assertEqual([m.to for m in _added_notices()], [[PRIMARY]])
 
     def test_unavailable_cache_still_sends_the_notice(self):
-        with patch("accounts.no_password_notices.cache.add", side_effect=OSError("cache down")):
+        # Only this module's cache: the page's own rate limit uses it too.
+        with patch("accounts.no_password_notices.cache") as notice_cache:
+            notice_cache.add.side_effect = OSError("cache down")
             self._add_on_manage_page()
         self.assertEqual([m.to for m in _added_notices()], [[PRIMARY]])
 

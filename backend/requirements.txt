@@ -23,7 +23,7 @@ channels-redis==4.3.0
 redis>=4.6,<6
 djangorestframework==3.18.3
 psycopg[binary]==3.3.6
-django-allauth==65.14.3
+django-allauth==65.23.4
 dj-rest-auth==7.1.1
 django-cors-headers==4.9.0
 django-environ==0.13.0

@@ -5,7 +5,6 @@ budget as a sign-in, whatever addresses the account has, so one lockout covers
 both and one unlock clears both.
 """
 
-from allauth.account import app_settings
 from allauth.account.models import EmailAddress
 from allauth.core.internal import ratelimit
 from django.contrib.sites.models import Site
@@ -47,7 +46,7 @@ class ReauthenticationLockoutTests(TestCase):
         seed = account_lockout_cache_seed(Site.objects.get_current().domain, user)
         return not ratelimit.consume(
             RequestFactory().post("/", REMOTE_ADDR="203.0.113.9"),
-            config=app_settings.RATE_LIMITS, action="login_failed", key=seed, dry_run=True,
+            app="allauth.account", action="login_failed", key=seed, dry_run=True,
         )
 
     def _assert_shares_the_account_budget(self):

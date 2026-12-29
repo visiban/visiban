@@ -465,6 +465,16 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     A settings include that sets `SESSION_ENGINE` to an engine without a sessions table (`cache` or `signed_cookies`) is not covered: the backend logs a warning instead. Change the account's password as well in that case. A script that writes `is_active` with `QuerySet.update()` for both steps must call `accounts.credentials.end_user_sessions` itself.
 
+!!! note "Sign-in library upgraded (django-allauth 65.23.4)"
+    1.2.1 ships django-allauth 65.23.4 instead of 65.14.3 (#3599). It adds no database migration, needs no new setting, and changes nothing for people who are already signed in. What you may notice:
+
+    - A sign-in or connect started at a provider (Google, GitHub, GitLab or OIDC) has to be finished within 10 minutes; after that, start it again. One that is under way while you upgrade also has to be started again.
+    - Failed-login counts start from zero after the upgrade. The limit per IP address counts IPv6 clients by their `/64` network.
+    - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in just before the upgrade.
+    - With generic OIDC, an `email_verified` claim sent as text is read by its value: `"true"` is verified and any other text is not. The session also keeps the provider's ID token, used to sign out at the provider.
+
+    A settings include or extension that imports `allauth.core.internal` or `allauth.account.internal` must be checked against 65.23.4: several of those functions changed.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 
