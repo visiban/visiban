@@ -6,7 +6,7 @@ import logging
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
@@ -226,6 +226,10 @@ class SignupRefused(Exception):
         return cls(_INVITE_ERROR_CODES.get(exc.code, "invite_invalid"), exc.detail)
 
 
+class SignupAddressInUse(Exception):
+    """The address was taken by the time a provider signup held its lock (#3555)."""
+
+
 def answer_signup_for_address_in_use(request, email: str) -> None:
     """Run allauth's login flow for a signup that creates no account (#1877).
 
@@ -254,7 +258,7 @@ def _validate_signup_token(raw_token: str):
     return registration_token_kind(raw_token).validate(raw_token)
 
 
-# Set only while an invite-only registration runs (#1639); see
+# Set only while an account signup runs (#1639, #3555); see
 # ``account_mail_deferred_to_commit``. A ContextVar rather than an attribute on
 # the adapter: allauth builds a fresh adapter per ``get_adapter()`` call, and a
 # ContextVar is per-thread and per-task, so concurrent requests never see each
@@ -268,26 +272,27 @@ _mail_deferred_to_commit: contextvars.ContextVar[bool] = contextvars.ContextVar(
 def account_mail_deferred_to_commit():
     """Send allauth mail rendered in this block only after the transaction commits (#1639).
 
-    Invite-only registration (``InviteRegisterView.create``) creates the account
-    and redeems the invite (site, group or board) in one transaction, holding
-    the row locks registration takes until it commits. allauth's ``complete_signup`` sent the signup confirmation mail
-    synchronously, inside that transaction, and with ``EMAIL_TIMEOUT`` unset an
-    SMTP round trip has no bound, so every writer queued on those rows waited
-    on the mail server. The rule already applied
+    Registration (``InviteRegisterView.create``, in open and invite-only mode)
+    creates the account in one transaction that holds the signup address lock
+    (``signup_lock``, #3555) and, in invite-only mode, the row locks redeeming
+    the invite (site, group or board) takes. allauth's ``complete_signup``
+    sends the signup mail synchronously, and with ``EMAIL_TIMEOUT`` unset an
+    SMTP round trip has no bound, so a send inside that transaction would make
+    everyone queued on those locks wait on the mail server. The same rule applies
     to the invite-send view (``boards/views/invites.py``): an SMTP session never
     runs under a row lock. That view sends after its ``atomic`` block; here the
     transaction belongs to the view decorator around dj-rest-auth's flow, so the
     send is queued with ``transaction.on_commit`` instead, which is the same
     "after the locks are released" point, and the mechanism the email-change
-    flow already uses (``accounts/email_change.py``). The lock order is untouched.
-    Scoped to that view by this context manager rather than applied to every
-    allauth mail, so no other flow's send timing or error handling changes.
+    flow already uses (``accounts/email_change.py``).
+    The HTML signup form, the Welcome step and "Make Primary" on the
+    manage-email page use it too. It is scoped to those views by this context
+    manager rather than applied to every allauth mail, so no other flow's send
+    timing or error handling changes.
 
-    A rolled-back registration (a refused redemption, any error) now sends no
-    mail at all, where before the mail for an account that was never created
-    had already left. A send that fails after the commit is logged and the
-    registration still answers 201 (see ``_send_after_commit``); open-mode
-    registration does not use this and still sends inline.
+    A rolled-back registration (a refused redemption, any error) sends no mail
+    at all. A send that fails after the commit is logged and the registration
+    still answers 201 (see ``_send_after_commit``).
 
     The message is rendered here, where allauth's request context is still
     set; only the SMTP send moves.
@@ -320,7 +325,7 @@ def _send_after_commit(message, template_prefix):
                 send_now(fail_silently=fail_silently)
             except Exception as exc:  # noqa: BLE001 - see comment above
                 logger.warning(
-                    "Account email %s could not be sent after registration committed (%s).",
+                    "Account email %s could not be sent after the account change committed (%s).",
                     template_prefix,
                     type(exc).__name__,
                 )
@@ -466,6 +471,17 @@ class RegistrationAdapter(DefaultAccountAdapter):
         if user is not None:
             return account_lockout_cache_seed(get_current_site(request).domain, user)
         return super()._get_login_attempts_cache_key(request, **credentials)
+
+    def reauthenticate(self, user, password) -> bool:
+        """Confirm *user*'s password by username alone (#3602).
+
+        The exact username always names *user*, so a failure here counts with
+        failed sign-ins and ``clear_login_lockout`` clears both.
+        """
+        from allauth.core import context
+
+        confirmed = self.authenticate(context.request, username=user.get_username(), password=password)
+        return confirmed is not None and confirmed.pk == user.pk
 
     def get_client_ip(self, request) -> str:
         """Key allauth's per-IP rate limits on the same address DRF throttles on (#1180).
@@ -959,21 +975,62 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         to the SPA with ``auth_error``), so the user sees a normal
         signup-refused page instead of a 500.
 
+        The checks ``pre_social_login`` made run again once the address is
+        locked, so a callback that waited for another one gets the answer it
+        would have had if it had started after it. When the other one was for
+        the same provider identity, that account exists now, so the answer is
+        "sign-in failed, try again" and trying again signs in. A generated
+        username that another sign-up took in the meantime gets the same
+        answer, and trying again picks a free one.
+
         Nobody saw a form on this path, so the browser lands on
         ``/?signed_up=1`` and the SPA says which username the account got,
         unless the login URL asked for another destination.
         """
+        from allauth.socialaccount.models import SocialAccount
+
+        from .validators import is_username_taken
+
+        account = sociallogin.account
+
+        def identity_is_linked():
+            return SocialAccount.objects.filter(provider=account.provider, uid=account.uid).exists()
+
+        def check_address():
+            if identity_is_linked():
+                raise SignupRefused("oauth_failed", "This sign-in was already completed.")
+            self._handle_email_collision(request, sociallogin)
+
         try:
-            user = self.create_account(request, sociallogin, form)
+            user = self.create_account(request, sociallogin, form, check_address=check_address)
         except SignupRefused as exc:
             error_code = exc.code
+        except IntegrityError:
+            # Another sign-up finished between the checks and the insert: one
+            # for the same identity with another address, or one that was given
+            # the same generated username. Trying again signs in to the linked
+            # account, or picks a free username.
+            if not (identity_is_linked() or is_username_taken(sociallogin.user.username)):
+                raise
+            error_code = "oauth_failed"
         else:
             if not sociallogin.state.get("next"):
                 sociallogin.state["next"] = f"{django_settings.FRONTEND_URL.rstrip('/')}/?signed_up=1"
             return user
         self._redirect_with_error(request, error_code)
 
-    def create_account(self, request, sociallogin, form=None):
+    @staticmethod
+    def _lock_addresses(sociallogin):
+        """Lock the addresses the new account may take as its ``User.email``."""
+        from allauth.account.utils import user_email
+
+        from .signup_lock import lock_signup_email
+
+        lock_signup_email(
+            user_email(sociallogin.user), getattr(provider_address(sociallogin), "email", None)
+        )
+
+    def create_account(self, request, sociallogin, form=None, *, check_address):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
 
         Raises ``SignupRefused`` when the instance's registration mode or the
@@ -995,6 +1052,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         ``SocialAccount`` (provider, uid) row already exists, the
         ``IntegrityError`` must take the new user with it. That error, and any
         other, propagates with the pending invite token still in the session.
+
+        The transaction starts by locking the address (``signup_lock``), before
+        the invite row. *check_address* then runs under that lock and raises to
+        refuse an address that was taken in the meantime (#3555); its exception
+        propagates the same way. It is required, so no caller can leave it out.
         """
         mode = get_registration_mode()
         if mode == SiteSetting.RegistrationMode.CLOSED:
@@ -1003,11 +1065,15 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             raise SignupRefused("signup_closed", SIGNUP_CLOSED_DETAIL)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
             with transaction.atomic():
+                self._lock_addresses(sociallogin)
+                check_address()
                 return super().save_user(request, sociallogin, form)
 
         raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
+                self._lock_addresses(sociallogin)
+                check_address()
                 user = super().save_user(request, sociallogin, form)
                 if not raw_token:
                     # The gate requires a token, so reaching here without one

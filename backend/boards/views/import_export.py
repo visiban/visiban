@@ -6567,11 +6567,14 @@ class BoardImportExportMixin:
                      "code": ImportErrorCode.LIMIT_EXCEEDED},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            # Header names are normalized once, so every row shares the same
+            # strings as its keys.
+            names = {k: _HEADER_MAP.get(k.strip().lower(), k.strip()) for k in (reader.fieldnames or ())}
             # At most one row past the card cap, so an oversized file is refused
             # without reading the rest of it. Each row is normalized as it is
             # read, so the raw and normalized rows are never both held.
             rows = [
-                {_HEADER_MAP.get(k.strip().lower(), k.strip()): v for k, v in row.items() if k is not None}
+                {names[k]: v for k, v in row.items() if k is not None}
                 for row in itertools.islice(reader, _IMPORT_MAX_CARDS + 1)
             ]
         except (UnicodeDecodeError, csv.Error) as exc:

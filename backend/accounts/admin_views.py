@@ -1508,6 +1508,10 @@ class AdminUsersView(APIView):
     @extend_schema(request=AdminCreateUserSerializer, responses={201: AdminUserSerializer})
     @transaction.atomic
     def post(self, request):
+        from .signup_lock import lock_submitted_signup_email
+
+        # The serializer checks that the address is free (#3555).
+        lock_submitted_signup_email(request.data)
         serializer = AdminCreateUserSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

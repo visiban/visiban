@@ -465,6 +465,33 @@ def reissue_auth_token(user) -> str:
         return Token.objects.create(user=user).key
 
 
+def disconnect_providers_of_unused_account(user) -> None:
+    """Drop the provider links of an account nobody has confirmed or signed in to (#3601).
+
+    A password set by reset link, operator or administrator starts such an
+    account over, so the link goes.
+
+    The conditions are allauth's own, from its ``finalize_password_reset`` and
+    ``wipe_credentials``: email verification is mandatory, the account has
+    never signed in, and it has no verified address. Under ``optional`` or
+    ``none`` an owner may connect a provider before confirming an address, so
+    there, and on every account that was used or confirmed, links are kept.
+    """
+    from allauth.account import app_settings
+    from allauth.account.models import EmailAddress
+    from allauth.socialaccount.models import SocialAccount
+
+    if app_settings.EMAIL_VERIFICATION != app_settings.EmailVerificationMethod.MANDATORY:
+        return
+    with transaction.atomic():
+        # Read from the locked row: *user* may predate a sign-in.
+        if lock_user_row(user).last_login is not None:
+            return
+        if EmailAddress.objects.filter(user_id=user.pk, verified=True).exists():
+            return
+        SocialAccount.objects.filter(user_id=user.pk).delete()
+
+
 def finalize_password_reset(user, *, first_password=False):
     """Side effects of a completed password reset (REST and HTML).
 
@@ -473,7 +500,9 @@ def finalize_password_reset(user, *, first_password=False):
     revocation. No ``Token`` is reissued: the reset caller is not signed in.
 
     Connected sign-in providers are kept: they are the owner's own ways in, and
-    may be the only one left if the new password is lost. The owner is told
+    may be the only one left if the new password is lost. The exception is an
+    account that was never confirmed or used
+    (``disconnect_providers_of_unused_account``). The owner is told
     which ones are connected and where to disconnect one, once per reset,
     whichever route or signal finalizes it. An account with none gets no such
     notice.
@@ -488,6 +517,7 @@ def finalize_password_reset(user, *, first_password=False):
 
     with transaction.atomic():
         lock_user_row(user)
+        disconnect_providers_of_unused_account(user)
         provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
         if not first_password:
@@ -510,8 +540,9 @@ def revoke_credentials_after_operator_reset(user):
     only add a second prompt. Idempotent. Run it in the same transaction as the
     password save.
 
-    Connected sign-in providers are kept, and the owner is sent the same notice
-    as after a reset link (``finalize_password_reset``).
+    Connected sign-in providers are kept or dropped by the same rule, and the
+    owner is sent the same notice, as after a reset link
+    (``finalize_password_reset``).
     """
     from .no_password_notices import (
         notify_addresses_of_reset_with_providers,
@@ -523,6 +554,7 @@ def revoke_credentials_after_operator_reset(user):
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
         withdraw_unconfirmed_addresses(user)
+        disconnect_providers_of_unused_account(user)
         # After the withdrawal, so the recipients are the addresses that remain.
         notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
 
@@ -541,9 +573,12 @@ def require_password_change_after_admin_set(user):
     create the password the administrator just removed. *user* must carry the
     stored (new) password hash.
 
-    Connected sign-in providers are kept. When a usable password was set, the
-    owner is sent the same notice as after a reset link. The forced change that
-    follows is a password change, which sends no second one.
+    When a usable password was set, connected sign-in providers are kept or
+    dropped by the same rule as after a reset link
+    (``finalize_password_reset``), and the owner is sent the same notice. The
+    forced change that follows is a password change, which does neither. When
+    password sign-in was disabled, providers are the only way in, so all are
+    kept.
     """
     from .no_password_notices import (
         notify_addresses_of_reset_with_providers,
@@ -559,4 +594,5 @@ def require_password_change_after_admin_set(user):
         revoke_auth_token(user)
         withdraw_unconfirmed_addresses(user)
         if user.has_usable_password():
+            disconnect_providers_of_unused_account(user)
             notify_addresses_of_reset_with_providers(user, reset_provider_names(user))

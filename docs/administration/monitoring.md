@@ -98,7 +98,7 @@ nginx and the backend each write one line per request, with the method, a route-
 
 **Watch out:** since 1.3, a log parser that reads the full URL or the referrer needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
 
-A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
+A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format. So does another ASGI server: if you replace `daphne` with uvicorn, start it with `--no-access-log`.
 
 **Access and retention:** request logs hold client addresses, which are personal data in many places. Limit who can read them and how long you keep them.
 

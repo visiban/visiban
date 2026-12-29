@@ -58,6 +58,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 - **`signup_closed`:** emitted when an OAuth signup attempt, or a visit or form submission at `/accounts/signup/`, is made while registration mode is `CLOSED`. It redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template.
 - **`oauth_failed`:**
     - One cause is that the provider's email collided with an account that can't be used.
+    - *(1.3+)* It is also sent when another sign-up finished at the same moment with the same provider account or the same generated username. Signing in again works.
     - It is also sent when a connect or re-authentication returns and the session is no longer signed in.
     - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
     - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a collision with a deactivated account (never revealed as such).
@@ -139,6 +140,8 @@ Set a new password using the token from the reset email. **No authentication req
 
 When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
+With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
 !!! note
@@ -194,7 +197,7 @@ When the request was authenticated with the login API token, the body also carri
 
 Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour); exceeding it returns `429 Too Many Requests`.
 
-A wrong current password also counts against the per-account `login_failed` budget used by failed logins (5 per 5 minutes), so login and password-change failures draw on one allowance. While an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
+A wrong current password also counts against the per-account `login_failed` budget used by failed logins (5 per 5 minutes), so login, password-change and password-confirmation failures draw on one allowance. While an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
 
 Failed password changes count toward the same per-account and per-IP failed-attempt budgets that sign-in uses, so repeated failures from one IP address can also affect sign-in from that address for a short time.
 

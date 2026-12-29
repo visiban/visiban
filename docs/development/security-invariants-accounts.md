@@ -121,6 +121,12 @@ write the same data over MCP, a socket, an invite link or an import.
     - the registration mode and invite (`require_signup_open`), the linked identity, and the username and address checks run again on submit
     - an address in use is answered as REST registration answers it (`validators.registration_email_in_use`, `answers_in_use_address_as_new`)
     - tests: `accounts/tests/test_social_signup_welcome.py`
+- Account creations for one email address run one after the other (#3555). `accounts/signup_lock.py` `lock_signup_email` takes a PostgreSQL transaction-level advisory lock per address, and the address check runs under it, in the transaction that inserts the account:
+    - REST and invite registration (`InviteRegisterView.create`), the HTML form (`VisibanSignupView.post`), the provider callback and the Welcome step (`SocialRegistrationAdapter.create_account`), and `POST /api/v1/admin/users/`
+    - a user's own email change takes the same lock and runs the address check again under it, with its usual answer: the profile API (`accounts/serializers.py` `UserSerializer.update`), a switch to an address the account has confirmed (`accounts/email_change.py` `request_email_change`), a confirmed pending change on an account that has an address (`apply_confirmed_email_change`), and "Make Primary" on `/accounts/email/` (`VisibanEmailView._action_primary`)
+    - lock order: the address, then the invite row or the user row. A new path that creates an account or changes its address takes the address lock first
+    - a second callback for a provider identity that was just linked, or one whose generated username was just taken, redirects with `oauth_failed`; signing in again works
+    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
@@ -258,9 +264,8 @@ canonical wording.
 - It runs in `transaction.atomic`, and validates and redeems through `registration_token_kind`.
 - A submitted address that doesn't match an emailed site, group or board invite's binding (`InviteRegisterView.perform_create` through `signup_address_admits`, #1678, #1703) is refused with `400` after the form validates and before the account is created. Redemption re-checks it on the created account.
 - Under `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
-- In INVITE_ONLY mode (site, group and board invites) the signup confirmation mail is sent only after the transaction commits, never under the row locks registration holds (#1639).
+- In OPEN and INVITE_ONLY mode the signup mail is sent only after the transaction commits, never under the address lock (#3555) or the invite row locks (#1639) registration holds.
 - A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). Under `EMAIL_VERIFICATION=mandatory` the `201` body still reads "Verification e-mail sent.".
-- Open-mode signup holds no such lock and sends inline.
 
 **OAuth signup:**
 

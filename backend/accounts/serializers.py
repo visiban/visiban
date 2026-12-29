@@ -922,6 +922,7 @@ class UserSerializer(serializers.ModelSerializer):
             email_verification_mandatory,
             request_email_change,
         )
+        from .signup_lock import lock_signup_email
 
         new_username = validated_data.get("username")
         if new_username is not None and new_username != instance.username:
@@ -946,9 +947,14 @@ class UserSerializer(serializers.ModelSerializer):
             validated_data.pop("email")
 
         verified_hash = getattr(self, "_verified_password_hash", None)
-        # One transaction from the lock to the last write, so the password
-        # that was accepted is still the stored one when the address changes.
-        with transaction.atomic() if verified_hash is not None else nullcontext():
+        requested_email = pending_email or validated_data.get("email")
+        # One transaction from the locks to the last write, so the password
+        # that was accepted is still the stored one when the address changes,
+        # and the address is still free.
+        with transaction.atomic() if verified_hash is not None or requested_email else nullcontext():
+            if requested_email:
+                # Before the user row: see ``signup_lock`` for the order (#3555).
+                lock_signup_email(requested_email)
             if verified_hash is not None:
                 # #1711: the current password was checked against the copy of
                 # the row loaded when the request started. Re-read the row
@@ -963,6 +969,8 @@ class UserSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"current_password": [credentials_module.EMAIL_CHANGE_PASSWORD_INCORRECT_MESSAGE]}
                     )
+            if validated_data.get("email"):
+                self._recheck_email_is_free(instance, validated_data["email"])
             try:
                 with transaction.atomic():
                     instance = self._save_changed_fields(instance, validated_data)
@@ -986,6 +994,24 @@ class UserSerializer(serializers.ModelSerializer):
             elif cancel_pending:
                 cancel_email_change(instance)
         return instance
+
+    @staticmethod
+    def _recheck_email_is_free(instance, new_email):
+        """``validate_email``'s collision check again, under the address lock (#3555).
+
+        Validation ran before the lock, so an account created for the address
+        in between is only seen here. The answer is the same 400. A re-spelling
+        of the address the account has is not a change, as in
+        ``validate_email``; the stored address is read from the locked row,
+        because another request may have changed it since this one started.
+        """
+        from . import credentials as credentials_module
+
+        current = credentials_module.lock_user_row(instance).email or ""
+        if new_email.strip().lower() == current.strip().lower():
+            return
+        if email_collides_with_identifier(new_email, exclude_pk=instance.pk):
+            raise serializers.ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
 
     @staticmethod
     def _save_changed_fields(instance, validated_data):

@@ -327,10 +327,14 @@ def request_email_change(request, user, new_email: str) -> bool:
     )
     from allauth.account.models import EmailAddress
 
+    from .signup_lock import lock_signup_email
     from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
     new_email = new_email.lower()
     with transaction.atomic():
+        # Before the user row: see ``signup_lock`` for the order. A caller that
+        # already holds the user row has taken this lock before it (#3555).
+        lock_signup_email(new_email)
         _lock_pending_state(user)
         existing = EmailAddress.objects.filter(user=user, email=new_email).first()
         if existing is not None and existing.verified:
@@ -527,8 +531,12 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
     from allauth.account.models import EmailAddress
     from django.contrib.auth import get_user_model
 
+    from .signup_lock import lock_signup_email
+
     User = get_user_model()
     with transaction.atomic():
+        # Before the user row: see ``signup_lock`` for the order (#3555).
+        lock_signup_email(email_address.email)
         user = (
             User.objects.select_for_update()
             .filter(pk=email_address.user_id, pending_email_address_id=email_address.pk)

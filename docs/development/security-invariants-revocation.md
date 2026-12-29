@@ -307,12 +307,12 @@ access described in Rule 2.
 | DRF auth `Token` | dj-rest-auth login via `accounts/views.py` `ThrottledLoginView`; `TokenAuthentication` | Logout, deactivation and every password change, reset or admin-set password |
 | Personal access token | `accounts/models.py` `PersonalAccessToken`; `accounts/authentication.py` `resolve_personal_access_token` | Explicit delete, expiry, deactivation, and a password change or reset |
 | Password change sources | `accounts/credentials.py` `finalize_password_change` | Clears `must_change_password` and deletes the user's PATs and DRF `Token` |
-| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction. Connected sign-in providers are kept, and the owner is told which ones |
+| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction. Connected sign-in providers are kept, and the owner is told which ones; an account never confirmed or used loses them |
 | Django admin password | `accounts/admin.py` `VisibanUserAdmin.user_change_password` (`/admin/accounts/user/<id>/password/`) | `require_password_change_after_admin_set`, or `finalize_password_change` for the actor's own account |
 | Password and profile writes against a concurrent credential change | `accounts/views.py` `ChangePasswordView`, `TokenRevokingPasswordChangeView` and the other writers listed below | Writes use the stored record, read under a lock |
 | Account email change | `accounts/serializers.py` `UserSerializer.validate_email` | Interactive session, `current_password` or a recent provider sign-in |
 | Account address (allauth `EmailAddress` row) | Signup and social signup; allauth's `/accounts/email/` page; `accounts/email_change.py` `request_email_change` | `reconcile_addresses_after_email_write` and `withdraw_unconfirmed_addresses` |
-| Sign-in provider connect | allauth's connect round trip, decided in `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login` | Disconnecting the provider (interactive session only). A password reset keeps it and names it in a notice to the owner |
+| Sign-in provider connect | allauth's connect round trip, decided in `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login` | Disconnecting the provider (interactive session only). A password reset keeps it and names it in a notice to the owner, except on an account never confirmed or used |
 | Provider re-authentication | `accounts/views.py` `ProviderReauthStartView` | Only adds a `socialaccount` authentication record to the session |
 | Account username change | `accounts/serializers.py` `UserSerializer.to_internal_value` (`_check_username_change_needs_session`) | `accounts/credentials.py` `username_change_requires_session` |
 | Operator password reset | `operator_commands/management/commands/changepassword.py` | `accounts/credentials.py` `revoke_credentials_after_operator_reset` |
@@ -425,7 +425,7 @@ access described in Rule 2.
 
 - allauth's change and set views are session-only and redirect to the SPA.
 - Both REST change views are limited per user by the `password_change` throttle scope.
-- A wrong current password consumes the account's allauth `login_failed` per-account bucket through `accounts/password_attempts.py` (`begin_current_password_check` / `current_password_accepted`, called from `ChangePasswordView` and `VisibanPasswordChangeSerializer`), so a locked-out account is refused here too.
+- A wrong current password consumes the account's allauth `login_failed` per-account bucket through `accounts/password_attempts.py` (`begin_current_password_check` / `current_password_accepted`, called from `ChangePasswordView` and `VisibanPasswordChangeSerializer`), so a locked-out account is refused here too. The "confirm your password" page draws on the same bucket through `accounts/adapter.py` `RegistrationAdapter.reauthenticate` (#3602).
 - The shared demo account is exempt, as at login (`accounts/tests/test_password_change_attempt_limits.py`).
 - Django's `check_password` hasher upgrade doesn't call any of these.
 - `accounts/models.py` `User.check_password` and `acheck_password` write the upgraded hash only while the row still holds the hash it was derived from (a conditional `UPDATE` checked by row count).
@@ -442,6 +442,7 @@ access described in Rule 2.
 - Connected sign-in providers (`SocialAccount` rows) are kept. When there are any, the account email and every verified address (the same recipients) are told their display names and that Settings, then Security, disconnects one. Never the provider account's id, username or email.
     - An account that already had a password gets this as its own notice (`notify_addresses_of_reset_with_providers`); a first password set from a reset link names the providers in the first-password notice, so there is one message per address.
     - It is sent once per reset, whichever of the REST serializer, allauth's form and the `password_reset` signal backstop finalizes it. A password change doesn't send it (`accounts/tests/test_reset_provider_notice.py`).
+    - Exception (#3601): `disconnect_providers_of_unused_account` deletes them, with no notice, when email verification is mandatory, the account has never signed in and it has no verified address. These are allauth's own conditions. It runs in all three helpers named here (`accounts/tests/test_reset_unused_account_providers_3601.py`). An administrator who disables password sign-in leaves them in place.
     - An operator reset (`revoke_credentials_after_operator_reset`) and an administrator-set usable password (`require_password_change_after_admin_set`) send the same notice. The `changepassword` command also prints the display names.
 - The REST `save` also clears the login lockout.
 - The new password hash changes the session auth hash that sessions and open sockets compare.

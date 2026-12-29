@@ -151,7 +151,7 @@ With `DEBUG=False` (production) the API enforces the per-client limits below.
 **Yes, but:**
 
 - **Login:** the allauth `login_failed` gate below applies on top.
-- **Password change:** failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in.
+- **Password change and password confirmation:** failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in.
 - **Invite link redemption:** one `join_group` bucket is shared by group and board join requests, preview and redeem alike.
 
 Exceeding a DRF throttle scope returns `HTTP 429 Too Many Requests`. DRF sets the standard `Retry-After` header (seconds) on the response; clients should wait that long before retrying.
