@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { test, expect } from './fixtures/test'
+import { renderedContrast } from './contrast'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD, COLUMN_DONE, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
@@ -53,10 +54,10 @@ function resultFor(d: ReturnType<typeof def>, shownOnly: boolean) {
   return { id: d.id, uid: d.uid, shown_only: shownOnly && d.filter_mode === 'follow', group_by: d.group_by, lanes: [], groups }
 }
 
-type Opts = { role?: string; definitions?: ReturnType<typeof def>[]; filtered?: boolean; failResults?: number; width?: number; height?: number }
+type Opts = { stages?: Record<string, number>; role?: string; definitions?: ReturnType<typeof def>[]; filtered?: boolean; failResults?: number; width?: number; height?: number }
 
 /** Opens Summary with stateful widget mocks; returns the live definition list and the read counter. */
-async function openSummary(page: Page, { role = 'admin', definitions = [], filtered = false, failResults = 0, width = 1440, height = 900 }: Opts = {}) {
+async function openSummary(page: Page, { stages = {}, role = 'admin', definitions = [], filtered = false, failResults = 0, width = 1440, height = 900 }: Opts = {}) {
   await page.setViewportSize({ width, height })
   if (filtered) {
     // Priority: medium, so 2 of 3 cards are shown.
@@ -73,7 +74,7 @@ async function openSummary(page: Page, { role = 'admin', definitions = [], filte
   const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/`, (route) => json(route, {
-    swimlanes: [{ id: SWIMLANE.id, name: SWIMLANE.name, color: '#6B7280', total_cards: 3, stage_distribution: {}, velocity_7d: 0, velocity_30d: 0, active_cards: 3, done_30d: 0, avg_cycle_days: null, blocked_cards: 0 }],
+    swimlanes: [{ id: SWIMLANE.id, name: SWIMLANE.name, color: '#6B7280', total_cards: 3, stage_distribution: stages, velocity_7d: 0, velocity_30d: 0, active_cards: 3, done_30d: 0, avg_cycle_days: null, blocked_cards: 0 }],
     extension_panels: [],
   }))
   await page.route(new RegExp(`/api/v1/boards/${BOARD_FULL.id}/computed-values/results/`), (route) => {
@@ -230,3 +231,21 @@ test('at 320px a table wider than its widget scrolls in its own box, never the S
   })
   expect(pane).toBe(0)
 })
+
+// #3581: the initials are the only visible name of a segment. Sampled from pixels, on a hovered row too.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`${scheme}: column distribution initials reach 4.5:1 as painted`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await openSummary(page, { stages: { [COLUMN_TODO.name]: 1, [COLUMN_DONE.name]: 2 } })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+    for (const hover of [false, true]) {
+      for (const [name, count] of [[COLUMN_TODO.name, 1], [COLUMN_DONE.name, 2]] as const) {
+        const segment = page.getByTitle(`${name}: ${count}`)
+        if (hover) await segment.hover()
+        const ratio = await renderedContrast(segment)
+        console.log(`#3581 ${scheme} ${name} hover=${hover} ${ratio.toFixed(2)}`)
+        expect(ratio).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+}

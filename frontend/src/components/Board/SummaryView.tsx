@@ -103,8 +103,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
               const total = row.total_cards || 1;
               return (
                 <tr key={row.id} className="group border-b border-line hover:bg-surface/50">
-                  {/* z-10: the distribution segments carry an inline `opacity`, which makes each a stacking
-                      context painted over a z-index:auto sticky cell when scrolled under it (#3533). */}
+                  {/* z-10: keeps the pinned cell above any row content that forms a stacking context (#3533). */}
                   <td className="py-2 pr-4 sticky left-0 z-10 bg-sunken group-hover:bg-surface">
                     {/* The name's max-width caps an unbroken token; `break-words` keeps the column's
                         min-content at the longest word, so ordinary words are never split (#3145). */}
@@ -147,10 +146,12 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                           <div
                             key={col}
                             title={`${col}: ${count}`}
-                            className="bg-primary-soft first:rounded-l last:rounded-r overflow-hidden flex items-center justify-center text-xs font-bold text-on-primary/80 leading-none"
+                            className="first:rounded-l last:rounded-r overflow-hidden flex items-center justify-center text-xs font-bold text-fg leading-none"
                             style={{
                               width: `${pct}%`,
-                              opacity: 0.4 + (idx / columns.length) * 0.6,
+                              // #3581: alpha on the fill only, never `opacity`, which fades the label with it.
+                              // Capped below 0.55 so `text-fg` holds 4.5:1 in dark on a hovered row too.
+                              backgroundColor: `rgb(var(--primary-soft) / ${0.4 + (idx / columns.length) * 0.15})`,
                             }}
                           >
                             {showInitials ? initials : ""}

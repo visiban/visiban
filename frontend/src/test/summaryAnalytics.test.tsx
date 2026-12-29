@@ -102,7 +102,7 @@ describe('SummaryView', () => {
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region).toHaveClass('overflow-x-auto', 'p-0.5')
     expect(within(region).getByRole('columnheader', { name: 'Swimlane' })).toHaveClass('sticky', 'left-0', 'z-10', 'bg-sunken')
-    // #3533: the body cell too, or the opacity-bearing distribution segments paint over it on scroll.
+    // #3533: the body cell too, or row content with its own stacking context paints over it on scroll.
     expect(screen.getByText(name).closest('td')).toHaveClass('sticky', 'left-0', 'z-10', 'bg-sunken')
   })
 
@@ -278,6 +278,27 @@ describe('SummaryView', () => {
       expect(segment.className).toMatch(/\btext-xs\b/)
       expect(segment.className).not.toMatch(/text-\[(8|9|10|11)px\]/)
     }
+  })
+
+  // #3581: `opacity` on the segment faded the initials with the fill (1.33:1 in light).
+  it('puts the segment alpha on the fill only, with a text-fg label (#3581)', async () => {
+    mockGetBoardSummary.mockResolvedValue({
+      swimlanes: [
+        {
+          id: 1, name: 'Customer A', color: '#3B82F6', total_cards: 100,
+          stage_distribution: { 'To Do': 20, 'Done': 80 },
+          velocity_7d: 0, velocity_30d: 0,
+          active_cards: 0, done_30d: 0, avg_cycle_days: null,
+        },
+      ],
+    })
+    const { container } = render(<SummaryView boardId={1} columns={['To Do', 'Done']} />)
+    await screen.findByText('Customer A')
+
+    const segment = container.querySelector('[title="To Do: 20"]') as HTMLElement
+    expect(segment).toHaveClass('text-fg')
+    expect(segment.style.opacity).toBe('')
+    expect(segment.style.backgroundColor).toContain('var(--primary-soft) / 0.4')
   })
 
   it('hides stage-distribution initials on a segment too narrow to fit them, keeping the title intact (#1311)', async () => {
