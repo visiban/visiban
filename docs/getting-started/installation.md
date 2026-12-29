@@ -174,7 +174,7 @@ Containers always listen on the canonical ports (`5432` / `8000` / `5173` / `808
 
 **Which addresses the development ports listen on (1.2.1+):** PostgreSQL, Valkey and the test Keycloak use built-in development credentials, so `docker-compose.yml` and `docker-compose.oidc.yml` publish their ports on `127.0.0.1` only.
 
-- **To reach them from another machine,** set `DEV_BIND_ADDRESS` in `.env` to one of the host's addresses, or to `0.0.0.0` for all of them, and set a strong `POSTGRES_PASSWORD` first, with the same password in `DATABASE_URL` (PostgreSQL applies it only when it creates the volume). Valkey has no password and Keycloak keeps `admin` / `admin`, so do this on a trusted network only.
+- **To reach them from another machine,** set `DEV_BIND_ADDRESS` in `.env` to one of the host's addresses, or to `0.0.0.0` for all of them, and set a strong `POSTGRES_PASSWORD` first, with the same password in `DATABASE_URL`. PostgreSQL applies `POSTGRES_PASSWORD` only when it creates the volume; for an existing one, change it in the database first with `docker compose exec db psql -U visiban -c '\password visiban'`. Valkey has no password and Keycloak keeps `admin` / `admin`, so do this on a trusted network only.
 - **The backend and frontend ports aren't affected,** so you can still open the app from a phone on the same network.
 - **To apply it to a running stack,** run `docker compose up -d`, which recreates the containers and keeps the volumes.
 

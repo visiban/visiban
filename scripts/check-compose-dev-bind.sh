@@ -96,6 +96,6 @@ echo "compose dev bind — development service ports listen on loopback by defau
 if run_check "$REPO_ROOT"; then
   echo "OK: every development service port uses \${DEV_BIND_ADDRESS:-127.0.0.1}."
 else
-  echo 'Prefix the port with ${DEV_BIND_ADDRESS:-127.0.0.1}: (see docs/administration/compose-operations.md).' >&2
+  echo 'Prefix the port with ${DEV_BIND_ADDRESS:-127.0.0.1}: (see "Which addresses the development ports listen on" in docs/getting-started/installation.md).' >&2
   exit 1
 fi

@@ -150,7 +150,12 @@ The password of the Valkey service in `docker-compose.prod.yml`. Since 1.2.1 `in
 
 1. Generate a new password with `openssl rand -hex 32`.
 2. Update `REDIS_PASSWORD` in your `.env` file.
-3. Run `./init-prod.sh` again. Compose recreates Valkey and every service that uses it, and boards reconnect on their own.
+3. Run `./init-prod.sh` again. Compose recreates Valkey and the backend, and boards reconnect on their own.
+4. If you run the opt-in `scheduler` service, recreate it too:
+
+    ```bash
+    docker compose -f docker-compose.prod.yml --profile scheduler up -d scheduler
+    ```
 
 For the Helm chart, see [Valkey password](../getting-started/kubernetes.md#valkey-password).
 

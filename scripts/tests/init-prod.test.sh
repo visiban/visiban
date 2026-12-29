@@ -94,6 +94,17 @@ run
 expect_rc "switching an existing install runs" 0
 hasnt "switching removes the automatic cookie setting" "FORCE_INSECURE_COOKIES" "$D/.env"
 
+hasnt "an exact line leaves no cookie warning" "FORCE_INSECURE_COOKIES is still on" "$D/out"
+
+fixture other-spelling UPSTREAM_TLS_PROXY=true 'FORCE_INSECURE_COOKIES="True"'
+run
+expect_rc "another spelling of the cookie setting runs" 0
+has "another spelling of the cookie setting is called out" "FORCE_INSECURE_COOKIES is still on" "$D/out"
+
+fixture cookies-off UPSTREAM_TLS_PROXY=true FORCE_INSECURE_COOKIES=false
+run
+hasnt "FORCE_INSECURE_COOKIES=false is not called out" "FORCE_INSECURE_COOKIES is still on" "$D/out"
+
 fixture invalid UPSTREAM_TLS_PROXY=yes
 run
 expect_rc "an unknown UPSTREAM_TLS_PROXY value is refused" 1

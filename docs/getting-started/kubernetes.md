@@ -264,7 +264,7 @@ backend:
 
 1. **Register the `https://` callback first.** The callback address the backend sends to an OAuth or OIDC provider changes from `http://` to `https://`. Keep both registered during the change if your provider allows it, or sign-in with it fails.
 2. **Choose the HSTS time.** The backend sends `Strict-Transport-Security` for that many seconds, with `includeSubDomains`, so every subdomain of the Visiban host must also be served over HTTPS. Browsers remember it, so start with `0` or a small value and raise it (`31536000` is 1 year) once everything works.
-3. **Run `helm upgrade`.** It restarts the frontend and the backend. Remove the setting to go back.
+3. **Run `helm upgrade`.** It restarts the frontend and the backend. Remove the setting to go back; a browser that already received the HSTS header keeps to HTTPS until its time runs out.
 
 ## Using a pre-existing Secret
 

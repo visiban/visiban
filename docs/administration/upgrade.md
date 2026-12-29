@@ -429,7 +429,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     No default changed, and nothing here stops an upgrade.
 
     - **Helm.** The notes that `helm upgrade` prints warn when the bundled Valkey has neither a password nor a NetworkPolicy. **The upgrade does not turn either on:** follow [Valkey password](../getting-started/kubernetes.md#valkey-password), or set `networkPolicy.enabled=true` if your CNI enforces NetworkPolicy. Turning the password on restarts Valkey and the backend once.
-    - **Compose.** `init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` is still the placeholder from `.env.example`, and refuses it on a first install. To replace it, see [Secret rotation](secret-rotation.md#redis_password).
+    - **Compose.** `init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` is still the placeholder from `.env.example`, and refuses it on a first install. To replace them, follow the steps for [`REDIS_PASSWORD`](secret-rotation.md#redis_password) and [`DB_PASSWORD`](secret-rotation.md#db_password). They differ: PostgreSQL needs the new password set in the database first.
 
 !!! note "HTTPS from a proxy in front of Visiban is now an option"
     When an ingress or load balancer terminates TLS, the bundled HTTP nginx reports plain HTTP to the backend. The API then returns `http://` share links and OAuth callback addresses, and the backend sends no HSTS header. **The upgrade does not change this on its own:** the callback address your identity provider has registered would no longer match, and browsers remember an HSTS header. Turn it on when you are ready:

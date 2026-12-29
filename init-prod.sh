@@ -213,6 +213,12 @@ else
     rm -f .env.bak
     echo "==> Removed FORCE_INSECURE_COOKIES=true from .env (not needed for TLS_MODE=${TLS_MODE}, UPSTREAM_TLS_PROXY=${UPSTREAM_TLS_PROXY})."
   fi
+  # Only the exact line above is removed. Say so when another spelling stays,
+  # because cookies then go out without their Secure flag.
+  if grep -qiE "^(export )?FORCE_INSECURE_COOKIES=[\"']?(true|on|ok|yes|y|1)([^a-z0-9]|\$)" .env; then
+    echo "WARNING: FORCE_INSECURE_COOKIES is still on in .env. Browsers use HTTPS here:"
+    echo "         remove that line and run this script again."
+  fi
 fi
 
 # ---------------------------------------------------------------------------
