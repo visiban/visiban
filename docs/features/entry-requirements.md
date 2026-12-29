@@ -76,7 +76,9 @@ On a **Block** column, a board admin also sees **Move anyway (admin
 override)**, and the card's assignee sees **Move anyway (assignee override)**
 when the board allows it and someone else assigned the card to them. A member
 who assigned the card to themselves is told a board admin needs to move it.
-Any other member sees "A board admin can move it anyway."
+When the card's assignee could override and you are someone else, the notice
+asks you to ask them or a board admin. Any other member sees "A board admin can
+move it anyway."
 
 Moving anyway asks for a reason (required, at most 500 characters), which is
 visible to everyone on the board and saved to the card's history. One reason
