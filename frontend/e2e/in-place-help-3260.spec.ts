@@ -17,7 +17,7 @@ const BOARD = {
       }
     : c)),
 } as unknown as typeof BOARD_FULL
-const LANES = 'A lane, or swimlane, is a row that groups cards, for example by customer or project.'
+const LANES = 'A swimlane, or lane, is a row that groups cards, for example by customer or project.'
 const SUB_COLUMNS = 'Sub-columns are steps inside this column, from left to right.'
 const CHECKS = 'Checks are things every card here needs settled. Each one is open, done, or not applicable.'
 
