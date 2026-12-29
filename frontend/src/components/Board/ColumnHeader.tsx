@@ -440,6 +440,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     <Tooltip content="Commitment point: cycle time and age start here" disabled={commitmentRect !== null}>
       <button
         data-focus-key={`commitment-point-${column.id}`}
+        data-focus-group={`column-${column.id}`}
         ref={commitmentTriggerRef}
         type="button"
         aria-label="About the commitment point"
@@ -732,6 +733,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {staleCount && !staleOnOwnLine && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />}
           {rulesShown && boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill
+              focusGroup={`column-${column.id}`}
               columnName={column.name}
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
               boardDays={boardStalenessDays}
@@ -788,6 +790,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             <button
               ref={policyTriggerRef}
               data-focus-key={`column-policy-${column.id}`}
+              data-focus-group={`column-${column.id}`}
               type="button"
               aria-label={`Column policy for ${column.name}: ${policySummary}`}
               aria-haspopup="dialog"

@@ -151,3 +151,36 @@ describe('useFocusAcrossLayoutSwap stand-in (#3630)', () => {
     expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
   })
 })
+
+// A phone board shows one column: an opener from another column has no match there.
+describe('useFocusAcrossLayoutSwap, an opener from a column the phone board is not showing (#3630)', () => {
+  function Board({ phone, shown = 1, standIn = true }: { phone: boolean; shown?: number; standIn?: boolean }) {
+    useFocusAcrossLayoutSwap(phone)
+    const opener = (id: number) => (
+      <button key={id} type="button" data-focus-key={`column-policy-${id}`} data-focus-group={`column-${id}`}>Policy {id}</button>
+    )
+    return phone
+      ? <section>{standIn && <button type="button" data-focus-fallback="column-2">Column 2 tab</button>}{opener(shown)}</section>
+      : <div>{opener(1)}{opener(2)}</div>
+  }
+
+  it("moves focus to that column's tab, and a later switch does not pull it again", () => {
+    const view = render(<Board phone={false} />)
+    screen.getByRole('button', { name: 'Policy 2' }).focus()
+    view.rerender(<Board phone />)
+    const tab = screen.getByRole('button', { name: 'Column 2 tab' })
+    expect(tab).toHaveFocus()
+    tab.blur()
+    view.rerender(<Board phone shown={2} />)
+    expect(document.body).toHaveFocus()
+  })
+
+  it.each(['pointerDown', 'keyDown'] as const)('drops a key nothing matched once the person acts (%s)', (event) => {
+    const view = render(<Board phone={false} />)
+    screen.getByRole('button', { name: 'Policy 2' }).focus()
+    view.rerender(<Board phone standIn={false} />)
+    fireEvent[event](document.body)
+    view.rerender(<Board phone standIn={false} shown={2} />)
+    expect(document.body).toHaveFocus()
+  })
+})

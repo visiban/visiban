@@ -1114,6 +1114,17 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
   })
 
+  it('keeps the open editor and its draft on a second press of the same pill (#3630)', async () => {
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
+    await userEvent.click(screen.getByTestId('summary-edit-21'))
+    const input = await screen.findByDisplayValue('old')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'draft')
+    fireEvent.click(screen.getByTestId('summary-edit-21'))
+    expect(screen.getByDisplayValue('draft')).toBe(input)
+    expect(updateCard).not.toHaveBeenCalled()
+  })
+
   it('refuses to save an invalid URL (Save is inert) and keeps the editor open', async () => {
     setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId('summary-edit-24'))

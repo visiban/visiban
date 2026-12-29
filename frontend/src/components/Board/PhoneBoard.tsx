@@ -515,6 +515,7 @@ export default function PhoneBoard({
               onKeyDown={(e) => onTabKey(e, idx)}
               aria-label={`${col.name}, ${n} ${n === 1 ? "card" : "cards"}${colOver ? ", over limit" : ""}${isCommitment ? ", commitment point" : ""}`}
               data-phone-column={col.id}
+              data-focus-fallback={`column-${col.id}`}
               onClick={() => selectColumn(col.id)}
               className={`relative shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                 on ? "border-info bg-primary/20 text-fg font-semibold" : "border-line bg-surface text-fg-secondary hover:border-line-strong"
@@ -561,6 +562,7 @@ export default function PhoneBoard({
                   The 44px target is negative margins on a text-height button, so the line gains no height. */}
               <button
                 data-focus-key={`commitment-point-${column.id}`}
+                data-focus-group={`column-${column.id}`}
                 ref={commitmentTriggerRef}
                 type="button"
                 data-testid="phone-clock-starts-here"
@@ -629,6 +631,7 @@ export default function PhoneBoard({
           {(isAdmin || showColumnRules) && staleness_threshold_days !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill
               phone
+              focusGroup={`column-${column.id}`}
               columnName={column.name}
               days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
               boardDays={staleness_threshold_days}
@@ -646,6 +649,7 @@ export default function PhoneBoard({
             <button
               ref={policyTriggerRef}
               data-focus-key={`column-policy-${column.id}`}
+              data-focus-group={`column-${column.id}`}
               type="button"
               data-testid="phone-column-policy"
               aria-label={`Column policy for ${column.name}: ${policyButtonSummary(policy, classRows)}`}

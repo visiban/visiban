@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-type Held = { key: string; from: HTMLElement };
+type Held = { key: string; group?: string; from: HTMLElement };
 
 /** The `data-focus-key` of the opener holding focus, or whose popover (named by its `aria-controls`) does. */
 function heldOpener(): Held | null {
@@ -8,7 +8,7 @@ function heldOpener(): Held | null {
   if (!active || active === document.body) return null;
   for (const from of document.querySelectorAll<HTMLElement>("[data-focus-key]")) {
     const popup = document.getElementById(from.getAttribute("aria-controls") ?? "");
-    if (from === active || popup?.contains(active)) return { key: from.dataset.focusKey!, from };
+    if (from === active || popup?.contains(active)) return { key: from.dataset.focusKey!, group: from.dataset.focusGroup, from };
   }
   return null;
 }
@@ -16,7 +16,8 @@ function heldOpener(): Held | null {
 /**
  * For a layout swap that draws popover openers anew (#3593: the board crossing 600px). An opener marked with
  * `data-focus-key` that held focus, itself or through its popover, hands it to the element now carrying the same key.
- * A layout with no such element can name a stand-in with `data-focus-fallback`.
+ * A layout with no such element can name a stand-in with `data-focus-fallback`: the opener's key, or its
+ * `data-focus-group` (a phone board showing another column offers that column's tab).
  * Focus the person has since moved elsewhere is left alone.
  */
 export function useFocusAcrossLayoutSwap(layout: unknown): void {
@@ -31,9 +32,15 @@ export function useFocusAcrossLayoutSwap(layout: unknown): void {
       const el = e.target as Node;
       if (!e.relatedTarget) queueMicrotask(() => { if (el.isConnected && document.activeElement === document.body) last.current = null; });
     };
+    // The next press or key means the swap is over: a key still waiting must not pull focus later (#3630).
+    const settle = () => { pending.current = null; };
+    document.addEventListener("pointerdown", settle, true);
+    document.addEventListener("keydown", settle, true);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     return () => {
+      document.removeEventListener("pointerdown", settle, true);
+      document.removeEventListener("keydown", settle, true);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
     };
@@ -54,11 +61,14 @@ export function useFocusAcrossLayoutSwap(layout: unknown): void {
       return;
     }
     // Compared as strings, not through a selector: a key can carry a column name.
-    const marked = (attr: string) => Array.from(document.querySelectorAll<HTMLElement>(`[${attr}]`)).find((el) => el.getAttribute(attr) === held.key);
+    const marked = (attr: string, value = held.key) => Array.from(document.querySelectorAll<HTMLElement>(`[${attr}]`)).find((el) => el.getAttribute(attr) === value);
     // A layout that drops the opener altogether names its stand-in with `data-focus-fallback` (#3630).
-    const next = marked("data-focus-key") ?? marked("data-focus-fallback");
+    const same = marked("data-focus-key");
+    const next = same ?? marked("data-focus-fallback") ?? (held.group ? marked("data-focus-fallback", held.group) : undefined);
     if (!next || next === held.from) return;
     pending.current = null;
     next.focus({ preventScroll: true });
+    // A stand-in can sit outside its strip's scrolled view; it has to be seen.
+    if (next !== same) next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 }
