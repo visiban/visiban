@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import HealthStatusControl from '../components/Common/HealthStatusControl'
 import BoardSwitcher from '../components/Layout/BoardSwitcher'
 import { useFocusAcrossLayoutSwap } from '../hooks/useFocusAcrossLayoutSwap'
@@ -22,11 +22,24 @@ function Toolbar({ phone, late = false }: { phone: boolean; late?: boolean }) {
 const opener = () => screen.getByRole('button', { name: /^View/ })
 
 describe('useFocusAcrossLayoutSwap (#3593)', () => {
+  const scrollIntoView = Element.prototype.scrollIntoView
+  afterEach(() => { Element.prototype.scrollIntoView = scrollIntoView })
+
   it('hands focus on the opener to its new self', () => {
     const view = render(<Toolbar phone={false} />)
     opener().focus()
     view.rerender(<Toolbar phone />)
     expect(screen.getByRole('button', { name: 'View phone' })).toHaveFocus()
+  })
+
+  it('brings the new self into view (#3630)', () => {
+    const seen = vi.fn()
+    const view = render(<Toolbar phone={false} />)
+    opener().focus()
+    Element.prototype.scrollIntoView = seen
+    view.rerender(<Toolbar phone />)
+    expect(seen).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    expect(seen.mock.contexts[0]).toBe(opener())
   })
 
   it('waits for an opener that arrives a commit later', () => {

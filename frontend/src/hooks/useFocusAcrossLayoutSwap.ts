@@ -68,7 +68,7 @@ export function useFocusAcrossLayoutSwap(layout: unknown): void {
     if (!next || (held.from.isConnected && !next.same)) return;
     pending.current = null;
     next.el.focus({ preventScroll: true });
-    // A stand-in can sit outside its strip's scrolled view; it has to be seen.
-    if (!next.same) next.el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // Either match can sit outside the scrolled view of the new layout; it has to be seen.
+    next.el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 }

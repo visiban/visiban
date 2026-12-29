@@ -253,6 +253,44 @@ for (const [what, dialog, start, lands] of [
   })
 }
 
+// The new self can be outside the scrolled view of the new layout; focus has to be visible.
+const wideColumns = Array.from({ length: 8 }, (_, i) => ({ ...todo, id: 900 + i, uid: `colwide0000${i}`, name: `Stage ${i + 1}`, position: i }))
+const tallLanes = Array.from({ length: 6 }, (_, i) => ({ ...SWIMLANE, id: 700 + i, uid: `lanetall000${i}`, name: `Lane ${i + 1}`, position: i }))
+const bigBoard = {
+  ...gridBoard,
+  columns: wideColumns,
+  swimlanes: tallLanes,
+  cards: tallLanes.flatMap((lane, l) => wideColumns.map((c, i) => ({
+    ...CARD, id: 1000 + l * 10 + i, uid: `cardbig000${l}${i}`, title: `Card ${l + 1}-${i + 1}`, column: c.id, swimlane: lane.id,
+  }))),
+}
+async function openBig(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 800 })
+  await routeAuth(page)
+  await routeBoard(page, bigBoard as unknown as typeof BOARD_FULL)
+  await page.goto(`/boards/${board.id}`)
+  await expect(page.locator('[data-card-id="1000"]')).toBeVisible()
+}
+
+test('a card in the last column, widened to 900px, is scrolled into view', async ({ page }) => {
+  await openBig(page, 390)
+  await page.locator(`[data-phone-column="${wideColumns[7].id}"]`).click()
+  const card = page.locator('[data-card-id="1007"]')
+  await card.focus()
+  await page.setViewportSize({ width: 900, height: 800 })
+  await expect(card).toBeFocused()
+  await expect(card).toBeInViewport()
+})
+
+test('the menu button of the last lane, narrowed to 390px, is scrolled into view', async ({ page }) => {
+  await openBig(page, 1000)
+  await button(page, 'Actions for swimlane "Lane 6"').focus()
+  await page.setViewportSize({ width: 390, height: 800 })
+  const lands = button(page, 'Lane actions for Lane 6')
+  await expect(lands).toBeFocused()
+  await expect(lands).toBeInViewport()
+})
+
 test('focus outside the board grid is left alone when it is drawn anew', async ({ page }) => {
   await openGrid(page, 1000)
   await page.evaluate(() => { const i = document.createElement('input'); i.id = 'elsewhere'; document.body.append(i); i.focus() })
