@@ -206,6 +206,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     return not recent.isdisjoint(linked)
 
 
+#: ``code`` of the 403 for a write that only an interactive session may make.
+SESSION_REQUIRED_CODE = "session_required"
+
+
 def request_is_interactive_session(request) -> bool:
     """True when *request* was authenticated by an interactive session.
 
@@ -214,7 +218,8 @@ def request_is_interactive_session(request) -> bool:
     ``email_change_requires_session`` and ``username_change_requires_session``
     below, and ``accounts.views.ConnectedAccountDetailView.delete``,
     ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
-    call this directly), so they all move together.
+    call this directly, as enabling a public share link does in
+    ``BoardViewSet.share``), so they all move together.
 
     The check is positive. On a DRF request the authenticator that accepted
     the credentials (``request.successful_authenticator``) must be a

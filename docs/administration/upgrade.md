@@ -447,6 +447,14 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
 
+!!! note "Creating a public share link needs a browser session"
+    Since 1.2.1, creating or rotating a board's public share link with `POST /api/v1/boards/{id}/share/` needs a signed-in browser session (#3606). A request signed in with a personal access token or an API token gets `403` with `code: "session_required"`.
+
+    - **Who is affected:** scripts that create or rotate share links with a token.
+    - **What to do:** have a board admin create the link in **Board settings → Sharing**. A `write` token can still turn a link off with `DELETE` on the same address.
+
+    Existing links keep working, and nothing in the data changes. Visiban's database and its backups hold share link tokens, so protect both as you would any store of credentials.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 

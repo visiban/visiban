@@ -34,7 +34,7 @@ class EnableShareTtlTests(TestCase):
         self.admin = User.objects.create_user(username="admin", password="pass")
         self.board = _make_board(self.admin)
         self.client_admin = APIClient()
-        self.client_admin.force_authenticate(self.admin)
+        self.client_admin.force_login(self.admin)
 
     def _enable_url(self):
         return f"/api/v1/boards/{self.board.id}/share/"
@@ -126,7 +126,7 @@ class PublicShareExpiryTests(TestCase):
         self.admin = User.objects.create_user(username="admin", password="pass")
         self.board = _make_board(self.admin)
         self.client_admin = APIClient()
-        self.client_admin.force_authenticate(self.admin)
+        self.client_admin.force_login(self.admin)
         r = self.client_admin.post(f"/api/v1/boards/{self.board.id}/share/")
         self.token = r.data["share_token"]
         self.anon = APIClient()
@@ -173,9 +173,9 @@ class ShareTokenExpiresAtSerializerTests(TestCase):
             board=self.board, user=self.member, role=BoardMembership.Role.MEMBER,
         )
         self.client_admin = APIClient()
-        self.client_admin.force_authenticate(self.admin)
+        self.client_admin.force_login(self.admin)
         self.client_member = APIClient()
-        self.client_member.force_authenticate(self.member)
+        self.client_member.force_login(self.member)
 
         self.client_admin.post(
             f"/api/v1/boards/{self.board.id}/share/",

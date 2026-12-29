@@ -14,6 +14,7 @@ from drf_spectacular.utils import (
     extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse,
 )
 
+from accounts.credentials import SESSION_REQUIRED_CODE, request_is_interactive_session
 from accounts.models import User
 from accounts.permissions import TokenHasScope
 from groups.broadcast import broadcast_group_event as _broadcast_group_event
@@ -129,6 +130,11 @@ def _parse_events_limit(raw):
         raise CodedValidationError(INVALID_QUERY_PARAM, f"limit must be between 1 and {_EVENTS_MAX_LIMIT}.")
     return limit
 
+
+
+SHARE_SESSION_REQUIRED_MESSAGE = (
+    "This change needs a signed-in browser session; access tokens cannot create or rotate a public share link."
+)
 
 
 def _group_gone_error():
@@ -488,7 +494,9 @@ class BoardViewSet(
         summary="Enable the board's public share link",
         description=(
             "Generates a fresh token, replacing any existing one (this is also how a "
-            "link is rotated). Admin only. This response is where clients read the "
+            "link is rotated). Admin only, and only from a signed-in browser session: "
+            "an access token gets 403 with code `session_required` (since 1.2.1). "
+            "This response is where clients read the "
             "token: show it to the admin now. The board detail field `share_token` is "
             "deprecated since 1.2 and removed in 2.0."
         ),
@@ -518,11 +526,29 @@ class BoardViewSet(
                 description="`expires_in_days` was not an integer, or not one of 7/30/90.",
                 response=inline_serializer(name="ShareBoardBadRequest", fields={"detail": serializers.CharField()}),
             ),
+            403: OpenApiResponse(
+                description=(
+                    "Not a board admin, or the request was signed in with an access token "
+                    "(`code` is `session_required`)."
+                ),
+                response=inline_serializer(
+                    name="ShareBoardForbidden",
+                    fields={
+                        "detail": serializers.CharField(),
+                        "code": serializers.CharField(
+                            required=False, help_text="`session_required`, only on that refusal.",
+                        ),
+                    },
+                ),
+            ),
         },
     )
     @extend_schema(
         summary="Revoke the board's public share link",
-        description="Clears the token, immediately invalidating any live share link. Admin only.",
+        description=(
+            "Clears the token, immediately invalidating any live share link. Admin only. "
+            "A write-scoped access token may do this."
+        ),
         methods=["DELETE"],
         responses={
             200: inline_serializer(
@@ -543,6 +569,10 @@ class BoardViewSet(
         DELETE — clears the token, immediately invalidating any live share link.
         Both operations are admin-only; the token is a public credential.
 
+        POST needs an interactive session (#3606): the
+        link gives access to anyone who holds it, so a person issues it. DELETE
+        only narrows access and stays open to a write token.
+
         The POST response is the one place clients are meant to read the token
         (#1935): the SPA shows the link once, right after create or rotate, and
         ``BoardFullSerializer.share_token`` is deprecated until its 2.0 removal.
@@ -552,6 +582,8 @@ class BoardViewSet(
         board, role = get_board_for_user(pk, request.user)
         if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
+        if request.method == "POST" and not request_is_interactive_session(request):
+            raise PermissionDenied({"detail": SHARE_SESSION_REQUIRED_MESSAGE, "code": SESSION_REQUIRED_CODE})
         # Optional TTL (#804). Null or missing means "never expires"; any
         # integer in ALLOWED_TTL_DAYS sets share_token_expires_at to now+N days.
         # Kept as a fixed allowlist rather than an arbitrary int so that UI
