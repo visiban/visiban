@@ -1,5 +1,4 @@
 """A JSON import is bounded before it is parsed (#3344)."""
-import io
 import json
 from pathlib import Path
 from unittest import mock
