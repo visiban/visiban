@@ -213,6 +213,93 @@ else
   echo "${OUT}" | sed 's/^/    /'
   fail=$((fail + 1))
 fi
+
+# Aliases never move backwards (#3625): the announcement must say so for a patch on an
+# older line, and an unreadable tag list must stop the release, not read as "newest".
+LINES="$TMPCLONE2/lines"
+git init -q "$LINES"
+git -C "$LINES" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+for t in v9.8.0 v9.8.1 v9.9.8 v9.10.0; do git -C "$LINES" tag "$t"; done
+git -C "$TMPCLONE2/repo" -c user.email=t@t -c user.name=t tag v9.8.0
+announce() { # <description> <version> <remote> <expected text>
+  set +e
+  OUT="$(cd "$TMPCLONE2/repo" && CLASSIFY_RETRY_SECONDS=0 RELEASE_REMOTE="$3" bash scripts/release.sh "$2" 2>&1)"
+  RC=$?
+  set -e
+  if [ "$RC" -ne 0 ] && grep -qF "$4" <<<"$OUT" && ! grep -q "frontend:latest (and" <<<"$OUT"; then
+    pass=$((pass + 1))
+  else
+    echo "  FAIL: $1 (rc=$RC)"
+    echo "${OUT}" | sed 's/^/    /'
+    fail=$((fail + 1))
+  fi
+}
+announce "a patch on an older line announces only its :MAJOR.MINOR" 9.9.9 "$LINES" ":9.9 will move to v9.9.9, and backend:latest/frontend:latest will NOT be touched"
+announce "a superseded patch announces no alias" 9.8.0 "$LINES" "no alias will be touched"
+announce "an unreadable tag list stops the release" 9.9.9 "$TMPCLONE2/nowhere" "could not tell what v9.9.9 would do to :latest"
+
+# The tag pipeline's half: run the real job scripts from .gitlab-ci.yml, with stubs for
+# the tools that publish, against the same tag list.
+ci_block() { # <job>  — the job's last literal `- |` block, dedented
+  awk -v job="$1:" '
+    $0 == job { on = 1; next }
+    on && /^[^ #]/ { exit }
+    on && /^    - \|$/ { out = ""; lit = 1; next }
+    on && lit && /^      / { out = out substr($0, 7) "\n"; next }
+    on && lit && /^$/ { out = out "\n"; next }
+    on { lit = 0 }
+    END { printf "%s", out }' .gitlab-ci.yml
+}
+mkdir -p "$TMPCLONE2/bin"
+for tool in gh manifest-tool; do
+  printf '%s\n' '#!/bin/sh' "echo \"$tool \$*\" >> \"\$CALLS\"" > "$TMPCLONE2/bin/$tool"
+  chmod +x "$TMPCLONE2/bin/$tool"
+done
+ci_job() { # <description> <job> <tag> <remote> <expected calls, one per line; empty = none and a failed job>
+  local calls="$TMPCLONE2/calls" script="$TMPCLONE2/job.sh" want_ok=1 line ok=1 rc=0
+  ci_block "$2" > "$script"
+  : > "$calls"
+  [ -n "$5" ] || want_ok=0
+  CALLS="$calls" PATH="$TMPCLONE2/bin:$PATH" CI_COMMIT_TAG="$3" RELEASE_REMOTE="$4" CLASSIFY_RETRY_SECONDS=0 \
+    CI_REGISTRY_IMAGE=registry.example/v sh -e "$script" > "$TMPCLONE2/log" 2>&1 || rc=$?
+  if [ "$want_ok" -eq 1 ]; then
+    [ "$rc" -eq 0 ] || ok=0
+    while IFS= read -r line; do grep -qF -- "$line" "$calls" || ok=0; done <<<"$5"
+    # Whatever is not expected must not appear.
+    case "$5" in *"--tags latest"*) ;; *) if grep -q -- "--tags latest" "$calls"; then ok=0; fi ;; esac
+    case "$5" in *"--tags"*) ;; *) if grep -q -- "--tags" "$calls"; then ok=0; fi ;; esac
+    case "$5" in *"--latest=false"*) ;; *) if grep -q -- "--latest" "$calls"; then ok=0; fi ;; esac
+  else
+    [ "$rc" -ne 0 ] && [ ! -s "$calls" ] || ok=0
+  fi
+  if [ "$ok" -eq 1 ]; then
+    pass=$((pass + 1))
+  else
+    echo "  FAIL: $1 (rc=$rc)"
+    sed 's/^/    /' "$TMPCLONE2/log" "$calls"
+    fail=$((fail + 1))
+  fi
+}
+git -C "$LINES" tag v9.11.0-rc.1
+for job in backend-manifest frontend-manifest; do
+  img="${job%-manifest}"
+  ci_job "$job: the newest stable tag moves latest and its minor" "$job" v9.10.0 "$LINES" "$(printf '%s\n' \
+    "--target registry.example/v/$img:v9.10.0 --tags latest,9.10" "--target ghcr.io/visiban/visiban/$img:v9.10.0 --tags latest,9.10")"
+  ci_job "$job: a patch on an older line moves only its minor" "$job" v9.9.8 "$LINES" "$(printf '%s\n' \
+    "--target registry.example/v/$img:v9.9.8 --tags 9.9" "--target ghcr.io/visiban/visiban/$img:v9.9.8 --tags 9.9")"
+  ci_job "$job: a superseded patch publishes only its own tag" "$job" v9.8.0 "$LINES" "--target ghcr.io/visiban/visiban/$img:v9.8.0"
+  ci_job "$job: a pre-release publishes only its own tag" "$job" v9.11.0-rc.1 "$LINES" "--target ghcr.io/visiban/visiban/$img:v9.11.0-rc.1"
+  ci_job "$job: an unreadable tag list publishes nothing" "$job" v9.9.8 "$TMPCLONE2/nowhere" ""
+done
+ci_job "github-release: the newest stable tag is left to be marked Latest" github-release v9.10.0 "$LINES" "gh release create v9.10.0 --repo visiban/visiban --title v9.10.0 --verify-tag"
+ci_job "github-release: a patch on an older line is not marked Latest or pre-release" github-release v9.9.8 "$LINES" "--latest=false"
+if grep -q -- "--prerelease" "$TMPCLONE2/calls"; then
+  echo "  FAIL: a patch on an older line must keep its stable badge"; fail=$((fail + 1))
+else
+  pass=$((pass + 1))
+fi
+ci_job "github-release: a pre-release keeps the pre-release badge" github-release v9.11.0-rc.1 "$LINES" "--prerelease"
+ci_job "github-release: an unreadable tag list creates no release" github-release v9.9.8 "$TMPCLONE2/nowhere" ""
 rm -rf "$TMPCLONE2"
 
 # ─── End to end through the merge and tag steps (#1822) ──────────────────────

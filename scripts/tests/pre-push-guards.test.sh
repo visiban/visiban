@@ -200,6 +200,8 @@ missing="" TAB=$'\t'
 eval "$(awk '/^GUARDS=\(/,/^\)/' "$SCRIPT")"
 for g in "${GUARDS[@]}"; do
   IFS=$'\t' read -r n _ _ c <<<"$g"
+  # `$${TAB}` in a row is the shell's PID, not a tab: the row then has no command and never matches.
+  [ -n "$c" ] || missing="$missing [$n: no command]"
   case "$n" in *-tests|wt-forge-timeout|nginx-security-headers-static|compose-scripts|cost-ledger|sonar-scripts|release-scripts|image-and-chart-selftests|python-selftests*) ;; *) continue ;; esac
   # compose-scripts loops nothing: each command must be a line of the CI file.
   while IFS= read -r one; do

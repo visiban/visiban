@@ -1,13 +1,16 @@
 ---
 name: release
-description: Create a Visiban release with version bumps, changelog rotation, and docs deployment.
+description: Create a Visiban release with version bumps, changelog rotation, and a docs version cut. Covers the manual steps for a patch cut from a release/X.Y branch.
 disable-model-invocation: true
 argument-hint: "[version string, e.g. 1.2.0]"
 ---
 
 # Release
 
-You are creating a release for Visiban. Follow these steps exactly — the release script handles the git, MR, pipeline, tagging, and docs deployment automatically. Do not attempt to replicate what the script does manually.
+You are creating a release for Visiban. Follow these steps exactly — the release script handles the git, MR, pipeline and tagging automatically, and the tag pipeline publishes the images, chart and docs. Do not attempt to replicate what the script does manually.
+
+`scripts/release.sh` cuts only from `main`. For a patch to a line `main` has moved past, use
+[Cutting a patch from a release branch](#cutting-a-patch-from-a-release-branch) instead of Step 2.
 
 ## Step 0 — Get the version string
 
@@ -100,7 +103,7 @@ Before running the script:
       bypasses it; note it inline if used. Never quote a confidential issue's title in release text.
 - [ ] **Inventory every tag-only job that changed since the last tag.** A tag pipeline runs the
       CI config as it stood at the tag commit, and jobs gated on `$CI_COMMIT_TAG` (the kaniko
-      image push, the GitHub release job, the docs deploy) run nowhere else — a job edited since
+      image push, the manifests, the chart, the GitHub release job) run nowhere else — a job edited since
       the previous `v*` tag has never run in its current form. List them:
       ```bash
       git diff "$(git describe --tags --abbrev=0 --match 'v*')"..HEAD -- .gitlab-ci.yml
@@ -346,7 +349,7 @@ publishes them, once the guard passes.
 `main` pipeline at the tagged commit and refuses unless every job in it is `success`, apart
 from the non-check jobs in `EXEMPT_JOBS` in `scripts/wait-for-main-pipeline.py`. The status of
 the pipeline as a whole is not used. `allow_failure: true` jobs count, so a red
-`playwright-e2e` stops the release; `dep-scan-osv`'s exit-2 warn is the one tolerated
+`oidc-smoke` stops the release; `dep-scan-osv`'s exit-2 warn is the one tolerated
 failure. The guard waits for a `main` pipeline that is still running, up to 45 minutes. A tag
 pushed by hand gets the same check. It reads the API with `GITLAB_API_TOKEN` and refuses
 when that variable is unset. There is no bypass variable.
@@ -378,7 +381,59 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
   runs). A failed guard-status lookup fails the `main` `docs-build` job instead of skipping.
 - **A refusal caused by the guard's own job lists needs a new tag.** That covers a renamed
   required job and a new `manual` job missing from the exemptions. The guard reads its lists
-  from the tagged commit, so fix them on `main` and cut a **new** tag.
+  from the tagged commit, so fix them on `main` and cut a **new** tag. A patch release from a
+  `release/X.Y` branch cannot do that; see the next bullet.
+- **A refused patch release reuses its version.** Try a retry of the failed job and then the
+  guard first. If that cannot clear it: the next patch number needs a green guard on
+  this one, and a commit on top of the refused head moves the merge request's diff start. If
+  nothing was published: delete the tag, rebuild one branch from the previous release tag with new
+  commits (carrying any fix), and release the same number. Steps, including the protection
+  changes, are under "Recovering a refused patch release" in
+  `docs/maintainers/known-ci-failures.md`.
+
+## Cutting a patch from a release branch
+
+Use this when the patch must not carry what `main` has merged since the release, for example
+`v1.3.1` after 1.4 work has landed. `scripts/release.sh` cannot do it: it branches from `main`,
+opens its MR against `main` and tags `main`'s merge commit. Every step below is by hand. Steps 0,
+1 and 1c still apply (version, credentials, deferred issues, approved notes); get the user's
+go-ahead before pushing the branch, before merging and before tagging.
+
+A tag pipeline runs the CI file and scripts of the tagged commit. The line must therefore already
+carry the guard's patch-release path (`MR_REQUIRED` in `scripts/wait-for-main-pipeline.py`) and the
+alias rule (`ls-remote` in `scripts/classify-release-tag.sh`). If the line was cut before those
+landed, include them in the patch.
+
+1. **Once per line:** create `release/X.Y` at the tag `vX.Y.0` and protect it **at once**, with
+   push and merge allowed for Maintainers only. The guard refuses an unprotected branch, or one
+   Developers can push or merge to.
+2. Branch from the **previous release tag**, `vX.Y.(Z-1)`, not from the tip of `release/X.Y`
+   (that is a merge commit, which the guard does not accept as a base).
+3. Put the whole release on that one branch: the backported fixes, the dated `CHANGELOG.md`
+   section, and every version `release.sh` would have bumped (Step 2, items 4 and 5). Bump
+   `version:` in `helm/visiban/Chart.yaml` to an unpublished version **below** the newest
+   release's chart, and check it with
+   `CI_COMMIT_TAG=vX.Y.Z bash scripts/check-chart-registry.sh --candidate <chart version>`.
+4. Run `scripts/check-security-deferred.sh`, which `release.sh` would have run for a stable tag.
+5. Open **one** MR into `release/X.Y`. It gets a merge-request pipeline, and the test jobs the
+   guard requires run in it whatever the diff touches. Wait until every job is finished and green,
+   the `allow_failure` ones included. If you change its target branch, run a new pipeline.
+6. Merge it **without squash and without rebasing**. The tag goes on the MR's head commit, and a squash
+   or a rebase would leave that commit out of the branch.
+7. Tag the MR's **head commit**, not the merge commit, and push the tag:
+   `git tag vX.Y.Z <head sha> && git push origin vX.Y.Z`. Merge-request pipelines test the head;
+   the merge commit has no pipeline, so the guard would refuse it.
+8. Watch `release-main-pipeline-guard`. It waits ten minutes for a `main` pipeline before it judges
+   the MR's. Refusals are in `docs/maintainers/known-ci-failures.md`.
+9. Create the GitLab Release by hand from the approved notes:
+   `glab release create vX.Y.Z --notes-file <file>`.
+10. Port the dated `CHANGELOG.md` section and any upgrade notes to `main` in a normal MR. Port the
+    new install pins to that line's docs snapshot there too: the patch's own `pages` job does not
+    publish once a newer release tag exists, pre-releases included.
+
+Once a newer stable release exists, such a patch moves `:X.Y` and leaves `:latest`, GitHub's "Latest"
+badge and a bare `helm install` where they are. Check that in Step 3 instead of expecting this
+version. Until then it is the newest release and takes them all.
 
 ## Step 3 — Post-release verification
 
@@ -387,8 +442,10 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
       descriptions, listing the open `release::committed` bugs a user would notice. Never
       list a confidential issue.
 - [ ] Confirm docs.visiban.com shows the new version:
-  - Stable releases publish under the `latest` alias
-  - Pre-releases publish under the `next` alias
+  - The tag pipeline's `pages` job publishes the whole site, after the guard, and only for the
+    newest release tag. If it exits 3 (orange), its log says why it did not publish.
+  - `/` and `/vX.Y/` serve the newest GA line; `/next/` serves `main`'s `docs/`, which is where a
+    pre-release shows
 - [ ] **A default, unpinned install actually resolves to this release** — not merely "the
       publish job succeeded". Registries rank by semver, and a plain `X.Y.Z` outranks every
       `X.Y.Z-rc.N`/`X.Y.Z-beta.N` **forever**, so one bad stable artifact keeps winning

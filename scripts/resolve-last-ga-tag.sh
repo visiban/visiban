@@ -10,6 +10,10 @@
 # schema an upgrade actually starts from. Ordering is numeric per component
 # (v1.10.0 > v1.9.3), not lexical.
 #
+# In a merge request into release/X.Y (CI_MERGE_REQUEST_TARGET_BRANCH_NAME)
+# only that line's GA tags count, so the drills upgrade from the release the
+# branch actually follows, not from a newer minor. No such tag is an error.
+#
 # In a fork MR pipeline `origin` is the fork, so CI_MERGE_REQUEST_PROJECT_URL
 # (the target project) is used, but only when the source project differs from
 # the target; same-project MRs (incl. the private enterprise mirror) use
@@ -35,11 +39,39 @@
 
 set -euo pipefail
 
-# Reads tag names (or `git ls-remote` lines) on stdin, prints every GA tag,
-# newest first.
+# X.Y when the pipeline is a merge request into release/X.Y, else nothing.
+release_line() {
+  local re='^release/([0-9]+\.[0-9]+)$'
+  if [[ "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" =~ ${re} ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+  fi
+}
+
+# Keeps the tags of the release line, or every tag when there is none.
+filter_release_line() {
+  local line
+  line="$(release_line)"
+  if [ -n "${line}" ]; then
+    { grep -E "^v${line//./\\.}\.[0-9]+$" || true; }
+  else
+    cat
+  fi
+}
+
+# Says why nothing was picked when the pick was limited to a release line.
+explain_release_line() {
+  local line
+  line="$(release_line)"
+  [ -z "${line}" ] \
+    || echo "the merge request targets release/${line}, so only v${line}.Z tags count" >&2
+}
+
+# Reads tag names (or `git ls-remote` lines) on stdin, prints every GA tag of
+# the release line (see release_line), newest first.
 list_ga_desc() {
   sed -E 's#^.*refs/tags/##; s#\^\{\}$##' \
     | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } \
+    | filter_release_line \
     | sed 's/^v//' \
     | sort -u -t. -k1,1nr -k2,2nr -k3,3nr \
     | sed 's/^/v/'
@@ -167,6 +199,8 @@ self_test() {
     fi
   }
   echo "resolve-last-ga-tag.sh --self-test"
+  # CI runs this inside merge requests, release/X.Y ones included.
+  unset CI_MERGE_REQUEST_TARGET_BRANCH_NAME
   expect "pre-releases newer than the GA are excluded" "v1.2.0" \
     "$(printf '%s\n' v1.1.0 v1.2.0-alpha.1 v1.2.0-rc.1 v1.2.0 v1.3.0-alpha.1 v1.3.0-beta.2 v1.3.0-rc.1)"
   expect "numeric, not lexical, ordering" "v1.10.0" \
@@ -185,6 +219,23 @@ self_test() {
     fails=$((fails + 1))
   else
     echo "  ok   no-GA input returns non-zero"
+  fi
+  # A merge request into release/X.Y picks within that minor only.
+  local lines=$'v1.3.0\nv1.3.1\nv1.4.0\nv1.13.0'
+  CI_MERGE_REQUEST_TARGET_BRANCH_NAME=release/1.3 \
+    expect "release/X.Y picks the newest GA of that minor" "v1.3.1" "${lines}"
+  CI_MERGE_REQUEST_TARGET_BRANCH_NAME=release/1.2 \
+    expect "release/X.Y with no GA of that minor yields nothing" "" "${lines}"
+  CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main \
+    expect "other target branches pick the newest GA" "v1.13.0" "${lines}"
+  CI_MERGE_REQUEST_TARGET_BRANCH_NAME=release/1.3-fix \
+    expect "a branch that only resembles release/X.Y is not limited" "v1.13.0" "${lines}"
+  if printf '%s\n' "${lines}" \
+    | CI_MERGE_REQUEST_TARGET_BRANCH_NAME=release/1.2 pick_latest_ga >/dev/null; then
+    echo "  FAIL release line with no GA must return non-zero" >&2
+    fails=$((fails + 1))
+  else
+    echo "  ok   release line with no GA returns non-zero"
   fi
   # Artifact availability: the stub is honored only because SELF_TEST=1 is set here.
   # It takes <kind> <tag>.
@@ -213,6 +264,12 @@ self_test() {
   if printf '%s\n' "${tags}" | pick_available_ga 2>&1 >/dev/null | grep 'missing its published chart' >/dev/null; then
     echo "  ok   warning names the missing artifact"
   else echo "  FAIL warning must name the missing chart" >&2; fails=$((fails + 1)); fi
+  # On a release line the fallback never leaves the minor.
+  TAG_IMAGE_CHECK_CMD="test_stub_not_v120"
+  if printf '%s\n' "${tags}" \
+    | CI_MERGE_REQUEST_TARGET_BRANCH_NAME=release/1.2 pick_available_ga >/dev/null 2>&1; then
+    echo "  FAIL release line must not fall back to another minor" >&2; fails=$((fails + 1))
+  else echo "  ok   release line does not fall back to another minor"; fi
   TAG_IMAGE_CHECK_CMD="false"
   if printf '%s\n' "${tags}" | pick_available_ga >/dev/null 2>&1; then
     echo "  FAIL no published artifacts must fail" >&2; fails=$((fails + 1))
@@ -250,7 +307,7 @@ main() {
       --remote) REMOTE_OVERRIDE="${2:?--remote needs a name}"; shift ;;
       --no-fetch) fetch=0 ;;
       --no-image-check) check=0 ;;
-      -h|--help) sed -n '2,32p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,36p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 2 ;;
     esac
     shift
@@ -260,17 +317,17 @@ main() {
   remote="$(tag_remote)"
   case "${mode}" in
     filter)
-      pick_latest_ga || { echo "no GA tag in input" >&2; return 1; }
+      pick_latest_ga || { explain_release_line; echo "no GA tag in input" >&2; return 1; }
       return ;;
     local)
       tag="$(git tag -l 'v*' | pick_for_mode "${check}")" \
-        || { echo "no usable local GA tag (vX.Y.Z)" >&2; return 1; } ;;
+        || { explain_release_line; echo "no usable local GA tag (vX.Y.Z)" >&2; return 1; } ;;
     remote)
       local listing
       listing="$(git ls-remote --tags --refs "${remote}" 'v*')" \
         || { echo "git ls-remote ${remote} failed" >&2; return 2; }
       tag="$(printf '%s\n' "${listing}" | pick_for_mode "${check}")" \
-        || { echo "no usable GA tag (vX.Y.Z) on ${remote}" >&2; return 1; } ;;
+        || { explain_release_line; echo "no usable GA tag (vX.Y.Z) on ${remote}" >&2; return 1; } ;;
   esac
 
   if [ "${fetch}" -eq 1 ] && ! git rev-parse -q --verify "refs/tags/${tag}^{commit}" >/dev/null; then

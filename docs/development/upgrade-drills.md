@@ -26,7 +26,8 @@ The upgrade order follows [Upgrading](../administration/upgrade.md#standard-upgr
 
 - **The last GA tag is resolved, never hardcoded.**
     - `scripts/resolve-last-ga-tag.sh` lists tags with `git ls-remote` because CI clones are shallow and have no tags. It keeps only `vX.Y.Z`, skipping `-alpha`, `-beta` and `-rc`, and sorts numerically.
-    - It then fetches just that tag. `--self-test` covers the exclusions and the ordering.
+    - In a merge request into `release/X.Y` only the `vX.Y.Z` tags count, so the drills upgrade from that line's latest release even after a newer minor ships. If there is none, the drill fails.
+    - It then fetches just that tag. `--self-test` covers the exclusions, the ordering and the release-line limit.
 - **The HEAD images come from the release Dockerfiles** (`Dockerfile`, not `Dockerfile.prod`).
     - The release job publishes from those, so a fix made only in `Dockerfile.prod` never ships. In CI they are this commit's per-commit kaniko images from `backend-docker-build` (both drills) and `frontend-docker-build` (Helm drill), pulled by digest and checked against the commit by `scripts/drill-image.sh` rather than rebuilt in dind; see [Per-commit drill images](../maintainers/ci-runners.md#per-commit-drill-images-2492).
     - Run by hand, the drills build HEAD from the working tree.
