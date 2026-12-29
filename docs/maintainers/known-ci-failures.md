@@ -365,7 +365,9 @@ these hold:
 - The merge request's diff starts at the previous release tag, `vX.Y.(Z-1)`, whose own tag
   pipeline has a green guard. So one merge
   request carries the whole patch release, version bumps included: path rules and the commit
-  scan see only that diff.
+  scan see only that diff. Branch it from the previous release tag, not from the tip of `release/X.Y`, which holds
+  a merge commit the guard does not accept as a base. `scripts/release.sh` cuts only from
+  `main`, so run `scripts/check-security-deferred.sh` and create the GitLab Release by hand.
 - That pipeline started after the merge request's diff was last computed. If you change the
   target branch, run a new pipeline before you merge.
 - The newest merge-request pipeline at that commit is finished, green, and has every job in
