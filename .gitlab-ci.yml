@@ -446,6 +446,8 @@ compose-hygiene:
     - bash scripts/check-compose-image-pins.sh
     - bash scripts/check-compose-project-names.sh --self-test
     - bash scripts/check-compose-project-names.sh
+    - bash scripts/check-compose-dev-bind.sh --self-test
+    - bash scripts/check-compose-dev-bind.sh
     - bash scripts/render-nginx-hsts.sh --self-test
     - bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
     # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.

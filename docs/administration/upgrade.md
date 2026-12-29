@@ -425,6 +425,9 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Keep the bucket private.** See [Block public access](media-security.md#block-public-access).
     - **Plan a move to a shared volume.** Use a volume that every replica shares; see [Attachment storage](../architecture/scaling.md#attachment-storage). Back up the bucket first. Stop uploads until the switch is done. Copy the files under `MEDIA_ROOT`, keeping the same relative paths (`attachments/<year>/<month>/...`), then set `STORAGES` back to the default. The copied files and folders must be owned by the user the backend runs as (UID 1001 in the shipped images). There is no tool or tested procedure for this, so try it on a copy first.
 
+!!! note "Development Compose ports listen on this machine only"
+    Production installs (`docker-compose.prod.yml` and Helm) are not affected. The development files `docker-compose.yml` and `docker-compose.oidc.yml` now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1`. If you connect to one of them from another machine, set [`DEV_BIND_ADDRESS`](../getting-started/installation.md#dev-bind-address) in `.env`. The backend and frontend ports are unchanged.
+
 !!! note "Setting a password cancels a waiting email change"
     Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
 
