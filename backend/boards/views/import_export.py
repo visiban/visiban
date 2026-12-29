@@ -45,6 +45,7 @@ from ..models import (
 from .. import broadcast as _broadcast
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
+from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
 from ..permissions import SITE_ADMIN
 from ..serializers import (
     BoardExportLogSerializer, BoardSerializer, CSVImportOptionsSerializer,
@@ -639,6 +640,19 @@ _IMPORT_MAX_CHILDREN_PER_CARD = {
 # the import can insert, the importer-generated ones included, as an upper
 # bound for every option combination; no import writes more than this.
 _IMPORT_MAX_ROWS = 50_000
+# What a JSON import may hold before it is parsed (#3344): objects and arrays,
+# and the commas between values (``json_limits.exceeds_json_limits``). The other
+# caps need the parsed file, so these bound the objects parsing builds: measured
+# at the limits, about 350 MB. Text comes on top and has its own bound below.
+# Sized from the sample boards, which hold about 2.2 containers and 13 commas per
+# row and card: a file at the 50,000-row cap holds about a quarter and a third of
+# these.
+_IMPORT_MAX_JSON_CONTAINERS = 500_000
+_IMPORT_MAX_JSON_SEPARATORS = 2_000_000
+# Memory for the text of a JSON import, decoded and parsed
+# (``json_limits.exceeds_text_limit``). The default 10 MB upload limit cannot
+# reach it; it bounds an install that raised ``MAX_UPLOAD_SIZE_BYTES``.
+_IMPORT_MAX_JSON_TEXT_BYTES = 256 * 1024 * 1024
 # Distinct usernames (assignee, moved_by, actor) a file may reference. Only
 # assignees are resolved to accounts (one query); history names are kept as
 # text (#1675) but still count, so the documented cap is unchanged.
@@ -1237,8 +1251,34 @@ class BoardImportExportMixin:
         board is created inside a single atomic transaction so a validation
         failure mid-way leaves no partial state.
         """
+        raw = file.read()
+        # Before the decode and the parse: nothing after this can bound the
+        # memory they take (#3344).
+        if exceeds_json_limits(
+            raw,
+            max_containers=_IMPORT_MAX_JSON_CONTAINERS,
+            max_separators=_IMPORT_MAX_JSON_SEPARATORS,
+        ):
+            return Response(
+                {"detail": (
+                    f"The file holds more than {_IMPORT_MAX_JSON_CONTAINERS:,} JSON objects and arrays, "
+                    f"or more than {_IMPORT_MAX_JSON_SEPARATORS:,} commas between values. "
+                    "Split the board and import the parts."
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if exceeds_text_limit(raw, max_bytes=_IMPORT_MAX_JSON_TEXT_BYTES):
+            return Response(
+                {"detail": (
+                    "The file's text would take more than "
+                    f"{_IMPORT_MAX_JSON_TEXT_BYTES // (1024 * 1024)} MB of memory to read. "
+                    "Split the board and import the parts."
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
-            raw = file.read().decode("utf-8")
+            # Rebound so the bytes are released before the tree is built.
+            raw = raw.decode("utf-8")
             data = json.loads(raw)
         # JSONDecodeError is a ValueError, and so is the "too many digits"
         # refusal of a huge integer literal; deep nesting raises

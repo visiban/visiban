@@ -357,6 +357,9 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 ### Upgrading to 1.2.x
 
+!!! note "1.2.1 refuses some very large imports"
+    A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
+
 !!! note "Four environment variables from the 1.2 pre-releases were renamed (old names still work)"
     If you ran a 1.2 alpha or beta, four names it introduced changed before GA to follow the
     naming convention of the variables around them. The pre-release names are **still read**
