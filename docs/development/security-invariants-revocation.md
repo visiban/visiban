@@ -425,7 +425,7 @@ access described in Rule 2.
 
 - allauth's change and set views are session-only and redirect to the SPA.
 - Both REST change views are limited per user by the `password_change` throttle scope.
-- A wrong current password consumes the account's allauth `login_failed` per-account bucket through `accounts/password_attempts.py` (`begin_current_password_check` / `current_password_accepted`, called from `ChangePasswordView` and `VisibanPasswordChangeSerializer`), so a locked-out account is refused here too.
+- A wrong current password consumes the account's allauth `login_failed` per-account bucket through `accounts/password_attempts.py` (`begin_current_password_check` / `current_password_accepted`, called from `ChangePasswordView` and `VisibanPasswordChangeSerializer`), so a locked-out account is refused here too. The "confirm your password" page draws on the same bucket through `accounts/adapter.py` `RegistrationAdapter.reauthenticate` (#3602).
 - The shared demo account is exempt, as at login (`accounts/tests/test_password_change_attempt_limits.py`).
 - Django's `check_password` hasher upgrade doesn't call any of these.
 - `accounts/models.py` `User.check_password` and `acheck_password` write the upgraded hash only while the row still holds the hash it was derived from (a conditional `UPDATE` checked by row count).

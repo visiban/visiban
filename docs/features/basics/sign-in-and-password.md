@@ -38,6 +38,6 @@ If you have only ever signed in with a provider, the card says **Set a password*
 
 ## Too many attempts
 
-Five failed sign-in or password-change attempts within 5 minutes lock the account for the rest of that window. Wait, reset your password, or ask an admin to [clear the lockout](../../administration/admin-panel.md#clear-lockout).
+Five failed sign-in, password-change or password-confirmation attempts within 5 minutes lock the account for the rest of that window. Wait, reset your password, or ask an admin to [clear the lockout](../../administration/admin-panel.md#clear-lockout).
 
 Reference: [Account settings](../user-settings.md) and [sign-in options for admins](../../administration/authentication.md).

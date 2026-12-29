@@ -474,12 +474,8 @@ class RegistrationAdapter(DefaultAccountAdapter):
     def reauthenticate(self, user, password) -> bool:
         """Confirm *user*'s password by username alone (#3602).
 
-        allauth also submits the account's primary ``EmailAddress``, which
-        ``_get_login_attempts_cache_key`` prefers. That address can be shared
-        with another account or differ from ``User.email``, and would then name
-        another failed-attempt budget, or none. The exact username always names
-        *user* (``backends.resolve_login_user``, rule 1), so a failure here
-        counts with failed sign-ins and ``clear_login_lockout`` clears both.
+        The exact username always names *user*, so a failure here counts with
+        failed sign-ins and ``clear_login_lockout`` clears both.
         """
         from allauth.core import context
 

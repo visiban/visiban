@@ -196,7 +196,7 @@ When the request was authenticated with the login API token, the body also carri
 
 Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour); exceeding it returns `429 Too Many Requests`.
 
-A wrong current password also counts against the per-account `login_failed` budget used by failed logins (5 per 5 minutes), so login and password-change failures draw on one allowance. While an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
+A wrong current password also counts against the per-account `login_failed` budget used by failed logins (5 per 5 minutes), so login, password-change and password-confirmation failures draw on one allowance. While an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
 
 Failed password changes count toward the same per-account and per-IP failed-attempt budgets that sign-in uses, so repeated failures from one IP address can also affect sign-in from that address for a short time.
 
