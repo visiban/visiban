@@ -112,12 +112,12 @@ A create that arrives while the group is being deleted waits for the delete to f
 | `single_use` | boolean | `true` if the link is consumed by the first redemption (cannot be reused). |
 | `used_at` | string / null | ISO 8601 timestamp of consumption (single-use links only); `null` for multi-use or unredeemed. |
 | `status` | string | Computed status: `pending`, `used`, `expired` or `revoked` |
-| `delivery` | string | `link` or `email`. Added in 1.2 |
+| `delivery` | string | `link` or `email`. |
 
 Limits and exceptions:
 
 - **`token`:** the full token can never be retrieved later; admins identify links by `prefix`.
-- **`role`:** No new invite grants `admin`, shareable or emailed *(1.2+)*. An `admin` value can appear only on a link created before the cap, and such a link grants nothing.
+- **`role`:** No new invite grants `admin`, shareable or emailed. An `admin` value can appear only on a link created before the cap, and such a link grants nothing.
 - **`role`, old `admin` links:** shareable ones are revoked on upgrade; emailed ones are refused at preview and join with `404`, and cannot register an account.
 - **`is_active`:** a consumed single-use link still shows `is_active: true` but cannot be redeemed again (see `status`).
 - **`expires_at`:** every link created in 1.2+ has an expiry, and upgrade gives unused legacy links one.
@@ -149,9 +149,9 @@ Email a single-use invite link to one address. Requires group admin.
 
 - **`email`:**
     - Surrounding spaces are stripped; an address containing a line break is rejected.
-    - The address itself is **never stored** or logged. *(1.2+)* The link keeps only a keyed hash of it, which binds the invite to that address (see `POST /api/v1/groups/join/{token}/`) and is never returned.
+    - The address itself is **never stored** or logged. The link keeps only a keyed hash of it, which binds the invite to that address (see `POST /api/v1/groups/join/{token}/`) and is never returned.
 - **`role`:**
-    - `admin` is refused with `400` and `{"role": ["\"admin\" is not a valid choice."]}` *(1.2+)*; nothing is minted and no email is sent. A forwarded or misdirected email must not mint a group admin.
+    - `admin` is refused with `400` and `{"role": ["\"admin\" is not a valid choice."]}`; nothing is minted and no email is sent. A forwarded or misdirected email must not mint a group admin.
     - Make someone an admin by changing their role after they join.
 - **`expiry_days`:** there is no "never expires" option for emailed links.
 
@@ -183,8 +183,6 @@ Limits and exceptions:
     - `code` is one of the sanitized SMTP codes (`auth_failed`, `connection_refused`, `dns_failure`, `tls_failure`, `timeout`, `config_unusable`, `unknown`), never the raw server reply.
 
 A successful send emits `invite_link.created` (payload `{ "id" }` only) on the group's WebSocket channel; a failed send emits `invite_link.revoked` for the auto-revoked link. See [WebSockets](websockets.md).
-
-> **Added in 1.2**
 
 A send that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. No email is sent.
 
@@ -260,7 +258,7 @@ Join the group with the role configured on the invite link. Requires authenticat
 An emailed link (`delivery: "email"`) works only for an account with the address it was sent to. Otherwise the response is `403 {"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`, nothing is written, and the link is not consumed.
 
 - The same address rules apply as for [board invites](boards.md#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless `EMAIL_VERIFICATION=mandatory`, ignoring case.
-- Shareable links and emailed links sent before upgrading to this version are not checked.
+- Shareable links and emailed links sent before upgrading to 1.2 are not checked.
 - Only a keyed fingerprint of the address is stored, and it is never returned.
 
 The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal access token that lacks the `write` scope, an account with a pending password or username change, or a session request that fails the CSRF check. Clients should branch on `code` only when it is present.
@@ -299,18 +297,14 @@ Nothing is written and the invite is left unconsumed, so a single-use link stays
 
 - **`401 Unauthorized`:** not authenticated.
 - **`404 Not Found`:** invalid or revoked token.
-- **`404 Not Found`, *(1.2+)*:** the link's creator is no longer an active admin of the group (deactivated, removed, demoted or deleted). It is the same response, with no reason given.
+- **`404 Not Found`:** the link's creator is no longer an active admin of the group (deactivated, removed, demoted or deleted). It is the same response, with no reason given.
 - **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member).
 - **`429 Too Many Requests`:** `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, shared with the preview above and the board join endpoints, is spent).
 
 A link with a gone creator is `404` whatever its other state, even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder.
 
-*(1.2+)* A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. An emailed `admin` invite sent before the cap is refused the same way. So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
-
-> **Added in 1.2**
+A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. An emailed `admin` invite sent before the cap is refused the same way. So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
 
 If the caller is already a member of the link's group, a consumed single-use link returns `200` with the group, the same as any repeat join; the link is not re-stamped and the caller's role is unchanged.
-
-> **Added in 1.2**
 
 A join that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. *(1.3+)* A delete that is queued behind a join that is committing waits for it, and the join's response is built inside the same transaction. If the group is deleted right after the join commits, the `201` or `200` answers with the group as the join left it.

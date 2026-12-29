@@ -224,8 +224,6 @@ Boards and groups also have `POST .../health-status/` / `GET .../health-history/
 
 Swimlanes carry `health_status` (the lane's pin: its manual status, or `null`). Board admins write it with `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`; see the [Swimlanes API](../api/board-swimlanes.md#swimlanes).
 
-From 1.3:
-
 - Swimlanes also carry the read-only `effective_health_status` (the pin, else the calculated value), `health_status_origin` (`manual`, `computed` or `null`), `computed_health_status`, `health_computed_at` and `health_computed_counts`.
 - Boards add `health_auto_enabled` and `health_off_track_cards` (writable), the same computed fields, and `health_status_origin` (`manual`, `computed`, `inherited` or `null`).
 

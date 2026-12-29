@@ -128,7 +128,7 @@ The deployment names assume a release called `visiban`; run `kubectl -n visiban 
 
 ## VISIBAN_SECRET_ENCRYPTION_KEY
 
-> **Added in 1.2** (#306)
+> **Added in 1.2**
 
 Optional. When set, this key (rather than one derived from `SECRET_KEY`) encrypts secrets Visiban stores at rest: the SMTP password set in **Site admin → Email** and, from 1.3, the URL and signing secret of every [outbound webhook](../features/webhooks.md). It lets you rotate `SECRET_KEY` on its own schedule without invalidating stored secrets.
 

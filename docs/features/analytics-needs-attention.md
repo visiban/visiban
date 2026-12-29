@@ -82,7 +82,7 @@ A block counts for the part of it inside the period. When nothing was blocked in
 
 **Done columns:**
 
-- **A block never counts while the card is in a done column** (*changed in 1.3*), even if nobody unblocked the card. If the card is reopened while still blocked, the block counts again from the reopen, and a block set on a card in a done column counts from when the card leaves it.
+- **A block never counts while the card is in a done column**, even if nobody unblocked the card. If the card is reopened while still blocked, the block counts again from the reopen, and a block set on a card in a done column counts from when the card leaves it.
 - Moving between two done columns does not end the time in done.
 - The card stays marked blocked on the board until you unblock it.
 - The **Total blocked time** in the [card detail](blocked-cards.md) leaves nothing out, so for a card that spent part of a block in a done column it can be more than Analytics counts.

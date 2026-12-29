@@ -167,7 +167,7 @@ A row whose `from_status` equals `to_status` is a reconfirm.
 
 - A `null` status means "nothing set here" (inherit).
 - `changed_by` is `null` for a removed account or an automatic change.
-- *(1.3+)* Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`.
+- Each row also has `kind` and `reason`, the same fields as the [board health history](boards.md#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`.
 
 `has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) and `offset` pages back to them.
 
@@ -225,7 +225,7 @@ History is never imported or exported. These endpoints and fields follow the 1.0
 | `from_role`, `to_role` | string / null | Role before and after (`group.role_changed`); otherwise `null`. |
 | `groups_moved`, `boards_moved` | integer / null | Counts carried along by a move. |
 | `access_lost`, `access_gained`, `access_changed` | integer / null | Members whose access to the moved subtree was lost, gained, or changed by a move |
-| `cards_affected` | integer / null | *(1.3+)* Cards affected by a move made through `POST /groups/{id}/move/` |
+| `cards_affected` | integer / null | Cards affected by a move made through `POST /groups/{id}/move/` |
 | `card_assignment` | string / null | How card assignments were handled for a move: `keep_flag` or `unassign` (from `POST move/`); `null` for `PATCH parent` and on a row created by an undo. |
 | `undoes` | integer / null | For a row created by an undo, the id of the move it reverted; otherwise `null`. |
 | `undone_at` | string / null | When this move was undone, or `null`. |
@@ -234,7 +234,7 @@ History is never imported or exported. These endpoints and fields follow the 1.0
 **Yes, but:**
 
 - **`from_parent`, `to_parent`:** `null` means top level (no parent). The field is also `null` on `group.role_changed` rows.
-- **`access_lost`, `access_gained`, `access_changed`:** *(1.3+)* filled for moves made through `POST /groups/{id}/move/`; `null` for a move made through `PATCH parent` and on a row created by an undo.
+- **`access_lost`, `access_gained`, `access_changed`:** filled for moves made through `POST /groups/{id}/move/`; `null` for a move made through `PATCH parent` and on a row created by an undo.
 - **`cards_affected`:**
     - With `unassign`, the cards unassigned.
     - With `keep_flag`, the cards whose assignee can no longer be assigned, judged from board member lists, since every group admin reads the same row.

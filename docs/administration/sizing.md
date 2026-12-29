@@ -233,8 +233,8 @@ Alert on Valkey's own metrics or on the `Readiness degraded: cache` and `Cache u
 
 | Variable | Description | Default |
 |---|---|---|
-| **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT` <span class="vb-version" title="Added in 1.3">1.3+</span>** | Seconds to wait for a connection to the cache | `0.5` |
-| **`REDIS_CACHE_SOCKET_TIMEOUT` <span class="vb-version" title="Added in 1.3">1.3+</span>** | Seconds to wait for each cache reply | `0.5` |
+| **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT`** | Seconds to wait for a connection to the cache | `0.5` |
+| **`REDIS_CACHE_SOCKET_TIMEOUT`** | Seconds to wait for each cache reply | `0.5` |
 
 **Yes, but:**
 

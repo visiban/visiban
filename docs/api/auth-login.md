@@ -83,7 +83,7 @@ A first sign-in that creates an account ends in one of two places on the fronten
 
 A connect round trip (see [Connected accounts](auth-connected-accounts.md#connected-accounts)) reports back to the SPA's `/settings` page instead. It returns `?connected=<provider>` on success and `?connect_error=provider_already_connected&provider=<provider>` when that provider identity is already connected to a different account. It returns `?connect_error=connect_identity_mismatch&provider=<provider>` when a connect for a provider with a pending prompt comes back with a different provider account than the one that tried to sign in (nothing is connected, and the prompt is cleared).
 
-A [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) (1.3) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
+A [provider re-authentication](auth-connected-accounts.md#connected-accounts-reauth) returns to its `return_to` path instead, with `reauth_error=identity_mismatch` when a different provider account comes back, `reauth_error=canceled` when the user cancels at the provider, or `reauth_error=failed` when the provider reports an error. If the session is no longer signed in when the provider sends the browser back, it gets `auth_error=oauth_failed`.
 
 ---
 

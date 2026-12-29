@@ -92,7 +92,7 @@ Limits and exceptions:
 
 - **`overview`, WIP samples:** when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (with the per-card split a full list of 300 would pass 1 MiB on the test fixture), so with more samples than that `limit=300` returns at most 170 and `sampled: true`.
 - **`overview`, card lists:** with an integer `limit`, the four card lists (`wip_age.samples`, `cycle_time.samples` with `cycle_time.lead_time.samples`, each `throughput` period's `card_uids` and `by_group[].card_uids`, and `attention.items`) are cut further, each to a byte budget, so the whole response stays under 1 MiB, except a board whose columns alone fill it. See the size budget.
-- **`overview`, flow days:** *changed in 1.3*: `cumulative_flow.days` is thinned too, see the size budget below.
+- **`overview`, flow days:** `cumulative_flow.days` is thinned too, see the size budget below.
 - **`overview`, no cap:** without `limit`, or with `limit=all`, nothing is cut. Use each section's own endpoint for more.
 - **`cycle-time`:**
     - The `limit / 4` longest cycle times are always kept, the rest an even spread over the others in their usual order (by completion).
@@ -256,8 +256,6 @@ It counts *every* card whose first entry into a done column falls in the range, 
 A reopen is not a start. A card with no creation movement, such as one imported without its history, can finish but never starts, so on an imported board `started` under-reports next to `count`.
 
 ### `GET /api/v1/boards/{id}/metrics/swimlanes/`
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 One row per swimlane for the Swimlanes tab of Analytics, plus the board median for the same filters. Any board member, viewers included, as for `metrics/cycle-time/`.
 
@@ -564,7 +562,7 @@ Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-c
 - They still count in the stage's `percentiles`.
 - They are also left out of `wait_share` and `split_sample_size` and of the heatmap's work means.
 - A cycle-time sample counts such a visit's time as work, and the cycle-time `wait_share` leaves that cycle out.
-- A card created directly in a column with sub-columns has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (*changed in 1.3*; creations recorded before the change are not rewritten).
+- A card created directly in a column with sub-columns has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (creations recorded before 1.3 are not rewritten).
 
 **Released planned children:** for a released [planned child](../features/child-cards.md#planned-children), `percentiles` and `sample_size` of a sub-column leave out its planned time, as the column's do: a sub-column it left before its release has no sample from that visit.
 
@@ -774,7 +772,7 @@ With `by_date`, `question` is `how_many`, `finish_dates` and `cards` are `null`,
 
 ### `GET /api/v1/boards/{id}/metrics/parents/`
 
-*Added in 1.3.* The parents of this board's cards that you can open: the choices for the [`parent_id` filter](#flow-metric-parent-filter), and whether `group_by=parent` has anything to show.
+The parents of this board's cards that you can open: the choices for the [`parent_id` filter](#flow-metric-parent-filter), and whether `group_by=parent` has anything to show.
 
 **Permissions:** any board member (`viewer` and above). A board you cannot access returns `404`. A parent on a board you cannot open is left out, never named or counted, so two members can get different lists.
 

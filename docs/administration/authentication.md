@@ -54,7 +54,7 @@ Users with a password-based account can reset their own password from the login 
 
 **OAuth-only accounts** — if the email belongs to an account that has never set a password (signed up via Google, GitHub, GitLab, or OIDC and never used "Change password"):
 
-- If the address is **verified** on that account, Visiban sends a normal reset link, and following it sets the account's first password. This is the recovery path for someone who can no longer sign in with the provider they signed up with. *Changed in 1.2* — earlier versions never issued a link to these accounts.
+- If the address is **verified** on that account, Visiban sends a normal reset link, and following it sets the account's first password. This is the recovery path for someone who can no longer sign in with the provider they signed up with.
     - The link is tied to the address it was sent to. If that address is unverified or removed before the link is used, the link is refused, even if another address on the account is still verified (*1.2*).
     - Any change to which of the account's addresses are verified voids its outstanding links, so the user requests a new one.
 - If the address was never verified, Visiban sends an alternate email saying no password is set and directing the user to sign in with their provider. No reset token is issued, because mail reaching an unverified address proves nothing about who owns the account.
@@ -139,8 +139,6 @@ Visiban never attaches a provider to an existing account only because the emails
 - **Email matching** ignores case only. `alice+work@example.com` and `a.lice@gmail.com` are treated as different addresses from `alice@example.com` and `alice@gmail.com`.
 
 Users manage providers in **Settings → Security → Connected accounts**: connect any provider configured on the instance, or disconnect one. Nobody can remove their last way to sign in (a user without a password must keep at least one connected provider), and a provider already connected to a different Visiban account can't be connected again.
-
-> **Added in 1.2**
 
 A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once.
 

@@ -388,11 +388,11 @@ An operator can erase a card's content on request with the `purge_card_history` 
 
 A redacted row has a non-null `redacted_at`, and in its `data`:
 
-- `title`, `description`, `blocked_reason` and `next_action` (since 1.3) are `null`, in the card object (the top-level `data`, or `data.card` for `card.moved`);
+- `title`, `description`, `blocked_reason` and `next_action` are `null`, in the card object (the top-level `data`, or `data.card` for `card.moved`);
 - each `custom_field_values` entry keeps its `field_definition` and has `value: null`;
 - `external_ref`, when the card had one, keeps `provider` and has `ref: null` and `url: null`;
-- in `card.moved`, `movement.card_title` and `movement.notes` are `null`. `sibling_positions` (since 1.3) holds only ids, positions and versions, and is kept unchanged.
-- in `card.moved`, `card_title` and `reason` (the move's [`gate_reason`](card-stages.md#move-gate_reason)) are `null` in each `gate_transitions` entry (since 1.3).
+- in `card.moved`, `movement.card_title` and `movement.notes` are `null`. `sibling_positions` holds only ids, positions and versions, and is kept unchanged.
+- in `card.moved`, `card_title` and `reason` (the move's [`gate_reason`](card-stages.md#move-gate_reason)) are `null` in each `gate_transitions` entry.
 
 Every key is kept, at every level, so the row has the same shape as when it was written. `uid`, `id`, `column`, `swimlane`, `labels`, `is_blocked`, `blocked_at` and the other fields are unchanged.
 

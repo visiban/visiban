@@ -236,8 +236,6 @@ The `*_uid` fields in the movement record are permanent: they stay set after the
 
 ## Block and unblock (since 1.3)
 
-> **Added in 1.3**
-
 A card can be marked **blocked** with a reason ("Waiting on customer", "Vendor outage") and later unblocked. It is a *state*, not a dependency: use a [`blocks` relation](card-relations.md#relations-since-12) when the blocker is another card.
 
 Each block is recorded with who, when and why, so blocked time can be measured per card, summed per column in [Analytics](boards.md#get-apiv1boardsidanalytics), and grouped by reason. See [Blocked cards](../features/blocked-cards.md).
@@ -416,7 +414,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 - **`target_date`:** an open dimension past its target date (before today in [`INSTANCE_TIMEZONE`](../administration/configuration-features.md#instance-time-zone), UTC by default) counts toward the card's "need attention" count.
 
-**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3): see [dimension plan edits](card-stages.md#card-activity-dimension-plan-edits-since-13).
+**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history: see [dimension plan edits](card-stages.md#card-activity-dimension-plan-edits-since-13).
 
 | Status | When |
 |---|---|
@@ -426,7 +424,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
 
-*Added in 1.3*. Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
+Changes only the parts named in the body; an omitted key keeps its stored value. The fields, roles, response, history and errors are those of `PUT` above.
 
 - **Clearing a part:** send `null` for `owner_id` or `target_date`, and `""` for `next_action` (`null` there is a `400`). A plan left with all three empty is removed.
 - **Changing nothing:** a body that names one or two parts and repeats their stored values, or names none, answers `200` and leaves `version` alone.

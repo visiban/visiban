@@ -23,7 +23,7 @@ Both apply to every card in the column; for one card's own to-dos, use its check
 - One WIP limit covers the whole column.
 - To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
-- <span class="vb-version" title="Added in 1.3">1.3+</span> When you move a card back to an earlier sub-column of the same column and swimlane with **Move to…** in the card summary, or **Move** in the card's details, you can add a **Reason (optional)**. It shows in the card's history ("Moved back to Doing in Build. Reason: Legal asked for changes") and everyone on the board can read it. Leave it empty to move without one. Dragging, the card menu and the bulk toolbar move at once and never ask.
+- When you move a card back to an earlier sub-column of the same column and swimlane with **Move to…** in the card summary, or **Move** in the card's details, you can add a **Reason (optional)**. It shows in the card's history ("Moved back to Doing in Build. Reason: Legal asked for changes") and everyone on the board can read it. Leave it empty to move without one. Dragging, the card menu and the bulk toolbar move at once and never ask.
 - A card that enters a column starts in its first sub-column, unless you drop it on a later one.
 - A card can leave a column before its last sub-column. The move is never refused: whichever way you move it (drag, the card menu, the bulk toolbar, the card peek or **Move** in the card's details). You get a warning that screen readers announce ("Left Discovery in Doing, before Ready"), and the card's history notes it ("left 1 sub-column early").
 
@@ -70,7 +70,7 @@ The helper lines under **Sub-columns, in order** and **Checks, any order** say t
     - **Create and add** makes a dropdown field with the choices "Done" and "Not applicable". It is unavailable when the board already has 30 card fields.
     - Edit a check's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A check's name can't be empty or match another check or field on the board.
     - Removing a check only takes it off this column; the field and its values stay.
-    - If no other column shows the check, its swimlane exceptions are removed too (*since 1.3*), so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the columns whose requirements apply.
+    - If no other column shows the check, its swimlane exceptions are removed too, so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the columns whose requirements apply.
 - **Swimlane exceptions:** mark a check not applicable for every card in a swimlane, for example "APAC: Business is not applicable". The card's own value is kept. On the card, such a check reads "not applicable for this swimlane".
 - Before you save, the tab lists what happens to cards in a sub-column you removed, for example "3 cards will move from Review back to Doing." The count comes from the server and includes archived cards, which move too ("3 cards (1 archived) will move…").
 - The dialog's one **Save** saves the column together with every other section, all or nothing: new checks, renamed checks, sub-columns, swimlane exceptions and the column's other settings either all save or none do.
@@ -105,8 +105,6 @@ A column in **Warn** mode, the default for new requirements, lets the card in.
 ### Filtering by sub-column and column checks
 
 <a id="filtering-by-sub-column-and-track-state"></a>
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 When the board has a column with sub-columns, the **Filter** panel gains, under its **Advanced** section, a **Sub-column** row listing every sub-column as "Column: Sub-column". When any column shows a check, it also gains a **Column checks** row there with **Done**, **Open** and **Not applicable**. Pick one or more in either row; each pick adds a chip you can dismiss, like any other filter.
 

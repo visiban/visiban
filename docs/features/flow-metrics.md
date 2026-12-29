@@ -71,7 +71,7 @@ On a phone:
 
 Analytics says which rule a board uses: the cycle time and age panels show "Measured from {column}, the commitment point." when one is set, and "Measured from a card's first move out of the column it was created in." when none is (or when the chosen column was deleted or marked done).
 
-**Planned children <span class="vb-version" title="Added in 1.3">1.3+</span>.** A [planned child](planned-children.md#planned-children) waits for its parent on purpose, so the time it spends planned is not measured as flow. It still counts in WIP, because WIP counts cards, not time.
+**Planned children.** A [planned child](planned-children.md#planned-children) waits for its parent on purpose, so the time it spends planned is not measured as flow. It still counts in WIP, because WIP counts cards, not time.
 
 - **While planned:** it has no dwell time, in **Current** or **In period**, and no age, so it is never stalled, never older than the 85th percentile of cycle time, and never listed by the MCP `aging_cards` tool.
 - **Once released:** it is measured from its release. A stay in a column that began earlier counts from the release, and a stay that ended before it does not count.
@@ -79,7 +79,7 @@ Analytics says which rule a board uses: the cycle time and age panels show "Meas
 - **Lead time and cycle time** are unchanged: they run from creation and from the cycle start whatever the card's planned state.
 - **Sub-columns:** the same clip applies to each sub-column's time, so a sub-column the child left before its release has no sample from that visit; the sub-column card counts and blocked time still include it, as WIP and the column's blocked time do.
 
-**Board time zone <span class="vb-version" title="Added in 1.3">1.3+</span>.** By default every day and ISO week on the Analytics tab is a UTC date, so for a team far from UTC a card finished late in the afternoon can land on the next day. A board admin can set the board's time zone in **Board Settings** → **Rules & limits** → **Flow metrics** (or search **Find a setting** for "time zone").
+**Board time zone.** By default every day and ISO week on the Analytics tab is a UTC date, so for a team far from UTC a card finished late in the afternoon can land on the next day. A board admin can set the board's time zone in **Board Settings** → **Rules & limits** → **Flow metrics** (or search **Find a setting** for "time zone").
 
 - Throughput days and weeks, cumulative-flow days, the date range, a day's drill-down and "today" then follow that zone, for everyone who opens the board and for the MCP flow tools; the footnote under the charts names it.
 - Durations (cycle time, age, dwell) are elapsed time and do not change, and neither does the rolling window a "Last N days" range samples.
@@ -160,7 +160,7 @@ It stays its own metric too (**Blocked time** above): each sub-column's `blocked
 
 Counting it in the first sub-column would make that sub-column's median the whole column's time on every upgraded board.
 
-A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
+A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column. Cards created that way before 1.3 are not rewritten: history is append-only, so such a visit with no gate change stays left out.
 
 Which sub-column is "last" is read from the column as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the column. If the column gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
 
@@ -186,7 +186,7 @@ Analytics includes archived cards as part of the historical record.
 
 A few labels look alike but measure different things:
 
-- **Finished (7d) and Finished (30d)** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The **Done 30d** column under **Metrics (30d)** was removed in 1.3 because it repeated **Finished (30d)**; the API still returns `done_30d`, the same value as `velocity_30d`.
+- **Finished (7d) and Finished (30d)** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The API also returns `done_30d`, the same value as `velocity_30d`.
 - **Days first to last move** in the dwell heatmap is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. The API field keeps its name, and the **Export CSV** header stays `Velocity (days)` so scripts that read the file by column name keep working.
 - **`aging_cards`** in the MCP server compares a card's current dwell with the column's completed-dwell percentile. It is not the **WIP age** chart, which ages whole in-progress cards against cycle time.
 

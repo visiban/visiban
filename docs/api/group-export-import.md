@@ -63,7 +63,7 @@ With `?estimate=true`:
 
 It lists the boards you hold a role on. `included` is `false` for one its export restriction leaves out: the entry still shows that board's `id` and `name`, because you need a role on a board to see its name, and the file itself carries nothing of it.
 
-`links_left_out` *(1.3+)* is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
+`links_left_out` is the number of parent/child links the file will not hold: links with one end on an included board and the other on a board that is not in the file. That is a board in another group, in a subgroup or in no group, or one with `included: false`.
 
 Limits and exceptions:
 

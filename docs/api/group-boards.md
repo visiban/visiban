@@ -61,7 +61,7 @@ A create that arrives while the group is being deleted waits for the delete to f
 - **`swimlane_name`:** defaults to `"General"`; truncated to 255 characters.
 - **`example_cards`:** *(1.3+)* `true` adds [example cards](board-crud.md#example-cards) to the new board; default `false`.
 
-Since 1.2, a body that is not a JSON object, or a non-string `swimlane_name`, returns `400 Bad Request`.
+A body that is not a JSON object, or a non-string `swimlane_name`, returns `400 Bad Request`.
 
 The body is validated the same way as [`POST /api/v1/boards/`](boards.md#post-apiv1boards), so every writable board field is accepted here, not just the four above. All are optional and take the same defaults and validation as on the board page: `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, `export_min_role`, `card_density`, `show_wip_at_limit`, `always_show_column_rules` (1.3+), `allow_assignee_override` (1.3+), `show_row_chip_field_names`, `health_status` (1.3+) and `default_preset` (1.3+) (field table under [`GET /api/v1/boards/{id}/`](boards.md#get-apiv1boardsid)). A supplied `allowed_priorities` is overwritten by the group's own list when that list differs from the default four priorities.
 
@@ -130,7 +130,7 @@ Example:
 
 Limits and exceptions:
 
-- **`400`, validation:** an `export_min_role` or `card_density` outside its allowed values is one example. A body that is not a JSON object, or a non-string `swimlane_name`, also answers `400` (1.2+).
+- **`400`, validation:** an `export_min_role` or `card_density` outside its allowed values is one example. A body that is not a JSON object, or a non-string `swimlane_name`, also answers `400`.
 - **`403`, not a group member:** such a caller sees the group as [navigation-only](group-crud.md#ancestor-groups-navigation-only): they are not a member of it or of an ancestor. This is checked before the admin rule.
 
 ### `GET /api/v1/groups/{id}/descendant-boards/`

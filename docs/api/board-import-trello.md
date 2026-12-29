@@ -93,7 +93,7 @@ This stops a crafted file from probing whether a username exists. The response r
     - No `member.added` change-feed event is recorded for them: the board is new in the same request, and its `board.created` event carries the member count.
 - A checklist item whose member did not match, or any checklist item when `add_matched_members` is `false`, imports unassigned.
 
-Since 1.2, with either setting, every comment is authored by the importer and keeps its Trello time. The Trello author's display name is kept as text in the comment's `imported_from_username` (at most 150 characters, line breaks collapsed), never matched to an account, and the body starts with the plain-text line `(imported from Trello)`. Earlier versions authored a matched member's comments as that member when `add_matched_members` was `true`, and put the author's name in the body (`Full Name (imported from Trello):`) otherwise; comments imported then are unchanged.
+With either setting, every comment is authored by the importer and keeps its Trello time. The Trello author's display name is kept as text in the comment's `imported_from_username` (at most 150 characters, line breaks collapsed), never matched to an account, and the body starts with the plain-text line `(imported from Trello)`.
 
 Unmatched members are listed in the preview by their Trello name (from the uploader's own file).
 

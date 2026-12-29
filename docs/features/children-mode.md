@@ -14,7 +14,7 @@ On a board where cards can have children, you enter Children view in one of thes
 - With <kbd>M</kbd>, which cycles the views from anywhere on the board.
 - From a lane band's **Children** action (below).
 
-<span class="vb-version" title="Changed in 1.3">1.3+</span> The **View** button says the board has children on other boards: **View · Children on 4 boards** when the count is exact, or **View · Children on other boards** when more than one lane has children on other boards (a board can feed several lanes, so no exact total is known). When the toolbar runs short, and on phones, it shortens to a badge. On phones, Show as is in the View options, which open from **Filters**.
+The **View** button says the board has children on other boards: **View · Children on 4 boards** when the count is exact, or **View · Children on other boards** when more than one lane has children on other boards (a board can feed several lanes, so no exact total is known). When the toolbar runs short, and on phones, it shortens to a badge. On phones, Show as is in the View options, which open from **Filters**.
 
 **Children** shows all work in progress for the whole board, child tasks included: one row per parent, grouped under its lane, with that parent's children in their real columns on the child's board. While it is shown, the board's total sits in the toolbar ("**25** in progress · none blocked"; on phones it sits above the lanes, with no board-wide blocked count, because each lane band shows its own).
 

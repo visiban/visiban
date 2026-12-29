@@ -159,7 +159,7 @@ There is no `next_cursor`, `offset` or
 | `is_stale` | boolean | The card has sat in its column past the board's staleness threshold, as on every other card surface |
 | `is_blocked` | boolean | The card is blocked, as on every other card surface |
 | `blocked_until` | string \| null | The manual block's [waiting date](card-moves.md#waiting-until-since-13) as `YYYY-MM-DD`, or `null` |
-| `is_waiting` | boolean | *Added in 1.3*. `true` while the manual block waits for `blocked_until` |
+| `is_waiting` | boolean | `true` while the manual block waits for `blocked_until` |
 | `board` | object | `{id, uid, name}` of the card's board |
 | `column` | object | `{id, name}` of the card's current column |
 

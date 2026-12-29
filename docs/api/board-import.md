@@ -149,7 +149,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
 Errors in `board.json` itself return the JSON import errors above (`invalid_import`, `limit_exceeded`, ...). A refused import creates no board and keeps no files.
 
-The `201` response's `import_summary` gains a `files` object *(1.3+)*, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
+The `201` response's `import_summary` gains a `files` object, present when the import came from an archive or when any file or reference was skipped, and absent otherwise:
 
 ```json
 {
@@ -238,11 +238,11 @@ Limits and exceptions:
 - **`shift_dates_to`:**
     - Used only when dates shift (an explicit `shift_dates_from` or the file's `date_anchor`); otherwise ignored. It may be earlier than the source date, which moves dates back.
     - Must not be in the future (UTC) or more than 10 years ago, so imported history never lands after the moment of import.
-    - Added in 1.2. Echoed in `options_applied` and `import_options` when sent and applied.
+    - Echoed in `options_applied` and `import_options` when sent and applied.
 - **`shift_dates`:**
     - With `false`, the file's dates are imported exactly as written, its `date_anchor` is not read, and `shift_dates_to` is ignored.
     - Sending `false` with `shift_dates_from` is a contradiction and is rejected.
-    - Added in 1.2. Echoed in `options_applied` when sent.
+    - Echoed in `options_applied` when sent.
 
 One more option is JSON only and is not an include flag either:
 
@@ -425,7 +425,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
 
 <a id="csv-cell-limits"></a>
 
-**Cell limits (since 1.2).** The importer checks every row before creating anything.
+**Cell limits.** The importer checks every row before creating anything.
 
 A violation returns `400 Bad Request` as `Row N: <field> ...` and creates nothing. N counts data rows from 2 (the first data row is row 2), so it can differ from the physical line number when a quoted cell spans several lines. Echoed values are truncated.
 
@@ -559,7 +559,7 @@ Limits and exceptions:
 **Yes, but:**
 
 - **`limit_exceeded`:**
-    - For a native file: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (since 1.3, JSON only) the JSON objects and arrays, the commas between values or the memory for the text of the file.
+    - For a native file: cards, columns, swimlanes, labels, rows, distinct usernames, `members` entries (with `import_members`), relations, CSV header columns, `dimension_plans` entries, a per-card child list, or (JSON only) the JSON objects and arrays, the commas between values or the memory for the text of the file.
     - For a Trello file: lists, cards, labels, members, actions, checklists, attachments, comments, a per-card list, or the JSON objects and arrays or the commas between values in the file.
 - **`group_bundle`:** import such a file with `POST /api/v1/groups/import/`.
 

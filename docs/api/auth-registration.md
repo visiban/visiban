@@ -175,8 +175,6 @@ On success:
 
 Any other group link (`delivery: "link"`, single-use or not), and an emailed invite from a sender who is not a site admin, is refused. In `"open"` mode the field is ignored; in `"closed"` mode no token creates an account.
 
-> **Added in 1.2**
-
 An **emailed board invite** (a `vbnb_` token from `POST /api/v1/boards/{id}/invite-links/send/`) follows exactly the same rule. It is accepted only when:
 
 - it is single-use, emailed, unused and unexpired
@@ -194,8 +192,6 @@ What happens:
 - The account is created and the invite redeemed in one transaction, so when several sign-ups race on one single-use invite (site, group or board) exactly one account is created; the others are redirected with an `auth_error` such as `invite_invalid` and leave no account behind.
 - A sign-up refused at invite redemption clears the pending invite from the session, so the person needs a fresh invite link to try again.
 
-> **Added in 1.2**
-
 **Watch out:** An emailed site, group or board invite is bound to the address it was sent to. Registration with a different `email` is refused with `400 {"email": ["This invite was sent to a different email address. Sign up with the address the invite was sent to, or ask for a new invite."], "code": "invite_recipient_mismatch"}`.
 
 - The invite is still valid, so this is an `email` field error, not an `invite_token` one; keep the token and retry with the invited address.
@@ -205,7 +201,7 @@ What happens:
 - For OAuth sign-up, the provider's address must match; otherwise the account is rolled back and the browser is redirected with `auth_error=invite_recipient_mismatch`.
     - *(1.3+)* when the provider did not verify the address, the person can correct it first (see [Finish a provider sign-up](#finish-a-provider-sign-up)).
 - The new account still follows the normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
-- Shareable invite links and emailed invites sent before upgrading to this version are not bound to an address.
+- Shareable invite links and emailed invites sent before upgrading to 1.2 are not bound to an address.
 
 **Request body**
 
@@ -234,7 +230,7 @@ What happens:
 | `400 Bad Request` | `invite_token` is missing when the instance is in `invite_only` mode (`code: "invite_missing"`) |
 | `400 Bad Request` | `invite_token` is unknown, revoked or already used (`code: "invite_invalid"`, `"Invalid or expired invite link."`) |
 | `400 Bad Request` | The invite link has expired (`code: "invite_expired"`, `"This invite link has expired."`) — the only invite-token failure with its own distinct code |
-| `400 Bad Request` (1.2+) | `invite_token` is a group or board invite that cannot create accounts |
+| `400 Bad Request` | `invite_token` is a group or board invite that cannot create accounts |
 | `400 Bad Request` | Email already registered (only with `EMAIL_VERIFICATION` `optional` or `none`, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
 | `403 Forbidden` | Registration is `"closed"` — no new accounts can be created |
 | `403 Forbidden` *(1.3+)* | A web page on an origin the instance does not trust sent the request (`code: "untrusted_origin"`) |

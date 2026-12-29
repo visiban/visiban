@@ -117,7 +117,7 @@ The chart is only ever signed from a release tag pipeline, so its identity has n
 alternative. A chart release is not published until both of that release's images have been
 signed and attested.
 
-**Older charts are unsigned.** A chart signing gap (#1284, fixed after `v1.2.0-alpha.2`) means any chart published at or before that tag has no signature. `cosign verify` against those versions fails with "no signature found", not a tampering warning. If verification fails against a version you expect to be signed, check `docs/maintainers/known-ci-failures.md`.
+**Older charts are unsigned.** A chart signing gap (fixed after `v1.2.0-alpha.2`) means any chart published at or before that tag has no signature. `cosign verify` against those versions fails with "no signature found", not a tampering warning. If verification fails against a version you expect to be signed, check `docs/maintainers/known-ci-failures.md`.
 
 ## Older releases
 

@@ -350,8 +350,6 @@ cards counted. It takes no row locks and runs in no transaction: nothing is writ
 
 ## Weight limits (since 1.3)
 
-> **Added in 1.3**
-
 Turning weight off on a board that has weight limits would otherwise leave limits nobody can see. These endpoints show what each limit would become as a card-count limit and apply the switch in one write.
 
 Board admins only (and site admins); a member or viewer gets `403`, a non-member `404`. The permission check runs before the body is read.
@@ -443,7 +441,7 @@ One atomic write, recorded in the board's setting changes.
 | `409` | `{"code": "nothing_to_restore", "detail": "..."}`: `restore` without a prior `card_counts`, or with no kept weight limit that the restore would enforce |
 | `409` | `{"code": "no_enforced_weight_limit", "detail": "..."}`: `card_counts` or `remove` when no weight limit is enforced; nothing changes |
 
-Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). *(1.3+)* The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children view](board-parents.md#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
+Broadcasts `board.updated`, plus `column.updated` and `swimlane.updated` for each row whose limits changed ([WebSockets](websockets.md)). The `card_counts` action that changes a column also sends `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board linked to this board, the [Children view](board-parents.md#get-apiv1boardsidchildren-view) re-read ping; `remove` and `restore` send none.
 
 <a id="always_show_column_rules-since-13-3174"></a>
 

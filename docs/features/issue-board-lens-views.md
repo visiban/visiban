@@ -92,7 +92,7 @@ Screen readers announce "Collapsed all N lanes" or "Expanded all N lanes" after 
 Using the same action twice in a row announces the message again each time.
 
 - **Compact layout** matches the board: cards flow as many per row as fit (each at least about 120 px wide) rather than shrinking, and the lens reuses your existing per-board card-layout preference.
-- **Narrow screens:** nothing folds into a menu. At phone widths the controls drop to a second line and the page never scrolls sideways. <span class="vb-version" title="Added in 1.3">1.3+</span>
+- **Narrow screens:** nothing folds into a menu. At phone widths the controls drop to a second line and the page never scrolls sideways.
 - **Shortcuts:** the lens picks up the board's keyboard shortcuts. <kbd>F</kbd> toggles the filter row, and <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> switches card layout (see [Keyboard shortcuts](keyboard-shortcuts.md)).
 
 On the lens, **Compact** goes a step further than on the native board: it strips cards down to the essentials (issue number, state, multi-lane indicator, title) for an at-a-glance scan. This is separate from the board's admin-set [Card density](cards-display.md#card-density); the lens has no admin-controlled density, only this one per-user toggle.

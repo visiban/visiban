@@ -96,7 +96,7 @@ If the user has no membership on the board, the response is the same `404 Not Fo
 A board admin can email a **single-use invite** to someone who may not have an account yet, or create a **shareable invite link** to paste anywhere.
 
 - The invite token (`vbnb_` prefix) travels only in the email, or, for a shareable link, in the create response, once; it is never returned again. Only its first 8 characters (`prefix`) are shown.
-- The address it was sent to is not stored. *(1.2+)* An emailed invite stores a keyed fingerprint of that address instead, and redeeming it requires an account with that address (see `POST /api/v1/boards/join/{token}/` below).
+- The address it was sent to is not stored. An emailed invite stores a keyed fingerprint of that address instead, and redeeming it requires an account with that address (see `POST /api/v1/boards/join/{token}/` below).
 
     The fingerprint is never returned by any endpoint or event. Shareable links have no fingerprint.
 
@@ -116,7 +116,7 @@ List the board's invites, newest first, as a bare array (not paginated). Require
 | `expires_at`, `is_expired`, `single_use`, `used_at` | Lifetime. |
 | `status` | `pending`, `used`, `expired` or `revoked` (precedence revoked > used > expired) |
 | `can_register` | Advisory: whether a new person could create an account from this invite under the site's **current** registration mode |
-| `use_count` | How many **distinct people** have redeemed the invite *(1.2)* |
+| `use_count` | How many **distinct people** have redeemed the invite |
 
 **Yes, but:**
 
@@ -172,8 +172,6 @@ List the board's invites, newest first, as a bare array (not paginated). Require
 The second invite was sent by an account that has since been deleted, so it lists as `revoked` even though `DELETE` was never called.
 
 ### `POST /api/v1/boards/{id}/invite-links/`
-> **Added in 1.2**
-
 Create a **shareable invite link** (`delivery: "link"`). Requires board admin, with the list's permission matrix: `403` for a caller who can see the board but is not a board admin, `404` for a missing board or no access, `401` unauthenticated.
 
 **Request** `{ "role": "viewer", "expiry_days": 7, "single_use": false, "name": "Contractors" }`
@@ -189,7 +187,7 @@ Create a **shareable invite link** (`delivery: "link"`). Requires board admin, w
 
 - **`expiry_days`:**
     - **Required:** a shareable board link always expires, so there is no "never" option.
-    - *(1.2+)* Group links always expire too, with `expiry_days` defaulting to `7`; see [Groups](groups.md#post-apiv1groupsidinvite-links).
+    - Group links always expire too, with `expiry_days` defaulting to `7`; see [Groups](groups.md#post-apiv1groupsidinvite-links).
     - Missing, `null` or any other value is refused with `400`.
 - **`single_use`:**
     - With `false`, anyone holding the link can join until it expires or is revoked.
@@ -340,13 +338,13 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 |---|---|
 | `401 Unauthorized` | No credentials. |
 | `403 Forbidden` | `{"detail": "..."}` with no `code`: the account must change its password or username first (`must_change_password` / `must_change_username`), a personal access token lacks the `write` scope, or a session request fails the CSRF check. |
-| `403 Forbidden` | *(1.2+)* `{"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`: an emailed invite, and none of the caller's addresses is the one it was sent to |
+| `403 Forbidden` | `{"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`: an emailed invite, and none of the caller's addresses is the one it was sent to |
 
 **Yes, but:**
 
 - **`403 Forbidden`, which addresses count:** under `EMAIL_VERIFICATION=mandatory` only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
-- **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to this version are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
+- **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 
 Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it:
 
@@ -355,8 +353,6 @@ Redeeming depends on the access you already have, because an explicit board memb
 - **An equal or higher inherited role, an explicit board membership of any role, board ownership or all-content access** → nothing changes (`created: false`). A group admin who redeems a viewer invite is **not** downgraded to viewer.
 
 A redeemed single-use invite is consumed either way. Redeeming it again as the person who already has access returns `200` with nothing changed (`created` reports whether this invite created your membership, `true` after signing up from it); anyone else gets `410 {"code": "used"}`. When a membership is created, the board's `member.added` event carries an extra `invite: { "id", "created_by_id" }` key for `admin` and `site_admin` recipients, on the WebSocket and in the [change feed](events.md); other recipients get the event without it.
-
-> **Added in 1.2**
 
 A join that arrives while the board is being deleted waits for the delete to finish and then answers `404`, with nothing written.
 

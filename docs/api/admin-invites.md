@@ -182,7 +182,7 @@ The server mints a link with `single_use: true` and `delivery: "email"` and send
 | Status | Reason |
 |---|---|
 | `400 Bad Request` | Invalid or missing `email`, address with a line break, or `expires_in_days` not one of `1`, `7`, `30` |
-| `400 Bad Request` | `{"code": "invite_email_cap_reached"}` — 200 pending emailed links already exist on the instance (*(1.2+)* links whose creator is no longer an active site admin do not count) |
+| `400 Bad Request` | `{"code": "invite_email_cap_reached"}` — 200 pending emailed links already exist on the instance (links whose creator is no longer an active site admin do not count) |
 | `403 Forbidden` | Not a site admin, or `{"code": "invite_email_disabled"}` when `INVITE_EMAIL_ENABLED=false` or in demo mode |
 | `429 Too Many Requests` | 10 sends/hour per admin, or 200/day instance-wide |
 | `502 Bad Gateway` | `{"code": "<error code>"}` — the mail server refused or could not be reached |
@@ -353,4 +353,4 @@ Revoke any board's invite, emailed or shareable. Sets `revoked_at` and `revoked_
 
 **Yes, but:** the site-admin check runs before the lookup, so a non-admin gets `403` even for an id that does not exist.
 
-This endpoint behaves exactly like the [board-scoped revoke](boards.md#delete-apiv1boardsidinvite-linkslink_id): `204` on success, `400` for a used invite, `404` for an unknown or already-revoked one. The endpoint is new in 1.2. The separate site invite-link revoke (`DELETE /api/v1/admin/invite-links/{id}/`) keeps its 1.1 behavior (`200` with a body, `400` on a repeat revoke), which differs from this family on purpose and stays that way for all of 1.x.
+This endpoint behaves exactly like the [board-scoped revoke](boards.md#delete-apiv1boardsidinvite-linkslink_id): `204` on success, `400` for a used invite, `404` for an unknown or already-revoked one. The separate site invite-link revoke (`DELETE /api/v1/admin/invite-links/{id}/`) keeps its 1.1 behavior (`200` with a body, `400` on a repeat revoke), which differs from this family on purpose and stays that way for all of 1.x.

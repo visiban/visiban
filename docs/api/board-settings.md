@@ -141,7 +141,7 @@ A group delete that arrives while such a request is in flight waits for it, then
 
 > **Changed in 1.3**
 
-`color` on columns, swimlanes, board labels, and [group labels](groups.md) is stored as text of up to 7 characters. Since 1.3 every write checks it:
+`color` on columns, swimlanes, board labels, and [group labels](groups.md) is stored as text of up to 7 characters. Every write checks it:
 
 - `#RRGGBB` is accepted as sent. The server does not change its case.
 - `#RGB` is accepted and stored expanded, digit by digit: `#abc` is stored as `#aabbcc`.

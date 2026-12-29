@@ -51,7 +51,7 @@ A user who loses access to a board or group stops receiving its frames even if t
 - If the re-check itself fails while a frame is being forwarded, for example because the database is unreachable:
 
     - The server still does not forward the frame.
-    - It logs a `WARNING` (`board access re-check failed` or `group access re-check failed`) and closes with `4503` (since 1.3; in 1.2 it tried `1011`, which Daphne cannot send in a server close), not `4003`, because the user has not been shown to lack access (since 1.2).
+    - It logs a `WARNING` (`board access re-check failed` or `group access re-check failed`) and closes with `4503` (since 1.3), not `4003`, because the user has not been shown to lack access (since 1.2).
     - The client reconnects; the Visiban web app does so after its fixed reconnect delay (3 seconds).
     - The reconnect runs the full handshake access check, so it succeeds once the database is back if the user still has access, and is closed with `4003` if they do not.
     - The Visiban web app shows the reconnecting state meanwhile and does not need a reload.
