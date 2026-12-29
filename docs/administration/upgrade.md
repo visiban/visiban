@@ -180,7 +180,40 @@ If you put your own reverse proxy or CDN in front of Visiban:
 
 ---
 
+## A failed or interrupted index build
+
+1.x migrations build indexes with `CREATE INDEX CONCURRENTLY`. If one is interrupted, PostgreSQL keeps a half-built index marked `INVALID`, and running `migrate` again fails on it.
+
+With no `migrate` running (a build still in progress also shows as invalid), list invalid indexes:
+
+```bash
+docker compose -f docker-compose.prod.yml exec db psql -U visiban -d visiban \
+  -c "SELECT indexrelid::regclass AS name FROM pg_index WHERE NOT indisvalid;"
+```
+
+Drop each one the failed migration was building, then run the upgrade again:
+
+```bash
+docker compose -f docker-compose.prod.yml exec db psql -U visiban -d visiban \
+  -c "DROP INDEX CONCURRENTLY <name>;"
+```
+
+On Helm or an external database, run the same two statements with `psql` against your database.
+
+---
+
 ## Rollback guidance
+
+A previous 1.x release runs on the newer schema, so reversing migrations is optional. Read the caveat below before you go back from 1.3 to 1.2.
+
+### Going back from 1.3 to 1.2.0
+
+1.2.0 does not know about the tables and columns 1.3 added. Once 1.3 has written rows to them, some deletes on 1.2.0 fail with `IntegrityError`, for example:
+
+- deleting a board that had a permanently deleted card
+- deleting a user who dismissed a tip
+
+**If you need those deletes,** restore the backup you took before the upgrade. It loses everything written since.
 
 ### Reversible vs. irreversible migrations
 
