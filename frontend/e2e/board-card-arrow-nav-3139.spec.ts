@@ -72,6 +72,8 @@ test.describe('arrow keys between board cards (#3139)', () => {
     }
     const down = await ringState(page, 'Delta todo 1')
     expect(down).toEqual({ visible: true, shadow: expect.not.stringMatching(/^none$/), covered: false, inView: true })
+    // The focus ring itself paints: the card's own shadow also reads as "not none" (#3576).
+    await expect(face(page, 'Delta todo 1')).toHaveCSS('box-shadow', /rgb\(59, 130, 246\) 0px 0px 0px 4px/)
     // Back up across a lane boundary with the band stuck at the top.
     await page.keyboard.press('ArrowUp')
     await expect(face(page, 'Charlie todo 3')).toBeFocused()

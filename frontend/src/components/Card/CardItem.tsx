@@ -282,6 +282,8 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 // drop plan drops the lead's word itself (#2924, DENSE_WORD_DROPPED); without one, inside the lead `flex-wrap h-4` (with the lead's `max-w-full`) does the same to the word (glyph stays, word drops; the word and its
 // sr-only twin stay in the DOM for the accessible name).
 // #3317: the Compact row's vertical padding per density, so the card is 36 / 30 / 26 px with its 1 px borders.
+/** The `ring-*` classes paint through `box-shadow`, so an inline one must list their layers or it hides them (#3576). */
+const RING_LAYERS = "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000)";
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
 // #3329: a dropped callout or glyph goes after everything that stays, onto the row's clipped second line.
@@ -1735,12 +1737,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         // so it is left to the class here; an inline value would override it.
         // #3317: Compact cards have no shadow and no lift; only the drag copy (overlay) keeps one.
         boxShadow: (isDragging || compact) && !overlay
-          ? "none"
+          ? RING_LAYERS
           : overlay
           ? undefined
-          : hovered
-          ? "var(--card-shadow-hover)"
-          : "var(--card-shadow)",
+          : `${RING_LAYERS}, var(${hovered ? "--card-shadow-hover" : "--card-shadow"})`,
       }}
     >
       {keyHint && <span id={hintId} hidden>{keyHint}</span>}

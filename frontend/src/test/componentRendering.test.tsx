@@ -1285,3 +1285,13 @@ describe('SwimlaneRow', () => {
     expect(name.className).toContain('font-semibold')
   })
 })
+
+// #3576: an inline box-shadow without the ring variables hides every ring class on the card.
+describe('card ring layers (#3576)', () => {
+  it.each([false, true])('inline box-shadow keeps the ring layers, compact %s', (compact) => {
+    const { container } = render(<CardItem card={makeCard()} selected compact={compact} />)
+    const shadow = container.querySelector<HTMLElement>('[data-card-id]')!.style.boxShadow
+    expect(shadow).toContain('var(--tw-ring-offset-shadow')
+    expect(shadow).toContain('var(--tw-ring-shadow')
+  })
+})
