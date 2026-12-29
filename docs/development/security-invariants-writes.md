@@ -602,7 +602,7 @@ Why it is a rule: attachments are served from the application's own origin. The 
 |---|---|---|
 | Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
-| Board import with files (archive) | `boards/views/import_export.py` | The declared type is derived from the file name, then `_validate_upload_mime`; a name with no allowed type is skipped |
+| Board import with files (archive) | `boards/views/import_export.py` | The type is `_type_for_filename`, the inverse of the upload's extension table, then `_validate_upload_mime`; a name with no allowed type is skipped |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Staff only; no upload check, so the download rule is what applies |
 | `seed_demo_data` | `boards/management/commands/seed_demo_data.py` | Fixed `.txt` names and contents |
 | MCP | `mcp_server/tools.py` | No tool stores files today |

@@ -3819,7 +3819,7 @@ def _plan_import_files(cards, archive):
     ``plan`` maps ``id(card_data)`` to ``[(entry, sha, filename, source)]`` for
     each file the archive carries, ``skipped`` counts the listed files it does not (every
     file of a plain JSON import), and ``unsupported`` the carried files whose
-    filename maps to no allowed type. The two are reported apart because the
+    filename's extension maps to no allowed type (``_type_for_filename``). The two are reported apart because the
     user's fix differs: export again with files, or re-attach the file. Each file passes the upload checks (type allowlist and
     content signature, ``_validate_upload_mime``; a sanitized name) and the
     per-card quotas; a failure raises ``ArchiveRefusal`` before any write.
@@ -3831,10 +3831,9 @@ def _plan_import_files(cards, archive):
     quotas and ``stored_bytes`` count. One that cannot be inline is stored as
     uploaded with ``source`` reset to ``upload`` and counted in ``not_inline``.
     """
-    import mimetypes
     from ..inline_images import INLINE_SOURCES, CleaningWork
     from ..models import CardAttachment
-    from .cards import _ALLOWED_MIME_TYPES, _sanitize_attachment_filename, _validate_upload_mime
+    from .cards import _sanitize_attachment_filename, _type_for_filename, _validate_upload_mime
 
     max_count = int(getattr(
         django_settings, "ATTACHMENT_MAX_PER_CARD",
@@ -3854,11 +3853,10 @@ def _plan_import_files(cards, archive):
                 skipped += 1
                 continue
             filename = _sanitize_attachment_filename(entry.get("filename") or "file")
-            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-            if content_type not in _ALLOWED_MIME_TYPES:
-                # The upload trusted the client's declared type, which the
-                # filename cannot reproduce (extensionless, .jfif): skip this
-                # one file rather than refuse the user's own export (#2897).
+            content_type = _type_for_filename(filename)
+            if content_type is None:
+                # A name an upload would refuse (no extension, an unknown one):
+                # skip this one file rather than refuse the user's own export (#2897).
                 unsupported += 1
                 continue
             if (sha, content_type) not in checked:
