@@ -157,6 +157,24 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
                 self.assertEqual(len(result["dimension_plans"]), int(planned))
                 self.assertEqual(CardDimensionPlan.all_objects.count(), int(planned))
 
+    def _broadcasts(self, **arguments):
+        with patch("boards.broadcast.broadcast_board_event") as broadcast, \
+                self.captureOnCommitCallbacks(execute=True):
+            self._plan(**arguments)
+        return [call.args[1] for call in broadcast.call_args_list]
+
+    def test_only_a_call_with_all_three_bumps_the_version_for_a_repeated_plan(self):
+        self._full_plan()
+        self.assertEqual(self._broadcasts(next_action="Chase"), ["card.updated"])
+        before = self._state()
+        self.assertEqual(self._broadcasts(next_action="Chase"), [])
+        self.assertEqual(self._state(), before)
+        self.assertEqual(
+            self._broadcasts(owner=self.user.username, next_action="Chase", target_date="2026-12-01"),
+            ["card.updated"],
+        )
+        self.assertEqual(self._state()[0], before[0] + 1)
+
     def test_an_owner_who_is_no_longer_assignable_is_kept(self):
         member = self._add_member("member")
         self._plan(owner=member.username, next_action="Chase")
@@ -264,6 +282,16 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
         self.assertEqual(result["error"]["code"], "permission_denied", result)
         self.assertFalse(CardDimensionPlan.all_objects.exists())
         self.assertFalse(CardActivity.objects.filter(card=self.card, event_type__startswith="dimension_").exists())
+
+    def test_a_call_with_no_plan_argument_is_still_gated(self):
+        """The no-change path returns the card, so the gates must run before it."""
+        for role in ("viewer", "member"):  # the member did not create self.card
+            with self.subTest(role=role):
+                result = self._call(
+                    "set_dimension_plan", self._pat(self._add_member(role)),
+                    card_id=self.card.id, field="Security",
+                )
+                self.assertEqual(result["error"]["code"], "permission_denied", result)
 
     def test_member_may_plan_a_card_they_created(self):
         member = self._add_member("member")

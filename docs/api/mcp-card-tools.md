@@ -311,9 +311,9 @@ Only the arguments you send are changed, as with [`update_card`](#update_card). 
 - `""`: cleared. A plan with all three cleared is removed.
 - Any other value: replaces that part.
 
-A call with none of the three changes nothing: no history entry, no `version` bump and no `card.updated`, and the card is returned as it is. This differs from the REST `PUT`, where an omitted key is cleared. Like every MCP tool, it never takes an internal user or field id.
+A call that changes nothing and leaves out at least one of the three (including a call with none of them) makes no history entry, no `version` bump and no `card.updated`, and returns the card as it is. A call that sends all three bumps `version` and broadcasts `card.updated` even when they repeat the stored plan. This differs from the REST `PUT`, where an omitted key is cleared. Like every MCP tool, it never takes an internal user or field id.
 
-**Returns:** the updated card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history ([dimension plan edits](cards.md#card-activity-dimension-plan-edits-since-13)), `version` is bumped and `card.updated` is broadcast (except as above, when no plan argument is sent). Returns `object_not_found` when `field` names no dimension field on the card's board, and `validation_error` (naming `field`, `owner`, `next_action` or `target_date`) for an owner who is not an assignable member (`No assignable board member has this username.`, the same message for every reason), a NUL character in `field` or `owner`, an over-long next action or a malformed date.
+**Returns:** the updated card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history ([dimension plan edits](cards.md#card-activity-dimension-plan-edits-since-13)), `version` is bumped and `card.updated` is broadcast (except for the no-change call described above). Returns `object_not_found` when `field` names no dimension field on the card's board, and `validation_error` (naming `field`, `owner`, `next_action` or `target_date`) for an owner who is not an assignable member (`No assignable board member has this username.`, the same message for every reason), a NUL character in `field` or `owner`, an over-long next action or a malformed date.
 
 ## `archive_card`
 

@@ -1307,8 +1307,9 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action=None, target_d
     the board's assignable members, the history rows (#2703), the version bump
     and the ``card.updated`` frame. Like :func:`update_card`, an omitted
     (``None``) argument is left as stored (#3597); ``""`` clears it. A plan with
-    all three cleared is removed, and a call that changes nothing writes and
-    broadcasts nothing. The kept parts go to the service as ``UNCHANGED``, so it
+    all three cleared is removed. A call that omits at least one argument and
+    changes nothing writes and broadcasts nothing; one that sends all three
+    always bumps the version and broadcasts, as on REST. The kept parts go to the service as ``UNCHANGED``, so it
     reads them under the card lock. REST ``PUT`` stays a full replace.
 
     MCP vocabulary, not REST's (#512): ``field`` is the dimension field's name
