@@ -6,13 +6,16 @@ it is a fixed word of some URL pattern this process serves, or a plain integer
 id. Every other segment is written as ``*``, and the query string is dropped. A
 route added later therefore needs no entry anywhere.
 
-``install()`` runs from ``BoardsConfig.ready()``, so it covers every way of
-starting the server that loads Django, whatever flags it was started with:
+``install()`` runs from ``BoardsConfig.ready()``, so for the request lines below
+it needs no start-up flag:
 
 - Daphne's access log and ``runserver``'s request lines both go through
   ``daphne.server.Server.log_action``, which is wrapped here.
 - Log records that put a path in their message (``django.request`` and friends)
   pass through ``RequestPathFilter``.
+
+It does not cover another server's own access log. ``uvicorn`` prints full URLs
+there, so it must be started with ``--no-access-log``.
 
 The filter only rewrites the message, so any formatter can follow it. nginx has
 its own copy of the idea, in the ``visiban`` log format of each nginx config.

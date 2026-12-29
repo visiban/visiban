@@ -659,10 +659,10 @@ view opts in and none can opt out.
 
 Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.
 
-## Rule 16: An attachment is never shown as anything but an image
+## Rule 16: An attachment served from `/media/` is never shown as anything but an image
 
-*Since 1.2.1.* A stored file is sent `inline` with its own type only when its
-name says it is a JPEG, PNG, GIF or WebP. Every other file is sent as
+*Since 1.2.1.* A file served from `/media/` (Visiban's local storage) is sent `inline` with its own type only when its
+name says it is a JPEG, PNG, GIF or WebP. Every other file served from there is sent as
 `application/octet-stream` with an `attachment` disposition, and the header
 stays readable for any file name. Uploads also refuse a name whose extension
 does not match the declared type.

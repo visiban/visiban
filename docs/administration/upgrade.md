@@ -360,21 +360,6 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
-!!! note "nginx and the backend write a new request log format"
-    Each request line now holds the method, a route-shaped path, the status and the size: fixed words and numeric ids are kept, any other part of the path is `*`, and the query string and referrer are left out. nginx also writes the request time and the backend's address and status, and reports a failed or refused request in that line instead of in its error log. See [Request log format](configuration.md#request-log-format).
-
-    - **Compose.** After you update your checkout and `APP_VERSION`, re-render the nginx config and recreate the container. `up -d` alone keeps the old config:
-
-        ```bash
-        ./init-prod.sh
-        docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
-        ```
-
-    - **Helm.** `helm upgrade` to the 1.2.1 images applies it. If you pin an older `frontend.image.tag`, the frontend pods don't restart on their own: run `kubectl rollout restart` on the frontend Deployment.
-    - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
-    - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
-    - **Existing log files.** Files written before the upgrade keep the old format. Limit who can read your logs and any copies of them, and set a retention period.
-
 !!! note "Accounts keep only their current email address after a change"
     Since 1.2.1 changing an account's email also removes the previous address from the account's list of addresses (#3343). Earlier releases could leave the previous address there. The migration `accounts.0041` cleans up accounts whose current address is not their primary one: it deletes the out-of-date primary address and every never-confirmed address on the account, including a change still waiting for confirmation (request it again). The account's email then becomes its primary address, unconfirmed unless the user had already confirmed it. Accounts whose primary address already matches are not touched, and nobody is signed out.
 
@@ -411,16 +396,32 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Rolling back.** The deleted rows are not restored; 1.2.0 works without them.
     - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice, and removes only what became out of date in between.
 
+!!! note "nginx and the backend write a new request log format"
+    Each request line now holds the method, a route-shaped path, the status and the size: fixed words and numeric ids are kept, any other part of the path is `*`, and the query string and referrer are left out. nginx also writes the request time and the backend's address and status, and reports a failed or refused request in that line instead of in its error log. See [Request log format](configuration.md#request-log-format).
+
+    - **Compose.** After you update your checkout and `APP_VERSION`, re-render the nginx config and recreate the container. `up -d` alone keeps the old config:
+
+        ```bash
+        ./init-prod.sh
+        docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+        ```
+
+    - **Helm.** `helm upgrade` to the 1.2.1 images applies it. If you pin an older `frontend.image.tag`, the frontend pods don't restart on their own: run `kubectl rollout restart` on the frontend Deployment.
+    - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
+    - **uvicorn.** If you start the backend with `uvicorn`, add `--no-access-log`: its own access log writes full request URLs, not this format.
+    - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
+    - **Existing log files.** Files written before the upgrade keep the old format. Limit who can read your logs and any copies of them, and set a retention period.
+
 !!! note "Setting a password cancels a waiting email change"
     Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
 
 !!! note "Changing email settings requires a superuser"
     `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
 
-!!! note "Attachments: the extension must match the type, and non-images download as files"
+!!! note "Attachments: the extension must match the type, and non-images from `/media/` download as files"
     Since 1.2.1 an upload whose file name extension does not match the declared `Content-Type`, or that has no extension, is refused with `400`. A script that uploads `notes.md` as `text/plain` must rename the file. See [allowed file types](../api/cards.md#post-apiv1boardsboard_idcardsidattachments).
 
-    A download of any file that is not a JPEG, PNG, GIF or WebP is sent as `application/octet-stream` with an `attachment` disposition, including files uploaded before 1.2.1. A script that relied on the download's `Content-Type` should go by the file name.
+    A file served from `/media/` (Visiban's local storage) that is not a JPEG, PNG, GIF or WebP is sent as `application/octet-stream` with an `attachment` disposition, including files uploaded before 1.2.1. A script that relied on the download's `Content-Type` should go by the file name.
 
 !!! note "`HEAD` requests are answered as `GET`"
     A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.

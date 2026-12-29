@@ -52,14 +52,14 @@ storage.
 
 ### Content-Disposition
 
-The stored file name decides how a download is sent:
+For a file served from `/media/` (Visiban's local storage), the stored file name decides how it is sent:
 
 | File name | `Content-Type` | `Content-Disposition` |
 |---|---|---|
 | JPEG, PNG, GIF or WebP extension | The image type | `inline` |
 | Anything else | `application/octet-stream` | `attachment`, so browsers save the file instead of showing it |
 
-This applies to files stored by earlier releases too. The frontend also sets
+This applies to files served from `/media/` that earlier releases stored, too. The frontend also sets
 the HTML `download` attribute on attachment links as defense-in-depth.
 
 ### Authenticated serving, not a bare static-file mount

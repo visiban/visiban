@@ -655,7 +655,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
   -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
 ```
 
-A JPEG, PNG, GIF or WebP file is sent with its image type and `Content-Disposition: inline`. Every other file is sent as `application/octet-stream` with an `attachment` disposition.
+A JPEG, PNG, GIF or WebP file served from `/media/` (Visiban's local storage) is sent with its image type and `Content-Disposition: inline`. Every other file served from there is sent as `application/octet-stream` with an `attachment` disposition.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
 Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
