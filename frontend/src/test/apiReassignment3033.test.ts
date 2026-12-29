@@ -12,17 +12,17 @@ const post = vi.mocked(client.post)
 describe('api/reassignment (#3033)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    get.mockResolvedValue({ data: { count: 0, page: 1, page_size: 50, results: [], boards: [] } })
+    get.mockResolvedValue({ data: { count: 0, offset: 0, page_size: 50, results: [], boards: [] } })
     post.mockResolvedValue({ data: { results: [{ card_id: 1, status: 'assigned', code: null }] } })
   })
 
-  it('lists with no params by default and sends only the filters that are set', async () => {
+  it('asks for the first page by default and sends only the filters that are set', async () => {
     await listNeedsReassignment()
-    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: {} })
-    await listNeedsReassignment({ board: 7, group: null, page: 1 })
-    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: { board: 7 } })
-    const data = await listNeedsReassignment({ board: null, group: 4, page: 3 })
-    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: { group: 4, page: 3 } })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: { offset: 0, page_size: 50 } })
+    await listNeedsReassignment({ board: 7, group: null, offset: 0 })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: { board: 7, offset: 0, page_size: 50 } })
+    const data = await listNeedsReassignment({ board: null, group: 4, offset: 100 })
+    expect(get).toHaveBeenLastCalledWith('/api/v1/needs-reassignment/', { params: { group: 4, offset: 100, page_size: 50 } })
     expect(data.page_size).toBe(50)
   })
 

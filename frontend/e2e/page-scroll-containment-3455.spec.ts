@@ -155,7 +155,7 @@ test.describe('page scroll containment (#3455)', () => {
     await page.route(/\/api\/v1\/groups\/11\/(members|subgroups|boards|invite-links)\/(\?.*)?$/, (r) => r.fulfill(json([])))
     await page.route(/\/api\/v1\/groups\/11\/members\/paged\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, offset: 0, page_size: 50, results: [] })))
     await page.route(/\/api\/v1\/groups\/11\/history\/(\?.*)?$/, (r) => r.fulfill(json({ results: [], has_more: false })))
-    await page.route(/\/api\/v1\/needs-reassignment\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, page: 1, page_size: 50, results: [], boards: [] })))
+    await page.route(/\/api\/v1\/needs-reassignment\/(\?.*)?$/, (r) => r.fulfill(json({ count: 0, offset: 0, page_size: 50, results: [], boards: [] })))
 
     await atEveryWidth(page, '/groups', pageHeading(page, 1))
     const title = () => expect(page.getByRole('heading', { name: 'Infrastructure', level: 1 })).toBeVisible()

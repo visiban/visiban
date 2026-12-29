@@ -48,10 +48,11 @@ export interface NeedsReassignmentRow {
   reason: NeedsReassignmentReason;
 }
 
-/** `GET /api/v1/needs-reassignment/` (#3033). `boards` counts every flagged card per administered board. */
+/** `GET /api/v1/needs-reassignment/` (#3033): the standard envelope, plus `boards`, which counts
+ * every flagged card per administered board. */
 export interface NeedsReassignmentPage {
   count: number;
-  page: number;
+  offset: number;
   page_size: number;
   results: NeedsReassignmentRow[];
   boards: { id: number; name: string; count: number }[];

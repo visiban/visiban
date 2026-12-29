@@ -1,7 +1,5 @@
 """The needs-reassignment page counts in SQL and reads only its own cards (#3358)."""
 
-from unittest import mock
-
 from django.db import connection
 from django.db.models.signals import post_init
 from django.test import TestCase
@@ -69,16 +67,49 @@ class QueuePagingTests(TestCase):
         self.assertEqual(len(expected), 18)
         # 6 per board, so these sizes end pages inside, on and across boards.
         for size in (1, 4, 6, 7, 50):
-            with self.subTest(size=size), mock.patch.object(views, "PAGE_SIZE", size):
-                walked, page = [], 1
+            with self.subTest(size=size):
+                walked, offset = [], 0
                 while True:
-                    body = self.get(page=page)
-                    self.assertEqual(body["count"], 18)
+                    body = self.get(offset=offset, page_size=size)
+                    self.assertEqual((body["count"], body["offset"], body["page_size"]), (18, offset, size))
                     if not body["results"]:
                         break
                     walked += self.rows(body)
-                    page += 1
+                    offset += size
                 self.assertEqual(walked, expected)
+
+    def test_an_offset_inside_a_page_starts_there(self):
+        # Not a page number in disguise: any row can start the window.
+        body = self.get(offset=5, page_size=3)
+        self.assertEqual(self.rows(body), self.expected()[5:8])
+
+    def test_envelope_is_the_standard_one_plus_the_facet(self):
+        self.assertEqual(set(self.get()), {"count", "offset", "page_size", "results", "boards"})
+
+    def test_paging_params_parse_as_on_a_standard_list(self):
+        """Same echo as ``GET /boards/`` for absent, malformed and out-of-range values (#3596)."""
+        for params in (
+            {}, {"offset": ""}, {"offset": "x"}, {"offset": "-1"}, {"offset": "1.5"}, {"offset": "5000"},
+            {"offset": str(2**70)}, {"offset": "9" * 5000}, {"page_size": ""}, {"page_size": "x"},
+            {"page_size": "0"}, {"page_size": "-5"}, {"page_size": "200"}, {"page_size": "201"},
+            {"page_size": str(2**70)}, {"page": "2"}, {"page": "x"},
+        ):
+            with self.subTest(params={k: v[:25] for k, v in params.items()}):
+                sibling = self.client.get("/api/v1/boards/", params)
+                self.assertEqual(sibling.status_code, 200)
+                body = self.get(**params)
+                for key in ("offset", "page_size"):
+                    self.assertEqual(body[key], sibling.json()[key])
+
+    def test_page_size_is_capped_and_an_offset_past_the_end_is_empty(self):
+        self.assertEqual(self.get(page_size=100000)["page_size"], 200)
+        past = self.get(offset=18)
+        self.assertEqual((past["count"], past["results"], len(past["boards"])), (18, [], 3))
+
+    def test_page_is_an_unknown_parameter_and_is_ignored(self):
+        body = self.get(page=2, page_size=4)
+        self.assertEqual(self.rows(body), self.expected()[:4])
+        self.assertNotIn("page", body)
 
     def test_titles_and_facet(self):
         body = self.get()
@@ -88,8 +119,8 @@ class QueuePagingTests(TestCase):
 
     def test_board_filter_pages_that_board_and_keeps_the_facet(self):
         target = self.boards[1]
-        with mock.patch.object(views, "PAGE_SIZE", 4):
-            first, second = self.get(board=target.pk), self.get(board=target.pk, page=2)
+        first = self.get(board=target.pk, page_size=4)
+        second = self.get(board=target.pk, page_size=4, offset=4)
         self.assertEqual((first["count"], second["count"]), (6, 6))
         self.assertEqual(len(second["boards"]), 3)
         self.assertEqual(
@@ -127,16 +158,15 @@ class QueuePagingTests(TestCase):
             post_init.connect(on_init, sender=Card)
             try:
                 with connection.execute_wrapper(count_rows), CaptureQueriesContext(connection) as ctx:
-                    self.assertEqual(len(self.get()["results"]), 5)
+                    self.assertEqual(len(self.get(page_size=5)["results"]), 5)
             finally:
                 post_init.disconnect(on_init, sender=Card)
             return fetched, instances, len(ctx)
 
-        with mock.patch.object(views, "PAGE_SIZE", 5):
-            before = read()
-            for i in range(60):
-                self.card(self.boards[i % 3], self.gone if i % 2 else self.member, f"more{i}")
-            after = read()
+        before = read()
+        for i in range(60):
+            self.card(self.boards[i % 3], self.gone if i % 2 else self.member, f"more{i}")
+        after = read()
         self.assertEqual(before[2], after[2])
         for fetched, instances, _ in (before, after):
             self.assertEqual(instances, [])

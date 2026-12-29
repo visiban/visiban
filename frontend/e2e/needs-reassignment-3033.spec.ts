@@ -40,7 +40,7 @@ async function open(page: Page, width: number, height: number, rows = ROWS) {
   await page.route(/\/api\/v1\/needs-reassignment\/(\?.*)?$/, (route) =>
     route.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify({ count: 12, page: 1, page_size: 50, results: remaining, boards: FACETS }),
+      body: JSON.stringify({ count: 12, offset: 0, page_size: 50, results: remaining, boards: FACETS }),
     }),
   )
   await page.route('**/api/v1/needs-reassignment/assign/', async (route) => {
@@ -120,7 +120,7 @@ test.describe('Needs reassignment queue (#3033)', () => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await routeAuth(page)
     await page.route(/\/api\/v1\/needs-reassignment\/(\?.*)?$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, page: 1, page_size: 50, results: [], boards: [] }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, offset: 0, page_size: 50, results: [], boards: [] }) }),
     )
     await page.goto('/needs-reassignment')
     await expect(page.getByText('No cards need reassignment')).toBeVisible()

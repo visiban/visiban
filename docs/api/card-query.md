@@ -282,25 +282,33 @@ The queue endpoints are scoped to the boards where **your current role is board 
 
 Rows are ordered by board id, then card id, so pages are stable.
 
-Lists flagged cards, 50 per page. If you administer no board, the result is an empty list (`count` `0`), not an error. A page past the end returns an empty `results`.
+Lists flagged cards in the [standard paginated envelope](index.md#pagination), plus a `boards` array. If you administer no board, the result is an empty list (`count` `0`), not an error. An `offset` past the end returns an empty `results` with the real `count`.
 
 | Query param | Type | Required | Description |
 |---|---|---|---|
 | `board` | integer | No | Only this board |
 | `group` | integer | No | Only boards in this group's subtree |
-| `page` | integer | No | 1-based page, default `1`. `0` or a negative value is `400`. |
+| `offset` | integer | No | Zero-based number of rows to skip, default `0` |
+| `page_size` | integer | No | Rows per page, default `50`. Values above `200` are clamped to `200` |
 
 **Yes, but:**
 
 - **`board`:** `404` if you cannot access the board (indistinguishable from a missing one); `403` if you can see it but do not administer it.
 - **`group`:** it only narrows the set of boards you already administer, never widens it. A group you cannot see matches nothing (empty result, not an error).
 
-A non-integer `board`, `group` or `page` answers `400` with the field name as the key.
+- **`offset` and `page_size`:** a value that is not a number, or is negative, falls back to the default, as on every list with the standard envelope. So does a `page_size` of `0`.
+- **`count` changes as you work:** reassigning cards shortens the list, so an `offset` you computed earlier can land past the end. Go back to the last page that still has rows.
+
+A `board` or `group` that is not a valid id answers `400` with the parameter name as the key:
+
+```json
+{"board": ["A valid integer is required."]}
+```
 
 ```json
 {
   "count": 2,
-  "page": 1,
+  "offset": 0,
   "page_size": 50,
   "results": [
     {
@@ -319,8 +327,8 @@ A non-integer `board`, `group` or `page` answers `400` with the field name as th
 | Field | Type | Description |
 |---|---|---|
 | `count` | integer | Total flagged cards after the `board` filter (not just this page) |
-| `page` | integer | The page returned |
-| `page_size` | integer | Always `50` |
+| `offset` | integer | The offset used |
+| `page_size` | integer | The page size used, after the cap |
 | `results[].card` | object | `id` and `title` |
 | `results[].board` | object | `id` and `name` |
 | `results[].assignee` | object | The current assignee, in the same slim user shape as a card's `assignee` (no email) |
@@ -409,4 +417,4 @@ The call is **not all-or-nothing**: it answers `200` with a result per card, in 
 
 `code` is `null` when `status` is `assigned`.
 
-Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id` (`{"card_ids": "..."}` / `{"assignee_id": "Required; null unassigns."}`); `401`; `403` for a token without the `write` scope, or on a `DEMO_MODE` instance (`code: "demo_read_only"`). Per-card refusals are never an HTTP error; they come back as `skipped` rows.
+Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id`. Each is keyed by the field, with a list of messages: `{"card_ids": ["At most 100 cards per request."]}`, `{"assignee_id": ["Required; null unassigns."]}`. A body that is not a JSON object is `{"detail": "..."}`. Also `401`; `403` for a token without the `write` scope, or on a `DEMO_MODE` instance (`code: "demo_read_only"`). Per-card refusals are never an HTTP error; they come back as `skipped` rows.

@@ -15,6 +15,7 @@ vi.mock('../components/Common/Avatar', () => ({
 const mockList = vi.fn()
 const mockBulk = vi.fn()
 vi.mock('../api/reassignment', () => ({
+  NEEDS_REASSIGNMENT_PAGE_SIZE: 50,
   listNeedsReassignment: (...a: unknown[]) => mockList(...a),
   bulkAssignNeedsReassignment: (...a: unknown[]) => mockBulk(...a),
 }))
@@ -31,7 +32,7 @@ const vic = bu(32, 'vic', 'Vic Viewer')
 
 const page = (over: Partial<QueuePage> = {}): QueuePage => ({
   count: 3,
-  page: 1,
+  offset: 0,
   page_size: 50,
   results: [
     { card: { id: 101, title: 'Upgrade control plane' }, board: { id: 7, name: 'Cluster upgrades' }, assignee: sam, reason: 'no_access' },
@@ -88,20 +89,20 @@ describe('Needs reassignment page (#3033)', () => {
     expect(within(rowFor('Postmortem')).getByText('View only')).toBeInTheDocument()
     expect(within(rowFor('Postmortem')).queryByText('No access')).toBeNull()
     expect(screen.getByRole('button', { name: 'Assign all to…' })).toBeEnabled()
-    expect(mockList).toHaveBeenCalledWith({ board: null, group: null, page: 1 })
+    expect(mockList).toHaveBeenCalledWith({ board: null, group: null, offset: 0 })
   })
 
   it('uses ?board= as the initial filter and the chips change it', async () => {
     const user = userEvent.setup()
     renderAt('/needs-reassignment?board=7&group=4')
     await screen.findAllByTestId('needs-reassignment-row')
-    expect(mockList).toHaveBeenCalledWith({ board: 7, group: 4, page: 1 })
+    expect(mockList).toHaveBeenCalledWith({ board: 7, group: 4, offset: 0 })
     expect(screen.getByRole('button', { name: 'Cluster upgrades 2' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'All 3' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: 4, page: 1 }))
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: 4, offset: 0 }))
     expect(screen.getByTestId('where')).toHaveTextContent('/needs-reassignment?group=4')
     await user.click(screen.getByRole('button', { name: 'Incident follow-ups 1' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: 8, group: 4, page: 1 }))
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: 8, group: 4, offset: 0 }))
   })
 
   it('a row Reassign offers only assignable people on that board and reassigns that card', async () => {
@@ -250,13 +251,13 @@ describe('Needs reassignment page (#3033)', () => {
   })
 
   it('steps back to the last page that exists when the current page was emptied', async () => {
-    mockList.mockImplementation((args: { page: number }) => Promise.resolve(
-      args.page > 1 ? page({ count: 3, page: args.page, results: [] }) : page(),
+    mockList.mockImplementation((args: { offset: number }) => Promise.resolve(
+      args.offset > 0 ? page({ count: 3, offset: args.offset, results: [] }) : page(),
     ))
     renderAt('/needs-reassignment?page=2')
     expect(await screen.findAllByTestId('needs-reassignment-row')).toHaveLength(3)
     expect(screen.queryByTestId('needs-reassignment-empty')).not.toBeInTheDocument()
-    expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, page: 1 })
+    expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, offset: 0 })
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/needs-reassignment$/)
   })
 
@@ -267,9 +268,37 @@ describe('Needs reassignment page (#3033)', () => {
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, page: 2 }))
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, offset: 50 }))
     expect(screen.getByTestId('where')).toHaveTextContent('/needs-reassignment?page=2')
     await user.click(await screen.findByRole('button', { name: 'Previous' }))
-    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, page: 1 }))
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, offset: 0 }))
+  })
+  // The list shrinks under the offset it was read at: the reload after the save asks for the
+  // same offset, finds nothing, and falls back to the last page left rather than page 1.
+  it('goes to the last remaining page after a bulk assign empties the page it was on', async () => {
+    const user = userEvent.setup()
+    let count = 103
+    mockList.mockImplementation((args: { offset: number }) => Promise.resolve(
+      page({ count, offset: args.offset, results: args.offset < count ? page().results : [] }),
+    ))
+    mockBulk.mockImplementation((ids: number[]) => {
+      count -= ids.length
+      return Promise.resolve(ids.map((card_id) => ({ card_id, status: 'assigned', code: null })))
+    })
+    renderAt('/needs-reassignment?page=3')
+    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Assign all to…' }))
+    await user.click(await screen.findByRole('button', { name: 'Ana Ortiz' }))
+    expect(await screen.findByText('Page 2 of 2')).toBeInTheDocument()
+    expect(mockList.mock.calls.map(([a]) => a.offset)).toEqual([100, 100, 50])
+    expect(screen.getByTestId('where')).toHaveTextContent('/needs-reassignment?page=2')
+    expect(screen.getAllByTestId('needs-reassignment-row')).toHaveLength(3)
+  })
+
+  it('reads page 1 for ?page=0', async () => {
+    mockList.mockResolvedValue(page({ count: 120 }))
+    renderAt('/needs-reassignment?page=0')
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, offset: 0 })
   })
 })
