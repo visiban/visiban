@@ -26,7 +26,7 @@ Choose **Export board** in the board header's **Board actions ⋮** menu (or pre
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-By default, any board member can export. Under **Board settings → Export → Export permission**, admins can restrict it per board to collaborators, members or admins only; owners and site admins always bypass it. This threshold (the `export_min_role` board setting) limits only the export action and file formats, not what members can read on the board.
+By default, any board member can export. Under **Board settings → Export → Export permission**, admins can restrict it per board to collaborators, members or admins only; owners and site admins always bypass it. If you change it twice in a row, the last choice wins; if a change can't be saved, the control goes back to the choice that is in force (1.3+). This threshold (the `export_min_role` board setting) limits only the export action and file formats, not what members can read on the board.
 
 Below the threshold, **Export board** is not in the menu and direct API calls return `403 export_restricted`. The export endpoints are:
 

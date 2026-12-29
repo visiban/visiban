@@ -348,7 +348,10 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     pinNotice,
   };
 
+  // One save of a field's pin at a time: a second click while it is on its way could land first and be undone (#3524).
+  const pinSaving = useRef(new Set<number>());
   const handlePin = (def: CustomFieldDefinition) => {
+    if (pinSaving.current.has(def.id)) return;
     setSwapError(null);
     if (isDimensionField(def)) {
       if (def.show_on_card) void savePin(def, false);
@@ -369,6 +372,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   const savePin = async (def: CustomFieldDefinition, pinned: boolean) => {
     const prev = fields;
     const next = fields.map((f) => (f.id === def.id ? { ...f, show_on_card: pinned } : f));
+    pinSaving.current.add(def.id);
     setFields(next);
     try {
       const updated = await updateCustomFieldDefinition(board.id, def.id, { show_on_card: pinned });
@@ -382,6 +386,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       } catch {
         setFields(prev);
       }
+    } finally {
+      pinSaving.current.delete(def.id);
     }
   };
 

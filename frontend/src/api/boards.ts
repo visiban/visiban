@@ -1,4 +1,5 @@
 import client from "./client";
+import { patchSettings } from "./saveOrder";
 import { safeJoinToken, safeShareToken } from "./joinToken";
 import type { BoardTimelineEntry, ClearExampleCardsResult, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
@@ -171,8 +172,9 @@ export const getBoardFull = (id: number) =>
 export const updateBoard = (id: number, data: Partial<Board>) =>
   client.put<Board>(`/api/v1/boards/${id}/`, data).then((r) => r.data);
 
+/** Two saves of the same setting go out in turn, so the last one wins (#3524). */
 export const patchBoard = (id: number, data: Record<string, unknown>) =>
-  client.patch<Board>(`/api/v1/boards/${id}/`, data).then((r) => r.data);
+  patchSettings<Board>(`board:${id}`, `/api/v1/boards/${id}/`, data, () => getBoard(id));
 
 /** #2894: the board's weight limits and what switching them to card counts would set. Board admins only. */
 export const getWeightLimits = (id: number) =>

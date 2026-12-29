@@ -6,6 +6,7 @@ import type { SocketStatus } from "../../hooks/useBoardSocket";
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
+import { useLatestSave } from "../../hooks/useLatestSave";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
@@ -456,7 +457,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       return changed ? [...patched, ...added] : prev;
     });
   }, [board.members]);
-  const [saving, setSaving] = useState<number | null>(null);
+  // The rows with a request on its way (#3524): a save on one row must not unlock another row that is still saving.
+  const [saving, setSaving] = useState<ReadonlySet<number>>(new Set());
+  const markSaving = (userId: number, on: boolean) => setSaving((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(userId); else next.delete(userId);
+    return next;
+  });
   const [pendingRemove, setPendingRemove] = useState<number | null>(null);
   const removeTriggerRef = useConfirmFocusReturn(pendingRemove);
   const pendingRemoveMember = pendingRemove === null ? undefined : members.find((m) => m.user.id === pendingRemove);
@@ -559,10 +566,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [healthAutoError, setHealthAutoError] = useState<string | null>(null);
   const [healthAutoSaving, setHealthAutoSaving] = useState(false);
   const healthAutoSavingRef = useRef(false);
-  // Tracks the last value actually persisted to the server, independent of the
-  // (already-updated-on-keystroke) state above, so a failed save can revert to
-  // the right value instead of the just-typed one.
-  const syncedStalenessWarningPctRef = useRef(board.stale_warning_pct ?? 50);
+  const staleWarningSave = useLatestSave(board.stale_warning_pct ?? 50, (pct) => patchBoard(board.id, { stale_warning_pct: pct }));
   // Inline confirmation before enabling hard WIP mode — mirrors the member-removal confirm pattern.
   const [pendingHardWip, setPendingHardWip] = useState(false);
   const hardWipTriggerRef = useConfirmFocusReturn(pendingHardWip ? "hard-wip" : null);
@@ -585,10 +589,10 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // server validates on write and may reject unknown values.
   // A blank value means the default (viewer); a value outside the known set
   // is shown as the admin-only setting the server applies (#1725).
-  const [exportMinRole, setExportMinRole] = useState<BoardExportMinRole>(() => {
-    const stored = board.export_min_role || "viewer";
-    return (["viewer", "collaborator", "member", "admin"].includes(stored) ? stored : "admin") as BoardExportMinRole;
-  });
+  const storedExportMinRole = board.export_min_role || "viewer";
+  const knownExportMinRole = (["viewer", "collaborator", "member", "admin"].includes(storedExportMinRole) ? storedExportMinRole : "admin") as BoardExportMinRole;
+  const [exportMinRole, setExportMinRole] = useState<BoardExportMinRole>(knownExportMinRole);
+  const exportMinRoleSave = useLatestSave(knownExportMinRole, (role) => patchBoard(board.id, { export_min_role: role }));
   const [exportRoleError, setExportRoleError] = useState<string | null>(null);
 
   // #842 — export audit history. Lazy-loaded when an admin opens the Data tab
@@ -946,7 +950,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   });
 
   const handleRoleChange = async (userId: number, role: BoardRole) => {
-    setSaving(userId);
+    markSaving(userId, true);
     setMemberActionError(null);
     try {
       const updated = await setBoardMember(board.id, userId, role);
@@ -964,12 +968,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
           : floorDetail ?? "Failed to update role. Please try again.",
       );
     } finally {
-      setSaving(null);
+      markSaving(userId, false);
     }
   };
 
   const handleModeratorToggle = async (userId: number, currentRole: BoardRole, isModerator: boolean) => {
-    setSaving(userId);
+    markSaving(userId, true);
     setMemberActionError(null);
     try {
       const updated = await setBoardMember(board.id, userId, currentRole, !isModerator);
@@ -977,7 +981,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     } catch {
       setMemberActionError("Failed to update moderator status. Please try again.");
     } finally {
-      setSaving(null);
+      markSaving(userId, false);
     }
   };
 
@@ -1052,7 +1056,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     if (!target || !(target.role === "site_admin" || target.has_all_content_access === true)) return false;
     // Swallow Escape while the removal is in flight (#1437): closing the prompt
     // would drop focus while the request still completes.
-    if (saving === target.user.id) return true;
+    if (saving.has(target.user.id)) return true;
     setPendingRemove(null);
   }, 57);
 
@@ -1080,9 +1084,9 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   }, [chipFocusUser, members]);
 
   const handleRemoveConfirm = async (userId: number) => {
-    if (saving !== null) return;
+    if (saving.size > 0) return;
     const roleOnly = members.some((m) => m.user.id === userId && (m.role === "site_admin" || m.has_all_content_access === true));
-    setSaving(userId);
+    markSaving(userId, true);
     setMemberActionError(null);
     try {
       await removeBoardMember(board.id, userId);
@@ -1106,7 +1110,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       }
       setMemberActionError(roleOnly ? "Failed to remove the board role. Please try again." : "Failed to remove member. Please try again.");
     } finally {
-      setSaving(null);
+      markSaving(userId, false);
       setPendingRemove(null);
     }
   };
@@ -1228,32 +1232,23 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
   const handleStalenessWarningPctBlur = async () => {
     const clamped = Math.max(0, Math.min(100, stalenessWarningPct));
-    const previous = syncedStalenessWarningPctRef.current;
     setStalenessWarningPct(clamped);
-    if (clamped === previous) return;
     setCardAgingError(null);
-    try {
-      await patchBoard(board.id, { stale_warning_pct: clamped });
-      syncedStalenessWarningPctRef.current = clamped;
-    } catch {
-      setStalenessWarningPct(previous);
-      setCardAgingError("Failed to save warning percentage. Please try again.");
-    }
+    const outcome = await staleWarningSave.send(clamped);
+    if (outcome === "refused" || outcome === "late") setStalenessWarningPct(staleWarningSave.accepted());
+    if (outcome === "refused") setCardAgingError("Failed to save warning percentage. Please try again.");
   };
 
   // #843 — save export_min_role immediately on change. Admins only; non-admins
-  // never see the control (see Data tab render). On a server rejection we
-  // revert the local state so the UI does not drift from persisted state.
+  // never see the control (see Data tab render). On a server rejection the
+  // control goes back to the last choice the server took, so it never shows a
+  // stricter or looser rule than the one in force (#3524).
   const handleExportMinRoleChange = async (value: BoardExportMinRole) => {
-    const previous = exportMinRole;
     setExportMinRole(value);
     setExportRoleError(null);
-    try {
-      await patchBoard(board.id, { export_min_role: value });
-    } catch {
-      setExportMinRole(previous);
-      setExportRoleError("Failed to update export permission. Please try again.");
-    }
+    const outcome = await exportMinRoleSave.send(value);
+    if (outcome === "refused" || outcome === "late") setExportMinRole(exportMinRoleSave.accepted());
+    if (outcome === "refused") setExportRoleError("Failed to update export permission. Please try again.");
   };
 
   // #842 — load the audit history the first time an admin opens the Data tab.
@@ -1613,7 +1608,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
               {members.map((m) => {
                 const isRemoving = pendingRemove === m.user.id;
-                const isDisabled = saving === m.user.id;
+                const isDisabled = saving.has(m.user.id);
                 // Lock only a membership-backed row (id !== null) that carries the
                 // site-admin signal: the member endpoints refuse a change to an
                 // existing site-admin membership, but accept one for a row with

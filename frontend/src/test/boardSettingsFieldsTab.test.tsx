@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition, User } from "../types";
@@ -221,6 +221,21 @@ describe("BoardSettingsFieldsTab (#371)", () => {
       expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 1, { show_on_card: true });
     });
     await waitFor(() => expect(onFieldsUpdated).toHaveBeenCalledWith([pinned]));
+  });
+
+  it("ignores a second pin click until the first is saved, so the two cannot land in reverse (#3524)", async () => {
+    const def = makeDefinition({ id: 1, name: "Sprint", show_on_card: false });
+    let land: () => void = () => {};
+    vi.mocked(boardsApi.updateCustomFieldDefinition).mockClear();
+    vi.mocked(boardsApi.updateCustomFieldDefinition).mockReturnValue(new Promise((resolve) => { land = () => resolve({ ...def, show_on_card: true }); }));
+    render(<BoardSettingsFieldsTab board={makeBoard([def])} isAdmin onFieldsUpdated={vi.fn()} />);
+    const pin = () => screen.getByRole("button", { name: /(Pin|unpin) Sprint/ });
+    fireEvent.click(pin());
+    fireEvent.click(pin());
+    expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledTimes(1);
+    await act(async () => land());
+    fireEvent.click(pin());
+    expect(boardsApi.updateCustomFieldDefinition).toHaveBeenLastCalledWith(1, 1, { show_on_card: false });
   });
 
   it("shows the swap prompt instead of pinning directly when already at the 2-field cap", async () => {

@@ -219,10 +219,14 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     if (tier === "details" && detailsCount >= cap) return detailsFullReason(cap);
     return null;
   };
+  // One save of a field's Show at a time: a second pick while it is on its way could land first and be undone (#3524).
+  const tierSaving = useRef(new Set<number>());
   const setTier = async (def: SwimlaneCustomFieldDefinition, tier: LaneTier) => {
+    if (tierSaving.current.has(def.id)) return;
     if (tierOf(def) === tier && def.band_visibility != null) return;
     if (tierBlockedReason(def, tier)) return;
     const prev = fields;
+    tierSaving.current.add(def.id);
     setTierError(null);
     if (unset && cap > (board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP)) setGrownCap(cap);
     commit(materializeLocal(fields, cap).map((f) => (f.id === def.id ? { ...f, band_visibility: tier } : f)));
@@ -234,6 +238,8 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
       setGrownCap(0);
       const detail = (err as { response?: { data?: { band_visibility?: unknown } } })?.response?.data?.band_visibility;
       setTierError(Array.isArray(detail) ? String(detail[0]) : typeof detail === "string" ? detail : "Couldn't change where this field shows. Try again.");
+    } finally {
+      tierSaving.current.delete(def.id);
     }
   };
   const setCap = (next: number) => {

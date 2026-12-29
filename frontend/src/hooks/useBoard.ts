@@ -638,6 +638,12 @@ function listChange<T extends { id: number; position: number }>(before: T[], nex
   };
 }
 
+/** The settings `patch` changes; a partial map (`card_sections`) counts key by key. */
+function changedSettings(patch: Record<string, unknown>): string[] {
+  return Object.entries(patch).flatMap(([field, value]) => (value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.keys(value).map((key) => `${field}.${key}`) : field));
+}
+
 /** Insert `item`, or replace the entry with its id: idempotent, so safe to replay (#2130). */
 function upsertById<T extends { id: number }>(items: T[], item: T): T[] {
   return items.some((x) => x.id === item.id)
@@ -837,6 +843,8 @@ export function useBoard() {
   // so a frame committed in between is never delivered and the snapshot does
   // not contain it either. A ref (not state) because only that open reads it.
   const lastFullAtRef = useRef<number | null>(null);
+  // The latest updateBoardSettings call that changed each setting (#3524).
+  const newestSettingChange = useRef(new Map<string, object>());
   const getLastFullFetchAt = useCallback(() => lastFullAtRef.current, []);
 
   // The writes applied while the latest `/full/` fetch is in flight, or null
@@ -1911,8 +1919,16 @@ export function useBoard() {
 
   // Resolves with the error on failure, null on success, so a settings control
   // can say why the server refused (the Child cards switch, #1104).
+  // Two quick changes of one setting are sent in turn (patchBoard, #3524). When the
+  // first is refused, the second is still on its way and is what the control shows:
+  // a reload would put the older value back over it, and a message would be about a
+  // value the user has already replaced. So only the newest change of a setting
+  // reloads and reports.
   const updateBoardSettings = useCallback(async (patch: Record<string, unknown>): Promise<unknown> => {
     if (!boardRef.current) return null;
+    const change = {};
+    const settings = changedSettings(patch);
+    for (const setting of settings) newestSettingChange.current.set(setting, change);
     // Recorded although optimistic: a failure reloads, superseding any fetch
     // this was recorded for (#2130).
     // `card_sections` is a partial map (only the switches being set, #2891), so it
@@ -1938,6 +1954,7 @@ export function useBoard() {
     } catch (err) {
       // Reload fresh state on failure. The settings modal toasts the returned
       // error (#3365); callers that show their own inline error do not.
+      if (settings.length > 0 && settings.every((setting) => newestSettingChange.current.get(setting) !== change)) return null;
       if (boardIdRef.current === boardId) load();
       return err;
     }

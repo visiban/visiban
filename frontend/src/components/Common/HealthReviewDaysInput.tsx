@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useLatestSave } from "../../hooks/useLatestSave";
 import { isImeComposing } from "../../utils/imeComposition";
 
 export const HEALTH_REVIEW_DAYS_MAX = 365;
@@ -35,10 +36,11 @@ export default function HealthReviewDaysInput({ value, onSave, entityKind, disab
   const focused = useRef(false);
 
   // A remote change (board.updated / group.updated) reaches the input unless
-  // the user is typing in it.
+  // the user is typing in it, or a newer value of theirs is still being saved.
+  const { send, accepted, saving } = useLatestSave(value, onSave);
   useEffect(() => {
-    if (!focused.current) setDraft(value === null ? "" : String(value));
-  }, [value]);
+    if (!focused.current && !saving()) setDraft(value === null ? "" : String(value));
+  }, [value, saving]);
 
   const commit = async () => {
     const next = parseHealthReviewDays(draft);
@@ -48,15 +50,13 @@ export default function HealthReviewDaysInput({ value, onSave, entityKind, disab
       return;
     }
     setError(null);
-    if (next === value) return;
-    try {
-      await onSave(next);
-      setSaved(true);
-    } catch {
-      setDraft(value === null ? "" : String(value));
-      setSaved(false);
-      setError("Failed to save the review setting. Please try again.");
-    }
+    const outcome = await send(next);
+    if (outcome === "saved") setSaved(true);
+    if (outcome !== "refused") return;
+    const kept = accepted();
+    setDraft(kept === null ? "" : String(kept));
+    setSaved(false);
+    setError("Failed to save the review setting. Please try again.");
   };
 
   const hint = entityKind === "group"

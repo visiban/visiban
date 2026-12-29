@@ -1304,6 +1304,23 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
   }
 
+  it('ignores a second Show pick until the first is saved, so the two cannot land in reverse (#3524)', async () => {
+    const def = makeDef({ id: 4, name: 'Tier', band_visibility: 'details' })
+    let land: () => void = () => {}
+    mockApi.updateSwimlaneCustomFieldDefinition.mockClear()
+    mockApi.updateSwimlaneCustomFieldDefinition.mockReturnValueOnce(new Promise((resolve) => { land = () => resolve({ ...def, band_visibility: 'hidden' }) }))
+    renderTab([def])
+    const show = (name: string) => within(screen.getByRole('radiogroup', { name: 'Show Tier' })).getByRole('radio', { name })
+    fireEvent.click(show('Hidden'))
+    fireEvent.click(show('Band'))
+    expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenCalledTimes(1)
+    expect(show('Hidden')).toHaveAttribute('aria-checked', 'true')
+    await act(async () => land())
+    mockApi.updateSwimlaneCustomFieldDefinition.mockResolvedValueOnce({ ...def, band_visibility: 'band' })
+    await act(async () => { fireEvent.click(show('Band')) })
+    expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenLastCalledWith(1, 4, { band_visibility: 'band' })
+  })
+
   it('shows the Format block only for number and sends the options on create', async () => {
     const user = userEvent.setup()
     mockApi.createSwimlaneCustomFieldDefinition.mockResolvedValue(makeDef({ id: 9, name: 'ARR', field_type: 'number' }))

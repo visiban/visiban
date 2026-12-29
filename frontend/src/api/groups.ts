@@ -1,5 +1,6 @@
 import client from "./client";
 import { safeJoinToken } from "./joinToken";
+import { patchSettings } from "./saveOrder";
 import type { HealthHistory, GroupHistoryEntry, GroupHistoryPage, GroupMovePreview, GroupMoveResult, GroupExportEstimate, ImportGroupResponse, BoardUser, Group, GroupLabel, GroupMembership, GroupInviteLink, InviteEmailSent, Board, HealthStatus, Priority } from "../types";
 
 /** First page only (50 groups). Use `listAllGroups` wherever the full set matters (#3029). */
@@ -31,12 +32,13 @@ export const getGroup = (id: number) =>
 /**
  * `health_status` (#1133): null clears the group's own value so it inherits again.
  * `health_review_days` (#2244): 1-365, or null for off. Group admin only.
+ * Two saves of the same field go out in turn, so the last one wins (#3524).
  */
 export const updateGroup = (
   id: number,
   data: { name?: string; description?: string; health_status?: HealthStatus | null; health_review_days?: number | null },
 ) =>
-  client.patch<Group>(`/api/v1/groups/${id}/`, data).then((r) => r.data);
+  patchSettings<Group>(`group:${id}`, `/api/v1/groups/${id}/`, data, () => getGroup(id));
 
 export const deleteGroup = (id: number) =>
   client.delete(`/api/v1/groups/${id}/`);

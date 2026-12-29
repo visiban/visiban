@@ -1,4 +1,5 @@
 import type { AxiosRequestConfig } from "axios";
+import client from "./client";
 import type { Card } from "../types";
 import { onPageHide } from "../utils/date";
 import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
@@ -49,6 +50,11 @@ export function sendOutliving<T>(data: object, send: (config?: AxiosRequestConfi
   count(1);
   return send({ adapter: "fetch", fetchOptions: { keepalive: true } }).finally(() => { count(-1); });
 }
+
+/** A `Run` that PATCHes `data` to `url`. */
+export const patchInOrder = <T>(url: string, data: object): Run<T> => (outlive) => (outlive
+  ? sendOutliving(data, (config) => (config ? client.patch<T>(url, data, config) : client.patch<T>(url, data)))
+  : client.patch<T>(url, data)).then((r) => r.data);
 
 /** Sends the save. `outlive`: as a request that has to survive its page. */
 type Run<T> = (outlive: boolean) => Promise<T>;
@@ -132,3 +138,38 @@ export const cardOrder = (reread: () => Promise<Card>, held: (card: Card) => unk
   if (JSON.stringify(held(await reread())) !== JSON.stringify(held(last))) throw new ChangedElsewhereError();
   return again();
 };
+
+/**
+ * The order check for something with no version (#3523): a save that could not wait reads it again, and is sent again
+ * only when an earlier save of ours is what is stored. `held` reads the parts the save changed from a reply. Nothing
+ * from `reread` means that it is gone.
+ */
+export const storedOrder = <T>(reread: () => Promise<T | null | undefined>, held: (left: T) => unknown): Check<T> => async (saved, _, overtaken, again, superseded) => {
+  const same = (a: T, b: T) => JSON.stringify(held(a)) === JSON.stringify(held(b));
+  const theirs = await landed<T>(overtaken);
+  if (theirs.length === 0) return saved;
+  const now = await reread();
+  if (now == null || same(now, saved)) return saved;
+  if (theirs.some((left) => same(left, now))) return again();
+  // A later save of ours may be what is stored: it has its own check.
+  if (superseded()) return saved;
+  throw new ChangedElsewhereError();
+};
+
+/** `value` as an object whose keys are saved one by one (`card_sections`), or null. */
+const partial = (value: unknown) => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null);
+
+/**
+ * PATCHes settings whose reply is the whole resource (a board, a group, the user): two saves of the same field go out
+ * in turn, so the last one wins (#3524). `scope` names the resource. A field sent as an object is one part, compared
+ * by the keys that were sent, because the server merges it.
+ */
+export const patchSettings = <T extends object>(scope: string, url: string, data: object, reread: () => Promise<T>) => saveInOrder<T>(
+  Object.keys(data).map((field) => `${scope}:${field}`),
+  patchInOrder<T>(url, data),
+  storedOrder(reread, (left) => Object.entries(data).map(([field, sent]) => {
+    const value = (left as Record<string, unknown>)[field];
+    const keys = partial(sent);
+    return keys ? Object.keys(keys).map((key) => partial(value)?.[key]) : value;
+  })),
+);
