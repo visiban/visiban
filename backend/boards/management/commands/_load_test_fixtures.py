@@ -39,7 +39,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
-from boards.broadcast import persist_board_event
+from boards.broadcast import EVT_CARD_UPDATED, persist_board_event
 from boards.models import (
     Board,
     BoardMembership,
@@ -406,7 +406,7 @@ def seed_reads_board(owner, create_columns):
         for i in range(READS_EVENTS):
             card = cards[i % len(cards)]
             persist_board_event(
-                board.pk, "card.updated", {"id": card.pk, "title": card.title}, actor_id=owner.pk,
+                board.pk, EVT_CARD_UPDATED, {"id": card.pk, "title": card.title}, actor_id=owner.pk,
             )
     return board
 
