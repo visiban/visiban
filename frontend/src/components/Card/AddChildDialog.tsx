@@ -38,6 +38,8 @@ interface Props {
    * the child is Needed: Now as before.
    */
   laterColumns?: { id: number; name: string }[];
+  /** The board the children are already on, with the viewer's role there, for the limit refusal's next step (#3559). */
+  childBoard?: { id: number; role: string };
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * coded copy when there is none, never the bare code. A field error (`{title: ["..."]}`) shows its
  * first message.
  */
-function refusal(err: unknown): { text: string; refetch: boolean } {
+function refusal(err: unknown, isAdmin: boolean): { text: string; refetch: boolean } {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
     const data = err.response?.data as Record<string, unknown> | undefined;
@@ -60,7 +62,7 @@ function refusal(err: unknown): { text: string; refetch: boolean } {
     }
   }
   // A child lands in the parent's board column, which can be at its limit (#3231): name the cause and next step.
-  const limit = limitBlockedMessage(err);
+  const limit = limitBlockedMessage(err, undefined, true, isAdmin);
   if (limit) return { text: limit, refetch: false };
   return { text: "Couldn't add the child. Try again.", refetch: false };
 }
@@ -70,7 +72,7 @@ function refusal(err: unknown): { text: string; refetch: boolean } {
  * where a child may go (`child-board-options`): a parent's children share one board, so once it has any the
  * select is replaced by that board's name, and a board the viewer cannot open disables Add child.
  */
-export default function AddChildDialog({ boardId, boardName, cardId, parentTitle, parentColumn, members, onClose, onAdded, onWriteStart, onWriteFailed, laterColumns }: Props) {
+export default function AddChildDialog({ boardId, boardName, cardId, parentTitle, parentColumn, members, onClose, onAdded, onWriteStart, onWriteFailed, laterColumns, childBoard }: Props) {
   const uid = useId();
   const titleId = `${uid}-title`;
   const selectId = `${uid}-board`;
@@ -178,7 +180,11 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
         ...(dueDate && { due_date: dueDate }),
       });
     } catch (err) {
-      const r = refusal(err);
+      // The role on the board the child goes to, not the open card's. `can_set_default` implies admin there; an
+      // unknown role reads the non-admin wording (#3559).
+      const isAdmin = chosenBoard?.can_set_default === true
+        || (childBoard?.id === targetId && (childBoard.role === "admin" || childBoard.role === "site_admin"));
+      const r = refusal(err, isAdmin);
       onWriteFailed?.();
       setError(r.text);
       if (r.refetch) setReload((n) => n + 1);

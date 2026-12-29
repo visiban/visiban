@@ -908,6 +908,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           parentTitle={cardTitle}
           parentColumn={cardColumnName}
           laterColumns={laterColumns}
+          childBoard={childBoard}
           members={board.members}
           onWriteStart={beginWrite}
           onWriteFailed={() => { localWrite.current = false; }}

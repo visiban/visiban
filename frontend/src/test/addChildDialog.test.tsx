@@ -234,6 +234,26 @@ describe('AddChildDialog (#2208)', () => {
     await waitFor(() => expect(filledAlert()).toHaveTextContent("Couldn't add the child"))
   })
 
+  it.each([
+    ['can set the default there (admin of the child board)', { ...BASE, boards: [{ id: 7, name: 'Delivery', can_set_default: true }], default: { id: 7, name: 'Delivery' } }, {}],
+    ['is admin of the fixed child board', { ...BASE, fixed_board: { hidden: false as const, id: 8, name: 'Ops', can_add: true } }, { childBoard: { id: 8, role: 'admin' } }],
+    ['is site admin on the fixed child board', { ...BASE, fixed_board: { hidden: false as const, id: 8, name: 'Ops', can_add: true } }, { childBoard: { id: 8, role: 'site_admin' } }],
+  ])('a limit refusal points a board admin at the settings when the viewer %s (#3559)', async (_n, options, props) => {
+    const { user } = setup(options, props)
+    await user.type(await screen.findByLabelText('Title'), 'Child')
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
+    await user.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Move a card out of "Doing" first, or raise the limit in Column settings.'))
+  })
+
+  it('a member of the fixed child board keeps the non-admin wording (#3559)', async () => {
+    const { user } = setup({ ...BASE, fixed_board: { hidden: false, id: 8, name: 'Ops', can_add: true } }, { childBoard: { id: 8, role: 'member' } })
+    await user.type(await screen.findByLabelText('Title'), 'Child')
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
+    await user.click(screen.getByRole('button', { name: /^Add to / }))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('or ask a board admin to raise the limit.'))
+  })
+
   it('a column-limit refusal names the cause and the next step (#3231)', async () => {
     const { user } = setup({ ...BASE, default: { id: 7, name: 'Delivery' } })
     await user.type(await screen.findByLabelText('Title'), 'Task')
