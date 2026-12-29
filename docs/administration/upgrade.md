@@ -455,6 +455,11 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     Existing links keep working, and nothing in the data changes. Visiban's database and its backups hold share link tokens, so protect both as you would any store of credentials.
 
+!!! note "API sign-in and registration from a web page need a trusted origin"
+    Since 1.2.1, `POST /api/v1/auth/login/` and `POST /api/v1/auth/registration/` answer `403` with `code: "untrusted_origin"` when a web page on another origin sends them (#3603). The API's own origin and every origin in `CSRF_TRUSTED_ORIGINS` (which defaults to `CORS_ALLOWED_ORIGINS`) are accepted, the same list every other signed-in write already uses, so the bundled web app needs no change.
+
+    If you host your own web client on another origin, add it to that list. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header sign in as before.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 

@@ -51,7 +51,9 @@ under each), and it does not test locking; the concurrent tests for each consume
 Rule 15 is enumerated by its own test instead,
 `boards/tests/test_head_requests.py`; its shared code is a middleware
 (`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view
-runs. Rules 11 and 12 are enumerated by their own tests too:
+runs. Rule 17 is enumerated by `accounts/tests/test_session_origin_3603.py`; its shared
+code is `accounts/session_origin.py`, since it judges where a request was sent from
+rather than who may act. Rules 11 and 12 are enumerated by their own tests too:
 `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests`
 (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py`
 `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their
@@ -681,6 +683,38 @@ which the X-Accel path does not keep.
 | Imports, MCP | `boards/views/import_export.py`, `mcp_server/tools.py` | Don't store files |
 
 Coverage: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
+
+## Rule 17: A web page starts a session only from a trusted origin
+
+*Since 1.2.1 (#3603).* A request that signs the caller in, or registers an account
+and signs it in, is accepted from a web page only when the page is on an origin
+this instance trusts: the request's own host, or an entry in
+`CSRF_TRUSTED_ORIGINS`.
+
+Why: a sign-in is anonymous, so the page's origin is what the server can judge.
+The rule compares origins and doesn't ask for a CSRF token, because scripts and native clients post credentials to the same
+endpoints and read the API token from the response.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST login | `accounts/views.py` `ThrottledLoginView` | `accounts/session_origin.py` `SessionStartOriginMixin` |
+| REST registration, invites included | `accounts/views.py` `InviteRegisterView` | `SessionStartOriginMixin` |
+| allauth's pages and the Django admin's sign-in | `/accounts/`, `/admin/login/` | Django's `CsrfViewMiddleware` |
+| Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
+| Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field |
+| Password reset, address confirmation | `ThrottledPasswordResetConfirmView`, `VerifyEmailView` | Start no session |
+| MCP, WebSocket, personal access tokens | `mcp_server/auth.py`, `accounts/ws_auth.py` | Start no session |
+
+**Absent input:** a request with none of `Origin`, `Sec-Fetch-Site` and `Referer`
+is allowed on purpose. Browsers put `Origin` on every `POST` and a page can't
+remove it, so such a request was not sent by a page. An empty or `null` `Origin`
+is refused.
+
+A new route that signs an anonymous caller in uses the mixin, or records why it
+doesn't need it in the test's list.
+
+Coverage: `accounts/tests/test_session_origin_3603.py`, which finds every
+anonymous `POST` route and compares the origin rule with Django's own.
 
 ## How to add a rule
 

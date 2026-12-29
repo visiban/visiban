@@ -58,6 +58,7 @@ Store the `key` value — this is your API token.
 |---|---|
 | `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. The response is identical whether the identifier is unknown, ambiguous, or the password is wrong. |
 | `400 Bad Request` | Locked out — either the per-account rate (5 failed attempts / 5 min for that account — failures by username and by email count together toward the same account's lockout, and a lockout tripped through one identifier blocks the other) or the per-IP rate (10 failed attempts / min from that IP, across ANY accounts) tripped; both return the same `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` and there's no way to tell which from the response (see [Rate limiting](../architecture/deployment.md#rate-limiting)). The correct password is refused too while either is active — including for an account that never itself failed, if it shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate. The **per-account** lockout now has two early-recovery paths (#1203): a successful password reset clears it automatically, or a site admin can clear it directly via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin.md)). The **per-IP** rate has no early-recovery path and none is planned — clearing it on demand would undermine the protection it exists for (it is shared across every account attempted from that IP, so clearing it for one account's benefit would clear it for all of them). |
+| `403 Forbidden` *(1.2.1+)* | `{"detail": "...", "code": "untrusted_origin"}`: a web page on an origin this instance does not trust sent the request. A browser names the page's origin in the `Origin` header; it must be the API's own origin or one listed in `CSRF_TRUSTED_ORIGINS`, which defaults to `CORS_ALLOWED_ORIGINS`. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header are not affected, and the refusal does not count toward the sign-in limits. |
 | `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour — a separate DRF throttle, independent of the two `login_failed` lockouts above) |
 
 ---
@@ -966,7 +967,7 @@ Site admins can change the registration mode in **Admin → Site Settings**. See
 
 Register a new user account. Behavior depends on the instance's current `registration_mode` (see `GET /api/v1/auth/site-config/` above).
 
-**Permission:** None — public endpoint.
+**Permission:** None — public endpoint. *(1.2.1+)* A request sent by a web page must come from an origin the instance trusts, or it answers `403` with `code: "untrusted_origin"`, as for [login](#1-obtain-a-token).
 
 #### Open mode
 
