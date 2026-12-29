@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { User } from "../../types";
@@ -55,6 +55,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
   const itemRefs = useRef<Array<HTMLElement | null>>([]);
   const { preference, setPreference } = useTheme();
   const typeahead = useTypeahead({ wordsOnly: true });
+  const panelId = useId();
 
   const displayName = userDisplayName(user) || user.username || "Account";
   const email = user.email?.trim() || "";
@@ -137,6 +138,9 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
         onClick={() => onOpenChange(!open)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        // The phone board header has no account menu (#3630): see `data-focus-fallback` on its menu button.
+        data-focus-key="account-menu"
         aria-label={`${avatarVisibleText(user) ? `${avatarVisibleText(user)}, ` : ""}Account menu for ${displayName}`}
         className="flex items-center justify-center rounded-full p-0.5 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >
@@ -146,6 +150,7 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
       {open && (
         <div
           ref={panelRef}
+          id={panelId}
           role="menu"
           aria-label="Account menu"
           className="absolute right-0 top-full mt-1 w-64 bg-surface border border-line-strong rounded-lg shadow-xl py-1 z-50"

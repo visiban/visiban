@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard, openToolbarAction } from './helpers'
-import { answerMetric, cycleTime, openAnalytics } from './fixtures/analytics'
+import { answerMetric, comparison, cycleTime, dwell, openAnalytics } from './fixtures/analytics'
 import { BOARD_FULL, BOARD_LIST_ITEM, BOARD_USER, CARD, SWIMLANE } from './fixtures/board'
 
 // #2883: the sites that src/test/nameLayout2883.test.ts passes because of a box in another file, and the ones that
@@ -632,4 +632,151 @@ test('settings descriptions keep their words whole beside a long value (#2883)',
       return inner && outer ? Math.max(0, Math.round(inner.x + inner.width - outer.x - outer.width), Math.round(outer.x - inner.x)) : -1
     }, `the select at ${width}px`).toBe(0)
   }
+})
+
+// The sites #2883's notes still listed as unmeasured.
+
+test('the Analytics Swimlanes tab (#2883)', async ({ page }) => {
+  await page.route(/\/metrics\/swimlanes\//, (r) => r.fulfill({ json: comparison }))
+  await openAnalytics(page, { query: '&a_tab=swimlanes' })
+  const tab = page.getByTestId('analytics-page')
+  await expect(tab.getByText('A very long swimlane name').first()).toBeVisible()
+  await fitsAt(page, tab, ['A very long swimlane name that must not widen the page'])
+})
+
+test('the column drawer\'s sub-column table (#2883)', async ({ page }) => {
+  await openAnalytics(page)
+  const sub = (n: number) => ({ sub_column_uid: `sub${n}`, name: named(n), is_wait: n === 2, current_count: 1, start_count: 1, end_count: 2, percentiles: { p50: 1, p85: 2, p95: 3 } })
+  answerMetric(page, 'dwell', () => ({ ...dwell, columns: dwell.columns.map((c) => ({ ...c, sub_columns: [sub(1), sub(2)] })) }))
+  await page.reload()
+  await page.getByTestId('flow-column-box').nth(1).click()
+  const inside = page.getByRole('dialog').last().getByRole('region', { name: /^Inside / })
+  await fitsAt(page, inside)
+  // The whole drawer too: the line under the table names the column.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await fitsAt(page, page.getByRole('dialog').last(), ['To Do', 'Doing', 'Review', 'Test User', 'General'])
+})
+
+const CLASS = def({ id: 501, uid: 'fld0000501c', name: named(5), choices: [named(1), named(2)] })
+const CLASSED = {
+  ...ADMIN, custom_field_definitions: [CLASS], custom_field_sets: [], class_of_service_field: CLASS.id, enforce_wip_limits: true,
+  columns: [{ ...BOARD_FULL.columns[0], name: LONG, class_wip_limits: { field: CLASS.id, limits: { [named(1)]: 1, [named(2)]: 3 } } }, ...BOARD_FULL.columns.slice(1)],
+}
+
+test('class limit rows in Column settings and the policy popover (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, CLASSED)
+  await page.getByRole('button', { name: new RegExp(`^Column policy for ${LONG}`) }).click()
+  await fits(page.getByRole('dialog').last(), [], named(1))
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: `Actions for column "${LONG}"` }).focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Column settings…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Column settings' })
+  await dialog.getByRole('tab', { name: /^Limits & aging/ }).click()
+  await fits(dialog.getByRole('group', { name: 'Class limits' }))
+})
+
+for (const width of [390, 320]) {
+  test(`class limit rows on a ${width}px phone (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 })
+    await open(page, CLASSED)
+    await page.getByTestId('phone-column-policy').click()
+    await fits(page.getByRole('dialog').last(), [], named(1))
+    await page.keyboard.press('Escape')
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await dialog.getByRole('tab', { name: /^Limits & aging/ }).click()
+    await fits(dialog.getByRole('group', { name: 'Class limits' }))
+  })
+}
+
+test('the entry requirements count of cards that do not meet them (#2883)', async ({ page }) => {
+  const column = {
+    ...BOARD_FULL.columns[1], name: named(1), is_done: false, entry_enforcement: 'warn',
+    entry_requirements: [{ uid: 'req000000001', field_uid: DIMS[0].uid, field_set_uid: null, operator: 'filled', operand: null, position: 0 }],
+  }
+  await open(page, { ...ADMIN, columns: [{ ...BOARD_FULL.columns[0], name: LONG }, column], custom_field_definitions: DIMS, custom_field_sets: [] })
+  await page.route('**/entry-requirements-preview/', (r) => r.fulfill({ json: { source_column: { id: 1, name: LONG }, cards: 3, newly_blocked: 3 } }))
+  const dialog = await settings(page, /^Rules/)
+  await dialog.getByRole('radio', { name: new RegExp(named(1)) }).check({ force: true })
+  await dialog.getByRole('radio', { name: /^Block/ }).check({ force: true })
+  const count = dialog.getByText('not meet these requirements today').first()
+  // The line is a live region, which `fits` skips as screen-reader text; this one is on screen.
+  await count.evaluate((el) => el.closest('[aria-live]')!.removeAttribute('aria-live'))
+  await fitsAt(page, count)
+})
+
+test('the class field and commitment point selects in Board settings (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const total = def({ id: 502, uid: 'fld0000502r', name: named(6), field_type: 'number', choices: [] })
+  await open(page, { ...CLASSED, custom_field_definitions: [CLASS, total], swimlane_rollup_field: total.id, commitment_column_uid: BOARD_FULL.columns[0].uid })
+  await openToolbarAction(page, 'Settings')
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  await dialog.getByRole('tab', { name: /^Rules/ }).click()
+  // A select may cut its value, since opening it lists every option in full; the trigger itself has to stay in its section.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const id of ['commitment-column-select', 'class-of-service-field-select', 'swimlane-rollup-field-select']) {
+      const trigger = dialog.locator(`#${id}`)
+      await expect(trigger).toContainText(LONG)
+      const section = trigger.locator('xpath=ancestor::section[1]')
+      await expect.poll(async () => {
+        const [t, s] = [await trigger.boundingBox(), await section.boundingBox()]
+        return Math.max(0, Math.round(t!.x + t!.width - Math.min(s!.x + s!.width, width)))
+      }, { message: `${id} at ${width}px` }).toBe(0)
+    }
+  }
+})
+
+test('the board switcher popover (#2883)', async ({ page }) => {
+  const board = { ...BOARD_FULL, group: 5, group_name: named(5) }
+  const rows = [{ ...BOARD_LIST_ITEM, id: board.id, name: LONG, group: 5, group_name: named(5) }, { ...BOARD_LIST_ITEM, id: 777, name: named(7), group: 6, group_name: named(6) }]
+  await routeAuth(page)
+  await routeBoard(page, board as typeof BOARD_FULL)
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ json: { count: rows.length, next: null, previous: null, results: rows } }))
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/boards/${board.id}`)
+    await page.getByRole('button', { name: /switch board$/i }).click()
+    await fits(page.getByRole('listbox', { name: 'Boards' }))
+  }
+})
+
+for (const width of [390, 320]) {
+  test(`swimlane exceptions inside Column settings on a ${width}px phone (#2883)`, async ({ page }) => {
+    const lane = { ...SWIMLANE, name: LONG, not_applicable_field_ids: [11] }
+    const column = { ...BOARD_FULL.columns[0], name: LONG, tracks: [{ field_id: 11, field_uid: DIMS[0].uid, name: DIMS[0].name, position: 0 }] }
+    await page.route('**/columns/*/stage-card-counts/', (r) => r.fulfill({ json: { sub_columns: [] } }))
+    await page.setViewportSize({ width, height: 740 })
+    await open(page, { ...ADMIN, columns: [column, ...BOARD_FULL.columns.slice(1)], swimlanes: [lane], custom_field_definitions: DIMS })
+    await page.getByTestId('phone-column-actions-toggle').click()
+    await page.getByTestId('phone-column-actions').click()
+    const dialog = page.getByRole('dialog', { name: 'Column settings' })
+    await dialog.getByRole('tab', { name: /^Sub-columns & checks/ }).click()
+    await fits(dialog.getByText('is not applicable').first())
+  })
+}
+
+for (const width of [320, 390]) {
+  test(`phone drill-down empty level names its group at ${width}px (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await groups(page)
+    await page.goto(`/groups?in=${leaf.id}`)
+    await fits(page.getByText(/^No subgroups in/))
+  })
+}
+
+test('the rules a member reads in Board settings name the class and rollup fields (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const total = def({ id: 502, uid: 'fld0000502r', name: named(6), field_type: 'number', choices: [] })
+  await open(page, { ...CLASSED, current_user_role: 'member', custom_field_definitions: [CLASS, total], swimlane_rollup_field: total.id })
+  await expect(page.locator('[data-board-scroll]')).toBeVisible()
+  // A member has no Board settings item in the menu; the command palette opens it with this event.
+  await page.evaluate(() => window.dispatchEvent(new Event('visiban:open-settings')))
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  await dialog.getByRole('tab', { name: /^Rules/ }).click()
+  await fitsAt(page, dialog.getByText(`Class of service: ${named(5)}`))
+  await fitsAt(page, dialog.getByText(`Swimlane rollup: ${named(6)}`))
 })

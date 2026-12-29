@@ -103,6 +103,7 @@ export default function LanesMenu(props: Props) {
     const onResize = () => { refocusOpener(panelRef.current, triggerRef.current); close(); };
     const onScroll = (e: Event) => {
       if (inside(e.target) || isCompensatingScroll(e.target)) return;
+      refocusOpener(panelRef.current, triggerRef.current);
       close();
     };
     document.addEventListener("mousedown", onDown);

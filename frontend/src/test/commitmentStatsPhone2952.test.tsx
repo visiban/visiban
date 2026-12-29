@@ -3,7 +3,7 @@
  * commitment chip, "Clock starts here" and its bottom sheet.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BoardCountStatus } from '../components/Board/ShowChips'
 import PhoneBoard from '../components/Board/PhoneBoard'
@@ -64,6 +64,16 @@ function setup(props: Partial<React.ComponentProps<typeof PhoneBoard>> = {}) {
 }
 
 describe('PhoneBoard commitment chip (#2952)', () => {
+  it('marks its opener and tabs so focus can follow across the 600px swap (#3630)', () => {
+    setup()
+    const tab = screen.getByRole('tab', { name: 'Discovery, 10 cards, commitment point' })
+    expect(tab).toHaveAttribute('data-focus-fallback', 'column-2')
+    fireEvent.click(tab)
+    const opener = screen.getByTestId('phone-clock-starts-here')
+    expect(opener).toHaveAttribute('data-focus-key', 'commitment-point-2')
+    expect(opener).toHaveAttribute('data-focus-group', 'column-2')
+  })
+
   it('the chip is named "Discovery, 10 cards, commitment point"; only it carries the glyph and bar', () => {
     setup()
     const tab = screen.getByRole('tab', { name: 'Discovery, 10 cards, commitment point' })

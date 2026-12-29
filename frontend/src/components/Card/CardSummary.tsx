@@ -1,4 +1,4 @@
-import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
@@ -239,6 +239,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   }, []);
   // `base` is the card version and field value the editor opened on (#2921): the card PATCH carries no version, so a
   // change made elsewhere while the editor was open is found by comparing the live value with this one.
+  const quickEditTrigger = useRef<HTMLElement | null>(null);
+  const quickEditTriggerEl = useCallback(() => quickEditTrigger.current, []);
   const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect; base: { version: number; value: string } } | null>(null);
   const quickEditRef = useRef(quickEdit);
   quickEditRef.current = quickEdit;
@@ -246,7 +248,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const { notify } = useToast();
   const [editError, setEditError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
-  // Closing the editor (Save, Cancel, Escape, a pick) returns focus to the field's trigger button, when it still exists.
+  // Closing the editor returns focus to the field's trigger button, when it still exists. Only focus the editor held,
+  // which its unmount drops to <body>: a scroll or a resize can close it while the person is in another control (#3630).
   const returnFocusFieldRef = useRef<number | null>(null);
   const closeEditor = () => {
     returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
@@ -256,7 +259,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const id = returnFocusFieldRef.current;
     if (quickEdit || id === null) return;
     returnFocusFieldRef.current = null;
-    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus({ preventScroll: true });
   }, [quickEdit]);
   const liveValueOf = (fieldId: number) => card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   // #3089: field edits (and "Fill in") follow the card's ownership rule; Move keeps `canEdit`.
@@ -820,6 +824,9 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
+                        // A second press keeps the open editor: reopening it would keep the old draft against a new base (#2921).
+                        if (quickEdit?.fieldId === definition.id) return;
+                        quickEditTrigger.current = e.currentTarget;
                         openEditor(definition.id, liveValueOf(definition.id), e.currentTarget.getBoundingClientRect());
                       }}
                       className="max-sm:min-h-11 rounded-md border border-line-strong px-2 py-0.5 text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -884,6 +891,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         return (
           <CustomFieldQuickEditPopover
             anchorRect={quickEdit.rect}
+            returnFocusTo={quickEditTriggerEl}
             choices={def.choices}
             selected={liveValueOf(def.id)}
             onSelect={(v) => { closeEditor(); void commitField(def.id, v); }}

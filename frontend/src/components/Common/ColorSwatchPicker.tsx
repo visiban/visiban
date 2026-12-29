@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { colorName } from "../../constants/colors";
 import { clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { normalizeHex } from "../../utils/colorContrast";
@@ -243,6 +244,8 @@ function CustomColorPopover({ anchor, triggerRef, value, fallbackColor, applyLab
   const dismissUnlessTyping = () => {
     const active = document.activeElement;
     if (active instanceof HTMLInputElement && panelRef.current?.contains(active)) return;
+    // Not the hook's `opener`: typing in the field above keeps the popover open.
+    refocusOpener(panelRef.current, triggerRef.current);
     onClose(false);
   };
 

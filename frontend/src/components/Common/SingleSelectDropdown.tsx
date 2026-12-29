@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
-import { refocusOpener } from "../../utils/refocusOpener";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING } from "./menuItemFocusRing";
@@ -242,12 +241,12 @@ export default function SingleSelectDropdown<T extends string | number>({
 
   // Measured placement; the side chosen at open is kept while it still fits.
   const closeFromViewport = useCallback(() => setOpen(false), [setOpen]);
-  const closeFromResize = useCallback(() => { refocusOpener(panelRef.current, triggerRef.current); setOpen(false); }, [setOpen]);
   const top = useAnchoredPlacement(panelRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,
     deps: [open, itemCount],
-    onResize: closeFromResize,
+    onResize: closeFromViewport,
     onOutsideScroll: closeFromViewport,
+    opener: () => triggerRef.current,
   });
 
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, itemCount]);

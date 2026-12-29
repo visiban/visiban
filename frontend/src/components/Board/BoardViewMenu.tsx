@@ -186,6 +186,7 @@ export default function BoardViewMenu(props: Props) {
       if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (isCompensatingScroll(e.target)) return;
+      refocusOpener(panelRef.current, returnFocusRef.current);
       close();
     };
     document.addEventListener("mousedown", onDown);

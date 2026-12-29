@@ -83,6 +83,7 @@ export default function ColumnPolicyPopover({ columnName, policy, classRows = []
     deps: [policy?.entry.length, policy?.done.length, classRows.length],
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
+    opener: () => triggerRef.current,
   });
 
   useDropdownEscape(true, onDismiss, triggerRef);

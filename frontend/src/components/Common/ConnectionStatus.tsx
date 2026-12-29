@@ -101,6 +101,7 @@ export default function ConnectionStatus({
       if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (isCompensatingScroll(e.target)) return;
+      refocusOpener(popoverRef.current, triggerRef.current);
       dismiss();
     };
     const onResize = () => { refocusOpener(popoverRef.current, triggerRef.current); dismiss(); };

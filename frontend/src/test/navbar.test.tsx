@@ -557,3 +557,13 @@ describe('Navbar menu button and breadcrumb (#2473)', () => {
     })
   })
 })
+
+describe('Navbar openers a layout swap can follow (#3630)', () => {
+  it('marks the bell and points it at its open panel', async () => {
+    renderNavbar()
+    const bell = screen.getByRole('button', { name: 'Notifications' })
+    expect(bell).toHaveAttribute('data-focus-key', 'notifications')
+    fireEvent.click(bell)
+    expect(bell).toHaveAttribute('aria-controls', screen.getByRole('dialog', { name: 'Notifications' }).id)
+  })
+})

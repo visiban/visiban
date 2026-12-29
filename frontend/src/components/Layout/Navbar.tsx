@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useId } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { User, Notification } from "../../types";
 import { listNotifications, getUnreadCount, markAllRead, markRead } from "../../api/notifications";
@@ -83,6 +83,9 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   const phoneBoard = !!afterBreadcrumb && boardPhone;
   const phoneBoardRef = useRef(phoneBoard);
   phoneBoardRef.current = phoneBoard;
+  // The phone board header has no account menu, so it closes here rather than reopening on the way back (#3630).
+  useEffect(() => { if (phoneBoard) setUserMenuOpen(false); }, [phoneBoard]);
+  const bellPanelId = useId();
   // The header carries the drawer's menu button (#2473); the shell shows its
   // fallback bar only while no header is registered.
   const drawer = useNavDrawer();
@@ -239,6 +242,8 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
 drawer && (
           <button
             ref={drawer.menuButtonRef}
+            data-focus-key="nav-menu"
+            data-focus-fallback={phoneBoard ? "account-menu" : undefined}
             type="button"
             onClick={drawer.toggle}
             aria-label="Open navigation"
@@ -303,6 +308,7 @@ drawer && (
               actually do there. */}
           <button
             type="button"
+            data-focus-key="search"
             onClick={() => window.dispatchEvent(new CustomEvent("visiban:open-palette"))}
             aria-label={searchLabel.ariaLabel}
             title={searchLabel.title}
@@ -335,6 +341,9 @@ drawer && (
               onClick={openBell}
               aria-haspopup="dialog"
               aria-expanded={showBell}
+              aria-controls={showBell ? bellPanelId : undefined}
+              // The header is drawn anew across 600px; `useFocusAcrossLayoutSwap` finds the bell again (#3630).
+              data-focus-key="notifications"
               className={`relative text-fg-secondary hover:text-fg transition p-1 ${afterBreadcrumb ? "max-[599px]:inline-flex max-[599px]:items-center max-[599px]:justify-center max-[599px]:min-h-11 max-[599px]:min-w-11" : "max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11"} [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}
               aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
               title={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
@@ -354,6 +363,7 @@ drawer && (
             {showBell && (
               <div
                 ref={bellPanelRef}
+                id={bellPanelId}
                 role="dialog"
                 aria-label="Notifications"
                 tabIndex={-1}

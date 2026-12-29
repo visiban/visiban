@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { findFocusMark, focusMarkOf } from "../utils/focusMarks";
 
 const FOCUSABLE =
   'a[href]:not([disabled]),button:not([disabled]),textarea:not([disabled]),' +
@@ -100,6 +101,9 @@ export function useFocusTrap(
       if (!target || !target.isConnected || target === document.body) {
         const fallback = restoreTargetRef.current;
         target = typeof fallback === "function" ? fallback() : fallback;
+        // The opener was drawn anew while the dialog was open (the board crossing 600px, #3630).
+        const mark = !target?.isConnected && openerRef.current ? focusMarkOf(openerRef.current) : null;
+        if (mark) target = findFocusMark(mark)?.el ?? target;
       }
       if (!target || !target.isConnected || target === document.body) return;
       const current = document.activeElement;

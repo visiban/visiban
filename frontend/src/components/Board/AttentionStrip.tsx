@@ -136,7 +136,11 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
     const onDown = (e: MouseEvent) => {
       if (!inside(e.target) && !(e.target instanceof Node && rootRef.current?.contains(e.target))) close();
     };
-    const onScroll = (e: Event) => { if (!inside(e.target) && !isCompensatingScroll(e.target)) close(); };
+    const onScroll = (e: Event) => {
+      if (inside(e.target) || isCompensatingScroll(e.target)) return;
+      refocusOpener(panelRef.current, focusTarget());
+      close();
+    };
     const onResize = () => { refocusOpener(panelRef.current, focusTarget()); close(); };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("resize", onResize);

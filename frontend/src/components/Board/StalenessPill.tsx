@@ -8,6 +8,8 @@ import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 
 interface Props {
+  /** `data-focus-group` on the trigger: the column whose phone tab stands in for it (#3630). */
+  focusGroup?: string;
   columnName: string;
   /** Days when custom; `null` when the column never goes stale. */
   days: number | null;
@@ -46,13 +48,15 @@ function ClockGlyph({ never }: { never: boolean }) {
  * column. The word drops first on a narrow header, then the number; the icon stays (container
  * queries on the header). Non-modal anchored popover, the pattern of `CommitmentPopover`.
  */
-export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount, staleCount, staleShown }: Props) {
+export default function StalenessPill({ columnName, days, boardDays, isAdmin, onChangeColumn, onEditAll, onShowStale, phone = false, cardCount, staleCount, staleShown, focusGroup }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const never = days === null;
   const button = (
       <button
         ref={triggerRef}
+        data-focus-key={`staleness-${columnName}`}
+        data-focus-group={focusGroup}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
@@ -121,6 +125,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
     deps: [columnName, days, isAdmin],
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
+    opener: () => triggerRef.current,
   });
   useDropdownEscape(true, onDismiss, triggerRef);
 

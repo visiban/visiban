@@ -761,7 +761,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setShowMovePopover(false);
     if (restoreFocus) {
       const opener = moveOpenerRef.current?.isConnected ? moveOpenerRef.current : moveButtonRef.current;
-      opener?.focus();
+      opener?.focus({ preventScroll: true });
     }
     moveOpenerRef.current = null;
   };

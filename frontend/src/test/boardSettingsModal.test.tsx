@@ -1166,6 +1166,16 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
     return screen.getByTestId('member-suggestions')
   }
 
+  // #3630 — a resize that closes the list hands focus held by a suggestion back to the search field.
+  it('returns focus from a suggestion to the search field when a resize closes the list', async () => {
+    await showSuggestionsAt(100, 130, 200)
+    act(() => { screen.getByText('Alice Wonder').closest('button')!.focus() })
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(screen.queryByTestId('member-suggestions')).toBeNull()
+    expect(screen.getByPlaceholderText(/search by name or email/i)).toHaveFocus()
+    vi.restoreAllMocks()
+  })
+
   it('places the suggestions below the search when they fit, capped at the viewport', async () => {
     const panel = await showSuggestionsAt(100, 130, 200)
     expect(panel.style.top).toBe('134px')

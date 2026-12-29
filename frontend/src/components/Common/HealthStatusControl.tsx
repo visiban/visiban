@@ -65,6 +65,8 @@ interface Props extends HealthFields, Partial<HealthAttribution> {
    * save that swaps them the parent asks the new one to take focus.
    */
   autoFocus?: boolean;
+  /** `data-focus-key` on the trigger, for a layout that draws it anew (`useFocusAcrossLayoutSwap`); the board header sets its own. */
+  focusKey?: string;
   onAutoFocused?: () => void;
   /**
    * Announce through the caller's live region instead of this control's own.
@@ -112,7 +114,7 @@ function UnsetHealthIcon() {
 export default function HealthStatusControl({
   entityKind, entityName, parentName, canEdit, collapseLabel, showCaption, showUnsetToReaders, onSave, className = "",
   mode: requestedMode = "detailed", onConfirm, fetchHistory, datePrefs,
-  trigger = "pill", scope, shapeOnly, attachedMenu = false, phoneSheet = false, phoneScope = "app", autoFocus, onAutoFocused, onAnnounce, onOpenChange,
+  trigger = "pill", scope, shapeOnly, attachedMenu = false, phoneSheet = false, phoneScope = "app", focusKey, autoFocus, onAutoFocused, onAnnounce, onOpenChange,
   health_status, effective_health_status, health_status_source,
   health_status_changed_at = null, health_status_changed_by = null, health_status_note = null,
   health_review_due_at = null, health_status_origin, auto = null, onRecompute,
@@ -163,7 +165,8 @@ export default function HealthStatusControl({
 
   const close = useCallback((refocus: boolean) => {
     setAnchorRect(null);
-    if (refocus) triggerRef.current?.focus();
+    // A resize or an outside scroll can close it too (#3630): the focus call must not move the page.
+    if (refocus) triggerRef.current?.focus({ preventScroll: true });
   }, []);
 
   const save = useCallback(async (next: HealthStatus | null, note?: string | null) => {
@@ -213,7 +216,7 @@ export default function HealthStatusControl({
   const open = anchorRect !== null;
   // #3593: the board header draws its pill anew across 600px, so focus has to be able to follow it.
   const popoverId = useId();
-  const triggerProps = { controls: open ? popoverId : undefined, focusKey: entityKind === "board" ? "health" : undefined };
+  const triggerProps = { controls: open ? popoverId : undefined, focusKey: focusKey ?? (entityKind === "board" ? "health" : undefined) };
   const openFromTrigger = () => {
     if (open) { close(false); return; }
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -318,6 +321,8 @@ export default function HealthStatusControl({
             aria-label={isLane ? `Set health status for lane ${entityName}` : `Set health status for ${entityName}`}
             aria-haspopup={demoMode ? undefined : "dialog"}
             aria-expanded={demoMode ? undefined : open}
+            aria-controls={triggerProps.controls}
+            data-focus-key={triggerProps.focusKey}
             aria-disabled={demoMode ? true : undefined}
             // 24px hit target (WCAG 2.5.8) around the 16px glyph.
             className={`inline-flex items-center justify-center min-w-6 min-h-6 text-fg-tertiary hover:text-fg rounded shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition ${open ? "opacity-100" : ""} ${demoMode ? "cursor-not-allowed" : ""} ${className}`}

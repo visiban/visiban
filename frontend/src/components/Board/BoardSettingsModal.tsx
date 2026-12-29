@@ -942,6 +942,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     deps: [suggestions.length],
     onResize: dismissSuggestions,
     onOutsideScroll: dismissSuggestions,
+    opener: () => searchInputRef.current,
   });
 
   const handleRoleChange = async (userId: number, role: BoardRole) => {
@@ -2153,7 +2154,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     />
                   </div>
                   {/* #2275 — the number field each swimlane band sums over its open cards. */}
-                  <div className="flex items-center justify-between gap-3 py-2 border-b border-line/60">
+                  <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2 border-b border-line/60">
                     <div className="min-w-0 pr-4">
                       <label htmlFor="swimlane-rollup-field-select" className="text-sm text-fg">Swimlane rollup</label>
                       <p id="swimlane-rollup-field-help" className="text-xs text-fg-muted mt-0.5">
@@ -2176,7 +2177,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     />
                   </div>
                   {/* #1103 — the dropdown whose choices are the board's classes of service. */}
-                  <div className="flex items-center justify-between gap-3 py-2 border-b border-line/60">
+                  <div className="flex max-sm:flex-wrap items-center justify-between gap-3 py-2 border-b border-line/60">
                     <div className="min-w-0 pr-4">
                       <label htmlFor="class-of-service-field-select" className="text-sm text-fg">Class of service</label>
                       <p id="class-of-service-field-help" className="text-xs text-fg-muted mt-0.5">

@@ -22,6 +22,7 @@ import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, isCustomFieldFilterActive } from "./filterOptions";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -227,7 +228,7 @@ export default function FilterPanel({
   const [laneEditorHost, setLaneEditorHost] = useState<HTMLDivElement | null>(null);
   const closeLaneEditor = useRef((refocus: boolean) => {
     setLaneEditor(null);
-    if (refocus) editRulesRef.current?.focus();
+    if (refocus) editRulesRef.current?.focus({ preventScroll: true });
   }).current;
 
   // An auto-open (field search, chip, Enter) is never the person's stored choice: if it flips a manually closed
@@ -323,6 +324,11 @@ export default function FilterPanel({
   closeRef.current = close;
   useEffect(() => {
     if (!open) return;
+    // A panel opened from a bar chip returns to that chip (#2696) while it is still there.
+    const keepFocus = () => {
+      const back = returnFocusRef.current;
+      refocusOpener(panelRef.current, back?.isConnected ? back : triggerRef.current);
+    };
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       // The Lane filters popover opened from Edit rules (#2748) is portaled into the panel, so `contains` covers it.
@@ -336,6 +342,7 @@ export default function FilterPanel({
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (filtersJustChanged.current || isCompensatingScroll(e.target)) return;
+      keepFocus();
       closeRef.current();
     };
     document.addEventListener("mousedown", onDown);
@@ -347,6 +354,7 @@ export default function FilterPanel({
       const widthChanged = window.innerWidth !== lastWidth;
       lastWidth = window.innerWidth;
       if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
+      keepFocus();
       closeRef.current();
     };
     window.addEventListener("resize", onResize);

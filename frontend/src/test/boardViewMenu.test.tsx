@@ -452,3 +452,15 @@ describe('BoardViewMenu closed by a resize (#3593)', () => {
     other.remove()
   })
 })
+
+describe('BoardViewMenu closed by an outside scroll (#3630)', () => {
+  it('moves focus from inside the panel to the View button', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    panel().getByRole('button', { name: 'Overlay picker' }).focus()
+    fireEvent.scroll(document.body)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger()).toHaveFocus()
+  })
+})

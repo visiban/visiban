@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
-import { refocusOpener } from "../../utils/refocusOpener";
 import { MENU_ITEM_FOCUS_RING, MENU_ITEM_FOCUS_RING_DANGER } from "../Common/menuItemFocusRing";
 import SelectedCheck from "../Common/SelectedCheck";
 import { useTypeahead } from "../../hooks/useTypeahead";
@@ -186,15 +185,15 @@ export default function OverflowMenu({
   const setOpenRef = useRef(setOpen);
   setOpenRef.current = setOpen;
   const closeFromViewport = useCallback(() => setOpenRef.current(false), []);
-  const closeFromResize = useCallback(() => { refocusOpener(panelRef.current, triggerRef.current); setOpenRef.current(false); }, []);
   const top = useAnchoredPlacement(panelRef, {
     // The hook's gap is 4px; an attached menu sits 8px off its trigger, so the anchor grows by the difference.
     anchor: anchor ? (attached
       ? { top: anchor.top - (MENU_ATTACH_GAP - 4), bottom: anchor.bottom + (MENU_ATTACH_GAP - 4) }
       : { top: anchor.top, bottom: anchor.bottom }) : null,
     deps: [items.length],
-    onResize: closeFromResize,
+    onResize: closeFromViewport,
     onOutsideScroll: closeFromViewport,
+    opener: () => triggerRef.current,
   });
   const placed = top !== null;
 

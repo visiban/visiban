@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { isCompensatingScroll } from "../utils/compensatingScroll";
 import { readSafeAreaInsets } from "../utils/safeAreaInsets";
+import { refocusOpener } from "../utils/refocusOpener";
 
 /**
  * Gap kept between a fixed popover and the viewport edge (#1455). A flat 8px: the horizontal clamp
@@ -317,6 +318,11 @@ interface Options {
    */
   onOutsideScroll?: () => void;
   /**
+   * The control that opens the panel. If the panel holds focus when a resize or an outside scroll dismisses it, focus
+   * goes there first (#3630). Omit it when `onResize` can keep the panel open, and call `refocusOpener` there instead.
+   */
+  opener?: () => HTMLElement | null | undefined;
+  /**
    * A scroll whose target this returns true for is not "outside" either: it cannot
    * have moved the trigger. The card menu passes card faces (#2397): a face clips its
    * 44px ⋯ button, so focusing the button scrolls the face a pixel or two and the
@@ -386,7 +392,7 @@ export function useAnchoredPlacementFit(
 
 function usePlacement(
   panelRef: RefObject<HTMLElement | null>,
-  { anchor, mode = "below", deps = [], onResize, onOutsideScroll, ignoreScrollFrom, inputAnchored = false, keepSide = false }: Options,
+  { anchor, mode = "below", deps = [], onResize, onOutsideScroll, ignoreScrollFrom, inputAnchored = false, keepSide = false, opener }: Options,
 ): { top: number | null; maxHeight: number | undefined } {
   const [placed, setPlaced] = useState<{ top: number; maxHeight: number | undefined } | null>(null);
   // Bumped on a visualViewport resize/scroll (#2138) so the layout effect below re-places the panel.
@@ -446,13 +452,19 @@ function usePlacement(
     return subscribeVisualViewport(() => setViewportTick((n) => n + 1));
   }, [open]);
 
+  // Read through a ref: the opener is looked up when the dismissal happens, and a new function each render must not
+  // swap a listener out mid-dispatch.
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
+  const keepFocus = useCallback(() => refocusOpener(panelRef.current, openerRef.current?.()), [panelRef]);
+
   useEffect(() => {
     if (!onResize || anchorTop === undefined) return;
     // Called with no arguments: a caller's dismiss callback may take its own.
-    const handler = () => onResize();
+    const handler = () => { keepFocus(); onResize(); };
     window.addEventListener("resize", handler);
     return () => window.removeEventListener("resize", handler);
-  }, [onResize, anchorTop]);
+  }, [onResize, anchorTop, keepFocus]);
 
   useEffect(() => {
     if (!onOutsideScroll || anchorTop === undefined) return;
@@ -462,11 +474,12 @@ function usePlacement(
       // The board's scrollTop compensation while its tabs row folds keeps every card and the header where they
       // are on screen, so the anchor has not moved and the panel stays (#3122).
       if (isCompensatingScroll(e.target)) return;
+      keepFocus();
       onOutsideScroll();
     };
     window.addEventListener("scroll", onScroll, true);
     return () => window.removeEventListener("scroll", onScroll, true);
-  }, [onOutsideScroll, ignoreScrollFrom, anchorTop, panelRef]);
+  }, [onOutsideScroll, ignoreScrollFrom, anchorTop, panelRef, keepFocus]);
 
   return { top: placed?.top ?? null, maxHeight: placed?.maxHeight };
 }

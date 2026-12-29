@@ -1686,6 +1686,9 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // The card detail sheet finds the open card's face by this (#1914). The
       // drag-overlay copy has none, so it never matches.
       data-card-id={overlay ? undefined : card.id}
+      // #3630 — focus on a card, or on a control in it, follows the card when 600px swaps the board; a phone showing another column gives it to that column's tab.
+      data-focus-key={overlay ? undefined : `card-${card.id}`}
+      data-focus-group={overlay ? undefined : `column-${card.column}`}
       aria-current={current ? "true" : undefined}
       // role="group" takes no name from its content, so the name comes from the body. That also
       // keeps the sibling controls' labels ("Select card <title>", ⋯) out of the card's name.

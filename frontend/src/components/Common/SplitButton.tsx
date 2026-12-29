@@ -96,6 +96,7 @@ export default function SplitButton({
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).
       if (isCompensatingScroll(e.target)) return;
+      refocusOpener(panelRef.current, chevronRef.current);
       close();
     };
     window.addEventListener("resize", onResize);

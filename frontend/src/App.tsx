@@ -562,6 +562,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
       }`}
+      data-focus-key="star"
       title={starOffReason ? `Star board. ${starOffReason}` : "Star board"}
       // #3122: a toggle keeps one name and carries its state in aria-pressed, so a screen reader hears
       // "Star board, pressed" rather than a name that flips under the user's focus.

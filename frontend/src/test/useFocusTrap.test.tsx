@@ -279,3 +279,25 @@ describe('useFocusTrap focus restore and nesting (#1732)', () => {
     region.remove()
   })
 })
+
+describe('useFocusTrap with an opener drawn anew while the dialog is open (#3630)', () => {
+  function Page({ phone, open, marked = true }: { phone: boolean; open: boolean; marked?: boolean }) {
+    const opener = <button data-testid="opener" data-focus-key={marked ? 'board-actions' : undefined}>open</button>
+    return (
+      <>
+        {phone ? <section>{opener}</section> : <div>{opener}</div>}
+        {open && <Harness active><button data-testid="in">in</button></Harness>}
+      </>
+    )
+  }
+
+  it.each([[true], [false]])('returns focus to its new self only when it is marked: %s', (marked) => {
+    const view = render(<Page phone={false} open={false} marked={marked} />)
+    view.getByTestId('opener').focus()
+    view.rerender(<Page phone={false} open marked={marked} />)
+    view.getByTestId('in').focus()
+    view.rerender(<Page phone open marked={marked} />)
+    view.rerender(<Page phone open={false} marked={marked} />)
+    expect(document.activeElement).toBe(marked ? view.getByTestId('opener') : document.body)
+  })
+})
