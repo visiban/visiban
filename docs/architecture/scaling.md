@@ -156,7 +156,7 @@ CHANNEL_LAYERS = {
 
 The default configuration stores uploaded files on the container's local filesystem (`MEDIA_ROOT`). If you run two backend replicas, each has its own local disk — files uploaded via replica A are invisible to replica B.
 
-**Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes or an NFS mount. That needs no code change.
+**Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes or an NFS mount. That needs no code change. The access mode of an existing PersistentVolumeClaim cannot be changed: create a new volume and copy the files to it before you delete the old one.
 
 !!! warning "Object storage is not supported"
     Object storage for attachments is not built in, tested or supported.
