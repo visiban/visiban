@@ -39,9 +39,16 @@ def _connect_user_signals():
         """
         instance._prior_access_state = None
         instance._derived_flags_need_write = False
+        instance._prior_is_active = None
         if instance.pk is None or instance._state.adding:
             return
         if update_fields is not None and "is_superuser" not in update_fields:
+            if "is_active" in update_fields:
+                # Read alone: a save that cannot write ``is_superuser`` must not
+                # be compared with the stored flag below.
+                instance._prior_is_active = (
+                    sender.objects.filter(pk=instance.pk).values_list("is_active", flat=True).first()
+                )
             return
         qs = sender.objects.filter(pk=instance.pk)
         # Inside a transaction the stored row is locked so a concurrent change
@@ -55,6 +62,8 @@ def _connect_user_signals():
             "is_superuser", "is_active", "is_site_admin", "can_access_all_content"
         ).first()
         instance._prior_access_state = prior
+        if prior is not None:
+            instance._prior_is_active = prior["is_active"]
         if prior and prior["is_superuser"] and not instance.is_superuser:
             # Cleared here so a full save writes the flags in the same UPDATE
             # as the demotion. A save restricted by update_fields cannot be
@@ -65,6 +74,24 @@ def _connect_user_signals():
                 "is_site_admin",
                 "can_access_all_content",
             } <= set(update_fields)
+
+    @receiver(post_save, sender=User, dispatch_uid="accounts.end_sessions_with_account_state", weak=False)
+    def end_sessions_with_account_state(sender, instance, created=False, raw=False, **kwargs):
+        """End the account's sessions when ``is_active`` changes, in either direction (#3604).
+
+        On deactivation, so none of them is left for a later reactivation. On
+        reactivation too, which covers an account switched off by an earlier
+        release or by a ``QuerySet.update``: any session it still has is from
+        before. Runs in the caller's transaction. A receiver, so every route
+        that saves the column is covered.
+        """
+        prior = getattr(instance, "_prior_is_active", None)
+        instance._prior_is_active = None
+        if raw or created or prior is None or prior == instance.is_active:
+            return
+        from .credentials import end_user_sessions
+
+        end_user_sessions(instance)
 
     @receiver(post_save, sender=User, dispatch_uid="accounts.ensure_superuser_is_site_admin", weak=False)
     def ensure_superuser_is_site_admin(sender, instance, **kwargs):

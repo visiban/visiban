@@ -17,6 +17,7 @@ any stored row.
 
 from __future__ import annotations
 
+import logging
 import time
 
 from django.contrib.auth import get_user_model
@@ -25,6 +26,8 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
 from .email_change import withdraw_unconfirmed_addresses
+
+logger = logging.getLogger(__name__)
 
 
 def lock_user_row(user):
@@ -387,6 +390,51 @@ def revoke_auth_token(user):
     from rest_framework.authtoken.models import Token
 
     Token.objects.filter(user_id=user.pk).delete()
+
+
+def end_user_sessions(user) -> int:
+    """Delete every stored session signed in as *user*; return how many (#3604).
+
+    Called when ``is_active`` changes (``accounts.signals``), so a session from
+    before a deactivation stays signed out after the account is reactivated. A
+    sign-in with the password or a provider starts a new one.
+
+    A session row names its user only inside its signed data, so this reads the
+    unexpired rows. It runs only when an administrator switches an account off
+    or on. A request that is in flight cannot bring a deleted row back: Django
+    refuses to save a session whose row is gone.
+
+    Needs a session engine that stores rows, as the default one does. With a
+    cache-only or signed-cookie engine there is nothing to look through, and a
+    warning is logged instead.
+    """
+    from importlib import import_module
+
+    from django.conf import settings
+    from django.contrib.auth import SESSION_KEY
+    from django.utils import timezone
+
+    store = import_module(settings.SESSION_ENGINE).SessionStore
+    if not hasattr(store, "get_model_class"):
+        logger.warning(
+            "Sessions of user_id=%s could not be ended: SESSION_ENGINE stores no session rows.", user.pk
+        )
+        return 0
+    model = store.get_model_class()
+    user_key = str(user.pk)
+    rows = model.objects.filter(expire_date__gt=timezone.now()).only("session_key", "session_data")
+    keys = [
+        row.session_key
+        for row in rows.iterator(chunk_size=500)
+        if str(row.get_decoded().get(SESSION_KEY, "")) == user_key
+    ]
+    if not keys:
+        return 0
+    model.objects.filter(session_key__in=keys).delete()
+    if hasattr(store, "cache_key_prefix"):
+        # The cached_db engine keeps a copy, dropped once the rows are gone for good.
+        transaction.on_commit(lambda: [store(session_key=key).delete() for key in keys])
+    return len(keys)
 
 
 def reissue_auth_token(user) -> str:

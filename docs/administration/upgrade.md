@@ -460,6 +460,11 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     If you host your own web client on another origin, add it to that list. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header sign in as before.
 
+!!! note "A reactivated account signs in again"
+    Since 1.2.1, sessions that predate a deactivation stay signed out after the account is reactivated (#3604). The person signs in again with their password or provider. Nothing changes for accounts that are not deactivated.
+
+    A settings include that sets `SESSION_ENGINE` to an engine without a sessions table (`cache` or `signed_cookies`) is not covered: the backend logs a warning instead. Change the account's password as well in that case. A script that writes `is_active` with `QuerySet.update()` for both steps must call `accounts.credentials.end_user_sessions` itself.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 

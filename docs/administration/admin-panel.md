@@ -104,7 +104,7 @@ Creates a local account directly. Fields:
 
 #### Deactivate / Reactivate
 
-Deactivated accounts cannot log in. No data is deleted. Can be reversed at any time by clicking **Reactivate**. On a superuser account, **Deactivate** and **Reactivate** are available to superusers only.
+Deactivated accounts cannot log in. No data is deleted. Can be reversed at any time by clicking **Reactivate**. *(1.2.1+)* The person then signs in again: browsers that were signed in before the deactivation stay signed out. On a superuser account, **Deactivate** and **Reactivate** are available to superusers only.
 
 You cannot deactivate your own account from this panel.
 
