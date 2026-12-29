@@ -12,6 +12,12 @@ spec:
       {{- include "visiban.frontend.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if include "visiban.upstreamHttps" . }}
+      annotations:
+        # nginx reads its config only at start, so opting in to
+        # backend.settings.secureHstsSeconds must restart it (#3347).
+        checksum/nginx-config: {{ include (print $.Template.BasePath "/frontend-configmap.yaml") . | sha256sum }}
+      {{- end }}
       labels:
         {{- include "visiban.frontend.selectorLabels" . | nindent 8 }}
     spec:

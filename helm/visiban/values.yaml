@@ -45,8 +45,18 @@ backend:
     siteDomain: "visiban.example.com"
     # Set to true to disable secure cookie flags (SESSION_COOKIE_SECURE,
     # CSRF_COOKIE_SECURE) and HSTS. Required when ingress.tls.enabled is false
-    # AND there is no upstream TLS terminator setting X-Forwarded-Proto: https.
+    # AND there is no upstream TLS terminator.
     forceInsecureCookies: false
+    # Set this when an ingress or load balancer terminates TLS and sets
+    # X-Forwarded-Proto: https (#3347, chart 0.7.1). It does two things:
+    #   1. The chart's nginx passes that https on, so the backend builds https://
+    #      share links and OAuth callbacks. First register the https:// callback
+    #      with your OAuth or OIDC provider.
+    #   2. SECURE_HSTS_SECONDS: the backend sends Strict-Transport-Security, with
+    #      includeSubDomains, for this many seconds. 0 sends no header.
+    # null (default): the backend sees http, as in chart 0.7.0. Start with 0 or a
+    # small value such as 300; browsers remember a long one.
+    secureHstsSeconds: null
     # Comma-separated list of CIDRs / single IPs that may reach /admin/.
     # Empty (default) restricts /admin/ to loopback only — use kubectl
     # port-forward to access. Example: "10.0.0.0/8,192.168.1.42".

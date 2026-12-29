@@ -251,7 +251,8 @@ A template with comments is at `frontend/.env.local.example`.
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
 | `OIDC_PROVIDER_NAME` | No | Display name shown on the OIDC login button (default: `SSO`). |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](#tls-modes). |
-| `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`. Default: `false`. |
+| `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`. Default: `false`. |
+| `UPSTREAM_TLS_PROXY` | No | *(1.2.1+)* Production Docker stack with `TLS_MODE=none` only. Set `true` when a proxy in front of the host terminates TLS and sets `X-Forwarded-Proto`: nginx then passes `https` on to Django, and cookies stay `Secure`. Only that proxy may be able to reach port 80. Read by `init-prod.sh`; re-run it after a change. Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum file size for card attachment uploads in bytes (default: `10485760` — 10 MB). Increase for teams with large attachment needs; decrease to limit storage use. |
 | `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](../api/events.md) event stays readable, in days (default: `30`). Nothing expires on its own — schedule `manage.py prune_board_events` (see [Scheduled Jobs](../administration/scheduled-jobs.md)) or the `board_events` table grows without bound. Set this longer than the longest outage a feed consumer is expected to survive. |
 | `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled — see [Scheduled Jobs](../administration/scheduled-jobs.md). Unscheduled, notifications are kept forever. |
@@ -292,7 +293,7 @@ The production stack supports three TLS modes, controlled by the `TLS_MODE` envi
 !!! warning "Security warnings for non-default modes"
     **`selfsigned`** — Browsers will show a certificate warning on every visit. HSTS is disabled by default to prevent browsers from permanently rejecting the self-signed cert — set `SECURE_HSTS_SECONDS` explicitly in `.env` if you want it anyway (e.g. a staging host with a long-lived trusted cert). Intended for internal or staging use only.
 
-    **`none`** — All traffic including session cookies and API calls is unencrypted. The init script automatically sets `FORCE_INSECURE_COOKIES=true` so Django does not require HTTPS for cookies. **Do not use this for deployments reachable from the public internet.**
+    **`none`** — All traffic including session cookies and API calls is unencrypted. The init script automatically sets `FORCE_INSECURE_COOKIES=true` so Django does not require HTTPS for cookies. With `UPSTREAM_TLS_PROXY=true` (1.2.1+), for a proxy in front that terminates TLS, cookies stay `Secure`. **Without such a proxy, do not use this for deployments reachable from the public internet.**
 
 !!! note "HSTS is rendered by nginx, once"
     `init-prod.sh` writes the `Strict-Transport-Security` header directly into the active nginx
@@ -409,9 +410,14 @@ APP_VERSION=v1.2.0
 ```
 
 !!! tip "Using `TLS_MODE=none` behind an external load balancer"
-    If TLS is terminated by an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) that sets the `X-Forwarded-Proto: https` header, you do **not** need `FORCE_INSECURE_COOKIES=true`. Django reads the header and treats the request as secure. Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual.
+    If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, also set `UPSTREAM_TLS_PROXY=true` in `.env` (since 1.2.1). `init-prod.sh` then:
 
-    Only set `FORCE_INSECURE_COOKIES=true` (done automatically by `init-prod.sh` for `TLS_MODE=none`) when there is genuinely no TLS anywhere in the request path.
+    - has nginx pass that header on, so Django treats the request as secure, builds `https://` links and OAuth callbacks, and sends HSTS for `SECURE_HSTS_SECONDS`
+    - leaves `FORCE_INSECURE_COOKIES` unset, so cookies keep their `Secure` flag
+
+    Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual, and make sure only that proxy can reach port 80 of this host.
+
+    Without `UPSTREAM_TLS_PROXY=true`, nginx reports plain HTTP to Django whatever the proxy sends, and `init-prod.sh` sets `FORCE_INSECURE_COOKIES=true` for you with `TLS_MODE=none`. That is right only when there is genuinely no TLS anywhere in the request path; the backend refuses to start with it if `CORS_ALLOWED_ORIGINS` lists an `https://` origin.
 
 !!! warning "CORS_ALLOWED_ORIGINS must not contain localhost in production"
     Visiban refuses to start with `DEBUG=False` if `CORS_ALLOWED_ORIGINS` contains a
@@ -443,7 +449,7 @@ The script performs these steps automatically based on `TLS_MODE`:
 |---|---|
 | `letsencrypt` | Runs certbot standalone to obtain the certificate, then starts the full stack including the certbot renewal service |
 | `selfsigned` | Generates a self-signed certificate with `openssl` (valid 365 days), then starts the stack without certbot |
-| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env`, selects the HTTP-only nginx config, starts the stack without certbot |
+| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env` (unless `UPSTREAM_TLS_PROXY=true`), selects the HTTP-only nginx config, starts the stack without certbot |
 
 When it finishes you will see:
 
