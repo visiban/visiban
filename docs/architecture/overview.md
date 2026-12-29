@@ -94,7 +94,7 @@ A full board refresh (reconnect, tab focus, version conflict, or **Refresh board
 - A card that changed on screen keeps a higher `version`. A card created or restored meanwhile stays, and one deleted or archived meanwhile stays gone.
 - Every other change (columns, swimlanes, labels, members, custom field definitions, board settings, share link, star) is applied again, in order, on top of the response.
 - Each is applied as the add, edit, removal, or move it was. A reorder or field-list save therefore doesn't remove items the response has and the board had missed.
-- A column or swimlane deleted meanwhile takes the cards the response places in it. Cards the response places elsewhere stay.
+- A column or swimlane deleted meanwhile takes the cards the response places in it. Cards the response places elsewhere stay. A card created meanwhile in a column or swimlane that is gone by the end is dropped with it.
 - The archived-card count is read again after such a delete. If that request fails, the count stays too high until the next refresh.
 
 **Yes, but:**

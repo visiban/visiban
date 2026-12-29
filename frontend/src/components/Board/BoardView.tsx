@@ -625,6 +625,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     silentReload: silentReloadFromContext,
     getLastFullFetchAt,
     recountArchivedCards,
+    dropCardsWithoutPlace,
   } = useBoardContext();
   // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
   // changes: the live lane order holds them, and never applies them over a frozen order.
@@ -1915,7 +1916,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     bumpRelations();
   }, [reconnectResync, noteSocketReconnect, bumpChildrenView, bumpRelations]);
   const { onEvent: onSocketFrame, start: startReplay, giveUp: giveUpReplay } = useFirstOpenReplay({
-    boardId: board.id, apply: combinedSocketHandler, resync: replayFallback, recountArchived: recountArchivedCards,
+    boardId: board.id, apply: combinedSocketHandler, resync: replayFallback, onReplayed: dropCardsWithoutPlace, recountArchived: recountArchivedCards,
   });
   const lastFullFetchAtRef = useRef(getLastFullFetchAt);
   lastFullFetchAtRef.current = getLastFullFetchAt;

@@ -448,7 +448,8 @@ interface FetchTouches {
  * updateCard drops labels the board no longer has (#1888). A card the screen
  * held in a deleted column but nothing wrote during the fetch is decided by
  * the replayed cascade alone, so a snapshot that has it in another column (a
- * move this tab missed) keeps it there.
+ * move this tab missed) keeps it there. A written card left without a column
+ * or swimlane at the end is dropped (withoutPlacelessCards, #3339).
  */
 
 function mergeFullSnapshot(
@@ -465,7 +466,20 @@ function mergeFullSnapshot(
   }
   const withCards = mergeSnapshotCards(prev, snapshot, touches);
   afterCards?.(withCards);
-  return touches.replay.reduce((board, write) => write(board), withCards);
+  return withoutPlacelessCards(touches.replay.reduce((board, write) => write(board), withCards), touches.written);
+}
+
+/**
+ * `b` without the cards whose column or swimlane is not on the board (#3339), of `among` when given. A card's row
+ * can reach a board that never had its column: created, then deleted with the column, while the board was being
+ * read. The delete finds no column to take the card with, so the card would stay. Call it only once every write is
+ * applied, because the frame that adds the column can come after the card's.
+ */
+function withoutPlacelessCards(b: BoardFull, among?: ReadonlySet<number>): BoardFull {
+  const columns = new Set(b.columns.map((c) => c.id));
+  const lanes = new Set(b.swimlanes.map((s) => s.id));
+  const cards = b.cards.filter((c) => (among && !among.has(c.id)) || (columns.has(c.column) && lanes.has(c.swimlane)));
+  return cards.length === b.cards.length ? b : { ...b, cards };
 }
 
 /** The card half of mergeFullSnapshot (#2038). */
@@ -1796,6 +1810,13 @@ export function useBoard() {
     refreshArchivedCount();
   }, [refreshArchivedCount, writeBoard]);
 
+  // Runs once a first-open replay has applied its last event (#3339). Not
+  // recorded for an in-flight fetch: mergeFullSnapshot does the same for the
+  // cards it keeps, and recording a removal would drop the snapshot's copy.
+  const dropCardsWithoutPlace = useCallback(() => {
+    setBoard((b) => (b ? withoutPlacelessCards(b) : b));
+  }, []);
+
   // card.deleted. Recorded for an in-flight fetch even when the card is not on
   // screen, so a snapshot read before the delete cannot bring it back (#2038).
   const evictCardByUid = useCallback((cardUid: string) => {
@@ -1922,5 +1943,5 @@ export function useBoard() {
     }
   }, [boardId, load, writeBoard]);
 
-  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, ...({ recountArchivedCards } as { recountArchivedCards?: () => void }), moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
+  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, ...({ recountArchivedCards, dropCardsWithoutPlace } as { recountArchivedCards?: () => void; dropCardsWithoutPlace?: () => void }), moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
 }

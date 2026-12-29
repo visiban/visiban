@@ -136,7 +136,7 @@ How to resync:
     - **Deleted containers:** this matters most for `column.deleted` and `swimlane.deleted`. The server sends no frame for the cards such a delete removes, so a response read before the delete still lists the column and its cards, and no later frame removes them. Remove the cards the response places in that column or swimlane, not the ones your own state had there, since your state may be what the re-fetch is correcting.
     - **Whole lists:** apply a frame that carries a whole list (`column.reordered`, `swimlane.reordered`, `custom_field.reordered`, `swimlane_custom_field.reordered`) as the changes it makes rather than as a replacement, so it cannot drop an item the response holds. `swimlane_custom_field.bulk_updated` lists only the rows it changed, so it is a replace by `id` already.
 
-- **The Visiban web app**, on the first open of a board's socket (since 1.3), reads the change feed once from the snapshot's `event_cursor` and applies the rows through the same handler as live frames. Frames that arrive during that read are held, then applied with the rows in `event_id` order, each once.
+- **The Visiban web app**, on the first open of a board's socket (since 1.3), reads the change feed once from the snapshot's `event_cursor` and applies the rows through the same handler as live frames. Frames that arrive during that read are held, then applied with the rows in `event_id` order, each once. It then drops any card whose column or swimlane is not on the board: its `column.deleted` or `swimlane.deleted` can be about a column the snapshot no longer had.
 
     It re-fetches `/full/` instead when:
 

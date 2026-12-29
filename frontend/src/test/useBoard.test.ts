@@ -2933,7 +2933,8 @@ describe('useBoard — /full/ responses vs frames that land mid-fetch (#2038)', 
     const fetch = startFetch(result)
     mockMoveCard.mockResolvedValueOnce({ card: card(100, 2, { column: 11 }) })
     await act(async () => { await result.current.moveCard(100, 11, 20, 0) })
-    await fetch.resolve(makeBoard({ cards: [card(100, 1, { column: 10 })] }))
+    const base = makeBoard()
+    await fetch.resolve(makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 11, uid: 'coluid000011' }], cards: [card(100, 1, { column: 10 })] }))
     expect(byId(result.current.board, 100)).toMatchObject({ column: 11, version: 2 })
   })
 
@@ -2942,7 +2943,8 @@ describe('useBoard — /full/ responses vs frames that land mid-fetch (#2038)', 
     const fetch = startFetch(result)
     mockMoveCard.mockResolvedValueOnce({ card: card(100, 2, { column: 11 }) })
     await act(async () => { await result.current.forceMoveCardTo(100, 11, 20, 0) })
-    await fetch.resolve(makeBoard({ cards: [card(100, 1, { column: 10 })] }))
+    const base = makeBoard()
+    await fetch.resolve(makeBoard({ columns: [...base.columns, { ...base.columns[0], id: 11, uid: 'coluid000011' }], cards: [card(100, 1, { column: 10 })] }))
     expect(byId(result.current.board, 100)).toMatchObject({ column: 11, version: 2 })
   })
 
@@ -3044,6 +3046,27 @@ describe('useBoard — non-card writes that land mid-fetch are replayed (#2130)'
     await resolve(twoByTwo({ columns: [col(10), col(11), col(12)], cards: [card(1), card(4, { column: 12 })] }))
     expect(colIds(result.current.board)).toEqual([10, 11])
     expect(cardIds(result.current.board)).toEqual([1])
+  })
+
+  for (const [where, at, evict] of [
+    ['column', { column: 12 }, (r: Hook['result']) => r.current.evictColumn('col12')],
+    ['swimlane', { swimlane: 22 }, (r: Hook['result']) => r.current.evictSwimlane('lane22')],
+  ] as const) {
+    it(`a card created and deleted with a ${where} this client never had is not kept (#3339)`, async () => {
+      const { result } = await renderBoard(twoByTwo())
+      const resolve = startFetch(result)
+      act(() => { result.current.addCard(card(4, at)); evict(result) })
+      await resolve(twoByTwo())
+      expect(cardIds(result.current.board)).toEqual([1, 2])
+    })
+  }
+
+  it('a card in a column created meanwhile is kept, whichever frame came first (#3339)', async () => {
+    const { result } = await renderBoard(twoByTwo())
+    const resolve = startFetch(result)
+    act(() => { result.current.addCard(card(4, { column: 12 })); result.current.addColumn(col(12)) })
+    await resolve(twoByTwo())
+    expect(cardIds(result.current.board)).toEqual([1, 2, 4])
   })
 
   it('a column delete also prunes the column from swimlane limits in the snapshot', async () => {

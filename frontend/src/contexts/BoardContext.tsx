@@ -24,6 +24,8 @@ export interface BoardContextType {
   getLastFullFetchAt?: () => number | null;
   /** Re-reads the archived-card count, even when the one on screen is 0 (#2089). */
   recountArchivedCards?: () => void;
+  /** Drops cards whose column or swimlane is not on the board, after a first-open replay (#3339). */
+  dropCardsWithoutPlace?: () => void;
   /** `gatesPassed` (#1102): the target sub-column of a gated stage; omitted = server default. `gateReason`: the optional reason for going back. */
   moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, gateReason?: string) => Promise<MoveOutcome>;
   forceMoveCard: (reason?: string) => Promise<MoveOutcome | void>;
