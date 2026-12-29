@@ -412,7 +412,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
     - **Older log files.** Before this change, a request line could hold the full URL. Some URLs carry a secret: share links, board, group and site invite links, email-confirmation and password-reset links, and WebSocket tickets (valid for 30 seconds). Purge nginx and backend logs written before the upgrade, including copies in a log store. If you need to keep them, limit who can read them and set a retention period. A proxy or ingress you run in front of Visiban keeps its own log format, before and after the upgrade, so treat its logs the same way.
     - **Replacing links.** You don't need to replace every link. Do it if older logs went to a third party, or could be read by people who should not have had that access. Replace share links, and any invite link that still works (including a multi-use link someone has already used):
-        - **Share link:** a board admin [rotates it](../features/board.md#rotating-a-share-link) or [turns it off](../features/board.md#revoking-a-share-link) under **Board Settings → Sharing** (API: [`POST`](../api/boards.md#post-apiv1boardsidshare) or [`DELETE /api/v1/boards/{id}/share/`](../api/boards.md#delete-apiv1boardsidshare)). A `POST` without `expires_in_days` creates a link that never expires.
+        - **Share link:** a board admin [rotates it](../features/board.md#rotating-a-share-link) or [turns it off](../features/board.md#revoking-a-share-link) under **Board Settings → Sharing** (API: [`POST`](../api/boards.md#post-apiv1boardsidshare) or [`DELETE /api/v1/boards/{id}/share/`](../api/boards.md#delete-apiv1boardsidshare)). Since 1.2.1 the `POST` needs a signed-in browser session, so an API token gets `403`. A `POST` without `expires_in_days` creates a link that never expires.
         - **Board invite link:** a board admin [revokes it](../features/rbac/managing.md#sharing-an-invite-link) under **Board Settings → Members**, or a site admin revokes it for any board in the [admin panel's **Board Invites** tab](admin-panel.md#board-invites-tab) (API: board admin [`DELETE /api/v1/boards/{id}/invite-links/{link_id}/`](../api/boards.md#delete-apiv1boardsidinvite-linkslink_id); site admin [`DELETE /api/v1/admin/board-invite-links/{id}/`](../api/admin.md#delete-apiv1adminboard-invite-linksid)).
         - **Group invite link:** a group admin [revokes it](../features/groups.md#invite-links) on the group page (API: [`DELETE /api/v1/groups/{id}/invite-links/{link_id}/`](../api/groups.md#delete-apiv1groupsidinvite-linkslink_id)).
         - **Site invite link:** a site admin revokes it in the [admin panel's **Invite Links** tab](admin-panel.md#revoking-a-link) (API: [`DELETE /api/v1/admin/invite-links/{id}/`](../api/admin.md#delete-apiv1admininvite-linksid)).
@@ -1980,7 +1980,8 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     link recorded against that admin and shows it once; send the new URL to anyone who needs
     it. The previous URL does not come back. (**Rotate link** also creates a new link, but the
     tab offers it only for an active link, which such a board does not have.) API clients call
-    `POST /api/v1/boards/{id}/share/`, which creates a new link whether or not one is set.
+    `POST /api/v1/boards/{id}/share/`, which creates a new link whether or not one is set
+    (since 1.2.1, from a signed-in browser session).
 
     The same applies to a link that a backend pod still on the previous version creates or
     re-enables during a rolling upgrade: it records no admin, so turn it on again once every
@@ -2015,7 +2016,7 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     enabler was recorded must be turned on again; see the note above). For API clients, `share_token` on
     `GET /api/v1/boards/{id}/full/` is **deprecated** and will be removed in 2.0. It is still
     returned in 1.2, except that a link with no recorded admin reads as no link (`null`). Read the token from the `POST /api/v1/boards/{id}/share/` response
-    instead, and use the new `share_link_active` field to tell whether a link is set. See the
+    instead (since 1.2.1 the request needs a signed-in browser session), and use the new `share_link_active` field to tell whether a link is set. See the
     [Boards API](../api/boards.md#get-apiv1boardsidfull).
 
 ### Upgrading to 1.1.x
