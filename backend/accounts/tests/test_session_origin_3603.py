@@ -214,6 +214,15 @@ CSRF_EXEMPT_REASONS = {
     ),
 }
 
+#: The same, for views that exist only under some configurations and so may be absent.
+OPTIONAL_CSRF_EXEMPT_REASONS = {
+    # Installed only when the OIDC env vars are set (visiban/settings.py _OIDC_ENABLED).
+    "allauth.socialaccount.providers.openid_connect.views.BackchannelLogoutView": (
+        "The provider's server posts here; it answers 400 before reading the request, "
+        "because allauth.usersessions is not installed."
+    ),
+}
+
 
 def anonymous_post_views(patterns):
     """Dotted path -> class of each DRF view whose POST an anonymous caller reaches."""
@@ -274,7 +283,8 @@ class SessionStartInventoryTests(SimpleTestCase):
         )
 
     def test_every_csrf_exempt_plain_view_has_a_reason(self):
-        self.assertEqual(csrf_exempt_plain_views(oss_patterns()), set(CSRF_EXEMPT_REASONS))
+        found = csrf_exempt_plain_views(oss_patterns())
+        self.assertEqual(found - set(OPTIONAL_CSRF_EXEMPT_REASONS), set(CSRF_EXEMPT_REASONS))
 
     def test_the_server_rendered_sign_in_pages_use_the_csrf_middleware(self):
         self.assertIn("django.middleware.csrf.CsrfViewMiddleware", settings.MIDDLEWARE)
