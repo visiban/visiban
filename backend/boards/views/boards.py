@@ -530,6 +530,11 @@ class BoardViewSet(
         qs = get_accessible_boards_queryset(user)
         if self.request.query_params.get("starred") == "true":
             qs = qs.filter(favorites__user=user)
+        return self._with_serializer_data(qs)
+
+    def _with_serializer_data(self, qs):
+        """Add the joins and annotations ``BoardSerializer`` reads; no access filter."""
+        user = self.request.user
         # select_related("owner", "group") prevents one JOIN-per-board for the
         # owner and group_name serializer fields. Annotate to avoid 3 further
         # subqueries per board (member_count, card_count, archived_card_count,
@@ -554,6 +559,16 @@ class BoardViewSet(
                 BoardFavorite.objects.filter(board=OuterRef("pk"), user=user)
             ),
         )
+
+    def _reread_written_board(self, board_id):
+        """Re-read a board the caller has just written, for the response and events.
+
+        Not ``get_queryset()``: a group change can end the caller's own role on
+        the board, and the write that was permitted must still be answered. The
+        caller's access was checked before the write, so only call this after
+        that check, with the id of the board that was written.
+        """
+        return self._with_serializer_data(Board.objects.all()).get(pk=board_id)
 
     def perform_create(self, serializer):
         # Wrap the entire creation sequence in a transaction so a failure
@@ -884,10 +899,10 @@ class BoardViewSet(
         the event sequence is written once. Call inside the write's
         transaction, after the write.
         """
-        # Re-fetch through get_queryset() so the serializer response includes
-        # annotations (_member_count, _card_count, _is_starred) rather than
-        # triggering per-field subqueries from the bare post-save instance (#647).
-        annotated = self.get_queryset().get(pk=board_id)
+        # Re-read so the serializer response includes annotations
+        # (_member_count, _card_count, _is_starred) rather than triggering
+        # per-field subqueries from the bare post-save instance (#647).
+        annotated = self._reread_written_board(board_id)
         # Built without HEALTH_SOURCE_DETAIL on purpose (#2250): this payload
         # is persisted and fanned out to every board member, so it must not
         # carry the actor's view of the source group's setter and note.
@@ -1689,10 +1704,10 @@ class BoardViewSet(
             # enabled through it ends with it (#1865).
             from ..services.share_links import revoke_lapsed_share_links
             revoke_lapsed_share_links(board_ids=[board_id])
-            # Re-fetch through get_queryset() so the response and broadcast include
-            # annotations (_member_count, _card_count, _is_starred) rather than
-            # triggering per-field subqueries from the bare post-save instance (#647).
-            annotated = self.get_queryset().get(pk=board_id)
+            # Re-read so the response and broadcast include annotations
+            # (_member_count, _card_count, _is_starred) rather than triggering
+            # per-field subqueries from the bare post-save instance (#647).
+            annotated = self._reread_written_board(board_id)
             board_data = BoardSerializer(annotated, context={"request": request}).data
             new_group_id = annotated.group_id
             # Single on_commit callback so subscribers on the old and new group

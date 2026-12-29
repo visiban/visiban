@@ -1,0 +1,1 @@
+- **A group admin who is not on a board can move it to Personal.** Moving a board to a place where you can no longer open it now succeeds and returns the board as usual, instead of failing with a server error. Home then removes the board from your list. (#3605)

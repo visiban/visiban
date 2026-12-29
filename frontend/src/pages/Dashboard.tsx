@@ -1,6 +1,7 @@
+import axios from "axios";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
+import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard, getBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
 import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
@@ -387,6 +388,20 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     } catch {
       setBoards((prev) => prev.map((x) => (x.id === b.id ? { ...x, is_starred: !next } : x)));
       setActionError(`Failed to ${next ? "star" : "unstar"} the board. Please try again.`);
+    }
+  };
+
+  // A move to Personal can end the viewer's own access to the board (they
+  // administered its group but are not on the board). The move response does
+  // not say so, so ask, and drop the row when the board is no longer found.
+  const dropIfNoLongerReadable = async (b: Board) => {
+    if (b.group !== null || b.owner.id === user.id) return;
+    try {
+      await getBoard(b.id);
+    } catch (err) {
+      if (!axios.isAxiosError(err) || err.response?.status !== 404) return;
+      setBoards((prev) => prev.filter((x) => x.id !== b.id));
+      shellRemoveBoard(b.id);
     }
   };
 
@@ -906,6 +921,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           onMoved={(updated) => {
             setBoards((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
             setMovingBoard(null);
+            void dropIfNoLongerReadable(updated);
           }}
           onClose={() => setMovingBoard(null)}
         />
