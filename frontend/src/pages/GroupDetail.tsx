@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResyncedState } from "../hooks/useResyncedState";
-import { canDeleteGroup } from "../utils/canDeleteGroup";
+import { canDeleteGroup, deleteBlockedAbove } from "../utils/canDeleteGroup";
 import { canMoveGroup } from "../utils/groupParents";
 import { neutralizePerUserBoardFields, stripPerUserBoardFields } from "../utils/boardEventPayload";
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -1427,14 +1427,18 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, [wantsNewBoard, group, setSearchParams]);
 
   // Delete is owner-or-all-content only, narrower than isAdmin (#2129), and a
-  // subgroup also needs the standing above it that moving it does (#3605). While
-  // the parent is not in the nav list (still loading, or its load failed) the
-  // control stays offered: the server decides and its refusal is shown.
+  // subgroup also needs admin above it (#3605, `deleteBlockedAbove`).
+  const deleteBlocked = useMemo(() => {
+    if (!group) return null;
+    const byId = new Map(shellGroups.map((g) => [g.id, g] as const));
+    byId.set(group.id, group);
+    return deleteBlockedAbove(group, shellGroups, byId);
+  }, [group, shellGroups]);
   const userCanDeleteGroup = canDeleteGroup({
     ownerId: group?.owner.id,
     userId: user.id,
     hasAllContentAccess: user.can_access_all_content === true,
-    isAdminAbove: group?.parent == null || !shellGroups.some((g) => g.id === group.parent) || mayMoveGroup,
+    isAdminAbove: deleteBlocked === null,
   });
 
 
@@ -2348,7 +2352,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         {!userCanDeleteGroup && (
           <p className="text-sm text-fg-secondary break-words">
             {group.owner.id === user.id
-              ? "You own this subgroup, but deleting it also needs admin on a group above it."
+              ? deleteBlocked
               : `Only the group owner (${group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.`}
           </p>
         )}

@@ -4,7 +4,7 @@ import type { BoardUser, Group, GroupMovePreview, GroupMoveResult } from "../../
 import ModalWrapper from "../shared/ModalWrapper";
 import { Button, ListWell } from "../Page";
 import { WarningIcon } from "../Common/StatusIcons";
-import { MAX_GROUP_LEVEL, moveTargetReason, pathWithSelf, subtreeHeight } from "../../utils/groupParents";
+import { MAX_GROUP_LEVEL, moveTargetReason, pathWithSelf, subtreeHeight, topLevelReason } from "../../utils/groupParents";
 import GroupParentPicker from "./GroupParentPicker";
 
 type Change = "lost" | "gained" | "role_changed" | "unchanged";
@@ -83,8 +83,7 @@ export default function MoveGroupDialog({ group, groups, onMoved, onClose, initi
   const [open, setOpen] = useState<Change | null>(null);
   const [saving, setSaving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const topLevelBlocked = group.parent === null;
-  const pickedReason = !picked ? null : target === null ? (topLevelBlocked ? "Already its parent" : null) : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
+  const pickedReason = !picked ? null : target === null ? topLevelReason(group, byId) : (byId.get(target) ? disabledReason(byId.get(target)!) : null);
 
   useEffect(() => {
     if (step !== "confirm") return;

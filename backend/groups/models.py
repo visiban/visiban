@@ -154,38 +154,47 @@ def user_is_group_admin(user, group):
     return _admin_memberships(user).filter(group_id__in=_capped_chain_ids(group)).exists()
 
 
-def user_is_group_admin_above(user, group):
-    """True if ``user`` may end the access that ``group``'s parent chain gives.
+def user_may_end_group_access(user, group, destination_id):
+    """True if ``user`` may take something out of ``group`` to ``destination_id``.
 
-    The one rule behind changing a group's parent
-    (``groups.serializers.check_parent_change``), deleting a subgroup
-    (``GroupViewSet.destroy``) and taking a board out of one
-    (``groups.views.require_group_admin_to_leave``), so the three cannot drift:
-    the admins of the groups above decide what sits under them. A subgroup
-    needs the admin role on one of its ancestors; its own admin role does not
-    count. A top-level group has nobody above it, so its own admin role does.
-    ``can_access_all_content`` always qualifies.
+    The one rule behind taking a board out of a group
+    (``groups.views.require_group_admin_to_leave``), changing a subgroup's
+    parent (``groups.serializers.check_parent_change``) and deleting a subgroup
+    (``GroupViewSet.destroy``), so the three cannot drift (#3605).
+
+    What moves loses the access given by each group in ``group``'s chain
+    (``group`` and up) that is neither the destination nor above it. The
+    admins above the highest of those decide:
+
+    - Some groups of the chain stay above it: admin on one of them (which an
+      admin role higher up also satisfies). With P > S > T, a move from T to S
+      needs admin on S or P, and a move from T to another subgroup of P needs
+      admin on P.
+    - None stays, because it leaves the whole tree or has no destination
+      (``None``: a personal board, a group made top level): the highest group
+      losing it is the top-level one, which has no parent, so admin on that
+      top-level group. Leaving P's tree from T needs admin on P; admin on S or
+      T is not enough.
+    - Nothing is lost (a board moving further down its own group): admin on
+      ``group`` or an ancestor, the standing every leave needs. A group being
+      moved always loses its own place, so it needs admin above it.
+
+    A top-level ``group`` is its own top, so its admins decide alone.
+    ``can_access_all_content`` always qualifies. A destination that does not
+    exist keeps nothing.
 
     Pass a group read inside the write transaction: the ``parent`` cached on an
     older instance can name a parent the group has since left.
     """
-    return user_is_group_admin(user, group if group.parent_id is None else group.parent)
-
-
-def access_above_continues(group, destination_id):
-    """True if every ancestor of ``group`` is also over ``destination_id``.
-
-    A board moving from ``group`` to such a destination stays under the same
-    ancestors, so nobody's role inherited from above ends with the move. No
-    destination (``None``, a personal board) keeps nothing, except for a
-    top-level ``group``, which has no ancestors.
-    """
-    above = set(_capped_chain_ids(group)) - {group.pk}
-    if not above:
+    if _admin_bypass(user):
         return True
-    if destination_id is None:
-        return False
-    return above.issubset(_ancestor_ids_from(destination_id, _GROUP_TRAVERSAL_MAX_DEPTH))
+    chain = _capped_chain_ids(group)
+    kept = set() if destination_id is None else set(_ancestor_ids_from(destination_id, _GROUP_TRAVERSAL_MAX_DEPTH))
+    # Everything above the highest group that loses it. Chains only merge going
+    # up, so this is also every group of the chain that stays above it.
+    lost = [level for level, pk in enumerate(chain) if pk not in kept]
+    staying = chain[lost[-1] + 1:] if lost else chain
+    return _admin_memberships(user).filter(group_id__in=staying or chain[-1:]).exists()
 
 
 def group_admin_resolver(user):

@@ -13,8 +13,8 @@ import { getMovePreview, getMovePreviewPeople, moveGroup } from '../api/groups'
 import MoveGroupDialog from '../components/Group/MoveGroupDialog'
 import GroupDetailPanel from '../components/Group/Browser/GroupDetailPanel'
 import {
-  REASON_ALREADY_PARENT, REASON_INSIDE, REASON_NOT_ADMIN, REASON_SELF, REASON_TOO_DEEP,
-  canMoveGroup, moveTargetReason, subtreeHeight,
+  REASON_ALREADY_PARENT, REASON_INSIDE, REASON_LEAVES_PARENTS, REASON_NOT_ADMIN, REASON_SELF, REASON_TOO_DEEP,
+  canMoveGroup, leaveAuthority, mayLeave, moveTargetReason, subtreeHeight, subtreeHoldsBoards, topLevelReason,
 } from '../utils/groupParents'
 
 const grp = (over: Partial<Group>) => ({
@@ -66,6 +66,29 @@ describe('move target reasons (#3031)', () => {
     // L5 is on level 5; Team plus Sub needs two more levels.
     expect(moveTargetReason(chain[4], team, all, h)).toBe(REASON_TOO_DEEP)
     expect(moveTargetReason(chain[3], team, all, h)).toBeNull()
+  })
+  it('asks for an admin of a group that stays above, or of the top-level group (#3605)', () => {
+    expect(leaveAuthority(sub, platform.id, byId)).toBe(platform)
+    expect(leaveAuthority(sub, backend.id, byId)).toBe(root)
+    expect(leaveAuthority(sub, outside.id, byId)).toBe(root)
+    expect(leaveAuthority(sub, null, byId)).toBe(root)
+    // Platform's admin, with no role on Root: inside Platform only.
+    const mid = new Map([...byId, [1, { ...root, can_place_boards: false }]])
+    expect(moveTargetReason(platform, sub, mid, 1)).toBeNull()
+    expect(moveTargetReason(backend, sub, mid, 1)).toBe(REASON_LEAVES_PARENTS)
+    expect(topLevelReason(sub, mid)).toBe(REASON_LEAVES_PARENTS)
+    expect(topLevelReason(sub, byId)).toBeNull()
+    expect(topLevelReason(root, byId)).toBe(REASON_ALREADY_PARENT)
+  })
+  it('leaves it to the server while the parents are not loaded (#3605)', () => {
+    const partial = new Map([[5, sub], [4, team]])
+    expect(leaveAuthority(sub, null, partial)).toBeUndefined()
+    expect(mayLeave(sub, null, partial)).toBe(true)
+  })
+  it('sees boards anywhere in the subtree (#3605)', () => {
+    const full = groups.map((g) => (g.id === 5 ? { ...g, board_count: 1 } : g))
+    expect(subtreeHoldsBoards(platform, full, byId)).toBe(true)
+    expect(subtreeHoldsBoards(backend, full, byId)).toBe(false)
   })
   // The third argument is the viewer's can_access_all_content (the flag the server's admin
   // rule reads), not is_site_admin: GroupsPage and GroupDetail pass user.can_access_all_content.

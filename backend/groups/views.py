@@ -215,24 +215,32 @@ def _is_owner_with_admin_membership(user, group):
     ).exists()
 
 
-def _subgroup_delete_refused():
-    return Response(
-        {"detail": "You must also be an admin of a group above this subgroup to delete it."},
-        status=status.HTTP_403_FORBIDDEN,
-    )
+_SUBGROUP_DELETE_NEEDS_ABOVE = "You must also be an admin of a group above this subgroup to delete it."
+_SUBGROUP_DELETE_NEEDS_TOP = (
+    "This subgroup or one of its subgroups holds boards, so you must also be an admin of its "
+    "top-level group to delete it. You can move the boards to a group above it first."
+)
 
 
-def _may_delete_from_parents(user, group):
-    """True if ``user``'s standing above ``group`` allows deleting it.
+def _subgroup_delete_refusal(user, group, *, holds_boards):
+    """Why ``user``'s standing above ``group`` does not allow deleting it, or None.
 
-    Deleting a subgroup ends the access its ancestors' members have to it and
-    to its boards, so it needs the standing that moving it out does
-    (``user_is_group_admin_above``). A top-level group has no ancestors and
-    nothing more to check than Rule 18.
+    The boards in a deleted subtree become personal, which ends the access of
+    every group above it: the delete then needs what taking those boards out
+    would (``user_may_end_group_access`` with no destination). A subtree with
+    no boards ends nobody's access to a board, so the group's own place under
+    its parent is all that goes, and admin above it is enough. A top-level
+    group has no ancestors and nothing more to check than Rule 18.
     """
-    from .models import user_is_group_admin_above
+    from .models import user_may_end_group_access
 
-    return group.parent_id is None or user_is_group_admin_above(user, group)
+    if group.parent_id is None:
+        return None
+    if not user_may_end_group_access(user, group, group.parent_id):
+        return _SUBGROUP_DELETE_NEEDS_ABOVE
+    if holds_boards and not user_may_end_group_access(user, group, None):
+        return _SUBGROUP_DELETE_NEEDS_TOP
+    return None
 
 
 def require_group_admin_to_leave(user, group_id, destination_id=None):
@@ -244,11 +252,10 @@ def require_group_admin_to_leave(user, group_id, destination_id=None):
     all-content access. Board admin alone is not enough. ``None`` means the
     board is in no group, so nothing is being left.
 
-    Leaving a subgroup can also end the access inherited from the groups above
-    it. That needs admin on one of those groups, as moving the subgroup itself
-    does (``user_is_group_admin_above``), unless every group above it is also
-    over ``destination_id``, the group the board goes to. The default, no
-    destination, is the strictest case (a personal board).
+    ``user_may_end_group_access`` decides where that admin role must be, from
+    ``destination_id``, the group the board goes to: on a group that stays
+    above the board, or on the top-level group when none does. The default, no
+    destination (a personal board), is that last case, the strictest.
 
     Fails closed: an anonymous caller, or a group that cannot be read, is
     denied rather than skipped. The group is read again here, never taken from
@@ -267,10 +274,13 @@ def require_group_admin_to_leave(user, group_id, destination_id=None):
     if group is None:
         raise denied
     _require_group_admin(user, group)
-    from .models import access_above_continues, user_is_group_admin_above
-    if not user_is_group_admin_above(user, group) and not access_above_continues(group, destination_id):
+    from .models import user_may_end_group_access
+    if not user_may_end_group_access(user, group, destination_id):
         raise PermissionDenied(
-            _("You must be an admin of a group above this subgroup to move a board out from under it.")
+            _(
+                "You must be an admin of a group that stays above this board, or of its "
+                "top-level group when none does, to move it there."
+            )
         )
 
 
@@ -1567,8 +1577,11 @@ class GroupViewSet(viewsets.ModelViewSet):
                 {"detail": "Only the group owner can delete this group."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if not _may_delete_from_parents(request.user, group):
-            return _subgroup_delete_refused()
+        # What any delete of a subgroup needs, before a lock is taken. Whether
+        # it holds boards is judged under the locks below.
+        refusal = _subgroup_delete_refusal(request.user, group, holds_boards=False)
+        if refusal:
+            return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)
         from .services import lock_group_subtree_for_delete
 
         gid = group.pk
@@ -1589,12 +1602,6 @@ class GroupViewSet(viewsets.ModelViewSet):
                     {"detail": "Only the group owner can delete this group."},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-            # The parent chain is read again under the lock on the group row,
-            # which a move of this group also takes: the caller is judged
-            # against the parent the group has now.
-            fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
-            if fresh is None or not _may_delete_from_parents(request.user, fresh):
-                return _subgroup_delete_refused()
             # The subtree's boards survive the delete (Board.group is
             # SET_NULL) but lose every group-derived role; share links enabled
             # through one end with it (#1865). Read before the delete, cleared
@@ -1611,6 +1618,17 @@ class GroupViewSet(viewsets.ModelViewSet):
             subtree_board_ids = list(
                 _Board.objects.filter(group_id__in=subtree_ids).values_list("pk", flat=True)
             )
+            # The parent chain is read again under the lock on the group row,
+            # which a move of this group also takes, and the boards above are
+            # the ones the subtree locks hold in place (placing a board locks
+            # its group): the caller is judged against what is deleted.
+            fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
+            refusal = (
+                _SUBGROUP_DELETE_NEEDS_ABOVE if fresh is None
+                else _subgroup_delete_refusal(request.user, fresh, holds_boards=bool(subtree_board_ids))
+            )
+            if refusal:
+                return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)
             # Every ancestor, not just the direct parent: a grandparent page
             # with "Show subgroup boards" lists this subtree's boards too
             # (#1742). Read before the delete, while the chain still exists.

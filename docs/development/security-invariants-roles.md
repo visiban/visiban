@@ -27,13 +27,15 @@ group it is in, to no group or to another one: admin of the group being left or
 of an ancestor, or all-content access. Board admin (or board owner) alone is not
 enough, and owner standing is not added.
 
-Leaving a **subgroup** also ends the access inherited from the groups above it,
-unless each of them is above (or is) the destination too. When one is not, the
-caller needs admin on an ancestor of the subgroup, or all-content access. That
-is the rule for moving or deleting the subgroup itself (Rule 18), written once
-as `groups.models.user_is_group_admin_above`. The comparison of the two parent
-chains is `groups.models.access_above_continues`; no destination (a personal
-board) is the strictest case and the guard's default (#3605).
+Leaving a **subgroup** also ends the access inherited from each group above it
+that is neither the destination nor above it. The admins above the highest of
+those decide, so the caller needs admin on a group that **stays** above the
+board, or, when none stays (another tree, or no destination), on the top-level
+group, which has no parent; or all-content access. Admin of a group in the
+middle is not enough to take a board out of that group. Moving or deleting the
+subgroup itself follows the same rule (Rule 18), written once as
+`groups.models.user_may_end_group_access`. No destination (a personal board) is
+the strictest case and the guard's default (#3605).
 
 The guard is `groups.views.require_group_admin_to_leave`. It fails closed (an
 anonymous caller, a missing user or a group that cannot be read is denied) and
@@ -45,7 +47,7 @@ reads the group being left again, from the locked board row where there is one.
 | Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
 | Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
 | Django admin board form | Staff-only, as above | Not covered by this rule | |
-| Group delete | The board's group foreign key is set to null by the delete | Not applicable: deleting a group needs owner plus admin standing on that group, and for a subgroup admin on an ancestor (Rule 18), which is stricter than the leave rule | |
+| Group delete | The board's group foreign key is set to null by the delete | Rule 18: owner plus admin standing on that group and, for a subgroup whose subtree holds boards, the leave rule with no destination | |
 | MCP and WebSocket consumers | No writer of `Board.group` | Not applicable | |
 | Management commands and seed data | Operator tools, not request paths | Not covered by this rule | |
 
@@ -448,7 +450,7 @@ caller owns the group and holds the `admin` role on that group's own membership
 row.
 
 - Ownership alone doesn't qualify, and neither does a membership on a descendant or an ancestor.
-- Deleting a **subgroup** also needs admin on one of its ancestors, because the delete ends the access they give (#3605). Ownership transfer doesn't: the parent chain stays.
+- Deleting a **subgroup** also needs admin above it, by the leave rule of Rule 6 (#3605). The boards of the subtree become personal, so while it holds any, that is admin on the top-level group. With none, admin on any ancestor is enough. Ownership transfer needs neither: the parent chain stays.
 - A site admin with `can_access_all_content` may still delete a group.
 - A group whose owner lost the admin row is repaired through the Rule 11 repair path (a superuser's ownership transfer), not through its owner.
 
@@ -460,8 +462,8 @@ the strength of the stale `owner` column.
 
 | Surface | Entry point | Enforced via |
 |---|---|---|
-| Group delete (REST) | `groups/views.py` `GroupViewSet.destroy` | `_is_owner_with_admin_membership`, or `can_access_all_content`; then `_may_delete_from_parents` for a subgroup, before the lock and again on the row re-read under it; refused with `403` |
-| Group move (`parent`) | `groups/serializers.py` `check_parent_change` | `user_is_group_admin_above`, the same predicate; refused with `403` |
+| Group delete (REST) | `groups/views.py` `GroupViewSet.destroy` | `_is_owner_with_admin_membership`, or `can_access_all_content`; then `_subgroup_delete_refusal` for a subgroup, before the lock for what any delete needs, and again on the row and the boards read under the subtree locks; refused with `403` |
+| Group move (`parent`) | `groups/serializers.py` `check_parent_change` | `user_may_end_group_access` from the group to the new parent, the same predicate; an unknown parent counts as no destination; refused with `403` |
 | Group ownership transfer (REST) | `groups/views.py` `GroupViewSet.transfer_ownership` | `_is_owner_with_admin_membership`; refused with `403`. `transfer_group_ownership` then re-checks the owner under the group row lock |
 | Group ownership transfer (Django admin) | `groups/admin.py` `GroupAdmin` transfer action | Superuser only; it is the repair path and doesn't use this check |
 

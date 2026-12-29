@@ -31,6 +31,9 @@ describe('resolveDrop (#3031)', () => {
   it('accepts the Top level zone unless the group is already there', () => {
     expect(resolveDrop(team, TOP_LEVEL_DROP_ID, byId, 2)).toEqual({ parent: null })
     expect(resolveDrop(root, TOP_LEVEL_DROP_ID, byId, 4)).toBeNull()
+    // Only the top-level group's admins may take a group out of its tree (#3605).
+    const notRootAdmin = new Map([...byId, [root.id, { ...root, can_place_boards: false }]])
+    expect(resolveDrop(team, TOP_LEVEL_DROP_ID, notRootAdmin, 2)).toBeNull()
   })
 
   it('pins the hold and hover delays from the issue', () => {

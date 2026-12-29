@@ -17,7 +17,7 @@ from .models import (
     HEALTH_NOTE_MAX_LENGTH, HealthChangeKind,
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
     _GROUP_TRAVERSAL_MAX_DEPTH, user_has_group_access,
-    user_is_group_admin, user_is_group_admin_above, group_role_resolver,
+    user_is_group_admin, user_may_end_group_access, group_role_resolver,
 )
 from .health import (
     HealthStatus, build_health_map, resolve_health_origin, resolve_review_due_at, valid_health_status,
@@ -183,8 +183,8 @@ class AllowedPrioritiesField(serializers.JSONField):
 # parent the caller may not use, so the two update responses are identical.
 _PARENT_NOT_ALLOWED = "Select a parent group you administer."
 _MOVE_REQUIRES = (
-    "Only an admin of a parent group can change this group's parent. "
-    "A top-level group can be moved by its own admins."
+    "You must be an admin of a group that stays above this one, or of its top-level group "
+    "when none does. A top-level group can be moved by its own admins."
 )
 
 # Same ancestor depth GroupViewSet.get_queryset() loads, so walking a parent's
@@ -625,12 +625,15 @@ def check_parent_change(value, group, actor):
     to the current parent is not a change. Otherwise, in this order:
 
     - Any change of parent (to another group or to top level) requires an
-      admin of one of the group's current ancestors, or
-      ``can_access_all_content`` (403): admin on the group alone does not
-      confer authority over its place in the tree, and neither does owning
-      it (#3036: the parent chain's admins decide what sits under them). A
-      top-level group has no parent admins to protect, so an admin of the
-      group itself may move it.
+      admin of one of the group's current ancestors that is also over the new
+      parent, or of its top-level group when none is, or
+      ``can_access_all_content`` (403; ``user_may_end_group_access``): admin
+      on the group alone does not confer authority over its place in the
+      tree, and neither does owning it (#3036, #3605: the admins above every
+      group that loses it decide). A top-level group has no parent admins to
+      protect, so an admin of the group itself may move it. An unknown target
+      is judged as leaving the whole tree, so a caller without that standing
+      gets the same 403 for a hidden group and for one that does not exist.
     - Moving under a new parent also requires admin on that parent (or one
       of its ancestors), the same check create applies, because the moved
       subtree inherits the new parent chain's roles. A parent the caller
@@ -655,7 +658,8 @@ def check_parent_change(value, group, actor):
     if not system and (user is None or not user.is_authenticated):
         raise PermissionDenied(_MOVE_REQUIRES)
 
-    if not system and not user_is_group_admin_above(user, group):
+    destination_id = value.pk if isinstance(value, Group) else None
+    if not system and not user_may_end_group_access(user, group, destination_id):
         raise PermissionDenied(_MOVE_REQUIRES)
 
     if value is None:

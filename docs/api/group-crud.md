@@ -282,7 +282,10 @@ Update group fields. Both `PUT` and `PATCH` are accepted. Requires group admin.
 
 A change is accepted only when, in this order:
 
-1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is an admin of one of its current ancestor groups, or has access to all content.
+1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is an admin of a current ancestor that is also the new parent or above it, or has access to all content. When no ancestor is, because the group goes to top level or to another tree, the caller must be an admin of its current top-level group.
+
+    - With `Company > Engineering > Platform`, an admin of Engineering can move Platform to another place inside Engineering. Moving it elsewhere in Company, to another tree or to top level needs an admin of Company.
+    - *(1.3+)* A `parent` that does not exist, or that the caller cannot see, is judged as another tree: `403` without that standing, `400` with it.
 
     - An admin of the group itself cannot change its parent, and *(1.3+)* neither can its owner without one of those.
     - A top-level group has no ancestors, so *(1.3+)* an admin of the group itself (or a user with access to all content) can move it under another group.
@@ -319,10 +322,11 @@ Delete a group. Requires the group owner, who must also hold an admin membership
 
 *(1.3+)* The owner must hold an admin membership on the group itself; ownership alone, or a membership on a subgroup or an ancestor, is not enough, and the caller gets the same `403`.
 
-*(1.3+)* Deleting a subgroup also needs admin on one of its ancestors, the same standing as changing its `parent`. A top-level group doesn't.
+*(1.3+)* Deleting a subgroup also needs admin on one of its ancestors. While the subgroup or a group inside it holds boards, that must be its top-level group (or the caller has all-content access), because those boards become personal. A top-level group needs neither.
 
 - A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`.
 - *(1.3+)* An owner with no admin role on an ancestor of the subgroup gets `403 Forbidden` with `{"detail": "You must also be an admin of a group above this subgroup to delete it."}`.
+- *(1.3+)* An owner who is an admin above the subgroup, but not of its top-level group, gets `403 Forbidden` while the subtree holds boards, with a `detail` that says so. Move the boards to a group above it first.
 - A caller who cannot see the group at all gets `404`.
 
 > **Added in 1.2**

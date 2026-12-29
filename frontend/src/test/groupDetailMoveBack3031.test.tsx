@@ -80,14 +80,14 @@ const moveEntry = (fromParent: GroupHistoryEntry['from_parent']) => ({
   undone_at: null, undo_deadline: null,
 }) as unknown as GroupHistoryEntry
 
-function renderHistory(parent: Group, user: User = ada, query = 'tab=history', over: Partial<Group> = {}) {
+function renderHistory(parent: Group | Group[], user: User = ada, query = 'tab=history', over: Partial<Group> = {}) {
   vi.mocked(getGroup).mockResolvedValue(mkGroup(over))
   const rows = [{ id: 1, user: ada, role: 'admin', joined_at: '' }] as unknown as GroupMembership[]
   vi.mocked(getGroupMembers).mockResolvedValue(rows)
   vi.mocked(getGroupMembersPaged).mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: rows } as never)
   vi.mocked(getSubgroups).mockResolvedValue([])
   vi.mocked(getGroupBoards).mockResolvedValue([])
-  const shell = { ...EMPTY_SHELL_NAV_DATA, groups: [parent], addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn() }
+  const shell = { ...EMPTY_SHELL_NAV_DATA, groups: [parent].flat(), addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn() }
   return render(
     <ShellNavDataContext.Provider value={shell}>
       <MemoryRouter initialEntries={[`/groups/1?${query}`]}>
@@ -152,6 +152,12 @@ describe('GroupDetail Delete group on a subgroup (#3605)', () => {
   it('shows an owner with no admin role above why there is no Delete group', async () => {
     renderHistory(parent({ can_place_boards: false }), ada, danger, { owner: ada })
     expect(await screen.findByText('You own this subgroup, but deleting it also needs admin on a group above it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument()
+  })
+
+  it('names the top-level group whose admins decide while the subgroup holds boards', async () => {
+    renderHistory([parent({ can_place_boards: true, parent: 3 }), parent({ id: 3, name: 'Company', can_place_boards: false })], ada, danger, { owner: ada, board_count: 2 })
+    expect(await screen.findByText('You own this subgroup, but it or one of its subgroups holds boards, so deleting it also needs admin on Company. You can move the boards to a group above it first.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument()
   })
 

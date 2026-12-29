@@ -359,7 +359,7 @@ Site admin → General → Maintenance → Schedule (`MaintenanceSchedule.tsx`).
 - Ancestors of selectable or selected rows start expanded.
 - Every tree-toggle chevron carries an `aria-label` (`Expand|Collapse <name>`), `aria-expanded` and the standard focus ring. Leaf rows render a non-focusable spacer (`<span className="w-5 shrink-0" />`), never an invisible button.
 - Selection is exposed with `aria-pressed` on the row button. Reference: `MoveBoardModal`.
-- `MoveBoardModal` blocks a destination for what the board leaves, too: "Current group admins only" on every row, or, for an admin of the board's subgroup but of no group above it, "Parent group admins only" on Personal and each group that is not under all the same parent groups (#3605).
+- `MoveBoardModal` blocks a destination for what the board leaves, too: "Current group admins only" on every row, or "Parent group admins only" on Personal and each group the board may reach only with admin on a group that stays above it, or on the top-level group when none does (#3605). The line under the tree names that top-level group. `mayLeave` / `leaveAuthority` (`src/utils/groupParents.ts`) hold the rule for this dialog, Move to…, Organize mode and the group Danger zone; do not re-derive it.
 
 **Move and reparent pickers open with no selection (#3031).** "No choice yet" is never the same as the Top level (null) option: the picker shows nothing selected and the primary action stays disabled until a row or Top level is chosen. Detaching a group is never one click from opening the dialog.
 

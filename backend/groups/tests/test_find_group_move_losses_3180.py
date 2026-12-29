@@ -89,6 +89,26 @@ class FindGroupMoveLossesTests(TestCase):
         self.assertNotIn(grand_admin.id, listed)
         check_parent_change(None, Group.objects.get(pk=child.pk), grand_admin)
 
+    def test_an_admin_in_between_is_listed_with_the_group_they_may_move_it_within(self):
+        child = _group("Child", self.co_admin, parent=self.affected)
+        leaf = _group("Leaf", self.co_admin, parent=child)
+        rows = {r["group_id"]: {u["user_id"]: u for u in r["users"]} for r in find_losses()}
+        affected = {"id": self.affected.id, "name": "Affected"}
+        # sub_owner administers Affected, which is above both; co_admin does too.
+        for group in (child, leaf):
+            self.assertEqual(rows[group.id][self.sub_owner.id]["moves_within"], affected)
+            self.assertEqual(rows[group.id][self.co_admin.id]["moves_within"], affected)
+            self.assertNotIn(self.top_admin.id, rows[group.id])
+        self.assertIsNone(rows[self.affected.id][self.sub_owner.id]["moves_within"])
+        # The API answers the same: inside Affected yes, out of the tree no.
+        fresh = Group.objects.get(pk=leaf.pk)
+        check_parent_change(self.affected, fresh, self.sub_owner)
+        with self.assertRaises(PermissionDenied):
+            check_parent_change(self.top, fresh, self.sub_owner)
+        out = StringIO()
+        call_command("find_group_move_losses", stdout=out)
+        self.assertIn(f"sub_owner (admin, may still move it within group {self.affected.id} 'Affected')", out.getvalue())
+
     def test_active_owner_without_admin_membership_is_listed(self):
         """Over-report direction: the owner is listed; the API denies them anyway."""
         GroupMembership.objects.filter(group=self.affected, user=self.sub_owner).delete()

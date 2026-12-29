@@ -32,7 +32,7 @@ This page lists what an integration can see. The [project changelog](https://git
 
 - **Token scopes:** granting `mcp:read` or `mcp:write` needs an interactive session, and a scoped token needs both `read` and `write` to open a WebSocket. See [Access tokens](auth-tokens.md).
 - **Superuser only:** granting all-content access, and `PATCH /api/v1/admin/email-settings/`.
-- **Group moves:** changing `parent` needs admin of one of the group's current ancestors, or all-content access. Owning the group is not enough. Any admin of a top-level group can move it.
+- **Group moves:** changing `parent` needs admin of a current ancestor that is also over the new parent, or of the top-level group when none is, or all-content access. Owning the group is not enough. Any admin of a top-level group can move it.
 - **Groups:** deleting or transferring one needs an admin membership on it, and ownership can't go to a deactivated user (`400`).
 - **Boards out of groups:** moving one needs group admin or all-content access (`403`).
 - **Owners and group admins:** removing or demoting a board owner answers `400` `board_owner_protected`. A board role below the one an admin holds through the group answers `400` `group_admin_role_floor`.
@@ -54,7 +54,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **CSV export:** streamed, so the response has no `Content-Length`. Formula-like text gets a leading apostrophe.
 - **Sign-in and registration from a web page:** the page's origin must be the API's own or one in `CSRF_TRUSTED_ORIGINS`, or the answer is `403` `untrusted_origin`. Clients that send no browser headers are unchanged. See [Obtain a token](authentication.md#1-obtain-a-token).
 - **Reactivated accounts:** a session from before the deactivation stays signed out (`401`). The user signs in again.
-- **Subgroups:** deleting one, or moving a board out from under the groups above it, needs admin on one of those groups, as moving the subgroup does. Otherwise `403`. See [Delete a group](group-crud.md#delete-apiv1groupsid) and [move-group](board-settings.md#post-apiv1boardsidmove-group).
+- **Subgroups:** moving a board out of one needs admin of a group that stays above the board, or of the top-level group when none does, as moving the subgroup does. Deleting one needs admin of the top-level group while it holds boards, else of any group above it. Otherwise `403`. See [Delete a group](group-crud.md#delete-apiv1groupsid) and [move-group](board-settings.md#post-apiv1boardsidmove-group).
 - **Public share links:** creating or rotating one (`POST /api/v1/boards/{id}/share/`) needs a signed-in browser session. A token gets `403` `session_required`; it can still turn a link off with `DELETE`. See [Board sharing](board-members.md#board-sharing).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.

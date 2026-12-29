@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import axios from "axios";
 import { listAllGroups } from "../../api/groups";
 import { moveBoardToGroup } from "../../api/boards";
+import { REASON_LEAVES_PARENTS, leaveAuthority, mayLeave } from "../../utils/groupParents";
 import { buildGroupTree } from "../../utils/groupTree";
 import type { Board, Group } from "../../types";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -28,18 +29,9 @@ const CURRENT_GROUP_NOTE = "Current group";
 // picker does not offer moves the server will refuse.
 const NOT_LEAVABLE_REASON = "Current group admins only";
 const NOT_LEAVABLE_HINT = "Only an admin of this board's current group can move it out of that group.";
-// Taking a board out from under the groups above its subgroup needs admin on
-// one of those groups (#3605). A destination that is itself under all of them
-// (a sibling subgroup, a group inside the current one) does not.
-const NOT_LEAVABLE_ABOVE_REASON = "Parent group admins only";
-const NOT_LEAVABLE_ABOVE_HINT = "Only an admin of a group above this board's current group can move it out from under that group.";
-
-/** `id` and every group above it, from the loaded list. */
-function groupChain(id: number | null, byId: ReadonlyMap<number, Group>): Set<number> {
-  const chain = new Set<number>();
-  for (let next = id; next !== null && !chain.has(next); next = byId.get(next)?.parent ?? null) chain.add(next);
-  return chain;
-}
+// Taking a board out of a subgroup needs admin on a group that stays above the
+// board, or on the top-level group when none does (#3605, `mayLeave`).
+const topGroupHint = (name: string) => `Only an admin of ${name} can move this board out of ${name}.`;
 
 /** Why the board may not go to `destination` (null is Personal) because of the group it leaves, or null. */
 type LeaveReason = (destination: number | null) => string | null;
@@ -50,24 +42,20 @@ type LeaveReason = (destination: number | null) => string | null;
  * missing from the list blocks nothing: the server stays the authority and its
  * refusal copy covers that case.
  */
-function leaveRule(board: Board, groups: Group[]): LeaveReason {
-  const byId = new Map(groups.map((g) => [g.id, g] as const));
+function leaveRule(board: Board, byId: ReadonlyMap<number, Group>): LeaveReason {
   const current = board.group === null ? undefined : byId.get(board.group);
   if (current === undefined) return () => null;
   if (!current.can_place_boards) return () => NOT_LEAVABLE_REASON;
-  const parent = current.parent === null ? undefined : byId.get(current.parent);
-  if (parent === undefined || parent.can_place_boards) return () => null;
-  const above = [...groupChain(parent.id, byId)];
-  return (destination) => {
-    const over = groupChain(destination, byId);
-    return above.every((id) => over.has(id)) ? null : NOT_LEAVABLE_ABOVE_REASON;
-  };
+  return (destination) => (mayLeave(current, destination, byId) ? null : REASON_LEAVES_PARENTS);
 }
 
 /** The line under the tree for a leave restriction that applies to this board, if any. */
-function leaveHint(personalReason: string | null): string | null {
+function leaveHint(personalReason: string | null, board: Board, byId: ReadonlyMap<number, Group>): string | null {
+  if (personalReason === null) return null;
   if (personalReason === NOT_LEAVABLE_REASON) return NOT_LEAVABLE_HINT;
-  return personalReason === null ? null : NOT_LEAVABLE_ABOVE_HINT;
+  const current = board.group === null ? undefined : byId.get(board.group);
+  const top = current && leaveAuthority(current, null, byId);
+  return top ? topGroupHint(top.name) : null;
 }
 
 /** The note shown on a group row: why it is blocked, or that it is the current group. */
@@ -85,9 +73,9 @@ function moveErrorMessage(currentGroupId: number | null, selected: number | null
   // leave-specific copy.
   if (currentGroupId !== null && code === 403) {
     if (selected === null) {
-      return "Could not move this board out of its group. Only an admin of that group can move it. For a subgroup, that can mean an admin of a group above it.";
+      return "Could not move this board out of its group. Only an admin of that group can move it. For a subgroup, that means an admin of its top-level group.";
     }
-    return "You must be an admin of this board's group and of the group you are moving it to. Moving a board out of a subgroup can also need an admin of a group above it.";
+    return "You must be an admin of this board's group and of the group you are moving it to. Moving a board out of a subgroup also needs an admin of a group that stays above it, or of its top-level group.";
   }
   // Only a refusal (403/404) for a group target gets the group-specific copy;
   // anything else (network, server, personal move) is a generic failure.
@@ -206,9 +194,10 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 
   const roots = buildGroupTree(groups);
   const hasChanged = selected !== board.group;
-  const leaveReason = leaveRule(board, groups);
+  const byId = new Map(groups.map((g) => [g.id, g] as const));
+  const leaveReason = leaveRule(board, byId);
   const personalReason = leaveReason(null);
-  const hint = leaveHint(personalReason);
+  const hint = leaveHint(personalReason, board, byId);
 
   return (
     <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm">

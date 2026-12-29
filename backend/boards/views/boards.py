@@ -1635,8 +1635,9 @@ class BoardViewSet(
         """Move a board into a group the requesting user administers (or back to personal).
 
         Leaving the board's current group needs admin standing on that group
-        too (``require_group_admin_to_leave``), not just board admin. Taking it
-        out from under the groups above a subgroup needs admin on one of those.
+        too (``require_group_admin_to_leave``), not just board admin. Out of a
+        subgroup, that is admin on a group that stays above the board, or on
+        the top-level group when none does.
         """
         board, role = get_board_for_user(pk, request.user)
         if board.owner != request.user and role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):

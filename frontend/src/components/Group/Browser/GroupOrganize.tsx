@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DndContext, DragOverlay, MeasuringStrategy, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragOverEvent } from "@dnd-kit/core";
 import type { Group } from "../../../types";
 import { GatedTouchSensor, PrimaryButtonMouseSensor } from "../../../hooks/useDragSensors";
-import { moveTargetReason, REASON_ALREADY_PARENT, subtreeHeight } from "../../../utils/groupParents";
+import { moveTargetReason, subtreeHeight, topLevelReason } from "../../../utils/groupParents";
 import { DROP_HERE, HOLD_TO_DRAG_MS, HOVER_EXPAND_MS, ORGANIZE_BANNER, TOP_LEVEL_ZONE, ghostSubgroupsCaption, movingCaption, resolveDrop, TOP_LEVEL_DROP_ID } from "../../../utils/groupOrganize";
 import Tooltip from "../../Common/Tooltip";
 import type { VisibleRow } from "../../../utils/groupsBrowser";
@@ -81,7 +81,7 @@ export function OrganizeDnd({ enabled = true, groups, rows, onToggle, onDrop, ch
         <div data-testid="organize-banner" className="mx-3 mt-2 px-3 py-1.5 rounded-lg border border-primary-emphasis bg-primary-emphasis/10 text-xs text-fg">
           {active ? movingCaption(active.name, height) : ORGANIZE_BANNER}
         </div>
-        {active && <TopLevelZone reason={active.parent === null ? REASON_ALREADY_PARENT : null} />}
+        {active && <TopLevelZone reason={topLevelReason(active, byId)} />}
         {children}
       </OrganizeContext.Provider>
       <DragOverlay dropAnimation={null}>

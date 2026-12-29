@@ -239,7 +239,8 @@ class UndoTests(_Tree, TestCase):
         GroupMembership.objects.filter(group=self.root, user=self.mover).delete()
         GroupMembership.objects.create(group=self.backend, user=self.mover, role=ADMIN)
         r = self.undo(self.entry)
-        self.assertEqual(r.status_code, 400)
+        # Going back leaves the whole tree, so it needs its top-level group's admins (#3605).
+        self.assertEqual(r.status_code, 403)
         self.entry.refresh_from_db()
         self.assertIsNone(self.entry.undone_at)
         self.assertFalse(GroupHistoryEntry.objects.filter(undoes=self.entry).exists())

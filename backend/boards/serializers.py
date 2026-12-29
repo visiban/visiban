@@ -7109,7 +7109,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
           admin alone (checked in ``BoardViewSet.perform_update``) is not
           enough. Moving to a different group needs that standing on the
           group left as well as on the target. A board that leaves a subgroup
-          and the groups above it needs admin on one of the groups above.
+          needs admin on a group that stays above it, or on the top-level
+          group when none does (``groups.models.user_may_end_group_access``).
         * Re-sending the board's current group on update is accepted as a
           no-op, so a client that round-trips the representation it read
           (PUT, or PATCH echoing ``group``) keeps working.
