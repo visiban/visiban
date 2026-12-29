@@ -48,6 +48,12 @@ const sidewaysScroll = (root: Locator) => root.evaluate((el) => {
   return worst
 })
 
+/** How far the box itself, not only its text, runs past the right edge of `root`. */
+const past = async (box: Locator, root: Locator) => {
+  const [b, r] = [(await box.boundingBox())!, (await root.boundingBox())!]
+  return Math.round(b.x + b.width - (r.x + r.width))
+}
+
 const ok = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const lane = { ...BOARD_FULL.swimlanes[0], name: LANE_NAME }
 const rollup = { visible: true, total: 3, done: 0, doing: 1, todo: 2, blocked: 0, last_moved_at: null }
@@ -97,34 +103,51 @@ async function openChildrenTab(page: Page, empty = false) {
   return tab
 }
 
-for (const width of [320, 390, 1280]) {
-  test(`the Children tab wraps unbroken board, column and lane names at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    const tab = await openChildrenTab(page)
-    // Every line that names the board or the lane is on screen before anything is measured.
-    await expect(tab.getByTestId('children-limit-line')).toContainText(BOARD_NAME)
-    await expect(tab.getByTestId('all-children-in-lane')).toContainText(LANE_NAME)
-    await expect(tab.getByText(`Enter open on ${BOARD_NAME}`)).toBeVisible()
-    await expect(tab.getByText(/^13 other cards on /)).toContainText(BOARD_NAME)
-    expect.soft(await textPastEdge(tab)).toEqual([])
-    expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
+// The tab's wide layout needs 880px: a large phone held sideways is the one screen whose sheet is that wide. From
+// 641px up in any other shape the sheet is a 540px panel.
+for (const { width, height, wide } of [
+  { width: 320, height: 900, wide: false }, { width: 390, height: 900, wide: false }, { width: 1280, height: 900, wide: false },
+  { width: 956, height: 440, wide: true },
+]) {
+  test.describe(`at ${width}px`, () => {
+    test.use({ viewport: { width, height }, ...(wide ? { hasTouch: true, isMobile: true } : {}) })
+    const addName = wide ? 'Add child' : `Add child to ${BOARD_NAME}`
 
-    // The preview well names the same board, columns and cards.
-    await tab.getByRole('button', { name: 'Preview board' }).click()
-    await expect(tab.getByTestId('preview-moves')).toBeVisible()
-    await expect(tab.getByTestId('preview-blocked-list')).toBeVisible()
-    expect.soft(await textPastEdge(tab)).toEqual([])
-    expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
+    test(`the Children tab wraps unbroken board, column and lane names at ${width}px`, async ({ page }) => {
+      const tab = await openChildrenTab(page)
+      // Every line that names the board or the lane is on screen before anything is measured.
+      const target = tab.getByText(`New children go to ${BOARD_NAME} · ${COLUMN_NAME}`)
+      const add = tab.getByRole('button', { name: addName, exact: true })
+      await expect(target).toBeVisible()
+      await expect(add).toBeVisible()
+      for (const box of [target, add]) expect.soft(await past(box, tab)).toBeLessThanOrEqual(0)
+      await expect(tab.getByTestId('children-limit-line').first()).toContainText(BOARD_NAME)
+      await expect(tab.getByTestId('all-children-in-lane')).toContainText(LANE_NAME)
+      await expect(tab.getByText(`Enter open on ${BOARD_NAME}`).first()).toBeVisible()
+      await expect(tab.getByText(/^13 other cards on /)).toContainText(BOARD_NAME)
+      expect.soft(await textPastEdge(tab)).toEqual([])
+      expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
+
+      // The preview well names the same board, columns and cards.
+      await tab.getByRole('button', { name: 'Preview board' }).click()
+      await expect(tab.getByTestId('preview-moves')).toBeVisible()
+      await expect(tab.getByTestId('preview-blocked-list')).toBeVisible()
+      expect.soft(await textPastEdge(tab)).toEqual([])
+      expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
+    })
+
+    test(`the empty Children tab wraps an unbroken board name at ${width}px`, async ({ page }) => {
+      const tab = await openChildrenTab(page, true)
+      const line = tab.getByText(`Children are cards on ${BOARD_NAME}`)
+      const add = tab.getByRole('button', { name: addName, exact: true })
+      await expect(line).toBeVisible()
+      await expect(add).toBeVisible()
+      for (const box of [line, add]) expect.soft(await past(box, tab)).toBeLessThanOrEqual(0)
+      expect.soft(await textPastEdge(tab)).toEqual([])
+      expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
+    })
   })
 }
-
-test('the empty Children tab wraps an unbroken board name at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 })
-  const tab = await openChildrenTab(page, true)
-  await expect(tab.getByTestId('children-empty')).toContainText(BOARD_NAME)
-  expect.soft(await textPastEdge(tab)).toEqual([])
-  expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
-})
 
 for (const width of [320, 390, 880]) {
   test(`the Move dialog wraps an unbroken column name and keeps a 44px Close button at ${width}px`, async ({ page }) => {

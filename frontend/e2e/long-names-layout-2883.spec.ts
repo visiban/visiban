@@ -767,3 +767,16 @@ for (const width of [320, 390]) {
     await fits(page.getByText(/^No subgroups in/))
   })
 }
+
+test('the rules a member reads in Board settings name the class and rollup fields (#2883)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const total = def({ id: 502, uid: 'fld0000502r', name: named(6), field_type: 'number', choices: [] })
+  await open(page, { ...CLASSED, current_user_role: 'member', custom_field_definitions: [CLASS, total], swimlane_rollup_field: total.id })
+  await expect(page.locator('[data-board-scroll]')).toBeVisible()
+  // A member has no Board settings item in the menu; the command palette opens it with this event.
+  await page.evaluate(() => window.dispatchEvent(new Event('visiban:open-settings')))
+  const dialog = page.getByRole('dialog', { name: 'Board settings' })
+  await dialog.getByRole('tab', { name: /^Rules/ }).click()
+  await fitsAt(page, dialog.getByText(`Class of service: ${named(5)}`))
+  await fitsAt(page, dialog.getByText(`Swimlane rollup: ${named(6)}`))
+})
