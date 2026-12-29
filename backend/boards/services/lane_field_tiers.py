@@ -216,9 +216,9 @@ def check_tier_counts(tiers: Iterable[str], cap: int, *, field: str = "band_visi
     """Raise a 400 when *tiers* put more than ``BAND_MAX`` fields on the band or more than *cap* in details."""
     tiers = list(tiers)
     if tiers.count(BAND) > BAND_MAX:
-        raise serializers.ValidationError({field: BAND_FULL_MESSAGE})
+        raise serializers.ValidationError({field: [BAND_FULL_MESSAGE]})
     if tiers.count(DETAILS) > cap:
-        raise serializers.ValidationError({field: details_full_message(cap)})
+        raise serializers.ValidationError({field: [details_full_message(cap)]})
 
 
 def assert_band_tiers(board, *, instance, band_visibility) -> None:
@@ -238,7 +238,7 @@ def assert_band_tiers(board, *, instance, band_visibility) -> None:
 
     if board is None:
         raise serializers.ValidationError(
-            {"band_visibility": "A board is required to check swimlane field tiers."}
+            {"band_visibility": ["A board is required to check swimlane field tiers."]}
         )
     if band_visibility is None:
         return
@@ -287,8 +287,8 @@ def recheck_lane_details_cap(board, new_cap: int, *, actor_id=None) -> None:
     ).count()
     if details > new_cap:
         raise serializers.ValidationError({
-            "lane_details_cap": (
+            "lane_details_cap": [
                 f"{details} fields are in lane details. Move some to Hidden "
                 f"before lowering the limit to {new_cap}."
-            )
+            ]
         })

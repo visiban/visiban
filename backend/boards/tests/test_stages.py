@@ -655,7 +655,7 @@ class CheckLimitMessageTests(SimpleTestCase):
     def test_a_check_listed_twice_is_refused(self):
         with self.assertRaises(StageValidationError) as ctx:
             _check_track_ids([7, 7])
-        self.assertEqual(ctx.exception.args[0], {"tracks": "A check can appear once."})
+        self.assertEqual(ctx.exception.args[0], {"tracks": ["A check can appear once."]})
 
     def test_too_many_new_checks_in_one_save_is_refused(self):
         entries = [

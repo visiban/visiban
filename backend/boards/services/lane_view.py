@@ -189,7 +189,7 @@ def _sort_in(board, role, raw, order):
     then_by = raw["then_by"] if raw["then_by"] != raw["key"] else None
     fields = _fields(board, role, [raw["key"], then_by])
     if not all(field.readable for field in fields.values()):
-        raise ValidationError({"sort": FIELD_REFUSED})
+        raise ValidationError({"sort": [FIELD_REFUSED]})
     return {
         "key": raw["key"],
         "reverse": raw["reverse"],

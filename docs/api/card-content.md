@@ -623,7 +623,7 @@ Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the
 
 **Request** `{ "order": [17, 21, 19] }`. `order` must be **exactly** this card's current checklist item IDs: every item once, no duplicates, no ID from another card.
 
-A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns `200 OK` with the reordered list (same shape as `GET`). Other errors: `401`, `403` (viewer, or token without `write`), `404` (no such card, or no access to the board).
+A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": "..."}`, never partially applied. Returns `200 OK` with the reordered list (same shape as `GET`). Other errors: `401`, `403` (viewer, or token without `write`), `404` (no such card, or no access to the board).
 
 Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 

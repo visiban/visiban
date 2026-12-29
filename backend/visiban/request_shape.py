@@ -110,6 +110,19 @@ def coerce_int_id(value, field="id"):
     raise ValidationError({field: "A valid integer is required."})
 
 
+def coerce_int_id_listed(value, field="id"):
+    """``coerce_int_id`` with its message in a list, the serializer error shape.
+
+    For endpoints and keys that have not shipped in a GA release. Wrapped here
+    rather than changed there: other endpoints share ``coerce_int_id``, and some
+    of them shipped its string form.
+    """
+    try:
+        return coerce_int_id(value, field)
+    except ValidationError as exc:
+        raise ValidationError({field: [exc.detail[field]]}) from exc
+
+
 def parse_offset(request, param="offset"):
     """Return the ``offset`` query param as a non-negative int, or raise a 400.
 

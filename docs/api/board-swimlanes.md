@@ -311,12 +311,16 @@ The example shows one lane and only three of its fields.
 | Status | Body | Condition |
 |---|---|---|
 | `400 Bad Request` | `{"order": "..."}` | `order` is not exactly this board's swimlane IDs |
-| `400 Bad Request` | `{"expected_order": "..."}` | `expected_order` is not a list of JSON integers |
-| `400 Bad Request` | `{"board_order": "..."}` | `board_order` is not an object, `reason` is unknown, or (for `sort`) `sort_field` is missing or invalid, or `card_filters` is invalid |
+| `400 Bad Request` | `{"expected_order": ["..."]}` | `expected_order` is not a list of JSON integers |
+| `400 Bad Request` | `{"board_order": ["..."]}` | `board_order` is not an object, `reason` is unknown, or (for `sort`) `sort_field` is missing or invalid, or `card_filters` is invalid |
 | `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
 | `403 Forbidden` | `{"detail": "..."}` | Caller is below board admin |
 | `404 Not Found` | `{"detail": "..."}` | No such board, or the caller cannot access it |
 | `409 Conflict` | see above | `expected_order` is stale; nothing is written |
+
+This endpoint returns both field error shapes. `order` is a string, the shape it shipped with in 1.2.
+`expected_order` and `board_order`, new in 1.3, are lists of messages. A client that shows these errors
+should accept either.
 
 ---
 

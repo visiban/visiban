@@ -38,7 +38,7 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import coerce_int_id, require_json_object
+from visiban.request_shape import coerce_int_id_listed, require_json_object
 
 from ..models import Board, BoardMembership, Card
 from ..permissions import (
@@ -77,23 +77,11 @@ def _field_error(field, message):
     return ValidationError({field: [message]})
 
 
-def _int_id(value, field):
-    """``coerce_int_id`` with its message in a list.
-
-    Wrapped here rather than changed there: other endpoints share the helper,
-    and some of them shipped the string form in a GA release.
-    """
-    try:
-        return coerce_int_id(value, field)
-    except ValidationError as exc:
-        raise _field_error(field, exc.detail[field]) from exc
-
-
 def _optional_int(request, name):
     raw = request.query_params.get(name)
     if raw in (None, ""):
         return None
-    return _int_id(raw, name)
+    return coerce_int_id_listed(raw, name)
 
 
 def administered_boards(user, *, board_id=None, group_id=None):
@@ -349,12 +337,12 @@ class NeedsReassignmentAssignView(APIView):
             raise _field_error("card_ids", "A non-empty list of card ids is required.")
         if len(raw_ids) > MAX_BULK_CARDS:
             raise _field_error("card_ids", f"At most {MAX_BULK_CARDS} cards per request.")
-        card_ids = list(dict.fromkeys(_int_id(v, "card_ids") for v in raw_ids))
+        card_ids = list(dict.fromkeys(coerce_int_id_listed(v, "card_ids") for v in raw_ids))
         if "assignee_id" not in body:
             raise _field_error("assignee_id", "Required; null unassigns.")
         assignee_id = body["assignee_id"]
         if assignee_id is not None:
-            assignee_id = _int_id(assignee_id, "assignee_id")
+            assignee_id = coerce_int_id_listed(assignee_id, "assignee_id")
         return Response({"results": bulk_assign(request, card_ids, assignee_id)}, status=status.HTTP_200_OK)
 
 

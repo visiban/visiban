@@ -401,16 +401,16 @@ def _parse_attention_board_ids(raw):
     parts = [p.strip() for p in (raw or "").split(",") if p.strip()]
     if not parts:
         # Absent or empty is a 400, never "every board" (#1075).
-        raise ValidationError({"ids": "Pass one or more board ids, separated by commas."})
+        raise ValidationError({"ids": ["Pass one or more board ids, separated by commas."]})
     try:
         ids = [int(p) for p in parts]
     except ValueError:
-        raise ValidationError({"ids": "Every entry must be a board id."}) from None
+        raise ValidationError({"ids": ["Every entry must be a board id."]}) from None
     if not all(id_in_db_range(i) for i in ids):
-        raise ValidationError({"ids": "Every entry must be a board id."})
+        raise ValidationError({"ids": ["Every entry must be a board id."]})
     ids = list(dict.fromkeys(ids))
     if len(ids) > ATTENTION_COUNTS_MAX_BOARDS:
-        raise ValidationError({"ids": f"At most {ATTENTION_COUNTS_MAX_BOARDS} board ids."})
+        raise ValidationError({"ids": [f"At most {ATTENTION_COUNTS_MAX_BOARDS} board ids."]})
     return ids
 
 

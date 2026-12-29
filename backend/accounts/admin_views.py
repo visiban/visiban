@@ -213,11 +213,13 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         max_days = merged("pat_max_lifetime_days")
         default_days = merged("pat_default_lifetime_days")
         if max_days is not None and default_days is not None and default_days > max_days:
+            # A list, not a bare string: the locked re-check in the view returns this
+            # detail as is, without the wrapping DRF does in is_valid() (#3600).
             raise drf_serializers.ValidationError({
-                "pat_default_lifetime_days": (
+                "pat_default_lifetime_days": [
                     f"The default expiry ({default_days} days) cannot be longer than the "
                     f"maximum lifetime ({max_days} days)."
-                ),
+                ],
             })
 
         # Maintenance window (#1128).
