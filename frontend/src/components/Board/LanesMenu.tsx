@@ -12,6 +12,7 @@ import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../share
 import Tooltip from "../Common/Tooltip";
 import { LANES_EXPLAINED } from "../../utils/firstMeetCopy";
 import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
+import { refocusOpener } from "../../utils/refocusOpener";
 import SingleKeyHint from "../Common/SingleKeyHint";
 
 /** The canvas's Lanes panel width (#3124). */
@@ -88,8 +89,9 @@ export default function LanesMenu(props: Props) {
     setOpen(true);
   };
 
-  // One instance serves both layouts (#3590), and crossing 600px swaps the panel for the sheet: start closed.
-  useEffect(() => setOpen(false), [phone]);
+  // One instance serves both layouts (#3590), and crossing 600px swaps the panel for the sheet: start closed. The
+  // panel's content may take focus again as it is redrawn, so hand it to the trigger first (#3593).
+  useEffect(() => { refocusOpener(panelRef.current, triggerRef.current); setOpen(false); }, [phone]);
 
   // Outside press, resize and an outside scroll close it, as the other anchored toolbar menus do. A board scrollTop
   // compensation while the tabs fold moves nothing on screen, so it lets that one pass (utils/compensatingScroll).
@@ -98,7 +100,7 @@ export default function LanesMenu(props: Props) {
     const inside = (t: EventTarget | null) =>
       t instanceof Node && (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || (t instanceof Element && !!t.closest('[role="menu"],[role="listbox"]')));
     const onDown = (e: MouseEvent) => { if (!inside(e.target)) close(); };
-    const onResize = () => close();
+    const onResize = () => { refocusOpener(panelRef.current, triggerRef.current); close(); };
     const onScroll = (e: Event) => {
       if (inside(e.target) || isCompensatingScroll(e.target)) return;
       close();

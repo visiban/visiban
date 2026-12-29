@@ -12,6 +12,7 @@ import { useLiveAnnouncer, columnStateMessage } from "../../hooks/useLiveAnnounc
 import type { CardDensity } from "../../types";
 import { childBoardPhrase, childrenDefinition, laneWayInLine, viewTriggerTooltip, type BoardShowMode, type ChildBoardHint } from "../../utils/childrenMode";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { SHOW_AS_LABEL } from "./movedHereText";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
@@ -179,7 +180,7 @@ export default function BoardViewMenu(props: Props) {
       if (t instanceof Element && t.closest('[role="menu"]')) return;
       close();
     };
-    const onResize = () => close();
+    const onResize = () => { refocusOpener(panelRef.current, returnFocusRef.current); close(); };
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
@@ -476,6 +477,7 @@ export default function BoardViewMenu(props: Props) {
         // #3252: no aria-label. The name is the button's content, so it always contains the visible label (WCAG 2.5.3):
         // "View · Children on 4 boards" in the full form, "View 4 boards with children" in the badge form (sr-only words after the count).
         data-testid="view-menu-trigger"
+        data-focus-key="view"
         className={`${phone ? "flex-auto h-11 px-2 " : `h-9 px-3 max-[599px]:h-11 max-[599px]:min-w-11 max-[599px]:px-0 `}inline-flex items-center justify-center gap-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
           open ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
         }`}

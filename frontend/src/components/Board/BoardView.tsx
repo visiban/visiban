@@ -84,6 +84,7 @@ import SwimlaneRow from "./SwimlaneRow";
 import PhoneBoard from "./PhoneBoard";
 import { cellOrderOf } from "../../utils/phoneReorder";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { useFocusAcrossLayoutSwap } from "../../hooks/useFocusAcrossLayoutSwap";
 import CardItem from "../Card/CardItem";
 import { CARD_FACE_CLOCK_MS, CardFaceClockContext } from "../Card/cardFaceClock";
 import { canEditCardContent, canModifyOthersContentInDemo } from "../../utils/cardContentAccess";
@@ -1013,6 +1014,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   };
   // Phone width (#2277): one column at a time, no drag.
   const isPhone = useIsPhoneViewport("board");
+  // #3593: View, Filters, the board actions and the connection status are drawn anew across 600px.
+  useFocusAcrossLayoutSwap(isPhone);
   const presetPickerRef = useRef<HTMLSpanElement>(null);
   const focusPresetTrigger = useCallback(() => {
     // The View button is visible at every width now, phones included (#3126; before, Filters stood in, #2340).
@@ -5606,6 +5609,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const boardActionsMenu = (
     <div className="relative shrink-0">
       <OverflowMenu
+        triggerFocusKey="board-actions"
         // #3126: no Keyboard shortcuts item on phones (no keyboard to use them with).
         items={isPhone ? overflowItems.filter((item) => item.id !== "shortcuts") : overflowItems}
         showDot={!overflowSeen}

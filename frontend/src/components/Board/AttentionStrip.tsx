@@ -11,6 +11,7 @@ import type { Card } from "../../types";
 import { attentionCountText, attentionTotal, moreReasonsText } from "../../utils/attentionReasons";
 import { revealUnderStickyLayers } from "../../utils/boardCardNav";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { refocusOpener } from "../../utils/refocusOpener";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import { ATTENTION_TONE, AttentionPanelBody, AttentionPanelFooter } from "./AttentionPanel";
 import { attentionRows, type AttentionBoard, type AttentionRow } from "./attentionRows";
@@ -136,12 +137,13 @@ function AttentionStrip({ boardId, userId, phone, cards, columns, swimlanes, onO
       if (!inside(e.target) && !(e.target instanceof Node && rootRef.current?.contains(e.target))) close();
     };
     const onScroll = (e: Event) => { if (!inside(e.target) && !isCompensatingScroll(e.target)) close(); };
+    const onResize = () => { refocusOpener(panelRef.current, focusTarget()); close(); };
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("resize", close);
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open, phone, close]);

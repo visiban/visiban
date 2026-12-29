@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacementFit, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import type { MenuAnchor } from "../../utils/menuAnchor";
 
@@ -65,7 +66,7 @@ export default function AnchoredMenuPanel({
   const { top, maxHeight: inputMaxHeight } = useAnchoredPlacementFit(panelRef, {
     anchor: anchor ? { top: anchor.top, bottom: anchor.bottom } : null,
     deps,
-    onResize: onDismiss,
+    onResize: () => { refocusOpener(panelRef.current, returnFocusRef?.current); onDismiss(); },
     onOutsideScroll: onDismiss,
     ignoreScrollFrom,
     inputAnchored,

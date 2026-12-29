@@ -5,6 +5,7 @@ import { useIsStale } from "../../hooks/useIsStale";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { relativeTime } from "../../utils/relativeTime";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { refocusOpener } from "../../utils/refocusOpener";
 
 interface Props {
   status: SocketStatus;
@@ -102,10 +103,11 @@ export default function ConnectionStatus({
       if (isCompensatingScroll(e.target)) return;
       dismiss();
     };
-    window.addEventListener("resize", dismiss);
+    const onResize = () => { refocusOpener(popoverRef.current, triggerRef.current); dismiss(); };
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
     return () => {
-      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
@@ -186,6 +188,7 @@ export default function ConnectionStatus({
         aria-expanded={open}
         aria-label={variant.aria}
         data-testid="connection-status"
+        data-focus-key="connection"
         className={`flex items-center justify-center gap-1 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-xs font-medium shrink-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${variant.wrapper}${hideWhenHealthyOnPhone && !keepHealthyOnPhone && effective === "connected" ? " max-sm:hidden" : ""}`}
       >
         <span className={variant.dot} aria-hidden="true" />

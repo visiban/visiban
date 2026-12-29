@@ -216,3 +216,17 @@ test('keyboard: Tab goes from View to the items to "All 7", and Escape closes on
   await expect(page.getByTestId('attention-all')).toBeFocused()
   await expect(strip(page)).toBeVisible()
 })
+
+// #3593 — a resize closes the list; focus inside it goes to All N, drawn anew below 600px.
+for (const width of [900, 390]) {
+  test(`a resize to ${width}px with focus in the list leaves it on All N`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 844 })
+    await open(page)
+    const all = page.getByTestId('attention-all')
+    await all.click()
+    await page.getByRole('button', { name: 'Open in Analytics' }).focus()
+    await page.setViewportSize({ width, height: 844 })
+    await expect(page.getByRole('dialog', { name: 'Needs attention' })).toHaveCount(0)
+    await expect(all).toBeFocused()
+  })
+}

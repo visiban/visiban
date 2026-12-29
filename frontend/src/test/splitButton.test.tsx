@@ -272,3 +272,25 @@ describe('SplitButton viewport dismissals (#1171)', () => {
   })
 })
 
+describe('SplitButton menu closed by a resize (#3593)', () => {
+  const open = async () => {
+    render(<><input aria-label="other" /><SplitButton primaryLabel="Collapse" onPrimary={() => {}} renderMenu={() => <Menu onSelect={() => {}} />} /></>)
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse menu' }))
+  }
+
+  it('moves focus from inside the menu to the chevron', async () => {
+    await open()
+    screen.getAllByRole('menuitem')[0].focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Collapse menu' })).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    await open()
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

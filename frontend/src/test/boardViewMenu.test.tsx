@@ -416,3 +416,39 @@ describe('On the card footer (#2388)', () => {
     expect(panel().queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
   })
 })
+
+describe('BoardViewMenu closed by a resize (#3593)', () => {
+  const resize = () => fireEvent(window, new Event('resize'))
+
+  it('moves focus from inside the panel to the View button', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    panel().getByRole('button', { name: 'Overlay picker' }).focus()
+    resize()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('does the same from a picker menu portaled out of the panel', async () => {
+    const user = userEvent.setup()
+    setup({ presetPicker: <SingleSelectDropdown label="Preset" portalMenu options={[{ value: 'a', label: 'Alpha' }]} selected={null} onChange={() => {}} /> })
+    await user.click(trigger())
+    await user.click(panel().getByRole('button', { name: 'Preset' }))
+    screen.getByRole('menuitem', { name: 'Alpha' }).focus()
+    resize()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    resize()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(other).toHaveFocus()
+    other.remove()
+  })
+})

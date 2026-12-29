@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { domTypeaheadItem, useTypeahead } from "../../hooks/useTypeahead";
 import { isCompensatingScroll } from "../../utils/compensatingScroll";
+import { refocusOpener } from "../../utils/refocusOpener";
 
 export interface SplitButtonProps {
   /** Label on the primary action segment (static — do not flip per state). */
@@ -90,7 +91,7 @@ export default function SplitButton({
   // (frontend/CLAUDE.md). A scroll inside the panel itself is not a dismissal.
   useEffect(() => {
     if (!open) return;
-    const onResize = () => close();
+    const onResize = () => { refocusOpener(panelRef.current, chevronRef.current); close(); };
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       // A board scrollTop compensation while the tabs row folds moves nothing on screen (#3122).

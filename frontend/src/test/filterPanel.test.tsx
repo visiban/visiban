@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from 'react'
 import { waitFor, act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1304,5 +1304,33 @@ describe('FilterPanel saved presets (#2695)', () => {
     expect(screen.queryByTestId('filter-panel-saved')).toBeNull()
     await u.clear(screen.getByRole('textbox', { name: 'Search fields and values to filter' }))
     expect(screen.getByTestId('filter-panel-saved')).toBeInTheDocument()
+  })
+})
+
+describe('FilterPanel closed by a resize (#3593)', () => {
+  afterEach(() => { Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true, writable: true }) })
+  const narrow = () => act(() => { Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true, writable: true }); window.dispatchEvent(new Event('resize')) })
+  const trigger = () => screen.getByRole('button', { name: /^Filter/ })
+
+  it('returns focus from inside the panel to the Filter button', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    narrow()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    narrow()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(other).toHaveFocus()
+    other.remove()
   })
 })
