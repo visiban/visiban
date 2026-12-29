@@ -4858,9 +4858,12 @@ github-release:
       printf '%s\n\n---\n\n**Docker images**\n\n```\nghcr.io/visiban/visiban/backend:%s\nghcr.io/visiban/visiban/frontend:%s\n```\n' \
         "$NOTES" "${CI_COMMIT_TAG}" "${CI_COMMIT_TAG}" > "$NOTES_FILE"
 
+      # --verify-tag: if the push mirror has not copied the tag yet, fail (retry
+      # the job) instead of letting gh create the tag at GitHub's main.
       gh release create "${CI_COMMIT_TAG}" \
         --repo "visiban/visiban" \
         --title "${CI_COMMIT_TAG}" \
+        --verify-tag \
         --notes-file "$NOTES_FILE" \
         ${PRERELEASE_FLAG}
       rm -f "$NOTES_FILE"
