@@ -145,6 +145,12 @@ class MoveBoardOutOfSubgroupTests(_Tree):
         for destination in (None, self.other, self.under_root):
             self._each_route(self.lead, destination, 403)
 
+    def test_a_role_below_admin_above_is_not_enough(self):
+        for role in (GroupMembership.Role.MEMBER, GroupMembership.Role.VIEWER):
+            row = GroupMembership.objects.create(group=self.division, user=self.lead, role=role)
+            self._each_route(self.lead, None, 403)
+            row.delete()
+
     def test_a_subgroup_admin_may_move_it_where_every_group_above_still_applies(self):
         for destination in (self.sibling, self.nested):
             self._each_route(self.lead, destination, 200)
@@ -183,6 +189,14 @@ class RuleTests(_Tree):
             require_group_admin_to_leave(self.lead, self.team.pk)
         require_group_admin_to_leave(self.lead, self.team.pk, self.sibling.pk)
         require_group_admin_to_leave(self.lead, self.other.pk)
+
+    def test_the_leave_check_loads_the_parent_chain_once(self):
+        """The group with its chain, admin on it, admin above it, then the destination's chain."""
+        with self.assertNumQueries(4):
+            require_group_admin_to_leave(self.lead, self.team.pk, self.sibling.pk)
+        # Admin above it: the destination is not read.
+        with self.assertNumQueries(3):
+            require_group_admin_to_leave(self.lead, self.nested.pk, None)
 
     def test_a_destination_that_does_not_exist_keeps_nothing(self):
         missing = Group.objects.order_by("-pk").first().pk + 1000

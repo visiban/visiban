@@ -377,7 +377,7 @@ If a token exists, this call invalidates it immediately and returns a new UUID, 
 
 *(1.2+)* This response is where clients should read the token: show it (or `share_url`) to the admin now. The `share_token` field on [`GET /api/v1/boards/{id}/full/`](board-crud.md#get-apiv1boardsidfull) is deprecated and will be removed in 2.0; to tell later whether a link is set, read `share_link_active` there.
 
-**Permissions:** board `admin` or `site_admin` only, and *(1.3+)* only from a signed-in browser session. A request signed in with a personal access token or an API token gets `403` with `{"detail": "...", "code": "session_required"}`, and the current link stays as it is. Revoking a link with `DELETE` works with a `write` token.
+**Permissions:** board `admin` or `site_admin` only, and *(1.3+)* only from a signed-in browser session. A request signed in with a personal access token or an API token gets `403` with `{"detail": "...", "code": "session_required"}`, and the current link stays as it is. A token without the `write` scope is refused for its scope first, with no `code`. Revoking a link with `DELETE` works with a `write` token.
 
 **Request (optional)**
 ```json

@@ -132,7 +132,7 @@ A group delete that arrives while such a request is in flight waits for it, then
 
 **Yes, but:**
 
-- **`403 Forbidden`:** *(1.3+)* also returned when the board is in a group and the caller is not an admin of that group (or one of its ancestors) and lacks all-content access, whether the target is personal or another group. Also returned when the board leaves the ancestors of its subgroup and the caller is not an admin of any of them.
+- **`403 Forbidden`:** *(1.3+)* also returned when the board is in a group and the caller is not an admin of that group (or one of its ancestors) and lacks all-content access, whether the target is personal or another group. Also returned when the board is in a subgroup, at least one of that subgroup's ancestors would no longer be above the board, and the caller is not an admin of any of the subgroup's ancestors.
 
 ---
 

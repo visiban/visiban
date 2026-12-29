@@ -50,7 +50,7 @@ from .models import (
     group_access_resolver, group_admin_resolver, group_role_resolver,
 )
 from .serializers import (
-    GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer, direct_member_frame,
+    _PARENT_CHAIN_RELATED, GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer, direct_member_frame,
     HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
@@ -263,7 +263,7 @@ def require_group_admin_to_leave(user, group_id, destination_id=None):
     denied = PermissionDenied(_("You must be a group admin to remove a board from its group."))
     if user is None or not getattr(user, "is_authenticated", False):
         raise denied
-    group = Group.objects.filter(pk=group_id).first()
+    group = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=group_id).first()
     if group is None:
         raise denied
     _require_group_admin(user, group)
@@ -1592,7 +1592,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             # The parent chain is read again under the lock on the group row,
             # which a move of this group also takes: the caller is judged
             # against the parent the group has now.
-            fresh = Group.objects.filter(pk=gid).first()
+            fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
             if fresh is None or not _may_delete_from_parents(request.user, fresh):
                 return _subgroup_delete_refused()
             # The subtree's boards survive the delete (Board.group is
