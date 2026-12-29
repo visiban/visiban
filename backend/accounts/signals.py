@@ -16,7 +16,7 @@ def _connect_user_signals():
     from django.contrib.auth import get_user_model
     User = get_user_model()
 
-    @receiver(pre_delete, sender=User, dispatch_uid="accounts.revoke_deleted_creator_site_invites")
+    @receiver(pre_delete, sender=User, dispatch_uid="accounts.revoke_deleted_creator_site_invites", weak=False)
     def revoke_site_invites_of_deleted_creator(sender, instance, **kwargs):
         """Revoke a user's pending site invite links before the user row goes (#1578).
 
@@ -28,7 +28,7 @@ def _connect_user_signals():
 
         revoke_site_invite_links(instance)
 
-    @receiver(pre_save, sender=User, dispatch_uid="accounts.capture_prior_superuser_state")
+    @receiver(pre_save, sender=User, dispatch_uid="accounts.capture_prior_superuser_state", weak=False)
     def capture_prior_superuser_state(sender, instance, update_fields=None, **kwargs):
         """Remember the stored access flags so post_save can detect a real demotion.
 
@@ -66,7 +66,7 @@ def _connect_user_signals():
                 "can_access_all_content",
             } <= set(update_fields)
 
-    @receiver(post_save, sender=User, dispatch_uid="accounts.ensure_superuser_is_site_admin")
+    @receiver(post_save, sender=User, dispatch_uid="accounts.ensure_superuser_is_site_admin", weak=False)
     def ensure_superuser_is_site_admin(sender, instance, **kwargs):
         """Keep is_site_admin and can_access_all_content in sync with is_superuser.
 
@@ -125,7 +125,7 @@ def _connect_user_signals():
                 instance.is_site_admin = True
                 instance.can_access_all_content = True
 
-    @receiver(pre_save, sender=User, dispatch_uid="accounts.capture_prior_email")
+    @receiver(pre_save, sender=User, dispatch_uid="accounts.capture_prior_email", weak=False)
     def capture_prior_email(sender, instance, update_fields=None, **kwargs):
         """Remember the stored email so post_save can tell the old address it changed.
 
@@ -147,9 +147,13 @@ def _connect_user_signals():
             sender.objects.filter(pk=instance.pk).values_list("email", flat=True).first()
         )
 
-    @receiver(post_save, sender=User, dispatch_uid="accounts.notify_previous_email")
+    @receiver(post_save, sender=User, dispatch_uid="accounts.notify_previous_email", weak=False)
     def notify_previous_email(sender, instance, created=False, raw=False, **kwargs):
-        """Send the previous address a notice once an email change commits.
+        """Retire the previous address, and send it a notice once the change commits.
+
+        The address rows are brought in line first (#3343), whether or not
+        there was a previous address, and in the caller's transaction, so on
+        every route that has one they commit or roll back with the new email.
 
         Only an actual move to a different mailbox counts: a case-only
         re-spelling is the same address and sends nothing. Deferred with
@@ -158,11 +162,17 @@ def _connect_user_signals():
         """
         prior = getattr(instance, "_prior_email", None)
         instance._prior_email = None
-        if raw or created or not prior:
+        if raw or created or prior is None:
             return
         if prior.strip().lower() == (instance.email or "").strip().lower():
             return
-        from .email_change import send_previous_address_notice
+        from .email_change import (
+            reconcile_addresses_after_email_write,
+            send_previous_address_notice,
+        )
 
+        reconcile_addresses_after_email_write(instance, prior)
+        if not prior:
+            return
         user_id = instance.pk
         transaction.on_commit(lambda: send_previous_address_notice(user_id, prior))
