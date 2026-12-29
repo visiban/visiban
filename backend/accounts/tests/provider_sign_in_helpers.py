@@ -10,8 +10,12 @@ social-login flow would have written.
 
 import time
 
-from allauth.account.internal.flows.login import AUTHENTICATION_METHODS_SESSION_KEY
+from allauth.account.internal.flows.login import (
+    _AUTHENTICATION_METHODS_USER_SESSION_KEY,
+    AUTHENTICATION_METHODS_SESSION_KEY,
+)
 from allauth.socialaccount.models import SocialAccount
+from django.contrib.auth import SESSION_KEY
 
 
 def link_identity(user, provider="google", uid=None):
@@ -23,14 +27,20 @@ def link_identity(user, provider="google", uid=None):
     return provider, uid
 
 
+def write_authentication_records(session, user_id, records):
+    """Store *records* in *session* as allauth does: for one user, by primary key."""
+    session[AUTHENTICATION_METHODS_SESSION_KEY] = records
+    session[_AUTHENTICATION_METHODS_USER_SESSION_KEY] = str(user_id)
+
+
 def record_provider_sign_in(client, provider, uid, *, seconds_ago=0):
-    """Append a ``socialaccount`` authentication record to *client*'s session."""
+    """Append a ``socialaccount`` authentication record to *client*'s signed-in session."""
     session = client.session
     records = list(session.get(AUTHENTICATION_METHODS_SESSION_KEY, []))
     records.append(
         {"method": "socialaccount", "at": time.time() - seconds_ago, "provider": provider, "uid": uid}
     )
-    session[AUTHENTICATION_METHODS_SESSION_KEY] = records
+    write_authentication_records(session, session[SESSION_KEY], records)
     session.save()
 
 

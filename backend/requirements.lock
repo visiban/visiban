@@ -560,9 +560,9 @@ django==5.2.20 \
     #   djangorestframework
     #   drf-nested-routers
     #   drf-spectacular
-django-allauth==65.14.3 \
-    --hash=sha256:1d8e1127bdffceb8001bdd9bafbf97661f81e92f4b7bd4f6e799167b0311286d \
-    --hash=sha256:548eef76ab85f6e48f46f98437abf22acf0e834f73e9915fb6cc3f31a0dcdf4d
+django-allauth==65.23.4 \
+    --hash=sha256:2b555a519c9bcda9d57ae6ed8f04d465475728137a09f01deeb263eac01e7461 \
+    --hash=sha256:d6e0db7cdd68bdfa4c01d6df4d4d6c7c03690277efb3f046f75d7344ecac318e
     # via -r requirements.txt
 django-cors-headers==4.9.0 \
     --hash=sha256:15c7f20727f90044dcee2216a9fd7303741a864865f0c3657e28b7056f61b449 \

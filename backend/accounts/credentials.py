@@ -144,6 +144,37 @@ def first_password_requires_recent_login(request, user) -> bool:
     return not session_recently_signed_in_by_provider(request, user)
 
 
+def session_recently_authenticated(request, user) -> bool:
+    """True when this session holds a recent authentication of *user*, by any method.
+
+    The "recent authentication" rule for an account with a usable password that
+    adds a sign-in email (``accounts.views.VisibanEmailView``) or connects a
+    provider (``SocialRegistrationAdapter._require_recent_authentication``).
+    Counts every record allauth's flows write (its password login, a provider
+    sign-in, the reauthenticate page) within ``ACCOUNT_REAUTHENTICATION_TIMEOUT``.
+
+    allauth's own ``did_recently_reauthenticate`` is not used because it counts
+    only an explicit reauthentication, so someone who signed in a moment ago
+    would be asked again. ``raise_if_reauthentication_required`` is not used
+    because it asks nothing at all while ``ACCOUNT_REAUTHENTICATION_REQUIRED``
+    is off, which it is here.
+
+    Fails closed: no session, no user, or no record of this user is not recent.
+    """
+    from allauth.account import app_settings as account_settings
+    from allauth.account.authentication import get_authentication_records
+
+    if getattr(request, "session", None) is None or user is None or not user.is_authenticated:
+        return False
+    cutoff = time.time() - account_settings.REAUTHENTICATION_TIMEOUT
+    return any(
+        isinstance(record, dict)
+        and isinstance(record.get("at"), (int, float))
+        and record["at"] >= cutoff
+        for record in get_authentication_records(request, user)
+    )
+
+
 def session_recently_signed_in_by_provider(request, user) -> bool:
     """True when this session holds a recent provider sign-in to *user*'s own account.
 
@@ -153,11 +184,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     ``user.last_login``: that column is per user, so a fresh sign-in on the
     owner's other device would make a stolen, older cookie look recent.
 
-    allauth's own ``did_recently_authenticate`` is not used, because it treats
-    an account with no password or MFA as always recently authenticated (it
-    has no way to reauthenticate one), which is exactly the account this rule
-    is for. The window is allauth's ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
-    (default 300 seconds), the same "recent" the registry already uses for
+    allauth's own ``did_recently_reauthenticate`` is not used, because it never
+    passes an account with no password (there is no way to reauthenticate one
+    here), which is exactly the account this rule is for. The window
+    is allauth's ``ACCOUNT_REAUTHENTICATION_TIMEOUT`` (default 300 seconds), the same "recent" the registry already uses for
     email changes and provider connects, so there is one setting for it and
     no new environment variable. Five minutes is enough to sign in and fill
     the form, and short enough that a cookie copied from an idle session is
@@ -165,11 +195,11 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
 
     Only a ``socialaccount`` record counts, and only when its provider and uid
     are an identity linked to *user*: an account with no usable password can
-    only sign in through a provider. The records belong to the session, not
-    to an account: allauth's provider flow signs a signed-in user out before
-    it writes one, except on the re-authentication round trip
-    (``ProviderReauthStartView``, #2065), which writes one and leaves the user
-    signed in. Also, a record written while the session was anonymous (for
+    only sign in through a provider. allauth keeps the records of one user per
+    session and returns none for anybody else. Its provider flow signs a
+    signed-in user out before it writes one, except on the re-authentication
+    round trip (``ProviderReauthStartView``, #2065), which writes one and leaves
+    the user signed in. Also, a record written while the session was anonymous (for
     example by a provider sign-in that stopped part way) is kept when the
     session then signs in by another route, such as the REST login, because
     Django keeps session data across a login. Matching the identity keeps such
@@ -179,9 +209,8 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     is not recent. That includes a session signed in some other way (a REST
     login, a password login or a test ``force_login``, none of which writes a
     ``socialaccount`` record) and one whose provider sign-in is older than the
-    window. A session signed in through a provider before this rule shipped
-    has the same record (allauth has always written it) and passes while it
-    is inside the window.
+    window. It also includes a record with no user stored beside it, as written
+    by a release that pinned allauth 65.14.3: that person signs in again.
     """
     from allauth.account import app_settings as account_settings
     from allauth.account.authentication import get_authentication_records
@@ -191,7 +220,7 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
         return False
     cutoff = time.time() - account_settings.REAUTHENTICATION_TIMEOUT
     recent = set()
-    for record in get_authentication_records(request):
+    for record in get_authentication_records(request, user):
         if not isinstance(record, dict) or record.get("method") != "socialaccount":
             continue
         at = record.get("at")

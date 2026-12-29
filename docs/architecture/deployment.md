@@ -158,7 +158,7 @@ Exceeding a DRF throttle scope returns `HTTP 429 Too Many Requests`. DRF sets th
 
 **Login lockout (allauth `login_failed`):** `ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`. It is not a DRF throttle and applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/`, which the DRF throttle does not wrap at all. The gate is two rates, both enforced everywhere it applies:
 
-- 10 failed attempts / minute per IP (across any accounts)
+- 10 failed attempts / minute per IP (across any accounts). *Changed in 1.3:* IPv6 addresses are counted per `/64` network.
 - 5 failed attempts / 5 min per account (across any IPs)
 
 **What the client sees:** at login either lockout returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. The wording is identical, so the response doesn't say which rate tripped.
@@ -178,5 +178,5 @@ The password-change endpoints draw on the same budgets and return `HTTP 429 Too 
 
     - **A successful password reset clears it.** The reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) bypasses allauth's own reset flow, so it gets no built-in lockout-clearing. Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly.
 
-        Since 1.2, every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
+        Since 1.2, every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account.
     - **A site admin can clear it directly**, with no reset needed: `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [Admin API](../api/admin-users.md#post-apiv1adminusersidclear-lockout) for the endpoint contract.

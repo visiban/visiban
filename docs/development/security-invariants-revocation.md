@@ -386,9 +386,9 @@ access described in Rule 2.
 - That is the same window as the email-change and provider-connect rules, and the same check an email change on an account with no usable password uses (see the Account email change row, #1932).
 - So a record written while the session was anonymous (for example by a provider sign-in that stopped part way) and kept when the session then signed in by another route, such as the REST login (Django keeps session data across a login), doesn't count for a different account.
 - allauth's provider flow itself signs a signed-in user out before it writes a record, except on the re-authentication round trip (`ProviderReauthStartView`, #2065), which writes one and leaves the user signed in.
-- allauth's `did_recently_authenticate` isn't used because it treats an account with no password or MFA as always recent.
+- allauth's own `did_recently_reauthenticate` isn't used because it never passes an account with no password, which is the account this rule is for.
 - It fails closed: a session with no `socialaccount` record within the window is refused, including one signed in by a REST login, a password login or `force_login`, none of which writes one.
-- allauth has always written the record on a provider sign-in, so a session that signed in through a provider shortly before #1260 shipped still passes inside the window.
+- allauth stores the user beside the records and returns none for anybody else. A record written by a release that pinned allauth 65.14.3 has no user, so someone who signed in just before the upgrade to 1.3 signs in again.
 - The rule raises the bar for a copied session cookie. It isn't a bound on a session holder who first connects a provider identity of their own, since that identity is already a lasting way in (connecting to an account with no usable password isn't recent-auth gated, see the provider-connect rule, and sends the owner a notice).
 - An account with no usable password and no linked identity can never pass, and is pointed to password reset by the refusal message.
 - The refusal is 403 `{"detail": ..., "code": "recent_login_required"}` before any write.
@@ -502,8 +502,9 @@ access described in Rule 2.
 
 - `/accounts/email/` (`accounts/views.py` `VisibanEmailView`) is a Django view behind allauth's `login_required` and accepts sessions only.
 - For an account with a usable password, its "Add" and "Make Primary" actions require a recent reauthentication, since an added address is one password reset looks accounts up by.
-- `VisibanEmailView.post` raises allauth's `ReauthenticationRequired`, which `AccountMiddleware` turns into a redirect to `/accounts/reauthenticate/`.
-- For an account with no usable password, which allauth would treat as always recently authenticated, the same two actions need the recent provider sign-in above (`session_recently_signed_in_by_provider`).
+- `VisibanEmailView.post` checks `accounts/credentials.py` `session_recently_authenticated` and otherwise raises allauth's `ReauthenticationRequired`, which `AccountMiddleware` turns into a redirect to `/accounts/reauthenticate/`.
+- That page confirms the password only: `ACCOUNT_REAUTHENTICATION_METHODS` leaves allauth's emailed code out, so `/accounts/reauthenticate/code/` and its confirm page answer 403 to a signed-in user (`accounts/tests/test_recent_authentication_3599.py`).
+- For an account with no usable password, which has nothing to confirm on that page, the same two actions need the recent provider sign-in above (`session_recently_signed_in_by_provider`).
 - Without one `VisibanEmailView.post` adds an error message and redirects back to the page with nothing added or changed (#1932, `accounts/tests/test_email_change_recent_login.py` `ManageEmailPageRecentLoginTests`).
 - Its other actions (re-send verification, remove) add no address and aren't gated.
 - "Recent" is allauth's own window, `ACCOUNT_REAUTHENTICATION_TIMEOUT` (left at its default, 300 seconds): a sign-in recorded by allauth's flows within that window counts. Those flows are its HTML password login, a social-provider login, a reset from key, or the reauthenticate page.
@@ -555,7 +556,7 @@ access described in Rule 2.
 **Sign-in provider connect:** recent authentication.
 
 - A connected provider is a further way to sign in to the account, so adding one is gated like an email change.
-- For an account with a usable password, a callback that would link a new provider identity requires a recent authentication (allauth's `did_recently_authenticate`, the same window as `/accounts/email/`: `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds; a REST API login records none, so an SPA session is asked).
+- For an account with a usable password, a callback that would link a new provider identity requires a recent authentication (`accounts/credentials.py` `session_recently_authenticated`, the same check and window as `/accounts/email/`: `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds; a REST API login records none, so an SPA session is asked).
 - Otherwise it redirects to `/accounts/reauthenticate/` with `next` set to the provider's connect start, links nothing, and keeps the pending-prompt identity binding for the retry.
 - No connect state is stored for resumption, so an abandoned reauthentication leaves nothing a later one could complete.
 - The check runs after the account-state refusal and applies whenever the provider identity has no stored `SocialAccount` row, including when allauth's email authentication matched the user by email.

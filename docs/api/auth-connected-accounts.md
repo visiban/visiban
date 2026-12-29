@@ -86,7 +86,7 @@ The state lives in the session that started the round trip, so only that browser
 |---|---|---|
 | `authorization_url` | string (URL) | The provider's authorization URL, built from the configured app. |
 
-**Yes, but:** navigate the browser to it. Each call stores a new state; allauth keeps the 10 newest per session.
+**Yes, but:** navigate the browser to it. Each call stores a new state; allauth keeps the 10 newest per session. *Changed in 1.3:* the round trip has to be finished within 10 minutes of this call.
 
 The recent-authentication rule above still applies at the callback. An account with a usable password and no recent authentication is sent to `/accounts/reauthenticate/`. That page and the Continue page after it are served by the backend on its own origin, so the SPA's referrer policy doesn't affect them either.
 
@@ -142,7 +142,7 @@ The callback doesn't return to `return_to` in every case:
 | The account has since been deactivated or has a forced change pending | `FRONTEND_URL` |
 | The user cancels at the provider | `return_to` with `reauth_error=canceled` |
 | The provider reports an error | `return_to` with `reauth_error=failed` |
-| The callback's sign-in state is missing or expired | The backend's own error page |
+| The callback's sign-in state is missing or expired (*changed in 1.3:* it expires 10 minutes after the start) | The backend's own error page |
 
 None of these records anything.
 

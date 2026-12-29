@@ -1044,8 +1044,8 @@ installs have already run them; these are documented instead.
     the filename, and `scripts/check-migration-numbering.sh` does not flag a skipped number.
     Don't add a `0053` to fill the gap (#2013).
 - **allauth pin:** `accounts/0031` and `0033` depend on allauth's
-  `account.0009_emailaddress_unique_primary_email`. 1.1.0 and 1.2 both pin
-  `django-allauth==65.14.3`, which ships it;
+  `account.0009_emailaddress_unique_primary_email`. 1.1.0 and 1.2 pin
+  `django-allauth==65.14.3` and 1.3 pins `65.23.4`. Both ship it, and 65.23.4 adds no migration;
   `accounts/tests/test_migration_upgrade_path_1662.py` fails if a pin change drops it.
 - **Comments in `boards/0119`, `0134` and `0141` overstate the cost of a plain FK
   `AddField` (found by #2620, after the audit above).** `0119` says it emits

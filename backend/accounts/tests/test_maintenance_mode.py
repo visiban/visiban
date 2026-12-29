@@ -510,6 +510,8 @@ class AllauthPathTests(MaintenanceModeBaseTest):
             "/accounts/3rdparty/",
             "/accounts/3rdparty/signup/",
             "/accounts/reauthenticate/",
+            "/accounts/reauthenticate/code/",
+            "/accounts/reauthenticate/code/confirm/",
         ):
             with self.subTest(path=path):
                 self.assertFalse(

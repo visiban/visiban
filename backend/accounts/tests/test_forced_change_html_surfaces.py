@@ -99,6 +99,8 @@ GATED_GET_PATHS = (
     "/accounts/email/",
     "/accounts/3rdparty/",
     "/accounts/reauthenticate/",
+    "/accounts/reauthenticate/code/",
+    "/accounts/reauthenticate/code/confirm/",
     "/admin/",
     "/admin/login/",
 )

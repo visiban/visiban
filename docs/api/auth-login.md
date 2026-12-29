@@ -36,6 +36,8 @@ Returns the configured OAuth providers. No authentication required. The login pa
 
 A failed OAuth (or invite-gated registration) flow redirects the browser to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page shows a message, then strips the parameter from the URL.
 
+*Changed in 1.3:* a provider round trip (sign-in, connect or re-authentication) has to be finished within 10 minutes of starting it. A later return gets the backend's own error page, not an `auth_error` redirect; start again.
+
 | Code | Meaning |
 |---|---|
 | `invite_required` | Invite-only mode is enabled and no invite token was present. |

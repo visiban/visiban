@@ -13,7 +13,6 @@ covered in ``test_forced_change_html_surfaces.py``.
 import time
 from unittest import mock
 
-from allauth.account.internal.flows.login import AUTHENTICATION_METHODS_SESSION_KEY
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework import status
@@ -25,6 +24,7 @@ from accounts.models import PersonalAccessToken, User
 from accounts.tests.provider_sign_in_helpers import (
     link_identity,
     record_provider_sign_in,
+    write_authentication_records,
     sign_in_through_provider,
 )
 
@@ -301,10 +301,10 @@ class _FirstPasswordSessionOnlyCases:
         client.force_login(self.user)
         link_identity(self.user)
         session = client.session
-        session[AUTHENTICATION_METHODS_SESSION_KEY] = [
+        write_authentication_records(session, self.user.pk, [
             {"method": "password", "at": time.time(), "username": "firstpw"},
             {"method": "socialaccount", "at": "not-a-time", "provider": "google", "uid": f"google-{self.user.pk}"},
-        ]
+        ])
         session.save()
 
         self._assert_recent_login_refusal(client.post(self.url, self.body(), format="json"))
