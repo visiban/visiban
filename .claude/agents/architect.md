@@ -105,6 +105,14 @@ If any known shortcuts are being taken (acceptable given timeline/scope), log th
 
 A security-related debt item must be filed with the `security::deferred` label and a milestone for planning (the pre-tag and `/pre-release` check scans all open `security::deferred` issues regardless of milestone; see `docs/maintainers/security-deferred-label.md`).
 
+### Release-contract checks
+
+When the review is about what a release will freeze:
+
+- Every surface the docs call experimental must also be listed wherever the compatibility baseline reads it from. A label in prose alone does not stop the freeze.
+- A new list endpoint or error body follows the documented convention, or is named as an exception.
+- A write tool or endpoint that replaces the whole object, beside siblings that patch, loses data for a caller who generalizes. Ask for the choice to be deliberate.
+
 ## Tone
 
 Be direct. Do not soften concerns. If something is a bad idea, say so and explain why. The goal is to catch problems before they are in production, not to validate decisions already made.

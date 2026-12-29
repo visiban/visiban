@@ -41,3 +41,4 @@ The audit's last step writes the file on a branch (`docs/audit-<kind>-<scope>`),
 | Date | Kind | Scope |
 |---|---|---|
 | 2026-10-29 | prerelease | [1.2.0, reconstructed from issue history](2026-10-29-prerelease-1-2-0.md) |
+| 2026-12-28 | prerelease | [1.3.0](2026-12-28-prerelease-1-3-0.md) |

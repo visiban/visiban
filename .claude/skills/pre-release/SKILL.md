@@ -111,6 +111,8 @@ For each agent below, the prompt must be written for **full codebase audit mode*
 
 The phrasing "public commitment" still applies even after 1.0 — every minor release freezes the API, WS event schema, settings names, and DB migration pattern for that release line.
 
+**A full-codebase prompt must lift the agent's diff-sized budget.** Several agent definitions cap themselves at about 25 tool calls, and a codebase-wide pass stops there with most of its scope unread. State the budget in the prompt (about 80 tool calls or 250k tokens), and give a large area (a security registry, an app's endpoints) to its own agent instead of one agent for all of them. An agent that reports a partial pass is not a clean result: run a follow-up over its "not checked" list before the wave's gate check.
+
 **Only this orchestrator launches agents.** Every prompt sent to `architect`, `security-review`, `ux-design`, or any other agent that itself carries the `Agent` tool must include this line verbatim: "Do not spawn subagents; do the audit directly with Read/Grep/Bash." A two-agent audit has escalated to sixteen because nothing told the agent not to delegate — full-codebase mode makes every scoping cue the agent would normally take from a branch diff absent, so the temptation to fan out further is higher here than in a day-to-day gate. Watch each agent's usage as results come back: one running past ~250k tokens, or about twice its peers in the same wave, is signaling a runaway. Investigate it before trusting its findings, rather than folding them into the report as-is.
 
 ### `security`

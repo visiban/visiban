@@ -114,6 +114,10 @@ When a feature's *behaviour* changes (not just a field rename), the narrative de
 - When a doc tells operators to "restore" or "roll back", confirm the page gives the actual command; a pointer to a procedure that is not documented is a gap.
 - Hard-flag any doc page that still references a feature name, env var, or enum value that grep can no longer find in the current source — that is a guaranteed reader confusion.
 
+### 6.2 Upgrade notes
+
+A change that alters what an existing install or client does (a new interstitial, a new email, a new cap, a narrower response) also needs a line in that release's upgrade pages, not only in the feature page and changelog.
+
 ### 7. Verify the build
 
 ```bash
