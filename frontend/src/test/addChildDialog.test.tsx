@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import AddChildDialog from '../components/Card/AddChildDialog'
 import { addChild, getChildBoardOptions } from '../api/cards'
-import { patchBoard } from '../api/boards'
+import { getBoardFull, patchBoard } from '../api/boards'
 import type { ChildBoardOptions } from '../types'
 import { findFilledAlert, filledAlert } from "./findAlert";
 import { pickOption } from './pickOption'
 
 vi.mock('../api/cards', () => ({ addChild: vi.fn(), getChildBoardOptions: vi.fn() }))
-vi.mock('../api/boards', () => ({ patchBoard: vi.fn() }))
+vi.mock('../api/boards', () => ({ getBoardFull: vi.fn(), patchBoard: vi.fn() }))
 
 const BASE: ChildBoardOptions = {
   fixed_board: null,
@@ -40,6 +40,8 @@ async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // clearAllMocks keeps implementations; a role read left by one test must not answer the next.
+  vi.mocked(getBoardFull).mockReset()
 })
 
 describe('AddChildDialog help links (#2592)', () => {
@@ -252,6 +254,39 @@ describe('AddChildDialog (#2208)', () => {
     vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
     await user.click(screen.getByRole('button', { name: /^Add to / }))
     await waitFor(() => expect(filledAlert()).toHaveTextContent('or ask a board admin to raise the limit.'))
+  })
+
+  const LIMIT = { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }
+
+  it.each([
+    ['is admin of the target board only', () => Promise.resolve({ current_user_role: 'admin' }), 'or raise the limit in Column settings.'],
+    ['is a member of the target board', () => Promise.resolve({ current_user_role: 'member' }), 'or ask a board admin to raise the limit.'],
+    ['cannot be read', () => Promise.reject(new Error('nope')), 'or ask a board admin to raise the limit.'],
+  ])('reads the target board role on a first-child limit refusal: the viewer %s (#3559)', async (_n, read, text) => {
+    vi.mocked(getBoardFull).mockImplementation(read as never)
+    const { user } = setup(BASE)
+    await choose(user, 'Delivery')
+    await user.type(screen.getByLabelText('Title'), 'Child')
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, LIMIT))
+    await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent(text))
+    expect(getBoardFull).toHaveBeenCalledWith(7)
+  })
+
+  it('can be canceled while the role is read, and drops a refusal for a board no longer picked (#3559)', async () => {
+    let answer!: (v: never) => void
+    vi.mocked(getBoardFull).mockImplementation(() => new Promise((res) => { answer = res }))
+    const { user, onClose } = setup(BASE)
+    await choose(user, 'Delivery')
+    await user.type(screen.getByLabelText('Title'), 'Child')
+    vi.mocked(addChild).mockRejectedValueOnce(axiosError(409, LIMIT))
+    await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalled()
+    await choose(user, 'Ops')
+    answer({ current_user_role: 'admin' } as never)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to Ops' })).toBeEnabled())
+    expect(screen.queryByText(/is at its limit/)).not.toBeInTheDocument()
   })
 
   it('a column-limit refusal names the cause and the next step (#3231)', async () => {
