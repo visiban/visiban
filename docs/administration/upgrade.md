@@ -460,6 +460,12 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     If you host your own web client on another origin, add it to that list. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header sign in as before.
 
+!!! note "MCP tokens are created from a signed-in session, and a WebSocket needs `read`"
+    Two rules for personal access tokens changed in 1.2.1. Existing tokens keep their scopes.
+
+    - **MCP scopes** (#3349): a token with `mcp:read` or `mcp:write` is created in **Settings > Access Tokens**. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header. If a script creates MCP tokens, create them in the web app instead.
+    - **WebSockets** (#3348): a scoped token needs `read` as well as `write` for `POST /api/v1/auth/ws-ticket/`. Replace a `write`-only token that a WebSocket client uses. Tokens that hold both, and tokens created before 1.2, work as before.
+
 !!! note "A reactivated account signs in again"
     Since 1.2.1, sessions that predate a deactivation stay signed out after the account is reactivated (#3604). The person signs in again with their password or provider. Nothing changes for accounts that are not deactivated.
 
@@ -1116,8 +1122,8 @@ touched — so it is zero-downtime and requires no operator action.
       [Connected accounts](authentication.md#connected-accounts-and-email-collisions)).
     - **Existing tokens are refused by the MCP server**, which now requires the `mcp:read`
       scope. Any MCP client authenticating with a pre-1.2 token stops connecting after the
-      upgrade — create a new token with `mcp:read` (tick it in Settings > Access Tokens, or call
-      `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`) to reconnect it.
+      upgrade — create a new token with `mcp:read` (tick it in Settings > Access Tokens)
+      to reconnect it.
       The MCP server is also **off by default**: `/mcp` returns `404` until an operator sets
       `MCP_SERVER_ENABLED=true` on the backend. Request throttles are tunable with
       `MCP_THROTTLE_READ_RATE` (default `300/min`), `MCP_THROTTLE_COMPUTE_RATE` (default

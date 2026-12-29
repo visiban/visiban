@@ -213,13 +213,15 @@ Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expire
 
 **Permission:** Requires authentication. A user may have at most 10 active PATs.
 
+An `mcp:read` or `mcp:write` scope is granted from an interactive session only (**changed in 1.2.1**, #3349): sign in to the web app and create the token in **Settings > Access Tokens**. A request authenticated with a token (a pre-1.2 PAT or the login API token) can create a token with the other scopes.
+
 **Request body**
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | Yes | A label for the token (1–64 characters). |
 | `expires_at` | datetime | No | ISO 8601 expiry. Must be in the future and at most 1 year from now. Omit for a non-expiring token. |
-| `scopes` | string[] | No | Scopes to grant. Must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2. |
+| `scopes` | string[] | No | Scopes to grant. Must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2. *(1.2.1+)* `mcp:read` and `mcp:write` need an interactive session. |
 
 ```json
 {
@@ -257,6 +259,7 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 | `400 Bad Request` | `scopes` contains an unrecognized value, or is an empty list |
 | `401 Unauthorized` | Request is not authenticated, or the credential it was authenticated with is no longer valid (for example it was changed or revoked while the request was in flight); a retry with the current credential succeeds |
 | `403 Forbidden` | The request was authenticated with a *scoped* PAT — scoped tokens cannot create tokens (see [Scopes](#scopes)) |
+| `403 Forbidden` | *(1.2.1+)* `scopes` includes `mcp:read` or `mcp:write` and the request was authenticated with a token rather than an interactive session: `{"detail": "Creating a token with an MCP scope is available from an interactive session only."}` |
 
 ---
 
@@ -268,7 +271,7 @@ WebSocket upgrades cannot carry an `Authorization` header from a browser, and th
 
 **Permission:** Requires authentication. Accepts any supported credential — PAT, session token, or session cookie.
 
-A *scoped* PAT must hold `write`: minting a ticket is a `POST`, and the scope baseline is resolved from the path and method (see [Scopes](#scopes)). A `read`-only token therefore cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
+A *scoped* PAT must hold both `read` and `write` (**changed in 1.2.1**, #3348): minting a ticket is a `POST`, which needs `write` (see [Scopes](#scopes)), and the socket it opens delivers board and group events, which need `read`. A token with only one of the two cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
 
 **Request body:** none.
 
@@ -297,7 +300,7 @@ The ticket is bound to the credential that minted it (since 1.2, #1483). If that
 | Status | Reason |
 |---|---|
 | `401 Unauthorized` | Request is not authenticated |
-| `403 Forbidden` | The request was authenticated with a scoped PAT that does not hold `write` |
+| `403 Forbidden` | The request was authenticated with a scoped PAT that does not hold both `read` and `write`. When `read` is missing (1.2.1+), the body is `{"detail": "This token does not carry the scope required for this endpoint."}` |
 | `403 Forbidden` | The request was authenticated by a credential the server cannot re-validate later, so it cannot be bound to a ticket (`"This credential cannot be used to open a WebSocket."`). Session cookies, PATs, and session tokens are always accepted. |
 | `405 Method Not Allowed` | Any method other than `POST` |
 | `429 Too Many Requests` | Per-user rate limit exceeded (60/minute in production) — back off rather than retrying immediately |
@@ -333,7 +336,7 @@ Every Personal Access Token created from 1.2 onward carries an explicit list of 
 | Scope | Required for |
 |---|---|
 | `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API. A `HEAD` request is answered as the `GET` of the same URL, without a body (1.2.1+) |
-| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API |
+| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API. `POST /api/v1/auth/ws-ticket/` also needs `read` (1.2.1+) |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |
 | `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`) |
@@ -368,19 +371,21 @@ For a request authenticated with a PAT:
 
 A scope failure is **`403 Forbidden`**, never `401 Unauthorized`. The credential is valid; only its authority is insufficient, and no amount of re-authenticating will change that. Clients should not retry a `403` with fresh credentials.
 
-The `detail` message names the scope that was missing. It never echoes the scopes the token actually holds.
+The `detail` message names the scope that was missing, except where an endpoint adds its own requirement: a [`ws-ticket`](#post-apiv1authws-ticket) request without `read` gets a general message. It never echoes the scopes the token actually holds.
 
 ### Tokens cannot mint tokens
 
 A scoped token cannot call `POST /api/v1/auth/tokens/` or `DELETE /api/v1/auth/tokens/{id}/`. If it could, a `read`-only token could issue itself an `admin` one and the scope model would mean nothing. A scoped token **may** list tokens (`GET`) if it holds `read`.
 
-Tokens created before 1.2 retain the old behavior here and can still mint and revoke.
+Tokens created before 1.2 retain the old behavior here and can still mint and revoke. Since 1.2.1 they, and the login API token, cannot grant an `mcp:read` or `mcp:write` scope: that takes an interactive session.
 
 ### Session-only account-security endpoints
 
 A few account-security operations ignore token scopes entirely: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
 
 *(1.2.1+)* Creating or rotating a board's public share link (`POST /api/v1/boards/{id}/share/`) also needs a browser session: a token request gets `403` with `code: "session_required"`. A `write` token can still revoke the link with `DELETE`. See [Board sharing](boards.md#board-sharing).
+
+*(1.2.1+)* Creating a token with an `mcp:read` or `mcp:write` scope (`POST /api/v1/auth/tokens/`) needs a browser session too.
 
 ### Scopes never widen access
 

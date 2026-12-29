@@ -26,6 +26,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
 from .email_change import withdraw_unconfirmed_addresses
+from .models import MCP_SCOPES
 
 logger = logging.getLogger(__name__)
 
@@ -252,7 +253,8 @@ def request_is_interactive_session(request) -> bool:
     below, and ``accounts.views.ConnectedAccountDetailView.delete``,
     ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
     call this directly, as enabling a public share link does in
-    ``BoardViewSet.share``), so they all move together.
+    ``BoardViewSet.share``, and ``mcp_scopes_require_session`` below), so they
+    all move together.
 
     The check is positive. On a DRF request the authenticator that accepted
     the credentials (``request.successful_authenticator``) must be a
@@ -279,6 +281,22 @@ def request_is_interactive_session(request) -> bool:
     if request.auth is not None:
         return False
     return isinstance(request.successful_authenticator, SessionAuthentication)
+
+
+MCP_SCOPE_SESSION_REQUIRED_MESSAGE = (
+    "Creating a token with an MCP scope is available from an interactive session only."
+)
+
+
+def mcp_scopes_require_session(request, scopes) -> bool:
+    """True when *scopes* include an ``mcp:*`` scope and *request* is not an interactive session (#3349).
+
+    An agent credential is issued deliberately, by a signed-in person. The MCP
+    transport does not accept a token without scopes, and the same tokens do
+    not grant an MCP scope to a new one. The check is the positive session test
+    above, so an authenticator this module does not know is refused too.
+    """
+    return bool(MCP_SCOPES.intersection(scopes)) and not request_is_interactive_session(request)
 
 
 PROVIDER_DISCONNECT_SESSION_REQUIRED_MESSAGE = (
