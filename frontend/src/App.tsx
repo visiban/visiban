@@ -14,6 +14,7 @@ import { NavDrawerContext, ShellNavDataContext } from "./contexts/ShellNavContex
 import type { NavDrawerValue } from "./contexts/ShellNavContext";
 import { useLoadShellNavData } from "./hooks/useLoadShellNavData";
 import { ThemeServerSync } from "./context/ThemeServerSync";
+import { NavigationGuardProvider } from "./contexts/NavigationGuardProvider";
 import LoginPage from "./components/Auth/LoginPage";
 import ForceChangePasswordModal from "./components/Auth/ForceChangePasswordModal";
 import ForceRenameUsernameModal from "./components/Auth/ForceRenameUsernameModal";
@@ -243,6 +244,7 @@ export default function App() {
   const forcedChangePending = !!user && (user.must_change_password || user.must_change_username);
 
   return (
+    <NavigationGuardProvider>
     <InstanceFlagsContext.Provider value={flags}>
     {/* One shared toast region for the whole app (#2060, #1438; frontend/CLAUDE.md § Toasts). */}
     <ToastProvider>
@@ -338,6 +340,7 @@ export default function App() {
     </Routes>
     </ToastProvider>
     </InstanceFlagsContext.Provider>
+    </NavigationGuardProvider>
   );
 }
 

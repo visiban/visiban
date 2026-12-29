@@ -15,6 +15,10 @@ Open your avatar menu at the right of the header and choose **Settings**.
 
 **Usernames** are unique regardless of case: if someone is already `alice`, you can't become `Alice`. You can re-case your own username. Renaming yourself is rate-limited the same way as the forced username change.
 
+### Leaving with unsaved changes
+
+Edits on this page are kept only once you choose **Save profile**. If you go somewhere else first, Settings asks before it drops them: **Cancel** keeps you on the page with your edits, **Discard** leaves without them. <span class="vb-version" title="Changed in 1.3">1.3+</span> It asks for another settings section, any link in the header or navigation drawer, the command palette, a notification, browser **Back** or <kbd>Esc</kbd>. It asks in the same way while a new [access token](personal-access-tokens.md) is still on screen, because the token can't be shown again. Closing or reloading the tab shows your browser's own warning. Signing out doesn't ask.
+
 ## Change your email address
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>

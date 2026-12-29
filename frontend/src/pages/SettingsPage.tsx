@@ -20,6 +20,8 @@ import {
   Button, InlineConfirm, PageHeading, SettingsCard, SettingsLayout, SaveBar, Field, SettingTwoSwitchHeader, SettingTwoSwitchRow, SettingSwitchRow, Switch,
 } from "../components/Page";
 import type { SettingsSection } from "../components/Page";
+import { useNavDrawer } from "../contexts/ShellNavContext";
+import { useNavigationGuard } from "../contexts/navigationGuard";
 import { focusSurvivor } from "../utils/focusSurvivor";
 
 declare const __APP_VERSION__: string;
@@ -244,6 +246,8 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
   // Reports unsaved edits to the page's leave guard; unmounting (a confirmed Discard) clears it.
   useEffect(() => {
+    // Editing again after a save cancels the return it scheduled: the new edits aren't saved.
+    if (dirty && leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
     onUnsavedChange?.(dirty);
     return () => onUnsavedChange?.(false);
   }, [dirty, onUnsavedChange]);
@@ -1446,12 +1450,21 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
   }, [navigate, searchParams, location.state]);
 
   // Leave guard: the open section reports unsaved Profile edits or a reveal-once token here.
-  // Leaving (another section, Escape, closing the tab) asks first instead of dropping them.
+  // Leaving (another section, a link anywhere in the app, Back, Escape, closing the tab) asks first
+  // instead of dropping them. `leaving` holds what to do once the person confirms.
   const unsavedRef = useRef<{ profile: boolean; token: boolean }>({ profile: false, token: false });
-  const [leaving, setLeaving] = useState<{ kind: "section"; id: string } | { kind: "leave" } | null>(null);
-  const setProfileUnsaved = useCallback((v: boolean) => { unsavedRef.current.profile = v; }, []);
-  const setTokenUnsaved = useCallback((v: boolean) => { unsavedRef.current.token = v; }, []);
+  const [leaving, setLeaving] = useState<{ proceed: () => void } | null>(null);
+  const returnFocusRef = useRef<Element | null>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
+  const drawer = useNavDrawer();
   const hasUnsaved = () => unsavedRef.current.profile || unsavedRef.current.token;
+  const setUnsaved = useCallback((kind: "profile" | "token", v: boolean) => {
+    unsavedRef.current[kind] = v;
+    // Saved, discarded or dismissed while the prompt was up: there is nothing left to ask about.
+    if (!unsavedRef.current.profile && !unsavedRef.current.token) setLeaving(null);
+  }, []);
+  const setProfileUnsaved = useCallback((v: boolean) => setUnsaved("profile", v), [setUnsaved]);
+  const setTokenUnsaved = useCallback((v: boolean) => setUnsaved("token", v), [setUnsaved]);
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (unsavedRef.current.profile || unsavedRef.current.token) { e.preventDefault(); e.returnValue = ""; }
@@ -1459,6 +1472,13 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
+  const askToLeave = (proceed: () => void) => {
+    // Kept from the first ask: a second one while the prompt shows would remember the prompt's own button.
+    if (!leaving) returnFocusRef.current = drawer?.open ? drawer.menuButtonRef.current : document.activeElement;
+    // The drawer is modal and closes on a route change, which is not happening: it would cover the prompt.
+    drawer?.setOpen(false);
+    setLeaving({ proceed });
+  };
   const goBack = () => {
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
@@ -1466,23 +1486,24 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     void navigate(from ?? "/", { replace: true });
   };
   const confirmLeave = () => {
-    const target = leaving;
+    // Confirmed, so the work counts as dropped from here on and the guards below let `proceed` through.
+    unsavedRef.current = { profile: false, token: false };
     setLeaving(null);
-    if (target?.kind === "section") {
-      const next = new URLSearchParams(searchParams);
-      next.set("tab", target.id);
-      setSearchParams(next, { replace: true });
-    } else if (target) {
-      goBack();
-    }
+    leaving?.proceed();
   };
-
+  const cancelLeave = () => {
+    setLeaving(null);
+    const el = returnFocusRef.current;
+    // The control that asked may be gone (a palette result) or never have been one (browser Back).
+    if (el instanceof HTMLElement && el !== document.body && el.isConnected) el.focus();
+    else headingRef.current?.focus();
+  };
   useEscapeStack(() => {
     const el = document.activeElement as HTMLElement | null;
     const tag = el?.tagName;
     // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.getAttribute("role") === "combobox") return false;
-    if (hasUnsaved()) { setLeaving({ kind: "leave" }); return; }
+    if (hasUnsaved()) { askToLeave(goBack); return; }
     goBack();
   }, 0);
 
@@ -1497,6 +1518,18 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     { id: "about", label: "About", group: "Visiban", keywords: ["version", "license"], render: () => <AboutTab /> },
   ];
 
+  const sectionIn = (search: string) => {
+    const id = new URLSearchParams(search).get("tab");
+    return sections.some((s) => s.id === id) ? id : connectResult ? "security" : "profile";
+  };
+  useNavigationGuard((to, proceed) => {
+    if (!hasUnsaved()) return false;
+    // A link back to the section on screen (the drawer's Settings row) drops nothing.
+    if (to?.pathname === location.pathname && sectionIn(to.search) === sectionIn(location.search)) return false;
+    askToLeave(proceed);
+    return true;
+  });
+
   return (
     <div className="h-full bg-sunken flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Settings" }]} />
@@ -1505,7 +1538,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
         {/* h2 under the app shell, whose header owns the h1 (#2473). */}
         <SettingsLayout
           title={
-            <div className="flex flex-col gap-4">
+            <div ref={headingRef} tabIndex={-1} className="flex flex-col gap-4 focus:outline-none">
               <PageHeading title="Your settings" description="Your account, how Visiban notifies you, and how it looks." />
               {leaving && (
                 <InlineConfirm
@@ -1515,7 +1548,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
                   actionLabel="Discard"
                   actionTestId="leave-discard"
                   onConfirm={confirmLeave}
-                  onCancel={() => setLeaving(null)}
+                  onCancel={cancelLeave}
                 />
               )}
             </div>
@@ -1525,7 +1558,11 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
           defaultId={connectResult ? "security" : undefined}
           onBeforeSelect={(id) => {
             if (!hasUnsaved()) return true;
-            setLeaving({ kind: "section", id });
+            askToLeave(() => {
+              const next = new URLSearchParams(searchParams);
+              next.set("tab", id);
+              setSearchParams(next, { replace: true });
+            });
             return false;
           }}
         />
