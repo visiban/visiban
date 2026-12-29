@@ -522,7 +522,7 @@ the frontend Deployment's (chart 0.7.0, #1224) are overridable:
 | `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
 | `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. Not read when `postgresql.subchartEnabled` is true. |
 | `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
-| `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment. `101` is `nginx:1.27-alpine`'s built-in `nginx` user/group. |
+| `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment. `101` is `nginx:1.30-alpine`'s built-in `nginx` user/group. |
 | `frontend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `frontend` container. |
 
 All three blocks are passed through with `toYaml`, like `backend.resources` —
@@ -552,12 +552,12 @@ drop on every rendered pod, with no exclusions.
     publish `-p 80:8080`. The production Compose file is unaffected: its `frontend-build`
     job only copies the static files into a volume served by the stock `nginx` service on 80/443.
 
-    `nginx:1.27-alpine` cannot bind a port below 1024 as the non-root
+    `nginx:1.30-alpine` cannot bind a port below 1024 as the non-root
     `frontend.securityContext.pod.runAsUser` without `CAP_NET_BIND_SERVICE` —
     and that capability is not usable here either: Docker/containerd's
     runc-based container runtimes do not add a capability to an already
     non-root process's effective/ambient set from `capabilities.add` alone
-    (verified empirically against `nginx:1.27-alpine`, #1224), so the process
+    (verified empirically against `nginx:1.30-alpine`, #1224), so the process
     can never actually use it. The frontend container's own listen port moved
     to 8080 to sidestep this entirely — a non-privileged port needs no
     capability. This does **not** change the frontend **Service**'s port

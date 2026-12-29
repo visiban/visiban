@@ -360,6 +360,9 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
+!!! note "nginx 1.30"
+    The frontend image and the `nginx` service in `docker-compose.prod.yml` move from `nginx:1.27-alpine` to `nginx:1.30-alpine`. On Compose, update your checkout and recreate the `nginx` container as described under the request log format below. If you build your own frontend image, base it on 1.30 too.
+
 !!! note "Compose: a fresh start no longer stops with `PermissionError` on `/app/staticfiles`"
     Backend images up to 1.2.0 did not create `/app/staticfiles` or `/app/media`, so Docker created both volumes owned by `root` and `backend-init` could stop with `PermissionError`. The 1.2.1 image creates them (#2463). Docker leaves the owner of a volume that already holds files as it is. If `backend-init` still reports `PermissionError` after the upgrade, give both volumes to uid 1001 once, then repeat the command that failed:
 
@@ -1762,7 +1765,7 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     shell alias built from an older NOTES output needs updating by hand.
 
     **What could break:** a custom frontend image built on something other
-    than `nginx:1.27-alpine`, or one that writes somewhere other than
+    than `nginx:1.30-alpine`, or one that writes somewhere other than
     `/var/cache/nginx`, `/run` or `/tmp`, may fail to start under a read-only
     root filesystem or may not have the `101:101` `nginx` user/group this
     chart defaults to. Verify an overridden `frontend.image` against a staging
