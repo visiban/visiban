@@ -4,8 +4,9 @@ The tool speaks MCP's vocabulary (#512): the dimension is named by field name
 and the owner by username, never by an internal id.
 """
 import json
+from unittest.mock import patch
 
-from boards.models import CardActivity, CardDimensionPlan, CustomFieldDefinition
+from boards.models import BoardMembership, CardActivity, CardDimensionPlan, CustomFieldDefinition
 from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
 
 from .test_mcp_crud import CrudToolsTestCase
@@ -42,10 +43,6 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
         listed = self._call("list_cards", self.write_token, board_id=self.board.id)
         row = next(c for c in listed if c["id"] == self.card.id)
         self.assertEqual(row["dimension_plans"], result["dimension_plans"])
-        # A full replace: omitted arguments clear, all empty removes the plan.
-        cleared = self._call("set_dimension_plan", self.write_token, card_id=self.card.id, field="Security")
-        self.assertEqual(cleared["dimension_plans"], [])
-        self.assertFalse(CardDimensionPlan.all_objects.exists())
 
     def test_a_plan_hidden_by_turning_dimension_off_is_neither_shown_nor_writable(self):
         """#3488: the row is kept, but no MCP surface sees it until Dimension is on again."""
@@ -81,6 +78,107 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
         self.assertIsNone(result["dimension_plans"][0]["owner"])
         self.assertIsNone(CardDimensionPlan.objects.get(card=self.card).owner_id)
 
+    def _plan(self, **arguments):
+        return self._call(
+            "set_dimension_plan", self.write_token, card_id=self.card.id, field="Security", **arguments,
+        )
+
+    def _stored(self):
+        plan = CardDimensionPlan.objects.get(card=self.card)
+        return (plan.owner_id, plan.next_action, plan.target_date and str(plan.target_date))
+
+    def _full_plan(self):
+        self._plan(owner=self.user.username, next_action="Book review", target_date="2026-12-01")
+        return (self.user.id, "Book review", "2026-12-01")
+
+    def _state(self):
+        self.card.refresh_from_db()
+        history = CardActivity.objects.filter(card=self.card, event_type__startswith="dimension_").count()
+        return (self.card.version, self.card.updated_at, history)
+
+    def test_each_argument_alone_keeps_the_other_two(self):
+        """#3597: omitted means unchanged, as on update_card."""
+        owner_id, action, date = self._full_plan()
+        other = self._add_member("member")
+        self._plan(next_action="Chase")
+        self.assertEqual(self._stored(), (owner_id, "Chase", date))
+        self._plan(target_date="2026-12-15")
+        self.assertEqual(self._stored(), (owner_id, "Chase", "2026-12-15"))
+        result = self._plan(owner=other.username)
+        self.assertEqual(self._stored(), (other.id, "Chase", "2026-12-15"))
+        self.assertEqual(result["dimension_plans"][0]["next_action"], "Chase")
+
+    def test_empty_string_clears_only_that_argument(self):
+        owner_id, action, date = self._full_plan()
+        for argument, expected in (
+            ("owner", (None, action, date)),
+            ("next_action", (owner_id, "", date)),
+            ("target_date", (owner_id, action, None)),
+        ):
+            with self.subTest(argument=argument):
+                self._full_plan()
+                self._plan(**{argument: ""})
+                self.assertEqual(self._stored(), expected)
+
+    def test_null_is_the_same_as_omitted(self):
+        stored = self._full_plan()
+        before = self._state()
+        result = self._plan(owner=None, next_action=None, target_date=None)
+        self.assertNotIn("error", result)
+        self.assertEqual(self._stored(), stored)
+        self.assertEqual(self._state(), before)
+
+    def test_clearing_all_three_removes_the_plan(self):
+        for together in (True, False):
+            with self.subTest(together=together):
+                self._full_plan()
+                if together:
+                    result = self._plan(owner="", next_action="", target_date="")
+                else:
+                    self._plan(owner="")
+                    self._plan(next_action="")
+                    result = self._plan(target_date="")
+                self.assertEqual(result["dimension_plans"], [])
+                self.assertFalse(CardDimensionPlan.all_objects.exists())
+
+    def test_no_argument_changes_nothing_and_returns_the_card(self):
+        for planned in (False, True):
+            with self.subTest(planned=planned):
+                if planned:
+                    self._full_plan()
+                before = self._state()
+                with patch("boards.broadcast.broadcast_board_event") as broadcast, \
+                        self.captureOnCommitCallbacks(execute=True):
+                    result = self._plan()
+                broadcast.assert_not_called()
+                self.assertEqual(self._state(), before)
+                # Nothing was broadcast, but the tool still renders the card.
+                self.assertEqual((result["id"], result["version"]), (self.card.id, before[0]))
+                self.assertEqual(len(result["dimension_plans"]), int(planned))
+                self.assertEqual(CardDimensionPlan.all_objects.count(), int(planned))
+
+    def test_an_owner_who_is_no_longer_assignable_is_kept(self):
+        member = self._add_member("member")
+        self._plan(owner=member.username, next_action="Chase")
+        BoardMembership.objects.filter(board=self.board, user=member).delete()
+        result = self._plan(next_action="Chase again")
+        self.assertNotIn("error", result)
+        self.assertEqual(self._stored(), (member.id, "Chase again", None))
+
+    def test_a_refused_argument_changes_none_of_the_others(self):
+        stored = self._full_plan()
+        for arguments, name in (
+            ({"owner": "no-such-user", "next_action": "New"}, "owner"),
+            ({"target_date": "not-a-date", "next_action": "New"}, "target_date"),
+            ({"next_action": "x" * 201}, "next_action"),
+            ({"next_action": "a\x00"}, "next_action"),
+        ):
+            with self.subTest(name=name):
+                result = self._plan(**arguments)
+                self.assertEqual(result["error"]["code"], "validation_error", result)
+                self.assertIn(name, result["error"]["errors"])
+                self.assertEqual(self._stored(), stored)
+
     def test_empty_target_date_clears_it_and_a_malformed_one_is_still_refused(self):
         self._call(
             "set_dimension_plan", self.write_token, card_id=self.card.id, field="Security",
@@ -88,10 +186,11 @@ class SetDimensionPlanToolTests(CrudToolsTestCase):
         )
         result = self._call(
             "set_dimension_plan", self.write_token, card_id=self.card.id, field="Security",
-            next_action="Chase", target_date="",
+            target_date="",
         )
         self.assertIsNone(result["dimension_plans"][0]["target_date"])
         self.assertIsNone(CardDimensionPlan.objects.get(card=self.card).target_date)
+        self.assertEqual(result["dimension_plans"][0]["next_action"], "Chase")
         # All three empty removes the plan, as documented.
         gone = self._call(
             "set_dimension_plan", self.write_token, card_id=self.card.id, field="Security",

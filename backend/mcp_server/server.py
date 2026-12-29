@@ -750,9 +750,10 @@ def build_mcp_server():
             "Set a card's plan for one dimension field, named by `field` (the field's "
             "name on the card's board; a card's planned dimensions are listed in its "
             "dimension_plans): owner (an assignable board member's username), "
-            "next_action (up to 200 characters) and target_date (YYYY-MM-DD). A full "
-            "replace: an omitted argument is cleared, owner omitted or empty leaves the "
-            "plan without an owner, and all three empty removes the plan. Each changed "
+            "next_action (up to 200 characters) and target_date (YYYY-MM-DD). Only the "
+            "arguments you send are changed: an omitted (or null) one is left as it is, "
+            "and an empty string clears it. A plan with all three cleared is removed, "
+            "and a call with none of the three changes nothing. Each changed "
             "part is recorded in the card's history. Returns the updated card, with the "
             "plan in dimension_plans. Requires admin or member board role (members: own "
             "cards only) and the mcp:write scope."
@@ -761,7 +762,7 @@ def build_mcp_server():
     @_throttled()
     async def set_dimension_plan(
         card_id: int, field: str, owner: str | None = None,
-        next_action: str = "", target_date: str | None = None,
+        next_action: str | None = None, target_date: str | None = None,
     ) -> _TOOL_RESULT:
         denial = await _deny_write()
         if denial is not None:

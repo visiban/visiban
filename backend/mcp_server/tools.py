@@ -1299,22 +1299,23 @@ def block_card(*, card_id, reason, until=None):
         return _error_payload(exc)
 
 
-def set_dimension_plan(*, card_id, field, owner=None, next_action="", target_date=None):
-    """Replace a card's plan for one dimension (#2704).
+def set_dimension_plan(*, card_id, field, owner=None, next_action=None, target_date=None):
+    """Change the named parts of a card's plan for one dimension (#2704).
 
-    The same serializer and service as ``PUT .../cards/{id}/dimension-plans/
-    {field_id}/`` (#1922): the role and ownership gate, owner scoped to the
-    board's assignable members, the history rows (#2703), the version bump and
-    the ``card.updated`` frame. A full replace: an omitted argument is cleared,
-    and all three empty removes the plan.
+    The same serializer and service as ``PATCH .../cards/{id}/dimension-plans/
+    {field_id}/`` (#1922, #3479): the role and ownership gate, owner scoped to
+    the board's assignable members, the history rows (#2703), the version bump
+    and the ``card.updated`` frame. Like :func:`update_card`, an omitted
+    (``None``) argument is left as stored (#3597); ``""`` clears it. A plan with
+    all three cleared is removed, and a call that changes nothing writes and
+    broadcasts nothing. The kept parts go to the service as ``UNCHANGED``, so it
+    reads them under the card lock. REST ``PUT`` stays a full replace.
 
     MCP vocabulary, not REST's (#512): ``field`` is the dimension field's name
     on the card's board (unique per board, like a label name) and ``owner`` is
     a username resolved by :func:`_assignable_member_id`, so no tool asks an
-    agent for an internal user or field id. ``owner`` omitted or ``""`` leaves
-    the plan without an owner (the full-replace rule above). A name that is not
-    a dimension field on the card's board is ``not_found``, never another
-    board's field.
+    agent for an internal user or field id. A name that is not a dimension field
+    on the card's board is ``not_found``, never another board's field.
     """
     from boards.models import CustomFieldDefinition  # noqa: PLC0415
     from boards.serializers import DimensionPlanWriteSerializer  # noqa: PLC0415
@@ -1331,17 +1332,22 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action="", target_dat
         ).first()
         if definition is None:
             raise card_services.ObjectNotFound()
-        submitted = {"next_action": next_action or ""}
-        if owner:
+        # Only what the agent sent; a key left out is kept (partial=True).
+        submitted = {}
+        if next_action is not None:
+            submitted["next_action"] = next_action
+        if owner == "":
+            submitted["owner_id"] = None
+        elif owner is not None:
             owner_id = _assignable_member_id(board, owner)
             if owner_id is None:
                 raise ValidationFailed({"owner": [_ASSIGNEE_NOT_FOUND]})
             submitted["owner_id"] = owner_id
-        if target_date:
-            # "" means "no date", like an empty owner (full replace); anything
-            # else, malformed included, still goes to the serializer.
-            submitted["target_date"] = target_date
-        body = DimensionPlanWriteSerializer(data=submitted, context={"board": board})
+        if target_date is not None:
+            # "" means "no date"; anything else, malformed included, still goes
+            # to the serializer.
+            submitted["target_date"] = target_date or None
+        body = DimensionPlanWriteSerializer(data=submitted, context={"board": board}, partial=True)
         if not body.is_valid():
             # The serializer also refuses an inactive account; report it under
             # the argument the agent sent, with the same uniform message.
@@ -1351,11 +1357,12 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action="", target_dat
                 body_errors["owner"] = [_ASSIGNEE_NOT_FOUND]
             raise ValidationFailed(body_errors)
         render = _BroadcastRender(board)
+        kept = card_services.UNCHANGED
         card_services.set_dimension_plan(
             actor=user, board=board, role=role, card_id=card_id, field=definition,
-            owner=body.validated_data.get("owner"),
-            next_action=body.validated_data.get("next_action", ""),
-            target_date=body.validated_data.get("target_date"),
+            owner=body.validated_data.get("owner", kept),
+            next_action=body.validated_data.get("next_action", kept),
+            target_date=body.validated_data.get("target_date", kept),
             render=render.card,
         )
         return render.tool_card
