@@ -1,6 +1,6 @@
 # Read and transport rules
 
-This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods.
+This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds, request methods and request logs.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -668,3 +668,44 @@ none can opt out.
 - The body of a streaming response runs after the middleware has returned, so it must not branch on the method.
 
 Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.
+
+## Rule 32: A request log holds a route-shaped path, never the URL as sent
+
+*Since 1.2.1 and 1.3.* A request line, and a log record from a request logger,
+holds a route-shaped path. A path segment is written as sent only when it is a
+fixed word or a plain integer id. Any other segment is `*`, or the rest of the
+path is cut to `*`. The query string and the referrer are left out. When no path
+can be worked out, none is written.
+
+Why it is a rule: some URLs carry a credential (share links, invite links,
+email-confirmation and password-reset keys, WebSocket tickets). Logs are read
+and copied by more people than may use those credentials.
+
+The shared implementation for the backend is `visiban/request_log.py`
+(`route_shape`, `shape_text`). `BoardsConfig.ready()` in `boards/apps.py` calls
+`install()`, so it covers every way of starting a process that loads Django.
+nginx can't call it, so each nginx config has its own map and log format. The
+nginx paths below are relative to the repository root.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Daphne access log, HTTP and WebSocket lines, the analytics process and MCP included | `daphne/server.py` `Server.log_action` (Daphne package) | `visiban/request_log.py` `_wrap_log_action`: passes on only `ACTION_FIELDS`, with the path through `route_shape` |
+| `runserver` request lines | The same `Server.log_action`; `django.server` for the WSGI development server | `_wrap_log_action`; `RequestPathFilter` |
+| Django, Channels and Daphne request loggers, tracebacks included | The loggers named in `visiban/request_log.py` `REQUEST_LOGGERS` | `RequestPathFilter` |
+| JSON log format (`LOG_FORMAT=json`) | `visiban/log_format.py` `JsonFormatter.format` | A request is written as its method and URL pattern; a traceback from any logger goes through `shape_text` |
+| nginx, Compose with TLS | `nginx/app.conf.template`, every `server` block | `map $visiban_log_path`, `log_format visiban`, `access_log`; `error_log` at `emerg` |
+| nginx, Compose over HTTP | `nginx/app-http.conf.template` | The same |
+| nginx, frontend image | `frontend/nginx.default.conf` | The same |
+| nginx, Helm | `helm/visiban/templates/frontend-configmap.yaml` | The same |
+
+- A new route needs no entry in the backend. A new first path segment needs one in the map of all four nginx configs; until then nginx writes `/*` for it.
+- A new logger that writes a request path is added to `REQUEST_LOGGERS`, or writes `route_shape(path)` itself.
+- A new server, proxy or nginx `server` block that ships with Visiban uses the same format.
+- nginx error lines quote the request and the referrer in a fixed format, so a `server` block writes them only at `emerg`.
+
+Tests: `boards/tests/test_request_log.py` covers the shaping, the filter, the
+JSON traceback, every route with a parameter and a real Daphne process.
+`boards/tests/test_request_log_nginx.py` checks that the four configs agree and
+runs their map against every route. `scripts/check-nginx-security-headers.sh
+--runtime` reads the log of a running nginx, and section 4h of
+`scripts/helm-structure-check.sh` checks the rendered chart.
