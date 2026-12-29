@@ -122,6 +122,8 @@ describe('column header', () => {
     // #2926: a marker with a count pill on the one header line; the words move to the tooltip and the sentence.
     expect(screen.getByTestId('column-entry-unmet').textContent).toBe('2')
     expect(screen.getByTestId('column-entry-unmet').className).toContain('text-warning-on-tint')
+    // #3613: a count the user reads is never under the 12px minimum.
+    expect(screen.getByTestId('column-entry-unmet').className).toContain('text-xs')
     const line = screen.getByTestId('column-entry-line')
     expect(line).toHaveAttribute('data-entry-mode', 'block')
     expect(line.querySelector('[data-status-icon="lock"]')).not.toBeNull()

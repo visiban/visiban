@@ -774,7 +774,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               >
                 <EntryModeGlyph mode={entryLine.mode} size={12} />
                 {entryUnmet > 0 && (
-                  <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-[9px] font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
+                  <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-xs font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
                 )}
               </span>
             )}

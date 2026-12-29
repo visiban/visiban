@@ -4102,7 +4102,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           {canComment && canModifyChecklistItem(item) && (
                             <button type="button"
                               onClick={() => handleDeleteChecklistItem(item.id)}
-                              className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-faint hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+                              className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
                               title="Remove item"
                               aria-label="Remove item"
                             >
