@@ -11,7 +11,7 @@
 **What is true today:**
 
 - Uploads go through Django's `FileSystemStorage` to `MEDIA_ROOT`, on a `ReadWriteOnce` volume in the Helm chart.
-- Object storage is not built in, tested or supported. That includes the settings recipe in the [scaling guide](../architecture/scaling.md#attachment-storage).
+- Object storage is not built in, tested or supported. The [scaling guide](../architecture/scaling.md#attachment-storage) gives no settings for it.
 - A `ReadWriteMany` storage class already allows several replicas on several nodes with no code change, where the cluster offers one.
 
 **Options considered:**
@@ -25,6 +25,7 @@
 
 - A dependency review of `django-storages` and `boto3` (license, size, maintenance).
 - Migration of existing files, orphan cleanup, backup and restore, and the chart and Compose settings.
+- Attachment downloads keep going through Visiban's own `/media/` route, under the same access rules as today. This is a design requirement.
 - Whether it shares a configuration shape with the snapshot storage extension point planned in #207.
 
 **Yes, but:** A leaves clusters without a `ReadWriteMany` class limited to replicas on one node.

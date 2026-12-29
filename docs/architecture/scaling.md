@@ -196,34 +196,7 @@ By default uploads live on the container's local filesystem (`MEDIA_ROOT`). With
 **Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes. That needs no code change.
 
 !!! warning "Not supported"
-    Object storage is not built in, tested or supported, and that includes the settings below. [ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed) records the options (#1466).
-
-```python
-# settings.py — add django-storages (Django 5 uses STORAGES, not DEFAULT_FILE_STORAGE)
-STORAGES["default"]["BACKEND"] = "storages.backends.s3boto3.S3Boto3Storage"
-AWS_STORAGE_BUCKET_NAME = os.environ["AWS_STORAGE_BUCKET_NAME"]
-AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL")  # For MinIO / R2
-AWS_S3_FILE_OVERWRITE = False
-AWS_DEFAULT_ACL = None  # Private by default
-```
-
-```bash
-pip install django-storages boto3
-```
-
-**MinIO for self-hosters who want S3 compatibility without AWS:**
-
-```yaml
-# docker-compose.yml addition
-minio:
-  image: minio/minio
-  command: server /data --console-address ":9001"
-  environment:
-    MINIO_ROOT_USER: visiban
-    MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
-  volumes:
-    - minio_data:/data
-```
+    Object storage is not built in, tested or supported. [ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed) records the options (#1466).
 
 **When to act:** before adding a second backend replica. Use shared storage (a `ReadWriteMany` volume or NFS).
 
