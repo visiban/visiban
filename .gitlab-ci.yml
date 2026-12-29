@@ -7150,8 +7150,9 @@ cleanup-merged-branches:
     - |
       # grep -v exits 1 when no lines match (all merged branches already gone).
       # The || true prevents pipefail from killing the job in that success case.
+      # release/X.Y branches start at a tag on main, so they count as merged; keep them.
       merged=$(git branch -r --merged origin/main \
-        | { grep -v 'origin/main$\|origin/HEAD\|origin/gh-pages' || true; } \
+        | { grep -v 'origin/main$\|origin/HEAD\|origin/gh-pages\|origin/release/' || true; } \
         | sed 's|origin/||' \
         | xargs)
       if [ -z "$merged" ]; then

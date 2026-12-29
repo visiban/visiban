@@ -381,7 +381,14 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
   runs). A failed guard-status lookup fails the `main` `docs-build` job instead of skipping.
 - **A refusal caused by the guard's own job lists needs a new tag.** That covers a renamed
   required job and a new `manual` job missing from the exemptions. The guard reads its lists
-  from the tagged commit, so fix them on `main` and cut a **new** tag.
+  from the tagged commit, so fix them on `main` and cut a **new** tag. A patch release from a
+  `release/X.Y` branch cannot do that; see the next bullet.
+- **A refused patch release reuses its version.** The next patch number needs a green guard on
+  this one, and a commit on top of the refused head moves the merge request's diff start. If
+  nothing was published: delete the tag, rebuild one branch from the previous release tag with new
+  commits (carrying any fix), and release the same number. Steps, including the protection
+  changes, are under "Recovering a refused patch release" in
+  `docs/maintainers/known-ci-failures.md`.
 
 ## Cutting a patch from a release branch
 

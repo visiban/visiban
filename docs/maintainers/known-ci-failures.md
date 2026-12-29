@@ -465,7 +465,8 @@ Treat the refusal as an open incident, not a quiet failure.
 
 **What to do:** fix the cause from the table below, then retry the guard job in the same tag
 pipeline. GitLab re-runs the publish jobs it skipped, under the same tag, and nothing needs
-re-tagging. If the release has to be abandoned instead:
+re-tagging. If the release has to be abandoned instead (for a patch release from a `release/X.Y`
+branch, follow [Recovering a refused patch release](#recovering-a-refused-patch-release)):
 
 1. Delete the GitLab Release and the tag. The mirrors carry the deletion.
 2. Reopen the milestone if it was closed.
@@ -473,6 +474,30 @@ re-tagging. If the release has to be abandoned instead:
    pipeline's `pages` after the guard, and `main` leaves it out until then (#1997, #2398). The
    snapshot itself is in the release commit; revert it with the rest of the release.
 4. Cut a new version once `main` is green.
+
+### Recovering a refused patch release
+
+A patch line cannot skip a number or fix forward. For `vX.Y.(Z+1)` the guard requires a protected
+`vX.Y.Z` tag with a green guard, which a refused `vX.Y.Z` does not have. A fix committed on top of
+the refused head fails too: that head is already in `release/X.Y`, so the new merge request's diff
+starts there and not at `vX.Y.(Z-1)`. Release the same version number again instead.
+
+**Reuse a version only if nothing was published under it.** Check that no publish job in the
+refused tag's pipeline succeeded, and that there is no GitLab Release, image or chart for it. A
+published artifact must never be replaced by different content under the same version.
+
+1. Delete the tag `vX.Y.Z`. It is protected, so `git push` cannot remove it: a Maintainer deletes it
+   in **Code > Tags**. Check that the mirrors dropped it too, and delete local copies
+   (`git tag -d vX.Y.Z`).
+2. Create one new branch from the previous release tag, `vX.Y.(Z-1)`. Put the whole release and
+   the fix on it as new commits (`git cherry-pick` is fine). Do not merge or branch from the
+   refused head or from `release/X.Y`.
+3. Open one new merge request into `release/X.Y` and continue from step 5 of "Cutting a patch from
+   a release branch" in `.claude/skills/release/SKILL.md`, with the same version number.
+4. If that merge request has conflicts, do not merge the target into the branch: that moves the
+   diff start. `release/X.Y` has to go back to the commit before the refused merge (the merge
+   commit's first parent). This **changes branch protection**: a Maintainer temporarily allows
+   force push on `release/X.Y`, resets it, and turns force push off again before anything else.
 
 **What the guard checks:**
 
@@ -526,7 +551,7 @@ add the `main-fix` label.
 |---|---|---|
 | `main pipeline N at <sha> is not green:` then a list of jobs | Those jobs failed, were canceled or skipped, or are still `manual` | Retry the failed job in that `main` pipeline |
 | `main pipeline N at <sha> is not green:` and the jobs read `canceled` | A newer merge to `main` landed while that pipeline ran and auto-canceled its interruptible jobs | Select **Retry** on that `main` pipeline |
-| `<job>: not in the main pipeline, but it runs on every main pipeline` | An `ALWAYS_REQUIRED` job was renamed or removed, or its `rules:` were narrowed | Fix the list on a branch and **cut a new tag** |
+| `<job>: not in the main pipeline, but it runs on every main pipeline` | An `ALWAYS_REQUIRED` job was renamed or removed, or its `rules:` were narrowed | Fix the list on a branch and **cut a new tag** (patch line: [reuse the version](#recovering-a-refused-patch-release)) |
 | `no main pipeline for <sha> after Ns` | The tag points at a commit that never had a `main` pipeline | Tag the merge commit on `main` |
 | `<tag> has no main pipeline and no merge-request pipeline that can stand in for it:` then the reason | One of the patch-release conditions above does not hold | Fix what the line names, then retry the guard job or tag again |
 | `merge-request pipeline N at <sha> is not green:` then a list of jobs | A job in that pipeline failed, is missing or has not finished | Retry the job in that merge-request pipeline, then retry the guard job |
@@ -539,12 +564,12 @@ add the `main-fix` label.
 
 More on some of these refusals:
 
-- **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped.
+- **Jobs not green:** instead of retrying, you can fix forward and cut a new tag. Once the `main` job is green, retry `release-main-pipeline-guard` in the tag pipeline; GitLab re-runs the publish jobs it had skipped. A patch release cannot do that; see [Recovering a refused patch release](#recovering-a-refused-patch-release).
 - **Jobs `canceled`:**
     - The auto-cancel is #2421; see [Superseded pipelines end `canceled`](#superseded-pipelines-end-canceled). The guard still judges the tagged commit, never a newer one.
     - **Retry** re-runs the canceled jobs at the tagged commit. Once it is green, retry `release-main-pipeline-guard` in the tag pipeline.
 - **`ALWAYS_REQUIRED` job:**
-    - The narrowing is one `--check-ci-file` could not detect. The list is in `scripts/wait-for-main-pipeline.py`; cut the new tag once the fix merges. The guard reads its lists from the tagged commit, so retrying it on the old tag can never pass.
+    - The narrowing is one `--check-ci-file` could not detect. The list is in `scripts/wait-for-main-pipeline.py`; cut the new tag once the fix merges. The guard reads its lists from the tagged commit, so retrying it on the old tag can never pass. On a patch line the fix goes on the rebuilt branch and the [version is reused](#recovering-a-refused-patch-release).
     - The same applies to a refusal over a new `manual` job missing from `EXEMPT_JOBS`. On an MR, `--check-ci-file` catches both drifts: a renamed `ALWAYS_REQUIRED` job, or one whose main rule gained `changes:` or `when: manual`, and a job that can be `manual` on main without being exempt.
 - **No merge-request pipeline that can stand in:** if the tag is on the merge commit, move it to the merge request's head commit (nothing was published). If the diff does not start at the previous release, open one merge request that carries the whole release.
 - **Merge-request pipeline not green:** this path does not wait for running jobs, so let the pipeline finish first.
