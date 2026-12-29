@@ -19,9 +19,10 @@ or promoted.
 Confirmation needs no new endpoint: the link goes through the existing SPA
 ``/confirm-email/<key>`` route and ``POST /auth/registration/verify-email/``,
 i.e. allauth's ``verify_email`` flow. That flow only makes an address primary
-when the user has no primary yet (``ACCOUNT_CHANGE_EMAIL`` is off here), so
-``apply_confirmed_email_change`` below finishes the switch from allauth's
-``email_confirmed`` signal. ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
+when the user has no primary yet (``ACCOUNT_CHANGE_EMAIL`` is off here), and
+``ensure_primary_row_for_account_email`` gives an account with an email a
+primary row first, so ``apply_confirmed_email_change`` below finishes the
+switch from allauth's ``email_confirmed`` signal. ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
 turned on: its ``add_new_email`` treats *any* unverified row as the pending
 change and deletes it (the same inference problem as above), which would also delete (and blank ``User.email`` for)
 an account whose current primary address simply was never verified.
@@ -202,21 +203,56 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
         if previous_email:
             stale |= Q(email__iexact=previous_email.strip())
         rows.filter(stale).exclude(email__iexact=new_email).delete()
-        current = (
-            rows.filter(email__iexact=new_email).order_by("-verified", "pk").first()
-            if new_email
-            else None
-        )
-        if current is not None:
-            rows.filter(pk=current.pk).update(primary=True)
-        elif new_email:
-            # Lowercase, as allauth stores and looks up every address.
-            EmailAddress.objects.create(
-                user_id=user.pk, email=new_email.lower(), primary=True, verified=False
-            )
+        if new_email:
+            _make_primary_row(user.pk, new_email)
         # Last, so that a tracked row just made primary is kept and only the
         # pointer to it is cleared.
         cancel_email_change(user)
+
+
+def _make_primary_row(user_id: int, email: str) -> None:
+    """Make the row for *email* the primary one, adding it unverified if there is none.
+
+    For an account with no primary row. ``verified`` is never set here: being
+    the account email proves nothing about the mailbox. The caller holds the
+    user-row lock.
+    """
+    from allauth.account.models import EmailAddress
+
+    rows = EmailAddress.objects.filter(user_id=user_id)
+    current = rows.filter(email__iexact=email).order_by("-verified", "pk").first()
+    if current is not None:
+        rows.filter(pk=current.pk).update(primary=True)
+    else:
+        # Lowercase, as allauth stores and looks up every address.
+        EmailAddress.objects.create(
+            user_id=user_id, email=email.lower(), primary=True, verified=False
+        )
+
+
+def ensure_primary_row_for_account_email(email_address) -> None:
+    """Give the account a primary row for its own email before *email_address* is confirmed (#3446).
+
+    Confirming a secondary address adds it to the account; it does not change
+    the account email. allauth decides that by whether a primary row exists,
+    and an account can have an email without one, so
+    ``RegistrationAdapter.confirm_email`` calls this for every account.
+
+    Nothing to do when the account already has a primary row, when its email is
+    blank (the confirmed address is then its first), or when *email_address* is
+    the account email itself, which allauth makes primary.
+    """
+    from allauth.account.models import EmailAddress
+
+    from .credentials import lock_user_row
+
+    with transaction.atomic():
+        email = (lock_user_row(email_address.user).email or "").strip()
+        if not email or email.lower() == email_address.email.strip().lower():
+            return
+        if EmailAddress.objects.filter(user_id=email_address.user_id, primary=True).exists():
+            return
+        _make_primary_row(email_address.user_id, email)
 
 
 def _tracked_row(user):
@@ -477,11 +513,11 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
 
     Acts only on the row ``User.pending_email_address`` tracks; confirming any
     other address (a signup address, or one added on allauth's own pages)
-    keeps allauth's default behavior untouched.
+    leaves the account email as it is.
 
-    allauth has already marked the row verified. If the account had no
-    primary address it has also made this one primary and synced
-    ``User.email``. Otherwise promote it (``set_as_primary`` updates
+    allauth has already marked the row verified. If the account had no email
+    at all it has also made this one primary and synced ``User.email``.
+    Otherwise promote it (``set_as_primary`` updates
     ``User.email``) and drop the primary it replaces, so the old address no
     longer counts as a verified address of this account (the notification
     email gate reads verified ``EmailAddress`` rows).
