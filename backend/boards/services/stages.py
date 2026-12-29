@@ -42,11 +42,19 @@ SUB_COLUMN_NAME_MAX = 100
 
 
 class StageValidationError(Exception):
-    """A 400 for the stage action, keyed like a serializer error."""
+    """A 400 for the stage action, keyed like a serializer error.
+
+    Raisers pass ``{field: message}``; ``errors`` holds every message in a
+    list. DRF keeps a dict detail as given, so the view would otherwise render
+    a bare string (#3600).
+    """
 
     def __init__(self, errors):
-        self.errors = errors
-        super().__init__(errors)
+        self.errors = {
+            field: message if isinstance(message, list) else [message]
+            for field, message in errors.items()
+        }
+        super().__init__(self.errors)
 
 
 class _CellGainedCard(Exception):

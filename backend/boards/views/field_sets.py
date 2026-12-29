@@ -28,7 +28,7 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import coerce_int_id, is_json_id, require_json_object
+from visiban.request_shape import coerce_int_id_listed, is_json_id, require_json_object
 
 from .. import broadcast as _broadcast
 from ..models import BoardMembership, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet
@@ -66,7 +66,7 @@ def _unique_name(name, taken, suffix):
         candidate = f"{name[: 100 - len(tail)]}{tail}"
         if candidate not in taken:
             return candidate
-    raise drf_serializers.ValidationError({"name": "Could not find a free name for the copy."})
+    raise drf_serializers.ValidationError({"name": ["Could not find a free name for the copy."]})
 
 
 def plan_field_set_copy(source_set, target_board):
@@ -327,10 +327,10 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
         board = self._require_admin()
         order = require_json_object(request).get("order", [])
         if not isinstance(order, list) or len(order) > CustomFieldSet.SET_CAP:
-            raise drf_serializers.ValidationError({"order": "Expected a list of field set ids."})
+            raise drf_serializers.ValidationError({"order": ["Expected a list of field set ids."]})
         # JSON integers only (#2863); see ``is_json_id``.
         if not all(is_json_id(i) for i in order):
-            raise drf_serializers.ValidationError({"order": "Every entry must be a field set ID."})
+            raise drf_serializers.ValidationError({"order": ["Every entry must be a field set ID."]})
         order_ints = order
         with transaction.atomic():
             lock_board_row_or_404(board)
@@ -372,8 +372,8 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
     def copy(self, request, board_pk=None):
         board = self._require_admin()
         body = require_json_object(request)
-        source_board_id = coerce_int_id(body.get("source_board"), field="source_board")
-        source_set_id = coerce_int_id(body.get("source_set"), field="source_set")
+        source_board_id = coerce_int_id_listed(body.get("source_board"), field="source_board")
+        source_set_id = coerce_int_id_listed(body.get("source_set"), field="source_set")
         # Object-level check: 404 for a board the caller cannot read, the same
         # answer as a board that does not exist.
         source_board, _role = get_board_for_user(source_board_id, request.user, slim=True)
@@ -385,7 +385,7 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Field set not found."}, status=status.HTTP_404_NOT_FOUND)
         name = body.get("name") or source_set.name
         if not isinstance(name, str):
-            raise drf_serializers.ValidationError({"name": "Must be a string."})
+            raise drf_serializers.ValidationError({"name": ["Must be a string."]})
 
         with transaction.atomic():
             lock_board_row_or_404(board)

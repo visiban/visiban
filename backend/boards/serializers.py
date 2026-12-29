@@ -2862,13 +2862,13 @@ class CustomFieldSetSerializer(serializers.ModelSerializer):
             if instance is not None:
                 clash = clash.exclude(pk=instance.pk)
             if clash.exists():
-                raise serializers.ValidationError({"name": "A field set with this name already exists on this board."})
+                raise serializers.ValidationError({"name": ["A field set with this name already exists on this board."]})
         ids = attrs.get("field_ids")
         if ids and CustomFieldDefinition.objects.filter(board=board, pk__in=ids).count() != len(ids):
-            raise serializers.ValidationError({"field_ids": "Every entry must be a custom field on this board."})
+            raise serializers.ValidationError({"field_ids": ["Every entry must be a custom field on this board."]})
         lane_ids = attrs.get("swimlanes")
         if lane_ids and Swimlane.objects.filter(board=board, pk__in=lane_ids).count() != len(lane_ids):
-            raise serializers.ValidationError({"swimlanes": "Every entry must be a swimlane on this board."})
+            raise serializers.ValidationError({"swimlanes": ["Every entry must be a swimlane on this board."]})
 
     def _apply_membership(self, field_set, field_ids):
         """Replace the set's membership; return the ids of other sets that lost fields."""

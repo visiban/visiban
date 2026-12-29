@@ -587,7 +587,7 @@ class ComputedValueReorderShapeTests(ComputedValueTestBase):
                 )
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(
-                    response.data, {"order": "Every entry must be a computed value id."},
+                    response.data, {"order": ["Every entry must be a computed value id."]},
                 )
 
     def test_valid_permutation_is_200(self):

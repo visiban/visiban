@@ -219,7 +219,7 @@ class PlacementFilterTests(WidgetTestBase):
             with self.subTest(path=path):
                 response = self.client.get(self.base + path, {"placement": "header"})
                 self.assertEqual(response.status_code, 400)
-                self.assertIsInstance(response.data["placement"], str)
+                self.assertIsInstance(response.data["placement"], list)
 
 
 class WriteValidationTests(WidgetTestBase):

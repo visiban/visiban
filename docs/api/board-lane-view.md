@@ -106,7 +106,7 @@ Ids must be JSON integers, zero or more: `"12"`, `1.5` and `true` are a `400`. L
 - **An empty view is deleted.** With `is_active: false`, no `sort` and no `lane_ids`, the answer has `"view": null`.
 - **The last write wins** when two devices save.
 
-**Errors:** `400` for a missing or malformed field, and for a sort field that cannot be used: `{"sort": "This field can't be used to sort the lanes of this board."}`. The answer is the same whether the field was deleted, is on another board, is not a number (`sum:`) or is an admin-only field the caller may not read. A sort is checked even when `kind` is `"manual"`.
+**Errors:** `400` for a missing or malformed field, and for a sort field that cannot be used: `{"sort": ["This field can't be used to sort the lanes of this board."]}`. The answer is the same whether the field was deleted, is on another board, is not a number (`sum:`) or is an admin-only field the caller may not read. A sort is checked even when `kind` is `"manual"`.
 
 Other validation errors name the field, for example `{"sort": ["sort is required when kind is sort."]}`. A body that is not a JSON object is `{"detail": "Request body must be a JSON object."}`.
 

@@ -49,14 +49,14 @@ def parse_expected_order(body):
         return None
     value = body["expected_order"]
     if not isinstance(value, list) or not all(is_json_id(i) for i in value):
-        raise ValidationError({"expected_order": "expected_order must be a list of integer swimlane IDs."})
+        raise ValidationError({"expected_order": ["expected_order must be a list of integer swimlane IDs."]})
     return list(value)
 
 
 def _label(value, field):
     # A NUL cannot be stored in a PostgreSQL text/jsonb value; refuse it as a 400, never a 500.
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_LABEL_LENGTH or "\x00" in value:
-        raise ValidationError({"board_order": f"{field} must be a non-empty string of at most {MAX_LABEL_LENGTH} characters."})
+        raise ValidationError({"board_order": [f"{field} must be a non-empty string of at most {MAX_LABEL_LENGTH} characters."]})
     return value.strip()
 
 
@@ -66,10 +66,10 @@ def parse_board_order(body):
         return None
     raw = body["board_order"]
     if not isinstance(raw, dict):
-        raise ValidationError({"board_order": "board_order must be an object."})
+        raise ValidationError({"board_order": ["board_order must be an object."]})
     reason = raw.get("reason")
     if reason not in REASONS:
-        raise ValidationError({"board_order": f"reason must be one of: {', '.join(REASONS)}."})
+        raise ValidationError({"board_order": [f"reason must be one of: {', '.join(REASONS)}."]})
     sort_field = None
     card_filters = []
     if reason == "sort":
@@ -77,13 +77,13 @@ def parse_board_order(body):
         # admin-only lane field, and Activity reads "sorted by a field" (#2886). Leaving the key out
         # is still a 400, so a client cannot drop it by accident.
         if "sort_field" not in raw:
-            raise ValidationError({"board_order": "sort_field is required when reason is sort; it may be null."})
+            raise ValidationError({"board_order": ["sort_field is required when reason is sort; it may be null."]})
         sort_field = None if raw["sort_field"] is None else _label(raw["sort_field"], "sort_field")
         filters = raw.get("card_filters", [])
         if filters is None:
             filters = []
         if not isinstance(filters, list) or len(filters) > MAX_CARD_FILTERS:
-            raise ValidationError({"board_order": f"card_filters must be a list of at most {MAX_CARD_FILTERS} strings."})
+            raise ValidationError({"board_order": [f"card_filters must be a list of at most {MAX_CARD_FILTERS} strings."]})
         card_filters = [_label(f, "card_filters") for f in filters]
     return {"reason": reason, "sort_field": sort_field, "card_filters": card_filters}
 

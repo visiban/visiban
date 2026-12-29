@@ -94,7 +94,7 @@ The list is unpaginated (at most 16 rows) and always in position order; `?orderi
 ### `GET /api/v1/boards/{id}/computed-values/`
 List the board's definitions in position order. Any board role.
 
-Returns a plain JSON array of the objects above (no pagination envelope). Optional `?placement=swimlane` or `?placement=summary` lists one placement; omitted lists both. Any other value is a `400` (`{"placement": "Expected one of: swimlane, summary."}`).
+Returns a plain JSON array of the objects above (no pagination envelope). Optional `?placement=swimlane` or `?placement=summary` lists one placement; omitted lists both. Any other value is a `400` (`{"placement": ["Expected one of: swimlane, summary."]}`).
 
 ### `GET /api/v1/boards/{id}/computed-values/{value_id}/`
 Get one definition. Any board role. `404` for an id on another board.
@@ -153,7 +153,7 @@ Every definition's value for every swimlane of the board, computed on the server
 - **`hidden`:** use whichever list is shorter.
 - **`placement`:**
     - Omitted: both placements.
-    - Any other value is a `400` (`{"placement": "Expected one of: swimlane, summary."}`).
+    - Any other value is a `400` (`{"placement": ["Expected one of: swimlane, summary."]}`).
 
 Send at most one of the two. Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `"whole_lane"` definitions ignore the list.
 

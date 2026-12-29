@@ -75,7 +75,7 @@ def _parse_placement(raw):
         return None
     if raw not in ComputedValueDefinition.Placement.values:
         choices = ", ".join(ComputedValueDefinition.Placement.values)
-        raise ValidationError({"placement": f"Expected one of: {choices}."})
+        raise ValidationError({"placement": [f"Expected one of: {choices}."]})
     return raw
 
 
@@ -84,13 +84,13 @@ def _parse_id_list(raw, name):
         return None
     parts = [p for p in raw.split(",") if p.strip()]
     if len(parts) > MAX_CARD_IDS:
-        raise ValidationError({name: f"At most {MAX_CARD_IDS} card ids."})
+        raise ValidationError({name: [f"At most {MAX_CARD_IDS} card ids."]})
     try:
         ids = [int(p) for p in parts]
     except ValueError:
-        raise ValidationError({name: "Every entry must be a card id."}) from None
+        raise ValidationError({name: ["Every entry must be a card id."]}) from None
     if not all(id_in_db_range(i) for i in ids):
-        raise ValidationError({name: "Every entry must be a card id."})
+        raise ValidationError({name: ["Every entry must be a card id."]})
     return ids
 
 
@@ -283,10 +283,10 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         board = self._require_admin()
         order = require_json_object(request).get("order", [])
         if not isinstance(order, list):
-            raise ValidationError({"order": "Expected a list of computed value ids."})
+            raise ValidationError({"order": ["Expected a list of computed value ids."]})
         # JSON integers only; see ``is_json_id``.
         if not all(is_json_id(i) for i in order):
-            raise ValidationError({"order": "Every entry must be a computed value id."})
+            raise ValidationError({"order": ["Every entry must be a computed value id."]})
         order_ints = order
         with transaction.atomic():
             lock_board_row_or_404(board, no_key=True)
