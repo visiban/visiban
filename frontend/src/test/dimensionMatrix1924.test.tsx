@@ -648,6 +648,113 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.queryByRole('button', { name: /^(Retry|Show 50 more)$/ })).toBeNull()
   })
 
+  const down = () => new Error('down')
+  const deferred = () => {
+    let resolve!: (v: unknown) => void
+    let reject!: (e: unknown) => void
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej })
+    return { promise, resolve, reject }
+  }
+
+  it.each([['desktop', false], ['phone', true]])('keeps Try again focused and busy until the retry lands (%s)', async (_name, phone) => {
+    getDimensionMatrix.mockRejectedValueOnce(down())
+    renderMatrix({ phone })
+    const button = await screen.findByRole('button', { name: 'Try again' })
+    if (phone) expect(screen.queryByText('Counts loading')).toBeNull()
+    const first = deferred()
+    getDimensionMatrix.mockReturnValueOnce(first.promise)
+    button.focus()
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBe(button)
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(document.activeElement).toBe(button)
+    await act(async () => { first.reject(down()) })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBe(button)
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByText(/Couldn.t load the matrix/)).toBeInTheDocument()
+    fireEvent.click(button)
+    await screen.findByText('Fix login')
+    expect(document.activeElement).not.toBe(document.body)
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([['desktop', false], ['phone', true]])('keeps one button through a failed further page and its retry (%s)', async (_name, phone) => {
+    renderMatrix({ phone })
+    await screen.findByText('Fix login')
+    const button = screen.getByRole('button', { name: 'Show 50 more' })
+    getDimensionMatrix.mockRejectedValueOnce(down())
+    button.focus()
+    fireEvent.click(button)
+    expect(await screen.findByText(/Couldn.t load more cards/)).toHaveAttribute('role', 'alert')
+    expect(screen.getByRole('button', { name: 'Retry' })).toBe(button)
+    const next = deferred()
+    getDimensionMatrix.mockReturnValueOnce(next.promise)
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(document.activeElement).toBe(button)
+    await act(async () => { next.resolve(page({ rows: [{ ...page().rows[0], id: 105, title: 'Page two' }], next_cursor: null })) })
+    expect(await screen.findByText('Page two')).toBeInTheDocument()
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it.each([['desktop', false], ['phone', true]])('moves focus to a row when a further page is past the time limit (%s)', async (_name, phone) => {
+    renderMatrix({ phone })
+    await screen.findByText('Fix login')
+    getDimensionMatrix.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout' }, headers: {} } })
+    const button = screen.getByRole('button', { name: 'Show 50 more' })
+    button.focus()
+    fireEvent.click(button)
+    await screen.findByText(/This took longer than the server allows/)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+  })
+
+  it.each([['desktop', false], ['phone', true]])('re-reads in place from Refresh on the out-of-date line (%s)', async (_name, phone) => {
+    const view = (key: number) => <StatefulMatrix phone={phone} refreshKey={key} />
+    const { rerender } = render(view(0))
+    await screen.findByText('Fix login')
+    getDimensionMatrix.mockRejectedValueOnce(down())
+    rerender(view(1))
+    const button = await screen.findByRole('button', { name: 'Refresh' })
+    const next = deferred()
+    getDimensionMatrix.mockReturnValueOnce(next.promise)
+    button.focus()
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Fix login')).toBeInTheDocument()
+    await act(async () => { next.reject(down()) })
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull())
+    expect(document.activeElement).not.toBe(document.body)
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([['desktop', false], ['phone', true]])('says analytics is busy while the first read and a further page wait (%s)', async (_name, phone) => {
+    vi.useFakeTimers()
+    const busy = { response: { status: 503, data: { code: 'analytics_busy' }, headers: { 'retry-after': '10' } } }
+    const flush = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    try {
+      getDimensionMatrix.mockRejectedValueOnce(busy)
+      renderMatrix({ phone })
+      await flush(0)
+      expect(screen.getAllByText('Analytics is busy. Trying again shortly.').length).toBeGreaterThan(0)
+      await flush(20_000)
+      expect(screen.queryByText('Analytics is busy. Trying again shortly.')).toBeNull()
+      getDimensionMatrix.mockRejectedValueOnce(busy)
+      fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+      await flush(0)
+      expect(screen.getByText('Analytics is busy. Trying again shortly.')).toBeInTheDocument()
+      await flush(20_000)
+      expect(screen.queryByText('Analytics is busy. Trying again shortly.')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves Enter on a header count button to the button: it toggles its segment and opens no peek (#1924 ux-review)', async () => {
     renderMatrix()
     await screen.findByText('Fix login')
