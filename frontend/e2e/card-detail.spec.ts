@@ -856,6 +856,42 @@ test.describe('card detail sheet — section chips (#2905)', () => {
   })
 })
 
+// #3338: the lane-change row names its column, so long names must wrap on a phone rather than be cut.
+for (const width of [320, 390]) {
+  test.describe(`Time per column, long names at ${width}px (#3338)`, () => {
+    test.use({ viewport: { width, height: 844 } })
+    test.beforeEach(async ({ page }) => { await routeTwoCardBoard(page) })
+
+    test('the lane-change row wraps inside the dialog', async ({ page }) => {
+      const column = 'Waiting on security questionnaire and procurement review'
+      const [from, to] = ['Northwind Traders enterprise renewal', 'Internationalization_and_localization_program']
+      const stay = (swimlane: string, id: number, entered: number, left: number | null) => ({
+        column_uid: null, column_name: column, swimlane_id: id, swimlane_name: swimlane,
+        entered_at: new Date(Date.now() - entered * 86_400_000).toISOString(),
+        left_at: left === null ? null : new Date(Date.now() - left * 86_400_000).toISOString(),
+        measured: true, restored: false,
+      })
+      const entered = stay(from, 1, 5, 2)
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/stage-history/`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+          segments: [entered, { ...stay(to, 2, 0, null), entered_at: entered.left_at }], blocked_spans: [],
+        }) }),
+      )
+      await page.goto(`/boards/${BOARD_FULL.id}`)
+      await page.getByText(CARD.title).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByTestId('card-section-toggle-progress').click()
+      const label = dialog.getByText(`Lane change in ${column}: ${from} to ${to}`)
+      await label.scrollIntoViewIfNeeded()
+      await expect(label).toBeVisible()
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      const box = (await label.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(box.height).toBeGreaterThan(30)
+    })
+  })
+}
+
 // #3175: the Card tab opens on About with the other sections collapsed, a short card has no chip row,
 // a heading is a keyboard disclosure, and the choice is remembered for the next card. Phone, tablet, desktop.
 // 1440x1000, not 900: the pinned composer (#3198) makes this About-collapsed card overflow by ~54px at 900, where the chips stay (frontend/ui-conventions/card-detail.md).

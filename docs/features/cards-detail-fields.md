@@ -26,7 +26,8 @@ Part of [Cards](cards.md).
 
 The current stay is in bold and marked **(current)**. If the card comes back to a column, each return says which visit it is and the total time in that column. The total is left out when any stay in that column was not measured.
 
-- **Lanes:** a move to another swimlane in the same column is its own line, **Lane change: East to West**, marked on the bar by a thin line instead of a gap.
+- **Lanes:** a move to another swimlane in the same column is its own line naming the column, for example **Lane change in Doing: East to West**, marked on the bar by a thin line instead of a gap.
+- **Unrecorded moves:** a card that left a column without a recorded move (for example a Django admin edit) and came back reads **Returned here; the trip in between was not recorded**, even when it came back to another swimlane.
 - **Blocked time:** each block is listed under the stay it happened in, and drawn in red under the bar.
 - **Archived cards** stop at the date they were archived. A restored card starts a new line, **Restored from archive**; the time in the archive is not counted.
 - **Not measured** means the card's history does not say how long that stay was, for example after a change made in the Django admin.

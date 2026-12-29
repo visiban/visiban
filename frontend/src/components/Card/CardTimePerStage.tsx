@@ -168,7 +168,7 @@ function VisitRow({ visit: v, userPrefs, showLane, archived }: { visit: StageVis
               : <span className={`h-2.5 w-2.5 rounded-sm ${v.ms === null ? "border border-line-boundary" : ""}`} style={v.ms === null ? undefined : fill(v.current)} />}
           </span>
           <span className="min-w-0 break-words">
-            {laneChange ? `Lane change: ${v.laneChangeFrom} to ${v.lane || "a deleted lane"}` : v.name}
+            {laneChange ? `Lane change in ${v.name}: ${v.laneChangeFrom} to ${v.lane || "a deleted lane"}` : v.name}
             {v.current && " (current)"}
           </span>
         </span>
@@ -176,6 +176,7 @@ function VisitRow({ visit: v, userPrefs, showLane, archived }: { visit: StageVis
       </div>
       <div className="pl-[18px] text-xs text-fg-tertiary break-words">
         {v.restored && <p>Restored from archive</p>}
+        {v.returned && <p>Returned here; the trip in between was not recorded</p>}
         <p>{dates}</p>
         {showLane && !laneChange && v.lane && <p>Lane: {v.lane}</p>}
         {v.repeat && <p>Visit {v.repeat.n} of {v.repeat.of}{v.repeat.totalMs !== null && `, ${daysLabel(v.repeat.totalMs)} in total`}</p>}
