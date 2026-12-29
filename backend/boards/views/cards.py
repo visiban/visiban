@@ -434,14 +434,35 @@ _EXTENSIONS_BY_TYPE: dict[str, tuple[str, ...]] = {
 }
 
 
+_TYPE_BY_EXTENSION: dict[str, str] = {
+    extension: declared_type
+    for declared_type, extensions in _EXTENSIONS_BY_TYPE.items()
+    for extension in extensions
+}
+
+
+def _file_extension(filename: str) -> str:
+    """The lowercase extension with its dot, or ``""`` for a name without one."""
+    dot = filename.rfind(".")
+    return filename[dot:].lower() if dot != -1 else ""
+
+
+def _type_for_filename(filename: str) -> str | None:
+    """The allowed type ``filename``'s extension stands for, or ``None`` (#3624).
+
+    An archive carries names but no declared types. The inverse of the upload
+    rule below, so an import and an upload accept the same names on any host.
+    """
+    return _TYPE_BY_EXTENSION.get(_file_extension(filename))
+
+
 def _extension_type_error(filename: str, declared_type: str) -> str | None:
     """Why ``filename``'s extension does not fit ``declared_type``, or ``None`` (#3594).
 
     ``filename`` is the sanitized name that will be stored. A type with no
     entry, and a name with no extension, are refused.
     """
-    dot = filename.rfind(".")
-    extension = filename[dot:].lower() if dot != -1 else ""
+    extension = _file_extension(filename)
     expected = _EXTENSIONS_BY_TYPE.get(declared_type, ())
     if extension in expected:
         return None

@@ -20,6 +20,7 @@ from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, o
 
 from accounts import signup_lock
 from accounts.adapter import SocialRegistrationAdapter
+from accounts.email_change import get_pending_email
 from accounts.models import InviteLink, SiteSetting, User
 from accounts.signup_lock import lock_signup_email, lock_submitted_signup_email
 from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient, reauthenticate
@@ -315,11 +316,13 @@ class EmailChangeWaitsForTheAddressTests(AddressLockTestCase):
         User.objects.filter(pk=self.user.pk).update(pending_email_address=address)
         key = EmailConfirmationHMAC(address).key
         with override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory"):
-            self._change_while_waiting(
+            response = self._change_while_waiting(
                 lambda: _post(Client(), f"{REGISTER}verify-email/", {"key": key})
             )
-        # The account email stays, and the account keeps its pointer to the change.
+        self.assertEqual((response.status_code, response.json()["code"]), (409, "email_in_use"))
+        # The account email stays, and the change still reads as pending.
         self.assertEqual(self.user.pending_email_address_id, address.pk)
+        self.assertEqual(get_pending_email(self.user), ADDRESS)
 
     def test_make_primary(self):
         self._other_address(verified=True)

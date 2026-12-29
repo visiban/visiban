@@ -55,6 +55,7 @@ An export with files is a `.zip` holding `board.json` (the same JSON export, wit
 
 - **Who:** anyone who may export the board (the same **Export permission**). It has its own rate limit, 5 exports with files per hour per user, on top of the board export limit.
 - **Size cap:** at most 1 GiB of files, or the site's import limit for archives (`IMPORT_ARCHIVE_MAX_BYTES`, 256 MiB by default) if that is smaller, so every export can be imported again. A larger board is refused with `400 export_too_large` and a message naming the cap; the file is never cut short. Export the JSON without files instead, or remove large attachments.
+- **File types:** importing keeps every file whose name ends in an extension that can be [uploaded](../api/card-content.md#post-apiv1boardsboard_idcardsidattachments). A file with any other name is left out and counted in the import summary. A file whose content does not match its extension stops the import, with a message naming the file.
 - **Demo:** the public demo refuses an export with files (`403 export_files_demo`).
 
 **Archive format stability:** `format_version` 1 is the format Visiban 1.3 writes.

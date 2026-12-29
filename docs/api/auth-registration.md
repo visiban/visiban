@@ -361,24 +361,28 @@ Confirm an email address from the key in a confirmation link. The link in the em
 **Effect on the account `email`:**
 
 - Confirming an additional address adds it to the account and keeps the account `email`.
-- An account with a blank `email` takes the first address it confirms.
+- An account with a blank `email` takes the first address it confirms, unless that address is in use (see `409` below).
 - Confirming a pending [email change](auth-profile.md#patch-apiv1authme) switches `email` to the new address.
 
 | Status | Reason |
 |---|---|
 | `400 Bad Request` | `key` is missing |
 | `404 Not Found` | The key is invalid or expired, or the address it names no longer exists (for example, a withdrawn or replaced email change) |
-| `409 Conflict` | `{"detail": "...", "code": "email_in_use"}` — the key is valid, but another account has already verified this address. |
+| `409 Conflict` | `{"detail": "...", "code": "email_in_use"}` — the key is valid, but another account already uses this address. |
 | `429 Too Many Requests` | Too many requests from this IP (`verify_email` throttle scope) |
 
 **Yes, but:**
 
 - **`409 Conflict`:**
     - The address can't be confirmed for this account, and nothing is changed.
-    - For a pending email change (1.2+), also returned when another active account holds the address unverified or uses it as its username.
+    - When another account has verified the address, it is returned for every confirmation.
+    - When the confirmation sets the account `email` (a pending email change (1.2+), or the first address of an account with a blank `email`), it is also returned when another active account holds the address unverified or uses it as its username.
+    - The link keeps working until it expires, so it can be followed again once the address is free.
     - Applies to signup confirmations too (for example, two accounts that signed up with the same address before either confirmed it).
 
 > **Changed in 1.2** — this case answers `409`. The response is only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
+
+> **Changed in 1.3** — confirming the first address of an account with a blank `email` also answers `409` when another account uses the address.
 
 ### `GET /accounts/confirm-email/{key}/`
 

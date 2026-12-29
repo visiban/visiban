@@ -10,6 +10,7 @@ from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from allauth.account.utils import user_pk_to_url_str
 from django.core.cache import cache
 from django.core.management import call_command
+from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -145,15 +146,22 @@ class PasswordWithdrawsUnconfirmedAddressesTests(TestCase):
 
     def test_confirmation_overlapping_a_password_change_does_not_restore_the_address(self):
         """The row is withdrawn after the confirmation loaded it, before it is saved."""
-        real = EmailAddress.set_verified
 
-        def withdraw_first(address, commit=True):
+        def withdraw_first(*emails):
             credentials.finalize_password_change(self.user)
-            return real(address, commit=commit)
 
-        with patch.object(EmailAddress, "set_verified", withdraw_first):
+        with patch("accounts.signup_lock.lock_signup_email", withdraw_first):
             response = APIClient().post(VERIFY_EMAIL_URL, {"key": self.key}, format="json")
         self.assertEqual(response.status_code, 404)
+        self.assert_withdrawn()
+
+    def test_saving_a_withdrawn_address_does_not_restore_it(self):
+        """The admin's verify action saves a row it loaded earlier."""
+        loaded = EmailAddress.objects.get(pk=self.pending.pk)
+        credentials.finalize_password_change(self.user)
+        loaded.verified = True
+        with self.assertRaises(Http404):
+            loaded.save()
         self.assert_withdrawn()
 
     def test_another_account_is_untouched(self):

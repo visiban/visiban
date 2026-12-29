@@ -142,7 +142,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 
 **Yes, but:**
 
-- **`archive_file_refused`:** a file whose name does not map to an allowed type (no extension, an unknown one) is left out, not refused, and counted in `files.unsupported`.
+- **`archive_file_refused`:** a file whose name does not end in an [accepted extension](card-content.md#post-apiv1boardsboard_idcardsidattachments) is left out, not refused, and counted in `files.unsupported`.
 - **`import_daily_limit`:**
     - The allowance defaults to 1 GiB; `0` turns it off.
     - Try again later or import without files.
@@ -161,7 +161,7 @@ The `201` response's `import_summary` gains a `files` object *(1.3+)*, present w
 |---|---|---|
 | `imported` | integer | Files stored on the new board. |
 | `skipped` | integer | Files listed in `board.json` that the archive does not carry |
-| `unsupported` | integer | Files the archive carries whose filename maps to no allowed type (no extension, an unknown one) |
+| `unsupported` | integer | Files the archive carries whose name does not end in an accepted extension |
 | `bytes` | integer | Bytes stored. |
 | `references_skipped` | integer | Card references not imported (an entry that is invalid, or over the per-card caps). |
 
@@ -171,6 +171,7 @@ Limits and exceptions:
     - For a plain JSON import, it counts every listed file.
     - Their inline places in comments show "File not included".
 - **`unsupported`:**
+    - The accepted extensions are those of an [upload](card-content.md#post-apiv1boardsboard_idcardsidattachments), ignoring case. A name with no extension is not accepted.
     - They are left out and shown like `skipped`.
     - Always `0` for a plain JSON import.
 

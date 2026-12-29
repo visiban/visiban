@@ -20,8 +20,8 @@ Confirmation needs no new endpoint: the link goes through the existing SPA
 ``/confirm-email/<key>`` route and ``POST /auth/registration/verify-email/``,
 i.e. allauth's ``verify_email`` flow. An account with an email keeps a primary row
 for it (``ensure_primary_row_for_account_email``), and
-``apply_confirmed_email_change`` below makes the tracked address the account
-email from allauth's ``email_confirmed`` signal. ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
+``settle_confirmed_address`` below makes the tracked address the account
+email before allauth reports the confirmation (``email_confirmed``). ``ACCOUNT_CHANGE_EMAIL`` itself is deliberately not
 turned on: its ``add_new_email`` treats *any* unverified row as the pending
 change and deletes it (the same inference problem as above), which would also delete (and blank ``User.email`` for)
 an account whose current primary address simply was never verified.
@@ -233,8 +233,8 @@ def ensure_primary_row_for_account_email(email_address) -> None:
     """Keep a primary row for the account email when *email_address* is confirmed (#3446).
 
     Confirming a secondary address adds it to the account and leaves the
-    account email as it is. ``RegistrationAdapter.confirm_email`` calls this
-    for every account.
+    account email as it is. ``settle_confirmed_address`` calls this for every
+    account.
 
     Nothing to do when the account already has a primary row, when its email is
     blank (the confirmed address is then its first), or when *email_address* is
@@ -348,7 +348,7 @@ def request_email_change(request, user, new_email: str) -> bool:
             )
             existing.set_as_primary()
             # The replaced address leaves the account, as it does when a
-            # pending change is confirmed (``apply_confirmed_email_change``).
+            # pending change is confirmed (``_promote_tracked_address``).
             EmailAddress.objects.filter(pk__in=previous_ids).delete()
             _drop_tracked_row(user, keep_pk=existing.pk)
             _set_pending_pointer(user, None)
@@ -395,7 +395,7 @@ def request_email_change(request, user, new_email: str) -> bool:
 
 
 def confirmation_would_collide(email_address) -> bool:
-    """Whether confirming this pending change would clash with another account (#1221).
+    """Whether confirming this address would give the account another account's email (#1221).
 
     ``PATCH /auth/me/`` skips the username/email cross-check under
     ``mandatory`` so the requester gets no "taken" signal before proving
@@ -408,20 +408,107 @@ def confirmation_would_collide(email_address) -> bool:
     for the other account as well. So the check that was deferred at request
     time runs here, at the point the address would reach ``User.email``.
 
-    Only the change this flow tracks is checked; a signup confirmation
-    doesn't write ``User.email`` (it was written at signup), so it is left
-    to allauth's own rules.
+    Checked when the confirmation writes ``User.email``: for the change this
+    flow tracks, and for the first address of an account that has none
+    (#3629). A signup confirmation doesn't write it (it was written at
+    signup), so it is left to allauth's own rules. An address whose account
+    is gone is refused.
+
+    ``settle_confirmed_address`` gives the answer that counts, under the
+    address lock.
     """
+    from allauth.account.models import EmailAddress
     from django.contrib.auth import get_user_model
 
     from .validators import email_collides_with_identifier
 
-    is_tracked = get_user_model().objects.filter(
-        pk=email_address.user_id, pending_email_address_id=email_address.pk
-    ).exists()
-    return is_tracked and email_collides_with_identifier(
+    account = (
+        get_user_model()
+        .objects.filter(pk=email_address.user_id)
+        .values("email", "pending_email_address_id")
+        .first()
+    )
+    if account is None:
+        return True
+    writes_account_email = account["pending_email_address_id"] == email_address.pk or (
+        not (account["email"] or "").strip()
+        and not EmailAddress.objects.filter(user_id=email_address.user_id, primary=True).exists()
+    )
+    return writes_account_email and email_collides_with_identifier(
         email_address.email, exclude_pk=email_address.user_id
     )
+
+
+def settle_confirmed_address(email_address) -> bool:
+    """Write everything a confirmation changes on the account, in one transaction (#3629).
+
+    Returns False, with nothing written, when the address is in use by another
+    account: a pending change stays pending and its link keeps working.
+    Otherwise the row is verified, a tracked change or the first address of an
+    account without one becomes the account email, and the pointer is cleared.
+
+    ``RegistrationAdapter.confirm_email`` calls this before it hands over to
+    allauth, whose ``email_confirmed`` receivers grant reserved invites. Those
+    lock board and group rows, so they run after this transaction, never inside it.
+    Lock order: the address, then the user row (``signup_lock``).
+
+    Raises ``Http404`` when the address was withdrawn in the meantime.
+    """
+    from allauth.account.models import EmailAddress
+    from django.contrib.auth import get_user_model
+    from django.http import Http404
+
+    from .signup_lock import lock_signup_email
+
+    with transaction.atomic():
+        lock_signup_email(email_address.email)
+        user = (
+            get_user_model().objects.select_for_update().filter(pk=email_address.user_id).first()
+        )
+        # Re-read under the lock: a withdrawal deletes the row while it holds
+        # the user row.
+        found = (
+            user is not None
+            and EmailAddress.objects.filter(pk=email_address.pk, user_id=user.pk).exists()
+        )
+        if found:
+            email_address.refresh_from_db()
+            # allauth writes ``User.email`` through this instance.
+            email_address.user = user
+            if confirmation_would_collide(email_address) or not email_address.set_verified(
+                commit=False
+            ):
+                return False
+            ensure_primary_row_for_account_email(email_address)
+            if user.pending_email_address_id == email_address.pk:
+                _promote_tracked_address(user, email_address)
+            else:
+                email_address.set_as_primary(conditional=True)
+            email_address.save()
+    if not found:
+        raise Http404("This email address is no longer on the account.")
+    return True
+
+
+def _promote_tracked_address(user, email_address) -> None:
+    """Make the tracked address the account email and end the pending change.
+
+    ``set_as_primary`` updates ``User.email``. The primary row it replaces is
+    dropped, so the old address no longer counts as a verified address of this
+    account (the notification email gate reads verified ``EmailAddress`` rows).
+    The caller holds the address lock and the user row.
+    """
+    from allauth.account.models import EmailAddress
+
+    if not email_address.primary:
+        previous_ids = list(
+            EmailAddress.objects.filter(user_id=user.pk, primary=True)
+            .exclude(pk=email_address.pk)
+            .values_list("pk", flat=True)
+        )
+        email_address.set_as_primary()
+        EmailAddress.objects.filter(pk__in=previous_ids).delete()
+    _set_pending_pointer(user, None)
 
 
 def send_previous_address_notice(user_id: int, previous_email: str) -> None:
@@ -521,14 +608,11 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
     other address (a signup address, or one added on allauth's own pages)
     leaves the account email as it is.
 
-    allauth has already marked the row verified. If the account had no email
-    at all it has also made this one primary and synced ``User.email``.
-    Otherwise promote it (``set_as_primary`` updates
-    ``User.email``) and drop the primary it replaces, so the old address no
-    longer counts as a verified address of this account (the notification
-    email gate reads verified ``EmailAddress`` rows).
+    A confirmation link has already done this in ``settle_confirmed_address``,
+    which clears the pointer, so there is nothing left here. This covers the
+    confirmations that only mark the row verified and send the signal, such as
+    the ``EmailAddress`` admin's verify action.
     """
-    from allauth.account.models import EmailAddress
     from django.contrib.auth import get_user_model
 
     from .signup_lock import lock_signup_email
@@ -544,21 +628,13 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
         )
         if user is None:
             return
-        # Defense in depth for any confirmation that reaches here without going
-        # through VerifyEmailView's 409 (#1221): leave User.email alone. The
-        # pointer stays set so the change still reads as pending and can be
-        # withdrawn, exactly as a change blocked by the 409 does.
+        # An address in use never reaches User.email (#1221): the account email
+        # stays as it is, the row stays verified and the pointer stays set.
+        # Withdrawing the change then clears only the pointer, because
+        # ``_drop_tracked_row`` deletes unverified rows only.
         if not email_address.primary and confirmation_would_collide(email_address):
             return
-        if not email_address.primary:
-            previous_ids = list(
-                EmailAddress.objects.filter(user_id=user.pk, primary=True)
-                .exclude(pk=email_address.pk)
-                .values_list("pk", flat=True)
-            )
-            email_address.set_as_primary()
-            EmailAddress.objects.filter(pk__in=previous_ids).delete()
-        _set_pending_pointer(user, None)
+        _promote_tracked_address(user, email_address)
 
 
 def note_address_row_was_loaded(sender, instance, raw=False, **kwargs):
@@ -569,13 +645,15 @@ def note_address_row_was_loaded(sender, instance, raw=False, **kwargs):
 def refuse_recreated_address(sender, instance, created=False, **kwargs):
     """``post_save`` on ``EmailAddress``: a deleted row stays deleted (#3345).
 
-    allauth confirms an address by loading the row, marking it verified and
-    saving it, without a lock. If the row is withdrawn in between (by a password
-    change, a cancelled or replaced change), Django's ``save`` finds nothing to
-    update and inserts it again, now verified. An insert of a row that was loaded
-    from the database can only be that case, so it is undone and answered like
-    any other withdrawn link: not found. No lock is needed: whichever of the two
-    writes comes second decides.
+    A confirmation link re-reads the row under the user-row lock
+    (``settle_confirmed_address``). This receiver still guards the writes made
+    from an already loaded row: allauth's later save after a confirmation, and
+    the ``EmailAddress`` admin's verify action. If the row is withdrawn in
+    between (by a password change, a cancelled or replaced change), Django's
+    ``save`` finds nothing to update and inserts it again. An insert of a row
+    that was loaded from the database can only be that case, so it is undone and
+    answered like any other withdrawn link: not found. The receiver itself needs
+    no lock: whichever of the two writes comes second decides.
     """
     loaded = getattr(instance, "_was_loaded", False)
     instance._was_loaded = False

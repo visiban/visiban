@@ -5,12 +5,15 @@ from urllib.parse import quote, unquote
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from boards.models import Card, CardAttachment
 from boards.tests.test_serve_media_access import _make_board
+from boards.views.cards import (
+    _ALLOWED_MIME_TYPES, _EXTENSIONS_BY_TYPE, _extension_type_error, _type_for_filename,
+)
 
 User = get_user_model()
 
@@ -88,6 +91,33 @@ class DownloadHeaderTests(_Base):
         CardAttachment.objects.filter(pk=attachment.pk).update(filename="..")
         response = self._get(attachment)
         self.assertEqual(response["Content-Disposition"], 'attachment; filename="attachment"')
+
+
+class ExtensionMapTests(SimpleTestCase):
+    """The one table both the upload check and the archive import read (#3624)."""
+
+    def test_every_allowed_type_has_extensions(self):
+        self.assertEqual(set(_EXTENSIONS_BY_TYPE), _ALLOWED_MIME_TYPES)
+        self.assertTrue(all(_EXTENSIONS_BY_TYPE.values()))
+
+    def test_no_extension_belongs_to_two_types(self):
+        extensions = [ext for exts in _EXTENSIONS_BY_TYPE.values() for ext in exts]
+        self.assertEqual(len(extensions), len(set(extensions)))
+        for extension in extensions:
+            self.assertRegex(extension, r"^\.[a-z0-9]+$")
+
+    def test_a_name_maps_to_the_type_its_upload_accepts(self):
+        for declared_type, extensions in _EXTENSIONS_BY_TYPE.items():
+            for extension in extensions:
+                for name in (f"a{extension}", f"a.b{extension.upper()}"):
+                    with self.subTest(name=name):
+                        self.assertEqual(_type_for_filename(name), declared_type)
+                        self.assertIsNone(_extension_type_error(name, declared_type))
+
+    def test_other_names_map_to_no_type(self):
+        for name in ("", "README", "png", "a.", "a.md", "a.png.gz"):
+            with self.subTest(name=name):
+                self.assertIsNone(_type_for_filename(name))
 
 
 class UploadNameTypeTests(_Base):

@@ -89,8 +89,8 @@ class AccountsConfig(AppConfig):
         )
         # Accounts without a usable password: an added or confirmed address
         # is reported to the account's current email. Connected ahead of the
-        # email-change receiver so the recipient is read before a confirmed
-        # change moves User.email; it never raises.
+        # email-change receiver so the recipient is read before that receiver
+        # moves User.email; it never raises.
         from .no_password_notices import notify_on_email_added, notify_on_email_confirmed
 
         email_added.connect(

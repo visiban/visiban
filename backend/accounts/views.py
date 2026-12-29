@@ -12,6 +12,7 @@ from django.middleware.csrf import get_token
 from django.views import View
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.utils.dateparse import parse_datetime
 from allauth.account import app_settings as allauth_account_settings
@@ -971,7 +972,8 @@ class VerifyEmailView(DjRestAuthVerifyEmailView):
             409: OpenApiResponse(
                 description=(
                     "The address is already verified on another account, or (for a "
-                    "pending email change) another account already uses it."
+                    "pending email change, or the first address of an account without "
+                    "one) another account already uses it."
                 ),
                 response=inline_serializer(
                     name="VerifyEmailConflict",
@@ -986,19 +988,24 @@ class VerifyEmailView(DjRestAuthVerifyEmailView):
         self.kwargs["key"] = serializer.validated_data["key"]
         from .email_change import confirmation_would_collide
 
-        address = self.get_object().email_address
-        # #1221: a pending email change is also refused when another active
-        # account already holds the address (even unverified) or uses it as a
-        # username — see confirmation_would_collide. Same 409 and message as
-        # the verified-elsewhere case, so the link holder learns nothing more.
+        confirmation = self.get_object()
+        address = confirmation.email_address
+        # #1221: a confirmation that writes the account email is also refused
+        # when another active account already holds the address (even
+        # unverified) or uses it as a username — see confirmation_would_collide.
+        # Same 409 and message as the verified-elsewhere case, so the link
+        # holder learns nothing more. ``confirm`` checks again under the
+        # address lock and returns None when it refuses (#3629).
         if not address.verified and (
-            not address.can_set_verified() or confirmation_would_collide(address)
+            not address.can_set_verified()
+            or confirmation_would_collide(address)
+            or confirmation.confirm(request) is None
         ):
             return Response(
                 {"detail": EMAIL_IN_USE_MESSAGE, "code": "email_in_use"},
                 status=status.HTTP_409_CONFLICT,
             )
-        return super().post(request, *args, **kwargs)
+        return Response({"detail": gettext_lazy("ok")}, status=status.HTTP_200_OK)
 
 
 def _reissued_auth_token(request) -> dict:
@@ -2481,9 +2488,8 @@ class VisibanEmailView(AllauthEmailView):
     — no collision check anywhere in that path.
 
     This is a completely separate code path from
-    ``accounts.email_change.confirmation_would_collide`` (gated on
-    ``User.pending_email_address``, which ``mark_as_primary`` never touches;
-    also, under Visiban's ``ACCOUNT_CHANGE_EMAIL=False`` default, allauth's own
+    ``accounts.email_change.confirmation_would_collide`` (which covers a
+    confirmation link, not this action; also, under Visiban's ``ACCOUNT_CHANGE_EMAIL=False`` default, allauth's own
     confirm-driven promotion never emits ``email_changed`` at all — see
     ``allauth.account.internal.flows.email_verification.verify_email``, gated
     on ``app_settings.CHANGE_EMAIL``). So a *pre-check* here, before

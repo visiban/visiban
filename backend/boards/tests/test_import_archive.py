@@ -32,10 +32,20 @@ from boards.models import (
     ImportByteCharge, Swimlane,
 )
 from boards.services import board_archive
+from boards.views.cards import _EXTENSIONS_BY_TYPE, _SIGNATURES_BY_TYPE
 
 IMPORT_URL = "/api/v1/boards/import/"
 PNG = b"\x89PNG\r\n\x1a\n" + b"pixels-2897" * 20
 PNG_SHA = hashlib.sha256(PNG).hexdigest()
+
+
+#: The start of a file of each type an upload may declare.
+CONTENT_BY_TYPE = {
+    **{declared: signatures[0] for declared, signatures in _SIGNATURES_BY_TYPE.items()},
+    "image/webp": b"RIFF\x00\x00\x00\x00WEBP",
+    "text/plain": b"text ",
+    "text/csv": b"a,b\n",
+}
 
 
 def _board_json(cards=None):
@@ -187,15 +197,15 @@ class ArchiveImportTests(_Base):
         self.assertEqual(CardReference.objects.filter(card=new).count(), 1)
 
     def test_unguessable_type_files_are_skipped_not_refused(self):
-        # The original upload trusted the client's declared type; a filename
-        # cannot reproduce it (extensionless, .jfif). Skip that file, import the rest.
+        # A name with no extension or an unknown one stands for no allowed
+        # type. Skip that file, import the rest.
         def att(i, name, sha):
             return {"id": i, "filename": name, "size": 1, "content_sha256": sha, "uploaded_by": "alice"}
         odd1, odd2 = b"plain-text-2897-a", b"plain-text-2897-b"
         s1, s2 = hashlib.sha256(odd1).hexdigest(), hashlib.sha256(odd2).hexdigest()
         card = _card(
             description="![a](attachment:1) ![b](attachment:2) ![c](attachment:3)",
-            attachments=[att(1, "README", s1), att(2, "photo.jfif", s2), att(3, "shot.png", PNG_SHA)],
+            attachments=[att(1, "README", s1), att(2, "notes.md", s2), att(3, "shot.png", PNG_SHA)],
         )
         resp = self.post_zip(_zip(_board_json([card]), files=[odd1, odd2, PNG]))
         self.assertEqual(resp.status_code, 201, resp.content)
@@ -210,6 +220,49 @@ class ArchiveImportTests(_Base):
             imported.description,
             f"![a](attachment:missing) ![b](attachment:missing) ![c](attachment:{stored.pk})",
         )
+
+    def test_every_allowed_extension_round_trips_on_any_host(self):
+        board = Board.objects.create(name="Src", owner=self.user)
+        BoardMembership.objects.create(board=board, user=self.user, role=BoardMembership.Role.ADMIN)
+        col = Column.objects.create(board=board, name="To Do", position=0)
+        lane = Swimlane.objects.create(board=board, name="Default", position=0)
+        card = Card.objects.create(board=board, column=col, swimlane=lane, title="C", created_by=self.user)
+        names = []
+        for declared_type, extensions in _EXTENSIONS_BY_TYPE.items():
+            for extension in extensions:
+                for name in (f"file{extension}", f"FILE{extension.upper()}"):
+                    data = CONTENT_BY_TYPE[declared_type] + name.encode()
+                    CardAttachment.objects.create(
+                        card=card, file=ContentFile(data, name=name), filename=name, size=len(data),
+                        uploaded_by=self.user,
+                    )
+                    names.append(name)
+        # The host's own type table is not consulted.
+        with mock.patch("mimetypes.guess_type", return_value=(None, None)):
+            resp = self.client.get(f"/api/v1/boards/{board.pk}/export/?format=zip")
+            self.assertEqual(resp.status_code, 200)
+            resp = self.post_zip(b"".join(resp.streaming_content))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        files = resp.json()["import_summary"]["files"]
+        self.assertEqual((files["imported"], files["skipped"], files["unsupported"]), (len(names), 0, 0))
+        imported = CardAttachment.objects.exclude(card=card)
+        self.assertEqual(sorted(imported.values_list("filename", flat=True)), sorted(names))
+
+    def test_a_name_an_upload_would_refuse_is_not_imported(self):
+        data = b"plain text 3624"
+        sha = hashlib.sha256(data).hexdigest()
+        names = ("run.bat", "main.c", "shot.png.gz", "txt", "trailing.")
+        card = _card(attachments=[
+            {"id": i, "filename": name, "size": len(data), "content_sha256": sha, "uploaded_by": "alice"}
+            for i, name in enumerate(names)
+        ])
+        # Even where the host's type table would call them plain text.
+        with mock.patch("mimetypes.guess_type", return_value=("text/plain", None)):
+            resp = self.post_zip(_zip(_board_json([card]), files=[data]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        files = resp.json()["import_summary"]["files"]
+        self.assertEqual((files["imported"], files["unsupported"]), (0, len(names)))
+        self.assertFalse(CardAttachment.objects.exists())
 
     def test_plain_json_export_carries_details_and_json_import_skips_files(self):
         card = _png_card()

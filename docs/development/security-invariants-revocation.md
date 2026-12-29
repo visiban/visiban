@@ -535,7 +535,7 @@ access described in Rule 2.
 - The pending-change request, withdrawal and resend (`accounts/email_change.py` `request_email_change`, `cancel_email_change`, `resend_email_change`) each re-read `pending_email_address` under `credentials.lock_user_row`.
 - So concurrent requests for one account are serialized and can't leave an untracked unverified row behind (#1303, `accounts/tests/test_email_change_concurrent.py`, PostgreSQL only).
 - Cancel is reached from `PendingEmailView.delete` and resend from `PendingEmailResendView.post` as well as from the serializer.
-- Every writer of the change request takes the user row lock first and the `EmailAddress` rows second, including the confirm receiver (`apply_confirmed_email_change`, which takes its own `select_for_update` on the same user row), so the lock order has no cycle.
+- Every writer of the change request takes the user row lock first and the `EmailAddress` rows second, including a confirmation link (`settle_confirmed_address`) and the confirm receiver (`apply_confirmed_email_change`), which each take their own `select_for_update` on the same user row, so the lock order has no cycle.
 - `DELETE /api/v1/auth/me/pending-email/` (`PendingEmailView.delete`) and `POST /api/v1/auth/me/pending-email/resend/` (`PendingEmailResendView.post`) take no address and are interactive-session only too.
 - Each refuses a non-session request (`request_is_interactive_session`) with the same 403 before looking up the pending change, so the answer doesn't reveal whether one exists (`accounts/tests/test_pending_email_actions.py` `PendingEmailSessionOnlyTests`).
 - One deliberate exemption: a token `PATCH` that sends `email` equal to the stored address while a change is pending still withdraws it (`UserSerializer.update`). An unchanged email isn't a change under `email_change_requires_session`; it can only undo a pending change, never add or confirm an address.
@@ -546,10 +546,10 @@ access described in Rule 2.
 - A move of `User.email` to another address, on any route that saves the column, is reconciled: the `post_save` receiver `notify_previous_email` (`accounts/signals.py`) calls `reconcile_addresses_after_email_write`.
 - That deletes the previous primary row and any row for the previous address, makes the row for the new address the primary one, and withdraws a pending change (#3343).
 - The new address always has a row, added unverified if there is none.
-- Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `ensure_primary_row_for_account_email` to keep a primary row for the account email. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
+- Confirming a secondary address never changes `User.email` (#3446). `accounts/adapter.py` `RegistrationAdapter.confirm_email`, which every confirmation link goes through, calls `settle_confirmed_address` (#3629), which uses `ensure_primary_row_for_account_email` to keep a primary row for the account email. An account with no email takes the first address it confirms (`accounts/tests/test_confirm_keeps_account_email_3446.py`).
 - On `/accounts/email/`, the address matching `User.email` is removed only when it is the account's only address (`RegistrationAdapter.can_delete_email`, `accounts/tests/test_manage_email_remove.py`).
 - allauth's by-code flows (login, password reset) are unsupported and off: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one.
-- `apply_confirmed_email_change` and the already-confirmed branch of `request_email_change` delete the row they replace.
+- A confirmed change (`_promote_tracked_address`) and the already-confirmed branch of `request_email_change` delete the row they replace.
 - allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed.
 - A confirmation that loses a race with a withdrawal can't put the row back (`refuse_recreated_address`, a `post_save` receiver on `EmailAddress`).
 - A `QuerySet.update(email=...)` sends no signal, so it must call the helper itself. No code does this today (`accounts/tests/test_stale_email_addresses_3343.py`).
