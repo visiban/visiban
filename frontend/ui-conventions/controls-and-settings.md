@@ -134,10 +134,6 @@ Group the options in a `<fieldset>` with a `<legend>` (`sr-only` when there is n
 
 The action button following a radio group uses the primary variant (`bg-button-primary hover:bg-button-primary-hover text-on-primary`) and its label should reflect the current selection (e.g. "Export JSON" / "Export CSV") to eliminate ambiguity.
 
-## Switch colors (#3535)
-
-Every switch (`Toggle`, `Page/parts` `Switch`, the Child cards row, the filter bar mini switch) draws `bg-switch-thumb` on `bg-primary` (on) or `bg-switch-track-off` (off). The knob is light in both themes (slate-200 dark, white light); never `bg-fg`, which is near-black in light. Knob to track is at least 3:1: 4.2 on / 6.15 off dark, 5.17 on / 4.76 off light. The light off track is slate-500 rather than `bg-surface-active` (white on slate-200 is 1.23:1).
-
 ## Subordinate settings blocks (toggle/checkbox-gated)
 
 When a block of settings is only relevant while a toggle or checkbox directly above it is on (e.g. the Rules & limits section's Hard-WIP-mode options gated by "Enforce WIP limits", or the Display section's personal density radio group gated by "Use my own density"), indent and rule off that block with exactly:
@@ -263,6 +259,10 @@ Icon-only buttons that toggle a persistent mode (e.g. focus mode, collapse) must
 - Updated `title` attribute when active (e.g. `isFocused ? "Exit focus" : \`Focus on ${name}\``) — tooltip text must reflect the current action, not the initial one
 - The active tint (e.g. `text-info !opacity-100`) is **not** sufficient on its own (WCAG 1.4.1): an icon-only toggle also renders `ActiveUnderline`, a labeled button group renders `ActiveMark` (see § Radio groups, "Icon-only toggles mark the active state with an underline bar", #2188). `aria-pressed` covers assistive technology; a button hosting the bar or any absolutely positioned indicator dot is `relative`
 - A glyph, letter, or symbol child (e.g. `◀`, `B`, `✕`, `A`) is **not** a substitute for `aria-label`, even though it produces some accessible name — screen readers announce the bare character ("bee", "ex"), not the action. `aria-label` must describe the action (e.g. `aria-label="Bold"`, not relying on the visible "B"). This applies to every icon/glyph-only button, not only toggles (#1240)
+
+### Switch colors (#3535)
+
+Every switch (`Toggle`, `Page/parts` `Switch`, the Child cards row, the filter bar mini switch) draws `bg-switch-thumb` on `bg-primary` (on) or `bg-switch-track-off` (off). The knob is light in both themes (slate-200 dark, white light); never `bg-fg`, which is near-black in light. Knob to track is at least 3:1: 4.2 on / 6.15 off dark, 5.17 on / 4.76 off light. The light off track is slate-500 rather than `bg-surface-active` (white on slate-200 is 1.23:1).
 
 ## User preference persistence
 

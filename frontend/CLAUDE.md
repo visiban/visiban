@@ -329,7 +329,6 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Column settings dialog (#3115)** — One dialog with a rail of sections (General, Limits & aging, Entering, Completion, Stage), each showing its value and "Edited" as text; one footer Save, discard guard, full-screen sheet on phones. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
-- **Switch colors (#3535)** — A light `bg-switch-thumb` on `bg-primary` / `bg-switch-track-off`, 3:1 in both themes; never `bg-fg`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board-level field chooser settings row (#2275)** — A setting that picks one custom field is one settings row shaped like the toggles around it. → `frontend/ui-conventions/controls-and-settings.md`
 - **Inline description fields (non-RTE)** — Inline-editable plain-text descriptions: a button in view state, textarea on edit, commit on blur. → `frontend/ui-conventions/controls-and-settings.md`
@@ -341,7 +340,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Click handlers need keyboard parity (#1376, Sonar S1082)** — Never a click handler on a non-interactive element without keyboard parity; prefer a `<button>`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Hover-reveal controls** — Hover-revealed controls also need `focus:opacity-100` and a focus ring. → `frontend/ui-conventions/controls-and-settings.md`
 - **Dimension controls in the card-field editor (#2730)** — A destructive switch-off confirms in place; a refused one is aria-disabled with its reason; per-choice selects on rows. → `frontend/ui-conventions/controls-and-settings.md`
-- **Toggle buttons (icon-only)** — Icon-only mode toggles carry `aria-pressed` and an `aria-label`. → `frontend/ui-conventions/controls-and-settings.md`
+- **Toggle buttons (icon-only)** — Icon-only mode toggles carry `aria-pressed` and an `aria-label`. Switch knob: never `bg-fg` (#3535). → `frontend/ui-conventions/controls-and-settings.md`
 - **User preference persistence** — Instance flags go on `SiteConfig`, never the frozen `User`; where user UI preferences persist. → `frontend/ui-conventions/controls-and-settings.md`
 - **Write-only secret fields ("leave blank to keep")** — Write-only secrets: "leave blank to keep" fields and masked stored URLs. → `frontend/ui-conventions/controls-and-settings.md`
 - **Verification actions against a saved configuration** — A verify action tests saved state, never the draft, and is disabled while the form is dirty. → `frontend/ui-conventions/controls-and-settings.md`
