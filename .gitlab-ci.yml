@@ -3715,8 +3715,13 @@ frontend-docker-build:
 # unless scripts/wait-for-main-pipeline.py exempts it, allow_failure or not, and
 # a fixed set that runs on every main pipeline must be present. It polls while
 # main is still running, then fails closed: no pipeline, an API error or a
-# timeout all refuse. Every publish job `needs:` this job directly, and
-# `--check-ci-file` fails if one stops doing so. There is no bypass variable.
+# timeout all refuse. A patch tag (vX.Y.Z, Z >= 1) cut from a protected
+# `release/X.Y` branch has no main pipeline: it is judged, by the same per-job
+# rules, by the merge-request pipeline at the tagged commit, which must belong to
+# a merged merge request that targets that branch and starts at the previous
+# release. The script's docstring lists every condition. Every publish job
+# `needs:` this job directly, and `--check-ci-file` fails if one stops doing so.
+# There is no bypass variable.
 #
 # Also runs on main/schedule pipelines, where it exits at once: the docker-push
 # and docs-deploy jobs that need it exist there too, and a strict `needs:` (not
