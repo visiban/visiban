@@ -591,7 +591,7 @@ sanitizer (`rehype-sanitize` and `richUrlTransform`), as before 1.3.
 
 Tests: `boards/tests/test_comment_body_format.py`, `boards/tests/test_description_rich_rules_3268.py`, `boards/tests/test_import_description_refs_3268.py`.
 
-## Rule 30: An attachment is never shown as anything but an image
+## Rule 31: An attachment is never shown as anything but an image
 
 A stored file is sent `inline` with its own type only when its name says it is a JPEG, PNG, GIF or WebP. Every other file is sent as `application/octet-stream` with an `attachment` disposition, and the header stays readable for any file name. Uploads also refuse a name whose extension does not match the declared type.
 
