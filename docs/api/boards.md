@@ -146,7 +146,7 @@ A move-group, board `PATCH`/`PUT` that sets `group`, board create with a `group`
 
 **Request** `{ "group_id": 5 }` or `{ "group_id": null }`. `group_id` is the only key read; omitting it is the same as `null` (move to personal).
 
-**Response** `200 OK` with the updated board object.
+**Response** `200 OK` with the updated board object. A permitted move can end your own access, for example a move to personal when you are not a member of the board. Since 1.2.1 it still answers `200` with the board, here and on a `PATCH`/`PUT` that sets `group`; a later read of the board returns `404`.
 
 **Errors**
 
