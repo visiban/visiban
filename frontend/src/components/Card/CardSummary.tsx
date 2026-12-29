@@ -248,7 +248,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const { notify } = useToast();
   const [editError, setEditError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
-  // Closing the editor (Save, Cancel, Escape, a pick) returns focus to the field's trigger button, when it still exists.
+  // Closing the editor returns focus to the field's trigger button, when it still exists. Only focus the editor held,
+  // which its unmount drops to <body>: a scroll or a resize can close it while the person is in another control (#3630).
   const returnFocusFieldRef = useRef<number | null>(null);
   const closeEditor = () => {
     returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
@@ -258,7 +259,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const id = returnFocusFieldRef.current;
     if (quickEdit || id === null) return;
     returnFocusFieldRef.current = null;
-    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    panelRef.current?.querySelector<HTMLElement>(`[data-testid="summary-edit-${id}"]`)?.focus({ preventScroll: true });
   }, [quickEdit]);
   const liveValueOf = (fieldId: number) => card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   // #3089: field edits (and "Fill in") follow the card's ownership rule; Move keeps `canEdit`.

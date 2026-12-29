@@ -1125,6 +1125,30 @@ describe('CardSummary — popover editor for every field type (#2921)', () => {
     expect(updateCard).not.toHaveBeenCalled()
   })
 
+  it('returns focus from the editor when an outside scroll closes it, and leaves focus elsewhere alone (#3630)', async () => {
+    setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
+    const other = document.body.appendChild(document.createElement('input'))
+    try {
+      const pill = () => screen.getByTestId('summary-edit-21')
+      await userEvent.click(pill())
+      ;(await screen.findByDisplayValue('old')).focus()
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      fireEvent.scroll(document)
+      expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+      expect(pill()).toHaveFocus()
+      // Never a call that could move the page back to the pill.
+      expect(focus.mock.calls.every(([o]) => o?.preventScroll)).toBe(true)
+      focus.mockRestore()
+
+      await userEvent.click(pill())
+      await screen.findByDisplayValue('old')
+      other.focus()
+      fireEvent.scroll(document)
+      expect(screen.queryByTestId('custom-field-quick-edit-popover')).toBeNull()
+      expect(other).toHaveFocus()
+    } finally { other.remove() }
+  })
+
   it('refuses to save an invalid URL (Save is inert) and keeps the editor open', async () => {
     setup({ board: fieldBoard, card: fieldCard, onCardUpdated: vi.fn() })
     await userEvent.click(screen.getByTestId('summary-edit-24'))
