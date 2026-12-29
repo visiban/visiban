@@ -1419,6 +1419,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const matrixModeRef = useRef(false);
   const matrixTickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bumpMatrix = useCallback(() => {
+    if (!matrixModeRef.current) return;
     if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current);
     matrixTickTimer.current = setTimeout(() => { matrixTickTimer.current = null; setMatrixTick((n) => n + 1); }, MATRIX_REFETCH_MS);
   }, []);
@@ -1437,7 +1438,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
     // The matrix is server-computed, so it also re-reads on what changes its cells (#2830): lane not-applicable
     // marks (`swimlane.updated`), choice resolutions (`custom_field.updated`), entry requirements (`column.updated`).
-    if ((event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") && matrixModeRef.current) bumpMatrix();
+    if (event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") bumpMatrix();
     // Adding or removing a relation sends `card.updated` for both ends; an archived or deleted card takes its links along.
     if (RELATIONS_EVENTS.has(event.event)) bumpRelations();
     if (CHILDREN_VIEW_EVENTS.has(event.event)) {
@@ -1914,7 +1915,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     noteSocketReconnect();
     bumpChildrenView();
     bumpRelations();
-  }, [reconnectResync, noteSocketReconnect, bumpChildrenView, bumpRelations]);
+    bumpMatrix();
+  }, [reconnectResync, noteSocketReconnect, bumpChildrenView, bumpRelations, bumpMatrix]);
   const { onEvent: onSocketFrame, start: startReplay, giveUp: giveUpReplay } = useFirstOpenReplay({
     boardId: board.id, apply: combinedSocketHandler, resync: replayFallback, onReplayed: dropCardsWithoutPlace, recountArchived: recountArchivedCards,
   });
@@ -1944,12 +1946,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setCardDetailRefreshTick((t) => t + 1);
     // `card.extension_changed` is never replayed (#2452).
     setExtensionRefreshTick((t) => t + 1);
-    // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
+    // Events missed while offline can change Children mode and the lane counts (#2370 perf-check), and the
+    // server-computed Relations and Matrix rows (#3552).
     bumpChildrenView();
     bumpRelations();
+    bumpMatrix();
     // A counts window already open sends this viewer nothing more (#2849).
     if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
-  }, [reconnectResync, giveUpReplay, noteSocketReconnect, bumpChildrenView, bumpRelations, scheduleChildrenRecheck]);
+  }, [reconnectResync, giveUpReplay, noteSocketReconnect, bumpChildrenView, bumpRelations, bumpMatrix, scheduleChildrenRecheck]);
   const { status: socketStatus, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, onSocketFrame, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
