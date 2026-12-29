@@ -249,6 +249,7 @@ The following list endpoints use the standard envelope and accept `offset` and `
 - `GET /groups/{id}/descendant-boards/paged/` (see [Groups API](group-boards.md#get-apiv1groupsiddescendant-boardspaged))
 - `GET /groups/{id}/members/paged/`, `subgroups/paged/` and `boards/paged/` *(1.3+)* (see [Groups API](groups.md))
 - `GET /admin/users/`, `GET /admin/action-log/`, `GET /admin/legacy-tokens/` and `DELETE /admin/legacy-tokens/{id}/` *(1.3+)*, and `GET /admin/board-invite-links/` (see the [Admin API](admin.md))
+- `GET /needs-reassignment/` *(1.3+)*, which adds a `boards` array beside `results` (see [Cards API](card-query.md#needs-reassignment-queue-since-13))
 
 Some list endpoints deliberately **do not** use it. Check the endpoint's own page before parsing the response:
 
@@ -276,7 +277,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 - **`GET /boards/{id}/cards/`:**
     - A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step.
     - A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`.
-    - An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`, as on every endpoint that takes `offset`.
+    - An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`.
 - **`GET /boards/{id}/events/`:** `next_cursor` is an integer event id (pass it as `after`), and the deprecated `next` is also returned with the same value.
 - **`GET /groups/{id}/descendant-boards/`:** it returns every board in the group's subtree that the caller can access, which for a top-level group can be the whole organization. Use `GET /groups/{id}/descendant-boards/paged/` for bounded pages.
 - **Group `members`, `subgroups`, `boards`:**

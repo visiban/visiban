@@ -251,6 +251,16 @@ class QueueEndpointTests(TestCase):
         self.assertNotIn(b"Beta card", res.content)
         self.assertNotIn(b"Hidden card", res.content)
 
+    def test_no_window_reaches_a_board_the_caller_does_not_administer(self):
+        # The caller picks the window (#3596), so walk it row by row and past the end.
+        walked = []
+        for offset in range(6):
+            body = self._get(self.admin, offset=offset, page_size=1).json()
+            self.assertEqual(body["count"], 2)
+            self.assertEqual([b["id"] for b in body["boards"]], [self.board_a.pk])
+            walked += [r["card"]["id"] for r in body["results"]]
+        self.assertEqual(walked, [self.c1.pk, self.c2.pk])
+
     def test_pending_account_changes_are_refused(self):
         # Same default chain as every other endpoint: a forced password or
         # username change pending refuses both the list and the bulk action.
@@ -296,6 +306,16 @@ class QueueEndpointTests(TestCase):
         self.assertEqual(self._get(self.admin, group=self.sub.pk).json()["count"], 2)
         other = Group.objects.create(name="Other", owner=self.admin)
         self.assertEqual(self._get(self.admin, group=other.pk).json()["count"], 0)
+
+    def test_board_filter_outside_the_group_filter_keeps_its_own_answer(self):
+        # A group that holds none of the named boards must not turn a refusal into an empty list.
+        other = Group.objects.create(name="Other", owner=self.admin)
+        for board, code in ((self.board_hidden, 404), (self.board_b, 403), (self.board_a, 200)):
+            with self.subTest(board=board.name):
+                res = self._get(self.admin, board=board.pk, group=other.pk)
+                self.assertEqual(res.status_code, code)
+                if code == 200:
+                    self.assertEqual((res.json()["count"], res.json()["results"]), (0, []))
 
     def test_anonymous_is_rejected(self):
         self.client.force_authenticate(None)
@@ -405,13 +425,35 @@ class QueueEndpointTests(TestCase):
         self.assertEqual(self.c1.assignee_id, self.gone.pk)
 
     def test_bulk_validation(self):
-        self.assertEqual(self._assign(self.admin, [], None).status_code, 400)
+        """Every refusal is ``{field: [message]}`` in the rendered body, as serializer errors are (#3596)."""
+        not_an_id = ["A valid integer is required."]
         too_many = list(range(1, MAX_BULK_CARDS + 2))
-        self.assertEqual(self._assign(self.admin, too_many, None).status_code, 400)
         self.client.force_authenticate(self.admin)
-        self.assertEqual(self.client.post(ASSIGN_URL, {"card_ids": [self.c1.pk]}, format="json").status_code, 400)
-        self.assertEqual(self.client.post(ASSIGN_URL, [1], format="json").status_code, 400)
-        self.assertEqual(self._assign(self.admin, ["x"], None).status_code, 400)
+        for payload, expected in (
+            ({"card_ids": [], "assignee_id": None}, {"card_ids": ["A non-empty list of card ids is required."]}),
+            ({"assignee_id": None}, {"card_ids": ["A non-empty list of card ids is required."]}),
+            ({"card_ids": 5, "assignee_id": None}, {"card_ids": ["A non-empty list of card ids is required."]}),
+            ({"card_ids": too_many, "assignee_id": None}, {"card_ids": ["At most 100 cards per request."]}),
+            ({"card_ids": ["x"], "assignee_id": None}, {"card_ids": not_an_id}),
+            ({"card_ids": [True], "assignee_id": None}, {"card_ids": not_an_id}),
+            ({"card_ids": [self.c1.pk]}, {"assignee_id": ["Required; null unassigns."]}),
+            ({"card_ids": [self.c1.pk], "assignee_id": "x"}, {"assignee_id": not_an_id}),
+            ({"card_ids": [self.c1.pk], "assignee_id": 2**70}, {"assignee_id": not_an_id}),
+            # Not about a field, so not field-keyed.
+            ([1], {"detail": "Request body must be a JSON object."}),
+        ):
+            with self.subTest(expected=expected, payload=str(payload)[:60]):
+                res = self.client.post(ASSIGN_URL, payload, format="json")
+                self.assertEqual((res.status_code, res.json()), (400, expected))
+
+    def test_list_filter_errors_are_lists(self):
+        for name in ("board", "group"):
+            for value in ("x", "-1", "1.5", str(2**70)):
+                with self.subTest(name=name, value=value):
+                    res = self._get(self.admin, **{name: value})
+                    self.assertEqual(
+                        (res.status_code, res.json()), (400, {name: ["A valid integer is required."]})
+                    )
 
 
 @override_settings(FRONTEND_URL="https://visiban.test")

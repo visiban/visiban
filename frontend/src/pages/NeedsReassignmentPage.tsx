@@ -8,7 +8,7 @@ import ModalWrapper from "../components/shared/ModalWrapper";
 import Spinner from "../components/Common/Spinner";
 import { InfoIcon, LockIcon } from "../components/Common/StatusIcons";
 import { Button, EmptyState, FilterPill, ListWell, PageHeading } from "../components/Page";
-import { bulkAssignNeedsReassignment, listNeedsReassignment } from "../api/reassignment";
+import { bulkAssignNeedsReassignment, listNeedsReassignment, NEEDS_REASSIGNMENT_PAGE_SIZE } from "../api/reassignment";
 import { getBoardFull } from "../api/boards";
 import { isAssignableMember } from "../utils/assignableMembers";
 import { memberName } from "../utils/swimlaneDefaultTeam";
@@ -38,6 +38,10 @@ const GRID = "lg:grid lg:grid-cols-[40px_minmax(0,1fr)_190px_250px_150px] lg:ite
 const CHECK_HIT = "inline-flex items-center justify-center cursor-pointer max-lg:w-11 max-lg:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Far past any real queue. A longer hand-typed `?page=` would make an offset like `5e+21`, which
+ * the server reads as 0; capped, it is past the end and steps back to the last page. */
+const MAX_PAGE = 1_000_000;
 
 function parseId(v: string | null): number | null {
   if (!v || !/^\d+$/.test(v)) return null;
@@ -82,7 +86,8 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   const [params, setParams] = useSearchParams();
   const board = parseId(params.get("board"));
   const group = parseId(params.get("group"));
-  const page = parseId(params.get("page")) ?? 1;
+  // The address bar keeps a 1-based page; the API pages by row offset.
+  const page = Math.min(MAX_PAGE, Math.max(1, parseId(params.get("page")) ?? 1));
 
   const [data, setData] = useState<NeedsReassignmentPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,7 +109,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
     let live = true;
     setLoading(true);
     setError(null);
-    listNeedsReassignment({ board, group, page })
+    listNeedsReassignment({ board, group, offset: (page - 1) * NEEDS_REASSIGNMENT_PAGE_SIZE })
       .then((d) => {
         if (!live) return;
         // The page we were on no longer exists (its last cards were just reassigned):

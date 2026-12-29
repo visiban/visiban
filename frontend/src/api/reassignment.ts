@@ -3,19 +3,24 @@ import type {
   BoardNeedsReassignment, NeedsReassignmentAssignResult, NeedsReassignmentPage,
 } from "../types";
 
+/** Rows per page of the queue. */
+export const NEEDS_REASSIGNMENT_PAGE_SIZE = 50;
+
 /**
  * The cross-board "Needs reassignment" queue (#3033): open cards whose assignee is no
  * longer assignable on the card's board, for boards the caller administers. `board` and
  * `group` narrow it (a board the caller cannot see answers 404, one they do not
- * administer 403); pages hold 50 rows.
+ * administer 403). Paged with `offset` / `page_size` like the other lists; the page size is
+ * always sent, so the offsets a caller derives from it match the rows the server returns.
  */
-export const listNeedsReassignment = (params: { board?: number | null; group?: number | null; page?: number } = {}) =>
+export const listNeedsReassignment = (params: { board?: number | null; group?: number | null; offset?: number } = {}) =>
   client
     .get<NeedsReassignmentPage>("/api/v1/needs-reassignment/", {
       params: {
         ...(params.board != null && { board: params.board }),
         ...(params.group != null && { group: params.group }),
-        ...(params.page != null && params.page > 1 && { page: params.page }),
+        offset: params.offset ?? 0,
+        page_size: NEEDS_REASSIGNMENT_PAGE_SIZE,
       },
     })
     .then((r) => r.data);

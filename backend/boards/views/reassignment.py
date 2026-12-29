@@ -1,8 +1,9 @@
 """Needs reassignment queue (#3033): list and bulk-assign flagged cards.
 
-``GET  /api/v1/needs-reassignment/?board=&group=&page=`` lists open cards whose
-assignee is no longer assignable on the card's board, across every board the
-caller administers.
+``GET  /api/v1/needs-reassignment/?board=&group=&offset=&page_size=`` lists open
+cards whose assignee is no longer assignable on the card's board, across every
+board the caller administers, in the standard ``{count, offset, page_size,
+results}`` envelope plus a ``boards`` facet.
 
 ``POST /api/v1/needs-reassignment/assign/`` reassigns (or unassigns) up to
 ``MAX_BULK_CARDS`` of them, with a per-card result.
@@ -32,6 +33,7 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import TokenHasScope
 from accounts.serializers import BoardUserSerializer
+from visiban.pagination import OffsetCountPagination
 from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
@@ -55,7 +57,6 @@ from ..services.reassignment import (
 )
 from ._helpers import board_access_q, render_card_payloads
 
-PAGE_SIZE = 50
 MAX_BULK_CARDS = 100
 _ADMIN_ROLES = (BoardMembership.Role.ADMIN, SITE_ADMIN)
 
@@ -67,11 +68,32 @@ _PERMISSIONS = [
 ]
 
 
+def _field_error(field, message):
+    """A 400 whose body is ``{field: [message]}``, the shape serializer errors have.
+
+    DRF keeps a dict detail as given, so ``ValidationError({field: message})``
+    would render the message as a bare string (#3596).
+    """
+    return ValidationError({field: [message]})
+
+
+def _int_id(value, field):
+    """``coerce_int_id`` with its message in a list.
+
+    Wrapped here rather than changed there: other endpoints share the helper,
+    and some of them shipped the string form in a GA release.
+    """
+    try:
+        return coerce_int_id(value, field)
+    except ValidationError as exc:
+        raise _field_error(field, exc.detail[field]) from exc
+
+
 def _optional_int(request, name):
     raw = request.query_params.get(name)
     if raw in (None, ""):
         return None
-    return coerce_int_id(raw, name)
+    return _int_id(raw, name)
 
 
 def administered_boards(user, *, board_id=None, group_id=None):
@@ -150,14 +172,19 @@ class NeedsReassignmentListView(APIView):
                              description="Only cards on this board (must be one the caller administers)."),
             OpenApiParameter("group", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
                              description="Only boards in this group or its descendants."),
-            OpenApiParameter("page", {"type": "integer", "minimum": 1}, OpenApiParameter.QUERY, required=False,
-                             description="1-based page number; the response carries `count` and `page_size`."),
+            OpenApiParameter("offset", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                             description="Zero-based row offset (default 0)."),
+            OpenApiParameter("page_size", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                             description=(
+                                 f"Rows per page (default {OffsetCountPagination.default_limit}, "
+                                 f"max {OffsetCountPagination.max_limit})."
+                             )),
         ],
         responses=inline_serializer(
             "NeedsReassignmentPage",
             {
                 "count": serializers.IntegerField(),
-                "page": serializers.IntegerField(),
+                "offset": serializers.IntegerField(),
                 "page_size": serializers.IntegerField(),
                 "results": NeedsReassignmentRowSerializer(many=True),
                 "boards": inline_serializer(
@@ -175,9 +202,11 @@ class NeedsReassignmentListView(APIView):
     def get(self, request):
         board_id = _optional_int(request, "board")
         group_id = _optional_int(request, "group")
-        page = _optional_int(request, "page") or 1
-        if page < 1:
-            raise ValidationError({"page": "Must be 1 or more."})
+        # The standard paginator parses the window, so defaults, the page_size cap
+        # and malformed values match every other enveloped list. It cannot slice
+        # for us: the queue is a set of SQL counts, not a queryset (#3358).
+        paginator = OffsetCountPagination()
+        offset, page_size = paginator.get_offset(request), paginator.get_limit(request)
 
         # Facet counts are over the group scope, not the board filter, so the
         # chips keep their counts when one is selected.
@@ -202,8 +231,7 @@ class NeedsReassignmentListView(APIView):
         if board_id is not None:
             flagged = [r for r in flagged if r.board_id == board_id]
 
-        start = (page - 1) * PAGE_SIZE
-        window = flagged_card_window(flagged, start, PAGE_SIZE)
+        window = flagged_card_window(flagged, offset, page_size)
         users = User.objects.in_bulk({r.assignee_id for r, _ in window})
         results = [
             {
@@ -218,8 +246,8 @@ class NeedsReassignmentListView(APIView):
         return Response(
             {
                 "count": sum(r.cards for r in flagged),
-                "page": page,
-                "page_size": PAGE_SIZE,
+                "offset": offset,
+                "page_size": page_size,
                 "results": results,
                 "boards": facet,
             }
@@ -318,15 +346,15 @@ class NeedsReassignmentAssignView(APIView):
         body = require_json_object(request)
         raw_ids = body.get("card_ids")
         if not isinstance(raw_ids, list) or not raw_ids:
-            raise ValidationError({"card_ids": "A non-empty list of card ids is required."})
+            raise _field_error("card_ids", "A non-empty list of card ids is required.")
         if len(raw_ids) > MAX_BULK_CARDS:
-            raise ValidationError({"card_ids": f"At most {MAX_BULK_CARDS} cards per request."})
-        card_ids = list(dict.fromkeys(coerce_int_id(v, "card_ids") for v in raw_ids))
+            raise _field_error("card_ids", f"At most {MAX_BULK_CARDS} cards per request.")
+        card_ids = list(dict.fromkeys(_int_id(v, "card_ids") for v in raw_ids))
         if "assignee_id" not in body:
-            raise ValidationError({"assignee_id": "Required; null unassigns."})
+            raise _field_error("assignee_id", "Required; null unassigns.")
         assignee_id = body["assignee_id"]
         if assignee_id is not None:
-            assignee_id = coerce_int_id(assignee_id, "assignee_id")
+            assignee_id = _int_id(assignee_id, "assignee_id")
         return Response({"results": bulk_assign(request, card_ids, assignee_id)}, status=status.HTTP_200_OK)
 
 
