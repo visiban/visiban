@@ -499,6 +499,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     - **MCP scopes** (#3349): a token with `mcp:read` or `mcp:write` is created in **Settings > Access Tokens**. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header. If a script creates MCP tokens, create them in the web app instead.
     - **WebSockets** (#3348): a scoped token needs `read` as well as `write` for `POST /api/v1/auth/ws-ticket/`. Replace a `write`-only token that a WebSocket client uses. Tokens that hold both, and tokens created before 1.2, work as before.
+    - **Review existing MCP tokens:** ask each user to open **Settings > Access Tokens**, check the tokens that have an `mcp:read` or `mcp:write` scope, and revoke any they do not recognize.
 
 !!! note "A reactivated account signs in again"
     Since 1.2.1, sessions that predate a deactivation stay signed out after the account is reactivated (#3604). The person signs in again with their password or provider. Nothing changes for accounts that are not deactivated.
