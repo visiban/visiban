@@ -35,7 +35,9 @@ class CreateAccountTests(TestCase):
         self.request.session = {}
 
     def create(self, **kwargs):
-        return SocialRegistrationAdapter().create_account(self.request, make_login(self.request, **kwargs))
+        return SocialRegistrationAdapter().create_account(
+            self.request, make_login(self.request, **kwargs), check_address=lambda: None
+        )
 
     def _site_invite(self):
         admin = User.objects.create_user(username="inviter", password="p", email="inviter@example.com")

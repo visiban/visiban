@@ -2359,10 +2359,15 @@ class VisibanSignupView(AllauthSignupView):
     """
 
     def post(self, request, *args, **kwargs):
-        """Validate the form and create the account under the address's signup lock (#3555)."""
+        """Validate the form and create the account under the address's signup lock (#3555).
+
+        Mail goes out after the commit, as for invite registration: no SMTP
+        session runs under the lock, and a failed send leaves the account.
+        """
+        from .adapter import account_mail_deferred_to_commit
         from .signup_lock import lock_submitted_signup_email
 
-        with transaction.atomic():
+        with transaction.atomic(), account_mail_deferred_to_commit():
             lock_submitted_signup_email(request.POST)
             return super().post(request, *args, **kwargs)
 

@@ -1027,7 +1027,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             user_email(sociallogin.user), getattr(provider_address(sociallogin), "email", None)
         )
 
-    def create_account(self, request, sociallogin, form=None, *, check_address=None):
+    def create_account(self, request, sociallogin, form=None, *, check_address):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
 
         Raises ``SignupRefused`` when the instance's registration mode or the
@@ -1053,7 +1053,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         The transaction starts by locking the address (``signup_lock``), before
         the invite row. *check_address* then runs under that lock and raises to
         refuse an address that was taken in the meantime (#3555); its exception
-        propagates the same way.
+        propagates the same way. It is required, so no caller can leave it out.
         """
         mode = get_registration_mode()
         if mode == SiteSetting.RegistrationMode.CLOSED:
@@ -1063,16 +1063,14 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
-                if check_address is not None:
-                    check_address()
+                check_address()
                 return super().save_user(request, sociallogin, form)
 
         raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
-                if check_address is not None:
-                    check_address()
+                check_address()
                 user = super().save_user(request, sociallogin, form)
                 if not raw_token:
                     # The gate requires a token, so reaching here without one

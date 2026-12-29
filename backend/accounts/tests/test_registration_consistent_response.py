@@ -227,9 +227,11 @@ class HtmlSignupFormTests(_RegistrationMixin, TestCase):
     """allauth's HTML signup form (``/accounts/signup/``) follows the same rule."""
 
     def _signup(self, email):
-        return Client().post(
-            "/accounts/signup/", {"email": email, "password1": PASSWORD, "password2": PASSWORD}
-        )
+        # The mail is sent after the commit, which TestCase never reaches (#3555).
+        with self.captureOnCommitCallbacks(execute=True):
+            return Client().post(
+                "/accounts/signup/", {"email": email, "password1": PASSWORD, "password2": PASSWORD}
+            )
 
     def test_address_in_use_gets_the_new_address_answer(self):
         User.objects.create_user(username="name1877@example.com", email="", password=OWNER_PASSWORD)

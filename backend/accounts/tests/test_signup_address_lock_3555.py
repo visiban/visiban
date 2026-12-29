@@ -11,11 +11,13 @@ from unittest import mock
 
 from allauth.socialaccount.models import SocialAccount
 from django.core.cache import cache
+from django.core.mail import EmailMessage
 from django.db import connection, transaction
 from django.db import connections as _conns
 from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
 from accounts import signup_lock
+from accounts.adapter import SocialRegistrationAdapter
 from accounts.models import InviteLink, SiteSetting, User
 from accounts.signup_lock import lock_signup_email, lock_submitted_signup_email
 from accounts.tests.social_signup_helpers import (
@@ -77,6 +79,42 @@ class LockNeedsTransactionTests(TransactionTestCase):
     def test_a_call_outside_a_transaction_is_an_error(self):
         with self.assertRaises(transaction.TransactionManagementError):
             lock_signup_email(ADDRESS)
+
+
+class HtmlSignupMailTests(TransactionTestCase):
+    """The form's mail is sent once the account is committed and the lock is released."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        set_mode(SiteSetting.RegistrationMode.OPEN)
+
+    def _sign_up(self, send):
+        with mock.patch.object(EmailMessage, "send", send):
+            return self.client.post(
+                "/accounts/signup/",
+                {"username": "maya", "email": ADDRESS, "password1": PASSWORD, "password2": PASSWORD},
+            )
+
+    def test_mail_is_sent_outside_the_transaction(self):
+        in_transaction = []
+        response = self._sign_up(lambda message, **kwargs: in_transaction.append(connection.in_atomic_block))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(in_transaction)
+        self.assertNotIn(True, in_transaction)
+
+    def test_a_failed_send_keeps_the_account(self):
+        def fail(message, **kwargs):
+            raise OSError("mail server is down")
+
+        self.assertEqual(self._sign_up(fail).status_code, 302)
+        self.assertTrue(User.objects.filter(email=ADDRESS).exists())
+
+
+class CreateAccountNeedsACheckTests(SimpleTestCase):
+    def test_a_missing_address_check_is_an_error(self):
+        with self.assertRaises(TypeError):
+            SocialRegistrationAdapter().create_account(None, None)
 
 
 @welcome_settings
