@@ -337,7 +337,7 @@ access described in Rule 2.
 
 - `User._get_session_auth_hash` covers the password hash and `session_epoch`. While the epoch is null the hash is Django's own.
 - `accounts/models.py` `User.save` and `AccountQuerySet.update` (so `bulk_update` too) write a new epoch in the same `UPDATE` that changes the stored `is_active`, in either direction. A write that leaves `is_active` as it was keeps the epoch.
-- So every route is covered with no call of its own: `AdminUserDeactivateView.post`, `AdminUserDetailView.patch`, `VisibanUserAdmin.save_model`, and a script or extension that writes `is_active` through the ORM. Raw SQL is not; it sets `session_epoch` itself.
+- So every route is covered with no call of its own: `AdminUserDeactivateView.post`, `AdminUserDetailView.patch`, `VisibanUserAdmin.save_model`, and a script or extension that writes `is_active` with `save()`, `update()` or `bulk_update()`. Raw SQL and `bulk_create(update_conflicts=True)` with `is_active` in `update_fields` are not covered; they set `session_epoch` themselves.
 - Sockets follow the same hash: `accounts/ws_auth.py` compares it at the handshake and at each re-check, whatever credential opened the socket.
 - A reactivated user signs in again. The password is unchanged.
 - Tests: `accounts/tests/test_sessions_end_on_deactivation_3604.py`.

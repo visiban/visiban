@@ -746,6 +746,8 @@ class AccountQuerySet(models.QuerySet):
     def update(self, **kwargs):
         # Accounts can be switched off and on without ``User.save()``: a script
         # or an extension may call ``update()`` or ``bulk_update()`` (#3604).
+        # ``bulk_create(update_conflicts=True)`` does not come through here; a
+        # caller that updates ``is_active`` that way sets ``session_epoch`` too.
         if "is_active" in kwargs and "session_epoch" not in kwargs:
             kwargs["session_epoch"] = _session_epoch_after(kwargs["is_active"])
         return super().update(**kwargs)
