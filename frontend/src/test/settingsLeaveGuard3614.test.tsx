@@ -112,6 +112,31 @@ describe('Settings leave guard for in-app navigation (#3614)', () => {
     expect(await screen.findByText(/Home page/)).toBeInTheDocument()
   })
 
+  it('Escape on the prompt cancels it, and a later Discard still goes where the link pointed', async () => {
+    renderApp()
+    edit()
+    const link = screen.getByRole('link', { name: 'Home link' })
+    await userEvent.click(link)
+    await userEvent.keyboard('{Escape}')
+    expect(prompt()).not.toBeInTheDocument()
+    expect(link).toHaveFocus()
+    expect(screen.getByLabelText('Last name')).toHaveValue('Changed')
+    await userEvent.click(link)
+    await userEvent.click(screen.getByTestId('leave-discard'))
+    expect(await screen.findByText(/Home page/)).toBeInTheDocument()
+  })
+
+  it('asking again while the prompt is up brings focus back to it and uses the newest target', async () => {
+    renderApp()
+    edit()
+    await userEvent.click(screen.getByRole('link', { name: 'Home link' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Go to groups' }))
+    expect(screen.getAllByRole('group', { name: 'Discard' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.click(screen.getByTestId('leave-discard'))
+    expect(await screen.findByText('Groups page')).toBeInTheDocument()
+  })
+
   it('asks before a link leaves a new access token on screen', async () => {
     createToken.mockResolvedValue({ id: 5, name: 'CI', prefix: 'vbn_abcd', token: 'vbn_new', scopes: ['read'], created_at: '2026-12-01T00:00:00Z', expires_at: null, last_used_at: null })
     renderApp('/settings?tab=access-tokens')

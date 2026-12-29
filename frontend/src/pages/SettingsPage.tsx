@@ -1463,7 +1463,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
   // Leaving (another section, a link anywhere in the app, Back, Escape, closing the tab) asks first
   // instead of dropping them. `leaving` holds what to do once the person confirms.
   const unsavedRef = useRef<{ profile: boolean; token: boolean }>({ profile: false, token: false });
-  const [leaving, setLeaving] = useState<{ proceed: () => void } | null>(null);
+  const [leaving, setLeaving] = useState<{ proceed: () => void; ask: number } | null>(null);
   const returnFocusRef = useRef<Element | null>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const drawer = useNavDrawer();
@@ -1487,7 +1487,8 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     if (!leaving) returnFocusRef.current = drawer?.open ? drawer.menuButtonRef.current : document.activeElement;
     // The drawer is modal and closes on a route change, which is not happening: it would cover the prompt.
     drawer?.setOpen(false);
-    setLeaving({ proceed });
+    // A new `ask` remounts the prompt, so asking again brings focus (and the scroll position) back to it.
+    setLeaving((prev) => ({ proceed, ask: (prev?.ask ?? 0) + 1 }));
   };
   const goBack = () => {
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
@@ -1509,6 +1510,8 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     else headingRef.current?.focus();
   };
   useEscapeStack(() => {
+    // The prompt is the topmost thing open, so Escape answers it with Cancel instead of asking again.
+    if (leaving) { cancelLeave(); return; }
     const el = document.activeElement as HTMLElement | null;
     const tag = el?.tagName;
     // #3456: a closed SelectDropdown trigger is a picker too, so Escape on it must not leave the page.
@@ -1552,6 +1555,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
               <PageHeading title="Your settings" description="Your account, how Visiban notifies you, and how it looks." />
               {leaving && (
                 <InlineConfirm
+                  key={leaving.ask}
                   message={unsavedRef.current.token
                     ? "Leave without copying your new access token? It won't be shown again."
                     : "Leave without saving? Your unsaved profile changes will be discarded."}
