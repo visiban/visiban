@@ -401,6 +401,9 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "Changing email settings requires a superuser"
     `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
 
+!!! note "`HEAD` requests are answered as `GET`"
+    A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
+
 ### Upgrading to 1.2.x
 
 !!! note "Four environment variables from the 1.2 pre-releases were renamed (old names still work)"

@@ -160,6 +160,13 @@ def check_pending_action_extra_gated_prefixes(app_configs, **kwargs):
 
 _PENDING_ACTION_MIDDLEWARE = "visiban.middleware.PendingAccountActionMiddleware"
 _AUTHENTICATION_MIDDLEWARE = "django.contrib.auth.middleware.AuthenticationMiddleware"
+_HEAD_AS_GET_MIDDLEWARE = "visiban.middleware.HeadAsGetMiddleware"
+_METHOD_READING_MIDDLEWARE = (
+    "visiban.middleware.DemoModeMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "visiban.middleware.MaintenanceModeMiddleware",
+    _PENDING_ACTION_MIDDLEWARE,
+)
 
 
 def _middleware_index(middleware, target) -> int | None:
@@ -182,6 +189,38 @@ def _middleware_index(middleware, target) -> int | None:
         if isinstance(candidate, type) and issubclass(candidate, target_class):
             return index
     return None
+
+
+@checks.register(checks.Tags.security)
+def check_head_as_get_middleware_installed(app_configs, **kwargs):
+    """Require ``HeadAsGetMiddleware`` ahead of the middleware that read the method (registry Rule 15).
+
+    A later settings include (the enterprise one) can replace ``MIDDLEWARE``
+    wholesale; this keeps the mapping installed and first. A subclass is
+    accepted.
+    """
+    from django.conf import settings
+
+    middleware = list(getattr(settings, "MIDDLEWARE", None) or [])
+    position = _middleware_index(middleware, _HEAD_AS_GET_MIDDLEWARE)
+    if position is None:
+        message = "MIDDLEWARE does not include HeadAsGetMiddleware."
+    else:
+        readers = (_middleware_index(middleware, name) for name in _METHOD_READING_MIDDLEWARE)
+        if all(reader is None or position < reader for reader in readers):
+            return []
+        message = "HeadAsGetMiddleware must come before the middleware that read the request method in MIDDLEWARE."
+    return [
+        checks.Error(
+            message,
+            hint=(
+                f'Keep "{_HEAD_AS_GET_MIDDLEWARE}" in MIDDLEWARE, before '
+                f'{", ".join(_METHOD_READING_MIDDLEWARE)}. '
+                "See docs/development/security-invariants.md, Rule 15."
+            ),
+            id="accounts.E011",
+        )
+    ]
 
 
 @checks.register(checks.Tags.security)

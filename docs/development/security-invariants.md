@@ -48,7 +48,10 @@ functions and to `registration_token_kind` (Rule 4 dispatch). It does not
 enumerate Rule 3 (the revocation table is a review checklist), Rule 5, Rule 9,
 Rule 10, Rule 13 or Rule 14 (review checklists, pinned by the tests named under
 each), and it does not test locking; the concurrent tests for each consume-once path do.
-Rules 11 and 12 are enumerated by their own tests instead:
+Rule 15 is enumerated by its own test instead,
+`boards/tests/test_head_requests.py`; its shared code is a middleware
+(`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view
+runs. Rules 11 and 12 are enumerated by their own tests too:
 `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests`
 (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py`
 `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their
@@ -624,6 +627,37 @@ server overrides from a non-superuser.
 | MCP, imports | `mcp_server/tools.py` | Don't write the settings |
 
 Coverage: `accounts/tests/test_email_settings.py` `EmailSettingsSuperuserOnlyTests`.
+
+## Rule 15: A HEAD request is the GET of the same URL
+
+*Since 1.2.1.* A `HEAD` request runs the code a `GET` runs, needs what the `GET`
+needs, answers with the same status and headers, and changes nothing a `GET`
+would not change. This holds for every credential (session, personal access
+token, API auth token) and in demo and maintenance mode. On a REST endpoint,
+`OPTIONS` answers with a description and doesn't run the handler.
+
+**Why.** HTTP defines HEAD as a GET without a body, so views and permission
+checks need one read method.
+
+The shared implementation is `visiban/middleware.py` `HeadAsGetMiddleware`. It
+sits ahead of every middleware that reads the method, so no view opts in and
+none can opt out.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST, extension routes included | Every view the URLconf routes to | `HeadAsGetMiddleware`; the view, its permission classes and `accounts/authentication.py` see `GET` |
+| Plain Django views (allauth pages, the Django admin, media, health probes) | Every view the URLconf routes to | `HeadAsGetMiddleware` |
+| Demo and maintenance mode | `visiban/middleware.py` `DemoModeMiddleware`, `MaintenanceModeMiddleware` | Run after `HeadAsGetMiddleware` |
+| `OPTIONS` on REST | DRF `APIView.options` | Answers with the endpoint's metadata; the handler does not run |
+| Static files | WhiteNoise, ahead of `HeadAsGetMiddleware` | Serves files only |
+| MCP | `mcp_server/asgi_mount.py` | Outside Django. A tool call is a JSON-RPC `POST`; `OPTIONS` answers the CORS preflight |
+| WebSocket | `visiban/asgi.py` | No request method; the consumers accept no writes |
+
+- `accounts.E011` fails `manage.py check` and `migrate` if `MIDDLEWARE` drops the middleware or places it after one that reads the method.
+- A view tests `request.method == "GET"` for the read and needs no `HEAD` case. A `head` method defined on a view is not called.
+- The body of a streaming response runs after the middleware has returned, so it must not branch on the method.
+
+Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.
 
 ## How to add a rule
 

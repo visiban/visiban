@@ -331,7 +331,7 @@ Every Personal Access Token created from 1.2 onward carries an explicit list of 
 
 | Scope | Required for |
 |---|---|
-| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API |
+| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API. A `HEAD` request is answered as the `GET` of the same URL, without a body (1.2.1+) |
 | `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |
