@@ -44,6 +44,10 @@ class LockKeyTests(SimpleTestCase):
     def test_case_and_outer_spaces_do_not_matter(self):
         self.assertEqual(signup_lock._lock_key(" Maya@Example.com "), signup_lock._lock_key(ADDRESS))
 
+    def test_an_address_and_its_lowercase_form_have_one_key(self):
+        address = "\u212aim@example.com"  # Kelvin sign
+        self.assertEqual(signup_lock._lock_key(address), signup_lock._lock_key(address.lower()))
+
     def test_another_address_has_another_key(self):
         self.assertNotEqual(signup_lock._lock_key("maya+1@example.com"), signup_lock._lock_key(ADDRESS))
 
@@ -314,7 +318,7 @@ class EmailChangeWaitsForTheAddressTests(AddressLockTestCase):
             self._change_while_waiting(
                 lambda: _post(Client(), f"{REGISTER}verify-email/", {"key": key})
             )
-        # Still pending, like a change whose address was taken before the link was opened.
+        # The account email stays, and the account keeps its pointer to the change.
         self.assertEqual(self.user.pending_email_address_id, address.pk)
 
     def test_make_primary(self):

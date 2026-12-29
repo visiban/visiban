@@ -5,7 +5,8 @@ an account checks the address first and inserts after. ``lock_signup_email``
 makes the check and the insert one step for that address: the next creation for
 it waits until this transaction ends, and then its own check sees the result.
 A user's own email change does the same: the profile API
-(``UserSerializer.update``), a confirmed change (``accounts.email_change``) and
+(``UserSerializer.update``), a confirmed change of the address an account has
+(``accounts.email_change``) and
 "Make Primary" on allauth's manage-email page (``VisibanEmailView``).
 The operator commands (``createsuperuser``, ``ensure_site_admin``) and the
 Django admin do not check the address and do not take the lock.
@@ -26,7 +27,9 @@ from django.db import connection, transaction
 def _lock_key(email: str) -> int:
     # Upper case, like the ``iexact`` lookups of the checks on PostgreSQL. Two
     # addresses that map to one key only wait for each other.
-    normalized = email.strip().upper()
+    # Lower case first, so that an address has one key whether or not the caller
+    # lowercased it (some letters only fold that way, such as the Kelvin sign).
+    normalized = email.strip().lower().upper()
     # A lone surrogate is valid in a JSON string; the serializer refuses it later.
     digest = hashlib.sha256(b"visiban.signup_email:" + normalized.encode("utf-8", "surrogatepass")).digest()
     return int.from_bytes(digest[:8], "big", signed=True)
