@@ -503,7 +503,7 @@ access described in Rule 2.
 - `/accounts/email/` (`accounts/views.py` `VisibanEmailView`) is a Django view behind allauth's `login_required` and accepts sessions only.
 - For an account with a usable password, its "Add" and "Make Primary" actions require a recent reauthentication, since an added address is one password reset looks accounts up by.
 - `VisibanEmailView.post` checks `accounts/credentials.py` `session_recently_authenticated` and otherwise raises allauth's `ReauthenticationRequired`, which `AccountMiddleware` turns into a redirect to `/accounts/reauthenticate/`.
-- That page confirms the password only: `ACCOUNT_REAUTHENTICATION_METHODS` leaves allauth's emailed code out, so `/accounts/reauthenticate/code/` and its confirm page answer 403 (`accounts/tests/test_recent_authentication_3599.py`).
+- That page confirms the password only: `ACCOUNT_REAUTHENTICATION_METHODS` leaves allauth's emailed code out, so `/accounts/reauthenticate/code/` and its confirm page answer 403 to a signed-in user (`accounts/tests/test_recent_authentication_3599.py`).
 - For an account with no usable password, which has nothing to confirm on that page, the same two actions need the recent provider sign-in above (`session_recently_signed_in_by_provider`).
 - Without one `VisibanEmailView.post` adds an error message and redirects back to the page with nothing added or changed (#1932, `accounts/tests/test_email_change_recent_login.py` `ManageEmailPageRecentLoginTests`).
 - Its other actions (re-send verification, remove) add no address and aren't gated.

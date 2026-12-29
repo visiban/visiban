@@ -64,8 +64,8 @@ Users with a password-based account can reset their own password from the login 
 - A reset link already in an inbox (`/accounts/password/reset/key/<uid>-<key>/`) redirects to the app's reset page with the same uid and key and works until it expires.
 - A malformed link under `/accounts/password/reset/key/` redirects to `/forgot-password`.
 - The other pages under `/accounts/` stay mounted on purpose: `login/`, `login/code/confirm/`, `logout/`, `inactive/` and `reauthenticate/` (sign-in, sign-out and the inactive-account flow), `signup/`, `email/` and `confirm-email/` (project overrides or redirects to the app), and the social pages (`3rdparty/*`, its `social/*` aliases, and each configured provider's login and callback routes), which SSO needs.
-- *Changed in 1.3.* Also mounted: `reauthenticate/code/` and its confirm page, `reauthenticate/code/confirm/` (both answer `403 Forbidden`), and, when generic OIDC is configured, `oidc/<provider_id>/logout/`, `oidc/<provider_id>/logout/callback/` and `oidc/<provider_id>/logout/backchannel/`.
-- *Changed in 1.3.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before.
+- *Changed in 1.3.* Also mounted: `reauthenticate/code/` and its confirm page, `reauthenticate/code/confirm/` (both answer `403 Forbidden` to a signed-in user and redirect a signed-out visitor to `/accounts/login/`), and, when generic OIDC is configured, `oidc/<provider_id>/logout/`, `oidc/<provider_id>/logout/callback/` and `oidc/<provider_id>/logout/backchannel/`.
+- *Changed in 1.3.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before. The generic OIDC logout routes differ: `GET` on `oidc/<provider_id>/logout/` gets `405` with `Allow: POST`, `POST` on `oidc/<provider_id>/logout/callback/` gets `405` with `Allow: GET, HEAD, OPTIONS`, and `oidc/<provider_id>/logout/backchannel/` answers `400 Bad Request` to `GET`, `HEAD` and `POST`.
 
 Nothing changes for SSO sign-in or the reset email sent from the app.
 
@@ -176,6 +176,8 @@ Any standards-compliant OpenID Connect provider (Keycloak, Authentik, Dex, Okta,
 
 - **Several providers at once:** [Multi-provider support](../getting-started/oauth.md#multi-provider-support).
 - **A local Keycloak to test against:** [Test OIDC locally](../getting-started/oauth.md#testing-oidc-locally).
+
+With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider.
 
 ### OAuth/OIDC with invite-only registration
 

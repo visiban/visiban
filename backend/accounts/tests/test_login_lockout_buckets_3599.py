@@ -6,11 +6,15 @@ nothing, so these tests count real units through ``ratelimit.consume`` before
 and after the clear.
 """
 
+import copy
 import threading
+import time
+from unittest.mock import patch
 
 from allauth.core.internal import ratelimit
 from django.contrib.sites.models import Site
 from django.core.cache import cache
+from django.db import connections
 from django.test import RequestFactory, TestCase
 
 from accounts.adapter import RegistrationAdapter, account_lockout_cache_seed, clear_login_lockout
@@ -100,6 +104,21 @@ class ClearLoginLockoutTests(TestCase):
         self.assertTrue(_consume(key, dry_run=True))
 
 
+class _SlowReadCache:
+    """A cache whose reads are slow to return, so an unlocked read and write interleave."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def get(self, *args, **kwargs):
+        value = copy.copy(self._inner.get(*args, **kwargs))
+        time.sleep(0.005)
+        return value
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
 class SimultaneousAttemptTests(TestCase):
     def test_simultaneous_attempts_stay_within_the_limit(self):
         """No ORM in the threads: the bucket lives in the cache only."""
@@ -110,14 +129,19 @@ class SimultaneousAttemptTests(TestCase):
         results = []
 
         def attempt(i):
-            barrier.wait()
-            results.append(bool(_consume("one-account", ip=f"203.0.113.{i + 1}")))
+            try:
+                barrier.wait()
+                results.append(bool(_consume("one-account", ip=f"203.0.113.{i + 1}")))
+            finally:
+                connections.close_all()
 
         threads = [threading.Thread(target=attempt, args=(i,)) for i in range(attempts)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
+        # Patched once, here in the main thread: a patch inside the threads would leak.
+        with patch.object(ratelimit, "cache", _SlowReadCache(ratelimit.cache)):
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
         self.assertEqual(len(results), attempts)
         # An attempt that cannot get the bucket's lock in time is refused too,
         # so on a slow machine fewer than the limit may pass, never more.
