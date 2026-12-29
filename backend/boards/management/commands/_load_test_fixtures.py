@@ -500,9 +500,10 @@ def seed_share_link_board(owner, create_columns):
     #2917), and that subquery only does work for a card with movement history that is not archived
     and not in a done column. So every card here sits in an open column and has a creation movement
     into the first open column plus, when it sits further along, a transition into its own column,
-    dated 1 to 10 days ago. No share token is seeded: the scenario issues it through the real
-    ``POST boards/{id}/share/`` as the owner, so no credential is committed. Owned by ``owner`` alone,
-    like the other fixtures. Returns ``(board, movement_count)``.
+    dated 1 to 10 days ago. The share link is issued here with a fresh random token, because the
+    endpoint takes only a browser session (#3606) and the scenario signs in with a token; the
+    scenario reads it from the board as its owner. No credential is committed. Owned by ``owner``
+    alone, like the other fixtures. Returns ``(board, movement_count)``.
     """
     board = Board.objects.create(
         name=LOAD_TEST_SHARE_LINK_BOARD_NAME,
@@ -537,6 +538,9 @@ def seed_share_link_board(owner, create_columns):
         mv.moved_at = when
     CardMovement.objects.bulk_update(moves, ["moved_at"], batch_size=_BULK_BATCH)
     seed_share_link_values(board, cards)
+    board.issue_share_token()
+    board.share_enabled_by = owner
+    board.save(update_fields=Board.SHARE_LINK_FIELDS)
     return board, len(moves)
 
 

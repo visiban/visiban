@@ -208,6 +208,13 @@ describe("useUndoMoveToast", () => {
     expect(notify.mock.calls[0][0].title).toBe("Moved Infrastructure to the top level");
   });
 
+  it("offers no Undo when the viewer could not move it back (#3605)", () => {
+    const { result } = renderHook(() => useUndoMoveToast());
+    act(() => result.current.announceMove({ ...MOVE, canUndo: false }));
+    expect(notify.mock.calls[0][0]).toEqual({ key: UNDO_MOVE_TOAST_KEY, variant: "success", title: "Moved Infrastructure to Backend" });
+    expect(result.current.undoLive).toBe(false);
+  });
+
   it("undoes on ⌘Z while live, and reports success", async () => {
     const onUndone = vi.fn();
     api.undoGroupMove.mockResolvedValue(entry({ id: 9 }));

@@ -30,7 +30,7 @@ class ShareBoardCacheTests(TestCase):
             created_by=self.admin, position=0,
         )
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
         self.token = self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
         self.anon = APIClient()
         self.url = f"/api/share/{self.token}/"
@@ -143,7 +143,7 @@ class ShareBoardCacheFailOpenTests(TestCase):
             created_by=self.admin, position=0,
         )
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
         token = self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
         self.anon = APIClient()
         self.url = f"/api/share/{token}/"

@@ -17,7 +17,7 @@ from .models import (
     HEALTH_NOTE_MAX_LENGTH, HealthChangeKind,
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
     _GROUP_TRAVERSAL_MAX_DEPTH, user_has_group_access,
-    user_is_group_admin, group_role_resolver,
+    user_is_group_admin, user_may_end_group_access, group_role_resolver,
 )
 from .health import (
     HealthStatus, build_health_map, resolve_health_origin, resolve_review_due_at, valid_health_status,
@@ -183,8 +183,8 @@ class AllowedPrioritiesField(serializers.JSONField):
 # parent the caller may not use, so the two update responses are identical.
 _PARENT_NOT_ALLOWED = "Select a parent group you administer."
 _MOVE_REQUIRES = (
-    "Only an admin of a parent group can change this group's parent. "
-    "A top-level group can be moved by its own admins."
+    "You must be an admin of a group that stays above this one, or of its top-level group "
+    "when none does. A top-level group can be moved by its own admins."
 )
 
 # Same ancestor depth GroupViewSet.get_queryset() loads, so walking a parent's
@@ -625,12 +625,15 @@ def check_parent_change(value, group, actor):
     to the current parent is not a change. Otherwise, in this order:
 
     - Any change of parent (to another group or to top level) requires an
-      admin of one of the group's current ancestors, or
-      ``can_access_all_content`` (403): admin on the group alone does not
-      confer authority over its place in the tree, and neither does owning
-      it (#3036: the parent chain's admins decide what sits under them). A
-      top-level group has no parent admins to protect, so an admin of the
-      group itself may move it.
+      admin of one of the group's current ancestors that is also over the new
+      parent, or of its top-level group when none is, or
+      ``can_access_all_content`` (403; ``user_may_end_group_access``): admin
+      on the group alone does not confer authority over its place in the
+      tree, and neither does owning it (#3036, #3605: the admins above every
+      group that loses it decide). A top-level group has no parent admins to
+      protect, so an admin of the group itself may move it. An unknown target
+      is judged as leaving the whole tree, so a caller without that standing
+      gets the same 403 for a hidden group and for one that does not exist.
     - Moving under a new parent also requires admin on that parent (or one
       of its ancestors), the same check create applies, because the moved
       subtree inherits the new parent chain's roles. A parent the caller
@@ -655,11 +658,8 @@ def check_parent_change(value, group, actor):
     if not system and (user is None or not user.is_authenticated):
         raise PermissionDenied(_MOVE_REQUIRES)
 
-    if not system and not (
-        getattr(user, "can_access_all_content", False)
-        or (group.parent is not None and user_is_group_admin(user, group.parent))
-        or (group.parent_id is None and user_is_group_admin(user, group))
-    ):
+    destination_id = value.pk if isinstance(value, Group) else None
+    if not system and not user_may_end_group_access(user, group, destination_id):
         raise PermissionDenied(_MOVE_REQUIRES)
 
     if value is None:
@@ -1529,7 +1529,8 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
     and ``group_names`` (``{id: name}`` for those ids). A missing
     ``visible_group_ids`` resolves every group as not visible (absent-input
     guard, #1075), never as visible. ``undo_deadline`` is non-null only for
-    the move's own actor (``viewer_id``); a missing viewer can undo nothing.
+    the move's own actor (``viewer_id``) while they hold the standing the undo
+    needs (``viewer``); a missing viewer can undo nothing.
     """
 
     id = serializers.IntegerField()
@@ -1581,12 +1582,17 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
 
         The window shown is ``UNDO_WINDOW_SECONDS``; the server accepts a short
         grace past it for latency. Only the move's actor, only an un-undone
-        move that is still the group's latest (``latest_move_ids`` context).
+        move that is still the group's latest (``latest_move_ids`` context),
+        and only while they could make the reverse move. The standing is read
+        only while the server would still accept an undo, so older rows cost
+        no query.
         """
         from datetime import timedelta
 
+        from django.utils import timezone
+
         from .models import GroupHistoryEvent
-        from .moves import UNDO_WINDOW_SECONDS
+        from .moves import UNDO_GRACE_SECONDS, UNDO_WINDOW_SECONDS
 
         viewer_id = self.context.get("viewer_id")
         latest = self.context.get("latest_move_ids") or set()
@@ -1598,9 +1604,30 @@ class GroupHistoryEntrySerializer(serializers.Serializer):
             or obj.pk not in latest
         ):
             return None
+        accepted_until = obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS + UNDO_GRACE_SECONDS)
+        if timezone.now() <= accepted_until and not self._may_undo(obj):
+            return None
         return serializers.DateTimeField().to_representation(
             obj.created_at + timedelta(seconds=UNDO_WINDOW_SECONDS)
         )
+
+    def _may_undo(self, obj):
+        """The standing ``history_undo`` enforces: group admin, then the move rules.
+
+        An absent viewer, group or old parent answers False (#1075).
+        """
+        viewer = self.context.get("viewer")
+        if viewer is None:
+            return False
+        groups = Group.objects.select_related(*_PARENT_CHAIN_RELATED)
+        group = groups.filter(pk=obj.group_id).first()
+        if group is None or not user_is_group_admin(viewer, group):
+            return False
+        if obj.from_parent_id is not None:
+            old_parent = groups.filter(pk=obj.from_parent_id).first()
+            if old_parent is None or not user_is_group_admin(viewer, old_parent):
+                return False
+        return user_may_end_group_access(viewer, group, obj.from_parent_id)
 
 
 # ── Move a group from the UI (#3031) ─────────────────────────────────────────

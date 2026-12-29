@@ -9,11 +9,13 @@ import { buildBrowserTree, visibleRows } from "../../utils/groupsBrowser";
  * words next to its name (never dimmed alone). `value` null means Top level.
  * Escape is not handled here: the dialog's own Escape closes it.
  */
-export default function GroupParentPicker({ groups, value, onChange, disabledReason, label = "Parent group", currentValue = null }: {
+export default function GroupParentPicker({ groups, value, onChange, disabledReason, topLevelReason = null, label = "Parent group", currentValue = null }: {
   groups: Group[];
   value: number | null;
   onChange: (id: number | null) => void;
   disabledReason: (group: Group) => string | null;
+  /** Why "Top level" is not selectable, or null: the same block as a row's. */
+  topLevelReason?: string | null;
   label?: string;
   /** A group whose row reads "Current …" when it is the selection's starting point. */
   currentValue?: number | null;
@@ -86,7 +88,8 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   };
 
-  const topSelected = value === null;
+  const topBlocked = topLevelReason !== null;
+  const topSelected = value === null && !topBlocked;
   return (
     <div className="border border-line rounded-lg bg-sunken overflow-hidden">
       <div className="p-2">
@@ -108,12 +111,16 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
       <button
         type="button"
         aria-pressed={topSelected}
-        onClick={() => onChange(null)}
-        className={`w-full flex items-center gap-2 px-4 h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 text-sm text-left border-y border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${topSelected ? "bg-primary-emphasis/20 text-fg font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        aria-disabled={topBlocked || undefined}
+        aria-describedby={topBlocked ? `${uid}-top` : undefined}
+        onClick={topBlocked ? undefined : () => onChange(null)}
+        className={`w-full flex items-center gap-2 px-4 py-1 min-h-9 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm text-left border-y border-line focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${topBlocked ? "cursor-not-allowed text-fg-muted" : topSelected ? "bg-primary-emphasis/20 text-fg font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span aria-hidden="true" className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${topSelected ? "border-primary-emphasis bg-primary-emphasis" : "border-fg-secondary"}`} />
-        Top level
-        <span className="text-xs font-normal text-fg-tertiary">no parent</span>
+        <span className="shrink-0">Top level</span>
+        {topBlocked
+          ? <span id={`${uid}-top`} className="min-w-0 break-words text-xs font-normal text-fg-tertiary">{topLevelReason}</span>
+          : <span className="text-xs font-normal text-fg-tertiary">no parent</span>}
       </button>
       <div role="tree" aria-label={label} className="max-h-[220px] min-h-[96px] relative overflow-y-auto py-1">
         {rows.length === 0 && <p className="px-4 py-3 text-sm text-fg-secondary">No groups match &ldquo;{query.trim()}&rdquo;</p>}
@@ -171,7 +178,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
                     </>
                   ) : g.name}
                 </span>
-                {disabled && <span id={descId} className="text-xs text-fg-tertiary shrink-0">{reason}</span>}
+                {disabled && <span id={descId} className="min-w-0 break-words text-xs text-fg-tertiary">{reason}</span>}
               </div>
               {selected && !disabled && (
                 <>

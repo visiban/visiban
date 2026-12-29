@@ -90,6 +90,7 @@ from .serializers import (
     SocialSignupSerializer,
     UserSerializer,
 )
+from .session_origin import SessionStartOriginMixin
 from .ws_auth import credential_for_request, issue_ws_ticket
 from visiban.invite_email import invite_email_available
 
@@ -220,8 +221,11 @@ class LoginRateThrottle(SimpleRateThrottle):
         }
 
 
-class ThrottledLoginView(DjRestAuthLoginView):
+class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
     """dj-rest-auth LoginView with a project-specific per-IP rate limit applied (#924).
+
+    A request sent by a web page must come from a trusted origin
+    (``accounts.session_origin``, #3603).
 
     The per-account lockout lives in ``ACCOUNT_RATE_LIMITS`` / the
     ``accounts.serializers.LoginSerializer`` set as ``REST_AUTH["LOGIN_SERIALIZER"]``
@@ -1835,8 +1839,11 @@ class RegisterAnonThrottle(AnonRateThrottle):
     scope = "register"
 
 
-class InviteRegisterView(RegisterView):
+class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     """Registration endpoint that enforces invite-only mode when configured.
+
+    Registering signs the new account in, so a request sent by a web page must
+    come from a trusted origin (``accounts.session_origin``, #3603).
 
     In INVITE_ONLY mode: validates and consumes the invite token atomically
     with user creation so a single-use token cannot be replayed under concurrent

@@ -26,6 +26,7 @@ from boards.models import (
 )
 from boards.serializers import CARD_SECTIONS_DIMENSIONS_LOCKED_MSG, BoardSerializer
 from boards.tests.conftest import _make_board
+from boards.tests.session_client import session_client
 
 # What the column stores (no child_cards) and what the API renders for a board
 # with cards_can_have_children off (the model default): child_cards mirrors it.
@@ -610,7 +611,7 @@ class PublicShareCardSectionsTests(_Base):
     """The anonymous share payload carries the resolved switches, read-only (owner ruling 2026-12-05)."""
 
     def share(self):
-        token = self.client.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        token = session_client(self.admin).post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
         cache.clear()
         return APIClient().get(f"/api/share/{token}/")
 

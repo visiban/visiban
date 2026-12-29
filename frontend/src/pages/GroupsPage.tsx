@@ -17,6 +17,7 @@ import { GroupTreeSkeleton, GroupsEmptyState, GroupsLoadError, GroupsNoResults }
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import { useGroupTreeCollapse } from "../hooks/useGroupTreeCollapse";
 import { useEscapeStack } from "../hooks/useEscapeStack";
 import { shouldIgnoreShortcut } from "../utils/keyboard";
@@ -168,6 +169,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     if (entry.group.id === null) return;
     getGroup(entry.group.id).then(addGroup).catch(() => { /* converges on the next load */ });
   }, [addGroup]));
+  const dropUnreadableGroup = useDropUnreadableGroup();
   const mayMove = useCallback((g: Group) => canMoveGroup(g, byId, user.can_access_all_content === true), [byId, user.can_access_all_content]);
   const canOrganize = useMemo(() => groups.some((g) => mayMove(g)), [groups, mayMove]);
   // Rights can change under an open page (socket, role change): Organize ends with them.
@@ -360,10 +362,12 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           groups={groups}
           placement={phone ? "bottom" : "center"}
           onClose={() => setMovingState(null)}
-          onMoved={(result, parentName) => {
+          onMoved={(result, parentName, canUndo) => {
             setMovingState(null);
             addGroup(result.group);
-            announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id });
+            void dropUnreadableGroup(result.group).then((dropped) => {
+              if (!dropped) announceMove({ groupId: result.group.id, groupName: result.group.name, parentName, entryId: result.history_entry_id, canUndo });
+            });
           }}
         />
       )}

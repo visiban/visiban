@@ -24,6 +24,7 @@ re-checks.
 | REST authentication | `PATAuthentication`; DRF `SessionAuthentication`, `TokenAuthentication` | Each checks `user.is_active` on every request |
 | Login and session issuance | `accounts/views.py` `ThrottledLoginView`; `accounts/backends.py` `EmailBackend` | `user_can_authenticate` refuses inactive users at login; allauth `respond_user_inactive` handles existing social accounts |
 | Personal access tokens and DRF auth token | `accounts/admin_views.py` `AdminUserDeactivateView._revoke_invite_links` | Deletes the user's PATs and DRF auth `Token` |
+| Sessions | `accounts/models.py` `User.save`, `AccountQuerySet.update` | A change of `is_active` gives the account a new `session_epoch`, part of the session auth hash, so earlier sessions stay signed out after a reactivation (#3604) |
 | MCP | `mcp_server/auth.py` `BearerAuthMiddleware`; `mcp_server/tools.py` | `resolve_personal_access_token` rejects inactive users; tools import `get_board_role` and `get_board_roles` |
 | WebSocket handshake | `accounts/ws_auth.py` `_resolve_ticket_user`; Channels `AuthMiddlewareStack` | Ticket redemption refuses an inactive user; the session handshake uses Django's auth backends; a handshake whose checks raise a database or cache outage is refused with `1011`, never admitted (`HandshakeOutageMiddleware`, #2144) |
 | WebSocket (board) | `boards/consumers.py` `BoardConsumer` | Periodic and per-frame `_refresh_role`, plus eviction and `access_recheck` |
@@ -302,7 +303,7 @@ access described in Rule 2.
 
 | Grant | Entry point | Revoked by |
 |---|---|---|
-| Session | Django session (`SessionAuthentication`) | Logout, a password change (the session auth hash is an HMAC of the password hash), deactivation (`ModelBackend` refuses inactive users) |
+| Session | Django session (`SessionAuthentication`) | Logout, a password change (the session auth hash is an HMAC of the password hash), deactivation (`ModelBackend` refuses inactive users, and `session_epoch` keeps earlier sessions signed out after a reactivation) |
 | DRF auth `Token` | dj-rest-auth login via `accounts/views.py` `ThrottledLoginView`; `TokenAuthentication` | Logout, deactivation and every password change, reset or admin-set password |
 | Personal access token | `accounts/models.py` `PersonalAccessToken`; `accounts/authentication.py` `resolve_personal_access_token` | Explicit delete, expiry, deactivation, and a password change or reset |
 | Password change sources | `accounts/credentials.py` `finalize_password_change` | Clears `must_change_password` and deletes the user's PATs and DRF `Token` |
@@ -331,6 +332,15 @@ access described in Rule 2.
 | Grants edited in the Django admin (group permissions, board membership `role` and `is_moderator`, board `owner` and `group`, workspace group `owner`, site settings) | `accounts/admin.py` `SuperuserOnlyGroupAdmin`, `SiteSettingAdmin`; `boards/admin.py` `BoardMembershipAdmin`, `BoardAdmin`; `groups/admin.py` `GroupAdmin` | Changed-field-only saves and `row_version` (`visiban/admin_row_version.py`) |
 | Operational metrics token (`METRICS_TOKEN`; reads instance metrics only, belongs to no account) | `visiban/metrics_listener.py` `is_authorized`, `validate_token` | Changing the value and restarting the processes, or turning `METRICS_ENABLED` off. No account event revokes it. A missing, blank or short value authorizes nobody (`boards/tests/test_metrics_listener_1467.py`) |
 | Outbound webhook subscription (board events delivered to a URL its owner chose) | `webhooks/views.py` `WebhookSubscriptionViewSet.create`, `partial_update` (`url`), `reenable`, `rotate` | Owner losing board-admin standing, disable, destroy, auto-disable or board deletion |
+
+**Session:** deactivation and reactivation (#3604).
+
+- `User._get_session_auth_hash` covers the password hash and `session_epoch`. While the epoch is null the hash is Django's own.
+- `accounts/models.py` `User.save` and `AccountQuerySet.update` (so `bulk_update` too) write a new epoch in the same `UPDATE` that changes the stored `is_active`, in either direction. A write that leaves `is_active` as it was keeps the epoch.
+- So every route is covered with no call of its own: `AdminUserDeactivateView.post`, `AdminUserDetailView.patch`, `VisibanUserAdmin.save_model`, and a script or extension that writes `is_active` with `save()`, `update()` or `bulk_update()`. Raw SQL and `bulk_create(update_conflicts=True)` with `is_active` in `update_fields` are not covered; they set `session_epoch` themselves.
+- Sockets follow the same hash: `accounts/ws_auth.py` compares it at the handshake and at each re-check, whatever credential opened the socket.
+- A reactivated user signs in again. The password is unchanged.
+- Tests: `accounts/tests/test_sessions_end_on_deactivation_3604.py`.
 
 **DRF auth `Token`:**
 
@@ -657,6 +667,7 @@ access described in Rule 2.
 
 **Public board share link:** the enabler's standing (#1865).
 
+- `BoardViewSet.share` POST needs an interactive session (`request_is_interactive_session`, #3606), checked after the role; any other sign-in gets `403` `session_required`. DELETE only narrows access and accepts a `write` token. Coverage: `boards/tests/test_share_session_required_3606.py`.
 - `BoardViewSet.share` POST records the caller in `share_enabled_by` after re-deriving its standing (a fresh read of the account and of the board) under the board row lock.
 - The link lasts only while that account is active with an effective role of board `admin` or `site_admin` on the board (`boards/services/share_links.py` `share_enabler_has_standing`).
 - Standing is re-derived from current state with `get_board_role` / `get_board_roles`, so an account still an admin another way keeps it.

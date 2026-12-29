@@ -40,6 +40,8 @@ The account created by `ensure_site_admin` starts with `must_change_password` se
 
 Clearing **Active** on a user deletes their Personal Access Tokens and API token, revokes their pending invite links, and *(1.2+)* turns off any public board share link they turned on, the same as deactivating them from the site-admin panel.
 
+*(1.3+)* It also ends the user's sessions. If you tick **Active** again later, the user signs in again; their password still works.
+
 ## What you can manage
 
 - **Users** — view/edit user accounts, activate or deactivate accounts, and (superusers only) set `is_staff`, `is_superuser`, groups and permissions.

@@ -47,6 +47,7 @@ from rest_framework.throttling import UserRateThrottle
 from accounts import password_attempts
 from accounts.credentials import (
     RECENT_LOGIN_REQUIRED_CODE,
+    SESSION_REQUIRED_CODE,
     request_is_interactive_session,
     session_recently_signed_in_by_provider,
 )
@@ -77,7 +78,7 @@ from .serializers import (
 ADMIN_ROLES = dispatch.STANDING_ROLES
 
 WEBHOOKS_DISABLED = "webhooks_disabled"
-SESSION_REQUIRED = "session_required"
+SESSION_REQUIRED = SESSION_REQUIRED_CODE
 CURSOR_EXPIRED = "cursor_expired"
 SECRET_UNAVAILABLE = "secret_unavailable"
 PASSWORD_REQUIRED = "password_required"

@@ -417,7 +417,7 @@ class _WriteBase(TestCase):
         enabler = User.objects.create_user(username="rw_enabler", password="pw")
         GroupMembership.objects.create(group=self.old_parent, user=enabler, role="admin")
         client = APIClient()
-        client.force_authenticate(enabler)
+        client.force_login(enabler)
         resp = client.post(f"/api/v1/boards/{self.board.pk}/share/", {}, format="json")
         self.assertIn(resp.status_code, (200, 201), resp.content)
 

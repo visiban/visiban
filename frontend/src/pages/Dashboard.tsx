@@ -24,6 +24,7 @@ import { forSampleImport, hasImportSkips } from "../utils/importSummary";
 import { DEMO_IMPORT_REASON, DEMO_NEW_BOARD_REASON, DEMO_NEW_GROUP_REASON, DEMO_STAR_REASON } from "../constants/demoCopy";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { useShellNavData } from "../contexts/ShellNavContext";
+import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import { useGroupImport } from "../hooks/useGroupImport";
 import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
@@ -388,6 +389,14 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
       setBoards((prev) => prev.map((x) => (x.id === b.id ? { ...x, is_starred: !next } : x)));
       setActionError(`Failed to ${next ? "star" : "unstar"} the board. Please try again.`);
     }
+  };
+
+  const dropUnreadableBoard = useDropUnreadableBoard(user.id);
+  const dropIfNoLongerReadable = async (b: Board) => {
+    if (!(await dropUnreadableBoard(b))) return;
+    setBoards((prev) => prev.filter((x) => x.id !== b.id));
+    // The dialog gave focus back to the row that is leaving.
+    setTimeout(() => { if (document.activeElement === document.body) allBoardsRef.current?.focus(); }, 0);
   };
 
   const handleImportBoard = async (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => {
@@ -906,6 +915,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           onMoved={(updated) => {
             setBoards((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
             setMovingBoard(null);
+            void dropIfNoLongerReadable(updated);
           }}
           onClose={() => setMovingBoard(null)}
         />

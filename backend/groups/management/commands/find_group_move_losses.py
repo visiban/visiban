@@ -1,18 +1,28 @@
 """List the people who lose the right to move a group under the 1.3 rule (#3180).
 
 Before 1.3, an admin or the owner of a subgroup could change its ``parent``.
-Since #3036 moving a group needs admin on its current parent chain (or
-``can_access_all_content``); a top-level group is still moved by its own
-admins. This command reads the groups and prints, for each subgroup, the
-people who can still administer the group itself but would get ``403`` on a
-move: its owner and its direct admins who hold no admin role on the parent
-chain and no all-content access.
+Since #3036 and #3605 a move is decided by the admins above every group that
+loses the subgroup: admin on a group that stays above it, or on its top-level
+group when none does (or ``can_access_all_content``); a top-level group is
+still moved by its own admins. This command reads the groups and prints, for
+each subgroup, the people who can still administer it but would get ``403`` on
+moving it out of its whole tree: its owner, its direct admins, and the admins
+of the groups between it and the top-level group, when they hold no admin role
+on the top-level group and no all-content access.
+
+Some of them keep a part of the right: an admin of a group in between may
+still move the subgroup to another place inside that group. ``moves_within``
+names the highest such group, and is null for a person who may not move the
+subgroup at all.
+
+The same people get ``403`` when they take a board out of the subgroup and its
+whole tree, or delete the subgroup while it holds boards.
 
 The verdict is not re-implemented here. Each person is judged by
 ``groups.serializers.check_parent_change``, the single source of the move
 rules that the API and ``groups.moves.reparent_group`` use, so this list
 cannot drift from what the API answers. The value passed is ``None`` (make it
-top level): the authority check runs first for any change of parent.
+top level), the change that leaves the whole tree.
 
 An active owner is always listed when the rule denies them, even if their
 admin membership row is gone: that errs toward over-reporting, never
@@ -28,7 +38,7 @@ from django.core.management.base import BaseCommand
 from rest_framework.exceptions import PermissionDenied
 
 from groups.models import Group, GroupMembership
-from groups.serializers import _PARENT_CHAIN_RELATED, check_parent_change
+from groups.serializers import _PARENT_CHAIN_RELATED, _ancestor_chain, check_parent_change
 
 
 def find_losses():
@@ -38,7 +48,8 @@ def find_losses():
         .select_related("owner", *_PARENT_CHAIN_RELATED)
         .order_by("id")
     )
-    # Direct admins of every subgroup in one query, grouped in memory.
+    # Direct admins of every subgroup in one query, grouped in memory. Those of
+    # a top-level group are not read: they keep the right for its whole tree.
     admins_by_group = {}
     admin_rows = (
         GroupMembership.objects.filter(
@@ -52,9 +63,17 @@ def find_losses():
 
     results = []
     for group in groups:
+        # Subgroups above this one, nearest first: their admins administer it too.
+        between = [g for g in _ancestor_chain(group.parent)[0] if g.parent_id is not None]
+        people = {}
+        moves_within = {}
+        for ancestor in between:
+            for user_id, user in admins_by_group.get(ancestor.id, {}).items():
+                people[user_id] = user
+                moves_within[user_id] = ancestor
         # The owner can administer the group (and so reach the move check)
         # through their admin membership; an owner who is inactive is skipped.
-        people = dict(admins_by_group.get(group.id, {}))
+        people.update(admins_by_group.get(group.id, {}))
         if group.owner.is_active:
             people.setdefault(group.owner_id, group.owner)
         affected = []
@@ -63,11 +82,13 @@ def find_losses():
             try:
                 check_parent_change(None, group, user)
             except PermissionDenied:
+                within = moves_within.get(user_id)
                 affected.append(
                     {
                         "user_id": user.id,
                         "username": user.username,
                         "is_owner": user.id == group.owner_id,
+                        "moves_within": {"id": within.id, "name": within.name} if within else None,
                     }
                 )
         if affected:
@@ -85,8 +106,8 @@ def find_losses():
 
 class Command(BaseCommand):
     help = (
-        "Read-only. List the subgroup owners and admins who can no longer move their "
-        "group because they are not admin on its parent chain (1.3 rule)."
+        "Read-only. List the people who administer a subgroup but can no longer move it out "
+        "of its tree because they are not admin on its top-level group (1.3 rule)."
     )
 
     def add_arguments(self, parser):
@@ -109,5 +130,7 @@ class Command(BaseCommand):
             )
             for person in entry["users"]:
                 role = "owner" if person["is_owner"] else "admin"
-                self.stdout.write(f"  user {person['user_id']} {person['username']} ({role})")
+                within = person["moves_within"]
+                keeps = f", may still move it within group {within['id']} {within['name']!r}" if within else ""
+                self.stdout.write(f"  user {person['user_id']} {person['username']} ({role}{keeps})")
         self.stdout.write(f"{len(results)} group(s) affected.")

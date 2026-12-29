@@ -16,8 +16,8 @@ The `regression-check` agent maps the diff's new symbols to the rows below and r
 | A new model | Schemathesis real-id hooks, `COMPONENT_MAP`, Serializer and TS parity |
 | A new models module that holds board- or card-scoped models | `MODEL_MODULES` |
 | A new field or model in the `boards` app | Export parity |
-| A new view action or viewset | `PUBLIC_BY_DESIGN`, `VIEWER_PERMITTED_WRITES`, `AGENT_REVIEWED`, `AGENT_REVIEWED_GUARDS`, `NO_BROADCAST_BY_DESIGN`, `REST_GATE_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
-| A new non-DRF Django view or route | `NON_DRF_ALLOWLIST`, `DEMO_ALLOWED_WRITES` |
+| A new view action or viewset | `PUBLIC_BY_DESIGN`, `VIEWER_PERMITTED_WRITES`, `AGENT_REVIEWED`, `AGENT_REVIEWED_GUARDS`, `NO_BROADCAST_BY_DESIGN`, `REST_GATE_ALLOWLIST`, `ANONYMOUS_POST_REASONS`, `DEMO_ALLOWED_WRITES` |
+| A new non-DRF Django view or route | `NON_DRF_ALLOWLIST`, `CSRF_EXEMPT_REASONS`, `OPTIONAL_CSRF_EXEMPT_REASONS`, `DEMO_ALLOWED_WRITES` |
 | A new route under `/accounts/` or `/admin/` | `FORCED_CHANGE_ROUTE_DECISIONS`, `FORCED_CHANGE_ADMIN_SITE_EXEMPT`, `PENDING_ACTION_EXEMPT_VIEWS`, `PENDING_ACTION_EXEMPT_PATHS` |
 | A new write route that must work during maintenance | `_MAINTENANCE_EXEMPT_PREFIXES` |
 | A new writer of a board's group, a group's parent or a group membership | `GROUP_PLACEMENT_PINS`, `ALLOWLIST`, `PARENT_ALLOWLIST`, `ROLE_ALLOWLIST` |
@@ -121,6 +121,9 @@ These live in backend code and tests, not in `scripts/check-*.py`. When the firs
 | WebSocket deprecated and unhandled maps | `DEPRECATED_BOARD_EVENTS` and `INTENTIONALLY_UNHANDLED_BOARD_EVENTS` in `backend/boards/broadcast.py`, `DEPRECATED_GROUP_EVENTS` and `INTENTIONALLY_UNHANDLED_GROUP_EVENTS` in `backend/groups/broadcast.py` | A new event the frontend deliberately does not handle (with the reason), or an event being retired | `python3 scripts/check-ws-event-reachability.py` |
 | `REST_GATE_ALLOWLIST` | `backend/accounts/tests/test_auth_entry_points.py` | A new DRF view (or one method of it) serves requests without the forced-change gates, such as an anonymous endpoint | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
 | `NON_DRF_ALLOWLIST` | `backend/accounts/tests/test_auth_entry_points.py` | A new non-DRF Django view or route (it runs no DRF permission classes, so each one is a decision) | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
+| `ANONYMOUS_POST_REASONS` | `backend/accounts/tests/test_session_origin_3603.py` | A new DRF view takes a `POST` from an anonymous caller and does not use `SessionStartOriginMixin`: say why it needs no origin check | `cd backend && pytest accounts/tests/test_session_origin_3603.py -q` |
+| `CSRF_EXEMPT_REASONS` | `backend/accounts/tests/test_session_origin_3603.py` | A new non-DRF view or route is exempt from Django's CSRF middleware, with the reason that is safe | `cd backend && pytest accounts/tests/test_session_origin_3603.py -q` |
+| `OPTIONAL_CSRF_EXEMPT_REASONS` | `backend/accounts/tests/test_session_origin_3603.py` | The same, for a view that exists only under some settings (an OIDC provider), with the reason that is safe | `cd backend && pytest accounts/tests/test_session_origin_3603.py -q` |
 | `GROUP_PLACEMENT_ALLOWLIST` | `backend/accounts/tests/test_auth_entry_points.py` | A new function writes a board's `group`/`group_id` without the shared placement check, with the reason that is safe | `cd backend && pytest accounts/tests/test_auth_entry_points.py -q` |
 | `DEMO_ALLOWED_WRITES` | `backend/visiban/demo.py` (pinned by `backend/accounts/tests/test_demo_mode.py`) | A new write the public demo visitor must be able to make; every other write is refused in `DEMO_MODE` | `cd backend && pytest accounts/tests/test_demo_mode.py -q` |
 | `ALLOWED_WRITABLE` | `backend/accounts/tests/test_views.py` | A new field on `CurrentUserSerializer` that `PATCH /api/auth/me/` may write | `cd backend && pytest accounts/tests/test_views.py -q` |

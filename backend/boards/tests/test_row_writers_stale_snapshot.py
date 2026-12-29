@@ -47,6 +47,7 @@ from boards.views._helpers import lock_board_and_row_or_404
 from groups.models import Group, GroupMembership
 from boards.tests.lock_wait import assert_blocked_on_lock
 from boards.tests.test_admin_board_concurrent_edits import _PLAIN_STATIC, page_data
+from boards.tests.session_client import session_client
 
 HOLD_TIMEOUT = 10.0
 
@@ -159,8 +160,7 @@ class BoardPatchStaleSnapshotTests(_RaceBase):
     LOCK = "boards.views.boards.lock_board_row_or_404"
 
     def test_name_patch_queued_behind_share_change_keeps_share_fields(self):
-        client = self._client()
-        self.assertEqual(client.post(f"{self.base}/share/", {}, format="json").status_code, 200)
+        self.assertEqual(session_client(self.owner).post(f"{self.base}/share/", {}, format="json").status_code, 200)
         self.assertIsNotNone(Board.objects.get(pk=self.board.pk).share_token)
         share_change, patch_name = self._race(
             self.LOCK,

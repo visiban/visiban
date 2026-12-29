@@ -341,6 +341,8 @@ The rule applies per operation:
 | Changing the account email | Only when the request changes the address (sending the stored value back unchanged is accepted) |
 | Changing the username | Only when the request changes it |
 
+Two board operations follow the same rule and answer `403` with `code: "session_required"`: creating or rotating a [public share link](board-members.md#board-sharing) (1.3), and the session-only [webhook](webhooks.md) actions.
+
 See [Connected accounts](auth-connected-accounts.md), [Change password](auth-login.md#change-password) and [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme). Use the browser session for these.
 
 ### Legacy tokens

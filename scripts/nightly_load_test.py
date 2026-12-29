@@ -1099,7 +1099,7 @@ def _share_link_endpoints(base_url, token):
     """The scenario measured on the share-link board (#3054), name -> URL.
 
     The real public endpoint: unversioned, no credentials, the token is the whole credential. The
-    token comes from ``POST boards/{id}/share/`` at run time, never from the fixture or this file.
+    token is the random one the seed issued, read from the board at run time, never from this file.
     """
     return {"share_link_board": f"{base_url}/api/share/{token}/"}
 
@@ -4860,19 +4860,19 @@ def _run_measurements(args, cleanups):
                                      args.fanout_iterations, args.fanout_warmup),
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
-        # #3054: issue a share link as the board's admin through the real endpoint and read it with
-        # no credentials. SHARE_BOARD_CACHE_TTL_SECONDS=0 is set on the CI job, so each request
+        # #3054: take the share link the seed issued (a token cannot create one, #3606) and read it
+        # with no credentials. SHARE_BOARD_CACHE_TTL_SECONDS=0 is set on the CI job, so each request
         # builds the body. After the aged scenarios so their committed peak-RSS budgets see no extra
         # server heap (the #2785 rule). The revoke is a cleanup callback run by run() after the
         # second pass: the #2726 re-measure re-runs this sampler with the same token, so revoking
         # here would turn every re-measure into a 404 (a guaranteed second breach).
         _check_share_throttle_headroom(args.iterations, args.warmup)
         share_board = _find_board(analytics_session, base_url, args.share_link_board_name)
-        issued = analytics_session.post(f"{base_url}/api/v1/boards/{share_board['id']}/share/", json={}, timeout=30)
-        issued.raise_for_status()
-        share_token = issued.json().get("share_token")
+        full = analytics_session.get(f"{base_url}/api/v1/boards/{share_board['id']}/full/", timeout=60)
+        full.raise_for_status()
+        share_token = full.json().get("share_token")
         if not share_token:
-            raise RuntimeError("POST boards/{id}/share/ returned no share_token (#3054).")
+            raise RuntimeError("The share-link board has no share link; seed it with --share-link-board (#3054).")
         cleanups.append(_share_revoker(analytics_session, base_url, share_board["id"]))
         public_session = requests.Session()
         _share_urls = _share_link_endpoints(base_url, share_token)

@@ -48,6 +48,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 - Rule 18 also keeps its shared function outside `visiban/authorization.py` (`groups/views.py` `_is_owner_with_admin_membership`, beside the two group actions that call it), a deviation from the same step.
 - Rule 22 is enumerated by its own test instead: `boards/tests/test_outbound_tls_coverage_3001.py` `OutboundTlsCoverageTests`. Its shared module is `visiban/tls_trust.py`, outside `visiban/authorization.py`, since it decides whom the server trusts rather than who may act, a deviation from the same step.
 - Rule 29 is enumerated by its own test instead: `boards/tests/test_head_requests.py`. Its shared code is a middleware (`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view runs, a deviation from the same step.
+- Rule 30 is enumerated by its own test instead: `accounts/tests/test_session_origin_3603.py`. It keeps its shared function outside `visiban/authorization.py` (`accounts/session_origin.py`), since it judges where a request was sent from rather than who may act, a deviation from the same step.
 - Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
@@ -56,7 +57,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 
 The rules sit on five pages. Find a rule here by number or name, then read its whole section.
 
-- [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records and legacy tokens (Rules 1, 4, 13, 23, 24).
+- [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens and where a session may be started from (Rules 1, 4, 13, 23, 24, 30).
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
 - [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
 - [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods (Rules 8, 10, 12, 20, 26, 28, 29).
@@ -148,6 +149,9 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 <a id="rule-29-a-head-request-is-the-get-of-the-same-url"></a>
 [Rule 29: A HEAD request is the GET of the same URL](security-invariants-reads.md#rule-29-a-head-request-is-the-get-of-the-same-url)
+
+<a id="rule-30-a-web-page-starts-a-session-only-from-a-trusted-origin"></a>
+[Rule 30: A web page starts a session only from a trusted origin](security-invariants-accounts.md#rule-30-a-web-page-starts-a-session-only-from-a-trusted-origin)
 
 <a id="rule-31-an-attachment-is-never-shown-as-anything-but-an-image"></a>
 [Rule 31: An attachment is never shown as anything but an image](security-invariants-writes.md#rule-31-an-attachment-is-never-shown-as-anything-but-an-image)

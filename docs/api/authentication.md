@@ -99,6 +99,7 @@ No role or existing credential is needed. A body with no `password` returns `400
 |---|---|
 | `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. |
 | `400 Bad Request` | Locked out — `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. |
+| `403 Forbidden` *(1.3+)* | `{"detail": "...", "code": "untrusted_origin"}`: a web page on an origin this instance does not trust sent the request. |
 | `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour) |
 
 **Yes, but:**
@@ -112,6 +113,10 @@ No role or existing credential is needed. A body with no `password` returns `400
     - While either is active the correct password is refused too, even for an account that never failed but shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate.
     - The **per-account** lockout has two early-recovery paths: a successful password reset clears it, or a site admin clears it via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin-users.md#post-apiv1adminusersidclear-lockout)).
     - The **per-IP** rate has no early recovery and none is planned. It is shared across every account attempted from that IP, so clearing it on demand for one account would clear it for all and undermine the protection.
+- **`untrusted_origin`** *(since 1.3)*:
+    - A browser names the page's origin in the `Origin` header. It must be the API's own origin or one listed in `CSRF_TRUSTED_ORIGINS`, which defaults to `CORS_ALLOWED_ORIGINS`.
+    - Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header are not affected.
+    - The refusal does not count toward the sign-in limits. [Registration](auth-registration.md#post-apiv1authregistration) follows the same rule.
 - **`429 Too Many Requests`:** this is a separate DRF throttle, independent of the two `login_failed` lockouts above.
 
 ---

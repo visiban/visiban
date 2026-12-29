@@ -241,7 +241,7 @@ History is never imported or exported. These endpoints and fields follow the 1.0
     - `null` for `PATCH parent`.
     - On a row created by an undo (`undoes` set), the cards restored to their previous assignee when the undone move used `unassign`, otherwise `null`.
 - **`undo_deadline`:**
-    - `null` unless you made this move, it has not been undone, and it is still the group's latest move.
+    - `null` unless you made this move, it has not been undone, it is still the group's latest move, and you could also move the group back.
     - The server accepts a further 5 seconds of grace.
 
 A group reference is `{"id": 18, "name": "Payments", "visible": true}`. When the requesting user may not see that group, or it was deleted, it is `{"id": null, "name": null, "visible": false}`; no name is ever returned for a group the viewer cannot see.

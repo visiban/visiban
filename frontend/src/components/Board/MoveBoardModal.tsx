@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import axios from "axios";
 import { listAllGroups } from "../../api/groups";
 import { moveBoardToGroup } from "../../api/boards";
+import { REASON_LEAVES_PARENTS, leaveAuthority, mayLeave } from "../../utils/groupParents";
 import { buildGroupTree } from "../../utils/groupTree";
 import type { Board, Group } from "../../types";
 import ModalWrapper from "../shared/ModalWrapper";
@@ -28,26 +29,40 @@ const CURRENT_GROUP_NOTE = "Current group";
 // picker does not offer moves the server will refuse.
 const NOT_LEAVABLE_REASON = "Current group admins only";
 const NOT_LEAVABLE_HINT = "Only an admin of this board's current group can move it out of that group.";
+// Taking a board out of a subgroup needs admin on a group that stays above the
+// board, or on the top-level group when none does (#3605, `mayLeave`).
+const topGroupHint = (name: string) => `Only an admin of ${name} can move this board out of ${name}.`;
+
+/** Why the board may not go to `destination` (null is Personal) because of the group it leaves, or null. */
+type LeaveReason = (destination: number | null) => string | null;
 
 /**
- * Whether the caller may take the board out of its current group. The current
- * group's `can_place_boards` is the same admin standing (on it or an ancestor)
- * the server checks before a board leaves it. A group missing from the list is
- * treated as leavable: the server stays the authority and its refusal copy
- * covers that case.
+ * The leave rule for this board. `can_place_boards` on a group is the admin
+ * standing (on it or an ancestor) the server checks. A current or parent group
+ * missing from the list blocks nothing: the server stays the authority and its
+ * refusal copy covers that case.
  */
-function canLeaveCurrentGroup(board: Board, groups: Group[]): boolean {
-  if (board.group === null) return true;
-  const current = groups.find((g) => g.id === board.group);
-  return current === undefined || current.can_place_boards === true;
+function leaveRule(board: Board, byId: ReadonlyMap<number, Group>): LeaveReason {
+  const current = board.group === null ? undefined : byId.get(board.group);
+  if (current === undefined) return () => null;
+  if (!current.can_place_boards) return () => NOT_LEAVABLE_REASON;
+  return (destination) => (mayLeave(current, destination, byId) ? null : REASON_LEAVES_PARENTS);
+}
+
+/** The line under the tree for a leave restriction that applies to this board, if any. */
+function leaveHint(personalReason: string | null, board: Board, byId: ReadonlyMap<number, Group>): string | null {
+  if (personalReason === null) return null;
+  if (personalReason === NOT_LEAVABLE_REASON) return NOT_LEAVABLE_HINT;
+  const current = board.group === null ? undefined : byId.get(board.group);
+  const top = current && leaveAuthority(current, null, byId);
+  return top ? topGroupHint(top.name) : null;
 }
 
 /** The note shown on a group row: why it is blocked, or that it is the current group. */
-function groupRowNote(group: Group, isCurrent: boolean, leaveBlocked: boolean): string | undefined {
+function groupRowNote(group: Group, isCurrent: boolean, leaveReason: string | null): string | undefined {
   if (isCurrent) return group.can_place_boards ? undefined : CURRENT_GROUP_NOTE;
   if (!group.can_place_boards) return NOT_PLACEABLE_REASON;
-  if (leaveBlocked) return NOT_LEAVABLE_REASON;
-  return undefined;
+  return leaveReason ?? undefined;
 }
 
 /** The error copy for a refused or failed move. */
@@ -58,9 +73,9 @@ function moveErrorMessage(currentGroupId: number | null, selected: number | null
   // leave-specific copy.
   if (currentGroupId !== null && code === 403) {
     if (selected === null) {
-      return "Could not move this board out of its group. Only an admin of that group can move it.";
+      return "Could not move this board out of its group. Only an admin of that group (for a subgroup, of its top-level group) can move it.";
     }
-    return "You must be an admin of this board's group and of the group you are moving it to.";
+    return "You must be an admin of this board's group and of the group you are moving it to. Moving a board out of a subgroup also needs an admin of a group that stays above it, or of its top-level group.";
   }
   // Only a refusal (403/404) for a group target gets the group-specific copy;
   // anything else (network, server, personal move) is a generic failure.
@@ -91,9 +106,11 @@ interface Props {
   board: Board;
   onMoved: (updated: Board) => void;
   onClose: () => void;
+  /** Where focus goes when the board's own row, which opened the dialog, left the page with the move. */
+  restoreFocusTo?: () => HTMLElement | null;
 }
 
-export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
+export default function MoveBoardModal({ board, onMoved, onClose, restoreFocusTo }: Props) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -179,10 +196,13 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 
   const roots = buildGroupTree(groups);
   const hasChanged = selected !== board.group;
-  const leaveBlocked = !canLeaveCurrentGroup(board, groups);
+  const byId = new Map(groups.map((g) => [g.id, g] as const));
+  const leaveReason = leaveRule(board, byId);
+  const personalReason = leaveReason(null);
+  const hint = leaveHint(personalReason, board, byId);
 
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm">
+    <ModalWrapper open={true} onClose={onClose} title="Move board" maxWidth="max-w-sm" restoreFocusTo={restoreFocusTo}>
       <p className="text-sm text-fg-tertiary mb-4 break-words">
         Moving <span className="font-medium text-fg">"{board.name}"</span> to:
       </p>
@@ -193,14 +213,15 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
       {loading ? (
         <p className="text-sm text-fg-muted py-4 text-center">Loading groups…</p>
       ) : loadError ? null : (
+        <>
         <div ref={groupRef} role="radiogroup" aria-label="Destination group" onKeyDown={handleGroupKeyDown} className="flex flex-col max-h-72 relative overflow-y-auto -mx-2 px-2">
           <PickerRow
             label="Personal (no group)"
             icon={"\u{1F3E0}"}
             selected={selected === null}
             onSelect={() => { setSelected(null); setMoveError(null); }}
-            blocked={leaveBlocked}
-            note={leaveBlocked ? NOT_LEAVABLE_REASON : undefined}
+            blocked={personalReason !== null}
+            note={personalReason ?? undefined}
             noteId="move-board-personal-note"
           />
 
@@ -212,7 +233,7 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
               node={node}
               selected={selected}
               currentGroupId={board.group}
-              leaveBlocked={leaveBlocked}
+              leaveReason={leaveReason}
               onSelect={(id) => { setSelected(id); setMoveError(null); }}
               onTreeChange={syncTabStop}
             />
@@ -221,14 +242,16 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
           {groups.length === 0 && (
             <p className="text-sm text-fg-muted px-3 py-2">No groups available.</p>
           )}
-          {leaveBlocked ? (
-            <p className="text-xs text-fg-tertiary px-3 py-2">{NOT_LEAVABLE_HINT}</p>
-          ) : groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
-            <p className="text-xs text-fg-tertiary px-3 py-2">
-              You can only place boards in groups where you are an admin.
-            </p>
-          )}
         </div>
+        {/* Below the scrolling list, so it shows however long the tree is, and is not part of the radio group. */}
+        {hint ? (
+          <p className="text-xs text-fg-tertiary mt-2 px-1 break-words">{hint}</p>
+        ) : groups.length > 0 && !groups.some((g) => g.can_place_boards) && (
+          <p className="text-xs text-fg-tertiary mt-2 px-1">
+            You can only place boards in groups where you are an admin.
+          </p>
+        )}
+        </>
       )}
 
       <p role="alert" aria-live="assertive" aria-atomic="true" className="text-xs text-danger mt-3 min-h-4">
@@ -256,13 +279,13 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
 }
 
 function GroupPickerNode({
-  node, selected, currentGroupId, leaveBlocked, onSelect, onTreeChange, depth = 0,
+  node, selected, currentGroupId, leaveReason, onSelect, onTreeChange, depth = 0,
 }: {
   node: TreeNode;
   selected: number | null;
   currentGroupId: number | null;
-  /** The caller may not take the board out of its current group: every other group row is blocked. */
-  leaveBlocked: boolean;
+  /** Why the board may not leave its current group for a given row, if it may not. */
+  leaveReason: LeaveReason;
   onSelect: (id: number | null) => void;
   /** Called after expanding or collapsing, so the radio group can re-pick its Tab stop. */
   onTreeChange: () => void;
@@ -275,7 +298,8 @@ function GroupPickerNode({
   const { group } = node;
   useLayoutEffect(onTreeChange, [expanded, onTreeChange]);
   const isCurrent = group.id === currentGroupId;
-  const note = groupRowNote(group, isCurrent, leaveBlocked);
+  const blockedByLeave = isCurrent ? null : leaveReason(group.id);
+  const note = groupRowNote(group, isCurrent, blockedByLeave);
 
   return (
     <div>
@@ -301,7 +325,7 @@ function GroupPickerNode({
           icon={"\u{1F465}"}
           selected={selected === group.id}
           onSelect={() => onSelect(group.id)}
-          blocked={!isCurrent && (!group.can_place_boards || leaveBlocked)}
+          blocked={!isCurrent && (!group.can_place_boards || blockedByLeave !== null)}
           note={note}
           noteId={`move-board-group-note-${group.id}`}
         />
@@ -323,7 +347,7 @@ function GroupPickerNode({
                   node={child}
                   selected={selected}
                   currentGroupId={currentGroupId}
-                  leaveBlocked={leaveBlocked}
+                  leaveReason={leaveReason}
                   onSelect={onSelect}
                   onTreeChange={onTreeChange}
                   depth={depth + 1}

@@ -46,9 +46,9 @@ How group membership cascades down to boards is in [Group Inheritance](inheritan
 | **Groups** | | | | | |
 | Create top-level group | ✓ | ✓ | ✓ | — | — |
 | Create subgroup | ✓ | ✓ *(of parent)* | — | — | — |
-| Move group under another group | ✓ | admin of a current parent group (for a top-level group, admin of the group itself), plus admin of the new parent; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
-| Make a subgroup top-level | ✓ | admin of a current parent group; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
-| Delete group | ✓ | owner only | — | — | — |
+| Move group under another group | ✓ | admin of a group above it that is also above the new location, or of its top-level group when it goes to another tree (for a top-level group, admin of the group itself), plus admin of the new parent; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
+| Make a subgroup top-level | ✓ | admin of its current top-level group; site admins (`can_access_all_content`) may always move; owner alone no longer suffices | — | — | — |
+| Delete group | ✓ | owner only (a subgroup also needs admin on a group above it, or on its top-level group while it holds boards, 1.3+) | — | — | — |
 | Manage group members | ✓ | ✓ | — | — | — |
 | View group & boards | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Boards** | | | | | |

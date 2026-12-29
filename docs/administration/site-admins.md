@@ -33,13 +33,13 @@ See [Roles & Permissions](../features/rbac/roles.md) for the full permission tab
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Moving a group needs admin on its current parent chain, or access to all content. A subgroup's owner or direct admin without that gets `403` when they change its `parent`. To list them, run the read-only finder:
+Moving a subgroup out of its tree needs admin on its top-level group, or access to all content. An admin of a group in between can move it only inside that group, and an owner or direct admin with no role above it gets `403` for any change of `parent`. The same people cannot take its boards out of the tree. To list them, run the read-only finder:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py find_group_move_losses [--format json]
 ```
 
-It prints each affected group, its current parent, and the owners and admins who lose the right, by id and username. See [Upgrade to 1.3](upgrade/1.3-behavior.md) for the reasoning and the fix.
+It prints each affected group, its current parent, and the owners and admins affected, by id and username, with the group they can still move it within, if any. See [Upgrade to 1.3](upgrade/1.3-behavior.md) for the reasoning and the fix.
 
 ## Granting and revoking content access separately
 

@@ -16,6 +16,7 @@ from boards.serializers import CardGateTransitionSerializer, PublicColumnSeriali
 from boards.tests.conftest import _make_board
 from boards.services.column_config import TRACKS_FIELDS_MAX, _tracks_fields_shape
 from boards.services.stages import StageValidationError, _check_track_ids
+from boards.tests.session_client import session_client
 
 
 class _StageBase(TestCase):
@@ -160,7 +161,7 @@ class MoveGateTests(_StageBase):
     def test_the_share_view_never_carries_a_gate_reason(self):
         self.move(self.stage, gates_passed=1)
         self.move(self.stage, gates_passed=0, gate_reason="share-leak-1102.x")
-        token = self.client.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        token = session_client(self.user).post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
         resp = APIClient().get(f"/api/share/{token}/")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertNotIn("share-leak-1102.x", resp.content.decode())

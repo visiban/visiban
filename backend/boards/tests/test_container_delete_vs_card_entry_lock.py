@@ -65,6 +65,7 @@ from boards.services import cards as card_services
 from boards.services.errors import ColumnNotFound, ContainerChanged, SwimlaneNotFound
 from boards.tests.test_admin_card_cell_entry_race import _admin_post_data
 from boards.tests.lock_wait import assert_blocked_on_lock
+from boards.tests.session_client import session_client
 
 SERVICES = "boards.services.cards"
 HOLD_TIMEOUT = 10.0
@@ -1066,7 +1067,7 @@ class RowWritersVsContainerDeleteTests(_EntryRaceBase, TransactionTestCase):
         return {
             "board_patch": lambda: client.patch(f"{base}/", {"name": "Zombie"}, format="json"),
             "board_put": lambda: client.put(f"{base}/", {"name": "Zombie"}, format="json"),
-            "share_post": lambda: client.post(f"{base}/share/", {}, format="json"),
+            "share_post": lambda: session_client(self.owner).post(f"{base}/share/", {}, format="json"),
             "share_delete": lambda: client.delete(f"{base}/share/"),
             "move_group": lambda: client.post(
                 f"{base}/move-group/", {"group_id": None}, format="json",

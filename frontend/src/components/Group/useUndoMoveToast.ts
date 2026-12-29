@@ -16,7 +16,11 @@ export interface MoveForUndo {
   parentName: string | null;
   /** The move's History row id (`MoveResult.history_entry_id`). */
   entryId: number;
+  /** False when the viewer has no standing to move it back: the toast then offers no Undo (#3605). */
+  canUndo?: boolean;
 }
+
+const movedTitle = (move: MoveForUndo) => `Moved ${move.groupName} to ${move.parentName ?? "the top level"}`;
 
 function refusalText(err: unknown): string {
   const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
@@ -53,11 +57,16 @@ export function useUndoMoveToast(onUndone?: (entry: GroupHistoryEntry) => void) 
   }, [notify]);
 
   const announceMove = useCallback((move: MoveForUndo) => {
+    if (move.canUndo === false) {
+      setLive(null);
+      notify({ key: UNDO_MOVE_TOAST_KEY, variant: "success", title: movedTitle(move) });
+      return;
+    }
     setLive(move);
     notify({
       key: UNDO_MOVE_TOAST_KEY,
       variant: "success",
-      title: `Moved ${move.groupName} to ${move.parentName ?? "the top level"}`,
+      title: movedTitle(move),
       durationMs: UNDO_WINDOW_MS,
       action: {
         label: `Undo (${formatShortcut({ mod: true, key: "Z" })})`,

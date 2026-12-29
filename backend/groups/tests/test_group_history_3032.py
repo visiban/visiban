@@ -157,6 +157,24 @@ class HistoryReadTests(_Tree, TestCase):
         self.assertEqual(data["group"], {"id": None, "name": None, "visible": False})
         self.assertIsNone(data["undo_deadline"])
 
+    def test_no_undo_is_offered_without_a_viewer_to_check(self):
+        self.move(self.team, self.backend)
+        entry = GroupHistoryEntry.objects.get()
+        data = GroupHistoryEntrySerializer(
+            entry, context={"viewer_id": self.mover.pk, "latest_move_ids": {entry.pk}},
+        ).data
+        self.assertIsNone(data["undo_deadline"])
+
+    def test_undo_is_offered_only_with_the_standing_to_move_back(self):
+        self.move(self.team, self.backend)
+        entry = GroupHistoryEntry.objects.get()
+        GroupMembership.objects.filter(group=self.root, user=self.mover).delete()
+        GroupMembership.objects.create(group=self.backend, user=self.mover, role=ADMIN)
+        r = _client(self.mover).get(f"/api/v1/groups/{self.team.pk}/history/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIsNone(r.json()["results"][0]["undo_deadline"])
+        self.assertEqual(self.undo(entry).status_code, 403)
+
     def test_no_history_key_in_the_group_detail(self):
         r = _client(self.mover).get(f"/api/v1/groups/{self.team.pk}/")
         self.assertNotIn("history", r.data)
@@ -239,7 +257,8 @@ class UndoTests(_Tree, TestCase):
         GroupMembership.objects.filter(group=self.root, user=self.mover).delete()
         GroupMembership.objects.create(group=self.backend, user=self.mover, role=ADMIN)
         r = self.undo(self.entry)
-        self.assertEqual(r.status_code, 400)
+        # Going back leaves the whole tree, so it needs its top-level group's admins (#3605).
+        self.assertEqual(r.status_code, 403)
         self.entry.refresh_from_db()
         self.assertIsNone(self.entry.undone_at)
         self.assertFalse(GroupHistoryEntry.objects.filter(undoes=self.entry).exists())

@@ -30,6 +30,7 @@ from boards.column_policy import (
 from boards.admin import ColumnAdmin
 from boards.models import Board, BoardMembership, BoardTemplate, Card, Column, Swimlane
 from boards.utils import create_template_columns
+from boards.tests.session_client import session_client
 
 POLICY = {"v": 1, "entry": ["Has an owner", "Acceptance criteria written"], "done": ["Reviewed"], "mode": "confirm"}
 
@@ -230,7 +231,7 @@ class ColumnPolicyApiTests(_BoardMixin, TestCase):
         # policy out (the share page never shows it). /full/ keeps it.
         self.review.policy = POLICY
         self.review.save(update_fields=["policy"])
-        token = self.client.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        token = session_client(self.owner).post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
         anon = APIClient()
         r = anon.get(f"/api/share/{token}/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)

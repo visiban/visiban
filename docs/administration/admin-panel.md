@@ -256,6 +256,8 @@ Creates a local account directly.
 
 Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to reverse it at any time.
 
+*(1.3+)* Deactivating ends the user's sessions on every device. After you reactivate the account, the user signs in again with the same password or provider.
+
 - You cannot deactivate your own account from this panel.
 - On a superuser account, **Deactivate** and **Reactivate** are available to, and shown to, superusers only.
 

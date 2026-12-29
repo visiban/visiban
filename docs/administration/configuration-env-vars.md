@@ -20,7 +20,7 @@ Only the first three are required. The rest default to safe local values, but pr
 | `DEBUG` | No | Set `True` for local development only. |
 | `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`); **must be set to your real domain in production** |
 | `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed frontend origins (default: `http://localhost:5173`). Also controls `CSRF_TRUSTED_ORIGINS` unless that is set explicitly. |
-| `CSRF_TRUSTED_ORIGINS` | No | Overrides CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. |
+| `CSRF_TRUSTED_ORIGINS` | No | Overrides CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. Since 1.3 it also decides which web pages may sign in or register through the API. |
 | `CSRF_COOKIE_DOMAIN` | No | Parent domain for the CSRF cookie, only when the web app and the API use [two hostnames](#split-origin-hostnames) (default: unset) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`) |
 | `VITE_API_URL` | No | Browser-facing backend URL for the local stack (default: `http://localhost:8000`). Not a production setting: see below |

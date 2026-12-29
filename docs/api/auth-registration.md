@@ -94,7 +94,7 @@ Create an account, as allowed by the instance's `registration_mode`.
 
 Register a new user account. Behavior depends on the instance's current `registration_mode` (see `GET /api/v1/auth/site-config/` above).
 
-**Permission:** None — public endpoint.
+**Permission:** None — public endpoint. *(1.3+)* A request sent by a web page must come from an origin the instance trusts, or it answers `403` with `code: "untrusted_origin"`, as for [login](authentication.md#1-obtain-a-token).
 
 #### Open mode
 
@@ -235,6 +235,7 @@ What happens:
 | `400 Bad Request` (1.2+) | `invite_token` is a group or board invite that cannot create accounts |
 | `400 Bad Request` | Email already registered (only with `EMAIL_VERIFICATION` `optional` or `none`, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
 | `403 Forbidden` | Registration is `"closed"` — no new accounts can be created |
+| `403 Forbidden` *(1.3+)* | A web page on an origin the instance does not trust sent the request (`code: "untrusted_origin"`) |
 | `409 Conflict` (`invite_already_redeemed`, 1.1+) | The same email previously redeemed this multi-use invite link |
 | `429 Too Many Requests` | Per-IP `register` throttle exceeded (10 requests/minute) |
 

@@ -172,6 +172,7 @@ Update a user's account flags. Site admin only.
 Setting `is_active: false` also does the following, exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) for invite links:
 
 - Deletes the user's personal access tokens and API auth token, so they do not come back on reactivation.
+- *(1.3+)* Ends the user's sessions. After a reactivation (`is_active: true`) they sign in again; the password is unchanged.
 - Revokes the user's pending invite links: unused site invite links, pending board invites and active, unused group invite links. Each affected board and group receives an `invite_link.revoked` event. Consumed single-use links are left as they are.
 - Turns off every public [board share link](boards.md#board-sharing) the user enabled. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
 
@@ -211,6 +212,7 @@ Deactivate a user account and transfer ownership of any boards they own to other
 **Watch out:** Deactivation also does the following:
 
 - Deletes the user's personal access tokens and API auth token.
+- *(1.3+)* Ends the user's sessions. After a reactivation they sign in again; the password is unchanged.
 - Revokes the user's unused site invite links.
 - *(1.2+)* Revokes their pending [board invites](boards.md#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event).
 - *(1.2+)* Revokes their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are.

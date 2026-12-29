@@ -377,7 +377,7 @@ If a token exists, this call invalidates it immediately and returns a new UUID, 
 
 *(1.2+)* This response is where clients should read the token: show it (or `share_url`) to the admin now. The `share_token` field on [`GET /api/v1/boards/{id}/full/`](board-crud.md#get-apiv1boardsidfull) is deprecated and will be removed in 2.0; to tell later whether a link is set, read `share_link_active` there.
 
-**Permissions:** board `admin` or `site_admin` only.
+**Permissions:** board `admin` or `site_admin` only, and *(1.3+)* only from a signed-in browser session. A request signed in with a personal access token or an API token gets `403` with `{"detail": "...", "code": "session_required"}`, and the current link stays as it is. A token without the `write` scope is refused for its scope first, with no `code`. Revoking a link with `DELETE` works with a `write` token.
 
 **Request (optional)**
 ```json
@@ -426,14 +426,14 @@ Besides `board.updated`, a successful call sends the admin-only [`share_link.upd
 
 The `board.updated` recorded with a share link's enable, rotate, revoke or server-side clear is a system event: `actor_id` and `actor` are `null` on its [change feed](events.md) row, and its payload has no `is_starred`.
 
-**Errors:** `403 Forbidden` if the caller can see the board but is not a board admin, including a caller whose admin role was removed while the request was waiting on a concurrent change to the board; `404 Not Found` if the caller has no access to it. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
+**Errors:** `403 Forbidden` if the caller can see the board but is not a board admin, including a caller whose admin role was removed while the request was waiting on a concurrent change to the board; *(1.3+)* `403 Forbidden` with `code: "session_required"` if a board admin's request is signed in with a token; `404 Not Found` if the caller has no access to it. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
 
 ### `DELETE /api/v1/boards/{id}/share/`
 Revoke the board's public share token. Requires board admin.
 
 Existing share links immediately return `404 Not Found`. The token and any TTL are cleared.
 
-**Permissions:** board `admin` or `site_admin` only.
+**Permissions:** board `admin` or `site_admin` only. A personal access token with the `write` scope may do this.
 
 **Response**
 ```json

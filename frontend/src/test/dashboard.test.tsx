@@ -38,6 +38,8 @@ vi.mock('../api/boards', () => ({
   importBoard: vi.fn(),
   previewTrelloImport: vi.fn(),
   confirmTrelloImport: vi.fn(),
+  moveBoardToGroup: vi.fn(),
+  getBoard: vi.fn(),
   listBoardTemplates: vi.fn().mockResolvedValue([]),
 }))
 
@@ -66,7 +68,7 @@ vi.mock('../api/auth', () => ({
   getSiteConfig: vi.fn().mockResolvedValue({}),
 }))
 
-import { listAllBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport } from '../api/boards'
+import { listAllBoards, listSampleBoards, getSampleBoardFile, deleteBoard, createBoard, importBoard, previewTrelloImport, confirmTrelloImport, moveBoardToGroup, getBoard } from '../api/boards'
 import { listAllGroups, createGroup } from '../api/groups'
 import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
@@ -505,6 +507,32 @@ describe('Dashboard', () => {
     await openRowMenu(user, 'Sprint Board')
     await user.click(screen.getByRole('menuitem', { name: 'Move to group' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['drops the row when the moved board is no longer found', 404, false],
+    ['keeps the row when the moved board can still be read', null, true],
+    ['keeps the row when the check fails for another reason', 500, true],
+  ])('after a move to Personal, %s', async (_name, status, kept) => {
+    const grouped = { ...sprint, name: 'Team Board', owner: { ...fakeUser, id: 99 }, group: 1, group_name: 'Engineering' }
+    const moved = { ...grouped, group: null, group_name: null }
+    mockListBoards.mockResolvedValue([grouped])
+    mockListGroups.mockResolvedValue([
+      { id: 1, name: 'Engineering', owner: fakeUser, parent: null, parent_name: null, member_count: 1, board_count: 1, subgroup_count: 0, created_at: '', navigation_only: false, can_place_boards: true },
+    ])
+    vi.mocked(moveBoardToGroup).mockResolvedValue(moved as never)
+    if (status === null) vi.mocked(getBoard).mockResolvedValue(moved as never)
+    else vi.mocked(getBoard).mockRejectedValue(Object.assign(new Error('x'), { isAxiosError: true, response: { status } }))
+    const user = userEvent.setup()
+    renderDashboard()
+    await openRowMenu(user, 'Team Board')
+    await user.click(screen.getByRole('menuitem', { name: 'Move to group' }))
+    await user.click(await screen.findByRole('radio', { name: /Personal/ }))
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(getBoard).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'More actions for Team Board' }) !== null).toBe(kept))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    if (!kept) await waitFor(() => expect(document.body).not.toHaveFocus())
   })
 
   it('renders groups when available', async () => {

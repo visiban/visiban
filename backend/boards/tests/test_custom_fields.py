@@ -41,6 +41,7 @@ from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane,
     _make_user,
 )
+from boards.tests.session_client import session_client
 
 T = CustomFieldDefinition.FieldType
 
@@ -769,7 +770,7 @@ class CustomFieldExposureTests(CustomFieldTestBase):
         self.assertNotIn("custom_field_values", PublicCardSerializer().fields)
 
     def test_the_public_share_endpoint_returns_no_custom_field_data(self):
-        r = self.client.post(f"/api/v1/boards/{self.board.id}/share/")
+        r = session_client(self.admin).post(f"/api/v1/boards/{self.board.id}/share/")
         token = r.data["share_token"]
         anon = APIClient()
         r = anon.get(f"/api/share/{token}/")

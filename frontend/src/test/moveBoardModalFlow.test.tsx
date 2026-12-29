@@ -103,6 +103,47 @@ describe('MoveBoardModal flow', () => {
     expect(screen.queryByText('Current group admins only')).not.toBeInTheDocument()
   })
 
+  describe('a board in a subgroup (#3605)', () => {
+    // Company (9) > Division (10) > Team (11, current) > Inner (12), and Sibling (13) under Division;
+    // Second (15) is under Company and Other (14) is top level.
+    const tree = (company: boolean, division: boolean) => [
+      g(9, 'Company', null, company), g(10, 'Division', 9, division), g(11, 'Team', 10), g(12, 'Inner', 11),
+      g(13, 'Sibling', 10), g(14, 'Other', null), g(15, 'Second', 9),
+    ]
+    const reason = 'Parent group admins only'
+
+    it.each([
+      ['its own admin may choose only groups inside it', false, [/Personal/, /Other/, /Second/, /Sibling/], [/Inner/, /Team/]],
+      ['an admin of the middle group may choose groups inside that group', true, [/Personal/, /Other/, /Second/], [/Division/, /Sibling/, /Inner/, /Team/]],
+    ])('%s', async (_title, division, blocked, open) => {
+      vi.mocked(listAllGroups).mockResolvedValue(tree(false, division))
+      setup(11)
+      for (const name of blocked) {
+        const row = await screen.findByRole('radio', { name })
+        expect(row).toHaveAttribute('aria-disabled', 'true')
+        expect(row).toHaveAccessibleDescription(reason)
+      }
+      // Fixture trees start open, except below the current group: no choice there yet.
+      if (!screen.queryByRole('radio', { name: /Inner/ })) {
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Expand Team' }))
+      }
+      for (const name of open) {
+        expect(screen.getByRole('radio', { name })).not.toHaveAttribute('aria-disabled')
+      }
+      const hint = screen.getByText('Only an admin of Company can move this board out of Company.')
+      // Outside the scrolling list, so it shows whatever the scroll position.
+      expect(screen.getByRole('radiogroup')).not.toContainElement(hint)
+    })
+
+    it('an admin of the top-level group may choose every group and Personal', async () => {
+      vi.mocked(listAllGroups).mockResolvedValue(tree(true, true))
+      setup(11)
+      expect(await screen.findByRole('radio', { name: /Personal/ })).not.toHaveAttribute('aria-disabled')
+      expect(screen.getByRole('radio', { name: /Other/ })).not.toHaveAttribute('aria-disabled')
+      expect(screen.queryByText(reason)).not.toBeInTheDocument()
+    })
+  })
+
   it('a personal board blocks nothing for the leave rule', async () => {
     vi.mocked(listAllGroups).mockResolvedValue([g(4, 'Design', null)])
     setup(null)
@@ -161,7 +202,7 @@ describe('MoveBoardModal flow', () => {
     setup(5)
     await user.click(await screen.findByRole('radio', { name: /Personal/ }))
     await user.click(screen.getByRole('button', { name: 'Move' }))
-    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group can move it.'))
+    await waitFor(() => expect(filledAlert()).toHaveTextContent('Only an admin of that group (for a subgroup, of its top-level group) can move it.'))
   })
 
   it('a 403 moving between two groups names both admin requirements, not only the leave rule', async () => {
@@ -175,7 +216,7 @@ describe('MoveBoardModal flow', () => {
         "You must be an admin of this board's group and of the group you are moving it to.",
       ),
     )
-    expect(filledAlert()).not.toHaveTextContent('Only an admin of that group can move it.')
+    expect(filledAlert()).not.toHaveTextContent('Only an admin of that group (for a subgroup, of its top-level group) can move it.')
     expect(props.onClose).not.toHaveBeenCalled()
   })
 

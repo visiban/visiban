@@ -1,5 +1,5 @@
 import type { Group } from "../types";
-import { moveTargetReason } from "./groupParents";
+import { moveTargetReason, topLevelReason } from "./groupParents";
 
 /** Hold the grip this long before a drag starts (#3031 AC2), so a click or a scroll never lifts a group. */
 export const HOLD_TO_DRAG_MS = 250;
@@ -32,7 +32,7 @@ export const organizeHint = (singleKeys: boolean) =>
  */
 export function resolveDrop(moving: Group, overId: string | null, byId: ReadonlyMap<number, Group>, height: number): { parent: number | null } | null {
   if (overId === null) return null;
-  if (overId === TOP_LEVEL_DROP_ID) return moving.parent === null ? null : { parent: null };
+  if (overId === TOP_LEVEL_DROP_ID) return topLevelReason(moving, byId) === null ? { parent: null } : null;
   const target = byId.get(Number(overId));
   if (!target || moveTargetReason(target, moving, byId, height) !== null) return null;
   return { parent: target.id };
