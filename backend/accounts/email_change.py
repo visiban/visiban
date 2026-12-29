@@ -628,8 +628,10 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
         )
         if user is None:
             return
-        # An address in use never reaches User.email (#1221). The pointer
-        # stays set, so the change can still be withdrawn.
+        # An address in use never reaches User.email (#1221): the account email
+        # stays as it is, the row stays verified and the pointer stays set.
+        # Withdrawing the change then clears only the pointer, because
+        # ``_drop_tracked_row`` deletes unverified rows only.
         if not email_address.primary and confirmation_would_collide(email_address):
             return
         _promote_tracked_address(user, email_address)
@@ -643,13 +645,15 @@ def note_address_row_was_loaded(sender, instance, raw=False, **kwargs):
 def refuse_recreated_address(sender, instance, created=False, **kwargs):
     """``post_save`` on ``EmailAddress``: a deleted row stays deleted (#3345).
 
-    allauth confirms an address by loading the row, marking it verified and
-    saving it, without a lock. If the row is withdrawn in between (by a password
-    change, a cancelled or replaced change), Django's ``save`` finds nothing to
-    update and inserts it again, now verified. An insert of a row that was loaded
-    from the database can only be that case, so it is undone and answered like
-    any other withdrawn link: not found. No lock is needed: whichever of the two
-    writes comes second decides.
+    A confirmation link re-reads the row under the user-row lock
+    (``settle_confirmed_address``). This receiver still guards the writes made
+    from an already loaded row: allauth's later save after a confirmation, and
+    the ``EmailAddress`` admin's verify action. If the row is withdrawn in
+    between (by a password change, a cancelled or replaced change), Django's
+    ``save`` finds nothing to update and inserts it again. An insert of a row
+    that was loaded from the database can only be that case, so it is undone and
+    answered like any other withdrawn link: not found. The receiver itself needs
+    no lock: whichever of the two writes comes second decides.
     """
     loaded = getattr(instance, "_was_loaded", False)
     instance._was_loaded = False
