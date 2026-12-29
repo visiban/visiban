@@ -1,6 +1,6 @@
 # Write, limit and outbound rules
 
-This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, outbound requests, TLS trust and mail settings.
+This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -590,3 +590,20 @@ the description rules refuse is kept as written and left to the renderer's
 sanitizer (`rehype-sanitize` and `richUrlTransform`), as before 1.3.
 
 Tests: `boards/tests/test_comment_body_format.py`, `boards/tests/test_description_rich_rules_3268.py`, `boards/tests/test_import_description_refs_3268.py`.
+
+## Rule 31: An attachment is never shown as anything but an image
+
+A stored file is sent `inline` with its own type only when its name says it is a JPEG, PNG, GIF or WebP. Every other file is sent as `application/octet-stream` with an `attachment` disposition, and the header stays readable for any file name. Uploads also refuse a name whose extension does not match the declared type.
+
+Why it is a rule: attachments are served from the application's own origin. The serving side cannot trust what a writer stored, and it cannot lean on a CSP header, which the X-Accel path does not keep.
+
+| Surface | Entry point | Enforcement |
+|---|---|---|
+| Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
+| REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
+| Board import with files (archive) | `boards/views/import_export.py` | The declared type is derived from the file name, then `_validate_upload_mime`; a name with no allowed type is skipped |
+| Django admin | `boards/admin.py` `CardAttachmentAdmin` | Staff only; no upload check, so the download rule is what applies |
+| `seed_demo_data` | `boards/management/commands/seed_demo_data.py` | Fixed `.txt` names and contents |
+| MCP | `mcp_server/tools.py` | No tool stores files today |
+
+Tests: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
