@@ -497,6 +497,9 @@ security-deferred-verdict-selftest:
   rules:
     - changes: &security-deferred-verdict-selftest-paths
         - scripts/security-deferred-verdict.sh
+        - scripts/classify-release-tag.sh
+        - scripts/check-latest-tag-stability.sh
+        - scripts/check-chart-registry.sh
         - scripts/check-security-deferred.sh
         - scripts/release.sh
         - scripts/extract-release-notes.sh
@@ -514,6 +517,11 @@ security-deferred-verdict-selftest:
     # Invoked directly (not only via release.test.sh) so check-gate-selftest-parity.sh
     # (#1093) sees the --self-test flag on the release.sh line itself.
     - bash scripts/release.sh --self-test
+    # The jobs that use these run only on a tag, so without this a broken one would
+    # surface there (#3625).
+    - bash scripts/classify-release-tag.sh --self-test
+    - bash scripts/check-latest-tag-stability.sh --self-test
+    - bash scripts/check-chart-registry.sh --self-test
     # release.test.sh adds the end-to-end rollback cases in hermetic clones;
     # python3 is for assemble-changelog.sh.
     - bash scripts/tests/release.test.sh
@@ -4163,8 +4171,9 @@ frontend-docker-push-arm64:
 #
 # Combines the amd64 (kaniko, `-amd64`-suffixed) and arm64 (native leg above,
 # `-arm64`-suffixed) single-arch images into real multi-arch manifest lists
-# under `:<tag>` always, plus `:latest` and (for stable releases only)
-# `:MAJOR.MINOR`, on both the GitLab registry and GHCR. A pre-release tag
+# under `:<tag>` always, plus (for stable releases only) `:MAJOR.MINOR` and, for
+# the newest stable release, `:latest`, on both the GitLab registry and GHCR.
+# A patch on an older line leaves `:latest` alone (#3625). A pre-release tag
 # (`-alpha`/`-beta`/`-rc`) gets no `--tags` at all — only its own exact
 # `:<tag>` — so it never re-points `:latest` at an in-development build (a
 # bug that did exactly that from v1.2.0-alpha.1 through v1.2.0-alpha.3 on
@@ -4192,7 +4201,9 @@ frontend-docker-push-arm64:
     # bash: scripts/classify-release-tag.sh (stable-vs-pre-release alias
     # decision, below) is a bash script, kept consistent with
     # resolve-docs-version.sh and scripts/release.sh's own classification.
-    - apk add --no-cache bash curl tar
+    # git: it lists the remote's tags, because this shallow checkout cannot show
+    # whether a newer release exists.
+    - apk add --no-cache bash curl git tar
     - |
       set -eu
       MANIFEST_TOOL_VERSION=2.2.2
@@ -4247,8 +4258,12 @@ backend-manifest:
       # gated, so every alpha/beta/rc tag re-pointed backend:latest/
       # frontend:latest, on both registries, at that pre-release build, from
       # v1.2.0-alpha.1 through v1.2.0-alpha.3). See classify-release-tag.sh
-      # for the regex and its --self-test.
-      STABLE_TAGS="$(bash scripts/classify-release-tag.sh "${TAG}" | sed -n 's/^ALIASES=//p')"
+      # for the regex and its --self-test. It also withholds an alias a newer
+      # release already holds (#3625): a patch on an older line gets only
+      # `MINOR`, or nothing. Its failure must stop the job, so its output is
+      # captured first: piped into sed, a failure would read as "no aliases".
+      CLASSIFIED="$(bash scripts/classify-release-tag.sh "${TAG}")" || exit 1
+      STABLE_TAGS="$(printf '%s\n' "${CLASSIFIED}" | sed -n 's/^ALIASES=//p')"
       for REG in "${CI_REGISTRY_IMAGE}" "ghcr.io/visiban/visiban"; do
         if [ -n "${STABLE_TAGS}" ]; then
           manifest-tool push from-args \
@@ -4280,7 +4295,8 @@ frontend-manifest:
       TAG="${CI_COMMIT_TAG}"
       # Classification itself is shared via scripts/classify-release-tag.sh,
       # not duplicated here — only the self-test call above is per-job.
-      STABLE_TAGS="$(bash scripts/classify-release-tag.sh "${TAG}" | sed -n 's/^ALIASES=//p')"
+      CLASSIFIED="$(bash scripts/classify-release-tag.sh "${TAG}")" || exit 1
+      STABLE_TAGS="$(printf '%s\n' "${CLASSIFIED}" | sed -n 's/^ALIASES=//p')"
       for REG in "${CI_REGISTRY_IMAGE}" "ghcr.io/visiban/visiban"; do
         if [ -n "${STABLE_TAGS}" ]; then
           manifest-tool push from-args \
@@ -4648,6 +4664,11 @@ helm-publish:
     # (#1284, first caught on v1.2.0-alpha.2 once #1268 let execution reach
     # this far for the first time).
     - printf '%s' "$GHCR_TOKEN" | cosign login ghcr.io -u "$GHCR_USER" --password-stdin
+    # Publish guard, before anything is pushed (#3625): refuses a chart version that
+    # is already published (helm push would overwrite it), and a stable chart that
+    # would outrank one carrying a newer release. An unreadable registry refuses too.
+    - bash scripts/check-chart-registry.sh --self-test
+    - bash scripts/check-chart-registry.sh --candidate "$(helm show chart helm/visiban | awk '/^version:/{print $2}' | tr -d '"')"
     - helm package helm/visiban --destination /tmp
     - |
       CHART_FILE="$(ls /tmp/visiban-*.tgz)"
@@ -4816,7 +4837,8 @@ check-release-attestations:
 # release is visible.
 # Reads release notes for the tag from CHANGELOG.md and creates a GitHub Release
 # with GHCR image references appended. Any tag that is not strictly vX.Y.Z is
-# marked pre-release, as classified by scripts/classify-release-tag.sh (#1410).
+# marked pre-release, as classified by scripts/classify-release-tag.sh (#1410),
+# and a stable tag that is not the newest stable release is not marked Latest.
 # GH_TOKEN CI variable (repo-scoped PAT) is passed through automatically.
 
 github-release:
@@ -4827,7 +4849,8 @@ github-release:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
   before_script:
     # bash: scripts/classify-release-tag.sh has a bash shebang and uses `local`.
-    - apk add --no-cache github-cli bash
+    # git: it lists the remote's tags to tell whether this is the newest release.
+    - apk add --no-cache github-cli bash git
   script:
     - |
       VERSION="${CI_COMMIT_TAG#v}"
@@ -4845,7 +4868,8 @@ github-release:
       # :latest registry aliases in backend-manifest/frontend-manifest, so the
       # GitHub "pre-release" badge can never disagree with them (#1410). Anything
       # not strictly vX.Y.Z (alpha/beta/rc, or any other suffix) is a pre-release.
-      STABLE="$(bash scripts/classify-release-tag.sh "${CI_COMMIT_TAG}" | sed -n 's/^STABLE=//p')"
+      CLASSIFIED="$(bash scripts/classify-release-tag.sh "${CI_COMMIT_TAG}")" || exit 1
+      STABLE="$(printf '%s\n' "$CLASSIFIED" | sed -n 's/^STABLE=//p')"
       # No pipefail in alpine sh: a missing/crashed script would leave STABLE empty
       # and silently flag a real stable release as --prerelease, so fail loudly.
       [ -n "$STABLE" ] || { echo "classify-release-tag.sh produced no STABLE value for ${CI_COMMIT_TAG}" >&2; exit 1; }
@@ -4853,6 +4877,14 @@ github-release:
       if [ "$STABLE" != "true" ]; then
         PRERELEASE_FLAG="--prerelease"
       fi
+      # GitHub marks a new release "Latest" by itself, and the install docs link to
+      # /releases/latest. A stable tag that does not get the :latest image alias (a
+      # patch on an older line) must not take that badge either (#3625).
+      LATEST_FLAG=""
+      case "$CLASSIFIED" in
+        *ALIASES=latest,*) ;;
+        *) if [ "$STABLE" = "true" ]; then LATEST_FLAG="--latest=false"; fi ;;
+      esac
 
       NOTES_FILE=$(mktemp)
       printf '%s\n\n---\n\n**Docker images**\n\n```\nghcr.io/visiban/visiban/backend:%s\nghcr.io/visiban/visiban/frontend:%s\n```\n' \
@@ -4865,7 +4897,7 @@ github-release:
         --title "${CI_COMMIT_TAG}" \
         --verify-tag \
         --notes-file "$NOTES_FILE" \
-        ${PRERELEASE_FLAG}
+        ${PRERELEASE_FLAG} ${LATEST_FLAG}
       rm -f "$NOTES_FILE"
 
 # ─── Docs — versioned with mike ───────────────────────────────────────────────

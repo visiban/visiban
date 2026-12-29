@@ -310,7 +310,7 @@ What the refusal **did** stop, one tag-pipeline job each:
 |---|---|
 | `backend-docker-push`, `frontend-docker-push` | `<tag>-amd64` images on the GitLab registry and GHCR (intermediate tags) |
 | `backend-docker-push-arm64`, `frontend-docker-push-arm64` | `<tag>-arm64` images on both registries (intermediate tags) |
-| `backend-manifest`, `frontend-manifest` | the real `:<tag>` multi-arch images on both registries, plus `:latest` and `:MAJOR.MINOR` for a stable tag |
+| `backend-manifest`, `frontend-manifest` | the real `:<tag>` multi-arch images on both registries, plus `:MAJOR.MINOR` and `:latest` for a stable tag no newer release supersedes |
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
