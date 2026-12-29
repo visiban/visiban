@@ -65,6 +65,8 @@ export default {
         "primary-hover": "rgb(var(--primary-hover) / <alpha-value>)",
         "primary-emphasis": "rgb(var(--primary-emphasis) / <alpha-value>)",
         "primary-soft": "rgb(var(--primary-soft) / <alpha-value>)",
+        // Search-match / selected card ring: darker than primary-soft in light (#3576).
+        "card-ring": "rgb(var(--card-ring) / <alpha-value>)",
         "chart-cat-1": "rgb(var(--chart-cat-1) / <alpha-value>)",
         "chart-cat-2": "rgb(var(--chart-cat-2) / <alpha-value>)",
         "chart-cat-3": "rgb(var(--chart-cat-3) / <alpha-value>)",

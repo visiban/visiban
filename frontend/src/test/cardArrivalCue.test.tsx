@@ -82,7 +82,7 @@ describe('ring stacking order', () => {
   })
   it('selected keeps its ring; arrival is dashed so it differs from the solid highlight ring', () => {
     const { cls, word } = faceOf({ selected: true })
-    expect(cls).toContain('ring-primary-soft')
+    expect(cls).toContain('ring-card-ring')
     expect(cls).toContain('outline-dashed')
     expect(word).toHaveTextContent('Moved')
   })

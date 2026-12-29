@@ -1196,3 +1196,16 @@ describe('option card description on the selected fill (#3586)', () => {
     expect(ratio(rgbOf(block, 'fg-tertiary'), fill)).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// #3576: the search-match / selected card ring against every surface it can sit beside.
+describe('card ring contrast (#3576)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: --card-ring holds 3:1', (_n, block) => {
+    for (const surf of ['canvas', 'surface', 'surface-sunken']) {
+      expect(ratio(rgbOf(block, 'card-ring'), rgbOf(block, surf))).toBeGreaterThanOrEqual(3)
+    }
+    expect(tw).toContain('"card-ring": "rgb(var(--card-ring) / <alpha-value>)"')
+  })
+})

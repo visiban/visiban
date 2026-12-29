@@ -135,7 +135,7 @@ describe('CardItem', () => {
     // CardItem now returns a relative wrapper div; the card root is its first child
     const root = (container.firstChild as HTMLElement).firstElementChild as HTMLElement
     expect(root.className).toContain('ring-2')
-    expect(root.className).toContain('ring-primary-soft')
+    expect(root.className).toContain('ring-card-ring')
     expect(root.className).toContain('animate-pulse')
     expect(root.className).toContain('motion-reduce:animate-none')
   })
@@ -309,7 +309,7 @@ describe('CardItem', () => {
       />
     )
     const cardEl = container.querySelector('[data-tour-step="card"]') as HTMLElement
-    expect(cardEl.className).toContain('ring-primary-soft')
+    expect(cardEl.className).toContain('ring-card-ring')
     expect(cardEl.className).not.toContain('bg-primary-emphasis/20')
   })
 
@@ -451,7 +451,7 @@ describe('CardItem', () => {
     const { container } = render(<CardItem density="dense" card={makeCard()} onSelect={vi.fn()} selected={true} />)
     // CardItem now returns a relative wrapper div; the card root is its first child
     const root = (container.firstChild as HTMLElement).firstElementChild as HTMLElement
-    expect(root.className).toContain('ring-primary-soft')
+    expect(root.className).toContain('ring-card-ring')
   })
 
   it('shows a due date indicator when due_date is set to today (local date)', () => {
