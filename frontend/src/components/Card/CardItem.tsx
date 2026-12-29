@@ -13,7 +13,7 @@ import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../typ
 import { staleClock, staleWhyText } from "../../utils/staleClock";
 import { isWaiting, waitingOn } from "../../utils/cardWaiting";
 import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort, staleCueLabel } from "../../utils/staleness";
-import { colorForPriority, readableTextOn } from "../../constants/colors";
+import { colorForPriority, readableTextOn, PRIORITY_HIGH_DIMMED_FILL } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
 } from "../../utils/blockedState";
@@ -1388,6 +1388,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   const chipEntries: { kind: ChipKind; key: string; text: string; fits?: boolean; node: React.ReactNode }[] = [];
   if (fullFace) {
     if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
+      // #3582: the chip sits in the body that aging dims, so High takes a lighter fill there.
+      const chipFill = card.priority === "high" && bodyOpacityClass ? PRIORITY_HIGH_DIMMED_FILL : priorityColor;
       chipEntries.push({
         kind: "priority", key: "priority", text: `Priority: ${card.priority}`,
         node: (
@@ -1395,7 +1397,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             key="priority"
             data-testid="card-priority-chip"
             className="text-xs font-semibold shrink-0 capitalize px-1.5 py-0.5 rounded leading-none"
-            style={{ backgroundColor: priorityColor, color: readableTextOn(priorityColor) }}
+            style={{ backgroundColor: chipFill, color: readableTextOn(chipFill) }}
             title={`Priority: ${card.priority}`}
           >
             {card.priority}

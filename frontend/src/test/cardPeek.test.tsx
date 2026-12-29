@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import CardPeekPopover from '../components/Card/CardPeekPopover'
 import type { Card, CustomFieldDefinition } from '../types'
-import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
+import { PRIORITY_COLORS, PRIORITY_HIGH_DIMMED_FILL, readableTextOn } from '../constants/colors'
 
 // Mock dnd-kit — CardItem calls useDraggable unconditionally (hook rules).
 // We expose a mutable `isDraggingRef` so individual tests can simulate dragging.
@@ -524,6 +524,21 @@ describe('priority pill text color (#2466)', () => {
   it.each(['high', 'urgent'] as const)('CardItem %s pill uses readableTextOn(its fill)', (priority) => {
     render(<CardItem card={makeCard({ priority })} />)
     expect(screen.getByTitle(`Priority: ${priority}`)).toHaveStyle({ color: readableTextOn(PRIORITY_COLORS[priority]) })
+  })
+
+  // #3582: the aging body's opacity took the High label to 3.66:1.
+  it.each([
+    ['high', PRIORITY_HIGH_DIMMED_FILL],
+    ['urgent', PRIORITY_COLORS.urgent],
+  ] as const)('CardItem %s pill on an aging card', (priority, fill) => {
+    render(<CardItem card={makeCard({ priority, column_entered_at: '2020-01-01T00:00:00Z', last_moved_at: '2020-01-01T00:00:00Z' })} />)
+    expect(screen.getByTitle(`Priority: ${priority}`)).toHaveStyle({ backgroundColor: fill, color: readableTextOn(fill) })
+  })
+
+  it('CardItem high pill keeps the priority color on a fresh card', () => {
+    const now = new Date().toISOString()
+    render(<CardItem card={makeCard({ priority: 'high', column_entered_at: now, last_moved_at: now })} />)
+    expect(screen.getByTitle('Priority: high')).toHaveStyle({ backgroundColor: PRIORITY_COLORS.high })
   })
 
   it.each(['medium', 'high', 'urgent'] as const)('CardPeekPopover %s pill uses readableTextOn(its fill)', (priority) => {

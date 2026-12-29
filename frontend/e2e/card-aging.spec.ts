@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './fixtures/test'
+import { renderedContrast } from './contrast'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD, CARD_STALE } from './fixtures/board'
 
@@ -68,6 +69,28 @@ test.describe('card aging indicator', () => {
       const asRgb = (v: string) => `rgb(${v.split(/\s+/).join(', ')})`
       await expect(count('1/2')).toHaveCSS('color', asRgb(await rootVar('--muted-on-tint')))
       await expect(count('1/3')).toHaveCSS('color', asRgb(await rootVar('--fg-tertiary')))
+    })
+  }
+
+  // #3582: a parent's opacity fades the High chip's fill and label together; computed colors do not
+  // show it, so this samples pixels at the yellow (90%) and past-threshold (85%) stages.
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`${scheme}: the High priority chip reaches 4.5:1 as painted on aging cards`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000).toISOString()
+      await openBoard(page, [
+        { ...CARD, priority: 'high', title: 'Warning stage', column_entered_at: fiveDaysAgo, last_moved_at: fiveDaysAgo },
+        { ...CARD_STALE, priority: 'high' },
+      ])
+      const chips = page.getByTestId('card-priority-chip')
+      await expect(chips).toHaveCount(2, { timeout: 10_000 })
+      await expect(page.locator('.card-aging-body.opacity-90')).toHaveCount(1)
+      await expect(page.locator('.card-aging-body.opacity-85')).toHaveCount(1)
+      for (const chip of await chips.all()) {
+        const ratio = await renderedContrast(chip)
+        console.log(`#3582 ${scheme} ${ratio.toFixed(2)}`)
+        expect(ratio).toBeGreaterThanOrEqual(4.5)
+      }
     })
   }
 })
