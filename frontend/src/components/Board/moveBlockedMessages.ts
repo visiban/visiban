@@ -190,7 +190,7 @@ function namedContainer(error: LimitRefusal): { kind: "column" | "swimlane" | "c
 export function limitFailureSummary(
   refusals: LimitRefusal[], isAdmin = false, order?: { column?: string[]; swimlane?: string[] },
 ): { clause: string; next: string } | null {
-  const named = refusals.map(namedContainer);
+  const named = refusals.map((r) => namedContainer(r));
   if (named.length === 0 || named.some((c) => c === null)) return null;
   const all = named as NonNullable<(typeof named)[number]>[];
   const kind = all[0].kind;

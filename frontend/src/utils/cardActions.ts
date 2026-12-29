@@ -456,7 +456,7 @@ export interface CardActionResult<T> {
  * skipped or failed otherwise), the column or swimlane is named (#3262); else the generic clauses.
  */
 function failureReasons(errors: unknown[], clause: string | null | undefined, forbidden: string, ctx: CardActionContext | undefined): { reasons: Set<string>; next: string } {
-  const limits = errors.map(limitRefusal);
+  const limits = errors.map((e) => limitRefusal(e));
   if (!clause && limits.length > 0 && limits.every((l) => l !== null)) {
     const summary = limitFailureSummary(limits as LimitRefusal[], ctx?.role === "admin" || ctx?.role === "site_admin", {
       column: ctx?.columns?.map((c) => c.name),
