@@ -25,7 +25,23 @@ The sections below follow the overlay's groups, by surface.
 
 Single-letter shortcuts are suppressed when focus is in an input, textarea, select, or rich-text editor. Type `b` in the search box without switching to the Board view, or `y` in a card description without toggling the Archived tab. ⌘K / Ctrl+K and ⌘\\ / Ctrl+\\ also work from a text field, because the modifier makes the intent unambiguous. <kbd>⌘⇧E</kbd>, <kbd>⌘,</kbd> and <kbd>⌘⇧L</kbd> do not. The in-app overlay (<kbd>?</kbd>) is the source of truth if this page drifts.
 
-Two more rules:
+<a id="turn-off-single-key-shortcuts"></a>
+
+## Turn off single-key shortcuts
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+If you use speech input, or stray key presses set off commands, open **Settings → Behavior** and turn off **Single-key shortcuts**. It is on by default.
+
+- **Stops:** every shortcut that is one plain letter, digit or punctuation key, on every page, including <kbd>Shift</kbd>+<kbd>A</kbd>, <kbd>G</kbd> then <kbd>U</kbd>, and the keys that act on a focused card, lane or group. Tooltips, menus and the shortcuts overlay stop showing them.
+- **Still works:** shortcuts with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, and <kbd>Enter</kbd>, <kbd>Space</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd> and the arrow keys. Typing a letter in an open list still jumps to a match.
+- **To see the shortcuts list** while <kbd>?</kbd> is off, use the account menu → **Keyboard shortcuts**.
+
+The actions stay available from buttons and menus; for a card's recent activity (<kbd>Shift</kbd>+<kbd>A</kbd>), open the card and read its **History**. The choice is saved in this browser, so set it on each device you use.
+
+## When single keys don't fire
+
+Three more rules:
 
 - **An open card or card summary keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>V</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it, and the board's arrow keys between cards stay off.
     - The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.

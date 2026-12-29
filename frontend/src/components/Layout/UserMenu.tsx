@@ -14,6 +14,8 @@ import { docsUrl } from "../../help/docsUrl";
 import { helpTopicForPath } from "../../help/pageTopic";
 import { openShortcutsHelp } from "./shellNavModel";
 import { ExternalIcon, GearIcon, HelpIcon, KeyboardIcon, MonitorIcon, MoonIcon, ShieldIcon, SignOutIcon, SunIcon } from "./shellIcons";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
+import SingleKeyHint from "../Common/SingleKeyHint";
 
 interface Props {
   user: User;
@@ -46,6 +48,7 @@ function Separator() {
  * saves it to the server.
  */
 export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const { pathname } = useLocation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -172,10 +175,10 @@ export default function UserMenu({ user, open, onOpenChange, onLogout }: Props) 
             </Link>
           )}
 
-          <button {...item(IDX.shortcuts)} type="button" role="menuitem" onClick={handleOpenShortcuts} aria-keyshortcuts="?" className={ITEM}>
+          <button {...item(IDX.shortcuts)} type="button" role="menuitem" onClick={handleOpenShortcuts} aria-keyshortcuts={singleKeys ? "?" : undefined} className={ITEM}>
             <KeyboardIcon />
             <span className="flex-1 truncate">Keyboard shortcuts</span>
-            <kbd aria-hidden="true" className="text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-tertiary">?</kbd>
+            <SingleKeyHint aria-hidden="true" className="text-xs font-mono px-1.5 rounded border border-line-strong bg-sunken text-fg-tertiary">?</SingleKeyHint>
           </button>
 
           <a

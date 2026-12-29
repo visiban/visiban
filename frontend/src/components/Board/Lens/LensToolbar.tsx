@@ -17,6 +17,7 @@ import {
   SWIMLANE_DIM_KEYS,
   lensFilterActiveCount,
 } from "./lensDims";
+import { useSingleKeyShortcuts } from "../../../utils/singleKeyShortcuts";
 
 interface Props {
   connection: LensConnection;
@@ -45,6 +46,7 @@ export default function LensToolbar({
   onToggleFilters,
   laneCount,
 }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const [searchParams, setSearchParams] = useSearchParams();
   const layoutShortcutLabel = formatShortcut({ mod: true, shift: true, key: "L" });
   const layoutLabel =
@@ -143,7 +145,7 @@ export default function LensToolbar({
         content={
           !showFilters && activeCount > 0
             ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active (bar hidden)`
-            : filterBarToggleTooltip(showFilters)
+            : filterBarToggleTooltip(showFilters, singleKeys)
         }
       >
         <button
@@ -154,7 +156,7 @@ export default function LensToolbar({
             showFilters || activeCount > 0 ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
           }`}
           aria-pressed={showFilters}
-          aria-keyshortcuts="f"
+          aria-keyshortcuts={singleKeys ? "f" : undefined}
           aria-label={activeCount > 0 ? `Filters, ${activeCount} active` : "Filters"}
         >
           {FilterIcon}

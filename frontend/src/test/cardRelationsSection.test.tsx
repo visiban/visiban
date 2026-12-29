@@ -195,7 +195,8 @@ describe('CardRelationsSection — archived rows', () => {
   it('still offers removal — that is the point of listing it', async () => {
     mockGet.mockResolvedValue([archived])
     renderSection()
-    expect(await screen.findByRole('button', { name: 'Remove relation to Old spike' })).toBeInTheDocument()
+    // #3613: always drawn on touch, so it takes the 3:1 token.
+    expect(await screen.findByRole('button', { name: 'Remove relation to Old spike' })).toHaveClass('text-fg-muted')
   })
 
   it('removing an archived blocker does not decrement the count', async () => {

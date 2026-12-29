@@ -15,6 +15,7 @@ import { shouldIgnoreGlobalShortcut } from "../../utils/keyboard";
 import { buttonClasses } from "../Page/buttonClasses";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { LogoTile, MenuIcon, SearchIcon } from "./shellIcons";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface BreadcrumbItem {
   label: string;
@@ -48,6 +49,7 @@ interface Props {
 }
 
 export default function Navbar({ user, breadcrumb, onLogout, primaryAction, searchBoardsOnly, afterBreadcrumb, phoneHeaderSlots, rootCrumbLabel = "Home" }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   // Hosted demo (#1193): mark-read is not on DEMO_ALLOWED_WRITES.
   const demoMode = useInstanceFlags().demo_mode;
   const [unreadCount, setUnreadCount] = useState(0);
@@ -199,7 +201,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
   useEffect(() => {
     let primedAt = 0;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e)) return;
       if (shouldIgnoreGlobalShortcut(e.target)) return;
       if (e.key === "g") {
         primedAt = Date.now();
@@ -241,8 +243,8 @@ drawer && (
             onClick={drawer.toggle}
             aria-label="Open navigation"
             aria-expanded={drawer.open}
-            aria-keyshortcuts="["
-            title="Menu  ["
+            aria-keyshortcuts={singleKeys ? "[" : undefined}
+            title={singleKeys ? "Menu  [" : "Menu"}
             className={`${phoneBoard ? "-ml-2 " : ""}inline-flex items-center gap-1.5 h-9 ${afterBreadcrumb ? "max-[599px]:h-11 max-[599px]:min-w-11" : "max-sm:h-11 max-sm:min-w-11"} [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1.5 shrink-0 rounded-md border border-line-strong ${afterBreadcrumb ? "max-[599px]:border-transparent" : "max-sm:border-transparent"} text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis justify-center`}
           >
             <MenuIcon />

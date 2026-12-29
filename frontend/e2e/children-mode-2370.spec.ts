@@ -81,7 +81,7 @@ for (const width of [390, 1440]) {
       const showY = (await show.boundingBox())!.y
       expect((await viewPanel.getByRole('group', { name: 'Card density' }).boundingBox())!.y).toBeGreaterThan(showY)
       await show.getByRole('button', { name: 'Children' }).click()
-      await expect(page).toHaveURL(/show=children/)
+      await expect(page).toHaveURL(/layout=children/)
       const mode = page.getByTestId('children-mode')
       await expect(mode).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
@@ -99,11 +99,11 @@ for (const width of [390, 1440]) {
 
       // Remembered per board: a reload without ?show= comes back in Children mode.
       await page.goto(`/boards/${BOARD.id}`)
-      await expect(page).toHaveURL(/show=children/)
+      await expect(page).toHaveURL(/layout=children/)
       await expect(page.getByTestId('children-mode')).toBeVisible()
 
       // A shared lane link opens that lane.
-      await page.goto(`/boards/${BOARD.id}?show=children&lane=${LANE_ID}`)
+      await page.goto(`/boards/${BOARD.id}?layout=children&lane=${LANE_ID}`)
       await expect(page.getByRole('region', { name: `${BOARD_FULL.swimlanes[0].name} lane` })).toBeVisible()
       await page.reload()
       await expect(page).toHaveURL(new RegExp(`lane=${LANE_ID}`))
@@ -124,7 +124,7 @@ for (const width of [390, 1440]) {
 
       // Back to Cards clears the mode and the lane.
       await (await openShowAs(page, width === 390)).getByRole('button', { name: 'Cards' }).click()
-      await expect(page).not.toHaveURL(/show=children/)
+      await expect(page).not.toHaveURL(/layout=children/)
       await expect(page).not.toHaveURL(/lane=/)
     })
   }
@@ -150,7 +150,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(action).toHaveCSS('opacity', '1')
     await expectText(action, 'lane action')
     await action.click()
-    await expect(page).toHaveURL(new RegExp(`show=children&lane=${LANE_ID}`))
+    await expect(page).toHaveURL(new RegExp(`layout=children&lane=${LANE_ID}`))
     const mode = page.getByTestId('children-mode')
     await expect(mode).toBeVisible()
 
@@ -199,7 +199,7 @@ test('Children mode Move changes the column only and returns focus to the moved 
     moves.push(route.request().postDataJSON())
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
   })
-  await page.goto(`/boards/${BOARD.id}?show=children`)
+  await page.goto(`/boards/${BOARD.id}?layout=children`)
   const mode = page.getByTestId('children-mode')
   const card = mode.getByRole('link', { name: /^Usage export spec/ })
   await card.focus()
@@ -231,7 +231,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(over) }),
     )
-    await page.goto(`/boards/${BOARD.id}?show=children`)
+    await page.goto(`/boards/${BOARD.id}?layout=children`)
     const caption = page.getByTestId('children-mode').getByText('1 of 7 on Delivery · limit 5 over')
     await expectText(caption, 'over-limit caption (warning on surface)')
     const fill = page.getByRole('meter', { name: 'Doing on Delivery: 7 of limit 5' }).locator('span')
@@ -297,7 +297,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(phoneView) }),
     )
-    await page.goto(`/boards/${BOARD.id}?show=children`)
+    await page.goto(`/boards/${BOARD.id}?layout=children`)
     const mode = page.getByTestId('children-mode')
     const laneName = BOARD_FULL.swimlanes[0].name
     // Two-line tinted band: the collapse button with name and total, then blocked and the hidden count.
@@ -381,5 +381,5 @@ test('the phone lane band has the Children lane action at 44px (390px)', async (
   await expect(action).toBeVisible({ timeout: 10_000 })
   expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await action.click()
-  await expect(page).toHaveURL(new RegExp(`show=children&lane=${LANE_ID}`))
+  await expect(page).toHaveURL(new RegExp(`layout=children&lane=${LANE_ID}`))
 })

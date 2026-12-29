@@ -10,6 +10,7 @@ import type { LaneViewWrite, Swimlane } from "../../types";
 import { ordinal } from "../../utils/laneSort";
 import { boardOrderAudience, boardOrderConflict, undoConflictTitle } from "../../utils/boardOrder";
 import { BOARD_ORDER_UNDO_MS } from "./useSaveBoardOrder";
+import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 
 /** Escape on a picked-up lane puts it back (#2701). Above inline board text fields (21), below board popovers (25). */
 export const LANE_PICKUP_ESCAPE_PRIORITY = 22;
@@ -379,7 +380,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
       if (!mine || !moved) announce(`${lane.name} dropped. Now ${place(order, lane.id)} of ${order.length} lanes.`);
       return;
     }
-    if ((e.key === "p" || e.key === "P") && laneSort.sort) {
+    if ((e.key === "p" || e.key === "P") && !singleKeyShortcutBlocked(e) && laneSort.sort) {
       e.preventDefault();
       laneSort.togglePin(lane);
     }

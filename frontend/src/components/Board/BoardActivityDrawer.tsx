@@ -12,6 +12,8 @@ import Avatar from "../Common/Avatar";
 import { ACTIVITY_FEED_LIMIT } from "./boardActivityHistory";
 import { buttonClasses } from "../Page/buttonClasses";
 import type { ActivityHistoryStatus } from "./boardActivityHistory";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
+import SingleKeyHint from "../Common/SingleKeyHint";
 
 export type ActivityEntry = {
   id: string;
@@ -111,6 +113,7 @@ export default function BoardActivityDrawer({
   feed, onClose, onOpenHistory, tab: drawerTab = "recent", onTabChange, archivedContent,
   historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now, onRestoreBoardOrder, cardFilter,
 }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   useSharedMinuteClock(); // keeps the relative times below ticking (#3375)
   const tabRefs = useRef<Record<DrawerTab, HTMLButtonElement | null>>({ recent: null, archived: null });
   // Roving tabindex + arrow keys: a real ARIA tabs widget (frontend/CLAUDE.md § active state).
@@ -523,12 +526,12 @@ export default function BoardActivityDrawer({
           type="button"
           onClick={onOpenHistory}
           // Below lg the drawer is modal and BoardView ignores single keys behind it, so H is not offered.
-          aria-keyshortcuts={isLarge ? "H" : undefined}
+          aria-keyshortcuts={isLarge && singleKeys ? "H" : undefined}
           className="inline-flex items-center gap-1.5 h-9 max-sm:h-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {HistoryIcon}
           Full history
-          {isLarge && <kbd aria-hidden="true" className="font-sans text-xs text-fg-muted">H</kbd>}
+          {isLarge && <SingleKeyHint aria-hidden="true" className="font-sans text-xs text-fg-muted">H</SingleKeyHint>}
         </button>
         <span className="text-fg-muted">{formatShortcut({ mod: true, key: "\\" })} to close</span>
       </div>

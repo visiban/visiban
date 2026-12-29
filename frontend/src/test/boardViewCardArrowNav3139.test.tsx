@@ -9,6 +9,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
+import { setSingleKeyShortcuts } from '../utils/singleKeyShortcuts'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -282,6 +283,19 @@ describe('arrow keys between board cards (#3139)', () => {
     expect(document.activeElement).toBe(face(1))
     expect(press(4, 'ArrowRight')).toBe(true) // Doing is empty in lane B; lane A is not taken
     expect(document.activeElement).toBe(face(4))
+  })
+
+  it('V on a focused card opens its menu, and not while single-key shortcuts are off (#3615)', () => {
+    renderBoard()
+    act(() => setSingleKeyShortcuts(false))
+    try {
+      expect(press(1, 'v')).toBe(false)
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    } finally {
+      act(() => setSingleKeyShortcuts(true))
+    }
+    expect(press(1, 'v')).toBe(true)
+    expect(screen.getAllByRole('menu').length).toBeGreaterThan(0)
   })
 
   it('leaves modified arrows alone (Alt+arrow belongs to the card sheet, the rest to the browser)', () => {

@@ -37,6 +37,7 @@ import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, columnResizePreview, commitPreview, frameCoalesced, laneHeightPreview, measureTrackLeftOf, resizedColumnWidth, startInsertGesture, useGestureAbort, SEPARATOR_FOCUS_CLASS, type InsertSpot } from "./boardGrid";
 import { GripIcon } from "../Layout/shellIcons";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 /** What a band tells the lane sort it draws (#2714), so the sorted value is shown once. */
 export interface LaneBandReport {
@@ -249,6 +250,7 @@ const LANE_REVEAL_WRAP = "opacity-0 group-hover:opacity-100 group-focus-within:o
 const LANE_REVEAL = `${LANE_REVEAL_WRAP} focus:opacity-100`;
 
 export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reorder, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, bandSlots = BAND_DEFAULT_COUNT, canEdit, canModifyOthers, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, commitmentSepIndex = null, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onInsertSwimlane, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, dropForecast, drag = null, dragOverId = null, laneDragCue, getEntryCriteria, entryUnmetByCard, moveRefusedIds, exampleCardUids, showWipAtLimit = false, rollupField = null, computedValues = null }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -560,7 +562,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               data-lane-handle={swimlane.id}
               aria-label={`Reorder ${swimlane.name}`}
               aria-pressed={reorder?.picked ? true : undefined}
-              aria-keyshortcuts={reorder?.sorted ? "P" : `Alt+ArrowUp Alt+ArrowDown Space${reorder?.pinKey ? " P" : ""}`}
+              aria-keyshortcuts={reorder?.sorted ? (singleKeys ? "P" : undefined) : `Alt+ArrowUp Alt+ArrowDown Space${reorder?.pinKey && singleKeys ? " P" : ""}`}
               title={reorder?.sorted ? "Lanes are sorted. Press for options" : "Drag to reorder"}
               onKeyDown={reorder?.onKeyDown}
               onBlur={reorder?.onBlur}

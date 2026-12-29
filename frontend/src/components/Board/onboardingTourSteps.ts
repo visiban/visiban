@@ -50,6 +50,8 @@ export interface TourStepOptions {
   canMoveCards: boolean;
   coarsePointer?: boolean;
   phone?: boolean;
+  /** Off (#3615), no step names a letter key; Enter still works. */
+  singleKeys?: boolean;
   /** A board admin: the column menu renames, changes settings and deletes; anyone else's shows the details. */
   canManageColumns?: boolean;
   /**
@@ -86,9 +88,10 @@ export interface TourStepOptions {
  *
  * #3261: on a touch screen or a phone there is no keyboard to press, so no step names a key there.
  */
-export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: TourStepOptions): TourStep[] {
+export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false, phone = false, singleKeys = true, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: TourStepOptions): TourStep[] {
   const click = coarsePointer ? "Tap" : "Click";
   const keys = !coarsePointer && !phone;
+  const letterKeys = keys && singleKeys;
   const showsGrid = mode === "cards";
   const steps: TourStep[] = [
     {
@@ -107,7 +110,7 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
       selector: '[data-tour-step="swimlane"]',
       title: "Swimlanes group your work",
       // A coarse pointer has no hover or keyboard (frontend/CLAUDE.md), so the C hint is for a mouse only.
-      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${keys ? ", or press C while hovering it" : ""}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
+      body: `Each row is a client or workstream, and its cards move across the columns as work progresses. ${click} a lane's chevron to collapse it${letterKeys ? ", or press C while hovering it" : ""}. Open Lanes in the toolbar to collapse every lane, sort lanes, or go to one.`,
     }] satisfies TourStep[] : []),
     ...(showsGrid ? [{
       // #975 (#965): the column menu. On a desktop with a mouse its ⋮ shows on hover, so the step spotlights the header.
@@ -166,8 +169,8 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
           title: "Filter to focus",
           body: mode === "matrix"
-            ? `Filters narrows the board by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`
-            : `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${keys ? "; press F to show or hide the filter bar" : ""}.`,
+            ? `Filters narrows the board by assignee, label, or due date${letterKeys ? "; press F to show or hide the filter bar" : ""}.`
+            : `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${letterKeys ? "; press F to show or hide the filter bar" : ""}.`,
         } satisfies TourStep]),
     {
       // #975: Live folded in here (it sits next to Activity in the header; on a phone, in the toolbar row).

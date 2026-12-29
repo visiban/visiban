@@ -922,7 +922,7 @@ describe('BoardView — leaving Focus from Children mode restores the grid (#237
   it("a lane's Children action, which clears Focus, restores it too", async () => {
     await setup()
     await act(async () => { fireEvent.click(screen.getByTestId('lane-children-20')) })
-    expect(mockSearchParams.get('show')).toBe('children')
+    expect(mockSearchParams.get('layout')).toBe('children')
     await backToCards()
   })
 })
@@ -1083,6 +1083,63 @@ describe('BoardView — Children mode drag is off while moves are paused or a ca
   })
 })
 
+describe('BoardView — the old ?show=children address (#3609)', () => {
+  beforeEach(() => { localStorage.clear(); liveParams.on = true })
+  afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); mockSearchParams = new URLSearchParams(); liveParams.on = false })
+
+  it.each([['show=children'], ['layout=children']])('leaving Children from ?%s clears both spellings', async (search) => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null } as never)
+    mockSearchParams = new URLSearchParams(`${search}&lane=3`)
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+    expect(mockSearchParams.get('layout')).toBeNull()
+    expect(mockSearchParams.get('show')).toBeNull()
+    expect(mockSearchParams.get('lane')).toBeNull()
+  })
+
+  it.each([['layout=matrix&show=children', 'matrix'], ['layout=cards&show=children', 'cards']])('?%s: `layout` wins over the alias, whatever was remembered', async (search, shown) => {
+    mockSearchParams = new URLSearchParams(search)
+    const board = makeBoard({ cards_can_have_children: true, custom_field_definitions: [dimension] as never })
+    localStorage.setItem(`board:${board.id}:show-mode`, 'children')
+    mockBoardContextValue = makeContext({ board })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(screen.queryByTestId('children-board-total')).toBeNull()
+    expect(screen.queryByTestId('dimension-matrix') !== null).toBe(shown === 'matrix')
+    expect(mockSearchParams.get('layout')).toBe(search.split('&')[0].split('=')[1])
+  })
+
+  // With no `show` at all, `layout` alone still names the view.
+  it.each([['matrix'], ['cards']])('?layout=%s wins over a remembered Children view', async (layout) => {
+    // Children data is ready to draw, so a restored Children view would show its total.
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null } as never)
+    mockSearchParams = new URLSearchParams(`layout=${layout}`)
+    const board = makeBoard({ cards_can_have_children: true, custom_field_definitions: [dimension] as never })
+    localStorage.setItem(`board:${board.id}:show-mode`, 'children')
+    mockBoardContextValue = makeContext({ board })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(screen.queryByTestId('children-board-total')).toBeNull()
+    expect(screen.queryByTestId('dimension-matrix') !== null).toBe(layout === 'matrix')
+    expect(mockSearchParams.get('layout')).toBe(layout)
+  })
+
+  it('a quick filter in ?show= beside layout=children waits for Cards view', async () => {
+    vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null } as never)
+    mockSearchParams = new URLSearchParams('layout=children&show=overdue')
+    mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(screen.getByTestId('children-ignored-filters')).toHaveTextContent('quick filters (Overdue)')
+    // Cards is one press of M on a board offering only Cards and Children.
+    await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
+    expect(mockSearchParams.get('layout')).toBeNull()
+    expect(mockSearchParams.get('show')).toBe('overdue')
+  })
+})
+
 describe('BoardView — View › Show as, M and the child-board hint (#3125)', () => {
   const lane = (id: number, childBoards: number, inProgress = 2) => ({ id, name: `Lane ${id}`, position: id, parents: 1, child_boards: childBoards, total: 3, in_progress: inProgress, done: 0, doing: 0, todo: 0, blocked: 0, hidden: 0, folded: 0, planned_only: 0, planned: 0, last_moved_at: null })
   const viewOf = (lanes: ReturnType<typeof lane>[]) => ({ board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes, rows: [], child_boards: [], next_cursor: null })
@@ -1096,7 +1153,7 @@ describe('BoardView — View › Show as, M and the child-board hint (#3125)', (
     render(<BoardView />)
     await act(async () => {})
     await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
-    expect(mockSearchParams.get('show')).toBe('children')
+    expect(mockSearchParams.get('layout')).toBe('children')
     expect(localStorage.getItem(`board:${board.id}:show-mode`)).toBe('children')
     await act(async () => { fireEvent.keyDown(document, { key: 'm' }) })
     expect(mockSearchParams.get('layout')).toBe('matrix')

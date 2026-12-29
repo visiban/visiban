@@ -44,7 +44,7 @@ export function parseShowChip(value: string | null): ShowChipKey {
 /**
  * Parse the `show` URL param into the chips that are on (#2934). `?show=overdue,stale` turns on
  * both; a single value (`?show=overdue`, the #2272 format) keeps working. Unknown values, and
- * `?show=children` (Children mode, #2370, not a chip), are ignored.
+ * `?show=children` (the old spelling of Children mode, #2370, #3609; not a chip), are ignored.
  */
 export function parseShowChips(value: string | null): ShowChipFilter[] {
   if (!value) return [];

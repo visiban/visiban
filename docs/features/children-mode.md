@@ -22,7 +22,8 @@ Your choice is remembered per board in your browser. A shared board link has no 
 
 
 - **Ways in.** In Cards view, every lane band has a **Children** action beside Focus ("Children 12 in progress", for everyone; on hover and focus, always on touch, and a button at the bottom of the band on phones) that opens Children view at that lane. The lane is open and scrolled into view, with focus on its name, and every other lane is collapsed. A parent card's [**Children** tab](children-tab.md) ends with "All children in Acme Corp (12 in progress)", which does the same for the parent's lane.
-- **Linking a lane.** `?show=children&lane=<lane id>` opens Children view with that lane expanded and the others collapsed; a collapsed lane loads its parents when opened.
+- **Linking a lane.** `?layout=children&lane=<lane id>` opens Children view with that lane expanded and the others collapsed; a collapsed lane loads its parents when opened.
+    - Links in the older form, `?show=children`, keep working. If an address has both, `layout` wins: `?layout=matrix&show=children` opens Matrix view.
     - Each lane band has **Focus** (show only this lane, press again for every lane; separate from the link), **Copy link** ("Couldn't copy the link" shows if the browser refuses), and a `⋮` menu with **Focus lane** (or **Exit focus**) and **Copy link** for every role; admins also get Edit swimlane… and Change field order….
     - A lane you can't see, or that no longer exists, is absent: the link opens Children view for every lane.
 - **Lane band.** The lane name, "5 parents · children on 2 boards", the total ("12 in progress of 16"), a bar of done, doing, blocked and to do, "⊘ 3 blocked" (or "none blocked"), and "+4 on a board you can't open".

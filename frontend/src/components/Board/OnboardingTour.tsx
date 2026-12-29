@@ -7,6 +7,7 @@ import { completeTour } from "../../api/auth";
 import { markOnboardingTourRunning } from "../../utils/onboardingTourRunning";
 import { readSafeAreaInsets } from "../../utils/safeAreaInsets";
 import { buildTourSteps, placeTooltip, CARD_SELECTOR, COMPOSER_SELECTOR, COMPOSER_WAIT_MS, CUTOUT_PADDING, SLOW_OPEN_MS, type TourBoardMode, type TourStep } from "./onboardingTourSteps";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 /** A step's element, or null when it is missing or hidden at this breakpoint (display: none, #2348). */
 function visibleTarget(selector: string): HTMLElement | null {
@@ -194,6 +195,7 @@ function TourTooltip({
 }
 
 export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   // #3253: the board scope (below 600px), the width at which BoardView draws the phone board, so the steps describe
   // the board on screen (at 600-639px that is the desktop grid: Swimlanes step, drag, column header menus).
   const phone = useIsPhoneViewport("board");
@@ -206,6 +208,7 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
     hasAddTarget,
     hasExampleCards,
     phone,
+    singleKeys,
     coarsePointer: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
   }));
   const [step, setStep] = useState(0);

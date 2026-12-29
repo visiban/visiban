@@ -15,7 +15,7 @@ Each token acts on your behalf, limited to your own access rights and narrowed b
 
 In a browser, session-based login is used automatically; no token needed.
 
-**Watch out:** the full token value is shown **only once**. Copy it before leaving the page.
+**Watch out:** the full token value is shown **only once**. Copy it before leaving the page. Settings asks before you leave while the token is still on screen.
 
 ---
 

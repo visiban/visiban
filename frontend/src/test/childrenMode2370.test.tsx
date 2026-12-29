@@ -10,6 +10,7 @@ import {
   foldLabel, isFoldedRow, laneBandName, laneBlockedLabel, laneLink, laneSubtitle, laneTotalLabel, loadChildrenOptions,
   loadShowMode, lockedRowText, moreParentsLabel, parseLaneParam, rowDoneLabel, saveChildrenOptions, saveShowMode,
   visibleChildren, addPage, frontierLane, pageRowCount,
+  isChildrenParams, writeChildrenParams,
 } from '../utils/childrenMode'
 import type { ChildrenView, ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from '../types'
 
@@ -49,7 +50,15 @@ describe('Children mode rules (#2370, #2550)', () => {
     expect(parseLaneParam('12')).toBe(12)
     expect(parseLaneParam('acme-corp')).toBeNull()
     expect(parseLaneParam(null)).toBeNull()
-    expect(laneLink('https://x.test', 4, 12)).toBe('https://x.test/boards/4?show=children&lane=12')
+    expect(laneLink('https://x.test', 4, 12)).toBe('https://x.test/boards/4?layout=children&lane=12')
+  })
+
+  it('reads ?layout=children and the old ?show=children, `layout` winning, and writes only the new one (#3609)', () => {
+    const reads = (q: string) => isChildrenParams(new URLSearchParams(q))
+    expect(['layout=children', 'show=children', 'layout=children&show=overdue'].map((q) => reads(q))).toEqual([true, true, true])
+    expect(['', 'show=overdue', 'layout=matrix&show=children', 'layout=relations&show=children'].map((q) => reads(q))).toEqual([false, false, false, false])
+    expect(writeChildrenParams(new URLSearchParams('show=children&lane=2')).toString()).toBe('lane=2&layout=children')
+    expect(writeChildrenParams(new URLSearchParams('layout=matrix&show=overdue')).toString()).toBe('layout=children')
   })
 
   it('remembers the mode and options per board, and decays bad storage', () => {
@@ -287,7 +296,7 @@ describe('ChildrenModeView', () => {
     await screen.findByRole('button', { name: 'Acme: analytics module' })
     expect(getChildrenView).toHaveBeenLastCalledWith(4, { lane: 3, cursor: null, done: false })
     fireEvent.click(screen.getAllByRole('button', { name: /^Copy link/ })[0])
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/4?show=children&lane=3`))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/boards/4?layout=children&lane=3`))
   })
 
   it("every lane pages on its own: a lane past the loaded page has its load button, the board-wide read's last lane continues it (#2370 fix A5)", async () => {

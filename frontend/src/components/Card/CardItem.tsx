@@ -59,6 +59,7 @@ import { textPx, useRowDropPlan } from "../../hooks/useRowDropPlan";
 import { DENSE_ORDER, type RowDropId } from "./rowDrop";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { BlockedFilledIcon, CheckIcon } from "../Common/StatusIcons";
+import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 
 
 
@@ -563,7 +564,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       if (e.key === "Escape" && hoverContentRef.current) return;
       // #761: Shift+A (plain A is the Analytics view) with the summary up opens this card's activity.
       // Never while typing: the pointer may rest on a card while a field elsewhere has focus.
-      if (peekVisible && e.shiftKey && (e.key === "A" || e.key === "a") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !isTypingTarget(e.target) && card.uid) {
+      if (peekVisible && e.shiftKey && (e.key === "A" || e.key === "a") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !singleKeyShortcutBlocked(e) && !isTypingTarget(e.target) && card.uid) {
         e.preventDefault();
         const detail: CardActivityRequest = { uid: card.uid, title: card.title };
         window.dispatchEvent(new CustomEvent(CARD_ACTIVITY_EVENT, { detail }));

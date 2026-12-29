@@ -7,7 +7,7 @@ import GroupTree, { GroupTreeHeader } from "../components/Group/Browser/GroupTre
 import useInlineGroupAdd from "../hooks/useInlineGroupAdd";
 import GroupDetailPanel from "../components/Group/Browser/GroupDetailPanel";
 import { OrganizeDnd, OrganizeDropSlot, OrganizeGrip } from "../components/Group/Browser/GroupOrganize";
-import { ORGANIZE_HINT } from "../utils/groupOrganize";
+import { organizeHint } from "../utils/groupOrganize";
 import MoveGroupDialog from "../components/Group/MoveGroupDialog";
 import { useUndoMoveToast } from "../components/Group/useUndoMoveToast";
 import { canMoveGroup } from "../utils/groupParents";
@@ -26,6 +26,8 @@ import type { BoardEvent } from "../hooks/useBoardSocket";
 import {
   GROUP_CHIPS, buildBrowserTree, chipCounts, deepestLevel, groupPath, resolveUrlPosition, visibleRows, type GroupChip,
 } from "../utils/groupsBrowser";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../utils/singleKeyShortcuts";
+import SingleKeyHint from "../components/Common/SingleKeyHint";
 
 /** Escape in the search box clears the query (registry in hooks/useEscapeStack.ts). */
 export const GROUPS_SEARCH_ESCAPE_PRIORITY = 22;
@@ -45,6 +47,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   onLogout: () => void;
   onUserUpdated: (user: User) => void;
 }) {
+  const singleKeys = useSingleKeyShortcuts();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { groups, loading, loadFailed, reloadNav, addGroup, removeGroup } = useShellNavData();
@@ -175,7 +178,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || shouldIgnoreShortcut(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e) || shouldIgnoreShortcut(e.target)) return;
       if (document.querySelector("[aria-modal='true']")) return;
       if (e.key === "/") {
         e.preventDefault();
@@ -244,7 +247,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search groups"
                 aria-label="Search groups"
-                aria-keyshortcuts="/"
+                aria-keyshortcuts={singleKeys ? "/" : undefined}
                 className="w-full h-9 max-sm:h-11 pl-9 pr-11 bg-surface border border-line rounded-md text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis [&::-webkit-search-cancel-button]:hidden"
               />
               {query ? (
@@ -257,7 +260,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                   <svg viewBox="0 0 12 12" className="w-3 h-3" aria-hidden="true" focusable="false"><path d="m3 3 6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                 </button>
               ) : (
-                <kbd aria-hidden="true" className="[@media(pointer:coarse)]:hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</kbd>
+                <SingleKeyHint aria-hidden="true" className="[@media(pointer:coarse)]:hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs px-1.5 py-0.5 bg-sunken border border-line rounded text-fg-muted">/</SingleKeyHint>
               )}
             </div>
             {/* While loading the chips stay, without counts: "All 0" would read as "no groups". */}
@@ -325,7 +328,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
                 {loading ? <span aria-hidden="true">&nbsp;</span> : filtering ? (
                   <span>Ancestors stay visible, dimmed, so you can see where each match lives</span>
                 ) : organize ? (
-                  <span>{ORGANIZE_HINT}</span>
+                  <span>{organizeHint(singleKeys)}</span>
                 ) : (
                   <>
                     <span>{countOf(groups.length, "group")} · deepest branch is {countOf(deepestLevel(tree), "level")}</span>

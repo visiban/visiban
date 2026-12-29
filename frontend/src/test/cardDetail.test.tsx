@@ -2166,6 +2166,8 @@ describe('CardDetail', () => {
       ).toBe(checklistBoxes[2])
       expect(checklistBoxes[0]).not.toHaveAttribute('aria-label')
       expect(screen.getAllByTitle('Remove item')).toHaveLength(1)
+      // #3613: always drawn on touch, so it takes the 3:1 token.
+      expect(screen.getByTitle('Remove item')).toHaveClass('text-fg-muted')
     })
 
     it('lets the demo visitor (plain member) modify items created by others', async () => {

@@ -11,6 +11,8 @@ import MenuNotch from "../Common/MenuNotch";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
 import Tooltip from "../Common/Tooltip";
 import { LANES_EXPLAINED } from "../../utils/firstMeetCopy";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
+import SingleKeyHint from "../Common/SingleKeyHint";
 
 /** The canvas's Lanes panel width (#3124). */
 export const LANES_PANEL_WIDTH = 320;
@@ -60,6 +62,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * (hidden) while closed so the lane-order control inside it keeps its status line under the toolbar.
  */
 export default function LanesMenu(props: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const { phone = false } = props;
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; left: number; notch: number } | null>(null);
@@ -173,7 +176,7 @@ export default function LanesMenu(props: Props) {
         {(props.renderJump || props.onFilterByLane) && (
           <div role="group" aria-labelledby={`${id}-jump`} className="flex flex-col gap-1.5">
             <span id={`${id}-jump`} className={SECTION_LABEL}>
-              Go to lane{!phone && <><kbd aria-hidden="true" className={KBD}>J</kbd><kbd aria-hidden="true" className={KBD}>K</kbd></>}
+              Go to lane{!phone && <><SingleKeyHint aria-hidden="true" className={KBD}>J</SingleKeyHint><SingleKeyHint aria-hidden="true" className={KBD}>K</SingleKeyHint></>}
             </span>
             {props.renderJump?.(open)}
             {props.onFilterByLane && (
@@ -184,7 +187,7 @@ export default function LanesMenu(props: Props) {
                 className={`${row} px-2.5 rounded flex items-center justify-between gap-2 text-left text-info-on-tint hover:bg-surface-hover ${focusRing}`}
               >
                 <span>Filter by lane…</span>
-                {!phone && <span className="text-xs text-fg-secondary">Opens Filters<kbd aria-hidden="true" className={KBD}>F</kbd></span>}
+                {!phone && <span className="text-xs text-fg-secondary">Opens Filters<SingleKeyHint aria-hidden="true" className={KBD}>F</SingleKeyHint></span>}
               </button>
             )}
           </div>
@@ -200,13 +203,13 @@ export default function LanesMenu(props: Props) {
         )}
 
         <div role="group" aria-labelledby={`${id}-all`} className="flex flex-col gap-1.5">
-          <span id={`${id}-all`} className={SECTION_LABEL}>All lanes{!phone && <kbd aria-hidden="true" className={KBD}>E</kbd>}</span>
+          <span id={`${id}-all`} className={SECTION_LABEL}>All lanes{!phone && <SingleKeyHint aria-hidden="true" className={KBD}>E</SingleKeyHint>}</span>
           <div className="flex gap-2">
-            <button type="button" ref={collapseRef} data-testid="lanes-menu-collapse-all" aria-keyshortcuts={phone ? undefined : "E"} aria-describedby={captionId} className={pairButton} disabled={props.allCollapsed} onClick={collapseAll}>Collapse all</button>
-            <button type="button" ref={expandRef} data-testid="lanes-menu-expand-all" aria-keyshortcuts={phone ? undefined : "E"} aria-describedby={captionId} className={pairButton} disabled={props.allExpanded} onClick={expandAll}>Expand all</button>
+            <button type="button" ref={collapseRef} data-testid="lanes-menu-collapse-all" aria-keyshortcuts={phone || !singleKeys ? undefined : "E"} aria-describedby={captionId} className={pairButton} disabled={props.allCollapsed} onClick={collapseAll}>Collapse all</button>
+            <button type="button" ref={expandRef} data-testid="lanes-menu-expand-all" aria-keyshortcuts={phone || !singleKeys ? undefined : "E"} aria-describedby={captionId} className={pairButton} disabled={props.allExpanded} onClick={expandAll}>Expand all</button>
           </div>
           <span id={captionId} className={CAPTION}>
-            {allState}{!phone && <>{allState ? " " : ""}<kbd className="normal-case">C</kbd> collapses the lane under the pointer.</>}
+            {allState}{!phone && singleKeys && <>{allState ? " " : ""}<kbd className="normal-case">C</kbd> collapses the lane under the pointer.</>}
           </span>
         </div>
 

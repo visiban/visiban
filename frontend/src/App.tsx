@@ -14,6 +14,7 @@ import { NavDrawerContext, ShellNavDataContext } from "./contexts/ShellNavContex
 import type { NavDrawerValue } from "./contexts/ShellNavContext";
 import { useLoadShellNavData } from "./hooks/useLoadShellNavData";
 import { ThemeServerSync } from "./context/ThemeServerSync";
+import { NavigationGuardProvider } from "./contexts/NavigationGuardProvider";
 import LoginPage from "./components/Auth/LoginPage";
 import ForceChangePasswordModal from "./components/Auth/ForceChangePasswordModal";
 import ForceRenameUsernameModal from "./components/Auth/ForceRenameUsernameModal";
@@ -64,6 +65,7 @@ import { inviteKindOf, joinInvite } from "./api/inviteKinds";
 import { DEMO_STAR_REASON } from "./constants/demoCopy";
 import { PREVIEW_READ_ONLY_REASON } from "./utils/boardPreview";
 import { BoardHeaderPhoneSlotsContext, BoardHeaderSlotContext } from "./components/Board/boardHeaderSlot";
+import { useSingleKeyShortcuts } from "./utils/singleKeyShortcuts";
 
 // #3374: routes and the board are fetched on first use, so the sign-in and share pages do not
 // download the board, settings, admin, editor and markdown code. Dashboard stays eager: it is the landing page.
@@ -89,6 +91,7 @@ function focusMainContent() {
 }
 
 export default function App() {
+  const singleKeys = useSingleKeyShortcuts();
   const { user, loading: authLoading, sessionUnavailable, logout, updateUser } = useAuth();
   const { flags, loaded: flagsLoaded } = useInstanceFlagsState(user !== null);
   // Hold the shell until site-config settles (#1913) so the first paint already
@@ -243,6 +246,7 @@ export default function App() {
   const forcedChangePending = !!user && (user.must_change_password || user.must_change_username);
 
   return (
+    <NavigationGuardProvider>
     <InstanceFlagsContext.Provider value={flags}>
     {/* One shared toast region for the whole app (#2060, #1438; frontend/CLAUDE.md § Toasts). */}
     <ToastProvider>
@@ -313,8 +317,8 @@ export default function App() {
                         className="inline-flex items-center justify-center h-9 w-9 max-sm:h-11 max-sm:w-11 rounded-md text-fg-tertiary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                         aria-label="Open navigation"
                         aria-expanded={drawerOpen}
-                        aria-keyshortcuts="["
-                        title="Menu  ["
+                        aria-keyshortcuts={singleKeys ? "[" : undefined}
+                        title={singleKeys ? "Menu  [" : "Menu"}
                       >
                         <MenuIcon />
                       </button>
@@ -338,6 +342,7 @@ export default function App() {
     </Routes>
     </ToastProvider>
     </InstanceFlagsContext.Provider>
+    </NavigationGuardProvider>
   );
 }
 

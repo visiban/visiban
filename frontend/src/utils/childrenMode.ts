@@ -158,9 +158,25 @@ export function columnMeterPct(col: { card_count: number; wip_limit: number | nu
   return Math.min(100, Math.round((col.card_count / limit) * 100));
 }
 
-/** The shareable link to one lane in Children mode: `?show=children&lane=<lane id>`. */
+/**
+ * Whether the address asks for Children mode. It is written `?layout=children` (#3609); `?show=children`, the form
+ * first shipped, is a permanent read alias. Any `layout` value wins over the alias.
+ */
+export function isChildrenParams(params: URLSearchParams): boolean {
+  const layout = params.get("layout");
+  return layout === "children" || (layout === null && params.get("show") === "children");
+}
+
+/** Point `params` at Children mode (mutates it). `show` goes too: it holds the alias or quick filters Children view has none of. */
+export function writeChildrenParams(params: URLSearchParams): URLSearchParams {
+  params.set("layout", "children");
+  params.delete("show");
+  return params;
+}
+
+/** The shareable link to one lane in Children mode: `?layout=children&lane=<lane id>`. */
 export function laneLink(origin: string, boardId: number, laneId: number): string {
-  return `${origin}/boards/${boardId}?show=children&lane=${laneId}`;
+  return `${origin}/boards/${boardId}?layout=children&lane=${laneId}`;
 }
 
 /**
@@ -425,8 +441,8 @@ export function childBoardPhrase(hint: ChildBoardHint): string {
   return `Children on ${hint.count} ${hint.count === 1 ? "board" : "boards"}`;
 }
 /** The View trigger's tooltip; M is named only where Show as exists, which a hint implies. */
-export function viewTriggerTooltip(hint: ChildBoardHint | null): string {
-  return hint ? `View options · ${childBoardPhrase(hint)} · M switches Show as` : "View";
+export function viewTriggerTooltip(hint: ChildBoardHint | null, singleKeys: boolean): string {
+  return hint ? `View options · ${childBoardPhrase(hint)}${singleKeys ? " · M switches Show as" : ""}` : "View";
 }
 /** The Children definition under Show as: "from 4 boards" only with an exact count. */
 export function childrenDefinition(hint: ChildBoardHint | null): string {

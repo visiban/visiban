@@ -42,6 +42,7 @@ import {
 import type { NumberFilterValue } from "../../utils/numberFilter";
 import { customFieldFilterText, hasChoiceOperator, isLegacyOp, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
 import { cardJoinDimensionCount } from "../../utils/filterCards";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
 // FilterState.customFields. #1847 — date, text/URL, dropdown/checkbox and
@@ -315,6 +316,7 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
 ];
 
 export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null, onOpenJoin }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   // #3203: the Needs reassignment Assignee value, board admins only (null for everyone else).
   const needsReassignment = useNeedsReassignment();
   const activeCount = countActiveFilters(filters);
@@ -649,7 +651,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               aria-describedby={searchDisabled ? "filterbar-search-helper" : undefined}
               onChange={(e) => onChange({ ...filters, search: e.target.value })}
               data-board-search="true"
-              aria-keyshortcuts="/"
+              aria-keyshortcuts={singleKeys ? "/" : undefined}
               className="bg-surface border border-line rounded px-2 py-1 pr-12 text-sm text-fg-secondary placeholder-fg-muted w-full min-w-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
             />
             {/* `/` chip — makes the shortcut discoverable without needing to
@@ -657,7 +659,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                 content), while searching (spinner takes the slot), and while
                 the search is disabled (cross-board scope). Always pointer-
                 events-none so it can't eat clicks intended for the input. */}
-            {filters.search === "" && !isSearching && !searchDisabled && (
+            {singleKeys && filters.search === "" && !isSearching && !searchDisabled && (
               <kbd
                 aria-hidden="true"
                 className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none inline-block bg-surface-hover text-fg text-xs font-mono leading-none px-1 py-0.5 rounded border border-line-strong"

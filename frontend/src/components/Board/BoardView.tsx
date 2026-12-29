@@ -249,7 +249,7 @@ import type { DimensionFilterResolution } from "../../utils/dimensionFilter";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCountsFrom, useChildrenLaneRollups } from "../../hooks/useChildrenLaneCounts";
-import { childBoardHint, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
+import { childBoardHint, isChildrenParams, loadChildrenOptions, loadShowMode, nextShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, writeChildrenParams, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 import { WarningIcon } from "../Common/StatusIcons";
 import { appendPosition, groupCardsByLane, NO_CARDS } from "../../utils/cardsByCell";
 import { parseReauthError, type WebhookTakeOverReturn } from "../../api/webhooks";
@@ -258,6 +258,7 @@ import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
 import { staleCountsByColumn } from "../../utils/columnStaleCount";
 import ColumnStaleChip from "./ColumnStaleChip";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -377,6 +378,7 @@ export function ViewToggle({
    */
   deemphasizeBoard?: boolean;
 }) {
+  const singleKeys = useSingleKeyShortcuts();
   // Bare-letter shortcut per view. Rendered in the tooltip and exposed via
   // `aria-keyshortcuts` so screen readers can announce the binding. Keys are
   // platform-agnostic (single printable character — same on Mac/Linux/Win).
@@ -386,12 +388,14 @@ export function ViewToggle({
     shortcut: string,
     tourStep?: string,
     muted = false,
-  ) => (
+  ) => {
+    const hint = singleKeys ? ` (${shortcut.toUpperCase()})` : "";
+    return (
     <Tooltip
       content={
         muted
-          ? `${LENS_ONLY_BOARD_TOOLTIP} (${shortcut.toUpperCase()})`
-          : `${label} (${shortcut.toUpperCase()})`
+          ? `${LENS_ONLY_BOARD_TOOLTIP}${hint}`
+          : `${label}${hint}`
       }
     >
       <button
@@ -404,7 +408,7 @@ export function ViewToggle({
               : "text-fg-secondary border-transparent hover:text-fg"
         }`}
         aria-current={view === val ? "page" : undefined}
-        aria-keyshortcuts={shortcut.toUpperCase()}
+        aria-keyshortcuts={singleKeys ? shortcut.toUpperCase() : undefined}
         {...(muted ? { "data-deemphasized": "true" } : {})}
         {...(tourStep ? { "data-tour-step": tourStep } : {})}
       >
@@ -418,7 +422,8 @@ export function ViewToggle({
         </span>
       </button>
     </Tooltip>
-  );
+    );
+  };
   return (
     // #3126: on phones the tabs split the width equally (Board | Summary | Analytics), so none is ever clipped.
     <div className="flex w-max items-center gap-1 max-[599px]:grid max-[599px]:grid-flow-col max-[599px]:auto-cols-fr max-[599px]:w-full max-[599px]:gap-0">
@@ -575,6 +580,7 @@ function compactCellAcross(cell: CardNavCell): number {
 }
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -2468,8 +2474,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_tracks");
       if (alsoView) {
         writeLaneSortParams(prev, alsoView.sort);
-        // Children mode shares the `show` param and has no quick filters: an Undo pressed there leaves the mode alone.
-        if (prev.get("show") !== "children") writeShowChips(prev, alsoView.showChips);
+        // Children mode has no quick filters, and its old `show=children` alias shares the param: an Undo pressed there leaves both alone.
+        if (!isChildrenParams(prev)) writeShowChips(prev, alsoView.showChips);
       }
       if (toView) {
         prev.set("view", toView);
@@ -3179,7 +3185,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       // A modified letter belongs to the browser or OS (Ctrl/Cmd+C, F, S, A, L...), never to a
       // single-key shortcut: without this, copy and find were swallowed on the board (#2710).
-      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e)) return;
       // As in shouldIgnoreGlobalShortcut: with a modal dialog open (shortcuts help, board settings,
       // export, Analytics drill-down), a single key must not act on the board behind it. The card
       // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
@@ -3608,8 +3614,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Show chips (#2272): a quick view in the URL (`?show=`), deliberately not in
   // the persisted or saved filter state. It narrows the Filter panel's result
   // further, so both apply; column and lane counts keep reading the whole board.
-  // `?show=children` is Children mode (#2370), not a chip: parseShowChips reads it as
-  // no chip, and the chip setter never clears it, so the two share the param.
+  // `?show=children` is the old spelling of Children mode (#2370, #3609), not a chip: parseShowChips
+  // reads it as no chip, and the chip setter never clears it.
   // Several chips can be on (#2934): `?show=overdue,stale`; a single value still reads.
   const showParamRaw = searchParams.get("show");
   const showChips = useMemo(() => parseShowChips(showParamRaw), [showParamRaw]);
@@ -3674,18 +3680,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // own chip (ColumnStaleChip), cleared by Escape or the chip's x. Not in the URL: a glance, not a view.
   const [staleColumnId, setStaleColumnId] = useState<number | null>(null);
 
-  // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
+  // Children mode (#2370): `?layout=children&lane=<lane id>` (#3609; `?show=children` still reads), remembered per board. Only where cards can have
   // children; BoardView never renders on a public share link, so a shared board has no Show as.
   const childrenModeAvailable = board.cards_can_have_children === true;
-  const showParam = searchParams.get("show");
+  const childrenInUrl = isChildrenParams(searchParams);
+  const urlNamesView = searchParams.get("show") !== null || searchParams.get("layout") !== null;
   // The remembered mode is restored by the effect below; until it lands, this render is already Children mode, so
   // the Cards-mode lane counts never read once for nothing (#2370 fix A12).
   // Picking Cards clears the stored mode, so this is true only until the restore below lands.
   const restoringChildren = useMemo(
-    () => childrenModeAvailable && showParam === null && loadShowMode(board.id) === "children",
-    [childrenModeAvailable, showParam, board.id],
+    () => childrenModeAvailable && !urlNamesView && loadShowMode(board.id) === "children",
+    [childrenModeAvailable, urlNamesView, board.id],
   );
-  const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
+  const childrenMode = childrenModeAvailable && (childrenInUrl || restoringChildren);
   childrenModeRef.current = childrenMode;
   // Opening Children mode inside a counts window gets no frame for it (#2849), so one recheck follows the load.
   useEffect(() => {
@@ -3792,12 +3799,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     relationsRestoreFor.current = board.id;
     if (searchParams.get("show") !== null || searchParams.get("layout") !== null) return;
     const remembered = loadShowMode(board.id);
-    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => { prev.set("show", "children"); return prev; }, { replace: true });
+    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => writeChildrenParams(prev), { replace: true });
     else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
     else if (remembered === "relations" && relationsAvailable && opening) setSearchParams((prev) => { prev.set("layout", "relations"); return prev; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
   }, [board.id, childrenModeAvailable, matrixAvailable]);
-  // #3495 — quick filters live in `?show=`, which Children view overwrites and Matrix view clears, by Show as, M, a
+  // #3495 — quick filters live in `?show=`, which Children and Matrix view clear, by Show as, M, a
   // lane action or a link. The set last seen is kept while another view is shown and written back on return; Cards
   // view with none forgets it. A page reload drops it (URL only).
   const cardsShown = currentLayout === "cards";
@@ -3807,7 +3814,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const setShowMode = useCallback((mode: BoardShowMode) => {
     saveShowMode(board.id, mode);
     setSearchParams((prev) => {
-      if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
+      if (mode === "children") writeChildrenParams(prev);
       else if (mode === "matrix" || mode === "relations") { prev.set("layout", mode); prev.delete("show"); prev.delete("lane"); }
       else {
         const chips = parseShowChips(prev.get("show"));
@@ -3817,12 +3824,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return prev;
     }, { replace: true });
   }, [board.id, setSearchParams, heldChips]);
-  // The Children lane action: Children mode at that lane (`?show=children&lane=<id>`), remembered like the switch.
+  // The Children lane action: Children mode at that lane (`?layout=children&lane=<id>`), remembered like the switch.
   const openChildrenLane = useCallback((laneId: number) => {
     saveShowMode(board.id, "children");
     setChildrenLaneFocus(laneId);
     // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
-    setSearchParams((prev) => { prev.set("show", "children"); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
+    setSearchParams((prev) => { writeChildrenParams(prev); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
   }, [board.id, setSearchParams]);
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),
@@ -4858,7 +4865,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (e.key === "v" || e.key === "V") {
       // Shift+V is not V: a shifted letter is left free, as for every single-key shortcut.
       // A viewer gets the menu too: Move shows why it is not offered, as from Shift+F10.
-      if (e.shiftKey) return;
+      if (e.shiftKey || singleKeyShortcutBlocked(e)) return;
       e.preventDefault();
       e.stopPropagation();
       const r = el.getBoundingClientRect();
@@ -5487,14 +5494,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       label: "Full history",
       icon: HistoryIcon,
       separatorBefore: items.length > 0,
-      shortcut: "H",
+      shortcut: singleKeys ? "H" : undefined,
       onSelect: () => setViewRef.current("history"),
     });
     items.push({
       id: "shortcuts",
       label: "Keyboard shortcuts",
       icon: ShortcutsIcon,
-      shortcut: "?",
+      shortcut: singleKeys ? "?" : undefined,
       onSelect: () => {
         setShowShortcuts(true);
       },
@@ -5503,7 +5510,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, columnRulesDrawn, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, columnRulesDrawn, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn, singleKeys]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -5613,8 +5620,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // follows the board scope (below 600px), the same check as `isPhone` here, so its items and footer match it.
         phoneSheetTitle="Board actions"
         phoneScope="board"
-        triggerAriaKeyshortcuts={isPhone ? undefined : "."}
-        footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
+        triggerAriaKeyshortcuts={isPhone || !singleKeys ? undefined : "."}
+        footer={isAdmin ? (isPhone || !singleKeys ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
       {movedNote?.key === "moved_board_actions" && !overflowOpen && boardActionsMovedText(overflowItems, isPhone) !== null && (
         <MovedHereNote
@@ -6091,7 +6098,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
                     <MovedHereNote
                       id="moved_view"
-                      text={viewMovedText(showAsModes, isPhone)}
+                      text={viewMovedText(showAsModes, isPhone || !singleKeys)}
                       phone={isPhone}
                       onDismiss={() => firstMeet.retire("moved_view")}
                     />
