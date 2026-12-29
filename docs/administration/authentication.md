@@ -51,6 +51,8 @@ Users with a password-based account can reset their own password from the login 
 
 **Connected sign-in providers** (**added in 1.2.1**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
+There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address (**changed in 1.2.1**). Its owner can connect a provider again after signing in.
+
 **Rate limiting** — the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP to prevent it from being used as a bulk email-sending vector.
 
 **SMTP requirement** — password reset emails require outbound email to be configured. See `EMAIL_HOST` and related settings in [Configuration](configuration.md). If email is not configured, reset emails are silently dropped (no error is shown to the user). In that case, administrators can reset passwords manually:

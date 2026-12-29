@@ -445,6 +445,8 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "A password reset lists connected sign-in providers"
     Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email.
 
+    With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 

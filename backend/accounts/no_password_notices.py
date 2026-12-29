@@ -233,7 +233,8 @@ def reset_provider_names(user) -> list[str]:
 def notify_addresses_of_reset_with_providers(user, provider_names) -> None:
     """Schedule the "these sign-in providers are still connected" notice after a password reset.
 
-    A reset keeps the account's connected providers, so its owner is told
+    A reset keeps the connected providers of an account that was confirmed or
+    used, so its owner is told
     which ones can still sign in and where to disconnect one. Sent for an
     account that already had a password; a first password set from a reset link
     names the providers in its own notice instead. A password set by the operator
