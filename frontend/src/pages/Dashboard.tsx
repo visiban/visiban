@@ -602,7 +602,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
                 heading. No "Loading" text: the region speaks once, with the outcome. */}
             <span className="mt-1 flex min-h-4 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-tertiary">
               <span role="status" aria-atomic="true" data-testid="counts-freshness">
-                {liveCounts.status === "error" && <span className="text-danger">Couldn&apos;t load stale and blocked counts.</span>}
+                {liveCounts.status === "error" && <span className="text-danger-on-tint">Couldn&apos;t load stale and blocked counts.</span>}
                 {liveCounts.status === "ready" && (
                   <>
                     {countsAsOf(liveCounts.computedAt, user)}
@@ -739,7 +739,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
               id="dashboard-load-error"
               role="alert"
               aria-atomic="true"
-              className={loadError ? "text-sm text-danger" : "sr-only"}
+              className={loadError ? "text-sm text-danger-on-tint" : "sr-only"}
               data-testid="dashboard-load-error"
             >
               {loadError}
@@ -760,7 +760,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
           </div>
 
           {/* Always mounted so a failed star or delete is announced (#1435). */}
-          <p role="status" aria-live="assertive" aria-atomic="true" className={actionError ? "text-sm text-danger" : "sr-only"} data-testid="dashboard-action-error">{actionError}</p>
+          <p role="status" aria-live="assertive" aria-atomic="true" className={actionError ? "text-sm text-danger-on-tint" : "sr-only"} data-testid="dashboard-action-error">{actionError}</p>
 
           {!isLoaded && skeleton}
 

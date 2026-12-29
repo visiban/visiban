@@ -177,6 +177,7 @@ describe('Dashboard', () => {
     }
     renderDashboard()
     expect(await screen.findByTestId('dashboard-load-error')).toHaveTextContent(/^Failed to load (boards|groups)\.$/)
+    expect(screen.getByTestId('dashboard-load-error')).toHaveClass('text-danger-on-tint') // #3583
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByTestId('boards-empty')).not.toBeInTheDocument()
     expect(screen.queryByTestId('groups-empty')).not.toBeInTheDocument()
@@ -713,6 +714,7 @@ describe('Dashboard — rejection paths (#1374)', () => {
     expect(await screen.findByTestId('dashboard-action-error')).toHaveTextContent(
       'Failed to delete the board. Please try again.'
     )
+    expect(screen.getByTestId('dashboard-action-error')).toHaveClass('text-danger-on-tint') // #3583
   })
 
   it('re-inserts the failed board when both the delete and the reconciling refetch fail', async () => {

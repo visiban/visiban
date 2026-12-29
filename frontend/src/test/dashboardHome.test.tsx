@@ -205,6 +205,8 @@ describe('Home status page (#2474)', () => {
     const row = within(await screen.findByRole('region', { name: 'All boards' })).getByRole('listitem')
     await waitFor(() => expect(row).toHaveTextContent("Stale, blocked: couldn't load"))
     expect(screen.getByTestId('counts-freshness')).toHaveTextContent("Couldn't load stale and blocked counts.")
+    // #3583: plain text-danger is 4.41:1 on the light page ground.
+    expect(screen.getByText("Couldn't load stale and blocked counts.")).toHaveClass('text-danger-on-tint')
     // Not a board-list failure: no "Failed to load boards", and the summary drops only the counts.
     expect(screen.queryByText(/Failed to load boards/)).not.toBeInTheDocument()
     for (const lead of screen.getAllByText(/^1 board\.$/)) expect(lead).not.toHaveTextContent(/stale/)
