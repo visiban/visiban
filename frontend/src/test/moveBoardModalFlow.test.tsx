@@ -103,6 +103,40 @@ describe('MoveBoardModal flow', () => {
     expect(screen.queryByText('Current group admins only')).not.toBeInTheDocument()
   })
 
+  describe('a board in a subgroup (#3605)', () => {
+    // Division (10) > Team (11, current) > Inner (12), and Sibling (13) under Division; Other (14) is top level.
+    const tree = (division: boolean) => [
+      g(10, 'Division', null, division), g(11, 'Team', 10), g(12, 'Inner', 11), g(13, 'Sibling', 10), g(14, 'Other', null),
+    ]
+    const reason = 'Parent group admins only'
+
+    it('a subgroup admin may choose only groups under the same parent groups', async () => {
+      vi.mocked(listAllGroups).mockResolvedValue(tree(false))
+      setup(11)
+      for (const name of [/Personal/, /Other/]) {
+        const row = await screen.findByRole('radio', { name })
+        expect(row).toHaveAttribute('aria-disabled', 'true')
+        expect(row).toHaveAccessibleDescription(reason)
+      }
+      // Fixture trees start open, except below the current group: no choice there yet.
+      if (!screen.queryByRole('radio', { name: /Inner/ })) {
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Expand Team' }))
+      }
+      for (const name of [/Sibling/, /Inner/, /Team/]) {
+        expect(screen.getByRole('radio', { name })).not.toHaveAttribute('aria-disabled')
+      }
+      expect(screen.getByText("Only an admin of a group above this board's current group can move it out from under that group.")).toBeInTheDocument()
+    })
+
+    it('an admin of a group above may choose every group and Personal', async () => {
+      vi.mocked(listAllGroups).mockResolvedValue(tree(true))
+      setup(11)
+      expect(await screen.findByRole('radio', { name: /Personal/ })).not.toHaveAttribute('aria-disabled')
+      expect(screen.getByRole('radio', { name: /Other/ })).not.toHaveAttribute('aria-disabled')
+      expect(screen.queryByText(reason)).not.toBeInTheDocument()
+    })
+  })
+
   it('a personal board blocks nothing for the leave rule', async () => {
     vi.mocked(listAllGroups).mockResolvedValue([g(4, 'Design', null)])
     setup(null)

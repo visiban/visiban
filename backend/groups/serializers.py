@@ -17,7 +17,7 @@ from .models import (
     HEALTH_NOTE_MAX_LENGTH, HealthChangeKind,
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
     _GROUP_TRAVERSAL_MAX_DEPTH, user_has_group_access,
-    user_is_group_admin, group_role_resolver,
+    user_is_group_admin, user_is_group_admin_above, group_role_resolver,
 )
 from .health import (
     HealthStatus, build_health_map, resolve_health_origin, resolve_review_due_at, valid_health_status,
@@ -655,11 +655,7 @@ def check_parent_change(value, group, actor):
     if not system and (user is None or not user.is_authenticated):
         raise PermissionDenied(_MOVE_REQUIRES)
 
-    if not system and not (
-        getattr(user, "can_access_all_content", False)
-        or (group.parent is not None and user_is_group_admin(user, group.parent))
-        or (group.parent_id is None and user_is_group_admin(user, group))
-    ):
+    if not system and not user_is_group_admin_above(user, group):
         raise PermissionDenied(_MOVE_REQUIRES)
 
     if value is None:

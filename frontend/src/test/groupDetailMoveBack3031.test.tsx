@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import GroupDetail from '../pages/GroupDetail'
 import { ShellNavDataContext, EMPTY_SHELL_NAV_DATA } from '../contexts/ShellNavContext'
@@ -55,7 +56,7 @@ vi.mock('../api/auth', () => ({
   getSiteConfig: vi.fn().mockResolvedValue({ registration_open: true, registration_mode: 'open', demo_mode: false, demo_login: null, invite_email_available: false }),
 }))
 
-import { getGroup, getGroupMembers, getGroupMembersPaged, getSubgroups, getGroupBoards } from '../api/groups'
+import { getGroup, getGroupMembers, getGroupMembersPaged, getSubgroups, getGroupBoards, deleteGroup } from '../api/groups'
 
 const mkUser = (id: number, name: string, over: Partial<User> = {}): User => ({
   id, username: name.toLowerCase(), email: `${name}@example.com`, first_name: name, last_name: '', avatar_url: '',
@@ -79,8 +80,8 @@ const moveEntry = (fromParent: GroupHistoryEntry['from_parent']) => ({
   undone_at: null, undo_deadline: null,
 }) as unknown as GroupHistoryEntry
 
-function renderHistory(parent: Group, user: User = ada) {
-  vi.mocked(getGroup).mockResolvedValue(mkGroup({}))
+function renderHistory(parent: Group, user: User = ada, query = 'tab=history', over: Partial<Group> = {}) {
+  vi.mocked(getGroup).mockResolvedValue(mkGroup(over))
   const rows = [{ id: 1, user: ada, role: 'admin', joined_at: '' }] as unknown as GroupMembership[]
   vi.mocked(getGroupMembers).mockResolvedValue(rows)
   vi.mocked(getGroupMembersPaged).mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: rows } as never)
@@ -89,7 +90,7 @@ function renderHistory(parent: Group, user: User = ada) {
   const shell = { ...EMPTY_SHELL_NAV_DATA, groups: [parent], addBoard: vi.fn(), removeBoard: vi.fn(), addGroup: vi.fn(), removeGroup: vi.fn() }
   return render(
     <ShellNavDataContext.Provider value={shell}>
-      <MemoryRouter initialEntries={['/groups/1?tab=history']}>
+      <MemoryRouter initialEntries={[`/groups/1?${query}`]}>
         <Routes>
           <Route path="/groups/:id" element={<GroupDetail user={user} onLogout={vi.fn()} onUserUpdated={vi.fn()} />} />
         </Routes>
@@ -140,5 +141,35 @@ describe('GroupDetail Move back… wiring (#3031)', () => {
     renderHistory(mkGroup({ id: 2, name: 'Platform', parent: null, can_place_boards: false, current_user_role: null }),
       mkUser(1, 'Ada', { is_site_admin: true, can_access_all_content: false }))
     expect(await screen.findByText('No move back')).toBeInTheDocument()
+  })
+})
+
+describe('GroupDetail Delete group on a subgroup (#3605)', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+  const danger = 'tab=settings&section=danger-zone'
+  const parent = (over: Partial<Group>) => mkGroup({ id: 2, name: 'Platform', parent: null, current_user_role: null, ...over })
+
+  it('shows an owner with no admin role above why there is no Delete group', async () => {
+    renderHistory(parent({ can_place_boards: false }), ada, danger, { owner: ada })
+    expect(await screen.findByText('You own this subgroup, but deleting it also needs admin on a group above it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument()
+  })
+
+  it('offers it to an owner who is an admin above', async () => {
+    renderHistory(parent({ can_place_boards: true }), ada, danger, { owner: ada })
+    expect(await screen.findByRole('button', { name: 'Delete group' })).toBeInTheDocument()
+  })
+
+  it('shows the reason the server gives for a refusal', async () => {
+    const detail = 'You must also be an admin of a group above this subgroup to delete it.'
+    vi.mocked(deleteGroup).mockRejectedValue({ response: { status: 403, data: { detail } } })
+    const actor = userEvent.setup()
+    // The parent is not in the nav list, so the server decides.
+    renderHistory(parent({ id: 7 }), ada, danger, { owner: ada })
+    await actor.click(await screen.findByRole('button', { name: 'Delete group' }))
+    const dialog = await screen.findByRole('dialog')
+    await actor.type(within(dialog).getByRole('textbox'), 'Engineering')
+    await actor.click(within(dialog).getByRole('button', { name: 'Delete group' }))
+    expect(await screen.findByText(detail)).toHaveAttribute('role', 'status')
   })
 })

@@ -319,7 +319,10 @@ Delete a group. Requires the group owner, who must also hold an admin membership
 
 *(1.3+)* The owner must hold an admin membership on the group itself; ownership alone, or a membership on a subgroup or an ancestor, is not enough, and the caller gets the same `403`.
 
+*(1.3+)* Deleting a subgroup also needs admin on one of its ancestors, the same standing as changing its `parent`. A top-level group doesn't.
+
 - A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`.
+- *(1.3+)* An owner with no admin role on an ancestor of the subgroup gets `403 Forbidden` with `{"detail": "You must also be an admin of a group above this subgroup to delete it."}`.
 - A caller who cannot see the group at all gets `404`.
 
 > **Added in 1.2**

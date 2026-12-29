@@ -154,6 +154,40 @@ def user_is_group_admin(user, group):
     return _admin_memberships(user).filter(group_id__in=_capped_chain_ids(group)).exists()
 
 
+def user_is_group_admin_above(user, group):
+    """True if ``user`` may end the access that ``group``'s parent chain gives.
+
+    The one rule behind changing a group's parent
+    (``groups.serializers.check_parent_change``), deleting a subgroup
+    (``GroupViewSet.destroy``) and taking a board out of one
+    (``groups.views.require_group_admin_to_leave``), so the three cannot drift:
+    the admins of the groups above decide what sits under them. A subgroup
+    needs the admin role on one of its ancestors; its own admin role does not
+    count. A top-level group has nobody above it, so its own admin role does.
+    ``can_access_all_content`` always qualifies.
+
+    Pass a group read inside the write transaction: the ``parent`` cached on an
+    older instance can name a parent the group has since left.
+    """
+    return user_is_group_admin(user, group if group.parent_id is None else group.parent)
+
+
+def access_above_continues(group, destination_id):
+    """True if every ancestor of ``group`` is also over ``destination_id``.
+
+    A board moving from ``group`` to such a destination stays under the same
+    ancestors, so nobody's role inherited from above ends with the move. No
+    destination (``None``, a personal board) keeps nothing, except for a
+    top-level ``group``, which has no ancestors.
+    """
+    above = set(_capped_chain_ids(group)) - {group.pk}
+    if not above:
+        return True
+    if destination_id is None:
+        return False
+    return above.issubset(_ancestor_ids_from(destination_id, _GROUP_TRAVERSAL_MAX_DEPTH))
+
+
 def group_admin_resolver(user):
     """Return ``is_admin(group) -> bool``, the bulk form of ``user_is_group_admin``.
 

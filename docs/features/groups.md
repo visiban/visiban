@@ -42,6 +42,7 @@ Membership is **inherited**: a member of "Acme Corp" is also a member of "Engine
 Rules for the owner:
 
 - Only the owner or a user with access to all content (`can_access_all_content`) can delete a group, confirming by typing its name. Other admins see a note naming the owner in **Group settings → Danger zone**.
+- <span class="vb-version" title="Added in 1.3">1.3+</span> To delete a **subgroup**, the owner must also be an admin of a group above it, the same as to move it. An owner who isn't sees a note instead of the button. A top-level group needs only its owner.
 - The owner's row in **Group settings → Members** has no role dropdown or Remove button. [Transfer ownership](#transferring-group-ownership) first.
 - A refused removal or role change (for example, of the last admin) shows the server's reason.
 
@@ -222,7 +223,7 @@ Use the move icon that appears when you hover over or tab to a board row to open
 
 You can also move a board back to your personal boards.
 
-**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group. Moving a board out of its group (to personal, or to another group) needs group admin on the group it is leaving too.
+**Who can:** only board admins and site admins. Moving, importing, or creating a board in a group also needs group admin on that group or a parent group. Moving a board out of its group (to personal, or to another group) needs group admin on the group it is leaving too. When that group is a subgroup and the board would no longer be under all the groups above it, it needs group admin on one of the groups above.
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
@@ -230,7 +231,11 @@ The dialog lists every group you can see. Groups you can't place boards in are d
 
 A current group you can't use shows **Current group**, so you can switch back. If you can't use any group, the dialog says so.
 
-<span class="vb-version" title="Added in 1.3">1.3+</span> If the board is in a group you are not an admin of, **Personal (no group)** and every other group are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. **New board** and **Import** appear on a group page only if you can place boards there.
+<span class="vb-version" title="Added in 1.3">1.3+</span> If the board is in a group you are not an admin of, **Personal (no group)** and every other group are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it.
+
+If you are an admin of the board's subgroup but of no group above it, you can still move the board to a group under the same parent groups, such as a sibling subgroup. **Personal (no group)** and the other groups are marked **Parent group admins only**.
+
+**New board** and **Import** appear on a group page only if you can place boards there.
 
 **API:** `POST /api/v1/boards/{id}/move-group/` with `{ "group_id": 5 }`, or `{ "group_id": null }` for personal.
 

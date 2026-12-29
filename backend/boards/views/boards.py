@@ -1604,7 +1604,8 @@ class BoardViewSet(
         """Move a board into a group the requesting user administers (or back to personal).
 
         Leaving the board's current group needs admin standing on that group
-        too (``require_group_admin_to_leave``), not just board admin.
+        too (``require_group_admin_to_leave``), not just board admin. Taking it
+        out from under the groups above a subgroup needs admin on one of those.
         """
         board, role = get_board_for_user(pk, request.user)
         if board.owner != request.user and role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
@@ -1647,7 +1648,7 @@ class BoardViewSet(
                 # admin standing on the group being left, judged against the
                 # locked row: board admin alone is not enough. Rule 6.
                 from groups.views import require_group_admin_to_leave
-                require_group_admin_to_leave(request.user, old_group_id)
+                require_group_admin_to_leave(request.user, old_group_id, board.group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
             # Before the revocation below records any frame (#3062).

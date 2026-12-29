@@ -7108,7 +7108,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
           ancestor, or all-content access), the same as ``move-group``: board
           admin alone (checked in ``BoardViewSet.perform_update``) is not
           enough. Moving to a different group needs that standing on the
-          group left as well as on the target.
+          group left as well as on the target. A board that leaves a subgroup
+          and the groups above it needs admin on one of the groups above.
         * Re-sending the board's current group on update is accepted as a
           no-op, so a client that round-trips the representation it read
           (PUT, or PATCH echoing ``group``) keeps working.
@@ -7157,7 +7158,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             # PermissionDenied (403), not the uniform 400: the caller can see
             # the board and its group already. Raised through to the view.
             from groups.views import require_group_admin_to_leave
-            require_group_admin_to_leave(user, current_group_id)
+            require_group_admin_to_leave(user, current_group_id, value.pk if value is not None else None)
 
     def validate_parent_name_singular(self, value):
         """What a parent card on this board is called (#2212)."""

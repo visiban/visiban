@@ -21,7 +21,7 @@ Field meanings and allowed values: [board object](board-crud.md#get-apiv1boardsi
 
 - **Target group:** since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing.
 - **When it is checked:** the check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) needs only board admin.
-- **Leaving a group** *(1.3+)*: changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access. Board admin alone is refused with `403`, and nothing changes.
+- **Leaving a group** *(1.3+)*: changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access. Board admin alone is refused with `403`, and nothing changes. Leaving a subgroup can need admin above it: see [move-group](#post-apiv1boardsidmove-group).
 - **Order of checks:** the target group is checked first. A request that fails both checks answers the `400` above, and the `403` applies only when the target is allowed (or `null`).
 - **Events:** since 1.2, a `group` change made this way sends the same [group-channel events](websocket-group-channel.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
@@ -107,6 +107,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 
 - **Moving into a group:** since 1.2, the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md).
 - **Leaving a group** *(1.3+)*: moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access; otherwise `403` and nothing changes.
+- **Leaving a subgroup** *(1.3+)*: admin of the subgroup itself is enough only when every ancestor of that subgroup is also the target group or one of its ancestors, for example a move to a sibling subgroup. Any other move, including to personal, needs admin of one of the subgroup's ancestors, or all-content access; otherwise `403`.
 
 > **Added in 1.2**
 
@@ -131,7 +132,7 @@ A group delete that arrives while such a request is in flight waits for it, then
 
 **Yes, but:**
 
-- **`403 Forbidden`:** *(1.3+)* also returned when the board is in a group and the caller is not an admin of that group (or one of its ancestors) and lacks all-content access, whether the target is personal or another group.
+- **`403 Forbidden`:** *(1.3+)* also returned when the board is in a group and the caller is not an admin of that group (or one of its ancestors) and lacks all-content access, whether the target is personal or another group. Also returned when the board leaves the ancestors of its subgroup and the caller is not an admin of any of them.
 
 ---
 

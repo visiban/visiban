@@ -1242,10 +1242,13 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     selfDeletingRef.current = true;
     try {
       await deleteGroup(groupId);
-    } catch {
+    } catch (err: unknown) {
       selfDeletingRef.current = false;
       // Nothing local changed before the call, so only the error needs surfacing.
-      setDeleteError("Failed to delete group. Please try again.");
+      // A refusal says why (retrying cannot help); anything else is a plain failure.
+      const response = (err as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
+      const reason = response?.status === 403 && typeof response.data?.detail === "string" ? response.data.detail : null;
+      setDeleteError(reason ?? "Failed to delete group. Please try again.");
       return;
     }
     shellRemoveGroup(groupId);
@@ -1423,11 +1426,15 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     setSearchParams((prev) => { prev.delete("newBoard"); return prev; }, { replace: true });
   }, [wantsNewBoard, group, setSearchParams]);
 
-  // Delete is owner-or-all-content only, narrower than isAdmin (#2129).
+  // Delete is owner-or-all-content only, narrower than isAdmin (#2129), and a
+  // subgroup also needs the standing above it that moving it does (#3605). While
+  // the parent is not in the nav list (still loading, or its load failed) the
+  // control stays offered: the server decides and its refusal is shown.
   const userCanDeleteGroup = canDeleteGroup({
     ownerId: group?.owner.id,
     userId: user.id,
     hasAllContentAccess: user.can_access_all_content === true,
+    isAdminAbove: group?.parent == null || !shellGroups.some((g) => g.id === group.parent) || mayMoveGroup,
   });
 
 
@@ -2340,7 +2347,9 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             allows only the owner or all-content access to delete. */}
         {!userCanDeleteGroup && (
           <p className="text-sm text-fg-secondary break-words">
-            Only the group owner ({group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.
+            {group.owner.id === user.id
+              ? "You own this subgroup, but deleting it also needs admin on a group above it."
+              : `Only the group owner (${group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.`}
           </p>
         )}
         <p role="status" aria-live="polite" aria-atomic="true" className="text-danger text-xs min-h-4 mt-2" data-testid="group-delete-error">{deleteError}</p>
