@@ -494,6 +494,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       <div
         ref={setNodeRef}
         data-motion-column={column.id}
+        data-focus-group={`column-${column.id}`}
         style={style}
         // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
         // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
@@ -507,6 +508,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <button
           type="button"
           ref={expandButtonRef}
+          data-focus-fallback={`column-${column.id}`}
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryMarkerShown ? entryStateLabel : ""}${staleStateLabel}${isCommitmentPoint ? ", commitment point" : ""}`}
           onClick={expandColumn}
@@ -570,6 +572,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       <div
         ref={setNodeRef}
         data-motion-column={column.id}
+        data-focus-group={`column-${column.id}`}
         style={{ ...style, ...columnTintStyle(column.color), ...(width != null ? { width } : {}) }}
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
@@ -611,6 +614,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 ariaLabel={`Actions for column "${column.name}"`}
                 heading={menuHeading}
                 triggerTestId="column-actions"
+                triggerFocusKey={`column-${column.id}`}
                 triggerDescribedBy={hasPolicy ? policyDescId : undefined}
                 triggerClassName="w-11 h-11 flex items-center justify-center gap-0.5 rounded text-fg-secondary hover:text-fg aria-expanded:text-info-on-tint aria-expanded:bg-info/10 transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
                 triggerIcon={
@@ -725,7 +729,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {!coarse && (
             <div className="relative w-0 h-full shrink-0">
               <div style={{ backgroundColor: columnTintStyle(column.color).backgroundColor }} data-testid="column-kebab-reveal" className="absolute right-0 top-1/2 -translate-y-1/2 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
-                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} heading={menuHeading} triggerTestId="column-actions" />
+                <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} heading={menuHeading} triggerTestId="column-actions" triggerFocusKey={`column-${column.id}`} />
               </div>
             </div>
           )}

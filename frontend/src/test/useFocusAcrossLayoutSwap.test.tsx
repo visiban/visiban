@@ -184,3 +184,73 @@ describe('useFocusAcrossLayoutSwap, an opener from a column the phone board is n
     expect(document.body).toHaveFocus()
   })
 })
+
+// A lane header, a card and a dialog's opener, each drawn anew (#3630).
+describe('useFocusAcrossLayoutSwap groups (#3630)', () => {
+  function Grid({ phone, tab = true }: { phone: boolean; tab?: boolean }) {
+    useFocusAcrossLayoutSwap(phone)
+    return (
+      <div data-testid="board" tabIndex={-1} data-focus-group="board" data-focus-fallback="board">
+        {phone
+          ? <section>{tab && <button type="button" data-focus-fallback="column-1">Tab</button>}</section>
+          : <div data-focus-group="column-1"><div tabIndex={0} data-testid="card" data-focus-key="card-5"><button type="button">In the card</button></div></div>}
+      </div>
+    )
+  }
+
+  it.each([
+    ['the stand-in of the nearest group', true, () => screen.getByRole('button', { name: 'Tab' })],
+    ['the group around it when that has none', false, () => screen.getByTestId('board')],
+  ])('gives focus inside a removed element to %s', (_, tab, lands) => {
+    const view = render(<Grid phone={false} />)
+    screen.getByRole('button', { name: 'In the card' }).focus()
+    view.rerender(<Grid phone tab={tab} />)
+    expect(lands()).toHaveFocus()
+  })
+
+  it('gives focus on a control inside a card to the same card', () => {
+    function Card({ phone }: { phone: boolean }) {
+      useFocusAcrossLayoutSwap(phone)
+      const card = <div tabIndex={0} data-testid="card" data-focus-key="card-5"><button type="button">In the card</button></div>
+      return phone ? <section>{card}</section> : <div>{card}</div>
+    }
+    const view = render(<Card phone={false} />)
+    screen.getByRole('button', { name: 'In the card' }).focus()
+    view.rerender(<Card phone />)
+    expect(screen.getByTestId('card')).toHaveFocus()
+  })
+
+  it('does not pull focus later once the person has pressed a key', async () => {
+    const view = render(<Grid phone={false} />)
+    const own = document.body.appendChild(document.createElement('button'))
+    own.dataset.focusKey = 'gone'
+    own.focus()
+    own.remove()
+    await Promise.resolve()
+    fireEvent.keyDown(document.body, { key: 'a' })
+    const back = document.body.appendChild(document.createElement('button'))
+    back.dataset.focusKey = 'gone'
+    view.rerender(<Grid phone />)
+    expect(back).not.toHaveFocus()
+    back.remove()
+  })
+})
+
+describe('a lane health control drawn anew (#3630)', () => {
+  it.each(['pill', 'icon'] as const)('follows the %s by the key its caller gives', (trigger) => {
+    function Lane({ phone }: { phone: boolean }) {
+      useFocusAcrossLayoutSwap(phone)
+      const control = (
+        <HealthStatusControl entityKind="swimlane" entityName="General" parentName={null} canEdit trigger={trigger} focusKey="lane-health-1"
+          health_status={null} effective_health_status={null} health_status_source={null} onSave={vi.fn()} />
+      )
+      return phone ? <section>{control}</section> : <div>{control}</div>
+    }
+    const view = render(<Lane phone={false} />)
+    const opener = () => screen.getByRole('button', { name: /health status/i })
+    fireEvent.click(opener())
+    screen.getByRole('dialog').querySelector<HTMLElement>('input, button')!.focus()
+    view.rerender(<Lane phone />)
+    expect(opener()).toHaveFocus()
+  })
+})

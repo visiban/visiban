@@ -242,6 +242,7 @@ export default function Navbar({ user, breadcrumb, onLogout, primaryAction, sear
 drawer && (
           <button
             ref={drawer.menuButtonRef}
+            data-focus-key="nav-menu"
             data-focus-fallback={phoneBoard ? "account-menu" : undefined}
             type="button"
             onClick={drawer.toggle}
@@ -307,6 +308,7 @@ drawer && (
               actually do there. */}
           <button
             type="button"
+            data-focus-key="search"
             onClick={() => window.dispatchEvent(new CustomEvent("visiban:open-palette"))}
             aria-label={searchLabel.ariaLabel}
             title={searchLabel.title}

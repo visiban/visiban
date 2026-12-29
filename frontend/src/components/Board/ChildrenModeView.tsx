@@ -1121,6 +1121,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
             <span role="alert" className={copiedHere && !copiedLane.ok ? "text-xs text-danger" : "sr-only"}>{copiedHere && !copiedLane.ok ? "Couldn't copy the link" : null}</span>
             <OverflowMenu
               ariaLabel={`Actions for swimlane "${lane.name}"`}
+              triggerFocusKey={`lane-${lane.id}`}
               triggerClassName={`${FOCUS} inline-flex items-center justify-center min-w-11 sm:[@media(pointer:fine)]:min-w-8 ${tgt} rounded text-fg-secondary hover:text-fg hover:bg-surface-hover`}
               items={menuItems}
             />

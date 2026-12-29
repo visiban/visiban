@@ -5592,6 +5592,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <Tooltip content={`Activity (${formatShortcut({ mod: true, key: "\\" })})`}>
         <button type="button"
           ref={activityButtonRef}
+          data-focus-key="activity"
           onClick={() => setDrawerOpen((v) => !v)}
           aria-pressed={drawerOpen}
           aria-label="Activity"
@@ -6654,7 +6655,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="children-view-announcement">{childrenAnnouncement}</div>
 
       {childrenMode ? (
-        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
+        <div data-board-mode-region data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
         {/* The Activity drawer opens over Children mode as it does over the grid (#2763). */}
         {childrenNote && (
           <p role="note" data-testid="children-ignored-filters" className="px-3 max-[599px]:px-4 py-1 text-xs text-fg-secondary border-b border-line bg-surface break-words">
@@ -6710,7 +6711,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {activityDrawer}
         </div>
       ) : matrixMode ? (
-        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
+        <div data-board-mode-region data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} className="flex-1 flex flex-col min-h-0 focus:outline-none">
         <SectionErrorBoundary section="Matrix">
           <DimensionMatrixView
             board={board}
@@ -6732,7 +6733,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </SectionErrorBoundary>
         </div>
       ) : relationsMode ? (
-        <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
+        <div data-board-mode-region data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} className="relative flex-1 flex flex-col min-h-0 focus:outline-none">
         <SectionErrorBoundary section="Relations view">
           <RelationsView
             key={board.id}
@@ -6766,7 +6767,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 relative overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+        <div ref={setScrollEl} data-board-scroll data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 relative overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
           data-header-variant={headerWithSubLine ? "sub-line" : headerWithStaleLine ? "stale-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the

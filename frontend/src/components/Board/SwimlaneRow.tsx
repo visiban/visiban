@@ -524,6 +524,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         data-swimlane-id={swimlane.id}
         // #2928 — the lane a Go to lane jump scrolls to (cells also carry data-swimlane-id).
         data-lane-row={swimlane.id}
+        // #3630 — a control here that the phone board has no match for hands its focus to the lane.
+        data-focus-group={`lane-${swimlane.id}`}
         onMouseEnter={onHoverEnter}
         onMouseLeave={onHoverLeave}
       >
@@ -575,6 +577,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           <button type="button"
             // #2928 — a Go to lane jump (picker, J / K) lands focus here: every band has it, for every role.
             data-lane-jump-target={swimlane.id}
+            data-focus-fallback={`lane-${swimlane.id}`}
             onClick={onToggleCollapse}
             className="relative inline-flex items-center justify-center w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 text-fg-secondary hover:text-fg transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
             aria-expanded={!collapsed}
@@ -662,6 +665,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 entityKind="swimlane"
                 mode="detailed"
                 entityName={swimlane.name}
+                focusKey={`lane-health-${swimlane.id}`}
                 parentName={null}
                 canEdit={isAdmin}
                 scope="lane"
@@ -686,6 +690,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 entityKind="swimlane"
                 mode="detailed"
                 entityName={swimlane.name}
+                focusKey={`lane-health-${swimlane.id}`}
                 parentName={null}
                 canEdit
                 trigger="icon"
@@ -754,6 +759,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
           >
             <OverflowMenu
               ariaLabel={`Actions for swimlane "${swimlane.name}"`}
+              triggerFocusKey={`lane-${swimlane.id}`}
               triggerClassName={`inline-flex items-center justify-center min-w-6 min-h-6 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded shrink-0 text-fg-tertiary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${menuOpen ? "text-info-on-tint bg-info/10" : ""}`}
               externalOpen={menuOpen}
               onExternalOpenChange={setMenuOpen}

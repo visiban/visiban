@@ -205,6 +205,7 @@ function PhoneLaneHealth({ lane, boardId, isAdmin, autoEnabled, onSwimlaneUpdate
         entityKind="swimlane"
         mode="detailed"
         entityName={lane.name}
+        focusKey={`lane-health-${lane.id}`}
         parentName={null}
         canEdit={isAdmin}
         scope="lane"
@@ -490,7 +491,7 @@ export default function PhoneBoard({
   const editLane = swimlanes.find((l) => l.id === editingLane) ?? null;
 
   return (
-    <div data-testid="phone-board" className="flex flex-col gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0">
+    <div data-testid="phone-board" data-focus-group={`column-${column.id}`} className="flex flex-col gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0">
       <div
         role="tablist"
         aria-label="Columns"
@@ -516,6 +517,7 @@ export default function PhoneBoard({
               aria-label={`${col.name}, ${n} ${n === 1 ? "card" : "cards"}${colOver ? ", over limit" : ""}${isCommitment ? ", commitment point" : ""}`}
               data-phone-column={col.id}
               data-focus-fallback={`column-${col.id}`}
+              data-focus-group={`column-${col.id}`}
               onClick={() => selectColumn(col.id)}
               className={`relative shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                 on ? "border-info bg-primary/20 text-fg font-semibold" : "border-line bg-surface text-fg-secondary hover:border-line-strong"
@@ -666,6 +668,7 @@ export default function PhoneBoard({
             <button
               type="button"
               data-testid="phone-column-actions-toggle"
+              data-focus-key={`column-${column.id}`}
               data-tour-step="column-menu"
               aria-label={`Column actions for ${column.name}`}
               aria-expanded={columnActionsOpen}
@@ -678,7 +681,7 @@ export default function PhoneBoard({
           )}
           {/* #2913 AC-14: members read the column settings where admins edit them. */}
           {!isAdmin && (
-            <button type="button" data-testid="phone-column-details" data-tour-step="column-menu" aria-label={`Column details for ${column.name}`} aria-haspopup="dialog" onClick={() => setDetailsOpen(true)} className={ACTION_BTN}>
+            <button type="button" data-testid="phone-column-details" data-focus-key={`column-${column.id}`} data-tour-step="column-menu" aria-label={`Column details for ${column.name}`} aria-haspopup="dialog" onClick={() => setDetailsOpen(true)} className={ACTION_BTN}>
               Column details
             </button>
           )}
@@ -767,7 +770,7 @@ export default function PhoneBoard({
             <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} userTimezone={userTimezone} full />
           );
           return (
-            <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" className="flex flex-col gap-2">
+            <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" data-focus-group={`lane-${lane.id}`} className="flex flex-col gap-2">
               {/* The band: tinted, one collapse target (the first line, 44px), then a second
                   line of fields and stats. The second line sits outside the button because a
                   URL field is a link and the "Show N more" toggle is a button, and neither may nest in a button. */}
@@ -778,6 +781,7 @@ export default function PhoneBoard({
               >
                 <button
                   type="button"
+                  data-focus-fallback={`lane-${lane.id}`}
                   aria-expanded={!collapsed}
                   aria-label={`${collapsed ? "Expand" : "Collapse"} lane ${lane.name}${newLaneIds?.has(lane.id) ? ", new lane" : ""}, ${laneCards.length} here`}
                   onClick={() => onToggleSwimlane(lane.id)}
@@ -861,6 +865,7 @@ export default function PhoneBoard({
                       <button
                         type="button"
                         data-testid="phone-lane-actions-toggle"
+                        data-focus-key={`lane-${lane.id}`}
                         className={ACTION_BTN}
                         aria-label={`Lane actions for ${lane.name}`}
                         aria-expanded={laneActionsOpen}
