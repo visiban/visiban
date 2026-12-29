@@ -217,6 +217,14 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - Dropping it brings back the pre-1.3 behavior: a cache outage reads as no session, REST answers `401`, the web app signs the user out and the session cookie is deleted.
     - There is no system check for it, so this bullet is the only guard.
 
+- `MIDDLEWARE` must keep `visiban.middleware.CsrfCookieDomainMiddleware`, after `django.middleware.csrf.CsrfViewMiddleware`, which reads the incoming CSRF cookie and writes the outgoing one (since 1.3).
+    - With `CSRF_COOKIE_DOMAIN` set (or recently unset), it sends the CSRF cookie with `GET /api/v1/auth/user/`, so a session that began before the change can still write.
+    - There is no system check for it.
+
+- `MIDDLEWARE` must keep `accounts.middleware.LegacyTokenDeprecationMiddleware` (since 1.3). It has no ordering requirement; the shipped settings list it last.
+    - It adds the `Deprecation` and `Link` headers to responses to a legacy (unscoped) personal access token.
+    - There is no system check for it.
+
 - `EXCEPTION_HANDLER` must stay `visiban.exceptions.api_exception_handler` (#2073), or an override must chain to it. It answers the upload-limit errors Django raises outside a parser (a query string over `DATA_UPLOAD_MAX_NUMBER_FIELDS`, a `request.body` read over `DATA_UPLOAD_MAX_MEMORY_SIZE`) with the documented JSON `400`; dropping it returns those to an HTML `400` on every view, enterprise ones included.
 
 ```python

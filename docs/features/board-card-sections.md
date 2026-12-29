@@ -55,9 +55,9 @@ Both answers act only on the weight limits that were enforced. With **Enforce we
 
 Card weights are kept either way. After a switch to card counts, turning **Weight** back on asks **Restore the N weight limits?**:
 
-- **Restore** puts weight enforcement back as it was, and the kept weight limits that were enforced apply again. The card-count limits the switch set stay and are never overwritten; change them in column and swimlane settings. If **Enforce weight limits** was off before the switch, it stays off.
+- **Restore** puts weight enforcement back as it was, and the kept weight limits that were enforced apply again. The card-count limits the switch set stay and are never overwritten; change them in column and swimlane settings. If **Enforce weight limits** was off before the switch, it stays off, except on an imported board: there, **Restore** turns it on.
 - **Keep card counts** just shows weight again.
 
 Turning **Enforce weight limits** on in **Rules & limits** also ends the switch: every weight limit applies and the Weight section turns back on in the same change. A board whose weight enforcement was simply off is never offered a restore.
 
-A JSON [export](export-import.md#board-settings-in-a-json-export) carries the switch, so an imported board can still restore its limits. Each outcome is one change, recorded in the board's setting history with every limit it set or removed. Only board admins can choose; the API is [`/boards/{id}/weight-limits/`](../api/boards.md).
+A JSON [export](export-import.md#board-settings-in-a-json-export) carries the switch, so an imported board can still restore its limits. Restoring on an imported board turns **Enforce weight limits** on, so every column and swimlane weight limit is enforced again, because the file does not say whether only a swimlane's own limit was enforced before the switch. Each outcome is one change, recorded in the board's setting history with every limit it set or removed. Only board admins can choose; the API is [`/boards/{id}/weight-limits/`](../api/boards.md).
