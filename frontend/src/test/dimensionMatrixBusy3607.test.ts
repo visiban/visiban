@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const getDimensionMatrix = vi.hoisted(() => vi.fn())
 vi.mock('../api/boards', () => ({ getDimensionMatrix }))
 
-import { useDimensionMatrix } from '../hooks/useDimensionMatrix'
+import { RETRY_JITTER_MS, useDimensionMatrix } from '../hooks/useDimensionMatrix'
 import { BOARD_ORDER } from '../utils/dimensionMatrix'
 
 const query = { sort: BOARD_ORDER, group: 'none' as const, seg: {} }
@@ -19,8 +19,8 @@ const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms
 const mount = () => renderHook(({ k }) => useDimensionMatrix(1, query, k), { initialProps: { k: 0 } })
 
 describe('useDimensionMatrix on a busy server', () => {
-  beforeEach(() => { vi.useFakeTimers(); getDimensionMatrix.mockReset() })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => { vi.useFakeTimers(); getDimensionMatrix.mockReset(); vi.spyOn(Math, 'random').mockReturnValue(0) })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
   it('stays loading on the first read and shows the rows once the retry answers', async () => {
     getDimensionMatrix.mockRejectedValueOnce(busy).mockResolvedValueOnce(page(1, 2))
@@ -31,6 +31,32 @@ describe('useDimensionMatrix on a busy server', () => {
     await flush(1)
     expect(result.current.status).toBe('ready')
     expect(result.current.rows).toHaveLength(2)
+  })
+
+  it('adds a random delay on top of Retry-After', async () => {
+    vi.mocked(Math.random).mockReturnValue(0.5)
+    getDimensionMatrix.mockRejectedValueOnce(busy).mockResolvedValueOnce(page(1, 2))
+    mount()
+    await flush(10_000 + RETRY_JITTER_MS / 2 - 1)
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(1)
+    await flush(1)
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks the kept rows as possibly out of date until a read succeeds', async () => {
+    getDimensionMatrix.mockResolvedValueOnce(page(1, 2))
+    const { result, rerender } = mount()
+    await flush()
+    getDimensionMatrix.mockRejectedValue(busy)
+    rerender({ k: 1 })
+    await flush(5_000)
+    expect(result.current.stale).toBe(false)
+    await flush(5_000)
+    expect(result.current.stale).toBe(true)
+    getDimensionMatrix.mockResolvedValue(page(1, 2))
+    rerender({ k: 2 })
+    await flush()
+    expect(result.current.stale).toBe(false)
   })
 
   it('offers the error state after a second refusal, or at once past the time limit', async () => {

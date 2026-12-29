@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelableWait, withAnalyticsBusyRetry } from "../api/analyticsErrors";
+import { analyticsErrorKind, cancelableWait, withAnalyticsBusyRetry, type AnalyticsErrorKind } from "../api/analyticsErrors";
 import { getDimensionMatrix } from "../api/boards";
 import type { DimensionMatrix, DimensionMatrixRow } from "../types";
 import { matrixQueryParams, type MatrixQuery } from "../utils/dimensionMatrix";
@@ -7,9 +7,15 @@ import { matrixQueryParams, type MatrixQuery } from "../utils/dimensionMatrix";
 /** The most rows one live re-read asks for (the endpoint's page-size cap). */
 const READ_WINDOW = 200;
 
+/** The most a retry waits on top of Retry-After. */
+export const RETRY_JITTER_MS = 5_000;
+
+/** Every viewer of a board is told the same Retry-After, so a random delay on top spreads their retries. */
+const waitWithJitter = (ms: number, signal?: AbortSignal) => cancelableWait(ms + Math.random() * RETRY_JITTER_MS, signal);
+
 /** The read takes an analytics slot (#3607): a busy server is asked once more after Retry-After, quietly. */
 const readMatrix = (boardId: number, params: () => URLSearchParams, signal: AbortSignal) =>
-  withAnalyticsBusyRetry(() => getDimensionMatrix(boardId, params(), signal), cancelableWait, signal);
+  withAnalyticsBusyRetry(() => getDimensionMatrix(boardId, params(), signal), waitWithJitter, signal);
 
 export type MatrixStatus = "loading" | "ready" | "error";
 
@@ -23,6 +29,11 @@ export interface DimensionMatrixState {
   moreStatus: "idle" | "loading" | "error";
   loadMore: () => void;
   retry: () => void;
+  /** Why the first read, and why a further page, failed: decides the copy and whether a retry is offered. */
+  errorKind: AnalyticsErrorKind;
+  moreErrorKind: AnalyticsErrorKind;
+  /** The last live re-read failed, so the rows on screen may be out of date. The next successful read clears it. */
+  stale: boolean;
 }
 
 /**
@@ -38,6 +49,9 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
   const [data, setData] = useState<Omit<DimensionMatrix, "rows"> | null>(null);
   const [moreStatus, setMoreStatus] = useState<"idle" | "loading" | "error">("idle");
   const [attempt, setAttempt] = useState(0);
+  const [errorKind, setErrorKind] = useState<AnalyticsErrorKind>("other");
+  const [moreErrorKind, setMoreErrorKind] = useState<AnalyticsErrorKind>("other");
+  const [stale, setStale] = useState(false);
   const moreAbort = useRef<AbortController | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
@@ -62,6 +76,7 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
       }, ctrl.signal)
         .then(({ rows: page, ...rest }) => {
           if (ctrl.signal.aborted) return;
+          setStale(false);
           setRows((prev) => {
             const fresh = new Map(page.map((r) => [r.id, r]));
             // Past the re-read size (200 rows at most) the rows beyond it are not in `fresh`: update in place and keep
@@ -76,7 +91,9 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
           // loaded; the refreshed page's cursor would send "Show more" back over rows already shown.
           setData((prev) => (rowsRef.current.length > size && prev ? { ...rest, next_cursor: prev.next_cursor } : rest));
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!ctrl.signal.aborted) setStale(true);
+        });
       return () => ctrl.abort();
     }
     moreAbort.current?.abort();
@@ -87,10 +104,13 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
         if (ctrl.signal.aborted) return;
         setRows(page);
         setData(rest);
+        setStale(false);
         setStatus("ready");
       })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setStatus("error");
+      .catch((error: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setErrorKind(analyticsErrorKind(error));
+        setStatus("error");
       });
     return () => ctrl.abort();
   }, [boardId, key, refreshKey, schemaKey, attempt, enabled]);
@@ -108,8 +128,10 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
         setData(rest);
         setMoreStatus("idle");
       })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setMoreStatus("error");
+      .catch((error: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setMoreErrorKind(analyticsErrorKind(error));
+        setMoreStatus("error");
       });
   }, [boardId, data?.next_cursor, moreStatus]);
 
@@ -118,5 +140,5 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { status, rows, data, moreStatus, loadMore, retry };
+  return { status, rows, data, moreStatus, loadMore, retry, errorKind, moreErrorKind, stale };
 }

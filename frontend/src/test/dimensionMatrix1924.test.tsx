@@ -619,6 +619,35 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(await screen.findByText('Fix login')).toBeInTheDocument()
   })
 
+  it.each([['desktop', false], ['phone', true]])('offers no Try again past the time limit (%s)', async (_name, phone) => {
+    getDimensionMatrix.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout' }, headers: {} } })
+    renderMatrix({ phone })
+    expect(await screen.findByText(/This took longer than the server allows\. Ask your administrator\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it.each([['desktop', false], ['phone', true]])('says the kept rows may be out of date when a live re-read fails (%s)', async (_name, phone) => {
+    const view = (key: number) => <StatefulMatrix phone={phone} refreshKey={key} />
+    const { rerender } = render(view(0))
+    await screen.findByText('Fix login')
+    expect(screen.getByTestId('matrix-stale')).toHaveTextContent('')
+    getDimensionMatrix.mockRejectedValueOnce(new Error('down'))
+    rerender(view(1))
+    await waitFor(() => expect(screen.getByTestId('matrix-stale')).toHaveTextContent('These cards may be out of date.'))
+    expect(screen.getByText('Fix login')).toBeInTheDocument()
+    rerender(view(2))
+    await waitFor(() => expect(screen.getByTestId('matrix-stale')).toHaveTextContent(''))
+  })
+
+  it.each([['desktop', false], ['phone', true]])('offers no Retry for a further page past the time limit (%s)', async (_name, phone) => {
+    renderMatrix({ phone })
+    await screen.findByText('Fix login')
+    getDimensionMatrix.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout' }, headers: {} } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+    expect(await screen.findByText(/This took longer than the server allows/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Retry|Show 50 more)$/ })).toBeNull()
+  })
+
   it('leaves Enter on a header count button to the button: it toggles its segment and opens no peek (#1924 ux-review)', async () => {
     renderMatrix()
     await screen.findByText('Fix login')

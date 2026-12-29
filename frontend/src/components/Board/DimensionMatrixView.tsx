@@ -7,6 +7,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { getInitials } from "../Common/avatarText";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { useDimensionMatrix } from "../../hooks/useDimensionMatrix";
+import { analyticsErrorMessage, analyticsErrorRetryable, type AnalyticsErrorKind } from "../../api/analyticsErrors";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import {
   ageText, BOARD_ORDER, cellAgeDays, cellLabel, cellLocks, cellShowsOwner, cellStateName, COUNT_SEGMENTS, countsLine,
@@ -150,7 +151,7 @@ export default function DimensionMatrixView({
   // Quick filters and a column's stale filter only narrow Cards view (#3495), so without them this view shows more.
   const mayLeaveOut = query.join === "or" && appliedCardFilter && ignoredFilters.some((f) => f !== MATRIX_LANE_CAP_NOTE && !isQuickFilterName(f));
   const mayInclude = !mayLeaveOut || ignoredFilters.some((f) => f === MATRIX_LANE_CAP_NOTE || isQuickFilterName(f));
-  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
+  const { status, rows, data, moreStatus, loadMore, retry, errorKind, moreErrorKind, stale } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
   const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);
@@ -430,6 +431,10 @@ export default function DimensionMatrixView({
         </p>
       )}
 
+      <p role="status" data-testid="matrix-stale" className={stale && status === "ready" ? "px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface" : "sr-only"}>
+        {stale && status === "ready" ? "Could not refresh. These cards may be out of date." : null}
+      </p>
+
       {keyVisible && <MatrixKey />}
 
       {phone ? (
@@ -449,6 +454,8 @@ export default function DimensionMatrixView({
           ownerInitials={ownerInitials}
           onOpenCard={onOpenCard}
           onRetry={retry}
+          errorKind={errorKind}
+          moreErrorKind={moreErrorKind}
           hasMore={!!data?.next_cursor}
           moreStatus={moreStatus}
           onMore={requestMore}
@@ -532,9 +539,9 @@ export default function DimensionMatrixView({
         <div role="alert" data-testid={(status === "error") ? "matrix-error" : undefined} className={(status === "error") ? "flex flex-col items-center gap-2 p-8 text-center" : "sr-only"}>
           {(status === "error") ? (
             <>
-              <p className="text-sm font-semibold text-fg">Couldn&apos;t load the matrix</p>
+              <p className="text-sm font-semibold text-fg">{analyticsErrorMessage(errorKind, { noPeriod: true }) ?? "Couldn't load the matrix"}</p>
               <div className="flex gap-2">
-                <button type="button" className={SECONDARY} onClick={retry}>Try again</button>
+                {analyticsErrorRetryable(errorKind) && <button type="button" className={SECONDARY} onClick={retry}>Try again</button>}
                 <button type="button" className={QUIET} onClick={onBackToCards}>Back to Cards view</button>
               </div>
             </>
@@ -546,8 +553,8 @@ export default function DimensionMatrixView({
             <div role="alert" className={moreStatus === "error" ? "flex items-center gap-2 text-sm text-fg-secondary" : "sr-only"}>
               {moreStatus === "error" ? (
                 <>
-                  Couldn&apos;t load more cards.
-                  <button type="button" className={SECONDARY} onClick={requestMore}>Retry</button>
+                  {analyticsErrorMessage(moreErrorKind, { noPeriod: true }) ?? "Couldn't load more cards."}
+                  {analyticsErrorRetryable(moreErrorKind) && <button type="button" className={SECONDARY} onClick={requestMore}>Retry</button>}
                 </>
               ) : null}
             </div>
@@ -895,7 +902,7 @@ const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "", open: "
  * The phone matrix (#1924 "Phone"): dimension chips pick the one in focus; each card shows that dimension's cell in
  * full and the others as text marks (a check done, ○ open, – n/a, ◎ not set). Tapping a card opens its card detail.
  */
-function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, hasMore, moreStatus, onMore }: {
+function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, errorKind, moreErrorKind, hasMore, moreStatus, onMore }: {
   dims: CustomFieldDefinition[];
   focusId: number | null;
   onFocusDim: (id: number) => void;
@@ -910,6 +917,8 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
   ownerInitials: (id: number | null) => string | null;
   onOpenCard: (id: number) => void;
   onRetry: () => void;
+  errorKind: AnalyticsErrorKind;
+  moreErrorKind: AnalyticsErrorKind;
   hasMore: boolean;
   moreStatus: "idle" | "loading" | "error";
   onMore: () => void;
@@ -939,8 +948,8 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
       <div role="alert" className={(status === "error") ? "px-4 py-3 flex items-center gap-2 text-sm text-fg" : "sr-only"}>
         {(status === "error") ? (
           <>
-            Couldn&apos;t load the matrix
-            <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>
+            {analyticsErrorMessage(errorKind, { noPeriod: true }) ?? "Couldn't load the matrix"}
+            {analyticsErrorRetryable(errorKind) && <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>}
           </>
         ) : null}
       </div>
@@ -992,9 +1001,13 @@ function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, count
       </ul>
       {status === "ready" && hasMore && (
         <div className="px-4 pb-4">
-          <button type="button" className={SECONDARY} onClick={onMore} disabled={moreStatus === "loading"}>
-            {moreStatus === "error" ? "Retry" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
-          </button>
+          {moreStatus === "error" && !analyticsErrorRetryable(moreErrorKind) ? (
+            <p role="alert" className="text-sm text-fg-secondary">{analyticsErrorMessage(moreErrorKind, { noPeriod: true })}</p>
+          ) : (
+            <button type="button" className={SECONDARY} onClick={onMore} disabled={moreStatus === "loading"}>
+              {moreStatus === "error" ? "Retry" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
+            </button>
+          )}
         </div>
       )}
     </div>
