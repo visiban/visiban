@@ -315,7 +315,7 @@ class BlockRowsCountTests(FlowFixture):
         flow = flow_metrics.load_board_flow(self.board, now=self.now)
         with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
             with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
-                both = flow_metrics.blocked_time_and_summary(flow, last)
+                both = (flow_metrics.blocked_time(flow, last), flow_metrics.blocked_summary(flow, last))
             self.assertEqual(ticket.movements, 3)
         self.assertEqual(both, (flow_metrics.blocked_time(flow, last), flow_metrics.blocked_summary(flow, last)))
 

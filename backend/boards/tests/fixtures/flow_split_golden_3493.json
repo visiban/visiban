@@ -1109,43 +1109,6 @@
   "truncated": false
  },
  "mcp_board_flow_metrics": {
-  "blocked": {
-   "blocks_per_column": {
-    "Backlog": 0,
-    "Build": 0,
-    "Done": 0,
-    "Publish": 1,
-    "Verify": 0
-   },
-   "days_per_column": {
-    "Backlog": 0.0,
-    "Build": 0.0,
-    "Done": 0.0,
-    "Publish": 2.0,
-    "Verify": 0.0
-   },
-   "reason_count": 1,
-   "seconds_per_column": {
-    "Backlog": 0,
-    "Build": 0,
-    "Done": 0,
-    "Publish": 172800,
-    "Verify": 0
-   },
-   "top_reasons": [
-    {
-     "count": 1,
-     "reason": "Vendor",
-     "total_days": 2.0,
-     "total_seconds": 172800
-    }
-   ],
-   "total": {
-    "blocks": 1,
-    "days": 2.0,
-    "seconds": 172800
-   }
-  },
   "blocked_summary": {
    "blocked_now": 0,
    "columns": [

@@ -54,6 +54,6 @@ class McpBlockedReasonCountTests(McpFlowFixture):
                 card=card, board=self.board, column=self.doing, reason=f"Reason {n}",
                 blocked_at=self.ago(10 - n * 0.1), unblocked_at=self.ago(9.95 - n * 0.1),
             )
-        blocked = self.call("board_flow_metrics", board_id=self.board.id)["blocked"]
-        self.assertEqual(len(blocked["top_reasons"]), flow_metrics.TOP_BLOCK_REASONS)
+        blocked = self.call("board_flow_metrics", board_id=self.board.id)["blocked_summary"]
+        self.assertEqual(len(blocked["reasons"]), flow_metrics.TOP_BLOCK_REASONS)
         self.assertEqual(blocked["reason_count"], flow_metrics.TOP_BLOCK_REASONS + 2)

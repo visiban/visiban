@@ -2838,8 +2838,8 @@ def _reason_key(reason):
 
 
 @_section
-def blocked_time(flow, flow_range, intervals=None):
-    """Blocked time per column name and the most common reasons, for ``/analytics/`` and MCP (#1149).
+def blocked_time(flow, flow_range):
+    """Blocked time per column name and the most common reasons, for ``/analytics/`` (#1149).
 
     Time is attributed to the column the card was in when it was blocked
     (``CardBlock.column``), by identity and never by name: a column deleted and
@@ -2851,7 +2851,7 @@ def blocked_time(flow, flow_range, intervals=None):
     merges no two live columns. Each per-column ``days`` is rounded on its own,
     so they need not add up to ``total.days``; ``seconds_per_column`` sums
     exactly (#2297). Reasons rank by block count here; ``blocked_summary``
-    (``metrics/blocked``) ranks by time, and MCP serves both.
+    (``metrics/blocked``, and MCP) ranks by time.
 
     Rows are summed in Python rather than in SQL because of the reason clustering.
     The row count is the blocks overlapping the range on one board, which stays
@@ -2863,9 +2863,7 @@ def blocked_time(flow, flow_range, intervals=None):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    if intervals is None:
-        intervals = _block_intervals(flow, flow_range)
-    for _card_id, column_id, reason, seconds in intervals:
+    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
         total_seconds += seconds
         total_blocks += 1
         name = col_id_to_name.get(column_id)
@@ -2917,7 +2915,7 @@ def _live_wip(flow):
 
 
 @_section
-def blocked_summary(flow, flow_range, intervals=None):
+def blocked_summary(flow, flow_range):
     """Blocked time for the Analytics redesign: by column uid and by reason, unrounded (#2260).
 
     The same intervals as ``blocked_time``, keyed by ``column_uid`` rather than
@@ -2928,9 +2926,7 @@ def blocked_summary(flow, flow_range, intervals=None):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    if intervals is None:
-        intervals = _block_intervals(flow, flow_range)
-    for _card_id, column_id, reason, seconds in intervals:
+    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
         total_seconds += seconds
         total_blocks += 1
         if column_id in per_column:
@@ -2959,17 +2955,6 @@ def blocked_summary(flow, flow_range, intervals=None):
         ],
         "reason_count": len(reasons),
     }
-
-
-@_section
-def blocked_time_and_summary(flow, flow_range):
-    """``(blocked_time, blocked_summary)`` from one read of the blocks, for a caller serving both (MCP).
-
-    ``_range_block_spans`` keeps the read on the flow, so the rows are charged
-    once against the request's size limit; this also builds one list for both.
-    """
-    intervals = list(_block_intervals(flow, flow_range))
-    return blocked_time(flow, flow_range, intervals), blocked_summary(flow, flow_range, intervals)
 
 
 def _blocked_seconds_in_progress(flow, in_progress, intervals=None):
