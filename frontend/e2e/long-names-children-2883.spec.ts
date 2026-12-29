@@ -97,7 +97,7 @@ async function openChildrenTab(page: Page, empty = false) {
   return tab
 }
 
-for (const width of [320, 390]) {
+for (const width of [320, 390, 1280]) {
   test(`the Children tab wraps unbroken board, column and lane names at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const tab = await openChildrenTab(page)
