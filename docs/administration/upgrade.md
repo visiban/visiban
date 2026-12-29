@@ -425,12 +425,12 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "`HEAD` requests are answered as `GET`"
     A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
 
-### Upgrading to 1.2.x
-
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 
     A CSV import is also refused when its header line has more than 100 columns. A board's own export has at most 60; a wider file from another tool imports once you remove the columns you do not need.
+
+### Upgrading to 1.2.x
 
 !!! note "Four environment variables from the 1.2 pre-releases were renamed (old names still work)"
     If you ran a 1.2 alpha or beta, four names it introduced changed before GA to follow the
