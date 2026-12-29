@@ -113,7 +113,8 @@ describe('hints while the setting is off', () => {
   })
 })
 
-// A new single-key handler or hint must follow the setting too. These read the source, so they cover every surface.
+// A new single-key handler or hint must follow the setting too. These read the source and check the shapes below only:
+// key text built another way (a tooltip string, say) is not seen.
 describe('every single-key handler and hint follows the setting', () => {
   const SRC = join(__dirname, '..')
   const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
@@ -136,5 +137,22 @@ describe('every single-key handler and hint follows the setting', () => {
 
   it('no aria-keyshortcuts names a single key unconditionally', () => {
     expect(files.filter((f) => /aria-keyshortcuts="[^"]"/.test(f.text)).map((f) => f.path)).toEqual([])
+    const expressions = files.flatMap((f) => f.text.split('\n')
+      .flatMap((line) => line.match(/aria-keyshortcuts=\{.*/g) ?? [])
+      // formatShortcut builds a modifier chord, which the setting does not cover.
+      .filter((e) => /["`] ?[!-~]["`]/.test(e) && !e.includes('formatShortcut({ mod: true'))
+      .map((e) => ({ path: f.path, e })))
+    expect(expressions.length).toBeGreaterThan(8)
+    expect(expressions.filter(({ e }) => !e.includes('singleKeys'))).toEqual([])
+  })
+
+  it('a literal <kbd> key sits in a block gated on the setting', () => {
+    // The gate opens on the same line or one of the two above it.
+    const hints = files.flatMap((f) => f.text.split('\n').flatMap((line, i, lines) =>
+      /<kbd[^>]*>[!-~]<\/kbd>/.test(line) && !line.trim().startsWith('/*')
+        ? [{ path: f.path, line: i + 1, gated: lines.slice(Math.max(0, i - 2), i + 1).join('\n').includes('singleKeys &&') }]
+        : []))
+    expect(hints.length).toBeGreaterThan(2)
+    expect(hints.filter((h) => !h.gated)).toEqual([])
   })
 })
