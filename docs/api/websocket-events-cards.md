@@ -110,7 +110,7 @@ A child board here is a board whose cards are linked as children of cards on thi
 - **`card.extension_changed`, who receives it:** Only subscribers whose board role is at or above the extension's `min_role`, so the frame tells nobody below that role anything. The card's history, which every reader of the card sees, still shows that an extension was edited, and by whom. An extension may still hide its section from you, and then the re-read shows no change. The frame never names the extension, a field or a value.
 - **`card.extension_changed`, delivery:** Frame only, with no `event_id`. It is never written to the [change feed](events.md) and no [webhook](webhooks.md) delivers it, so re-read the sections after a reconnect.
 - **`card.extension_changed`, own edits:** The editor's own sockets receive it too.
-- Experimental, like the extension endpoints.
+- **`card.extension_changed`, stability:** The event name is frozen, like every WebSocket event name. The extension sections it tells you to re-read are experimental, like [their endpoints](card-relations.md#get-apiv1boardsboard_idcardsidextensions).
 
 !!! note "Entry override fields on card objects (since 1.3)"
 
