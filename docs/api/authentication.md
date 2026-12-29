@@ -380,6 +380,8 @@ Tokens created before 1.2 retain the old behavior here and can still mint and re
 
 A few account-security operations ignore token scopes entirely: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
 
+*(1.2.1+)* Creating or rotating a board's public share link (`POST /api/v1/boards/{id}/share/`) also needs a browser session: a token request gets `403` with `code: "session_required"`. A `write` token can still revoke the link with `DELETE`. See [Board sharing](boards.md#board-sharing).
+
 ### Scopes never widen access
 
 A scope can only narrow what a token may do. Board membership, role, and site-administrator checks all still apply. An `admin`-scoped token on an account that is not a site administrator reaches no admin endpoint.

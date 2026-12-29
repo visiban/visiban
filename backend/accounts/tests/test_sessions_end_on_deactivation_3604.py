@@ -166,6 +166,13 @@ class OtherWritesKeepSessionsTests(_Base):
         early.save()
         self.assertEqual(self.session.get(ME).status_code, 401)
 
+    def test_a_save_that_does_not_write_is_active_ends_nothing(self):
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        early = self.reload()
+        User.objects.filter(pk=self.user.pk).update(is_active=True)
+        early.save(update_fields=["is_superuser"])
+        self.assertSignedIn()
+
     def test_a_stale_superuser_flag_is_not_judged_by_an_is_active_save(self):
         early = User.objects.get(pk=self.user.pk)
         User.objects.filter(pk=self.user.pk).update(

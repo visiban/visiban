@@ -821,6 +821,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         except IntegrityError:
             if not (self._identity_is_linked(sociallogin) or is_username_taken(sociallogin.user.username)):
                 raise
+            logger.info("OAuth signup lost to another sign-up for the same identity or username; rolled back.")
         self._redirect_with_error(request, "oauth_failed")
 
     def _save_invited_user(self, request, sociallogin, form):

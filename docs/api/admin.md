@@ -453,6 +453,8 @@ Update a user's account flags. Site admin only.
 
 Setting `is_active: false` also deletes the user's personal access tokens and API auth token and, *(1.2.1+)*, ends their browser sessions (so none of them comes back on reactivation) and revokes the user's pending invite links exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate): unused site invite links, pending board invites and active, unused group invite links (each affected board and group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. It also turns off every public [board share link](boards.md#board-sharing) the user enabled (each affected board receives a `board.updated` event). Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer (links where they are still a group admin by membership are kept). Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role (each affected board receives a `board.updated` event). Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
 
+*(1.2.1+)* Setting `is_active: true` on a deactivated account also ends any browser session it still has, so the user signs in again.
+
 > **Added in 1.2**
 
 Clearing `is_site_admin` revokes the user's unused site invite links. Site invite links create accounts only while their creator is an active site admin (see [`GET /api/v1/admin/invite-links/`](#get-apiv1admininvite-links)).

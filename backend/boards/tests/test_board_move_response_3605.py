@@ -59,9 +59,11 @@ class BoardMoveResponseTest(APITestCase):
         group_change.assert_called_once()
 
     def test_patch_group_answers_200(self):
-        self._assert_moved(lambda: self.client.patch(self.url, {"group": None}, format="json"))
+        group_change = self._assert_moved(lambda: self.client.patch(self.url, {"group": None}, format="json"))
+        group_change.assert_called_once()
 
     def test_put_group_answers_200(self):
-        self._assert_moved(
+        group_change = self._assert_moved(
             lambda: self.client.put(self.url, {"name": "Move me", "group": None}, format="json")
         )
+        group_change.assert_called_once()

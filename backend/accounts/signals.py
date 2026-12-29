@@ -62,7 +62,7 @@ def _connect_user_signals():
             "is_superuser", "is_active", "is_site_admin", "can_access_all_content"
         ).first()
         instance._prior_access_state = prior
-        if prior is not None:
+        if prior is not None and (update_fields is None or "is_active" in update_fields):
             instance._prior_is_active = prior["is_active"]
         if prior and prior["is_superuser"] and not instance.is_superuser:
             # Cleared here so a full save writes the flags in the same UPDATE
