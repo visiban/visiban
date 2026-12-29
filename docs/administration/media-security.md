@@ -96,22 +96,11 @@ If you changed `STORAGES` to keep attachments in a bucket, the settings below
 apply until you move them to a shared volume; see the
 [1.2.1 upgrade notes](upgrade.md#upgrading-to-121).
 
-Because every download still goes through the authenticated `ServeMediaView`
-(see [above](#authenticated-serving-not-a-bare-static-file-mount)) — Django's
-storage backend only changes where bytes are read from, not who can request
-them — most bucket-level hardening below is defense-in-depth, not the primary
-access control. `X-Accel-Redirect` only works for local files Nginx can read
-directly, so `USE_X_ACCEL_REDIRECT` has no effect once you switch to S3;
-Django streams every download itself via `FileResponse` after fetching it
-from the bucket.
-
 ### Block public access
 
 !!! warning
     Attachment files contain potentially sensitive user content. The storage
-    bucket **must not** be publicly accessible — `ServeMediaView`'s board
-    membership check is the only thing standing between a card attachment and
-    the internet if the bucket itself is public.
+    bucket **must not** be publicly accessible.
 
 - **AWS S3:** Enable "Block all public access" on the bucket.
 - **Google Cloud Storage:** Do not grant `allUsers` or `allAuthenticatedUsers` any role on the bucket.
@@ -143,10 +132,7 @@ account used by the Visiban backend. Example AWS S3 bucket policy:
 
 ### Disable CORS on the bucket
 
-Attachment downloads are always proxied through the application backend, never
-served directly from the bucket to the browser. There is no need to enable a
-permissive CORS policy on the bucket. If your infrastructure requires a CORS
-policy, restrict `AllowedOrigins` to your application's own domain.
+Do not add a permissive CORS policy to the bucket. If your infrastructure requires one, restrict `AllowedOrigins` to your application's own domain.
 
 ### Enable server-side encryption
 
