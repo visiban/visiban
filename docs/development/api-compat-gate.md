@@ -178,7 +178,9 @@ An operation documented as experimental (no stability promise until it graduates
 - **When to add an entry:** only for a surface the public docs already call experimental, with a tracking issue. Don't use it to get a pipeline green.
 - **Leaving experimental:** remove the entry **before** the baseline roll that should freeze the operation, and update the API doc's experimental notice in the same MR. Removing it after the roll leaves the operation permanently unfrozen.
 
-The only entries today are the Git Lens REST endpoints. The `lens_connection.*` WebSocket events and the `git_lens_enabled` user field are deliberately frozen (#1666) and aren't listed.
+`experimental.json` is the complete list of skipped operations; each entry names its issue and reason. The list covers paths only, so it says nothing about WebSocket event names or enum values.
+
+For Git Lens, the `lens_connection.*` WebSocket events and the `git_lens_enabled` user field are deliberately frozen (#1666) and aren't listed.
 
 ### The v1.2.0 baseline roll
 
