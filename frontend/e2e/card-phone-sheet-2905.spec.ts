@@ -254,17 +254,22 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
 test.describe('phone card sheet with a home-indicator inset (#3530)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   for (const demo of [false, true]) {
-    test(`the Card tab body is at least 55% of the sheet and the inset is padded once${demo ? ', shared demo' : ''}`, async ({ page }) => {
-      const dialog = await openCard(page, demo, { notch: true })
+  for (const comment of [false, true]) {
+    const label = `${comment ? ', one comment' : ''}${demo ? ', shared demo' : ''}`
+    test(`the Card tab body is at least 55% of the sheet and the inset is padded once${label}`, async ({ page }) => {
+      const dialog = await openCard(page, demo, { notch: true, comment })
       await expect(dialog.getByTestId('card-tab-composer')).toBeVisible()
+      // #3538: the echo line stays; the room comes from the pinned stack's spacing.
+      if (comment) await expect(dialog.getByTestId('card-tab-composer-echo')).toBeVisible()
       await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false')
       await expect.poll(() => bodyShare(dialog)).toBeGreaterThanOrEqual(0.55)
-      console.log(`#3530 body share notched 390x844 demo=${demo}: ${(await bodyShare(dialog)).toFixed(3)}`)
+      console.log(`#3538 body share notched 390x844 demo=${demo} comment=${comment}: ${(await bodyShare(dialog)).toFixed(3)}`)
       const composerPad = await dialog.getByTestId('card-tab-composer').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))
       const barPad = await dialog.getByTestId('card-phone-bar').evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))
       expect(composerPad).toBeLessThan(34)
       expect(barPad).toBeGreaterThanOrEqual(34)
     })
+  }
   }
 })
 
