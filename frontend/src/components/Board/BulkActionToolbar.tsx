@@ -511,7 +511,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
             text swap; conditionally mounting the region itself is unreliable. */}
         <span role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4 flex items-center min-w-0">
           {partialError && (
-            <span className="text-warning line-clamp-2 max-w-full sm:max-w-[20rem]" title={partialError}>{partialError}</span>
+            <span className="text-warning break-words min-w-0 max-w-full sm:max-w-[20rem]" title={partialError}>{partialError}</span>
           )}
         </span>
         {/* #2571: narrow the selection to the cards the entry requirements held,

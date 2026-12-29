@@ -7,7 +7,7 @@ const axiosErr = (status?: number, data: unknown = {}) =>
 describe('failureReason', () => {
   it('names the full column, swimlane or class when the body does (#3262)', () => {
     expect(failureReason(axiosErr(409, { code: 'wip_limit_exceeded', column_name: 'Doing' }))).toBe('"Doing" is at its limit')
-    expect(failureReason(axiosErr(409, { code: 'swimlane_weight_limit_exceeded', swimlane_name: 'East' }))).toBe('swimlane "East" is at its limit')
+    expect(failureReason(axiosErr(409, { code: 'swimlane_weight_limit_exceeded', swimlane_name: 'East' }))).toBe('swimlane "East" would go over its weight limit')
     expect(failureReason(axiosErr(409, { code: 'class_wip_limit_exceeded', column_name: 'Doing', class_name: 'Expedite' }))).toBe('"Doing" is at its Expedite limit')
   })
 

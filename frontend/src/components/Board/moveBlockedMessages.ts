@@ -199,7 +199,10 @@ export function limitFailureSummary(
   // A hard refusal decides the next step: nobody can move past it.
   const lead = refusals.find((r) => isHardLimit(r.code)) ?? refusals[0];
   if (names.length === 1) {
-    const clause = isClassLimit(lead) ? `${all[0].phrase} is at its ${lead.class_name} limit` : `${all[0].phrase} is at its limit`;
+    // A weight refusal can leave room for a lighter card, so it is not "at" the limit.
+    const clause = isClassLimit(lead) ? `${all[0].phrase} is at its ${lead.class_name} limit`
+      : refusals.every((r) => r.code.endsWith("weight_limit_exceeded")) ? `${all[0].phrase} would go over its weight limit`
+      : `${all[0].phrase} is at its limit`;
     return { clause, next: limitNextStep(lead, undefined, isAdmin) ?? "" };
   }
   if (kind === "class") return null;
