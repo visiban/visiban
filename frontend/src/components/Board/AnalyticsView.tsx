@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getBoardAnalytics } from "../../api/boards";
 import { agingStage } from "../../utils/agingTint";
+import { buildAnalyticsCsv } from "../../utils/analyticsCsv";
 
 interface StalledCard {
   id: number;
@@ -103,22 +104,7 @@ function saveViewMode(boardId: number, mode: ViewMode) {
 }
 
 function exportCsv(data: AnalyticsData, mode: ViewMode) {
-  const doneCols = new Set(data.done_columns ?? []);
-  const cols = data.columns.filter(c => !doneCols.has(c));
-  const modeLabel = mode === "age" ? "Current age" : `Throughput last ${data.days}d`;
-  const header = ["Swimlane", ...cols.map(c => `${modeLabel} (${c}, days)`), "Velocity (days)", "Stalled cards"];
-  const rows = data.swimlanes.map(sw => {
-    const avgMap = mode === "age"
-      ? (sw.age_avg_days_per_column ?? sw.avg_days_per_column)
-      : (sw.throughput_avg_days_per_column ?? sw.avg_days_per_column);
-    return [
-      sw.name,
-      ...cols.map(c => avgMap[c] ?? ""),
-      sw.deal_velocity_days ?? "",
-      sw.stalled_cards.length,
-    ];
-  });
-  const csv = [header, ...rows].map(r => r.map(String).join(",")).join("\n");
+  const csv = buildAnalyticsCsv(data, mode);
   const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
