@@ -292,7 +292,7 @@ A grayscale PNG loses any palette (`PLTE`) chunk.
 - an upload with `source` `description` or `comment` whose file name has an image extension (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.avif`) that does not match its declared type (for example `photo.jpg` declared `text/plain`, or any `.avif`). The web app shows a file inline by its extension, so it must be the type the server cleans.
 - any file that is not a JPEG, PNG, WebP or GIF image, with one of those two sources.
 
-The general checks under **Allowed file types** run first, so a type that is not allowed at all (such as `image/avif`) or content that does not match its declared type gets that error, with no `code`. A file refused only by these inline rules is accepted with `source` `upload`.
+The type and content checks under **Allowed file types** run first, so a type that is not allowed at all (such as `image/avif`) or content that does not match its declared type gets that error, with no `code`. The extension check runs after these inline rules. A file refused only by these inline rules is accepted with `source` `upload` if its extension matches its declared type.
 
 ```json
 { "code": "inline_image_rejected", "detail": "This image is 8000 x 5001 pixels (40 megapixels). Images shown inline can be at most 40 megapixels; resize it, or add it under Links and files instead." }

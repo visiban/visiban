@@ -17,6 +17,18 @@ from ..models import CardAttachment
 from ..permissions import get_board_role
 from .cards import _sanitize_attachment_filename
 
+# The only files shown inline, by the stored name's extension. Spelled out
+# rather than read from ``mimetypes``: the official image has no
+# /etc/mime.types, so Python 3.12 does not know ``.webp`` there (#3594).
+_INLINE_TYPES_BY_EXTENSION = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".jfif": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
+
 
 class ServeMediaView(APIView):
     """Serve uploaded attachment files with authentication and board-membership checks.
@@ -69,9 +81,10 @@ class ServeMediaView(APIView):
         # opaque download whatever its name says (#372, #3594). This also
         # covers files stored before uploads checked the extension, and does
         # not depend on a CSP header, which the X-Accel path does not keep.
-        import mimetypes
-        content_type, encoding = mimetypes.guess_type(attachment.filename)
-        inline = encoding is None and content_type in {"image/jpeg", "image/png", "image/gif", "image/webp"}
+        dot = attachment.filename.rfind(".")
+        extension = attachment.filename[dot:].lower() if dot != -1 else ""
+        content_type = _INLINE_TYPES_BY_EXTENSION.get(extension)
+        inline = content_type is not None
         if not inline:
             content_type = "application/octet-stream"
         # content_disposition_header encodes a non-ASCII name inside the

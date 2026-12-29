@@ -1,5 +1,6 @@
 """Attachment download headers and the upload name/type check (#3594)."""
 
+from unittest.mock import patch
 from urllib.parse import quote, unquote
 
 from django.contrib.auth import get_user_model
@@ -56,7 +57,17 @@ class DownloadHeaderTests(_Base):
         for ext in (".html", ".js", ".svg", ".txt", ".pdf", ".zip", ".png.gz"):
             with self.subTest(ext=ext):
                 self._assert_headers(NON_LATIN + ext, "application/octet-stream", "attachment")
-        self._assert_headers(NON_LATIN + ".png", "image/png", "inline")
+        for ext, content_type in (
+            (".png", "image/png"), (".JPG", "image/jpeg"), (".jfif", "image/jpeg"),
+            (".gif", "image/gif"), (".webp", "image/webp"),
+        ):
+            with self.subTest(ext=ext):
+                self._assert_headers(NON_LATIN + ext, content_type, "inline")
+
+    @override_settings(USE_X_ACCEL_REDIRECT=False)
+    def test_inline_types_do_not_depend_on_the_host_type_table(self):
+        with patch("mimetypes.guess_type", return_value=(None, None)):
+            self._assert_headers(NON_LATIN + ".webp", "image/webp", "inline")
 
     @override_settings(USE_X_ACCEL_REDIRECT=False)
     def test_non_latin_name_streamed(self):

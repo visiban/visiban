@@ -42,6 +42,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Card descriptions:** unsafe links, outside images and some raw HTML are refused with `400`.
 - **Caps:** 1000 comments, 500 checklist items and 100 attachments per card (`400`), with [other attachment quotas](../administration/limits-attachments.md#attachment-limits).
 - **Rate limits:** attachment uploads and card parent or child link writes answer `429` past their hourly limit.
+- **Attachment files:** an upload whose file name extension does not match its declared type, or has none, answers `400`. A download that is not shown as an image is sent as `application/octet-stream`, including files stored earlier. See [Attachments](card-content.md#attachments).
 - **Analytics:** can answer `503` `analytics_busy` or `analytics_timeout`, or `422` `analytics_too_large`.
 - **Velocity and cycle time:** summary and analytics fields keep their names but [count differently](../administration/upgrade/1.3-behavior.md).
 - **Stale cards:** age counts from column entry, so `is_stale` and stale counts can rise. A board's `staleness_threshold_days` of `0` is refused.
