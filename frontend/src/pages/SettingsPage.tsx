@@ -22,6 +22,7 @@ import {
 import type { SettingsSection } from "../components/Page";
 import { useNavDrawer } from "../contexts/ShellNavContext";
 import { useNavigationGuard } from "../contexts/navigationGuard";
+import { setSingleKeyShortcuts, useSingleKeyShortcuts } from "../utils/singleKeyShortcuts";
 import { focusSurvivor } from "../utils/focusSurvivor";
 
 declare const __APP_VERSION__: string;
@@ -1325,6 +1326,7 @@ function BehaviorTab({ user, onUserUpdated }: { user: User; onUserUpdated: (u: U
   const [error, setError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetConfirmed, setResetConfirmed] = useState(false);
+  const singleKeys = useSingleKeyShortcuts();
   const [resetError, setResetError] = useState<string | null>(null);
   const resetConfirmedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1378,7 +1380,7 @@ function BehaviorTab({ user, onUserUpdated }: { user: User; onUserUpdated: (u: U
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeading level="h3" title="Behavior" description="How the card editor and onboarding work for you." />
+      <PageHeading level="h3" title="Behavior" description="How the card editor, keyboard shortcuts and onboarding work for you." />
       <SettingsCard title="Card editor" headingAs="h4">
         <SettingSwitchRow
           label="Close editor on Enter"
@@ -1388,6 +1390,14 @@ function BehaviorTab({ user, onUserUpdated }: { user: User; onUserUpdated: (u: U
           onChange={() => { if (!saving) void toggleCloseOnEnter(); }}
         />
         <p className="text-xs min-h-4 mt-1" role="alert">{error && <span className="text-danger">{error}</span>}</p>
+      </SettingsCard>
+      <SettingsCard title="Keyboard" headingAs="h4">
+        <SettingSwitchRow
+          label="Single-key shortcuts"
+          description="When on, pressing one key, such as F or /, runs a command. Turn this off if speech input or stray key presses set them off. Shortcuts with Ctrl, ⌘ or Alt, and Enter, Esc and the arrow keys, still work. Saved in this browser."
+          checked={singleKeys}
+          onChange={setSingleKeyShortcuts}
+        />
       </SettingsCard>
       <SettingsCard title="Onboarding" headingAs="h4">
         <Button aria-busy={resetting || undefined} onClick={() => { if (!resetting) void handleResetTour(); }}>
@@ -1514,7 +1524,7 @@ export default function SettingsPage({ user, onLogout, onUserUpdated }: Props) {
     { id: "access-tokens", label: "Access tokens", group: "Account", keywords: ["api", "token", "scopes", "mcp", "pat", "revoke"], render: () => <AccessTokensTab user={user} isSiteAdmin={!!user?.is_site_admin} onUnsavedChange={setTokenUnsaved} /> },
     { id: "notifications", label: "Notifications", group: "Preferences", keywords: ["email", "in-app", "mentions", "assigned", "due date", "watching", "stale"], render: () => <NotificationsTab user={user} onUserUpdated={onUserUpdated} /> },
     { id: "appearance", label: "Appearance", group: "Preferences", keywords: ["theme", "dark", "light", "system"], render: () => <AppearanceTab /> },
-    { id: "behavior", label: "Behavior", group: "Preferences", keywords: ["card editor", "enter", "onboarding", "tour"], render: () => <BehaviorTab user={user} onUserUpdated={onUserUpdated} /> },
+    { id: "behavior", label: "Behavior", group: "Preferences", keywords: ["card editor", "enter", "keyboard", "shortcuts", "single key", "speech", "accessibility", "onboarding", "tour"], render: () => <BehaviorTab user={user} onUserUpdated={onUserUpdated} /> },
     { id: "about", label: "About", group: "Visiban", keywords: ["version", "license"], render: () => <AboutTab /> },
   ];
 

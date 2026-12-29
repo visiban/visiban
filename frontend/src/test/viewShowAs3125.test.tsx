@@ -22,12 +22,13 @@ describe('child-board hint helpers', () => {
     [{ count: null }, 'Children on other boards', 'View options · Children on other boards · M switches Show as', 'One row per parent card, with its child cards from other boards in their columns.'],
   ])('words %j', (hint, phrase, tooltip, definition) => {
     expect(childBoardPhrase(hint)).toBe(phrase)
-    expect(viewTriggerTooltip(hint)).toBe(tooltip)
+    expect(viewTriggerTooltip(hint, true)).toBe(tooltip)
+    expect(viewTriggerTooltip(hint, false)).toBe(tooltip.replace(' · M switches Show as', ''))
     expect(childrenDefinition(hint)).toBe(definition)
   })
 
   it('keeps the plain View name and tooltip with no hint', () => {
-    expect(viewTriggerTooltip(null)).toBe('View')
+    expect(viewTriggerTooltip(null, true)).toBe('View')
     expect(childrenDefinition(null)).toBe('One row per parent card, with its child cards from other boards in their columns.')
   })
 

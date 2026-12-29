@@ -15,6 +15,8 @@ import { isCompensatingScroll } from "../../utils/compensatingScroll";
 import { SHOW_AS_LABEL } from "./movedHereText";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import PhoneSheetHeader, { PHONE_SHEET_PANEL, PHONE_SHEET_SCRIM } from "../shared/PhoneSheetHeader";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
+import SingleKeyHint from "../Common/SingleKeyHint";
 
 /** What each view shows, under Show as. Children's names its boards, so it is built where it is drawn. */
 const SHOW_AS_DEFINITION: Record<Exclude<BoardShowMode, "children">, string> = {
@@ -135,6 +137,7 @@ const BUTTON_CLASS = `flex-1 text-sm text-fg border border-line-strong rounded p
  * closes on resize or an outside scroll like the other anchored menus.
  */
 export default function BoardViewMenu(props: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -315,8 +318,8 @@ export default function BoardViewMenu(props: Props) {
 
       {props.showAs && (
         // #3125: Show as leads View. The group is named by its visible label; M is a desktop shortcut only.
-        <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy ? undefined : "M"} data-testid="show-mode">
-          <span className={SECTION_LABEL}>Show as{!phoneCopy && <kbd aria-hidden="true" className="ml-1 text-fg-secondary">M</kbd>}</span>
+        <div role="group" aria-label="Show as" aria-keyshortcuts={phoneCopy || !singleKeys ? undefined : "M"} data-testid="show-mode">
+          <span className={SECTION_LABEL}>Show as{!phoneCopy && <SingleKeyHint aria-hidden="true" className="ml-1 text-fg-secondary">M</SingleKeyHint>}</span>
           {/* #1387: four labels do not fit one row at 320px, so four options take a 2×2 grid; two or three keep the row. */}
           <div className={props.showAs.modes.length > 3
             ? "grid grid-cols-2 border border-line-strong rounded overflow-hidden [@media(pointer:coarse)]:[&_button]:min-h-11"
@@ -398,7 +401,7 @@ export default function BoardViewMenu(props: Props) {
       )}
 
       <div role="group" aria-label="Columns">
-        <span className={SECTION_LABEL}>Columns <kbd className="ml-1 text-fg-secondary">E</kbd></span>
+        <span className={SECTION_LABEL}>Columns <SingleKeyHint className="ml-1 text-fg-secondary">E</SingleKeyHint></span>
         <div className="flex gap-2">
           <button type="button" ref={hideRef} className={BUTTON_CLASS} disabled={props.allColumnsCollapsed} onClick={hideColumns}>Hide all</button>
           <button type="button" ref={showRef} className={BUTTON_CLASS} disabled={props.allColumnsExpanded} onClick={showColumns}>Show all</button>
@@ -425,13 +428,13 @@ export default function BoardViewMenu(props: Props) {
         <button
           type="button"
           aria-pressed={props.showArchived}
-          aria-keyshortcuts={phoneCopy ? undefined : "Y"}
+          aria-keyshortcuts={phoneCopy || !singleKeys ? undefined : "Y"}
           onClick={props.onToggleArchived}
           className={`w-full flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-1 py-1.5 ${MENU_ITEM_FOCUS_RING}`}
         >
           <ActiveMark active={props.showArchived} />
           <span className="flex-1 text-left">{props.showArchived ? "Hide archived cards" : "Show archived cards"}</span>
-          <kbd aria-hidden="true" className="text-xs text-fg-secondary">Y</kbd>
+          <SingleKeyHint aria-hidden="true" className="text-xs text-fg-secondary">Y</SingleKeyHint>
         </button>
       </div>
       <div className="flex items-start justify-between gap-2 border-t border-line pt-2">
@@ -461,7 +464,7 @@ export default function BoardViewMenu(props: Props) {
       {/* #3127: the wrapper is always there, so the trigger is not remounted (and does not lose focus) when the note goes. */}
       <span className={`relative ${phone ? "flex flex-auto" : "inline-flex shrink-0"}`}>
       {/* #3041: the label is sr-only on phones, so the shared Tooltip names the icon (focus and hover); no native title. */}
-      <Tooltip content={viewTriggerTooltip(hint)} disabled={open}>
+      <Tooltip content={viewTriggerTooltip(hint, singleKeys)} disabled={open}>
       <button
         ref={triggerRef}
         type="button"

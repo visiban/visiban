@@ -7,6 +7,7 @@ import Tooltip from "../../Common/Tooltip";
 import { adminBadgeFor, navigationOnlyTip, rollupBelow, type VisibleRow } from "../../../utils/groupsBrowser";
 import { MAX_GROUP_LEVEL } from "../../../utils/groupParents";
 import AccessBadge from "./AccessBadge";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../../utils/singleKeyShortcuts";
 
 const SHAPE_COLOR = { on_track: "text-success", at_risk: "text-warning", off_track: "text-danger" } as const;
 
@@ -83,6 +84,7 @@ export default function GroupTree({
   /** While search or filters are active the tree is fixed open: Left goes to the parent, the chevron is decoration. */
   filtering?: boolean;
 }) {
+  const singleKeys = useSingleKeyShortcuts();
   const treeRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
   const tabId = selectedId !== null && rows.some((r) => r.node.group.id === selectedId) ? selectedId : rows[0]?.node.group.id ?? null;
@@ -137,7 +139,7 @@ export default function GroupTree({
       case "s":
         // The row star is a pointer shortcut (tabIndex -1); `s` is its
         // keyboard path, alongside the detail panel's star button.
-        if (e.metaKey || e.ctrlKey || e.altKey || row.node.group.navigation_only) handled = false;
+        if (e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e) || row.node.group.navigation_only) handled = false;
         else onStar(row.node.group);
         break;
       default:
@@ -168,7 +170,7 @@ export default function GroupTree({
             aria-level={depth + 1}
             aria-expanded={row.hasChildren ? row.expanded : undefined}
             aria-selected={selected}
-            aria-keyshortcuts={navOnly ? undefined : "s"}
+            aria-keyshortcuts={navOnly || !singleKeys ? undefined : "s"}
             tabIndex={group.id === tabId ? 0 : -1}
             onClick={() => onSelect(group.id)}
             onDoubleClick={() => onOpen(group.id)}

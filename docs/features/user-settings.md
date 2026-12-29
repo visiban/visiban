@@ -58,6 +58,8 @@ On instances with the default `optional` policy, the new address takes effect im
 | **Access tokens** | [Personal access tokens](personal-access-tokens.md) |
 | **Notifications** | [Per-trigger toggles](notifications.md) |
 | **Appearance** | [System, Dark, or Light theme](appearance.md) |
-| **Behavior** | Card editor and onboarding preferences |
+| **Behavior** | Card editor, keyboard shortcut and onboarding preferences |
 
 **Close editor on Enter** (under **Behavior**, on by default) makes Enter in the quick card editor submit the card and close the editor. Turn it off to insert a newline instead, which helps when titles often span lines.
+
+**Single-key shortcuts** (under **Behavior**, on by default) controls shortcuts that are one plain key, such as <kbd>F</kbd> or <kbd>/</kbd>. Turn it off if speech input or stray key presses set them off. It is saved in this browser. See [Turn off single-key shortcuts](keyboard-shortcuts.md#turn-off-single-key-shortcuts). <span class="vb-version" title="Added in 1.3">1.3+</span>

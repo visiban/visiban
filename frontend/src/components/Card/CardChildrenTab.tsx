@@ -32,6 +32,8 @@ import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { activeWipLimit } from "../../utils/wipLimit";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
+import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
+import SingleKeyHint from "../Common/SingleKeyHint";
 
 /** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
 const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
@@ -253,7 +255,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   // collapse state never moves. Typing and open dialogs keep their keys.
   const onTabKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.defaultPrevented || isImeComposing(e)) return;
-    if ((e.key !== "e" && e.key !== "E") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.key !== "e" && e.key !== "E") || e.ctrlKey || e.metaKey || e.altKey || singleKeyShortcutBlocked(e)) return;
     const t = e.target as HTMLElement;
     // The card sheet is itself the surrounding dialog: only a dialog opened inside the tab (Add child, Move) keeps E.
     const dialog = t.closest('[role="dialog"], [aria-modal="true"]');
@@ -670,7 +672,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                   className={`${tgt} inline-flex items-center gap-1.5 px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                 >
                   {expanded ? "Collapse all previews" : "Expand all previews"}
-                  <kbd aria-hidden="true" className="px-1 rounded border border-line bg-surface font-sans text-xs text-fg-secondary">E</kbd>
+                  <SingleKeyHint aria-hidden="true" className="px-1 rounded border border-line bg-surface font-sans text-xs text-fg-secondary">E</SingleKeyHint>
                 </button>
                 <button
                   ref={previewToggleRef}

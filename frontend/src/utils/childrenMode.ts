@@ -441,8 +441,8 @@ export function childBoardPhrase(hint: ChildBoardHint): string {
   return `Children on ${hint.count} ${hint.count === 1 ? "board" : "boards"}`;
 }
 /** The View trigger's tooltip; M is named only where Show as exists, which a hint implies. */
-export function viewTriggerTooltip(hint: ChildBoardHint | null): string {
-  return hint ? `View options · ${childBoardPhrase(hint)} · M switches Show as` : "View";
+export function viewTriggerTooltip(hint: ChildBoardHint | null, singleKeys: boolean): string {
+  return hint ? `View options · ${childBoardPhrase(hint)}${singleKeys ? " · M switches Show as" : ""}` : "View";
 }
 /** The Children definition under Show as: "from 4 boards" only with an exact count. */
 export function childrenDefinition(hint: ChildBoardHint | null): string {

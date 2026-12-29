@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import KeyboardShortcutsOverlay from "../Board/KeyboardShortcutsOverlay";
 import { shouldIgnoreGlobalShortcut } from "../../utils/keyboard";
 import { OPEN_SHORTCUTS_EVENT, SHOW_BOARD_SHORTCUTS_EVENT } from "./shellNavModel";
+import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 
 /**
  * The one `?` handler in the app (#2473). Before this, `?` was bound only
@@ -19,7 +20,7 @@ export default function ShortcutsHelpHost() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e)) return;
       if (shouldIgnoreGlobalShortcut(e.target)) return;
       e.preventDefault();
       show();

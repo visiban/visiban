@@ -133,6 +133,7 @@ import { CheckIcon } from "../Common/StatusIcons";
 import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { ChevronDownIcon } from "../Layout/shellIcons";
+import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 
 /** How a save that fails after the sheet closed names its field (#3508). A custom field uses its own name. */
 const PATCH_FIELD_LABELS: Readonly<Record<string, string | undefined>> = {
@@ -2852,7 +2853,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
     // R and V (#3198), plain letters only: R focuses the Card tab's composer, V opens the Move list.
     // Never while a text field, select or popover has the key, nor from a dialog opened over the sheet.
-    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !isImeComposing(e) && !e.defaultPrevented && !shouldIgnoreShortcut(e.target)) {
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !singleKeyShortcutBlocked(e) && !isImeComposing(e) && !e.defaultPrevented && !shouldIgnoreShortcut(e.target)) {
       const key = e.key.toLowerCase();
       const inOwnPanel = !(e.target instanceof HTMLElement) || (() => {
         const owner = e.target.closest('[aria-modal="true"], [role="dialog"]');

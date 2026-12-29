@@ -4,6 +4,7 @@ import { useOverflowFade } from "../../hooks/useOverflowFade";
 import ModalWrapper from "../shared/ModalWrapper";
 import { giveWayOrderNote } from "../../hooks/useToolbarGiveWay";
 import { formatShortcut, isMacPlatform } from "../../utils/platform";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
   onClose: () => void;
@@ -38,13 +39,20 @@ interface ShortcutRow {
    * single key or simultaneous modifier chord, which render as before. */
   sequence?: string[];
   description: string;
+  /** The key is a character with Shift (Shift+A), so the "Single-key shortcuts" setting covers it (#3615). */
+  shifted?: boolean;
 }
+
+/** A row the "Single-key shortcuts" setting turns off: one plain character, or a sequence of them. */
+const isSingleKeyRow = ({ key, sequence, shifted }: ShortcutRow) => !!sequence || !!shifted || /^[A-Z/.?[]$/.test(key);
 
 interface ShortcutSection {
   heading: string;
   rows: ShortcutRow[];
   /** A qualifier that applies to the whole section, shown under its table. */
   note?: string;
+  /** The same, while single-key shortcuts are off: a note that names a letter key would advertise it (#3615). */
+  noteWithoutSingleKeys?: string | null;
   /** Listed only where the board offers this mode or tab (#3288). */
   requires?: "children" | "matrix" | "relations";
 }
@@ -111,7 +119,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "← / →", description: "Go to the card beside it in the previous or next column" },
         { key: "Home / End", description: "Go to the first or last card in its column and lane" },
         { key: "Enter / Space", description: "Open the focused card's detail panel" },
-        { key: formatShortcut({ shift: true, key: "A" }), description: "Show the card's recent activity, while its summary is open on hover" },
+        { key: formatShortcut({ shift: true, key: "A" }), shifted: true, description: "Show the card's recent activity, while its summary is open on hover" },
         { key: `Shift+click / ${shiftEnter}`, description: "Open the focused or clicked card's editable summary" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
         { key: "V", description: "Open the focused card's Move to… menu" },
@@ -122,6 +130,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: modEnter, description: "In the bulk-add checklist box, add the items" },
       ],
       note: `Arrows, Home, End and V act on a focused card on the board, not on phones${otherViews.length > 1 ? `, in ${otherViews.slice(0, -1).join(", ")} or ${otherViews[otherViews.length - 1]}` : otherViews.length === 1 ? ` or in ${otherViews[0]}` : ""}. While a card has focus, the arrows go from card to card instead of scrolling the board. A screen reader in browse mode keeps these keys; switch to focus mode.`,
+      noteWithoutSingleKeys: `Arrows, Home and End act on a focused card on the board, not on phones${otherViews.length > 1 ? `, in ${otherViews.slice(0, -1).join(", ")} or ${otherViews[otherViews.length - 1]}` : otherViews.length === 1 ? ` or in ${otherViews[0]}` : ""}. While a card has focus, the arrows go from card to card instead of scrolling the board. A screen reader in browse mode keeps these keys; switch to focus mode.`,
     },
     {
       heading: "Filters",
@@ -193,6 +202,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "Esc", description: "Leave the grid" },
       ],
       note: "E, C, F, /, J and K do nothing in Children view.",
+      noteWithoutSingleKeys: null,
     },
     {
       heading: "Matrix view",
@@ -213,6 +223,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "Enter / Space", description: "Open the focused card" },
       ],
       note: "E, C, F, /, J and K do nothing in Relations view.",
+      noteWithoutSingleKeys: null,
     },
     {
       heading: "History view",
@@ -252,7 +263,11 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
 const headingId = (heading: string) => `shortcuts-${heading.toLowerCase().replace(/ /g, "-")}`;
 
 export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true, canOpenSettings = false, canExport = false, canSwitchShowAs = false, hasChildrenMode = false, hasMatrix = false, hasRelations = false }: Props) {
-  const sections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix, hasRelations }) : [])];
+  const singleKeys = useSingleKeyShortcuts();
+  const allSections = [globalShortcutSection(), ...(onBoard ? buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, hasChildrenMode, hasMatrix, hasRelations }) : [])];
+  const sections = singleKeys ? allSections : allSections
+    .map((sec) => ({ ...sec, rows: sec.rows.filter((row) => !isSingleKeyRow(row)), note: sec.noteWithoutSingleKeys === undefined ? sec.note : sec.noteWithoutSingleKeys }))
+    .filter((sec) => sec.rows.length > 0);
   const listRef = useRef<HTMLDivElement>(null);
   const { moreBelow, onScroll } = useOverflowFade(listRef, [onBoard, showLens]);
   // An overflowing list takes focus so arrows and Page Down scroll it (#1455). This effect
@@ -308,6 +323,11 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
             {note && <p className="pt-1.5 text-xs text-fg-tertiary">{note}</p>}
           </section>
         ))}
+        <p className="text-xs text-fg-tertiary" data-testid="single-key-setting-hint">
+          {singleKeys
+            ? "To turn off shortcuts that use a single key, such as F or /, open Settings and choose Behavior."
+            : "Single-key shortcuts are off, so they aren't listed. To turn them on, open Settings and choose Behavior."}
+        </p>
         <p className="text-xs">
           <HelpLink topic="shortcuts" variant="text" />
         </p>

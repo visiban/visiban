@@ -6,6 +6,6 @@
  */
 export const FILTER_BAR_NAME = "Filter bar";
 export const FILTER_BAR_SHORTCUT = "f";
-export function filterBarToggleTooltip(shown: boolean): string {
-  return shown ? "Hide the filter bar (F)" : "Show the filter bar (F)";
+export function filterBarToggleTooltip(shown: boolean, singleKeys: boolean): string {
+  return `${shown ? "Hide" : "Show"} the filter bar${singleKeys ? " (F)" : ""}`;
 }

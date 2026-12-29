@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, use
 import type { ReactNode } from "react";
 import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut } from "../../utils/platform";
+import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 /** sessionStorage key: the first-collapse hint shows once per browser session, never saved to the account (#2927). */
 export const CHROME_HINT_SEEN_KEY = "visiban:board-chrome-hint-seen";
@@ -66,6 +67,7 @@ export interface BoardChromeMenuProps {
  * It holds the tabs and Show board tabs; the board-wide actions are in the header's Board actions (#3122).
  */
 export default function BoardChromeMenu(props: BoardChromeMenuProps) {
+  const singleKeys = useSingleKeyShortcuts();
   const { view, showLens, canExport, isAdmin, onView, open, onOpenChange } = props;
   const hintId = useId();
   const liveId = useId();
@@ -98,7 +100,7 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
 
   const live = LIVE;
   const tab = (id: TabName, label: string, key: string): OverflowItem => ({
-    id: `tab-${id}`, label, shortcut: key, checked: view === id, onSelect: () => onView(id),
+    id: `tab-${id}`, label, shortcut: singleKeys ? key : undefined, checked: view === id, onSelect: () => onView(id),
   });
   const items: OverflowItem[] = [
     tab("board", "Board", "B"),
@@ -108,8 +110,8 @@ export default function BoardChromeMenu(props: BoardChromeMenuProps) {
     ...(props.onActivity ? [{ id: "activity", label: "Activity", shortcut: formatShortcut({ mod: true, key: "\\" }), separatorBefore: true, onSelect: props.onActivity }] : []),
     ...(canExport && props.onExport ? [{ id: "export", label: "Export", onSelect: props.onExport }] : []),
     ...(isAdmin && props.onSettings ? [{ id: "settings", label: "Settings", onSelect: props.onSettings }] : []),
-    ...(props.onActivity ? [{ id: "full-history", label: "Full history", shortcut: "H", onSelect: () => onView("history") }] : []),
-    ...(props.onShortcuts ? [{ id: "shortcuts", label: "Keyboard shortcuts", shortcut: "?", onSelect: props.onShortcuts }] : []),
+    ...(props.onActivity ? [{ id: "full-history", label: "Full history", shortcut: singleKeys ? "H" : undefined, onSelect: () => onView("history") }] : []),
+    ...(props.onShortcuts ? [{ id: "shortcuts", label: "Keyboard shortcuts", shortcut: singleKeys ? "?" : undefined, onSelect: props.onShortcuts }] : []),
     { id: "show-tabs", label: "Show board tabs", separatorBefore: true, onSelect: props.onShowTabs },
   ];
 

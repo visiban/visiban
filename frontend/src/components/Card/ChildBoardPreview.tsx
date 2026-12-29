@@ -7,6 +7,7 @@ import { formatBlockedDuration } from "../../utils/blockedState";
 import { isImeComposing } from "../../utils/imeComposition";
 import { shortAge } from "./childrenRollup";
 import { PREVIEW_BLOCKED_SHOWN, PREVIEW_ERROR_COPY, PREVIEW_UNAVAILABLE_COPY, PREVIEW_MOVES_SHOWN, PREVIEW_TILE_MAX_COLUMNS, clockTime, moveTime, summarizePreview, type PreviewEntry } from "./childBoardPreviewState";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
   /** The well's DOM id, which the toggle's `aria-controls` names. */
@@ -75,6 +76,7 @@ const OpenBoardLink = forwardRef<HTMLAnchorElement, { href: string; getHref: () 
  * (a second Esc, from the toggle, closes it). O is bound on the well itself, never globally.
  */
 export default function ChildBoardPreview({ id, boardId, boardName, entry, childIds, tgt, inRouter, userTimezone = "", now, pinnedLine, getOpenHref, onRefresh, onClose }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   const openRef = useRef<HTMLAnchorElement>(null);
   const wellRef = useRef<HTMLElement>(null);
   useEscapeStack(() => {
@@ -91,7 +93,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
     if (isImeComposing(e)) return;
     const t = e.target as HTMLElement;
     const typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
-    if ((e.key === "o" || e.key === "O") && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && openRef.current) {
+    if ((e.key === "o" || e.key === "O") && !e.ctrlKey && !e.metaKey && !e.altKey && !singleKeyShortcutBlocked(e) && !typing && openRef.current) {
       e.preventDefault();
       e.stopPropagation();
       openRef.current.click();
@@ -237,7 +239,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
       {status !== "unavailable" && (
         <div className="flex items-center gap-3 flex-wrap justify-end">
           <p className="text-xs text-fg-muted mr-auto">
-            <kbd className="px-1 rounded border border-line bg-surface font-sans text-fg-secondary">O</kbd> open · <kbd className="px-1 rounded border border-line bg-surface font-sans text-fg-secondary">Esc</kbd> hide
+            {singleKeys && <><kbd className="px-1 rounded border border-line bg-surface font-sans text-fg-secondary">O</kbd> open · </>}<kbd className="px-1 rounded border border-line bg-surface font-sans text-fg-secondary">Esc</kbd> hide
           </p>
           {openBoard}
         </div>

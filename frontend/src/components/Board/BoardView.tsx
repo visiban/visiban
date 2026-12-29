@@ -258,6 +258,7 @@ import { useColumnRulesSwitch } from "../../hooks/useColumnRulesSwitch";
 import { staleCountsByColumn } from "../../utils/columnStaleCount";
 import ColumnStaleChip from "./ColumnStaleChip";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -377,6 +378,7 @@ export function ViewToggle({
    */
   deemphasizeBoard?: boolean;
 }) {
+  const singleKeys = useSingleKeyShortcuts();
   // Bare-letter shortcut per view. Rendered in the tooltip and exposed via
   // `aria-keyshortcuts` so screen readers can announce the binding. Keys are
   // platform-agnostic (single printable character — same on Mac/Linux/Win).
@@ -386,12 +388,14 @@ export function ViewToggle({
     shortcut: string,
     tourStep?: string,
     muted = false,
-  ) => (
+  ) => {
+    const hint = singleKeys ? ` (${shortcut.toUpperCase()})` : "";
+    return (
     <Tooltip
       content={
         muted
-          ? `${LENS_ONLY_BOARD_TOOLTIP} (${shortcut.toUpperCase()})`
-          : `${label} (${shortcut.toUpperCase()})`
+          ? `${LENS_ONLY_BOARD_TOOLTIP}${hint}`
+          : `${label}${hint}`
       }
     >
       <button
@@ -404,7 +408,7 @@ export function ViewToggle({
               : "text-fg-secondary border-transparent hover:text-fg"
         }`}
         aria-current={view === val ? "page" : undefined}
-        aria-keyshortcuts={shortcut.toUpperCase()}
+        aria-keyshortcuts={singleKeys ? shortcut.toUpperCase() : undefined}
         {...(muted ? { "data-deemphasized": "true" } : {})}
         {...(tourStep ? { "data-tour-step": tourStep } : {})}
       >
@@ -418,7 +422,8 @@ export function ViewToggle({
         </span>
       </button>
     </Tooltip>
-  );
+    );
+  };
   return (
     // #3126: on phones the tabs split the width equally (Board | Summary | Analytics), so none is ever clipped.
     <div className="flex w-max items-center gap-1 max-[599px]:grid max-[599px]:grid-flow-col max-[599px]:auto-cols-fr max-[599px]:w-full max-[599px]:gap-0">
@@ -575,6 +580,7 @@ function compactCellAcross(cell: CardNavCell): number {
 }
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn, onRenameBoard, onPreviewingChange }: Props) {
+  const singleKeys = useSingleKeyShortcuts();
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -3179,7 +3185,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       }
       // A modified letter belongs to the browser or OS (Ctrl/Cmd+C, F, S, A, L...), never to a
       // single-key shortcut: without this, copy and find were swallowed on the board (#2710).
-      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e)) return;
       // As in shouldIgnoreGlobalShortcut: with a modal dialog open (shortcuts help, board settings,
       // export, Analytics drill-down), a single key must not act on the board behind it. The card
       // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
@@ -4859,7 +4865,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (e.key === "v" || e.key === "V") {
       // Shift+V is not V: a shifted letter is left free, as for every single-key shortcut.
       // A viewer gets the menu too: Move shows why it is not offered, as from Shift+F10.
-      if (e.shiftKey) return;
+      if (e.shiftKey || singleKeyShortcutBlocked(e)) return;
       e.preventDefault();
       e.stopPropagation();
       const r = el.getBoundingClientRect();
@@ -5488,14 +5494,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       label: "Full history",
       icon: HistoryIcon,
       separatorBefore: items.length > 0,
-      shortcut: "H",
+      shortcut: singleKeys ? "H" : undefined,
       onSelect: () => setViewRef.current("history"),
     });
     items.push({
       id: "shortcuts",
       label: "Keyboard shortcuts",
       icon: ShortcutsIcon,
-      shortcut: "?",
+      shortcut: singleKeys ? "?" : undefined,
       onSelect: () => {
         setShowShortcuts(true);
       },
@@ -5504,7 +5510,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return items;
     // setView is read through setViewRef, so the memo never holds a stale copy (see setViewRef); the state
     // setters are stable.
-  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, columnRulesDrawn, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn]);
+  }, [canExport, isAdmin, onRenameBoard, canPreview, previewing, isPhone, columnRulesDrawn, rulesSwitchOn, rulesSwitchLocked, rulesSwitchChange, canAddStructure, openAddColumn, singleKeys]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -5614,8 +5620,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // follows the board scope (below 600px), the same check as `isPhone` here, so its items and footer match it.
         phoneSheetTitle="Board actions"
         phoneScope="board"
-        triggerAriaKeyshortcuts={isPhone ? undefined : "."}
-        footer={isAdmin ? (isPhone ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
+        triggerAriaKeyshortcuts={isPhone || !singleKeys ? undefined : "."}
+        footer={isAdmin ? (isPhone || !singleKeys ? undefined : "Opens with . from anywhere on the board.") : "Rename and Board settings are for board admins."}
       />
       {movedNote?.key === "moved_board_actions" && !overflowOpen && boardActionsMovedText(overflowItems, isPhone) !== null && (
         <MovedHereNote
@@ -6092,7 +6098,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   movedHereNote={movedNote?.key === "moved_view" && showAsModes ? (
                     <MovedHereNote
                       id="moved_view"
-                      text={viewMovedText(showAsModes, isPhone)}
+                      text={viewMovedText(showAsModes, isPhone || !singleKeys)}
                       phone={isPhone}
                       onDismiss={() => firstMeet.retire("moved_view")}
                     />

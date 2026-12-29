@@ -17,6 +17,7 @@ import { helpTopicForPath } from "../../help/pageTopic";
 import { boardTone, buildFlowIndex, OPEN_DRAWER_ACCOUNT_EVENT, DOWNSTREAM_PREVIEW, homeGroupName, stepIndentRem } from "./shellNavModel";
 import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLiveDownstream";
 import { ArrowTurnIcon, CloseIcon, ExternalIcon, FolderIcon, GearIcon, HelpIcon, HomeIcon, LogoTile, MonitorIcon, MoonIcon, ShieldIcon, SignOutIcon, SunIcon } from "./shellIcons";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 
 const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 px-3 py-1 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -85,6 +86,7 @@ function SkeletonRows() {
  * from assistive tech; Escape and the X are the keyboard ways out.
  */
 export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: () => void }) {
+  const singleKeys = useSingleKeyShortcuts();
   const drawer = useNavDrawer();
   const { loading, groups, boards, starredBoards, flows, flowsStatus, flowsFromPoll, reloadFlows } = useShellNavData();
   const { pathname } = useLocation();
@@ -135,7 +137,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e)) return;
       // Opening uses the same guard as `?` and `g u`: never from a typing
       // context, an open popover (FilterPanel, the board overflow menu), or over
       // another modal. Closing only skips typing contexts, because the open
@@ -472,9 +474,11 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
             )}
           </ul>
           {/* No keyboard hint on a phone (#3126, as the sheets). */}
-          <p className="px-3 pt-2 text-xs text-fg-tertiary max-sm:hidden">
-            Press <kbd className="font-mono px-1 rounded border border-line-strong bg-surface">[</kbd> to toggle this drawer
-          </p>
+          {singleKeys && (
+            <p className="px-3 pt-2 text-xs text-fg-tertiary max-sm:hidden">
+              Press <kbd className="font-mono px-1 rounded border border-line-strong bg-surface">[</kbd> to toggle this drawer
+            </p>
+          )}
         </div>
       </div>
     </>

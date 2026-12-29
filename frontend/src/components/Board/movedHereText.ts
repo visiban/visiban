@@ -26,7 +26,7 @@ export function boardActionsMovedText(items: { id: string; label: string; shortc
 /** The views that moved into View (#3127). Relations never sat anywhere else (#1387), so the note does not name it. */
 export const movedModes = (modes: readonly BoardShowMode[]): BoardShowMode[] => modes.filter((m) => m !== "relations");
 
-/** The View note's sentence, naming the Show as modes this board really has; no key hint on a phone (#3127). */
-export function viewMovedText(modes: readonly BoardShowMode[], phone: boolean): string {
-  return `${listNames(movedModes(modes).map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${phone ? "" : " Press M to switch."} Visiban remembers your choice for each board.`;
+/** The View note's sentence, naming the Show as modes this board really has; no key hint on a phone (#3127) or with single keys off (#3615). */
+export function viewMovedText(modes: readonly BoardShowMode[], hideKeys: boolean): string {
+  return `${listNames(movedModes(modes).map((m) => SHOW_AS_LABEL[m]))} are under Show as in View now.${hideKeys ? "" : " Press M to switch."} Visiban remembers your choice for each board.`;
 }

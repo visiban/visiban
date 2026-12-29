@@ -41,6 +41,7 @@ import { makeLaneValueFormatter } from "./filterChips";
 import { resolveCardSections } from "./cardSections";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadRecent, recordRecent, RECENT_SHOWN, type RecentEntry } from "../../utils/filterRecent";
 import { EMPTY_FILTER, type FilterState } from "./FilterBar";
+import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
   board: BoardFull;
@@ -386,7 +387,7 @@ export default function FilterPanel({
   // text field, because field names and values start with "f" (Forecast) and search must type them.
   const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Lowercase only, like BoardView's handler (`e.key === "f"`); a held key toggles once, not per repeat.
-    if (e.key !== FILTER_BAR_SHORTCUT || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTextEntry(e.target)) return;
+    if (e.key !== FILTER_BAR_SHORTCUT || e.repeat || e.metaKey || e.ctrlKey || e.altKey || singleKeyShortcutBlocked(e) || isTextEntry(e.target)) return;
     e.preventDefault();
     onToggleFilterBar();
   };
@@ -1348,10 +1349,11 @@ export default function FilterPanel({
     </div>
   ) : null;
 
+  const singleKeys = useSingleKeyShortcuts();
   // The bar's visibility no longer tints the button; when filters keep applying behind a hidden bar, say so (#2459).
   const tooltipText = !filterBarShown && activeCount > 0
     ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active (bar hidden)`
-    : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
+    : !singleKeys ? "Filters" : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
 
   return (
     <>

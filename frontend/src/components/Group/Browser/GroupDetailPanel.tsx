@@ -7,6 +7,7 @@ import Avatar from "../../Common/Avatar";
 import { Button, ListRow, ListWell, SectionLabel, buttonClasses } from "../../Page";
 import AccessBadge from "./AccessBadge";
 import { accessLine, adminBadgeFor, navigationOnlyTip } from "../../../utils/groupsBrowser";
+import { useSingleKeyShortcuts } from "../../../utils/singleKeyShortcuts";
 
 
 /** "Reviewed today", "Reviewed 1 day ago", "Reviewed 3 days ago" from the status change time. */
@@ -49,6 +50,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
   onMove?: (group: Group) => void;
   phone?: boolean;
 }) {
+  const singleKeys = useSingleKeyShortcuts();
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [boardsFailed, setBoardsFailed] = useState(false);
   useEffect(() => {
@@ -155,7 +157,7 @@ export default function GroupDetailPanel({ user, group, path, subgroups, onStar,
               <Link to={`/groups/${group.id}?newBoard=1`} className={buttonClasses("secondary", { className: tall })}>New board</Link>
             )}
             {onMove && (
-              <Button variant="secondary" className={tall} onClick={() => onMove(group)} aria-keyshortcuts="M">Move…</Button>
+              <Button variant="secondary" className={tall} onClick={() => onMove(group)} aria-keyshortcuts={singleKeys ? "M" : undefined}>Move…</Button>
             )}
             {canSettings && (
               <Link to={`/groups/${group.id}?tab=settings`} className={buttonClasses(phone ? "secondary" : "quiet", { className: tall })}>Settings</Link>
