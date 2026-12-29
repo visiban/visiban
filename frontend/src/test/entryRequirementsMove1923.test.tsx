@@ -6,11 +6,11 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import { ToastProvider } from '../contexts/ToastContext'
 import MoveBlockedToast from '../components/Board/MoveBlockedToast'
 import EntryWarnToast from '../components/Board/EntryWarnToast'
-import { ADMIN_OVERRIDE, NO_OVERRIDE } from '../utils/forceOverride'
+import { ADMIN_OVERRIDE, NO_OVERRIDE, type OverrideEligibility } from '../utils/forceOverride'
 import type { MoveBlockedError } from '../hooks/useBoard'
 import type { EntryUnmetItem } from '../types'
 import {
-  alsoSentences, entryNeedsLine, entryRefusal, limitBlockedMessage, toastBody, toastTitle, unmetRequirementLabel,
+  alsoSentences, ENTRY_NEXT_STEP_BLOCK, ENTRY_NEXT_STEP_HARD, ENTRY_NEXT_STEP_INLINE, entryNeedsLine, entryNextStep, entryRefusal, limitBlockedMessage, toastBody, toastTitle, unmetRequirementLabel,
 } from '../components/Board/moveBlockedMessages'
 import { LIMIT_CODES, failureReason, isLimitFailure } from '../utils/moveFailure'
 
@@ -83,9 +83,23 @@ describe('entry requirement copy', () => {
   it('reads the 409 body for inline create and restore surfaces', () => {
     const err = axios409({ ...entryError('hard'), also: [{ code: 'wip_limit_exceeded', column_name: 'Proposal', current_count: 1, wip_limit: 1 }] })
     expect(entryRefusal(err)?.also).toEqual(['"Proposal" is at its limit of 1 card (1 active).'])
-    expect(limitBlockedMessage(err)).toBe("Can't move to Proposal: Needs: Amount more than 50,000 and MEDDIC complete.")
+    expect(limitBlockedMessage(err)).toBe("Can't move to Proposal: Needs: Amount more than 50,000 and MEDDIC complete. Only a board admin can change this column's requirements.")
     expect(entryRefusal(axios409({ code: 'wip_limit_exceeded' }))).toBeNull()
     expect(entryRefusal(new Error('x'))).toBeNull()
+  })
+
+  it('says who can clear an entry refusal, by mode and eligibility (#3626)', () => {
+    const kinds: OverrideEligibility[] = [ADMIN_OVERRIDE, { kind: 'assignee' }, { kind: 'self_assigned' }, { kind: 'other_member', assigneeName: 'Sam' }, NO_OVERRIDE]
+    for (const e of kinds) {
+      expect(entryNextStep('hard', e)).toBe(ENTRY_NEXT_STEP_HARD)
+      expect(entryNextStep('block', e)).toBe(e.kind === 'none' ? ENTRY_NEXT_STEP_BLOCK : null)
+    }
+    expect(entryNextStep('block')).toBe(ENTRY_NEXT_STEP_INLINE)
+    expect(entryNextStep('hard')).toBe(ENTRY_NEXT_STEP_INLINE)
+  })
+
+  it('adds no next step to an inline entry message when asked not to (#3626)', () => {
+    expect(limitBlockedMessage(axios409(entryError('block')), undefined, false)).toBe("Can't move to Proposal: Needs: Amount more than 50,000 and MEDDIC complete.")
   })
 
   it('is a limit code with its own failure reason', () => {
@@ -115,13 +129,38 @@ describe('MoveBlockedToast for entry requirements', () => {
   it('offers no override on Hard and says so', () => {
     render(wrap(<MoveBlockedToast error={entryError('hard', [amount], ['"Proposal" is at its limit of 3 cards (3 active).'])} eligibility={ADMIN_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />))
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-    expect(toast().getByText("No one can override this column's requirements.")).toBeInTheDocument()
+    expect(toast().getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
     expect(toast().getByText(/Also: "Proposal" is at its limit/)).toBeInTheDocument()
   })
 
-  it('shows no action to a member who cannot override', () => {
-    render(wrap(<MoveBlockedToast error={entryError('block')} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />))
+  it('shows no action to a member who cannot override, and says who can (#3626)', async () => {
+    const also = ['"Proposal" is at its limit of 3 cards (3 active).']
+    render(wrap(<MoveBlockedToast error={entryError('block', [amount], also)} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />))
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
+    const line = toast().getByText(ENTRY_NEXT_STEP_BLOCK)
+    expect(toast().getByText(/^Also: /).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await waitFor(() => expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent(ENTRY_NEXT_STEP_BLOCK))
+  })
+
+  it.each([ADMIN_OVERRIDE, { kind: 'assignee' } as OverrideEligibility])('adds no line on Block for %o, who has Move anyway (#3626)', (eligibility) => {
+    render(wrap(<MoveBlockedToast error={entryError('block')} eligibility={eligibility} onForce={vi.fn()} onDismiss={vi.fn()} />))
+    expect(toast().queryByText(ENTRY_NEXT_STEP_BLOCK)).not.toBeInTheDocument()
+  })
+
+  it('a self-assigned member sees only their own sentence on Block (#3626)', () => {
+    render(wrap(<MoveBlockedToast error={entryError('block')} eligibility={{ kind: 'self_assigned' }} onForce={vi.fn()} onDismiss={vi.fn()} />))
+    expect(toast().getByText('You assigned this card to yourself, so a board admin needs to move it anyway.')).toBeInTheDocument()
+    expect(toast().queryByText(ENTRY_NEXT_STEP_BLOCK)).not.toBeInTheDocument()
+  })
+})
+
+describe('two Warn moves into the same column (#3627)', () => {
+  it('each show their own "Needs:" line', async () => {
+    const view = (seq: number, unmet: EntryUnmetItem[]) => wrap(<EntryWarnToast canFill warning={{ cardId: seq, columnName: 'Negotiation', unmet, seq }} onDismiss={vi.fn()} />)
+    const { rerender } = render(view(1, [amount]))
+    expect(await screen.findByText(/Needs: Amount more than 50,000\./)).toBeInTheDocument()
+    rerender(view(2, [meddic]))
+    expect(await screen.findByText(/Needs: MEDDIC complete\./)).toBeInTheDocument()
   })
 })
 

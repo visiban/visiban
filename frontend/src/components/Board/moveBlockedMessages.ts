@@ -144,6 +144,18 @@ export const NEXT_STEP_SOFT_INLINE = (name: string) => `Move a card out of "${na
 export const NEXT_STEP_SOFT_INLINE_ADMIN = (name: string, swimlane = false) => `Move a card out of "${name}" first, or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
 export const NEXT_STEP_HARD_INLINE_ADMIN = (name: string, swimlane = false) => `To unblock, move a card out of "${name}", or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
 
+export const ENTRY_NEXT_STEP_BLOCK = "A board admin can move it anyway.";
+export const ENTRY_NEXT_STEP_HARD = "No one can override this column's requirements. Only a board admin can change them.";
+/** Create, restore and the child-card picker have no override for an entry refusal, so Block and Hard read the same. */
+export const ENTRY_NEXT_STEP_INLINE = "Only a board admin can change this column's requirements.";
+
+/** Who can clear an entry refusal (#3626). Null when the viewer has Move anyway, or `overrideHint` already names who to ask. */
+export function entryNextStep(mode: "block" | "hard", eligibility?: OverrideEligibility): string | null {
+  if (!eligibility) return ENTRY_NEXT_STEP_INLINE;
+  if (mode === "hard") return ENTRY_NEXT_STEP_HARD;
+  return eligibility.kind === "none" ? ENTRY_NEXT_STEP_BLOCK : null;
+}
+
 /**
  * The one next-step sentence for a limit refusal, shared by the toast and the inline add/restore
  * surfaces so they cannot disagree (#3231). Null when the viewer has a Move anyway button (admin,
@@ -195,7 +207,7 @@ export function toastTitle(error: MoveBlockedError): string {
  */
 export function limitBlockedMessage(err: unknown, fields?: UnmetFields, withNextStep = true, isAdmin = false): string | null {
   const entry = entryRefusal(err);
-  if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}`;
+  if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}${withNextStep ? ` ${ENTRY_NEXT_STEP_INLINE}` : ""}`;
   const data = limitRefusal(err);
   if (data === null) return null;
   const next = withNextStep ? limitNextStep(data, undefined, isAdmin) : null;

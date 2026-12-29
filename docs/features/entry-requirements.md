@@ -29,7 +29,10 @@ Each column chooses one mode. New requirements start in **Warn**.
 - **Warn**: the card moves in and a toast says which requirements were not
   met. The move is recorded with what was not met: the card's Comments and history tab and
   the board's History show "· N entry requirements not met" on that move, and
-  the record names the requirements, never the card's values.
+  the record names the requirements, never the card's values. The note is plain
+  text, not an alert: it records what was true at that move. If your team doesn't
+  keep those fields up to date on this board, a board admin can turn the column's
+  requirements off; the conditions stay saved.
 - **Block**: the move is refused. A board admin can move it anyway with a
   reason, and so can the card's assignee when the board allows
   [assignee overrides](board-column-limits.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
@@ -53,7 +56,7 @@ offers **Fill in and move**. It opens a short form, "Required to enter
 
 - If the save fails, the form stays open with your values and says why.
 - If something is still not met, the form stays open and shows what is still
-  needed.
+  needed. If you cannot move it anyway, it also says who can clear it.
 - If only a WIP or weight limit still stops the move, the form closes and the
   limit notice says your values were saved.
 
@@ -73,11 +76,19 @@ On a **Block** column, a board admin also sees **Move anyway (admin
 override)**, and the card's assignee sees **Move anyway (assignee override)**
 when the board allows it and someone else assigned the card to them. A member
 who assigned the card to themselves is told a board admin needs to move it.
+When the card's assignee could override and you are someone else, the notice
+asks you to ask them or a board admin. Any other member sees "A board admin can
+move it anyway."
 
 Moving anyway asks for a reason (required, at most 500 characters), which is
 visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
-**Hard** columns offer no override to anyone.
+**Hard** columns offer no override to anyone. The notice says so, and adds that
+only a board admin can change the column's requirements.
+
+When you create, restore or add a child card into a column that refuses it, or
+move one with a child card's **Move**, the message lists what it needs and says
+that only a board admin can change the column's requirements.
 
 The card's own **Move** control and the card preview's **Move** behave the same
 way: when the move is refused they list what is still needed, **Fill in** opens

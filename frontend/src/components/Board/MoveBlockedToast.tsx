@@ -7,7 +7,7 @@ import { canOverride, overrideHint, overrideLabel, type OverrideEligibility } fr
 import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import OverrideReasonForm from "./OverrideReasonForm";
-import { entryRequirementCount, isHardLimit, limitNextStep, toastBody, type LimitRefusal, toastTitle, type UnmetFields } from "./moveBlockedMessages";
+import { entryNextStep, entryRequirementCount, isHardLimit, limitNextStep, toastBody, type LimitRefusal, toastTitle, type UnmetFields } from "./moveBlockedMessages";
 import { LimitMark } from "../Common/StatusIcons";
 
 interface Props {
@@ -55,10 +55,10 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   // strictest, so the second line names the rest from board state.
   const also = "also" in error ? error.also ?? [] : [];
   const alsoLine = also.length > 0 ? `Also: ${also.join(" ")}` : null;
-  // A hard WIP block shows a resolution hint naming the column or swimlane it
-  // is on; permission_denied has no actionable hint beyond the body text.
-  const hint = entryHard
-    ? "No one can override this column's requirements."
+  // An entry refusal says who can clear it (#3626). A limit refusal gets a next step naming
+  // the column or swimlane it is on; permission_denied has no actionable hint beyond the body text.
+  const hint = error.code === "entry_requirements_unmet"
+    ? entryNextStep(error.mode, eligibility)
     : !versionConflict && isLimit
       ? limitNextStep(error as LimitRefusal, eligibility)
       : null;

@@ -112,8 +112,8 @@ describe('unmet labels with upper bounds', () => {
     const err = new AxiosError('conflict', '409', undefined, undefined, {
       status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() }, data: refusal,
     })
-    expect(limitBlockedMessage(err, fields)).toBe("Can't move to Qualified: Needs: Win probability at most 20%.")
-    expect(limitBlockedMessage(err)).toBe("Can't move to Qualified: Needs: Win probability at most 20.")
+    expect(limitBlockedMessage(err, fields)).toBe("Can't move to Qualified: Needs: Win probability at most 20%. Only a board admin can change this column's requirements.")
+    expect(limitBlockedMessage(err)).toBe("Can't move to Qualified: Needs: Win probability at most 20. Only a board admin can change this column's requirements.")
   })
 })
 

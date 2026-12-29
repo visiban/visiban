@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { AxiosError, AxiosHeaders } from 'axios'
 import App from '../App'
 import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { useAuth } from '../hooks/useAuth'
@@ -99,6 +100,30 @@ describe('App "Fill in" wiring (#2571)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Required to enter Won' })
     await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
     await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith())
+  })
+
+  it('tells a member refused again who can clear it, judged on the card being moved (#3626)', async () => {
+    const user = userEvent.setup()
+    // Card 7 (the target) is assigned to someone else; card 8 (the pending move) is not assigned.
+    const assigned = { ...board.cards[0], assignee: { id: 5, username: 'ann', display_name: 'Ann' }, assigned_by: 1 }
+    vi.mocked(useBoardContext).mockReturnValue({
+      board: { ...board, allow_assignee_override: true, cards: [assigned, board.cards[1]] },
+      loading: false, error: null, unavailable: false, retryMoveCard, clearMoveError, forceMoveCard: vi.fn(),
+      moveError: null, updateCard: vi.fn(), reload: vi.fn(),
+    } as never)
+    retryMoveCard.mockResolvedValue({
+      ok: false,
+      error: new AxiosError('x', 'ERR', undefined, undefined, {
+        status: 409, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+        data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Proposal', mode: 'block', unmet: TARGET.unmet, also: [] },
+      }),
+    })
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await screen.findByTestId('board-view')
+    await user.click(screen.getByRole('button', { name: 'inline fill in' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Required to enter Proposal' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
+    expect(await within(dialog).findByText("Ask Ann (the card's assignee) or a board admin to move it anyway.")).toBeInTheDocument()
   })
 
   it.each([

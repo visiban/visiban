@@ -677,7 +677,10 @@ describe("ActivityTabPanel custom field change label (#1921)", () => {
     Object.assign(entry.data, { entry_unmet: [{ requirement_uid: "r1", operator: "gt" as const, operand: "50000", field_uid: "f1", field_name: "Amount", field_set_uid: null, field_set_name: null }, { ...{ requirement_uid: "r1", operator: "gt" as const, operand: "50000", field_uid: "f1", field_name: "Amount", field_set_uid: null, field_set_name: null }, requirement_uid: "r2" }] });
     mockGetTimeline.mockResolvedValue(makeTimelinePage([entry]));
     render(<ActivityTabPanel boardId={1} cardId={1} />);
-    expect(await screen.findByTestId("history-entry-note")).toHaveTextContent("· 2 entry requirements not met");
+    const note = await screen.findByTestId("history-entry-note");
+    expect(note).toHaveTextContent("· 2 entry requirements not met");
+    expect(note).toHaveClass("text-fg-tertiary");
+    expect(note).not.toHaveClass("text-warning-on-tint");
   });
 
   it("shows no Warn note when the move recorded none (#2655)", async () => {

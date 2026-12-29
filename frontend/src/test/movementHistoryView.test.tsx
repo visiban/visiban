@@ -120,7 +120,10 @@ describe('MovementHistoryView — with data', () => {
   it('shows the Warn note on a move with unmet entry requirements (#2655)', async () => {
     mockGetMovements.mockResolvedValue({ results: [makeMovement({ entry_unmet: [{ requirement_uid: "r1", operator: "gt" as const, operand: "50000", field_uid: "f1", field_name: "Amount", field_set_uid: null, field_set_name: null }] })], count: 1 })
     renderView()
-    expect(await screen.findByTestId('history-entry-note')).toHaveTextContent('1 entry requirement not met')
+    const note = await screen.findByTestId('history-entry-note')
+    expect(note).toHaveTextContent('1 entry requirement not met')
+    expect(note).toHaveClass('text-fg-tertiary')
+    expect(note).not.toHaveClass('text-warning-on-tint')
   })
 
   it('shows the sub-column gate note on a move row (#1102, #2278)', async () => {

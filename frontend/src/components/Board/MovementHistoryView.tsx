@@ -622,7 +622,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                               )}
                               {/* #2655: the Warn record, a move into a warn column with unmet entry requirements. */}
                               {movementEntryNote(m) && (
-                                <span data-testid="history-entry-note" className="text-xs text-warning-on-tint ml-1">· {movementEntryNote(m)}</span>
+                                <span data-testid="history-entry-note" className="text-xs text-fg-tertiary ml-1">· {movementEntryNote(m)}</span>
                               )}
                             </>
                           )}

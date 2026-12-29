@@ -22,7 +22,7 @@ import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
-import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryNextStep, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal } from "../Board/moveBlockedMessages";
 import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, CardExtensionField, CardExtensionSection, Label, Priority, User } from "../../types";
@@ -2090,12 +2090,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
   );
   const canForceMove = softRefusal && canOverride(eligibility);
-  // #3231: overrideHint speaks for self_assigned / other_member; for everyone else (none, and any hard
-  // limit) a limit refusal falls back to the shared next step, which is null for admin and assignee.
-  const limitStep = moveRefusal !== null ? limitNextStep(moveRefusal, eligibility) : null;
-  const forceHint = softRefusal
-    ? overrideHint(eligibility) ?? limitStep
-    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : limitStep;
+  // #3231: overrideHint speaks for self_assigned / other_member. Everyone else falls back to the shared
+  // next step: entryNextStep for an entry refusal (#3626), limitNextStep for a limit.
+  const nextStep = moveEntryRefusal
+    ? entryNextStep(moveEntryRefusal.mode, eligibility)
+    : moveRefusal ? limitNextStep(moveRefusal, eligibility) : null;
+  const forceHint = (softRefusal ? overrideHint(eligibility) : null) ?? nextStep;
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its
