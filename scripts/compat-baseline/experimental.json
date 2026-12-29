@@ -24,6 +24,16 @@
    "path_pattern": "/api/v1/boards/{id}/preview-history/",
    "issue": "#3202",
    "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/boards.md)"
+  },
+  {
+   "path_pattern": "/api/v1/boards/{board_pk}/cards/{id}/extensions/",
+   "issue": "#2453",
+   "reason": "Card-detail extension sections; experimental in 1.3 until the slot is declared stable with the first real extension (docs/api/card-relations.md, docs/development/card-detail-extensions.md)"
+  },
+  {
+   "path_pattern": "/api/v1/boards/{board_pk}/cards/{id}/extensions/{ext_id}/",
+   "issue": "#2453",
+   "reason": "Card-detail extension sections; experimental in 1.3 until the slot is declared stable with the first real extension (docs/api/card-relations.md, docs/development/card-detail-extensions.md)"
   }
  ]
 }

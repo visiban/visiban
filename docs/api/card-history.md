@@ -134,7 +134,7 @@ Since 1.3 it also includes [link and file changes](card-content.md#link-and-file
 | `block_category_changed` | The old and new category in `from_value` / `to_value`: `internal`, `external` or `""` for uncategorized (since 1.3) |
 | `block_until_changed` | The old and new waiting date in `from_value` / `to_value` (ISO dates, `""` for none) and the reason in `item_text` (since 1.3) |
 
-Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) is listed as `extension_edited`. `from_value` and `to_value` are `""`: it says who and when, and names no extension, field or value.
+Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) is listed as `extension_edited`. This history type is **experimental**, like the extension sections, and may change. `from_value` and `to_value` are `""`: it says who and when, and names no extension, field or value.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -224,7 +224,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 Limits and exceptions:
 
 - **`comment`:** neither `comment_edited` nor `comment_deleted` stores the comment text: `from_value` and `to_value` are `""`.
-- **`extension_edited`** (*since 1.3*): a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) was edited. It carries only the actor and the time: `from_value` and `to_value` are `""`, and nothing names the extension, the field or the value, because not everyone who reads the history may see the section.
+- **`extension_edited`** (*since 1.3*, **experimental**): a [card extension's section](card-relations.md#patch-apiv1boardsboard_idcardsidextensionsext_id) was edited. It carries only the actor and the time: `from_value` and `to_value` are `""`, and nothing names the extension, the field or the value, because not everyone who reads the history may see the section.
 
 A `relation_added` or `relation_removed` entry (*since 1.3*) is written on **both** cards of the [relation](card-relations.md#relations-since-12).
 
