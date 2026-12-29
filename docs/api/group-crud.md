@@ -52,6 +52,16 @@ For example, a user whose only membership is the subgroup `Platform` receives it
       "is_starred": false,
       "navigation_only": true,
       "can_place_boards": false,
+      "member_preview": [],
+      "health_status": null,
+      "effective_health_status": null,
+      "health_status_source": null,
+      "health_status_changed_at": null,
+      "health_status_changed_by": null,
+      "health_status_note": null,
+      "health_review_days": null,
+      "health_review_due_at": null,
+      "managed_by": null,
       "current_user_role": null,
       "current_user_role_source": null
     }
