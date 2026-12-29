@@ -942,6 +942,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
     deps: [suggestions.length],
     onResize: dismissSuggestions,
     onOutsideScroll: dismissSuggestions,
+    opener: () => searchInputRef.current,
   });
 
   const handleRoleChange = async (userId: number, role: BoardRole) => {
