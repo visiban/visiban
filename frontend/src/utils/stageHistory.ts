@@ -52,7 +52,9 @@ const laneDiffers = (a: CardStageSegment, b: CardStageSegment) =>
  * without a record and was moved back. A return can also land in another lane;
  * it is told from a lane change by the rows not connecting: the earlier stay is
  * unmeasured (the next row left from another column) and this one is measured.
- * The lane parts of one stay always share `measured` (#3340).
+ * The lane parts of one stay always share `measured` (#3340). If the returned
+ * stay is itself unmeasured (the card left again without a record), a return
+ * into another lane cannot be told from a lane change and reads as one.
  * Names come from the live columns first, so a rename shows without a refetch.
  */
 export function buildStageVisits(history: CardStageHistory, columns: Column[], now: number): StageVisit[] {
