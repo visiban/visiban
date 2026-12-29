@@ -230,7 +230,7 @@ Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `4
 
 **Request** `{ "order": [3, 1, 4, 2] }`. `order` must be **exactly** this board's current column IDs: every column once, no duplicates, no ID from another board.
 
-A partial list, a duplicate, a foreign ID, or (on a board that has columns) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, same
+A partial list, a duplicate, a foreign ID, or (on a board that has columns) an empty list is rejected with `400` and body `{"order": "..."}`, never partially applied. *(Since 1.2, same
 rule as checklist-item reorder.)*
 
 *(1.3+)* A reorder also releases each [planned child](../features/child-cards.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.

@@ -193,13 +193,17 @@ class AdminPolicySettingsTests(TestCase):
     def test_default_longer_than_max_is_refused(self):
         r = self.patch({"pat_max_lifetime_days": 30, "pat_default_lifetime_days": 60})
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("pat_default_lifetime_days", r.json())
+        self.assertEqual(r.json()["pat_default_lifetime_days"], [
+            "The default expiry (60 days) cannot be longer than the maximum lifetime (30 days).",
+        ])
 
     def test_lowering_the_max_below_the_stored_default_is_refused(self):
         set_policy(max_days=90, default_days=60)
         r = self.patch({"pat_max_lifetime_days": 30})
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("pat_default_lifetime_days", r.json())
+        self.assertEqual(r.json()["pat_default_lifetime_days"], [
+            "The default expiry (60 days) cannot be longer than the maximum lifetime (30 days).",
+        ])
         self.assertEqual(SiteSetting.get().pat_max_lifetime_days, 90)
 
     def test_locked_row_recheck_refuses_a_default_the_stale_read_let_through(self):
@@ -213,7 +217,9 @@ class AdminPolicySettingsTests(TestCase):
         with mock.patch.object(SiteSetting, "get", return_value=stale):
             r = self.patch({"pat_max_lifetime_days": 30})
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("pat_default_lifetime_days", r.json())
+        self.assertEqual(r.json()["pat_default_lifetime_days"], [
+            "The default expiry (60 days) cannot be longer than the maximum lifetime (30 days).",
+        ])
         s = SiteSetting.objects.get(pk=1)
         self.assertEqual((s.pat_max_lifetime_days, s.pat_default_lifetime_days), (90, 60))
         self.assertFalse(AdminActionLog.objects.exists())
