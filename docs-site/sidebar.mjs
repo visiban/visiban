@@ -349,6 +349,7 @@ export const sidebar = [
               ['upgrade/1.3-deployment', 'Upgrade to 1.3: Deployment'],
               ['upgrade/1.3-behavior', 'Upgrade to 1.3: API and behavior'],
               ['upgrade/1.3-migrations', 'Upgrade to 1.3: Migrations'],
+              ['upgrade/1.2.1', 'Upgrade to 1.2.1'],
               ['upgrade/1.2', 'Upgrade to 1.2'],
               ['upgrade/1.2-deployment', 'Upgrade to 1.2: Deployment'],
               ['upgrade/1.2-behavior', 'Upgrade to 1.2: API and behavior'],
