@@ -60,7 +60,7 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
 - [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
 - [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds and request methods (Rules 8, 10, 12, 20, 26, 28, 29).
-- [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27, 30).
+- [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27, 31).
 
 <a id="rule-1-account-state-gates-apply-to-every-transport"></a>
 [Rule 1: Account-state gates apply to every transport](security-invariants-accounts.md#rule-1-account-state-gates-apply-to-every-transport)
