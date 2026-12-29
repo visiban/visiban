@@ -416,6 +416,41 @@ _TEXT_MARKUP_MARKERS: tuple[bytes, ...] = (b"<script", b"<svg", b"<!doctype", b"
 _TEXT_SNIFF_CHUNK = 64 * 1024
 
 
+# The file name extensions an upload of each allowed type may carry (#3594).
+# Spelled out rather than read from ``mimetypes``, whose table depends on the
+# host's /etc/mime.types.
+_EXTENSIONS_BY_TYPE: dict[str, tuple[str, ...]] = {
+    "image/jpeg": (".jpg", ".jpeg", ".jfif"),
+    "image/png": (".png",),
+    "image/gif": (".gif",),
+    "image/webp": (".webp",),
+    "application/pdf": (".pdf",),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (".docx",),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": (".xlsx",),
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": (".pptx",),
+    "application/zip": (".zip",),
+    "text/plain": (".txt", ".text", ".log"),
+    "text/csv": (".csv",),
+}
+
+
+def _extension_type_error(filename: str, declared_type: str) -> str | None:
+    """Why ``filename``'s extension does not fit ``declared_type``, or ``None`` (#3594).
+
+    ``filename`` is the sanitized name that will be stored. A type with no
+    entry, and a name with no extension, are refused.
+    """
+    dot = filename.rfind(".")
+    extension = filename[dot:].lower() if dot != -1 else ""
+    expected = _EXTENSIONS_BY_TYPE.get(declared_type, ())
+    if extension in expected:
+        return None
+    detail = f"The file name does not match its declared type ({declared_type})."
+    if expected:
+        detail += f" Expected a name ending in {', '.join(expected)}."
+    return detail
+
+
 def _is_webp(header: bytes) -> bool:
     return header[:4] == b"RIFF" and header[8:12] == b"WEBP"
 
@@ -2747,6 +2782,15 @@ class CardViewSet(viewsets.ModelViewSet):
                     {"code": "inline_image_rejected", "detail": type_error},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+        # The stored name's extension must fit the declared type (#3594). After
+        # the inline check, so an inline upload keeps its own error code.
+        name_error = _extension_type_error(_sanitize_attachment_filename(file.name), declared_type)
+        if name_error:
+            logger.warning(
+                "Attachment upload rejected: declared_type=%s board=%s card=%s user=%s reason=extension",
+                declared_type, board.id, card.id, request.user.id,
+            )
+            return Response({"detail": name_error}, status=status.HTTP_400_BAD_REQUEST)
         # Only inline image types get here for an inline source; the sanitizer
         # refuses any other, so nothing is stored unstripped (#3310).
         if source in inline_images.INLINE_SOURCES:

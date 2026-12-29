@@ -1,7 +1,10 @@
 """ServeMediaView — authenticated media serving with board-membership checks."""
 
+from urllib.parse import quote
+
 from django.conf import settings as django_settings
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
@@ -12,6 +15,7 @@ from visiban.permissions import (
 )
 from ..models import CardAttachment
 from ..permissions import get_board_role
+from .cards import _sanitize_attachment_filename
 
 
 class ServeMediaView(APIView):
@@ -60,31 +64,22 @@ class ServeMediaView(APIView):
         if attachment is None:
             raise Http404
 
-        # Determine Content-Type from the stored filename (not the URL path,
-        # which could be tampered) and set Content-Disposition to prevent
-        # browsers from rendering uploaded files inline as HTML (#372).
+        # The type comes from the stored filename, not the URL path. Only the
+        # image types below are shown inline; every other file is sent as an
+        # opaque download whatever its name says (#372, #3594). This also
+        # covers files stored before uploads checked the extension, and does
+        # not depend on a CSP header, which the X-Accel path does not keep.
         import mimetypes
-        content_type, _ = mimetypes.guess_type(attachment.filename)
-        content_type = content_type or "application/octet-stream"
-        # Only allow inline display for known-safe image types; everything
-        # else is forced to download to prevent stored XSS via polyglot files.
-        _safe_inline_types = {"image/jpeg", "image/png", "image/gif", "image/webp"}
-        if content_type in _safe_inline_types:
-            disposition = "inline"
-        else:
-            # Sanitize before embedding in the header — a bare double-quote in the
-            # filename triggers Django's BadHeaderError and returns HTTP 500 to every
-            # subsequent download attempt for that attachment.  Strip path components
-            # as an additional guard; the stored filename should already be clean after
-            # the fix in cards.py but defense-in-depth covers existing rows.
-            from django.utils.text import get_valid_filename
-            import os
-            # Defense-in-depth: re-sanitize on serve even though filenames are
-            # sanitized at upload time. Covers attachments created before the
-            # upload-time fix was deployed.
-            safe_name = get_valid_filename(os.path.basename(attachment.filename))
-            safe_name = safe_name.translate({ord("\r"): None, ord("\n"): None, ord("\x00"): None}) or "attachment"
-            disposition = f'attachment; filename="{safe_name}"'
+        content_type, encoding = mimetypes.guess_type(attachment.filename)
+        inline = encoding is None and content_type in {"image/jpeg", "image/png", "image/gif", "image/webp"}
+        if not inline:
+            content_type = "application/octet-stream"
+        # content_disposition_header encodes a non-ASCII name inside the
+        # filename parameter, so the disposition itself stays readable.
+        # Re-sanitized on serve for rows written before upload sanitization.
+        disposition = content_disposition_header(
+            not inline, _sanitize_attachment_filename(attachment.filename),
+        )
 
         if not getattr(django_settings, "USE_X_ACCEL_REDIRECT", not django_settings.DEBUG):
             # Stream the file body through Django when X-Accel-Redirect is
@@ -125,7 +120,9 @@ class ServeMediaView(APIView):
             raise Http404
 
         response = HttpResponse()
-        response["X-Accel-Redirect"] = f"/protected-media/{path}"
+        # Percent-encoded: a header value outside latin-1 would be MIME-encoded
+        # by Django. Nginx decodes the URI before it opens the file.
+        response["X-Accel-Redirect"] = f"/protected-media/{quote(path)}"
         response["Content-Type"] = content_type
         response["Content-Disposition"] = disposition
         return response

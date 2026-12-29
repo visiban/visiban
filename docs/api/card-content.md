@@ -143,7 +143,7 @@ The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsa
 ]
 ```
 
-To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
+To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. JPEG, PNG, GIF and WebP files are sent `inline` with their image type; every other file is sent as `application/octet-stream` with `Content-Disposition: attachment`. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
 
 ```bash
 curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
@@ -172,24 +172,31 @@ An over-long `title` or `description`, or an unknown `source`, is a `400` with f
 
 **Allowed file types**
 
-The server validates both the declared `Content-Type` and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`.
+The server validates the declared `Content-Type`, the file name's extension and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`.
 
 - Since 1.3 the magic bytes must belong to the declared type: a PDF sent as `image/png` is rejected.
 - A WebP file must carry `WEBP` after its `RIFF` header.
 - Plain-text and CSV uploads are checked for HTML or script markup over the whole file, not only the first 4 KB.
+- The extension must match the declared type, ignoring case. A name with no extension is rejected.
 
-| Category | Accepted types |
-|---|---|
-| Images | JPEG, PNG, GIF, WebP |
-| Documents | PDF |
-| Office (OOXML) | DOCX, XLSX, PPTX |
-| Archives | ZIP |
-| Text | Plain text, CSV |
+| Category | Accepted types | Accepted extensions |
+|---|---|---|
+| Images | JPEG, PNG, GIF, WebP | `.jpg` `.jpeg` `.jfif`, `.png`, `.gif`, `.webp` |
+| Documents | PDF | `.pdf` |
+| Office (OOXML) | DOCX, XLSX, PPTX | `.docx`, `.xlsx`, `.pptx` |
+| Archives | ZIP | `.zip` |
+| Text | Plain text, CSV | `.txt` `.text` `.log`, `.csv` |
 
 **Error response (unsupported type)**
 
 ```json
 { "detail": "File type 'application/x-executable' is not allowed. Accepted types: images (JPEG, PNG, GIF, WebP), PDF, Office documents (DOCX, XLSX, PPTX), plain text, CSV, ZIP." }
+```
+
+**Error response (extension mismatch)**
+
+```json
+{ "detail": "The file name does not match its declared type (text/plain). Expected a name ending in .txt, .text, .log." }
 ```
 
 **Error response (magic-byte mismatch)**
