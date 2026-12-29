@@ -2865,6 +2865,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
     columns: board.columns,
+    swimlanes: board.swimlanes,
     stalenessDays: board.staleness_threshold_days ?? 14,
     staleWarningPct: board.stale_warning_pct ?? 50,
   };

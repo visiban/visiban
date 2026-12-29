@@ -18,7 +18,8 @@ import { userDisplayName } from "../types";
 import { PRIORITY_COLORS } from "../constants/colors";
 import { demoReason, DEMO_CARD_FOOTER_NOTE } from "../constants/demoCopy";
 import { blockedElapsedMs, formatBlockedDuration, isManuallyBlocked } from "./blockedState";
-import { failureReason } from "./moveFailure";
+import { genericFailureReason } from "./moveFailure";
+import { limitFailureSummary, limitRefusal, type LimitRefusal } from "../components/Board/moveBlockedMessages";
 import { entryRefusal } from "../components/Board/moveBlockedMessages";
 import { isAssignableMember } from "./assignableMembers";
 import { stageSubColumns } from "./stages";
@@ -148,6 +149,8 @@ export interface CardActionContext {
   movesPaused?: boolean;
   /** #2913: the board's columns and aging settings; without them there is no "Why is this stale?". */
   columns?: Column[];
+  /** #3262: board order, to name the first of several swimlanes at their limit. */
+  swimlanes?: { name: string }[];
   stalenessDays?: number;
   staleWarningPct?: number;
 }
@@ -448,13 +451,31 @@ export interface CardActionResult<T> {
   held?: Card[];
 }
 
-function summarize<T>(done: T[], total: number, verb: string, reasons: Set<string>): CardActionResult<T> {
+/**
+ * The reasons for a set of failures, plus the next step to append. When every refusal is a limit (nothing was
+ * skipped or failed otherwise), the column or swimlane is named (#3262); else the generic clauses.
+ */
+function failureReasons(errors: unknown[], clause: string | null | undefined, forbidden: string, ctx: CardActionContext | undefined): { reasons: Set<string>; next: string } {
+  const limits = errors.map(limitRefusal);
+  if (!clause && limits.length > 0 && limits.every((l) => l !== null)) {
+    const summary = limitFailureSummary(limits as LimitRefusal[], ctx?.role === "admin" || ctx?.role === "site_admin", {
+      column: ctx?.columns?.map((c) => c.name),
+      swimlane: ctx?.swimlanes?.map((s) => s.name),
+    });
+    if (summary) return { reasons: new Set([summary.clause]), next: summary.next };
+  }
+  const reasons = new Set(errors.map((e) => genericFailureReason(e, forbidden)));
+  if (clause) reasons.add(clause);
+  return { reasons, next: "" };
+}
+
+function summarize<T>(done: T[], total: number, verb: string, reasons: Set<string>, next = ""): CardActionResult<T> {
   const failed = total - done.length;
   return {
     done,
     failed,
     failureMessage: failed > 0
-      ? `${failed} of ${total} ${plural(total)} could not be ${verb} — ${reasons.size === 1 ? [...reasons][0] : "for more than one reason"}.`
+      ? `${failed} of ${total} ${plural(total)} could not be ${verb} — ${reasons.size === 1 ? [...reasons][0] : "for more than one reason"}.${next ? ` ${next}` : ""}`
       : null,
   };
 }
@@ -478,7 +499,7 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
   const { sendable, clause } = partitionRefused(cards, "move", ctx);
   const done: Card[] = [];
   const held: Card[] = [];
-  const reasons = new Set<string>(clause ? [clause] : []);
+  const errors: unknown[] = [];
   for (const card of sendable) {
     try {
       // `gates_passed` only for a chosen sub-column; omitted is the server default (#1102).
@@ -493,23 +514,24 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
       // summary names them all instead of a toast per card (#2571). A
       // self-assigned card is held like any other: the bulk path has no override.
       if (entryRefusal(err)) held.push(card);
-      else reasons.add(failureReason(err, REFUSAL_CLAUSE.move));
+      else errors.push(err);
     }
   }
-  if (held.length === 0) return summarize(done, cards.length, "moved", reasons);
-  return { ...heldSummary(done, held, cards.length, column.name, reasons), held };
+  const { reasons, next } = failureReasons(errors, clause, REFUSAL_CLAUSE.move, ctx);
+  if (held.length === 0) return summarize(done, cards.length, "moved", reasons, next);
+  return { ...heldSummary(done, held, cards.length, column.name, reasons, next), held };
 }
 
 /**
  * "3 moved, 2 held at Proposal: entry requirements not met." (#2571), then the
  * usual failure sentence for any card refused for another reason.
  */
-export function heldSummary<T>(done: T[], held: Card[], total: number, columnName: string, reasons: Set<string>): CardActionResult<T> {
+export function heldSummary<T>(done: T[], held: Card[], total: number, columnName: string, reasons: Set<string>, next = ""): CardActionResult<T> {
   const failed = total - done.length;
   const other = failed - held.length;
   const lead = `${done.length} moved, ${held.length} held at ${columnName}: entry requirements not met.`;
   const tail = other > 0
-    ? ` ${other} of ${total} ${plural(total)} could not be moved — ${reasons.size === 1 ? [...reasons][0] : "for more than one reason"}.`
+    ? ` ${other} of ${total} ${plural(total)} could not be moved — ${reasons.size === 1 ? [...reasons][0] : "for more than one reason"}.${next ? ` ${next}` : ""}`
     : "";
   return { done, failed, failureMessage: lead + tail };
 }
@@ -520,11 +542,9 @@ async function settleEach<T>(
   const { sendable, clause } = partitionRefused(cards, action, ctx);
   const results = await Promise.allSettled(sendable.map((element) => run(element)));
   const done = results.filter((r): r is PromiseFulfilledResult<Awaited<T>> => r.status === "fulfilled").map((r) => r.value as T);
-  const reasons = new Set(
-    results.filter((r): r is PromiseRejectedResult => r.status === "rejected").map((r) => failureReason(r.reason, REFUSAL_CLAUSE[action])),
-  );
-  if (clause) reasons.add(clause);
-  return summarize(done, cards.length, verb, reasons);
+  const errors = results.filter((r): r is PromiseRejectedResult => r.status === "rejected").map((r) => r.reason);
+  const { reasons, next } = failureReasons(errors, clause, REFUSAL_CLAUSE[action], ctx);
+  return summarize(done, cards.length, verb, reasons, next);
 }
 
 export function assignCards(boardId: number, cards: Card[], userId: number | null, ctx?: CardActionContext): Promise<CardActionResult<Card>> {

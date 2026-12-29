@@ -61,6 +61,7 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
 **Where limits are checked:** WIP and weight limits, soft or hard, are checked whenever a card is moved into a column, created in it, or restored into it from the archive, and weight limits also when a card's weight is raised. The same paths also check a swimlane's own limits; see [Swimlane limits](swimlanes.md#swimlane-limits).
 
 - [Board import](export-import.md#import) is the one exception: it restores a board as it was exported, so an imported column can start out over its limit.
+- When a bulk action is refused by a limit, the message names the column or swimlane that is full and gives the next step. With several full swimlanes it names the first in board order and says how many others.
 - When a new card or a restore is refused, the add-card field or the **Archived** tab of the Activity drawer says which limit was reached, and the card stays where it was.
 - A refused move, add or restore ends with a next step, wherever it shows (toast, card **Move** popover, card preview **Move** form, add-card field or **Archived** tab):
 

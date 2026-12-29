@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { MoveBlockedError } from "../hooks/useBoard";
+import { limitFailureSummary, limitRefusal } from "../components/Board/moveBlockedMessages";
 
 /** Server `code` values that mean a swimlane's own limit refused the move (#1150). */
 export const SWIMLANE_LIMIT_CODES = new Set([
@@ -24,10 +25,17 @@ export function isLimitFailure(err: unknown): boolean {
   return typeof code === "string" && LIMIT_CODES.has(code);
 }
 
-/** Why one move/update request failed, as a clause for "could not be X — {reason}".
+/** Why one move/update request failed, as a clause for "could not be X — {reason}". A limit refusal names the
+ * column or swimlane when the body does (#3262). */
+export function failureReason(err: unknown, forbidden = "you do not have permission"): string {
+  const limit = limitRefusal(err);
+  return (limit && limitFailureSummary([limit])?.clause) || genericFailureReason(err, forbidden);
+}
+
+/** `failureReason` without names: the fallback for a set of refusals that cannot be summed up by name.
  * The WIP/weight wording is used only when the server's `code` says so; a
  * network or permission failure must not be blamed on a column limit (#1733, #1761). */
-export function failureReason(err: unknown, forbidden = "you do not have permission"): string {
+export function genericFailureReason(err: unknown, forbidden = "you do not have permission"): string {
   if (!axios.isAxiosError(err) || !err.response) return "a network error occurred";
   const data = err.response.data as { code?: unknown } | undefined;
   if (typeof data?.code === "string" && SWIMLANE_LIMIT_CODES.has(data.code)) return "a swimlane limit was reached";

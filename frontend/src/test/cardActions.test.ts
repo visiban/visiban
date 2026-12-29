@@ -217,6 +217,37 @@ describe('writes over a target set (§ Bulk operations wording)', () => {
     expect(r.failureMessage).toBe('1 of 2 cards could not be moved — a column limit was reached.')
   })
 
+  const full = (lane: string, code = 'swimlane_wip_limit_exceeded') => httpError(409, { code, swimlane_name: lane, current_count: 2, wip_limit: 2 })
+  const lanes = { swimlanes: [{ name: 'East' }, { name: 'West' }, { name: 'North' }] }
+
+  it('names the one column that refused, with the next step for the role (#3262)', async () => {
+    vi.mocked(moveCard).mockRejectedValue(httpError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
+    expect((await moveCardsToColumn(1, [makeCard(), makeCard({ id: 2 })], column, member)).failureMessage)
+      .toBe('2 of 2 cards could not be moved — "Doing" is at its limit. Move a card out of "Doing" first, or ask a board admin to raise the limit.')
+    expect((await moveCardsToColumn(1, [makeCard()], column, { ...member, role: 'admin' })).failureMessage)
+      .toBe('1 of 1 card could not be moved — "Doing" is at its limit. Move a card out of "Doing" first, or raise the limit in Column settings.')
+  })
+
+  it('names the first swimlane in board order and counts the others (#3262)', async () => {
+    vi.mocked(moveCard).mockRejectedValueOnce(full('North')).mockRejectedValueOnce(full('West'))
+    expect((await moveCardsToColumn(1, [makeCard(), makeCard({ id: 2 })], column, { ...member, ...lanes })).failureMessage)
+      .toBe('2 of 2 cards could not be moved — swimlane "West" and 1 other swimlane are at their limit. Make room in each first, or ask a board admin to raise the limits.')
+    vi.mocked(moveCard).mockRejectedValueOnce(full('East', 'swimlane_wip_hard_blocked')).mockRejectedValueOnce(full('West')).mockRejectedValueOnce(full('North'))
+    expect((await moveCardsToColumn(1, [1, 2, 3].map((id) => makeCard({ id })), column, { ...member, ...lanes, role: 'site_admin' })).failureMessage)
+      .toBe('3 of 3 cards could not be moved — swimlane "East" and 2 other swimlanes are at their limit. To unblock, make room in each, or raise the limits in Edit swimlane.')
+  })
+
+  it('keeps the generic wording when it cannot say which refused (#3262)', async () => {
+    // No board order for the lanes.
+    vi.mocked(moveCard).mockRejectedValueOnce(full('North')).mockRejectedValueOnce(full('West'))
+    expect((await moveCardsToColumn(1, [makeCard(), makeCard({ id: 2 })], column, member)).failureMessage)
+      .toBe('2 of 2 cards could not be moved — a swimlane limit was reached.')
+    // A column and a swimlane: two different causes.
+    vi.mocked(moveCard).mockRejectedValueOnce(full('West')).mockRejectedValueOnce(httpError(409, { code: 'wip_limit_exceeded', column_name: 'Doing' }))
+    expect((await moveCardsToColumn(1, [makeCard(), makeCard({ id: 2 })], column, { ...member, ...lanes })).failureMessage)
+      .toBe('2 of 2 cards could not be moved — for more than one reason.')
+  })
+
   it('a server 403 on move names the move clause, and mixed with a client skip stays one reason', async () => {
     vi.mocked(moveCard).mockRejectedValue(httpError(403))
     expect((await moveCardsToColumn(1, [makeCard()], column)).failureMessage)

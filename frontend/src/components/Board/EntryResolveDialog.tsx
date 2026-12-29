@@ -12,7 +12,7 @@ import { useToast } from "../../contexts/useToast";
 import { overrideHint, type OverrideEligibility } from "../../utils/forceOverride";
 import { entryNeedLabel } from "../../utils/entryRequirements";
 import { failureReason } from "../../utils/moveFailure";
-import { entryNextStep, entryRefusal, unmetRequirementLabel } from "./moveBlockedMessages";
+import { entryNextStep, entryRefusal, limitBlockedMessage, unmetRequirementLabel } from "./moveBlockedMessages";
 import { ENTRY_RESOLVE_EDITOR_ESCAPE, requirementHint, unmetEditors } from "./entryResolve";
 
 interface Props {
@@ -116,7 +116,9 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
         setError("");
         return;
       }
-      setError(`Your values were saved, but the card could not be moved: ${failureReason(outcome.error)}.`);
+      // A limit refusal names what is full and what to do next (#3262).
+      const limit = limitBlockedMessage(outcome.error, definitions, true, eligibility.kind === "admin");
+      setError(limit ? `Your values were saved, but the card could not be moved. ${limit}` : `Your values were saved, but the card could not be moved: ${failureReason(outcome.error)}.`);
     } finally {
       setBusy(false);
     }
