@@ -10,6 +10,7 @@ import ActiveMark from "../Common/ActiveMark";
 import { segmentPadding } from "../Common/segmentPadding";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { refocusOpener } from "../../utils/refocusOpener";
 import { useAnchoredPlacementFit, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import {
@@ -177,9 +178,11 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
       const widthChanged = window.innerWidth !== lastWidthRef.current;
       lastWidthRef.current = window.innerWidth;
       if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
-      onClose(!!panelRef.current?.contains(document.activeElement));
+      refocusOpener(panelRef.current, triggerRef.current);
+      onClose(false);
     },
-    onOutsideScroll: () => onClose(false),
+    // Not the hook's `opener`: the resize above can keep the popover open.
+    onOutsideScroll: () => { refocusOpener(panelRef.current, triggerRef.current); onClose(false); },
   });
   useLayoutEffect(() => {
     const list = listRef.current;

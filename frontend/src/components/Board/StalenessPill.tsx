@@ -53,6 +53,7 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
   const button = (
       <button
         ref={triggerRef}
+        data-focus-key={`staleness-${columnName}`}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={rect !== null}
@@ -121,6 +122,7 @@ function StalenessPopover({ columnName, days, boardDays, isAdmin, anchorRect, tr
     deps: [columnName, days, isAdmin],
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
+    opener: () => triggerRef.current,
   });
   useDropdownEscape(true, onDismiss, triggerRef);
 

@@ -241,6 +241,7 @@ export default function MultiSelectDropdown({
     // A scroll of any ancestor (not just the window) moves the trigger out
     // from under the fixed-position menu; scrolling its own list is ignored.
     onOutsideScroll: closeFromViewport,
+    opener: () => triggerRef.current,
   });
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, all.length, orphans.length]);
 

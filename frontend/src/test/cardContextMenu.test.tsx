@@ -297,7 +297,7 @@ describe('CardContextMenu', () => {
   it('closes on window resize (anchored popover rule)', () => {
     const { onClose } = renderMenu()
     fireEvent(window, new Event('resize'))
-    expect(onClose).toHaveBeenCalledWith('outside')
+    expect(onClose).toHaveBeenCalledWith("layout")
   })
 
   it('a card face scrolling itself does not close it; any other outside scroll does (#2397)', () => {
@@ -312,7 +312,7 @@ describe('CardContextMenu', () => {
     fireEvent.scroll(face)
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.scroll(lane)
-    expect(onClose).toHaveBeenCalledWith('outside')
+    expect(onClose).toHaveBeenCalledWith("layout")
     lane.remove()
   })
 
@@ -566,5 +566,24 @@ describe("a card this viewer can't move: Move to… names who to ask in place of
     renderMenu([makeCard()], member, { entries: cardActionEntries([makeCard()], member).map((e) => (e.id === 'move' ? { ...e, enabled: false, reason: 'Moves are paused' } : e)) })
     fireEvent.click(item(/Move to…/))
     expect(screen.queryByRole('menu', { name: 'Move to column' })).not.toBeInTheDocument()
+  })
+})
+
+describe('CardContextMenu closed by the viewport (#3630)', () => {
+  it.each(['resize', 'scroll'])('reports "layout" on a %s while it holds focus, so focus goes back to the card', (event) => {
+    const { onClose } = renderMenu()
+    screen.getAllByRole('menuitem')[0].focus()
+    fireEvent(event === 'resize' ? window : document.body, new Event(event))
+    expect(onClose).toHaveBeenCalledWith('layout')
+  })
+
+  it('reports "outside" when focus is elsewhere', () => {
+    const { onClose } = renderMenu()
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    onClose.mockClear()
+    fireEvent(window, new Event('resize'))
+    expect(onClose).toHaveBeenCalledWith('outside')
+    other.remove()
   })
 })

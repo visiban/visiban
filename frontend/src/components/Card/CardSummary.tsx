@@ -1,4 +1,4 @@
-import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { updateCard } from "../../api/cards";
@@ -239,6 +239,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   }, []);
   // `base` is the card version and field value the editor opened on (#2921): the card PATCH carries no version, so a
   // change made elsewhere while the editor was open is found by comparing the live value with this one.
+  const quickEditTrigger = useRef<HTMLElement | null>(null);
+  const quickEditTriggerEl = useCallback(() => quickEditTrigger.current, []);
   const [quickEdit, setQuickEdit] = useState<{ fieldId: number; rect: DOMRect; base: { version: number; value: string } } | null>(null);
   const quickEditRef = useRef(quickEdit);
   quickEditRef.current = quickEdit;
@@ -820,6 +822,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
+                        quickEditTrigger.current = e.currentTarget;
                         openEditor(definition.id, liveValueOf(definition.id), e.currentTarget.getBoundingClientRect());
                       }}
                       className="max-sm:min-h-11 rounded-md border border-line-strong px-2 py-0.5 text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -884,6 +887,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         return (
           <CustomFieldQuickEditPopover
             anchorRect={quickEdit.rect}
+            returnFocusTo={quickEditTriggerEl}
             choices={def.choices}
             selected={liveValueOf(def.id)}
             onSelect={(v) => { closeEditor(); void commitField(def.id, v); }}

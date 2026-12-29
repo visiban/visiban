@@ -363,3 +363,22 @@ describe('AttentionStrip panel closed by a resize (#3593)', () => {
     other.remove()
   })
 })
+
+describe('AttentionStrip panel closed by an outside scroll (#3630)', () => {
+  beforeEach(() => {
+    resetAttentionQueueCache()
+    get.mockReset()
+    get.mockResolvedValue(payload([item(3), item(1), item(2), item(4)]))
+  })
+
+  it('moves focus from inside the panel to All N', async () => {
+    const user = userEvent.setup()
+    setup()
+    await screen.findAllByTestId('attention-item')
+    await user.click(all())
+    screen.getByRole('button', { name: 'Open in Analytics' }).focus()
+    fireEvent.scroll(document.body)
+    expect(screen.queryByTestId('attention-panel')).toBeNull()
+    expect(all()).toHaveFocus()
+  })
+})

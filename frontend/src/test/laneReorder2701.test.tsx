@@ -347,3 +347,29 @@ describe('useLaneReorder list controls (#2701)', () => {
     expect(save).not.toHaveBeenCalled()
   })
 })
+
+describe('the sorted prompt closed by the viewport (#3630)', () => {
+  const open = () => {
+    render(<><Harness sorted notify={vi.fn()} announce={vi.fn()} /><input aria-label="other" /></>)
+    act(() => { fireEvent.click(handle('Partner API')) })
+  }
+  const viewport = {
+    resize: () => act(() => { window.dispatchEvent(new Event('resize')) }),
+    scroll: () => act(() => { document.body.dispatchEvent(new Event('scroll')) }),
+  }
+
+  it.each(['resize', 'scroll'] as const)('hands focus back to the lane handle on a %s', (event) => {
+    open()
+    act(() => { screen.getByRole('dialog').querySelector('button')!.focus() })
+    viewport[event]()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(handle('Partner API')).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', () => {
+    open()
+    act(() => { screen.getByRole('textbox', { name: 'other' }).focus() })
+    viewport.resize()
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

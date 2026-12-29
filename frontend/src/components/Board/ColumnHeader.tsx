@@ -786,6 +786,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           {hasPolicy && !coarse && (
             <button
               ref={policyTriggerRef}
+              data-focus-key={`column-policy-${column.id}`}
               type="button"
               aria-label={`Column policy for ${column.name}: ${policySummary}`}
               aria-haspopup="dialog"

@@ -110,3 +110,53 @@ for (const [name, opener] of [
     })
   }
 }
+
+// #3630 — popovers outside the toolbar, outside scroll, and the two header popovers a phone board redraws.
+const policyBoard = { ...board, columns: board.columns.map((c, i) => (i === 0 ? { ...c, policy: { v: 1, entry: ['Scoped'], done: ['Reviewed'], mode: 'advisory' } } : c)) }
+
+for (const width of [900, 390]) {
+  test(`Column policy popover, focus inside, resized from 1000px to ${width}px`, async ({ page }) => {
+    await routeAuth(page)
+    await routeBoard(page, policyBoard as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${board.id}`)
+    const opener = page.getByRole('button', { name: new RegExp(`^Column policy for ${board.columns[0].name}`) })
+    await opener.click()
+    const popover = page.getByRole('dialog', { name: /policy/i })
+    await popover.focus()
+    await page.setViewportSize({ width, height: 800 })
+    await expect(popover).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  })
+}
+
+test('an outside scroll returns focus from the View popover to its button', async ({ page }) => {
+  await open(page)
+  const opener = page.getByTestId('view-menu-trigger')
+  await opener.click()
+  const popover = page.getByRole('dialog', { name: 'View' })
+  await popover.locator('button, input').first().focus()
+  await page.locator('[data-board-scroll]').dispatchEvent('scroll')
+  await expect(popover).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
+test('resized to 390px, focus in the notifications panel lands on the bell', async ({ page }) => {
+  await open(page)
+  const bell = page.getByRole('button', { name: /^Notifications/ })
+  await bell.click()
+  const panel = page.getByRole('dialog', { name: 'Notifications' })
+  await panel.focus()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.getByTestId('board-header-line2')).toBeVisible()
+  await expect(panel).toBeVisible()
+  await expect(bell).toBeFocused()
+})
+
+test('resized to 390px, focus in the account menu lands on the navigation button', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: /Account menu for/ }).click()
+  await expect(page.getByRole('menu', { name: 'Account menu' })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.getByRole('menu', { name: 'Account menu' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused()
+})

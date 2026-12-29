@@ -486,8 +486,10 @@ interface OffboardingModalProps {
  * focus trap still contains it): the rows sit in an `overflow-hidden` list,
  * which clipped the old in-flow `absolute` menu on the last board.
  */
-function TransferResultsPanel({ anchor, count, onDismiss, children }: {
+function TransferResultsPanel({ anchor, input, count, onDismiss, children }: {
   anchor: MenuAnchor | null;
+  /** The search field the results belong to; a result holding focus hands it back there (#3630). */
+  input: HTMLInputElement | null;
   /** Result count: the debounced search changes the list height, so re-measure on it. */
   count: number;
   onDismiss: () => void;
@@ -499,6 +501,7 @@ function TransferResultsPanel({ anchor, count, onDismiss, children }: {
       anchor={anchor}
       panelRef={ref}
       onDismiss={onDismiss}
+      returnFocusRef={{ current: input }}
       mode="inline"
       inputAnchored
       deps={[count]}
@@ -511,6 +514,7 @@ function TransferResultsPanel({ anchor, count, onDismiss, children }: {
 
 function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: OffboardingModalProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const memberInputs = useRef(new Map<number, HTMLInputElement>());
   // ModalWrapper owns the Tab trap; this only picks the first focus target.
   useEffect(() => {
     contentRef.current
@@ -639,12 +643,13 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
                   type="text"
                   placeholder="Search for a member…"
                   value={memberSearch[board.id] ?? ""}
-                  onChange={(e) => handleMemberSearch(board.id, e.target.value, e.currentTarget)}
+                  onChange={(e) => { memberInputs.current.set(board.id, e.currentTarget); handleMemberSearch(board.id, e.target.value, e.currentTarget); }}
                   className="w-full bg-surface border border-line rounded px-3 py-1.5 max-sm:h-11 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
                 />
                 {(memberResults[board.id] ?? []).length > 0 && (
                   <TransferResultsPanel
                     anchor={memberAnchors[board.id] ?? null}
+                    input={memberInputs.current.get(board.id) ?? null}
                     count={memberResults[board.id].length}
                     onDismiss={() => setMemberResults((prev) => ({ ...prev, [board.id]: [] }))}
                   >

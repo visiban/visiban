@@ -123,3 +123,31 @@ describe.each([
     expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
   })
 })
+
+describe('useFocusAcrossLayoutSwap stand-in (#3630)', () => {
+  function Header({ phone }: { phone: boolean }) {
+    useFocusAcrossLayoutSwap(phone)
+    return (
+      <>
+        <input aria-label="other" />
+        {phone
+          ? <button type="button" data-focus-fallback="account-menu">Drawer</button>
+          : <div><button type="button" data-focus-key="account-menu" aria-controls="account-panel">Account</button><div id="account-panel"><button type="button">Sign out</button></div></div>}
+      </>
+    )
+  }
+
+  it('moves focus to the named stand-in when the layout drops the opener', () => {
+    const view = render(<Header phone={false} />)
+    screen.getByRole('button', { name: 'Sign out' }).focus()
+    view.rerender(<Header phone />)
+    expect(screen.getByRole('button', { name: 'Drawer' })).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', () => {
+    const view = render(<Header phone={false} />)
+    screen.getByRole('textbox', { name: 'other' }).focus()
+    view.rerender(<Header phone />)
+    expect(screen.getByRole('textbox', { name: 'other' })).toHaveFocus()
+  })
+})

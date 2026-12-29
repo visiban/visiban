@@ -35,7 +35,8 @@ export type CardMenuAnchor = { top: number; bottom: number; left: number };
  */
 export const SUBMENU_CLOSE_GRACE_MS = 200;
 
-export type CardMenuCloseReason = "escape" | "tab" | "outside" | "action";
+/** "layout": a resize or an outside scroll closed a menu that held focus, so focus returns to the card (#3630). */
+export type CardMenuCloseReason = "escape" | "tab" | "outside" | "action" | "layout";
 
 type Submenu = "move" | "assign" | "priority";
 const SUBMENU_IDS = new Set<CardActionId>(["move", "assign", "priority"]);
@@ -126,7 +127,7 @@ export default function CardContextMenu({ anchor, label, header, entries, column
 
   // ignoreScrollFrom is kept deliberately: it also guards any future anchored popover in a clipped card face; remove
   // only after a wider e2e pass.
-  const dismiss = useCallback(() => onClose("outside"), [onClose]);
+  const dismiss = useCallback(() => onClose(rootRef.current?.contains(document.activeElement) ? "layout" : "outside"), [onClose]);
   const top = useAnchoredPlacement(panelRef, { anchor, onResize: dismiss, onOutsideScroll: dismiss, ignoreScrollFrom: isCardFace });
   const subTop = useAnchoredPlacement(subRef, {
     anchor: submenu ? { top: submenu.anchor.top, bottom: submenu.anchor.bottom } : null,

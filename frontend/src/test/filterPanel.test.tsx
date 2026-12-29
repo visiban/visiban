@@ -1334,3 +1334,33 @@ describe('FilterPanel closed by a resize (#3593)', () => {
     other.remove()
   })
 })
+
+describe('FilterPanel closed by an outside scroll (#3630)', () => {
+  const trigger = () => screen.getByRole('button', { name: /^Filter/ })
+  // Past the frame in which a filter change's own scroll is ignored.
+  const scroll = async () => {
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+    act(() => { document.body.dispatchEvent(new Event('scroll')) })
+  }
+
+  it('returns focus from inside the panel to the Filter button', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    await scroll()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('leaves focus that was elsewhere alone', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(trigger())
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    await scroll()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(other).toHaveFocus()
+    other.remove()
+  })
+})

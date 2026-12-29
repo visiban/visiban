@@ -163,7 +163,8 @@ export default function HealthStatusControl({
 
   const close = useCallback((refocus: boolean) => {
     setAnchorRect(null);
-    if (refocus) triggerRef.current?.focus();
+    // A resize or an outside scroll can close it too (#3630): the focus call must not move the page.
+    if (refocus) triggerRef.current?.focus({ preventScroll: true });
   }, []);
 
   const save = useCallback(async (next: HealthStatus | null, note?: string | null) => {

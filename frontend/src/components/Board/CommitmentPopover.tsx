@@ -35,6 +35,7 @@ export default function CommitmentPopover({ columnName, inProgress, anchorRect, 
     deps: [inProgress, columnName, !!onChangeSetting],
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
+    opener: () => triggerRef.current,
   });
 
   useDropdownEscape(true, onDismiss, triggerRef);

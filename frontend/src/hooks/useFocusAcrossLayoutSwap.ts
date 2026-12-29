@@ -16,6 +16,7 @@ function heldOpener(): Held | null {
 /**
  * For a layout swap that draws popover openers anew (#3593: the board crossing 600px). An opener marked with
  * `data-focus-key` that held focus, itself or through its popover, hands it to the element now carrying the same key.
+ * A layout with no such element can name a stand-in with `data-focus-fallback`.
  * Focus the person has since moved elsewhere is left alone.
  */
 export function useFocusAcrossLayoutSwap(layout: unknown): void {
@@ -52,7 +53,10 @@ export function useFocusAcrossLayoutSwap(layout: unknown): void {
       if (active !== held.from) pending.current = null;
       return;
     }
-    const next = document.querySelector<HTMLElement>(`[data-focus-key="${held.key}"]`);
+    // Compared as strings, not through a selector: a key can carry a column name.
+    const marked = (attr: string) => Array.from(document.querySelectorAll<HTMLElement>(`[${attr}]`)).find((el) => el.getAttribute(attr) === held.key);
+    // A layout that drops the opener altogether names its stand-in with `data-focus-fallback` (#3630).
+    const next = marked("data-focus-key") ?? marked("data-focus-fallback");
     if (!next || next === held.from) return;
     pending.current = null;
     next.focus({ preventScroll: true });

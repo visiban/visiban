@@ -827,3 +827,26 @@ describe('LaneFilterPopover closed by a resize (#3593)', () => {
     expect(document.body).toHaveFocus()
   })
 })
+
+describe('LaneFilterPopover closed by an outside scroll (#3630)', () => {
+  const scroll = () => act(() => { document.body.dispatchEvent(new Event('scroll')) })
+
+  it('returns focus it held to the Lane filters trigger', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openPopover(user)
+    act(() => within(dialog).getByRole('button', { name: '+ Add filter' }).focus())
+    scroll()
+    expect(screen.queryByRole('dialog', { name: 'Lane filters' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lane filters' })).toHaveFocus()
+  })
+
+  it('leaves focus that is elsewhere alone', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await openPopover(user)
+    act(() => (document.activeElement as HTMLElement).blur())
+    scroll()
+    expect(document.body).toHaveFocus()
+  })
+})

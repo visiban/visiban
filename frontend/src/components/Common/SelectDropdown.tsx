@@ -149,6 +149,7 @@ export default function SelectDropdown<T extends string>({
     // The sheet is pinned to the bottom of the viewport, so a scroll can never detach it from its trigger; closing
     // on one would only dismiss it when something scrolled the trigger into view.
     onOutsideScroll: sheet ? undefined : close,
+    opener: () => triggerRef.current,
   });
   // Both join the trigger's modal dialog (#2725, #3073). The sheet's host dialogs (card sheet, Board settings via ModalWrapper) have no transform, filter or
   // contain at rest. An anchored menu can open in any dialog, so one that would re-anchor or clip `position: fixed`

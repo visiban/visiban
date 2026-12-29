@@ -644,6 +644,7 @@ export default function PhoneBoard({
           {hasPolicy && (
             <button
               ref={policyTriggerRef}
+              data-focus-key={`column-policy-${column.id}`}
               type="button"
               data-testid="phone-column-policy"
               aria-label={`Column policy for ${column.name}: ${policyButtonSummary(policy, classRows)}`}

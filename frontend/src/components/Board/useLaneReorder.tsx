@@ -299,6 +299,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, shownIds, previ
     anchor: prompt ? { top: prompt.rect.top, bottom: prompt.rect.bottom } : null,
     onResize: dismissPrompt,
     onOutsideScroll: dismissPrompt,
+    // A live update can redraw the handle while the prompt is up; fall back to the lane's current one.
+    opener: () => (prompt?.anchor.isConnected ? prompt.anchor : document.querySelector<HTMLElement>(`[data-lane-handle="${prompt?.lane.id}"]`)),
   });
   const promptPlaced = promptTop !== null;
   useEscapeStack(() => {

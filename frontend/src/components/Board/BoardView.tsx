@@ -2935,8 +2935,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Focus goes back to the card the menu was opened on (or the board region
   // when the action removed it), so a surface the action opens captures the
   // card as its opener and returns focus there on close (#1775).
-  const focusCardOrBoard = (cardId: number) => {
-    (findBoardCardElement(cardId) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR))?.focus();
+  const focusCardOrBoard = (cardId: number, options?: FocusOptions) => {
+    (findBoardCardElement(cardId) ?? document.querySelector<HTMLElement>(BOARD_SCROLL_SELECTOR))?.focus(options);
   };
 
   const runCardActionRef = useRef<(cardIds: number[], action: CardActionId, value?: number | string | null) => Promise<void>>(async () => {});
@@ -3063,7 +3063,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // An outside press leaves focus wherever the press put it.
   const closeCardMenu = useCallback((reason: CardMenuCloseReason) => {
     const menu = cardMenuRef.current;
-    if (menu && reason !== "outside") focusCardOrBoard(menu.originId);
+    // After a resize or a scroll the focus call must not move the page back to the card (#3630).
+    if (menu && reason !== "outside") focusCardOrBoard(menu.originId, reason === "layout" ? { preventScroll: true } : undefined);
     setCardMenu(null);
   }, []);
 
