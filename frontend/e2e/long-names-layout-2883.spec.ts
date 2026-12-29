@@ -652,6 +652,9 @@ test('the column drawer\'s sub-column table (#2883)', async ({ page }) => {
   await page.getByTestId('flow-column-box').nth(1).click()
   const inside = page.getByRole('dialog').last().getByRole('region', { name: /^Inside / })
   await fitsAt(page, inside)
+  // The whole drawer too: the line under the table names the column.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await fitsAt(page, page.getByRole('dialog').last(), ['To Do', 'Doing', 'Review', 'Test User', 'General'])
 })
 
 const CLASS = def({ id: 501, uid: 'fld0000501c', name: named(5), choices: [named(1), named(2)] })
@@ -753,5 +756,14 @@ for (const width of [390, 320]) {
     const dialog = page.getByRole('dialog', { name: 'Column settings' })
     await dialog.getByRole('tab', { name: /^Sub-columns & checks/ }).click()
     await fits(dialog.getByText('is not applicable').first())
+  })
+}
+
+for (const width of [320, 390]) {
+  test(`phone drill-down empty level names its group at ${width}px (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await groups(page)
+    await page.goto(`/groups?in=${leaf.id}`)
+    await fits(page.getByText(/^No subgroups in/))
   })
 }
