@@ -108,6 +108,8 @@ Rendering rules:
     Skipped panels log one browser console warning that names the panel id (or its index when the id is missing, empty, not a string, or over 100 characters) and the reason, never the title or data. Panels over the 20-panel cap log a single summary warning.
 
 - The API drops a panel that is not an object or that contains `NaN`, infinity or a value JSON cannot serialize (including a string with a lone surrogate), and logs a warning naming the callable and exception type, never panel contents or exception text. So a bad panel does not fail the summary; the frontend skips any that still break the rules above.
+- *Since 1.3* the API also drops panels that don't finish within the request's time limit ([`ANALYTICS_MAX_SECONDS`](../administration/limits-analytics.md#the-time-limit)), and still returns `swimlanes` and the panels that finished in time.
+- The response does not say that a panel was dropped, or why: it is absent from `extension_panels`. The server log names it.
 - Panels supply text and numbers only. Every string renders as plain text: there is no HTML, Markdown, link, class, color, or style support. A URL in a string is shown as text, not as a link.
 
 Example:

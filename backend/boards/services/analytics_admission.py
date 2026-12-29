@@ -39,6 +39,9 @@ A third limit bounds how long one admitted request may run:
   checks it once per card it analyzes, the metric functions at each section
   boundary (``check_deadline``), and the slot once more when its body ends,
   so an answer finished past the deadline is refused rather than sent late.
+  The one exception is optional work after a finished answer: the summary's
+  extension panels are dropped at the deadline and the core data is still sent
+  (``Ticket.allow_finish``, #3617).
   A REST view renders its response inside the slot (``finalize_response``
   and ``render`` before the ``with`` ends), so encoding counts against both
   the concurrency limit and the deadline. Past the deadline the request
@@ -101,6 +104,11 @@ MAX_WAITERS = 4
 # never wait.
 REST_WAIT_SECONDS = 8.0
 RETRY_AFTER_SECONDS = 10
+# How long a request may still take to send an answer it has already computed,
+# after optional work (the extension panels) used the time it had left
+# (``Ticket.allow_finish``, #3617). Small, so that the slot wait, the default
+# time limit and this stay under a proxy's 60 s read timeout.
+FINISH_SECONDS = 5
 # How often a waiting request looks whether its client has gone. The event is
 # set on the event loop, which must not take ``_cond`` to wake the waiter.
 WAIT_DISCONNECT_POLL_SECONDS = 0.5
@@ -281,6 +289,15 @@ class Ticket:
             raise AnalyticsAbandoned()
         if self.remaining() <= 0:
             raise AnalyticsTimedOut()
+
+    def allow_finish(self):
+        """Leave at least ``FINISH_SECONDS`` to send an answer that is already computed.
+
+        Call it only after optional work that ran inside the deadline or was
+        cut off by it, with the required part finished in time. It never
+        shortens the deadline, and a client that has gone still ends the request.
+        """
+        self.deadline = max(self.deadline, time.monotonic() + FINISH_SECONDS)
 
     def count_rows(self, n, *, held):
         """Count ``n`` rows just read; raise ``AnalyticsTooLarge`` past the limit.

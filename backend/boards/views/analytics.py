@@ -29,7 +29,7 @@ from .. import hooks
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, analytics_extensions_for_role, get_board_roles
 from ..services import flow_grouping, flow_metrics, forecast
 from ..services import timeline as timeline_service
-from ..services.analytics_admission import analytics_slot, check_deadline
+from ..services.analytics_admission import AnalyticsAbandoned, AnalyticsTimedOut, analytics_slot, check_deadline
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 from visiban.request_shape import MAX_DB_INT, OFFSET_QUERY_PARAMETER, parse_offset, query_text
 from ._helpers import get_board_for_user
@@ -432,6 +432,65 @@ def _rendered(view, request, data):
     response = view.finalize_response(request, Response(data))
     response.render()
     return response
+
+
+def _log_dropped_panel(fn, reason):
+    # The callable's name and a fixed reason or exception type only: never the
+    # panel contents or exception text, which may carry sensitive data.
+    _logger.warning(
+        "ANALYTICS_EXTENSIONS callable %s.%s dropped (%s)",
+        getattr(fn, "__module__", "?"), getattr(fn, "__qualname__", type(fn).__name__), reason,
+    )
+
+
+def _extension_panels(ticket, board, request, role):
+    """The summary's ``extension_panels``, run in what is left of the request's time (#3617).
+
+    Panels are optional: the core summary is computed before they run, so time
+    spent here must not refuse it. ``ticket`` is the slot's. A panel still
+    running at the deadline is dropped when it returns, and the ones after it
+    are not called. OSS cannot stop a panel that is running, but each query it
+    starts is bounded by the time left (``_DeadlineWrapper``). A client that has
+    gone still ends the request.
+    """
+    # Filtered on the caller's role BEFORE any panel runs (#1826): a panel
+    # whose min_role is above it is never called, so it cannot leak data to
+    # a viewer by forgetting its own role check. The role is the one
+    # get_board_for_user authorized this request with.
+    fns = analytics_extensions_for_role(role)
+    if not fns:
+        return []
+    # The core data itself must be on time; only panels may be dropped for it.
+    ticket.check_deadline()
+    panels = []
+    for fn in fns:
+        try:
+            # Before the call, so nothing runs once the time is used; again
+            # after it, so a panel that overran is dropped, never sent late.
+            ticket.check_deadline()
+            panel = fn(board, request)
+            # Validate here, not in the renderer: a NaN/inf or non-serializable
+            # value makes DRF's JSONRenderer raise after the view returns, which
+            # would 500 the whole summary and lose the swimlane data. The panel
+            # is rendered with DRF's own JSONRenderer (same encoder, strict NaN
+            # handling and UTF-8 encoding, so a lone surrogate fails here too)
+            # and the result parsed back, so it matches what the renderer would
+            # emit and a one-shot iterable is not exhausted by validation.
+            if not isinstance(panel, dict):
+                raise TypeError("panel must be a dict")
+            panel = json.loads(JSONRenderer().render(panel))
+            ticket.check_deadline()
+        except AnalyticsAbandoned:
+            raise
+        except AnalyticsTimedOut:
+            _log_dropped_panel(fn, "time limit")
+        except Exception as exc:
+            # A statement the database canceled at the deadline raises OperationalError.
+            _log_dropped_panel(fn, "time limit" if ticket.remaining() <= 0 else type(exc).__name__)
+        else:
+            panels.append(panel)
+    ticket.allow_finish()
+    return panels
 
 
 _MOVEMENTS_400 = OpenApiResponse(
@@ -2508,7 +2567,7 @@ class BoardAnalyticsMixin:
         # ``slim=True`` skips favorites/labels/memberships prefetches that this
         # aggregate endpoint never reads (#928).
         board, role = get_board_for_user(pk, request.user, slim=True)
-        with _analytics_slot(request, board, "summary"):
+        with _analytics_slot(request, board, "summary") as ticket:
             now = timezone.now()
 
             columns = list(board.columns.order_by("position"))
@@ -2579,37 +2638,7 @@ class BoardAnalyticsMixin:
                     "blocked_cards": blocked_by_swimlane.get(swimlane.id, 0),
                 })
 
-            extension_panels = []
-            # Filtered on the caller's role BEFORE any panel runs (#1826): a panel
-            # whose min_role is above it is never called, so it cannot leak data to
-            # a viewer by forgetting its own role check. The role is the one
-            # get_board_for_user authorized this request with.
-            for _fn in analytics_extensions_for_role(role):
-                # Outside the try: a deadline refusal is not a panel failure to drop.
-                check_deadline()
-                try:
-                    _panel = _fn(board, request)
-                    # Validate here, not in the renderer: a NaN/inf or non-serializable
-                    # value makes DRF's JSONRenderer raise after the view returns, which
-                    # would 500 the whole summary and lose the swimlane data. The panel
-                    # is rendered with DRF's own JSONRenderer (same encoder, strict NaN
-                    # handling and UTF-8 encoding, so a lone surrogate fails here too)
-                    # and the result parsed back, so it matches what the renderer would
-                    # emit and a one-shot iterable is not exhausted by validation.
-                    if not isinstance(_panel, dict):
-                        raise TypeError("panel must be a dict")
-                    extension_panels.append(
-                        json.loads(JSONRenderer().render(_panel))
-                    )
-                except Exception as exc:
-                    # Log the callable's name and the exception type only: never the
-                    # panel contents or exception text, which may carry sensitive data.
-                    _logger.warning(
-                        "ANALYTICS_EXTENSIONS callable %s.%s dropped (%s)",
-                        getattr(_fn, "__module__", "?"),
-                        getattr(_fn, "__qualname__", type(_fn).__name__),
-                        type(exc).__name__,
-                    )
+            extension_panels = _extension_panels(ticket, board, request, role)
             return _rendered(self, request, {"swimlanes": result, "extension_panels": extension_panels})
 
     @extend_schema(

@@ -528,6 +528,7 @@ The deadline:
 - A REST request whose client disconnects ends at the same checks with `AnalyticsAbandoned` (#2846, `visiban/client_disconnect.py`).
 - That signal is an addition, never the bound: with no signal (MCP, a direct caller) the deadline applies alone. Tests: `test_analytics_disconnect_2846.py`.
 - A direct caller's fresh counter has a deadline too.
+- The summary's extension panels are optional work (#3617): past the deadline they are dropped, and the core data, which must itself be on time, is still sent. `Ticket.allow_finish` gives that last step `FINISH_SECONDS`; nothing else extends a deadline. Tests: `test_analytics_panel_time_limit_3617.py`.
 
 The refusal bodies (`analytics_busy` `503`, `analytics_timeout` `503`,
 `analytics_too_large` `422`) and `Retry-After` are constant: no counts, limits or
