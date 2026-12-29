@@ -132,6 +132,65 @@ describe('useDimensionMatrix on a busy server', () => {
     expect(getDimensionMatrix).toHaveBeenCalledTimes(3)
   })
 
+  describe('after the query changes with rows on screen', () => {
+    const sorted = { ...query, group: 'column' as const }
+    const mountLoaded = async () => {
+      getDimensionMatrix.mockResolvedValueOnce(page(1, 2))
+      const view = renderHook(({ q, k }) => useDimensionMatrix(1, q, k), { initialProps: { q: query as typeof query | typeof sorted, k: 0 } })
+      await flush()
+      expect(view.result.current.status).toBe('ready')
+      return view
+    }
+
+    it('a live update during the wait reads the new query in full and shows its rows', async () => {
+      const { result, rerender } = await mountLoaded()
+      getDimensionMatrix.mockRejectedValueOnce(busy).mockResolvedValueOnce(page(7, 1, null, 'New'))
+      rerender({ q: sorted, k: 0 })
+      await flush(5_000)
+      expect(result.current.status).toBe('loading')
+      rerender({ q: sorted, k: 1 })
+      await flush(60_000)
+      expect(result.current.status).toBe('ready')
+      expect(result.current.rows.map((r) => r.title)).toEqual(['New 7'])
+      expect(getDimensionMatrix).toHaveBeenCalledTimes(3)
+      expect((getDimensionMatrix.mock.lastCall![1] as URLSearchParams).get('page_size')).toBe('50')
+    })
+
+    it('a live update during the wait ends in the error state when that read fails too', async () => {
+      const { result, rerender } = await mountLoaded()
+      getDimensionMatrix.mockRejectedValue(busy)
+      rerender({ q: sorted, k: 0 })
+      await flush(5_000)
+      rerender({ q: sorted, k: 1 })
+      await flush(10_000)
+      expect(result.current.status).toBe('error')
+      expect(result.current.errorKind).toBe('busy')
+    })
+
+    it('a live update after the new query failed leaves the error state once it answers', async () => {
+      const { result, rerender } = await mountLoaded()
+      getDimensionMatrix.mockRejectedValueOnce(refusal('analytics_timeout')).mockResolvedValueOnce(page(7, 1, null, 'New'))
+      rerender({ q: sorted, k: 0 })
+      await flush()
+      expect(result.current.status).toBe('error')
+      rerender({ q: sorted, k: 1 })
+      await flush()
+      expect(result.current.status).toBe('ready')
+      expect(result.current.rows.map((r) => r.title)).toEqual(['New 7'])
+    })
+
+    it('going back to the first query during the wait reads it in full', async () => {
+      const { result, rerender } = await mountLoaded()
+      getDimensionMatrix.mockRejectedValueOnce(busy).mockResolvedValueOnce(page(1, 2, null, 'Back'))
+      rerender({ q: sorted, k: 0 })
+      await flush(5_000)
+      rerender({ q: query, k: 0 })
+      await flush(60_000)
+      expect(result.current.status).toBe('ready')
+      expect(result.current.rows[0].title).toBe('Back 1')
+    })
+  })
+
   it('asks for a further page once more, and drops it when the view is left', async () => {
     getDimensionMatrix.mockResolvedValueOnce(page(1, 50, 'c1'))
     const { result, unmount } = mount()

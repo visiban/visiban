@@ -57,15 +57,16 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
   queryRef.current = query;
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  const lastLoad = useRef<string | null>(null);
+  /** The query whose first page is on screen; null from the start of a full read until it answers. */
+  const loaded = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const ctrl = new AbortController();
     const identity = `${boardId}|${key}|${attempt}`;
-    const refreshOnly = lastLoad.current === identity;
-    lastLoad.current = identity;
-    if (refreshOnly && rowsRef.current.length > 0) {
+    // Only over rows this query loaded: a change that lands while its first read is pending, or after that read
+    // failed, starts the full read again, since only the full read sets `status`.
+    if (loaded.current === identity && rowsRef.current.length > 0) {
       // A live re-read (#1924: "Live updates from others change cells silently"): keep status, rows, focus and
       // loaded pages; re-read as many rows as are loaded and replace them by id. A failure keeps the old rows.
       // Sized when it is sent, not when it is scheduled: a page can load while a busy server is waited for.
@@ -96,12 +97,14 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
         });
       return () => ctrl.abort();
     }
+    loaded.current = null;
     moreAbort.current?.abort();
     setStatus("loading");
     setMoreStatus("idle");
     readMatrix(boardId, () => matrixQueryParams(queryRef.current), ctrl.signal)
       .then(({ rows: page, ...rest }) => {
         if (ctrl.signal.aborted) return;
+        loaded.current = identity;
         setRows(page);
         setData(rest);
         setStale(false);
