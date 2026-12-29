@@ -100,6 +100,8 @@ nginx and the backend each write one line per request, with the method, a route-
 
 A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
 
+**Access and retention:** request logs hold client addresses, which are personal data in many places. Limit who can read them and how long you keep them.
+
 ## Operational metrics
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
