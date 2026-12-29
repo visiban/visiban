@@ -2147,6 +2147,8 @@ Returns a read-only board payload identified by its UUID share token. No authent
 
 **Authentication:** none required (public endpoint).
 
+**Response headers** *(since 1.2.1)*: every response from this endpoint carries `Cache-Control: no-store`, so a browser or shared proxy does not keep a copy of the board.
+
 **Rate limiting:** 120 requests/hour per IP, plus a 240 requests/hour per-token limit as defense in depth against CGNAT/proxy-pool abuse of a single link. Exceeding either returns `429 Too Many Requests`.
 
 **Errors:**

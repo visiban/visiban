@@ -163,3 +163,11 @@ class ShareBoardView(APIView):
                 status=status.HTTP_410_GONE,
             )
         return Response(PublicBoardSerializer(board).data)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # No browser or shared proxy may keep a share response (#3224): after a
+        # revoke or an expiry the next read must reach this view. Applies to
+        # 200, 404, 410 and 429 alike.
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        return response

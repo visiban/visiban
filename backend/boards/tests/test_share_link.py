@@ -10,11 +10,14 @@ Covers:
 """
 
 import json
+import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -599,3 +602,35 @@ class ShareFieldsWithoutRecordedEnablerTests(TestCase):
         self.assertIs(body["share_link_active"], True)
         self.assertEqual(body["share_token"], r.data["share_token"])
         self.assertEqual(APIClient().get(f"/api/share/{r.data['share_token']}/").status_code, status.HTTP_200_OK)
+
+
+class ShareResponseCachingTests(TestCase):
+    """Every public share response forbids caching (#3224)."""
+
+    def setUp(self):
+        owner = User.objects.create_user(username="cache_owner", password="pass")
+        self.board = _make_board(owner)
+        self.board.share_token = uuid.uuid4()
+        self.board.share_token_hash = Board.hash_share_token(self.board.share_token)
+        self.board.share_enabled_by = owner
+        self.board.save()
+        self.url = f"/api/share/{self.board.share_token}/"
+
+    def test_ok_is_not_stored(self):
+        response = APIClient().get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_not_found_is_not_stored(self):
+        for token in (uuid.uuid4(), "not-a-uuid"):
+            with self.subTest(token=token):
+                response = APIClient().get(f"/api/share/{token}/")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_expired_is_not_stored(self):
+        self.board.share_token_expires_at = timezone.now() - timedelta(minutes=1)
+        self.board.save()
+        response = APIClient().get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_410_GONE)
+        self.assertEqual(response["Cache-Control"], "no-store")
