@@ -1125,7 +1125,13 @@ class CurrentUserSerializer(UserSerializer):
         return self._pending_connect(obj)[1]
 
     class Meta(UserSerializer.Meta):
+        # ``is_superuser`` is here and never on UserSerializer, which is embedded
+        # as the assignee, author and member of board and card payloads: whether
+        # another account is a superuser is not for other members to read. This
+        # is the caller's own state, so the admin users page can leave out what
+        # only a superuser may do (#1830). Changed only through the Django admin.
         fields = UserSerializer.Meta.fields + [
+            "is_superuser",
             "uploads_enabled",
             "git_lens_enabled",
             "maintenance_mode",
@@ -1137,6 +1143,7 @@ class CurrentUserSerializer(UserSerializer):
             "pending_connect_identity",
         ]
         read_only_fields = UserSerializer.Meta.read_only_fields + [
+            "is_superuser",
             "uploads_enabled",
             "git_lens_enabled",
             "maintenance_mode",

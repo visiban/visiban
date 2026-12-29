@@ -12,7 +12,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | Any pre-1.0 beta or RC | 1.0.x | **No — maintenance window required** | Run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration. See [Upgrading to 1.0.0](#upgrading-to-100). |
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
-| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses: read [Upgrading to 1.2.1](#upgrading-to-121) first. |
+| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -445,6 +445,14 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
 !!! note "Changing email settings requires a superuser"
     `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
+
+!!! note "Granting all-content access requires a superuser"
+    Since 1.2.1 only a superuser can grant all-content access (`can_access_all_content`), which reads and writes every board and group (#1830). The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` with `can_access_all_content: true` returns `400` for a site admin who is not a superuser. Any site admin can still revoke the flag from an account that is not a superuser.
+
+    - **Accounts that hold the flag keep it.** Review them after the upgrade: they carry the **All content** tag in **Site Admin → Users**. Use **Revoke all-content** on any account that does not need it.
+    - **If none of your admins is a superuser,** nobody can grant the flag from the admin panel. The account `ensure_site_admin` creates on first boot is a superuser; one made with **Make admin** or `set_site_admin` is not. Run `python manage.py createsuperuser` to create a superuser, who can then grant it. Or run `python manage.py set_site_admin <username>`, which sets both `is_site_admin` and `can_access_all_content` on that account. `ensure_site_admin` does nothing once any site admin exists.
+    - **Scripts** that grant the flag need a superuser's token.
+    - **Django admin.** For staff who are not superusers, another account with all-content access now has the same limits as a staff, superuser or site-admin account: its identity fields and **Active** are read-only, and its **Password** form and deletion are left to superusers. See [Django Admin](django-admin.md).
 
 !!! note "Attachments: the extension must match the type, and non-images from `/media/` download as files"
     Since 1.2.1 an upload whose file name extension does not match the declared `Content-Type`, or that has no extension, is refused with `400`. A script that uploads `notes.md` as `text/plain` must rename the file. See [allowed file types](../api/cards.md#post-apiv1boardsboard_idcardsidattachments).

@@ -1161,6 +1161,11 @@ function UsersTab({ currentUser }: { currentUser: User }) {
     }
   };
 
+  // Compared with false, not falsy: an actor whose status is unknown keeps the
+  // action and gets the server's answer, because hiding one the server permits
+  // is the worse mistake.
+  const actorIsKnownNonSuperuser = currentUser.is_superuser === false;
+
   // Low-frequency support actions live in the row's OverflowMenu (#1291) —
   // only Deactivate/Reactivate and Make/Demote admin stay inline. Built per
   // row rather than memoized: the row set already re-renders on every users
@@ -1171,13 +1176,18 @@ function UsersTab({ currentUser }: { currentUser: User }) {
     // Superuser status implies all-content access and the API refuses to
     // clear it on a superuser, so Revoke is omitted (not disabled) for those
     // rows: a context-gated action is left out of the DOM (frontend/CLAUDE.md
-    // § "Permission-gated and context-gated"). Grant stays available.
+    // § "Permission-gated and context-gated").
+    //
+    // Only a superuser grants all-content, on any row, while a site admin can
+    // still revoke it (#1830).
     if (!u.can_access_all_content) {
-      items.push({
-        id: "grant-all-content",
-        label: "Grant all-content",
-        onSelect: () => handleGrantContentAccess(u),
-      });
+      if (!actorIsKnownNonSuperuser) {
+        items.push({
+          id: "grant-all-content",
+          label: "Grant all-content",
+          onSelect: () => handleGrantContentAccess(u),
+        });
+      }
     } else if (!u.is_superuser) {
       items.push({
         id: "revoke-all-content",

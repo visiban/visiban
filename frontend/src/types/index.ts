@@ -59,6 +59,13 @@ export interface User {
   display_name: string;
   is_site_admin: boolean;
   can_access_all_content?: boolean;
+  /**
+   * Whether this account is a superuser. Sent only for the signed-in account
+   * (GET /auth/user/, CurrentUserSerializer), never on an embedded user. The
+   * admin users page reads it to leave out what only a superuser may do
+   * (#1830). Read-only.
+   */
+  is_superuser?: boolean;
   must_change_password: boolean;
   must_change_username: boolean;
   has_usable_password?: boolean;

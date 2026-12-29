@@ -445,7 +445,7 @@ Update a user's account flags. Site admin only.
 |---|---|---|
 | `is_active` | boolean | `false` deactivates the account (blocks login without deleting data). Cannot deactivate your own account. Only a superuser can change `is_active` on a superuser account. |
 | `is_site_admin` | boolean | Grant or revoke admin panel access. Cannot demote yourself. Cannot demote the last active admin. |
-| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](../administration/site-admins.md). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
+| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. *(1.2.1+)* Only a superuser can grant it, on any account; any site admin can revoke it from an account that is not a superuser. A grant by anyone else returns `400`. Setting `true` on an account that already has it changes nothing and is not refused, except that the superuser-account rule still applies. Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](../administration/site-admins.md). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
 | `has_completed_tour` | boolean | Reset (`false`) to re-show the onboarding tour to this user on next login |
 | `must_change_password` | boolean | `true` forces a password reset on next login. Only a superuser can change this on a superuser account (`400` otherwise). |
 
@@ -469,6 +469,7 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 | Status | Body | When |
 |---|---|---|
 | `400 Bad Request` | `{"detail": "..."}` | Invalid field value, or attempting to demote yourself / the last active site admin, or to set `is_site_admin: false` on a superuser (remove superuser status first; the body carries both `detail` and an `is_site_admin` field error). |
+| `400 Bad Request` | `{"can_access_all_content": ["Only a superuser can grant all-content access."], "detail": "Only a superuser can grant all-content access."}` | *(1.2.1+)* Caller is not an active superuser and set `can_access_all_content: true` on an account that does not have it. Nothing in the request is applied. |
 | `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
 | `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller attempted to set `is_active: false` on a user who owns one or more boards. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation. |
 

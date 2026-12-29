@@ -648,6 +648,8 @@ SUPERUSER_ALL_CONTENT_MESSAGE = (
     "Cannot remove all-content access from a superuser; remove superuser status first."
 )
 
+ALL_CONTENT_GRANT_MESSAGE = "Only a superuser can grant all-content access."
+
 
 class AdminPatchUserSerializer(drf_serializers.Serializer):
     """Validates partial updates allowed by site admins."""
@@ -1146,6 +1148,18 @@ def superuser_target_refusal(target, actor, *, message=SUPERUSER_ONLY_CHANGE_MES
     return None
 
 
+def is_current_superuser(actor):
+    """True when *actor*'s stored row is an active superuser right now (#1830).
+
+    Reads the database rather than ``actor``, whose values date from the start
+    of the request. A missing or anonymous actor has no row, so it is False.
+    """
+    pk = getattr(actor, "pk", None)
+    return pk is not None and User.objects.filter(
+        pk=pk, is_superuser=True, is_active=True
+    ).exists()
+
+
 def demotion_refusal(target, actor):
     """Refusal for removing superuser status from *target* by *actor*, or ``None``.
 
@@ -1283,6 +1297,23 @@ class AdminUserDetailView(APIView):
                     refusal = superuser_target_refusal(locked, request.user)
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
+                # All-content access covers every board and group, well beyond
+                # what the admin panel gives, so only a superuser grants it, on
+                # any account (#1830). A site admin can still revoke it. Judged
+                # on the locked row, so a value that is already set stays a
+                # no-op, and on the actor's stored row.
+                if (
+                    validated.get("can_access_all_content") is True
+                    and not locked.can_access_all_content
+                    and not is_current_superuser(request.user)
+                ):
+                    return Response(
+                        {
+                            "can_access_all_content": [ALL_CONTENT_GRANT_MESSAGE],
+                            "detail": ALL_CONTENT_GRANT_MESSAGE,
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 prior = access_state(locked)
                 target.save(update_fields=update_fields)
                 # Deactivating through PATCH must revoke the user's invite links
