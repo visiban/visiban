@@ -252,7 +252,6 @@ PUBLISH_JOBS = (
     "frontend-image-attest",
     "helm-publish",
     "github-release",
-    "docs-deploy",
 )
 
 # Jobs that run on a release tag in the deploy stage (or after a publish job)

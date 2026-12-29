@@ -281,7 +281,7 @@ it, compare the tag's current digests (`scripts/attest-image-sbom.sh --image <im
 
 **Signature:** on a `v*` tag pipeline, `release-main-pipeline-guard` (#1154) fails with
 `REFUSED: ...`, and every publish job (`*-docker-push`, `*-docker-push-arm64`,
-`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`, `docs-deploy`) is
+`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`) is
 `skipped`.
 
 **What already happened, and what did not.** The guard gates only the tag pipeline's own
@@ -301,8 +301,8 @@ and are **not** undone by a refusal:
   `docs-deploy`. That job resolves the version from `.env.example` and runs `mike deploy` for
   it: `<tag> v<MAJOR.MINOR> latest` (for example `v1.1`) plus `set-default` for a stable tag, or `<tag> next` for a
   pre-release. All of this happens before the tag exists. On `main` the guard exits at once,
-  so it does not gate that job, and the tag pipeline's own `docs-deploy` only redeploys the
-  same version.
+  so it does not gate that job. A tag pipeline has no `docs-deploy`: a patch release from a
+  `release/X.Y` branch does not change the docs site.
 
 What the refusal **did** stop, one tag-pipeline job each:
 
@@ -314,7 +314,6 @@ What the refusal **did** stop, one tag-pipeline job each:
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
-| `docs-deploy` | nothing new: it redeploys the docs version `main` already published |
 
 So the GitLab Release page and the docs name a version whose images cannot be pulled yet.
 Treat the refusal as an open incident, not a quiet failure.
