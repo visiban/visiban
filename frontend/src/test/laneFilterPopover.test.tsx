@@ -798,3 +798,32 @@ describe('LaneFilterPopover keeps its side as rules are added (#3005)', () => {
     expect(edges(dialog)).toMatchObject({ top: 534, cap: 226 })
   })
 })
+
+describe('LaneFilterPopover closed by a resize (#3593)', () => {
+  const width = window.innerWidth
+  afterEach(() => { window.innerWidth = width })
+  const resize = () => act(() => {
+    window.innerWidth = width - 100
+    window.dispatchEvent(new Event('resize'))
+  })
+
+  it('returns focus it held to the Lane filters trigger', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openPopover(user)
+    act(() => within(dialog).getByRole('button', { name: '+ Add filter' }).focus())
+    resize()
+    expect(screen.queryByRole('dialog', { name: 'Lane filters' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lane filters' })).toHaveFocus()
+  })
+
+  it('leaves focus that is elsewhere alone', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await openPopover(user)
+    act(() => (document.activeElement as HTMLElement).blur())
+    resize()
+    expect(screen.queryByRole('dialog', { name: 'Lane filters' })).not.toBeInTheDocument()
+    expect(document.body).toHaveFocus()
+  })
+})

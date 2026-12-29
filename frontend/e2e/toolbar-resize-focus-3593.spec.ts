@@ -61,6 +61,22 @@ for (const [name, opener] of [
   }
 }
 
+// The filter bar's own popover (the bar is opened with `f`).
+for (const width of [900, 390]) {
+  test(`Lane filters popover, focus inside, resized to ${width}px`, async ({ page }) => {
+    await open(page)
+    await page.keyboard.press('f')
+    const opener = page.getByRole('button', { name: /^Lane filters/ })
+    await opener.click()
+    const popover = page.getByRole('dialog', { name: 'Lane filters' })
+    await expect(popover.getByRole('button', { name: '+ Add filter' })).toBeFocused()
+    await page.setViewportSize({ width, height: 800 })
+    await expect(popover).toHaveCount(0)
+    await expect(page.getByTestId('view-menu-trigger')).toBeVisible()
+    await expect(opener).toBeFocused()
+  })
+}
+
 // The other way: a phone sheet rotated or widened to the desktop toolbar.
 for (const [name, testid] of [['Lanes', 'lanes-menu-trigger'], ['View', 'view-menu-trigger'], ['Filters', null]] as const) {
   test(`${name} sheet on a phone, focus inside, widened to 900px`, async ({ page }) => {
