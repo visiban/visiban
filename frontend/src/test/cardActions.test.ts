@@ -237,6 +237,14 @@ describe('writes over a target set (§ Bulk operations wording)', () => {
       .toBe('3 of 3 cards could not be moved — swimlane "East" and 2 other swimlanes are at their limit. To unblock, make room in each, or raise the limits in Edit swimlane.')
   })
 
+  it('keeps the limit next step after the held sentence (#3262)', async () => {
+    vi.mocked(moveCard)
+      .mockRejectedValueOnce(httpError(409, { code: 'entry_requirements_unmet', column_name: 'Done', unmet: [], also: [] }))
+      .mockRejectedValueOnce(httpError(409, { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 }))
+    expect((await moveCardsToColumn(1, [makeCard(), makeCard({ id: 2 })], column, member)).failureMessage)
+      .toBe(`0 moved, 1 held at ${column.name}: entry requirements not met. 1 of 2 cards could not be moved — "Doing" is at its limit. Move a card out of "Doing" first, or ask a board admin to raise the limit.`)
+  })
+
   it('keeps the generic wording when it cannot say which refused (#3262)', async () => {
     // No board order for the lanes.
     vi.mocked(moveCard).mockRejectedValueOnce(full('North')).mockRejectedValueOnce(full('West'))

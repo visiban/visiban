@@ -361,6 +361,21 @@ describe('BoardView selection results (#2173)', () => {
     expect(screen.getByTestId('bulk-toolbar')).toBeInTheDocument()
   })
 
+  it('a move refused by two swimlanes names the first in board order and counts the other (#3262)', async () => {
+    const full = (lane: string) => Object.assign(new Error('x'), { isAxiosError: true, response: { status: 409, data: { code: 'swimlane_wip_limit_exceeded', swimlane_name: lane, current_count: 2, wip_limit: 2 } } })
+    const board = makeBoard()
+    mockBoardContextValue = defaultContext({ board: makeBoard({
+      swimlanes: [...board.swimlanes, { ...board.swimlanes[0], id: 21, uid: 'laneuid00002', name: 'Customer B', position: 1 }],
+      cards: [card1, { ...card2, swimlane: 21 }],
+    }) })
+    vi.mocked(moveCard).mockRejectedValueOnce(full('Customer B')).mockRejectedValueOnce(full('Customer A'))
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('select-card-1-20'))
+    fireEvent.click(screen.getByTestId('select-card-2-20'))
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1, 2], action: 'move', value: 11 } })) })
+    await waitFor(() => expect(screen.getByTestId('bulk-message')).toHaveTextContent('swimlane "Customer A" and 1 other swimlane are at their limit.'))
+  })
+
   it('a context-menu move over the selection that holds cards offers them, and selecting narrows the selection (#2571)', async () => {
     const entryRefused = Object.assign(new Error('x'), { isAxiosError: true, response: { status: 409, data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Done', mode: 'block', unmet: [], also: [] } } })
     vi.mocked(moveCard).mockResolvedValueOnce({ card: { ...card1, column: 11 } } as never).mockRejectedValueOnce(entryRefused)

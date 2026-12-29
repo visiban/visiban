@@ -1420,8 +1420,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
   };
 
-  // Names the column for limit refusals (the 409 body carries column_name);
-  // the shared failureReason stays generic for the bulk toolbar.
+  // Names the column for limit refusals (the 409 body carries column_name).
   const moveFailureMessage = (err: unknown): string => {
     const reason = failureReason(err);
     const body = (err as { response?: { data?: { column_name?: unknown; swimlane_name?: unknown; class_name?: unknown } } } | null)?.response?.data;
