@@ -1860,7 +1860,8 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
 
     In OPEN mode: delegates to the parent RegisterView, in this view's
     transaction. In both modes the submitted address is locked first, so two
-    registrations for it are checked one after the other (#3555).
+    registrations for it are checked one after the other (#3555), and the
+    signup mail is sent after the transaction commits.
     In CLOSED mode: adapter.save_user raises PermissionDenied before this runs,
     for every token kind — CLOSED means no new accounts at all.
 
@@ -1898,13 +1899,16 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        from .adapter import account_mail_deferred_to_commit
         from .signup_lock import lock_submitted_signup_email
 
         mode = get_registration_mode()
         # Before the invite row lock below: see ``signup_lock`` for the order.
         lock_submitted_signup_email(request.data)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
-            return super().create(request, *args, **kwargs)
+            # The mail goes out after the commit, not under the address lock (#3555).
+            with account_mail_deferred_to_commit():
+                return super().create(request, *args, **kwargs)
 
         # A non-object body carries no token: it takes the same missing-token
         # refusal below, so the response reveals nothing about token validity.
@@ -1935,9 +1939,7 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
         # redemption rolls the new account back.
         self._registered_user = None
         # The signup confirmation mail goes out after this transaction commits,
-        # not under the board/invite row locks taken above (#1639).
-        from .adapter import account_mail_deferred_to_commit
-
+        # not under the address and board/invite row locks taken above (#1639).
         with account_mail_deferred_to_commit():
             response = super().create(request, *args, **kwargs)
         if self._registered_user is not None:

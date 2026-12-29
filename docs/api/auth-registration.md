@@ -131,6 +131,8 @@ The returned `key` is an API token that can be used immediately in the `Authoriz
 
 With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent."}`; the account can log in once its address is confirmed.
 
+The confirmation email is sent after the account is saved. If it can't be sent, the account still exists and the response is the same `201 Created`; ask for the email again with [`POST /api/v1/auth/registration/resend-email/`](#post-apiv1authregistrationresend-email).
+
 #### An address that is already in use
 
 > **Changed in 1.2**

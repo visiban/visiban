@@ -258,7 +258,7 @@ def _validate_signup_token(raw_token: str):
     return registration_token_kind(raw_token).validate(raw_token)
 
 
-# Set only while an invite-only registration runs (#1639); see
+# Set only while an account signup runs (#1639, #3555); see
 # ``account_mail_deferred_to_commit``. A ContextVar rather than an attribute on
 # the adapter: allauth builds a fresh adapter per ``get_adapter()`` call, and a
 # ContextVar is per-thread and per-task, so concurrent requests never see each
@@ -272,26 +272,26 @@ _mail_deferred_to_commit: contextvars.ContextVar[bool] = contextvars.ContextVar(
 def account_mail_deferred_to_commit():
     """Send allauth mail rendered in this block only after the transaction commits (#1639).
 
-    Invite-only registration (``InviteRegisterView.create``) creates the account
-    and redeems the invite (site, group or board) in one transaction, holding
-    the row locks registration takes until it commits. allauth's ``complete_signup`` sent the signup confirmation mail
-    synchronously, inside that transaction, and with ``EMAIL_TIMEOUT`` unset an
-    SMTP round trip has no bound, so every writer queued on those rows waited
-    on the mail server. The rule already applied
+    Registration (``InviteRegisterView.create``, in open and invite-only mode)
+    creates the account in one transaction that holds the signup address lock
+    (``signup_lock``, #3555) and, in invite-only mode, the row locks redeeming
+    the invite (site, group or board) takes. allauth's ``complete_signup``
+    sends the signup mail synchronously, and with ``EMAIL_TIMEOUT`` unset an
+    SMTP round trip has no bound, so a send inside that transaction would make
+    everyone queued on those locks wait on the mail server. The same rule applies
     to the invite-send view (``boards/views/invites.py``): an SMTP session never
     runs under a row lock. That view sends after its ``atomic`` block; here the
     transaction belongs to the view decorator around dj-rest-auth's flow, so the
     send is queued with ``transaction.on_commit`` instead, which is the same
     "after the locks are released" point, and the mechanism the email-change
-    flow already uses (``accounts/email_change.py``). The lock order is untouched.
-    Scoped to that view by this context manager rather than applied to every
-    allauth mail, so no other flow's send timing or error handling changes.
+    flow already uses (``accounts/email_change.py``).
+    The HTML signup form and the Welcome step use it too. It is scoped to those
+    signup views by this context manager rather than applied to every allauth
+    mail, so no other flow's send timing or error handling changes.
 
-    A rolled-back registration (a refused redemption, any error) now sends no
-    mail at all, where before the mail for an account that was never created
-    had already left. A send that fails after the commit is logged and the
-    registration still answers 201 (see ``_send_after_commit``); open-mode
-    registration does not use this and still sends inline.
+    A rolled-back registration (a refused redemption, any error) sends no mail
+    at all. A send that fails after the commit is logged and the registration
+    still answers 201 (see ``_send_after_commit``).
 
     The message is rendered here, where allauth's request context is still
     set; only the SMTP send moves.

@@ -119,12 +119,15 @@ class MandatoryVerificationTests(_RegistrationMixin, TestCase):
             self.assertIn(client.get(CURRENT_USER_URL).status_code, (401, 403))
 
     def test_owner_is_mailed_a_notice_and_new_address_a_confirmation(self):
-        self._register("fresh1877@example.com")
+        # The mail is sent after the commit, which TestCase never reaches (#3555).
+        with self.captureOnCommitCallbacks(execute=True):
+            self._register("fresh1877@example.com")
         self.assertEqual(len(mail.outbox), 1)
         confirmation = mail.outbox[0]
         mail.outbox.clear()
 
-        self._register("owner1877@example.com")
+        with self.captureOnCommitCallbacks(execute=True):
+            self._register("owner1877@example.com")
 
         self.assertEqual(len(mail.outbox), 1)
         notice = mail.outbox[0]

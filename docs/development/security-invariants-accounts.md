@@ -263,9 +263,8 @@ canonical wording.
 - It runs in `transaction.atomic`, and validates and redeems through `registration_token_kind`.
 - A submitted address that doesn't match an emailed site, group or board invite's binding (`InviteRegisterView.perform_create` through `signup_address_admits`, #1678, #1703) is refused with `400` after the form validates and before the account is created. Redemption re-checks it on the created account.
 - Under `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
-- In INVITE_ONLY mode (site, group and board invites) the signup confirmation mail is sent only after the transaction commits, never under the row locks registration holds (#1639).
+- In OPEN and INVITE_ONLY mode the signup mail is sent only after the transaction commits, never under the address lock (#3555) or the invite row locks (#1639) registration holds.
 - A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). Under `EMAIL_VERIFICATION=mandatory` the `201` body still reads "Verification e-mail sent.".
-- Open-mode signup holds no such lock and sends inline.
 
 **OAuth signup:**
 

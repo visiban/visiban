@@ -1,9 +1,11 @@
 """One account creation at a time per email address (#3555).
 
-``User.email`` is not unique in the database, so every path that creates an
-account checks the address first and inserts after. ``lock_signup_email`` makes
-the check and the insert one step for that address: the next creation for it
-waits until this transaction ends, and then its own check sees the result.
+``User.email`` is not unique in the database, so every request path that creates
+an account checks the address first and inserts after. ``lock_signup_email``
+makes the check and the insert one step for that address: the next creation for
+it waits until this transaction ends, and then its own check sees the result.
+The operator commands (``createsuperuser``, ``ensure_site_admin``) do not check
+the address and do not take the lock.
 
 Lock order: take the email lock before any row lock. Invite registration locks
 the email and then the invite row on every path (``InviteRegisterView.create``,
