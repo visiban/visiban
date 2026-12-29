@@ -391,9 +391,12 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Changing an email in the Django admin has the same effect from now on.** Setting **Email address** on a user removes the previous address and leaves the new one unconfirmed, unless the account had already confirmed it. With `EMAIL_VERIFICATION=mandatory` the person must confirm it before the next sign-in. Do not clear the field in that mode: with no confirmed address left the person cannot sign in, and no confirmation mail can be sent.
     - **Accounts without a password.** A password reset link goes only to a confirmed address, so a user who signs in only with an identity provider, and whose current address was never confirmed, cannot use **Forgot password?** until it is. With `EMAIL_VERIFICATION=optional` or `none`, signing in with the provider is unaffected; with `mandatory` it also needs a confirmed address, as above.
     - **Confirmed secondary addresses are kept,** because they cannot be told apart from ones a user added on purpose. A user who no longer controls one should remove it on the `/accounts/email/` page.
-    - **Rolling upgrades.** An email changed while a 1.2.0 pod is still serving can leave the previous address behind again. Changing the email again removes it.
+    - **Rolling upgrades.** An email changed while a 1.2.0 pod is still serving can leave the previous address behind again. Changing the password removes it if it was never confirmed; changing the email again removes it either way.
     - **Rolling back.** The deleted rows are not restored; 1.2.0 works without them.
     - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice.
+
+!!! note "Setting a password cancels a waiting email change"
+    Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
 
 ### Upgrading to 1.2.x
 

@@ -130,6 +130,33 @@ def cancel_email_change(user) -> None:
         _set_pending_pointer(user, None)
 
 
+def withdraw_unconfirmed_addresses(user) -> None:
+    """Withdraw every address change *user*'s account has not confirmed (#3345).
+
+    Run by the password follow-ups in ``accounts.credentials``: a new password
+    ends what was started under the old one. The pending email change goes
+    first, then any other address that was added but never confirmed (for
+    example on allauth's /accounts/email/ page), because password reset looks
+    addresses up in ``EmailAddress`` whether or not they are verified. A
+    confirmed address stays, and so does the row for the account email itself,
+    which can be unverified and non-primary on ``optional``/``none`` installs.
+
+    The email is read from the locked row, not from *user*, which the caller
+    may have loaded before a concurrent email change committed.
+    """
+    from allauth.account.models import EmailAddress
+
+    from .credentials import lock_user_row
+
+    with transaction.atomic():
+        email = lock_user_row(user).email
+        cancel_email_change(user)
+        unconfirmed = EmailAddress.objects.filter(user_id=user.pk, verified=False)
+        if email:
+            unconfirmed = unconfirmed.exclude(email__iexact=email)
+        unconfirmed.delete()
+
+
 def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     """Drop the address rows a direct write of ``User.email`` left behind (#3343).
 
@@ -486,3 +513,28 @@ def apply_confirmed_email_change(sender, request, email_address, **kwargs):
             email_address.set_as_primary()
             EmailAddress.objects.filter(pk__in=previous_ids).delete()
         _set_pending_pointer(user, None)
+
+
+def note_address_row_was_loaded(sender, instance, raw=False, **kwargs):
+    """``pre_save`` on ``EmailAddress``: remember whether this row came from the database."""
+    instance._was_loaded = not raw and not instance._state.adding
+
+
+def refuse_recreated_address(sender, instance, created=False, **kwargs):
+    """``post_save`` on ``EmailAddress``: a deleted row stays deleted (#3345).
+
+    allauth confirms an address by loading the row, marking it verified and
+    saving it, without a lock. If the row is withdrawn in between (by a password
+    change, a cancelled or replaced change), Django's ``save`` finds nothing to
+    update and inserts it again, now verified. An insert of a row that was loaded
+    from the database can only be that case, so it is undone and answered like
+    any other withdrawn link: not found. No lock is needed: whichever of the two
+    writes comes second decides.
+    """
+    loaded = getattr(instance, "_was_loaded", False)
+    instance._was_loaded = False
+    if created and loaded:
+        from django.http import Http404
+
+        sender.objects.filter(pk=instance.pk).delete()
+        raise Http404("This email address is no longer on the account.")
