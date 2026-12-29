@@ -426,7 +426,7 @@ class DimensionsOffRefusesNewRequirementTests(_Base):
         self.assertEqual(self.patch({"dimensions": False}).status_code, 200)
         resp = self.put("satisfied")
         self.assertEqual(resp.status_code, 400, resp.content)
-        self.assertEqual(resp.json()["requirements"], {"0": DIMENSIONS_OFF_REQUIREMENT_MSG})
+        self.assertEqual(resp.json()["requirements"], {"0": [DIMENSIONS_OFF_REQUIREMENT_MSG]})
         self.assertFalse(ColumnEntryRequirement.objects.filter(column=self.done).exists())
 
     def test_changing_a_requirement_into_satisfied_is_a_400(self):
