@@ -165,7 +165,7 @@ Since 1.3 each handshake refusal below reaches your client as the close code it 
 | Not board-scoped | One ticket authenticates the bearer for either `ws/boards/<id>/` or `ws/groups/<id>/`. |
 | Fails closed | A ticket that is expired, already spent, or tampered with is closed with `4001` — even if the request also carries a valid session cookie. |
 | Rate limited | The issuing endpoint is throttled per user. |
-| Bound to its credential | A ticket is bound to the credential it was obtained with (since 1.2). |
+| Bound to its credential | A ticket is bound to the credential it was obtained with. |
 
 **Yes, but:**
 

@@ -84,7 +84,7 @@ Deleting one field or label also affects computed values:
 
 Definitions carry `placement` (`swimlane` or `summary`): a client that draws the band keeps only `swimlane` ones. These events follow the 1.0+ compatibility rules from 1.3.0 GA.
 
-The definition objects carry `version` *(since 1.3)*, and each `results/` entry carries the
+The definition objects carry `version`, and each `results/` entry carries the
 `version` it was computed for. A results read can land before the `computed_value.updated` it
 follows from: show a result only under a definition with the same `version`, and hold it until
 the event (or a definitions re-read) brings the definition up to it.

@@ -83,11 +83,11 @@ import counts the two pools the same way.
 | `show_on_card` | boolean | no | Pin the field to the card face |
 | `is_required` | boolean | no | **Deprecated.** Has no effect and is kept only for API compatibility |
 | `help_text` | string | no | Hint shown next to the input |
-| `number_prefix` | string | no | Display-only text before a number value; `""` (default) for none (*Since 1.2*) |
-| `number_suffix` | string | no | Display-only text after a number value; `""` (default) for none (*Since 1.2*) |
-| `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed (*Since 1.2*) |
+| `number_prefix` | string | no | Display-only text before a number value; `""` (default) for none |
+| `number_suffix` | string | no | Display-only text after a number value; `""` (default) for none |
+| `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed |
 | `number_style` | string | no | Format preset: `"plain"` (default), `"percent"` or `"currency"` (*Since 1.3*) |
-| `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none (*Since 1.2*) |
+| `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none |
 | `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
 | `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_alert` | number \| null | no | *Since 1.3.* Alert threshold; `null` (default) for none. `"number"` fields only |
@@ -147,8 +147,6 @@ A `"url"` field stores a web address, on card and swimlane fields. Like every ty
 
 ### Multi-select fields
 
-> **Added in 1.2**
-
 A `"multi_select"` field holds any number of the definition's `choices`, on card and swimlane fields. **The `value` on the wire is still a string**: a JSON array encoded as a string, never a JSON array.
 
 ```json
@@ -194,8 +192,6 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
   canonical strings — the whole set, not a per-entry diff.
 
 ### Number formatting
-
-> **Added in 1.2**
 
 Three optional, **display-only** settings on a card or swimlane `"number"` definition. They change rendering, never the value: on the wire, in exports and in filters it stays the plain number string the user entered.
 
@@ -246,8 +242,6 @@ Three optional, **display-only** settings on a card or swimlane `"number"` defin
   definition, so the three fields arrive with them.
 
 ### Number format presets (since 1.3)
-
-> **Added in 1.3**
 
 Optional `number_style` on a card or swimlane `"number"` definition records which preset filled the prefix, suffix and decimals. It is **display-only**: renderers read `number_prefix`, `number_suffix` and `number_decimals`, and the stored value is never rescaled (a percent field stores `"25"` for 25%).
 
@@ -329,7 +323,7 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
 
 ### Choice colors
 
-> **Added in 1.2** · **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex.
+> **Changed in 1.3:** a value may also be a custom `#RRGGBB` hex.
 
 An optional, **display-only** color per choice on a card or swimlane `"dropdown"` or `"multi_select"` definition. `choices` stays a plain list of strings; colors live in a separate map keyed by choice text. Values are never touched.
 
@@ -469,7 +463,7 @@ Update a definition. Requires board admin. *(1.3+)* Below admin is `403` before 
 > anywhere else — see [Multi-select fields](#multi-select-fields). The one exception is
 > `choice_renames` on a dimension or the board's class of service field, below.
 
-> **Since 1.2:** `field_type` is frozen once any card holds a value for the field, because a stale `CustomFieldValue` is never revalidated or migrated, so a change would corrupt it silently. To change it, delete and recreate the field.
+> `field_type` is frozen once any card holds a value for the field, because a stale `CustomFieldValue` is never revalidated or migrated, so a change would corrupt it silently. To change it, delete and recreate the field.
 >
 > A field with zero values may change type freely. This release has no `text` → `dropdown` (or any other) conversion path.
 
@@ -562,9 +556,9 @@ with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimen
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin.
 
-`POST` only, like the column and swimlane reorder actions; since 1.2 `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
+`POST` only, like the column and swimlane reorder actions; `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range.
+A request body that is not a JSON object returns `400 Bad Request`, and so does an entry beyond the 64-bit integer range.
 
 Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
@@ -674,7 +668,7 @@ the API does (cap, names, one set per field) and returns `400` naming the bad en
 lane-scoped set whose lane list is empty (its last swimlane was deleted) stays
 `scope: "swimlanes"` with no lanes, so a round-trip does not change where it shows.
 
-**Entry requirements (since 1.3).** Each column in the JSON export also carries
+**Entry requirements.** Each column in the JSON export also carries
 `entry_enforcement` (`null`, `"warn"`, `"block"` or `"hard"`) and `entry_requirements`, an
 array in position order of `{field, field_set, operator, operand}`.
 
@@ -686,11 +680,11 @@ The top level gains `allow_assignee_override` (the "let a card's assignee move i
 switch). All three keys are additive: `schema_version` stays `2`, older importers ignore
 them, and a file without them imports with enforcement and the switch off.
 
-**Last sub-column (since 1.3).** Each column carries [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (`true` or `false`; anything else is a `400`). It is additive: `schema_version` stays `2`, an older importer ignores it, and a file without it imports as `false` (waiting). A group export carries it too.
+**Last sub-column.** Each column carries [`last_sub_column_is_work`](board-columns.md#last-sub-column-since-13) (`true` or `false`; anything else is a `400`). It is additive: `schema_version` stays `2`, an older importer ignores it, and a file without it imports as `false` (waiting). A group export carries it too.
 
-**Class of service (since 1.3).** The top level carries [`class_of_service_field`](board-crud.md) as the field's name or `null`, and each column carries `class_wip_limits` as `{class name: limit}` or `null`, only the limits that apply. Both are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with no classes. An import restores the limits and does not enforce them. A field that is not a dropdown in the file, or a class it does not have, is skipped and counted in `import_summary.skipped.board_settings`; a limit that is not a whole number of at least 1 is a `400`.
+**Class of service.** The top level carries [`class_of_service_field`](board-crud.md) as the field's name or `null`, and each column carries `class_wip_limits` as `{class name: limit}` or `null`, only the limits that apply. Both are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with no classes. An import restores the limits and does not enforce them. A field that is not a dropdown in the file, or a class it does not have, is skipped and counted in `import_summary.skipped.board_settings`; a limit that is not a whole number of at least 1 is a `400`.
 
-**Staleness (since 1.3).** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
+**Staleness.** The export carries the board's `staleness_threshold_days` and `stale_warning_pct`, and each column carries `staleness_threshold_days` (integer or `null`) and `never_stale`. All are additive: `schema_version` stays `2`, an older importer ignores them, and a file without them imports with the defaults (7 days, 50%, every column on the board default, `never_stale` `false`).
 
 **On import:**
 

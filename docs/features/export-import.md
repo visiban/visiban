@@ -182,7 +182,7 @@ A [group export](#export-a-group-of-boards) has its own `bundle_version` (1). Ea
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. A [group export](#export-a-group-of-boards) (1.3+) opens from the same button and creates a new group.
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. A [group export](#export-a-group-of-boards) opens from the same button and creates a new group.
 
 The import atomically creates a new board with its structure (columns, swimlanes, labels) and cards. CSV headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools need no hand editing.
 

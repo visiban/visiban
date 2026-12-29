@@ -387,8 +387,6 @@ A request that changes nothing writes and broadcasts nothing. The instance-wide 
 
 ## Links (references) (since 1.3)
 
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
 General links on a card: a URL with a title and an optional description. The API calls them `references`; they are not [relations](card-relations.md#relations-since-12), [parent/child links](card-relations.md#parent-and-children-since-13) or the [external ref](card-crud.md#external-ref-since-12).
 
 Stable in 1.x. The server stores the URL and never fetches it.
@@ -639,9 +637,9 @@ All checklist endpoints (`GET`, `POST`, `PATCH`, `POST .../reorder/`) return che
 | `text` | string | Item text |
 | `is_checked` | boolean | Whether the item is checked |
 | `position` | integer | Sort order within the checklist (0-based) |
-| `assignee` | object / null | Since 1.3. The assigned user, `{ id, username, display_name, avatar_url }`, or `null`. |
-| `assignee_id` | integer / null | Write-only user id to assign, or `null` to unassign (since 1.3) |
-| `due_date` | string / null | Since 1.3. `YYYY-MM-DD`, or `null`. |
+| `assignee` | object / null | The assigned user, `{ id, username, display_name, avatar_url }`, or `null`. |
+| `assignee_id` | integer / null | Write-only user id to assign, or `null` to unassign |
+| `due_date` | string / null | `YYYY-MM-DD`, or `null`. |
 | `created_by` | object / null | User who added the item, as `{ id, username, display_name, avatar_url }` |
 
 **Yes, but:**

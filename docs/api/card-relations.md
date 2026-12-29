@@ -288,7 +288,7 @@ child's own state, the same value as the card read's `planned`; the Needed
 column is not sent here. Like the other row fields, it is not sent when
 `visible` is `false`.
 
-*Since 1.3:* `board` and its columns carry what the Children Move
+`board` and its columns carry what the Children Move
 dialog's per-column rules line ("Needs Design link · WIP limit 5 · Stale after
 14 days") needs. All four additions are optional and read-only, and, like the
 rest of `board`, are sent only on the visible branch (you hold a role on the
@@ -416,7 +416,7 @@ on the card payload, `/full/`, the card list, MCP, export or the public share.
 
 ### `PATCH /api/v1/boards/{board_id}/cards/{id}/extensions/{ext_id}/`
 
-*Since 1.3.* **Experimental**, like the read above. Edits one section's fields.
+**Experimental**, like the read above. Edits one section's fields.
 
 **Minimum role:** the extension's own `edit_min_role`, never below `member` and
 never below its `min_role`. As for the card itself, a `member` may edit only on a card they
@@ -540,7 +540,7 @@ Empty lists and `null`s when this card's board cannot have children.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/needed/`
 
-*Since 1.3.* Change a child card's **Needed**.
+Change a child card's **Needed**.
 
 Body:
 `{"needed_at_column": <int or null>}` (required). `null` is Now; a column id
@@ -603,7 +603,7 @@ or one on a board you cannot open, answers the same `404`.
 
 ### `parent` on a card
 
-Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+Follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
 A read-only key on the card object, resolved for the caller:
 
 - `null`: the card has no parent.
@@ -702,7 +702,7 @@ over when a frame replaces the card, as for `parent`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/parent-candidates/?board=&search=`
 
-Since 1.3 (same stability note). Up to 20 cards on the parent board `board` that
+The same stability note applies. Up to 20 cards on the parent board `board` that
 this card could be linked to, for the parent picker.
 
 - `member` or higher on both boards (403 on this board below it); `404` when the card is not on `{board_id}` or you cannot open that board.
@@ -732,7 +732,7 @@ Branch on `code`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/child-candidates/?board=&search=`
 
-*Since 1.3.* **Link existing**: up to 20 cards on child board `board`
+**Link existing**: up to 20 cards on child board `board`
 that could be linked under this parent card.
 
 It is the parent-side mirror of
@@ -756,7 +756,7 @@ an unknown board.
 `disabled_reason` is one of these, in this precedence, else `null`:
 
 - `link_exists`: already this card's child.
-- `child_is_parent`: the candidate has children of its own, so it would become a third tier (since 1.3, when the candidate board's setting was turned off while its cards had children).
+- `child_is_parent`: the candidate has children of its own, so it would become a third tier (when the candidate board's setting was turned off while its cards had children).
 - `already_has_parent`: another card's child.
 - `parent_archived`: this card is archived; not for a card that was linked to this card and then unlinked, which may be linked back.
 - `children_limit`: this card has 100 children.
@@ -788,7 +788,7 @@ ids only.
 - `card.parent_changed` is also sent when a parent is renamed, moved to another column or lane, archived or restored, or when its board, column or lane is renamed (one frame per child board; a Django-admin rename sends it too).
 - `card.children_changed` is also sent when a child changes a rollup state.
 - `card.children_bulk_changed {parent_ids}` is sent when a child-board column's `is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected.
-- Since 1.3 `card.children_changed` is also sent when a live child's title or assignee changes.
-- Since 1.3 `card.children_bulk_changed {parent_ids: []}` is sent when a child board's name, WIP enforcement or columns change (it names no parent; re-read Children view). That includes a column's stale rule, its entry requirements, or the name of a field they name or the delete of a field set they name.
+- `card.children_changed` is also sent when a live child's title or assignee changes.
+- `card.children_bulk_changed {parent_ids: []}` is sent when a child board's name, WIP enforcement or columns change (it names no parent; re-read Children view). That includes a column's stale rule, its entry requirements, or the name of a field they name or the delete of a field set they name.
 
 See [WebSockets](websockets.md).

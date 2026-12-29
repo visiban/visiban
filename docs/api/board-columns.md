@@ -350,8 +350,6 @@ cards counted. It takes no row locks and runs in no transaction: nothing is writ
 
 ## Weight limits (since 1.3)
 
-> **Added in 1.3**
-
 Turning weight off on a board that has weight limits would otherwise leave limits nobody can see. These endpoints show what each limit would become as a card-count limit and apply the switch in one write.
 
 Board admins only (and site admins); a member or viewer gets `403`, a non-member `404`. The permission check runs before the body is read.

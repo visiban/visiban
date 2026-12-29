@@ -59,7 +59,7 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
     - `purge_card_history` is the path for an erase request. `purge_card_history --board` refuses a board that has been deleted; use `--card` or a date range instead.
 - **The Django admin log** (`django_admin_log`). Any change made to a card in the Django admin, including deleting it there, records the card's title (`object_repr`) in the admin's own history. Visiban does not prune this table.
 - **Attachment files** in media storage. Deleting a card, its column, its swimlane or its board, or deleting it in the Django admin, removes its attachment files after the delete commits.
-    - Files from deletes made before upgrading, or whose removal failed (for example, storage was down at the time), stay until you run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files).
+    - Files from deletes made before upgrading to 1.2, or whose removal failed (for example, storage was down at the time), stay until you run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files).
     - Deleting a user does not remove their uploads: the file stays with its card.
 - **Copies outside the instance:** notification emails already sent, deliveries to installed extensions, board exports downloaded before a purge, and any copies made of them.
 - **Database backups** taken before the purge.

@@ -31,7 +31,7 @@ An invalid value (a boolean, a non-integer, a negative number, past the column's
 
 A non-integer `gates_passed` omits `max_gates_passed`.
 
-<a id="move-gate_reason"></a>**`gate_reason`** (optional string, *added in 1.3*): why the card goes back. It is stored as `reason` on every `reopen` transition the move writes.
+<a id="move-gate_reason"></a>**`gate_reason`** (optional string): why the card goes back. It is stored as `reason` on every `reopen` transition the move writes.
 
 - Leading and trailing spaces are removed; a string of at most 500 characters, no NUL bytes. Otherwise `400 {"code": "invalid_gate_reason", "detail": "gate_reason: ..."}` and the card does not move.
 - Omitted, `null` or blank stores `""`. It is never required.
@@ -62,7 +62,7 @@ On a move within one column the body has no `movement` key. Leaving a column wit
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`
 
-*Added in 1.3.* Board admins only (`403` for members, collaborators and viewers, checked before the body is read; `404` for callers without board access and for a column on another board). Column settings' one Save: the column's fields, its stage and any new or renamed track fields are saved in one transaction, all or nothing.
+Board admins only (`403` for members, collaborators and viewers, checked before the body is read; `404` for callers without board access and for a column on another board). Column settings' one Save: the column's fields, its stage and any new or renamed track fields are saved in one transaction, all or nothing.
 
 ```json
 {
@@ -121,18 +121,18 @@ Board admins only (`403` for members, `404` for callers without board access). S
     - Removing a sub-column moves each card in it back to the nearest kept sub-column before it (or the first) and records a `stage_edited` gate transition for that card.
     - A card that is only re-indexed, because a sub-column was inserted or removed ahead of the one it is in, keeps its sub-column, passes no gate and writes no history; it still appears in `remapped` with its new `gates_passed` and bumped `version`.
 - `tracks`: ordered ids of the board's dimension fields. Removing a track keeps the field and every card's value.
-    - *(since 1.3)* If no other stage tracks the field, its swimlane not-applicable exceptions are deleted (each affected lane emits `swimlane.updated`), so a `satisfied` entry requirement on the field then applies to those lanes again. Re-adding the track does not restore them.
-    - *(since 1.3)* A stage save, a column delete, and a dimension switch-off on the same field are serialized, so two concurrent removals of a field's last two tracks both clear its exceptions, and a save that adds a track after a concurrent switch-off returns `400` ("Each entry must be a check on this board.").
-    - *(since 1.3)* While the board's `dimensions` [card section](boards.md#card-sections-since-13) is off, a track the stage does not already have returns `400` `{"tracks": ["Checks is off on this board, so a column can't show one. Turn Checks on in Board settings, Cards first."]}` and nothing is saved; the tracks it already has can still be reordered or removed.
+    - If no other stage tracks the field, its swimlane not-applicable exceptions are deleted (each affected lane emits `swimlane.updated`), so a `satisfied` entry requirement on the field then applies to those lanes again. Re-adding the track does not restore them.
+    - A stage save, a column delete, and a dimension switch-off on the same field are serialized, so two concurrent removals of a field's last two tracks both clear its exceptions, and a save that adds a track after a concurrent switch-off returns `400` ("Each entry must be a check on this board.").
+    - While the board's `dimensions` [card section](boards.md#card-sections-since-13) is off, a track the stage does not already have returns `400` `{"tracks": ["Checks is off on this board, so a column can't show one. Turn Checks on in Board settings, Cards first."]}` and nothing is saved; the tracks it already has can still be reordered or removed.
     - A save that sends `tracks` takes the board row lock first, so it and a concurrent Dimensions switch-off cannot both succeed.
 - `not_applicable`: replaces the lane exceptions for this stage's tracks.
 
 Response: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version", "archived", "moved"}]}`.
 
-- *(since 1.3)* `archived` is `true` for an archived card.
+- `archived` is `true` for an archived card.
 - `moved` is `true` only for a card whose own sub-column was removed, so it now sits in another; a card that is only re-indexed (a reorder, or a sub-column inserted or removed ahead of its own) is `false`.
 - The same `remapped` list rides the `column.updated` WebSocket event; changed lanes emit `swimlane.updated`.
-- *(since 1.3)* A save that changes the sub-columns, the tracks or the lane exceptions of its tracks writes a `column:<uid>:stage` board setting-change row.
+- A save that changes the sub-columns, the tracks or the lane exceptions of its tracks writes a `column:<uid>:stage` board setting-change row.
 
 Column settings saves through [`PUT .../configuration/`](#put-apiv1boardsboard_idcolumnscolumn_idconfiguration) instead, which saves the stage together with the column's other fields. This endpoint is unchanged. It does not take `last_sub_column_is_work`; send that with the column `PATCH` or the configuration save.
 
@@ -140,7 +140,7 @@ Archived cards in the column are remapped too, since they keep `gates_passed`. T
 
 ### `GET /api/v1/boards/{board_id}/columns/{column_id}/stage-card-counts/`
 
-Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3. Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
+Board admins only (`403` for members, `404` for callers without board access or an unknown column). Column settings reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
 
 ```json
 {"sub_columns": [{"id": 12, "cards": 3, "archived_cards": 1}, {"id": 13, "cards": 0, "archived_cards": 0}]}
@@ -176,13 +176,13 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 - **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`.
     - **Required** for an assignee override: `400 {"code": "override_reason_required", "detail": "..."}`.
     - Optional for an admin force (recorded as `""`), so existing clients keep working. Visible to everyone on the board.
-- **403 body** gains `code` (additive): `{"detail": "Only board admins can override a WIP limit.", "code": "force_not_permitted"}`. On a board with the switch on, `detail` reads `"Only board admins, or the card's assignee when someone else assigned it to them, can override a WIP limit."` (or `weight`, or since 1.3 `class`, as in `override a class limit`). A self-assigned assignee on a board with the switch on gets `{"detail": "You assigned this card to yourself, so a board admin needs to move it anyway.", "code": "force_not_permitted", "reason": "self_assigned"}`.
+- **403 body** gains `code` (additive): `{"detail": "Only board admins can override a WIP limit.", "code": "force_not_permitted"}`. On a board with the switch on, `detail` reads `"Only board admins, or the card's assignee when someone else assigned it to them, can override a WIP limit."` (or `weight`, or `class`, as in `override a class limit`). A self-assigned assignee on a board with the switch on gets `{"detail": "You assigned this card to yourself, so a board admin needs to move it anyway.", "code": "force_not_permitted", "reason": "self_assigned"}`.
 - **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight"|"class_wip"|"entry_requirements", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
 - **Card field `assigned_by`** (read-only, user id or `null`): who set the current assignee. `null` when unassigned, imported, or the assigner was deleted; a `null` value is never eligible for the assignee basis.
 - **History:** each override writes one `CardOverride` row per kind and an `override_used` activity.
     - The activity carries `from_value` = basis, `to_value` = kinds, `item_text` = reason, and `assigned_by` = who assigned the card on an `assignee` basis.
     - `column_name` = the name of the column the override applied to: a move's destination, otherwise the card's own column.
     - The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one.
-    - Since 1.3, an `entry_requirements` kind reads "Moved this to {column} anyway (admin override). Reason: ..." and names any WIP or weight limit the same reason covered ("Moved this to {column} anyway, past its entry requirements and the WIP limit (admin override)"). An entry without `column_name` reads "Moved this in anyway past its entry requirements (admin override)".
+    - An `entry_requirements` kind reads "Moved this to {column} anyway (admin override). Reason: ..." and names any WIP or weight limit the same reason covered ("Moved this to {column} anyway, past its entry requirements and the WIP limit (admin override)"). An entry without `column_name` reads "Moved this in anyway past its entry requirements (admin override)".
     - That wording needed no change to the activity's `event_type`, `from_value`, `to_value` or `item_text` shapes; the one added response field is `column_name`.
 - MCP tools take no `force`: a Block limit acts as Hard over MCP.

@@ -57,7 +57,7 @@ Drag the thin edge between a column and its neighbor to widen or narrow it, or d
 
 ### Columns — the horizontal dimension
 
-Existing lenses keep whatever view they were saved with. A new lens defaults to **Pipeline**: it derives a Backlog → To Do → Doing → Review → Done workflow from repository state, rather than from status labels. Pipeline is the most useful view; Status labels degrades to a plain open/closed split for repositories with no `status::`-style labels.
+A new lens defaults to **Pipeline**: it derives a Backlog → To Do → Doing → Review → Done workflow from repository state, rather than from status labels. Pipeline is the most useful view; Status labels degrades to a plain open/closed split for repositories with no `status::`-style labels.
 
 Change the column dimension with the **Columns** dropdown in the toolbar on the **Lens** tab (a board admin sets the saved default under **Board settings → Issue lens**):
 

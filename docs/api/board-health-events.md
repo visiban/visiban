@@ -105,7 +105,7 @@ Any other or a missing `group` is `400` (`invalid_query_param`). Board admins an
 
 A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change.
 
-*(1.3+)* Each row also has `kind` (`manual` for a person's set or confirm, `computed` for an auto health change, which has no user) and `reason` (why a computed change happened, e.g. `"Auto: 1 lane off track (Acme)"`; `null` on manual rows).
+Each row also has `kind` (`manual` for a person's set or confirm, `computed` for an auto health change, which has no user) and `reason` (why a computed change happened, e.g. `"Auto: 1 lane off track (Acme)"`; `null` on manual rows).
 
 `has_more` is `true` when older changes exist. They are kept (they are deleted only with the board) and `offset` pages back to them.
 
