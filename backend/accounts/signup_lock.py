@@ -5,9 +5,10 @@ an account checks the address first and inserts after. ``lock_signup_email``
 makes the check and the insert one step for that address: the next creation for
 it waits until this transaction ends, and then its own check sees the result.
 A user's own email change does the same: the profile API
-(``UserSerializer.update``), a confirmed change of the address an account has
-(``accounts.email_change``) and
-"Make Primary" on allauth's manage-email page (``VisibanEmailView``).
+(``UserSerializer.update``), a confirmation link, whether it changes the
+account email or sets the first one
+(``accounts.email_change.settle_confirmed_address``), and "Make Primary" on
+allauth's manage-email page (``VisibanEmailView``).
 The operator commands (``createsuperuser``, ``ensure_site_admin``) and the
 Django admin do not check the address and do not take the lock.
 

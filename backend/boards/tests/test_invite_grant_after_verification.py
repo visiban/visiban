@@ -17,6 +17,7 @@ from datetime import timedelta
 from unittest import mock
 
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from allauth.account.signals import email_confirmed
 from allauth.core.exceptions import ImmediateHttpResponse
 from django.core.cache import cache
 from django.db import connection
@@ -368,9 +369,9 @@ class _RestRegistrationTests:
         self.assertIsNotNone(link.used_at)
 
     @MANDATORY
-    def test_failing_email_change_receiver_does_not_strand_the_reservation(self):
-        # The grant receiver runs before the email-change receiver, so an error
-        # there (which fails the request) leaves the grant already made.
+    def test_failing_email_change_does_not_strand_the_reservation(self):
+        # An error while the confirmation is written undoes all of it, so the
+        # invite stays reserved and the same link grants it later.
         link, raw = self.make_invite()
         self._register(INVITED, raw)
         user = self._registered()
@@ -379,6 +380,27 @@ class _RestRegistrationTests:
         with mock.patch("accounts.email_change._set_pending_pointer", side_effect=RuntimeError("boom")), \
                 self.assertRaises(RuntimeError):
             _confirm(address)
+        address.refresh_from_db()
+        self.assertFalse(address.verified)
+        self.assertFalse(self.is_member(user))
+        self.assertEqual(_confirm(address).status_code, 200)
+        self.assertTrue(self.is_member(user))
+        link.refresh_from_db()
+        self.assertIsNotNone(link.used_at)
+
+    @MANDATORY
+    def test_failing_email_change_receiver_does_not_strand_the_reservation(self):
+        # The grant receiver runs before the email-change receiver, which the
+        # admin's verify action relies on: an error there leaves the grant made.
+        link, raw = self.make_invite()
+        self._register(INVITED, raw)
+        user = self._registered()
+        address = self._invited_address(user)
+        User.objects.filter(pk=user.pk).update(pending_email_address=address)
+        address.set_verified()
+        with mock.patch("accounts.email_change._set_pending_pointer", side_effect=RuntimeError("boom")), \
+                self.assertRaises(RuntimeError):
+            email_confirmed.send(sender=EmailAddress, request=None, email_address=address)
         self.assertTrue(self.is_member(user))
         link.refresh_from_db()
         self.assertIsNotNone(link.used_at)

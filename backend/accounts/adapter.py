@@ -8,6 +8,7 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
 from rest_framework.exceptions import PermissionDenied
@@ -501,20 +502,28 @@ class RegistrationAdapter(DefaultAccountAdapter):
         return get_client_ip(request)
 
     def confirm_email(self, request, email_address):
-        """Confirm an address without letting it replace the account email (#3446).
+        """Confirm an address: settle the account first, then let allauth report it.
 
         Every confirmation link (the REST endpoint and allauth's own page)
-        comes through here. An address with no account is refused: there is
-        nothing to confirm it for. An address that cannot be verified, because
-        another account holds it verified, goes straight to allauth, which
-        reports the failure, so a failed confirmation writes nothing.
+        comes through here. ``settle_confirmed_address`` writes the rows and
+        ``User.email`` in one short transaction (#3446, #3629). allauth then
+        finds a verified row, sends ``email_confirmed`` and adds its message
+        with no lock held. An address with no account is refused: there is
+        nothing to confirm it for. An address in use is refused with allauth's
+        own failure message, and nothing is written.
         """
-        from .email_change import ensure_primary_row_for_account_email
+        from .email_change import settle_confirmed_address
 
         if email_address.user_id is None:
             return False
-        if email_address.can_set_verified():
-            ensure_primary_row_for_account_email(email_address)
+        if not settle_confirmed_address(email_address):
+            self.add_message(
+                request,
+                messages.ERROR,
+                "account/messages/email_confirmation_failed.txt",
+                {"email": email_address.email},
+            )
+            return False
         return super().confirm_email(request, email_address)
 
     def can_delete_email(self, email_address) -> bool:

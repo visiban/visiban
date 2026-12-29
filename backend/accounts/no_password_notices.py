@@ -166,9 +166,11 @@ def notify_on_email_confirmed(sender, request, email_address, **kwargs):
     """allauth ``email_confirmed`` receiver: every route that verifies an address.
 
     Covers the REST verify-email endpoint, allauth's own confirmation page and
-    the ``EmailAddress`` admin's verify action. Connected ahead of
-    ``accounts.email_change.apply_confirmed_email_change`` so the recipient is
-    read before a confirmed email change moves ``User.email``. Never raises.
+    the ``EmailAddress`` admin's verify action. A link that changes the account
+    email has done so by now, and the previous-address notice reports it. For
+    the admin action this is connected ahead of
+    ``accounts.email_change.apply_confirmed_email_change``, so the recipient is
+    read before ``User.email`` moves. Never raises.
     """
     if getattr(email_address, _NOTICE_SCHEDULED_ATTR, False):
         return
