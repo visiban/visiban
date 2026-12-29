@@ -285,9 +285,10 @@ def account_mail_deferred_to_commit():
     send is queued with ``transaction.on_commit`` instead, which is the same
     "after the locks are released" point, and the mechanism the email-change
     flow already uses (``accounts/email_change.py``).
-    The HTML signup form and the Welcome step use it too. It is scoped to those
-    signup views by this context manager rather than applied to every allauth
-    mail, so no other flow's send timing or error handling changes.
+    The HTML signup form, the Welcome step and "Make Primary" on the
+    manage-email page use it too. It is scoped to those views by this context
+    manager rather than applied to every allauth mail, so no other flow's send
+    timing or error handling changes.
 
     A rolled-back registration (a refused redemption, any error) sends no mail
     at all. A send that fails after the commit is logged and the registration
@@ -324,7 +325,7 @@ def _send_after_commit(message, template_prefix):
                 send_now(fail_silently=fail_silently)
             except Exception as exc:  # noqa: BLE001 - see comment above
                 logger.warning(
-                    "Account email %s could not be sent after registration committed (%s).",
+                    "Account email %s could not be sent after the account change committed (%s).",
                     template_prefix,
                     type(exc).__name__,
                 )
@@ -978,13 +979,17 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         locked, so a callback that waited for another one gets the answer it
         would have had if it had started after it. When the other one was for
         the same provider identity, that account exists now, so the answer is
-        "sign-in failed, try again" and trying again signs in.
+        "sign-in failed, try again" and trying again signs in. A generated
+        username that another sign-up took in the meantime gets the same
+        answer, and trying again picks a free one.
 
         Nobody saw a form on this path, so the browser lands on
         ``/?signed_up=1`` and the SPA says which username the account got,
         unless the login URL asked for another destination.
         """
         from allauth.socialaccount.models import SocialAccount
+
+        from .validators import is_username_taken
 
         account = sociallogin.account
 
@@ -1001,9 +1006,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         except SignupRefused as exc:
             error_code = exc.code
         except IntegrityError:
-            # The same identity with another address waits on its unique row
-            # instead of on the address lock.
-            if not identity_is_linked():
+            # Another sign-up finished between the checks and the insert: one
+            # for the same identity with another address, or one that was given
+            # the same generated username. Trying again signs in to the linked
+            # account, or picks a free username.
+            if not (identity_is_linked() or is_username_taken(sociallogin.user.username)):
                 raise
             error_code = "oauth_failed"
         else:

@@ -2545,18 +2545,27 @@ class VisibanEmailView(AllauthEmailView):
         """Inlines allauth's ``_action_primary`` body (rather than pre-checking
         then calling ``super()``) so the ``EmailAddress`` this method already
         fetched for the collision check isn't looked up a second time —
-        perf-check, #1312 follow-up."""
+        perf-check, #1312 follow-up.
+
+        The check and the write run in one transaction that holds the address
+        lock and then the user row (``signup_lock``, #3555). Any mail allauth
+        sends for the change goes out after the commit."""
         from allauth.account.internal import flows
 
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_signup_email
         from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
         email_address = self._get_email_address(request)
         if email_address:
-            if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
-                get_adapter(request).add_message(
-                    request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
-                )
-                return HttpResponseRedirect(self.get_success_url())
-            if flows.manage_email.mark_as_primary(request, email_address):
-                return HttpResponseRedirect(self.get_success_url())
+            with transaction.atomic(), account_mail_deferred_to_commit():
+                lock_signup_email(email_address.email)
+                credentials.lock_user_row(request.user)
+                if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
+                    get_adapter(request).add_message(
+                        request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
+                    )
+                    return HttpResponseRedirect(self.get_success_url())
+                if flows.manage_email.mark_as_primary(request, email_address):
+                    return HttpResponseRedirect(self.get_success_url())
         return None

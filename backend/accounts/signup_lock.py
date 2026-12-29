@@ -1,16 +1,22 @@
-"""One account creation at a time per email address (#3555).
+"""One account creation or email change at a time per email address (#3555).
 
 ``User.email`` is not unique in the database, so every request path that creates
 an account checks the address first and inserts after. ``lock_signup_email``
 makes the check and the insert one step for that address: the next creation for
 it waits until this transaction ends, and then its own check sees the result.
-The operator commands (``createsuperuser``, ``ensure_site_admin``) do not check
-the address and do not take the lock.
+A user's own email change does the same: the profile API
+(``UserSerializer.update``), a confirmed change (``accounts.email_change``) and
+"Make Primary" on allauth's manage-email page (``VisibanEmailView``).
+The operator commands (``createsuperuser``, ``ensure_site_admin``) and the
+Django admin do not check the address and do not take the lock.
 
 Lock order: take the email lock before any row lock. Invite registration locks
 the email and then the invite row on every path (``InviteRegisterView.create``,
 ``SocialRegistrationAdapter.create_account``), so two of them cannot wait on
-each other. Run the check after the lock, in the same transaction.
+each other. An email change locks the email and then the user row: invite
+redemption inserts rows that reference the invite creator's user row while it
+holds the email lock, so the other order could deadlock with it. Run the check
+after the lock, in the same transaction.
 """
 import hashlib
 

@@ -15,7 +15,7 @@ from django.db import connection
 from django.db import connections as _conns
 from django.test import Client, TransactionTestCase
 
-from accounts.adapter import SocialRegistrationAdapter
+from accounts.adapter import RegistrationAdapter, SocialRegistrationAdapter
 from accounts.models import SiteSetting, User
 from accounts.tests.social_signup_helpers import FRONTEND, callback, set_mode
 from accounts.tests.test_social_signup_welcome import welcome_settings
@@ -29,14 +29,25 @@ class ConcurrentFirstSignInTests(TransactionTestCase):
         cache.clear()
         set_mode(SiteSetting.RegistrationMode.OPEN)
 
-    def sign_in_together(self, payloads):
-        """Run one callback per payload; all pass every check before any of them writes."""
-        real = SocialRegistrationAdapter.create_account
+    def sign_in_together(self, payloads, *, after_username=False):
+        """Run one callback per payload; all pass every check before any of them writes.
+
+        With *after_username* they also all have their generated username by then.
+        """
+        adapter_class, method = (
+            (RegistrationAdapter, "populate_username") if after_username
+            else (SocialRegistrationAdapter, "create_account")
+        )
+        real = getattr(adapter_class, method)
         barrier = threading.Barrier(len(payloads), timeout=20)
         responses = [None] * len(payloads)
 
         # Patched once around all the threads: mock.patch is process-wide.
         def together(adapter, *args, **kwargs):
+            if after_username:
+                result = real(adapter, *args, **kwargs)
+                barrier.wait()
+                return result
             barrier.wait()
             return real(adapter, *args, **kwargs)
 
@@ -47,7 +58,7 @@ class ConcurrentFirstSignInTests(TransactionTestCase):
                 _conns.close_all()
 
         threads = [threading.Thread(target=sign_in, args=(i, p)) for i, p in enumerate(payloads)]
-        with mock.patch.object(SocialRegistrationAdapter, "create_account", together):
+        with mock.patch.object(adapter_class, method, together):
             for t in threads:
                 t.start()
             for t in threads:
@@ -85,3 +96,20 @@ class ConcurrentFirstSignInTests(TransactionTestCase):
         client = Client()
         callback(client, "google", self.payload("first@example.com"))
         self.assertEqual(client.session["_auth_user_id"], str(User.objects.get().pk))
+
+    def test_two_identities_given_one_username_create_one_account_at_a_time(self):
+        payloads = [
+            {"sub": sub, "email": f"person{sub}@example.com", "email_verified": True, "given_name": "Robin"}
+            for sub in ("42", "43")
+        ]
+        responses = self.sign_in_together(payloads, after_username=True)
+        locations = [r.headers.get("Location") for r in responses]
+        refused = f"{FRONTEND}?auth_error=oauth_failed"
+        self.assertEqual(sorted(locations), [f"{FRONTEND}/?signed_up=1", refused])
+        self.assertEqual(User.objects.count(), 1)
+        self.assertEqual(SocialAccount.objects.count(), 1)
+
+        # Signing in again gives the refused one an account with a free username.
+        again = callback(Client(), "google", payloads[locations.index(refused)])
+        self.assertEqual(again["Location"], f"{FRONTEND}/?signed_up=1")
+        self.assertEqual(len(set(User.objects.values_list("username", flat=True))), 2)

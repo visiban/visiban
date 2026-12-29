@@ -1,14 +1,16 @@
-"""Account creations for one email address run one after the other (#3555).
+"""Account creations and email changes for one address run one after the other (#3555).
 
-Each path checks that the address is free and then inserts. The PostgreSQL
-tests hold the address's signup lock, start a creation, prove that it waits,
-create an account with the address and release. The creation must then give the
-answer it gives when the account existed from the start.
+Each path checks that the address is free and then writes it. The PostgreSQL
+tests hold the address's signup lock, start a creation or an email change,
+prove that it waits, create an account with the address and release. The
+request must then give the answer it gives when the account existed from the
+start.
 """
 import json
 import threading
 from unittest import mock
 
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from allauth.socialaccount.models import SocialAccount
 from django.core.cache import cache
 from django.core.mail import EmailMessage
@@ -20,10 +22,12 @@ from accounts import signup_lock
 from accounts.adapter import SocialRegistrationAdapter
 from accounts.models import InviteLink, SiteSetting, User
 from accounts.signup_lock import lock_signup_email, lock_submitted_signup_email
+from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient, reauthenticate
 from accounts.tests.social_signup_helpers import (
     API, FRONTEND, callback, gitlab_payload, make_admin, set_mode, site_invite,
 )
 from accounts.tests.test_social_signup_welcome import IN_USE, PASSWORD, welcome_settings
+from accounts.validators import EMAIL_TAKEN_MESSAGE
 from boards.tests.lock_wait import assert_blocked_on_lock
 
 ADDRESS = "maya@example.com"
@@ -117,8 +121,7 @@ class CreateAccountNeedsACheckTests(SimpleTestCase):
             SocialRegistrationAdapter().create_account(None, None)
 
 
-@welcome_settings
-class SignupWaitsForTheAddressTests(TransactionTestCase):
+class AddressLockTestCase(TransactionTestCase):
     def setUp(self):
         if connection.vendor != "postgresql":
             self.skipTest("Advisory locks need PostgreSQL.")
@@ -144,7 +147,7 @@ class SignupWaitsForTheAddressTests(TransactionTestCase):
         with transaction.atomic():
             lock_signup_email(ADDRESS.upper())
             thread, result = self._start(request)
-            assert_blocked_on_lock(self, thread, "the creation did not wait for the address")
+            assert_blocked_on_lock(self, thread, "the request did not wait for the address")
             if while_waiting is not None:
                 while_waiting()
             User.objects.create_user(username="earlier", email=ADDRESS)
@@ -153,6 +156,9 @@ class SignupWaitsForTheAddressTests(TransactionTestCase):
         self.assertEqual(User.objects.filter(email__iexact=ADDRESS).count(), 1)
         return result["response"]
 
+
+@welcome_settings
+class SignupWaitsForTheAddressTests(AddressLockTestCase):
     @staticmethod
     def _registration(**extra):
         return {"username": "maya", "email": ADDRESS, "password1": PASSWORD, "password2": PASSWORD, **extra}
@@ -242,3 +248,132 @@ class SignupWaitsForTheAddressTests(TransactionTestCase):
         self.assertEqual(SocialAccount.objects.count(), 1)
         created = [one["response"]["Location"] == f"{FRONTEND}/?signed_up=1", two["response"].status_code == 201]
         self.assertEqual(sorted(created), [False, True])
+
+
+@welcome_settings
+class EmailChangeWaitsForTheAddressTests(AddressLockTestCase):
+    """A user's own email change to an address waits for a sign-up with it."""
+
+    CURRENT = "lee@example.com"
+    ME = "/api/v1/auth/me/"
+    MANAGE = "/accounts/email/"
+
+    def setUp(self):
+        super().setUp()
+        self.user = User.objects.create_user(username="lee", email=self.CURRENT, password=PASSWORD)
+        EmailAddress.objects.create(user=self.user, email=self.CURRENT, verified=True, primary=True)
+
+    def _change_while_waiting(self, request):
+        """The change waits for the address before it locks the user row, then writes nothing."""
+
+        def user_row_is_free():
+            User.objects.select_for_update(nowait=True).get(pk=self.user.pk)
+
+        response = self._create_while_waiting(request, while_waiting=user_row_is_free)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, self.CURRENT)
+        self.assertEqual(
+            list(EmailAddress.objects.filter(user=self.user, primary=True).values_list("email", flat=True)),
+            [self.CURRENT],
+        )
+        return response
+
+    def _api_client(self):
+        client = PasswordConfirmingAPIClient(password=PASSWORD)
+        client.force_login(self.user)
+        return client
+
+    def _other_address(self, *, verified):
+        return EmailAddress.objects.create(user=self.user, email=ADDRESS, verified=verified, primary=False)
+
+    def _patch(self, client, email=ADDRESS, **extra):
+        return client.patch(self.ME, {"email": email, **extra}, format="json")
+
+    def assert_taken(self, response):
+        self.assertEqual((response.status_code, response.json()), (400, {"email": [EMAIL_TAKEN_MESSAGE]}))
+
+    def test_profile(self):
+        client = self._api_client()
+        self.assert_taken(
+            self._change_while_waiting(lambda: self._patch(client, ADDRESS.upper(), display_name="Lee Two"))
+        )
+        # The whole request is refused, not only the address.
+        self.assertNotEqual(self.user.display_name, "Lee Two")
+
+    def test_profile_to_a_confirmed_address_under_mandatory_verification(self):
+        self._other_address(verified=True)
+        client = self._api_client()
+        with override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory"):
+            self.assert_taken(self._change_while_waiting(lambda: self._patch(client)))
+
+    def test_confirming_a_pending_change(self):
+        address = self._other_address(verified=False)
+        User.objects.filter(pk=self.user.pk).update(pending_email_address=address)
+        key = EmailConfirmationHMAC(address).key
+        with override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory"):
+            self._change_while_waiting(
+                lambda: _post(Client(), f"{REGISTER}verify-email/", {"key": key})
+            )
+        # Still pending, like a change whose address was taken before the link was opened.
+        self.assertEqual(self.user.pending_email_address_id, address.pk)
+
+    def test_make_primary(self):
+        self._other_address(verified=True)
+        client = Client()
+        client.force_login(self.user)
+        reauthenticate(client, PASSWORD)
+        response = self._change_while_waiting(
+            lambda: client.post(self.MANAGE, {"email": ADDRESS, "action_primary": ""})
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_a_sign_up_waits_for_a_profile_change(self):
+        client = self._api_client()
+        body = {"username": "maya", "email": ADDRESS, "password1": PASSWORD, "password2": PASSWORD}
+        with transaction.atomic():
+            # Holding the user row stops the change after it has the address.
+            User.objects.select_for_update().get(pk=self.user.pk)
+            change, changed = self._start(lambda: self._patch(client))
+            assert_blocked_on_lock(self, change, "the change did not wait for the user row")
+            signup, signed_up = self._start(lambda: _post(Client(), REGISTER, body))
+            assert_blocked_on_lock(self, signup, "the sign-up did not wait for the address")
+        change.join(WAIT)
+        signup.join(WAIT)
+        self.assertEqual(changed["response"].status_code, 200)
+        self.assertEqual((signed_up["response"].status_code, signed_up["response"].json()), (400, IN_USE))
+        self.assertEqual(User.objects.get(email__iexact=ADDRESS), self.user)
+
+    def test_another_field_does_not_wait(self):
+        client = self._api_client()
+        with transaction.atomic():
+            lock_signup_email(ADDRESS, self.CURRENT)
+            thread, result = self._start(
+                lambda: client.patch(self.ME, {"display_name": "Lee Two"}, format="json")
+            )
+            thread.join(WAIT)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual(result["response"].status_code, 200)
+
+
+class MakePrimaryMailTests(TransactionTestCase):
+    """allauth's own "email changed" mail is sent once the locks are released."""
+
+    def test_mail_is_sent_outside_the_transaction(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        user = User.objects.create_user(username="lee", email="lee@example.com", password=PASSWORD)
+        EmailAddress.objects.create(user=user, email="lee@example.com", verified=True, primary=True)
+        EmailAddress.objects.create(user=user, email=ADDRESS, verified=True, primary=False)
+        self.client.force_login(user)
+        reauthenticate(self.client, PASSWORD)
+        in_transaction = []
+
+        def send(message, **kwargs):
+            in_transaction.append(connection.in_atomic_block)
+
+        with override_settings(ACCOUNT_EMAIL_NOTIFICATIONS=True), mock.patch.object(EmailMessage, "send", send):
+            self.client.post("/accounts/email/", {"email": ADDRESS, "action_primary": ""})
+        user.refresh_from_db()
+        self.assertEqual(user.email, ADDRESS)
+        # allauth's mail and the notice to the previous address.
+        self.assertEqual(in_transaction, [False, False])

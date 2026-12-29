@@ -135,6 +135,7 @@ Concurrent moves queue instead of deadlocking only because every caller takes th
 | Swimlane reorder | board row `FOR NO KEY UPDATE` (#1150; was `FOR UPDATE`) -> the board's `BoardLaneView` rows it keeps up to date, one `UPDATE` (#2705) -> the swimlane rows, `bulk_update`. The view rows come first because a user delete also takes that user's before the swimlane rows it clears a reference on |
 | Column delete's swimlane cleanup (`prune_swimlane_limit_columns`, #1150) | after the container delete's board -> cards -> column locks, an `UPDATE` of each swimlane row whose `limit_column_ids` named the column, then a `swimlane.updated` event for each (none when a board or user delete started the cascade) |
 | Invite redemption (join view; invite-only registration, REST and OAuth) (#1631) | (registration only: signup address lock, `lock_signup_email`, #3555) -> board row `FOR NO KEY UPDATE` (`lock_board_row_or_404` / `lock_invite_board`) -> invite row `FOR UPDATE` (or the registration claim's conditional `used_at` `UPDATE`) -> membership and redemption inserts |
+| A user's own email change: profile `PATCH`/`PUT` naming `email` (`UserSerializer.update`, `request_email_change`), a confirmed pending change (`apply_confirmed_email_change`), "Make Primary" (`VisibanEmailView._action_primary`) (#3555) | signup address lock of the new address (`lock_signup_email`) -> user row `FOR UPDATE` (`credentials.lock_user_row`) -> address check -> the user's `EmailAddress` rows and `User.email` |
 | Board invite grant at email confirmation (`redeem_reserved_board_invites`) | board row -> invite row -> claim -> inserts |
 | Group delete (`GroupViewSet.destroy`) | group and subgroup rows `FOR UPDATE` -> the collector's `DELETE`s and `SET_NULL`s |
 | Board placed in a group: move-group, board `PATCH`/`PUT` naming `group`, board create with a group, group board create (#1638); board imports into a group (JSON, CSV, Trello) and the board admin save (#1719) | target group row `FOR KEY SHARE` (`lock_group_for_board_placement`) -> board row `FOR NO KEY UPDATE` (or the board insert) |
@@ -158,6 +159,7 @@ Concurrent moves queue instead of deadlocking only because every caller takes th
     - `update_card` and the admin card form take the board row `FOR SHARE` first.
     - The swimlane row is locked for a weight increase in a swimlane with a weight limit; restore (`unarchive_card`) takes the same card -> column -> swimlane order.
 - **Labels and custom-field definitions:** their `FOR KEY SHARE` from the M2M and value rows' foreign keys comes only at commit.
+- **A user's own email change:** the address lock comes before the user row. Invite redemption at registration holds the address lock while it inserts rows that reference the invite creator's user row (`FOR KEY SHARE`), so an email change that locked its user row first could deadlock with it.
 - **Board invite grant at email confirmation:**
     - The order is board row `FOR NO KEY UPDATE` (`lock_invite_board`) -> invite row `FOR UPDATE` -> conditional `used_at` claim -> membership and redemption inserts.
     - The group equivalent (`redeem_reserved_group_invites`) takes the group row `FOR NO KEY UPDATE` (`lock_invite_group`) -> invite row `FOR UPDATE`, the same order as the group invite redemptions.
@@ -183,7 +185,8 @@ Concurrent moves queue instead of deadlocking only because every caller takes th
 
 - The invite-send view sends after its `atomic` block.
 - Registration (`InviteRegisterView.create`) holds the signup address lock and, in invite-only mode, the invite's row locks across account creation, so in both modes allauth's signup confirmation mail is rendered there but sent from `transaction.on_commit` (`accounts/adapter.py` `account_mail_deferred_to_commit`, #1639). A registration that rolls back sends no mail.
-- If the deferred send fails, the account stands (`201`) and the user can ask for the mail again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`, 10 per hour per IP; the SPA has no control for it).
+- An email change sends its confirmation and notice mail from `transaction.on_commit`. "Make Primary" defers allauth's own mail with `account_mail_deferred_to_commit`.
+- If the deferred send fails at registration, the account stands (`201`) and the user can ask for the mail again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`, 10 per hour per IP; the SPA has no control for it).
 - **Watch out:** under `EMAIL_VERIFICATION=mandatory` that `201` body still reads "Verification e-mail sent." when the send later fails.
 
 **Board invites:** no path may lock a board row after it holds a board invite row in the same transaction. The board delete holds the board row and reaches the invite at its collector `DELETE`, so that order would deadlock against it. Invite revokes hold only the invite row and take no board lock (`BoardEvent.board_id` is a plain integer, not a foreign key).
