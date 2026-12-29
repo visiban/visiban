@@ -127,12 +127,17 @@ describe('phone move summary sheet (#2571)', () => {
     }
   })
 
+  it('tells a member who cannot override that a board admin can (#3626)', () => {
+    setup({ eligibility: NO_OVERRIDE })
+    expect(within(screen.getByRole('dialog')).getByText('A board admin can move it anyway.')).toBeInTheDocument()
+  })
+
   it('Hard: ⛔, the no-override hint, no override button', () => {
     setup({ error: entryError('hard') })
     const sheet = screen.getByRole('dialog')
     expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("Can't move to Proposal")
     expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" }).querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(within(sheet).getByText("No one can override this column's requirements.")).toBeInTheDocument()
+    expect(within(sheet).getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
   })
 

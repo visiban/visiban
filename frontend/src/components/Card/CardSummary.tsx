@@ -22,7 +22,7 @@ import { canOverride, overrideEligibility, overrideHint, overrideLabel } from ".
 import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
-import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryNextStep, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
@@ -441,12 +441,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
   );
   const canForceMove = softRefusal && canOverride(eligibility);
-  // #3231: overrideHint speaks for self_assigned / other_member; for everyone else (none, and any hard
-  // limit) a limit refusal falls back to the shared next step, which is null for admin and assignee.
-  const limitStep = moveRefusal !== null ? limitNextStep(moveRefusal, eligibility) : null;
-  const forceHint = softRefusal
-    ? overrideHint(eligibility) ?? limitStep
-    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : limitStep;
+  // #3231: overrideHint speaks for self_assigned / other_member. Everyone else falls back to the shared
+  // next step: entryNextStep for an entry refusal (#3626), limitNextStep for a limit.
+  const nextStep = moveEntryRefusal
+    ? entryNextStep(moveEntryRefusal.mode, eligibility)
+    : moveRefusal ? limitNextStep(moveRefusal, eligibility) : null;
+  const forceHint = (softRefusal ? overrideHint(eligibility) : null) ?? nextStep;
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // The assignee override's inline reason box.

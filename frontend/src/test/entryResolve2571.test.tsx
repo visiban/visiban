@@ -118,7 +118,7 @@ describe('MoveBlockedToast: two actions on the entry refusal (#2571)', () => {
   it('Hard: Fill in and move only, with the no-override hint', () => {
     show({ kind: 'admin' }, { onFillIn: vi.fn(), mode: 'hard' })
     expect(labels()).toEqual(['Fill in and move'])
-    expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+    expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
   })
 
   it('Fill in and move takes the toast down without dismissing the refusal (#2571 item 1)', async () => {

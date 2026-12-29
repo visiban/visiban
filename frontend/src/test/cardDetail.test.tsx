@@ -4293,10 +4293,17 @@ describe('CardDetail', () => {
         await waitFor(() => expect(document.activeElement?.closest('[data-fact-section="field:81"]')).not.toBeNull())
       })
 
+      it('entry refusal: a member who cannot override is told who can, tied to Move (#3626)', async () => {
+        await setup({ role: 'member', moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef] } })
+        const line = screen.getByText('A board admin can move it anyway.')
+        expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-describedby', line.id)
+        expect(line.closest('[role="alert"]')).toBeNull()
+      })
+
       it('Hard entry refusal: no override, the Hard hint, Fill in still offered (#2571)', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody('hard')) }, boardExtra: { custom_field_definitions: [amountDef] } })
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
       })
 

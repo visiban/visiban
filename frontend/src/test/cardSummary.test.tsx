@@ -584,7 +584,13 @@ describe('CardSummary', () => {
       it('a Hard column offers no override and says so', async () => {
         await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('hard') }) })
         expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+      })
+
+      it('tells a member who cannot override who can, tied to Move card (#3626)', async () => {
+        await refuse({ board: { ...board, current_user_role: 'member' } as unknown as BoardFull, onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        const line = screen.getByText('A board admin can move it anyway.')
+        expect(screen.getByRole('button', { name: 'Move card' })).toHaveAttribute('aria-describedby', line.id)
       })
 
       it('a forced move refused again by a Hard column closes the reason box', async () => {
@@ -594,7 +600,7 @@ describe('CardSummary', () => {
         await userEvent.type(screen.getByLabelText('Reason (required)'), 'Signed')
         await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
         await waitFor(() => expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument())
-        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
       })
     })
 

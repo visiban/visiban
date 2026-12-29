@@ -65,7 +65,7 @@ function EntryText({ entry, dateFormat }: { entry: BoardTimelineEntry; dateForma
       <span className="text-fg">{m.to_column_name || "—"}</span>
       {!created && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && ` · ${m.to_swimlane_name}`}
       {gateNote && <span className="text-fg-tertiary"> · {gateNote}</span>}
-      {entryNote && <span className="text-warning-on-tint"> · {entryNote}</span>}
+      {entryNote && <span data-testid="timeline-entry-note" className="text-fg-tertiary"> · {entryNote}</span>}
     </>
   );
 }
