@@ -728,3 +728,32 @@ describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
     await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(1));
   });
 });
+
+describe("Replace file refused after the list is gone (#3528)", () => {
+  const replace = async (gone: boolean) => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([]);
+    let answer!: (message: string) => void;
+    const onLateFailure = vi.fn();
+    const view = setup({
+      attachments: [att()], onLateFailure,
+      onReplaceFile: vi.fn(() => new Promise<string | null>((resolve) => { answer = resolve; })),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit report.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }));
+    const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["x"], "new.pdf")] } });
+    if (gone) view.unmount();
+    await act(async () => { answer("Too big."); });
+    return onLateFailure;
+  };
+
+  it("reports the refusal once the list has unmounted", async () => {
+    expect(await replace(true)).toHaveBeenCalledWith("“report.pdf” not replaced", null, "Too big.");
+  });
+
+  it("keeps the status line, and reports nothing, while the list is shown", async () => {
+    const onLateFailure = await replace(false);
+    expect(screen.getByText("Too big.")).toBeInTheDocument();
+    expect(onLateFailure).not.toHaveBeenCalled();
+  });
+});
