@@ -295,7 +295,7 @@ Returns `card_not_blocked` if the card has no open block. A `blocks` relation to
 
 > **Added in 1.3**
 
-Replaces a card's plan for one [dimension field](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), the same write as `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`. Requires `admin` or `member` board role (a member may plan only cards they created) and the `mcp:write` scope.
+Changes a card's plan for one [dimension field](../features/dimension-fields.md#dimension-plans-owner-next-action-target-date), the same write as `PATCH /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`. Requires `admin` or `member` board role (a member may plan only cards they created) and the `mcp:write` scope.
 
 **Arguments:**
 
@@ -305,9 +305,17 @@ Replaces a card's plan for one [dimension field](../features/dimension-fields.md
 - `next_action` (optional, up to 200 characters).
 - `target_date` (optional, `YYYY-MM-DD`).
 
-A full replace: an omitted argument is cleared (an omitted or empty `owner` leaves the plan without an owner), and all three empty removes the plan. Like every MCP tool, it never takes an internal user or field id.
+Only the arguments you send are changed, as with [`update_card`](#update_card). For `owner`, `next_action` and `target_date`:
 
-**Returns:** the updated card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history ([dimension plan edits](cards.md#card-activity-dimension-plan-edits-since-13)), `version` is bumped and `card.updated` is broadcast. Returns `object_not_found` when `field` names no dimension field on the card's board, and `validation_error` (naming `field`, `owner`, `next_action` or `target_date`) for an owner who is not an assignable member (`No assignable board member has this username.`, the same message for every reason), a NUL character in `field` or `owner`, an over-long next action or a malformed date.
+- Omitted or `null`: left as it is. A kept owner is not checked again, so one who is no longer assignable stays.
+- `""`: cleared. A plan with all three cleared is removed.
+- Any other value: replaces that part.
+
+The text `null` counts as null (the part is left as it is), and a next action that is itself a JSON array or object is refused.
+
+A call that changes nothing and leaves out at least one of the three (including a call with none of them) makes no history entry, no `version` bump and no `card.updated`, and returns the card as it is. A call that sends all three bumps `version` and broadcasts `card.updated` even when they repeat the stored plan. This differs from the REST `PUT`, where an omitted key is cleared. Like every MCP tool, it never takes an internal user or field id.
+
+**Returns:** the updated card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history ([dimension plan edits](cards.md#card-activity-dimension-plan-edits-since-13)), `version` is bumped and `card.updated` is broadcast (except for the no-change call described above). Returns `object_not_found` when `field` names no dimension field on the card's board, and `validation_error` (naming `field`, `owner`, `next_action` or `target_date`) for an owner who is not an assignable member (`No assignable board member has this username.`, the same message for every reason), a NUL character in `field` or `owner`, an over-long next action or a malformed date.
 
 ## `archive_card`
 
