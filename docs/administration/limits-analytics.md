@@ -8,6 +8,8 @@ Concurrency, size and time limits for board analytics, and how to size for them.
 
 Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/*` chart and the MCP flow tools) replays the board's card history in the server process. Three settings bound that work.
 
+The [Matrix view](../features/dimension-matrix.md) reads every live card's checks, so it uses the same slots and time limit. It reads no card history, so `ANALYTICS_MAX_MOVEMENTS` does not apply to it.
+
 | Variable | Description | Default |
 |---|---|---|
 | `ANALYTICS_MAX_CONCURRENT` | Analytics requests one server process computes at once | `1` |
@@ -81,6 +83,7 @@ On a board with 11,990 active and 143,880 archived cards (about 3 years), one cu
 
 - Opening the Analytics page sends one request, `metrics/overview/`. The heatmap's `analytics/` request is sent only when the How work flows Table view opens (after the overview has answered) or Export CSV is clicked.
 - An export can overlap another of the page's requests, such as the Table view's, and then the later one waits for a slot. A request that waits more than 8 seconds for a slot is refused and retried once by the web app after `Retry-After`.
+- The Matrix view sends one request when it opens, and another when the board changes. A refused one is retried once in the same way, and the rows already on screen stay.
 - A "busy" message therefore means something else held the slot beyond that wait: an export, a request of yours in another tab, or another user's.
 - On boards whose Analytics takes longer than that, or when several people or tabs open Analytics at once, expect a "busy" message, and raise `ANALYTICS_MAX_CONCURRENT` together with the pod's CPU and memory.
 

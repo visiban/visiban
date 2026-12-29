@@ -1198,7 +1198,7 @@ def _overview_urls(base_url, board_id):
 # backend/boards/services/analytics_admission.py, not an import (this script runs outside the
 # Django project); boards/tests/test_analytics_process_routing_2881.py pins the two equal.
 _ANALYTICS_PROCESS_PATH_REGEX = (
-    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput"
     r"|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$"
 )
 _ANALYTICS_PROCESS_PATH_RE = re.compile(_ANALYTICS_PROCESS_PATH_REGEX)

@@ -61,8 +61,8 @@ backend:
 
   # Analytics process: its own Deployment and Service (<fullname>-analytics)
   # running the backend image on port 8001. The chart's nginx sends the board
-  # analytics routes (the gated replays: summary, analytics and the metrics/*
-  # actions except metrics/parents) there, so a CPU-heavy replay cannot slow
+  # analytics routes (the gated replays: summary, analytics, dimension-matrix and the
+  # metrics/* actions except metrics/parents) there, so a CPU-heavy replay cannot slow
   # the interactive requests the backend serves, and restarting analytics does
   # not affect boards and cards. The backend still serves the full API, so an
   # ingress or proxy that does not carry the route keeps today's behavior. On

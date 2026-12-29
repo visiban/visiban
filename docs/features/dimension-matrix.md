@@ -40,7 +40,7 @@ Matrix view is a view of the **Board** tab, beside **Cards** view, **Children** 
     - The header counts toggle those same filters: a selected count shows as a filter chip in the matrix toolbar and in the Filter panel, clears from either, and is saved with a [saved filter](saved-filters.md).
     - The toolbar builds the same chips as the Filter bar: one for the check's states, one for Unassigned and one for Stale, and each chip removes only its own part.
     - Sorting, grouping and filtering all run on the server.
-- **Large boards.** The matrix loads 50 cards at a time; **Show 50 more** continues in the same order and moves focus to the first new row. If a page fails to load, the loaded rows stay and **Retry** takes its place. Many checks scroll sideways inside the matrix with the card column pinned.
+- **Large boards.** The matrix loads 50 cards at a time; **Show 50 more** continues in the same order and moves focus to the first new row. If a page fails to load, the loaded rows stay and **Retry** takes its place. When the server is busy the matrix tries again by itself after a few seconds, and the rows on screen stay. Many checks scroll sideways inside the matrix with the card column pinned.
 - **Drill-down.** Selecting a cell opens a peek panel over the matrix, without moving the grid.
     - The panel shows the card's lane and column, title, first description line and attention line, then **Checks** with "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the total).
     - The check you opened shows In this state, Owner (or Unassigned), Next action and Target date ("Nov 20, passed"); the others are one line each.

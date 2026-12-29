@@ -129,7 +129,8 @@ STREAMED_ROWS_MULTIPLE = 4
 # processes serve the full URLconf, so this routing only changes latency: a
 # proxy without the route (a custom ingress) serves analytics from the main
 # process exactly as before. The set is the actions that take
-# ``_analytics_slot`` (the gated replays), keyed by URL suffix; metrics/parents
+# ``_analytics_slot`` (the gated replays, and the Matrix view's whole-board
+# read, #3607), keyed by URL suffix; metrics/parents
 # is cheap and ungated, so it stays on the main process. MCP analytics tools
 # are served by the main process (the /mcp location is not split).
 #
@@ -140,6 +141,7 @@ STREAMED_ROWS_MULTIPLE = 4
 ANALYTICS_PROCESS_ACTIONS = {
     "summary": "summary",
     "analytics": "analytics",
+    "dimension_matrix": "dimension-matrix",
     "metrics_cycle_time": "metrics/cycle-time",
     "metrics_swimlanes": "metrics/swimlanes",
     "metrics_throughput": "metrics/throughput",
@@ -152,7 +154,7 @@ ANALYTICS_PROCESS_ACTIONS = {
     "metrics_forecast": "metrics/forecast",
 }
 ANALYTICS_PROCESS_PATH_REGEX = (
-    r"^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput"
+    r"^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput"
     r"|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$"
 )
 

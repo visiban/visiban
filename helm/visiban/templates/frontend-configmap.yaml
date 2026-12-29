@@ -143,7 +143,7 @@ data:
         # (backend/boards/tests/test_analytics_process_routing_2881.py pins
         # that), and the regex is ANALYTICS_PROCESS_PATH_REGEX in
         # boards/services/analytics_admission.py.
-        location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
+        location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
             proxy_pass http://{{ include "visiban.analytics.fullname" . }}:8001;
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;

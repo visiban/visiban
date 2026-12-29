@@ -17,6 +17,10 @@ grouped in Python. A board's live cards are bounded, so this is linear in
 cards x dimensions; only the page is serialized. The query count does not
 depend on the page size or the number of cards (pinned by a query-count test).
 
+The view runs it inside an analytics slot (``analytics_admission``, #3607), so
+it shares that concurrency limit and deadline; the loops below call
+``check_deadline``, which does nothing for a caller with no slot.
+
 Page 1 does that whole read; a cursor page ("Show 50 more") reads the ordered
 result back from a short-lived per-viewer snapshot and computes cells for its
 own rows only (#2745). Why a cache and not SQL paging, and the rules the cache
@@ -52,6 +56,7 @@ from ..models import (
 )
 from ..card_signals import blocked_q, overdue_signal_q, planned_link_exists, signal_today
 from . import entry_requirements, share_cache
+from .analytics_admission import check_deadline
 from .staleness import board_stale_days
 
 logger = logging.getLogger(__name__)
@@ -246,6 +251,9 @@ def parse_params(params, *, dims, search=""):
             raise _bad(f"page_size must be between 1 and {MAX_PAGE_SIZE}.")
         out["page_size"] = int(raw_size)
     out["cursor"] = params.get("cursor")
+    if out["cursor"] is not None:
+        # Here and not only in the read: a bad cursor is a 400 before the view waits for a slot (#3607).
+        decode_cursor(out["cursor"], _cursor_length(out))
     return out
 
 
@@ -508,6 +516,7 @@ def _entries(board, p, ctx, clock, *, only_ids=None):
 
     entries = []
     for row in card_rows:
+        check_deadline()
         card_id, title, column_id, lane_id, assignee_id, priority, due, blocked_at, position, entered = row[:10]
         # Under ``or`` with no card dimension in the request, only a dimension field can make a row match.
         card_dims_match = bool(row[10]) if annotate_match else (bool(dim_qs) and any_join)
@@ -623,6 +632,7 @@ def _snapshot(p, ctx, entries):
         order = ctx["columns"] if group == "column" else ctx["lanes"]
         tally = {pk: {"total": 0, "not_ready": 0, "fields": set()} for pk, _pos in order}
         for e in matched:
+            check_deadline()
             t = tally.get(e["column"] if group == "column" else e["swimlane"])
             if t is None:
                 continue
@@ -666,6 +676,7 @@ def _snapshot(p, ctx, entries):
         return (*head, *middle, *col_order.get(e["column"], (0, 0)), *lane_order.get(e["swimlane"], (0, 0)),
                 e["_position"], e["id"])
 
+    check_deadline()
     for e in matched:
         e["_key"] = sort_key(e)
     matched.sort(key=lambda e: e["_key"])
