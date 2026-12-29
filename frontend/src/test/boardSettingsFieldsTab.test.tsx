@@ -127,6 +127,13 @@ describe("BoardSettingsFieldsTab (#371)", () => {
     expect(boardsApi.createCustomFieldDefinition).not.toHaveBeenCalled();
   });
 
+  it("styles the hint placeholder with the theme token (#3585)", async () => {
+    const user = userEvent.setup();
+    render(<BoardSettingsFieldsTab board={makeBoard()} isAdmin onFieldsUpdated={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "+ Add field" }));
+    expect(screen.getByPlaceholderText("Shown as hint text")).toHaveClass("placeholder-fg-muted");
+  });
+
   it("names each choice's remove button (#1737)", async () => {
     const user = userEvent.setup();
     render(<BoardSettingsFieldsTab board={makeBoard()} isAdmin onFieldsUpdated={vi.fn()} />);

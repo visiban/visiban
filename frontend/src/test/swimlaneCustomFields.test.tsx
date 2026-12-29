@@ -284,6 +284,12 @@ function makeBoard(defs: SwimlaneCustomFieldDefinition[], swimlanes: Swimlane[] 
 }
 
 describe('BoardSettingsSwimlaneFieldsTab (#1140)', () => {
+  it('styles the hint placeholder with the theme token (#3585)', () => {
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([])} isAdmin onFieldsUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add field' }))
+    expect(screen.getByPlaceholderText('Shown as hint text')).toHaveClass('placeholder-fg-muted')
+  })
+
   it('shows the swimlane caps, not the card caps', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([makeDef()])} isAdmin onFieldsUpdated={vi.fn()} />)
     expect(screen.getByText('1 of 30')).toBeInTheDocument()
