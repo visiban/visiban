@@ -382,7 +382,7 @@ Confirm an email address from the key in a confirmation link. The link in the em
 
 > **Changed in 1.2** — this case answers `409`. The response is only returned to someone holding a valid key, which is only ever emailed to that address, so it reveals nothing the inbox's owner can't already find out. The account that requested the change sees no difference: its `pending_email` stays set either way.
 
-> **Changed in 1.3** — confirming the first address of an account with a blank `email` also answers `409` when another account uses the address. 1.2 answered `200`.
+> **Changed in 1.3** — confirming the first address of an account with a blank `email` also answers `409` when another account uses the address.
 
 ### `GET /accounts/confirm-email/{key}/`
 

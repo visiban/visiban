@@ -45,7 +45,7 @@ On an instance with `EMAIL_VERIFICATION=mandatory`, a new address doesn't take e
 - If you save another new address first, the most recent request replaces the earlier one.
 - **Resend** emails the link again, at most once every few minutes. The link you already have keeps working.
 - **Cancel change** withdraws the change: your current address stays and the pending link stops working.
-- If the link says the address is *already in use*, another account has confirmed it. Cancel the change and choose a different address.
+- If the link says the address is *already in use*, another account already uses it. Cancel the change and choose a different address.
 - You can't remove your email address.
 
 On instances with the default `optional` policy, the new address takes effect immediately.

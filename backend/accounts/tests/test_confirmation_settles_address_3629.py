@@ -77,7 +77,7 @@ class ConfirmationTests(TestCase):
         self.assertEqual(self.confirmed.calls, [])
         self.assertEqual(mail.outbox, [])
 
-    def test_address_taken_after_the_first_check(self):
+    def test_answer_is_decided_under_the_address_lock(self):
         for tracked in (True, False):
             with self.subTest(tracked=tracked):
                 user, address = _account(tracked=tracked)
@@ -107,7 +107,7 @@ class ConfirmationTests(TestCase):
         User.objects.create_user(username=ADDRESS)
         self._assert_refused(_confirm(address), user, before)
 
-    def test_address_confirmed_by_another_account_after_the_first_check(self):
+    def test_address_confirmed_elsewhere_is_refused(self):
         user, address = _account(tracked=False)
         before = _state(user)
 

@@ -2488,9 +2488,8 @@ class VisibanEmailView(AllauthEmailView):
     — no collision check anywhere in that path.
 
     This is a completely separate code path from
-    ``accounts.email_change.confirmation_would_collide`` (gated on
-    ``User.pending_email_address``, which ``mark_as_primary`` never touches;
-    also, under Visiban's ``ACCOUNT_CHANGE_EMAIL=False`` default, allauth's own
+    ``accounts.email_change.confirmation_would_collide`` (which covers a
+    confirmation link, not this action; also, under Visiban's ``ACCOUNT_CHANGE_EMAIL=False`` default, allauth's own
     confirm-driven promotion never emits ``email_changed`` at all — see
     ``allauth.account.internal.flows.email_verification.verify_email``, gated
     on ``app_settings.CHANGE_EMAIL``). So a *pre-check* here, before
