@@ -442,6 +442,9 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "Confirming another address keeps the account email"
     Since 1.2.1 an address a user adds and confirms on the `/accounts/email/` page is added to the account and never replaces the account's email (#3446). To change the account's email, use **Settings → Profile** or **Make Primary** on that page. An account with no email takes the first address it confirms.
 
+!!! note "A password reset lists connected sign-in providers"
+    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email.
+
 !!! note "1.2.1 refuses some very large imports"
     A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
 
