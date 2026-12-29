@@ -2,7 +2,7 @@
 
 > **Added in 1.2**
 
-Since 1.2, deleting a card keeps its movement history. A superuser erases it on request with the `purge_card_history` management command. Since 1.3, the same command also redacts the card's content in the board change feed.
+Deleting a card keeps its movement history. A superuser erases it on request with the `purge_card_history` management command. Since 1.3, the same command also redacts the card's content in the board change feed.
 
 **Why it matters:** a deleted card's title and moves persist. Know what remains, who can see it, and what the command does and does not erase.
 
@@ -58,7 +58,7 @@ See [Card History](../features/card-history.md#deleted-cards-keep-their-history)
     - If it is off, or you run neither it nor the command, events are kept forever. Until it prunes them, a deleted card's or board's payloads stay in the feed.
     - `purge_card_history` is the path for an erase request. `purge_card_history --board` refuses a board that has been deleted; use `--card` or a date range instead.
 - **The Django admin log** (`django_admin_log`). Any change made to a card in the Django admin, including deleting it there, records the card's title (`object_repr`) in the admin's own history. Visiban does not prune this table.
-- **Attachment files** in media storage. Since 1.2, deleting a card, its column, its swimlane or its board, or deleting it in the Django admin, removes its attachment files after the delete commits.
+- **Attachment files** in media storage. Deleting a card, its column, its swimlane or its board, or deleting it in the Django admin, removes its attachment files after the delete commits.
     - Files from deletes made before upgrading, or whose removal failed (for example, storage was down at the time), stay until you run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files).
     - Deleting a user does not remove their uploads: the file stays with its card.
 - **Copies outside the instance:** notification emails already sent, deliveries to installed extensions, board exports downloaded before a purge, and any copies made of them.
@@ -73,8 +73,6 @@ Members of the destination board can then read the source board's column names, 
 This is a decision (2026-12-11), not an oversight: leaving the records on the source board would split the card's timeline and show a live card as deleted. If the source board's history must not reach the destination board's members, purge it with `purge_card_history --card <uid>` before the move, or do not move the card.
 
 ## Purging retained history
-
-> **Added in 1.2**
 
 ```bash
 # Dry run (the default): report how many records would be deleted

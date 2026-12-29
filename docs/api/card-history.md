@@ -8,7 +8,7 @@ Read what happened to a card: its movements, time in each column, activity, and 
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-`GET` on a card's `movements/`, `activities/`, `comments/` and `attachments/` returns a bare JSON array of **every** row on the card, as it always has. A long-lived card's activity log grows on every field edit, so since 1.3 each of the four also accepts optional paging parameters and always sends the card list's count headers. The body is the same bare array either way.
+`GET` on a card's `movements/`, `activities/`, `comments/` and `attachments/` returns a bare JSON array of **every** row on the card, as it always has. A long-lived card's activity log grows on every field edit, so each of the four also accepts optional paging parameters and always sends the card list's count headers. The body is the same bare array either way.
 
 | Query param | Notes |
 |---|---|

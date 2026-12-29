@@ -279,7 +279,7 @@ After a successful deactivation with transfers, `owned_boards` will be `[]` — 
 
 *(1.3+)* the caller's access is verified again when the deactivation is applied; if it no longer holds, the `403` is returned and nothing is changed.
 
-If a `transfers` item is malformed (missing or non-integer `board_id` or `transfer_to`), the `400` body keys the item errors by zero-based item index, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`; valid items are omitted. Through 1.2.0-beta.1 (Django REST framework 3.17) this was an array with one entry per item.
+If a `transfers` item is malformed (missing or non-integer `board_id` or `transfer_to`), the `400` body keys the item errors by zero-based item index, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`; valid items are omitted.
 
 ### `POST /api/v1/admin/users/{id}/clear-lockout/`
 

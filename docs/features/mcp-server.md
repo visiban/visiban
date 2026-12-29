@@ -146,8 +146,6 @@ Both resources are read-only and require only the `mcp:read` scope. See [API Ref
 
 ## Rate limiting
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
 Every tool call and resource read counts against a per-token limit (`300/min` by default, configurable via `MCP_THROTTLE_READ_RATE`). `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}` also count against a tighter, second limit for expensive reads (`30/min` by default, `MCP_THROTTLE_COMPUTE_RATE`).
 
 - Limits are per token, not per IP. A separate per-IP cap, `MCP_THROTTLE_PREAUTH_RATE`, applies only to failed authentication attempts.

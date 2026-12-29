@@ -114,8 +114,6 @@ Either way, comments are attributed to you (see below). Apart from that board in
 
 ## Comment authors
 
-> **Changed in 1.2**
-
 Every imported comment is posted under your name, the person who ran the import, whether or not its Trello author matched a Visiban user. This matches how a [JSON import](export-import.md#import) records comments and [card history](card-history.md#imported-history). Each comment:
 
 - keeps its original Trello time;

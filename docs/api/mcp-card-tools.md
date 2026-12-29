@@ -26,13 +26,13 @@ Every board, column, swimlane, label, and card in tool and resource output carri
 
 A movement has no `uid` of its own (its integer `id` identifies it), but it carries the `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` snapshots REST's movement history serves, which survive a rename or delete of the column or swimlane.
 
-*Changed in 1.3: each of these results returns a `uid`. The new keys are additive; no existing key changed.*
+The new keys are additive; no existing key changed.
 
 ## Optimistic concurrency
 
 > **Added in 1.3**
 
-Every card object in tool and resource output (from `list_cards`, `create_card`, `move_card`, `update_card`, `board://` and `card://`) carries `version`. It is a counter that goes up on every field update, every block or unblock (since 1.3), and every move of the card, over MCP or REST.
+Every card object in tool and resource output (from `list_cards`, `create_card`, `move_card`, `update_card`, `board://` and `card://`) carries `version`. It is a counter that goes up on every field update, every block or unblock, and every move of the card, over MCP or REST.
 
 Pass it back as the optional `version` argument of `move_card` or `update_card` to make the write conditional:
 

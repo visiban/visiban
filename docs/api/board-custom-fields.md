@@ -316,7 +316,7 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
   number (`"1e3"`, `"+5"`, `"1.50"` all parse); one that does not parse is not marked. A
   date value is compared by its day offset from **today in the viewer's timezone** (the
   same "today" as due dates); a value that is not a calendar date is not marked.
-- **Export and import.** The JSON export's `custom_fields` and, since 1.3,
+- **Export and import.** The JSON export's `custom_fields` and
   `swimlane_custom_fields` entries carry the five keys (additive — `schema_version` is
   unchanged), and import validates them with the same rules. An older server ignores
   them on import. A non-admin's export leaves out an admin-only swimlane definition

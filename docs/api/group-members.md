@@ -80,9 +80,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 
 Changing a member's role away from `admin` revokes their unused [invite links](group-invites.md#invite-links) in this group and its subgroups that they can no longer administer (for example through another admin membership on an ancestor). Each revoked link emits `invite_link.revoked` on its group's channel, and frees its slot under the 5-active-link cap.
 
-*(1.2+)* It also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
-
-> **Added in 1.2**
+It also turns off the public [board share links](boards.md#board-sharing) the member enabled on boards where they are no longer a board admin by another route. Each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websocket-events-access.md#share-link-events-since-13) event.
 
 A role change that would demote the group owner, or demote the group's last active admin, returns `400 Bad Request` with a `detail` message and a machine-readable `code`, and writes nothing:
 
@@ -95,8 +93,6 @@ A role change that would demote the group owner, or demote the group's last acti
 Branch on `code`, not on the `detail` text, which may be reworded. Other `400`s from this endpoint (a missing or invalid `role`, a body that is not a JSON object) carry `detail` only.
 
 Setting the owner's role to `admin` is accepted. Only active admins count toward the minimum; a deactivated admin does not. The check runs under row locks, so two requests that would each demote a different one of two admins cannot both succeed.
-
-> **Added in 1.2**
 
 A role change that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written. The same `404` answers a role change whose membership was removed while it waited.
 

@@ -217,8 +217,6 @@ MCP_THROTTLE_COMPUTE_RATE=30/min
 
 ### Failed-authentication limit (per IP)
 
-> **Added in 1.2**
-
 The per-token limits above only apply once a token has resolved, so they cannot slow a caller who keeps presenting invalid tokens. `/mcp` therefore also applies an approximate per-IP limit to **failed** token lookups:
 
 | Bucket | Applies to | Default | Setting |
@@ -355,7 +353,7 @@ Most errors also carry a human-readable `detail`. Exactly seven codes do not: `w
 | `validation_error` | A field failed validation |
 | `wip_limit_exceeded` / `wip_hard_blocked` | The target column is at its WIP limit |
 | `entry_requirements_unmet` | A forward `move_card`, or a `create_card`, into a column whose entry requirements are unmet, in Block or Hard mode |
-| `weight_limit_exceeded` | The target column is at its weight limit (`move_card`, and `create_card` since 1.2). |
+| `weight_limit_exceeded` | The target column is at its weight limit (`move_card`, and `create_card`). |
 | `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` | The target swimlane is at its own WIP limit (`move_card`, `create_card`) |
 | `swimlane_weight_limit_exceeded` | The target swimlane is at its own weight limit |
 | `class_wip_limit_exceeded` / `class_wip_hard_blocked` | The target column is at its limit for the card's class of service (`move_card`) |

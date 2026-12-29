@@ -275,7 +275,7 @@ The list and retrieve endpoints still return the ancestors of a user's groups, s
 - **Why `default_board_member_role` is returned:** this is intentional. It is a required enum with no empty value, it is deprecated with no effect, and it is not sensitive.
 - **Why `owner` is returned:** clients require it, and it carries public profile fields only, no email. An ancestor's owner is normally also a member there, but an owner whose membership was removed is still named.
 
-**Ownership is not membership.** Ownership alone does not count here, the same as for the nested routes and *(1.2+)* the list itself, which does not return a group only because the caller owns it.
+**Ownership is not membership.** Ownership alone does not count here, the same as for the nested routes and the list itself, which does not return a group only because the caller owns it.
 
 **Shape and access:**
 

@@ -160,7 +160,7 @@ It stays its own metric too (**Blocked time** above): each sub-column's `blocked
 
 Counting it in the first sub-column would make that sub-column's median the whole column's time on every upgraded board.
 
-A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column (*changed in 1.3*). Cards created that way earlier are not rewritten: history is append-only, so such a visit with no gate change stays left out.
+A card created directly in a column with sub-columns records the sub-column it starts in (the first), so that visit counts as recorded like a move into the column. Cards created that way before 1.3 are not rewritten: history is append-only, so such a visit with no gate change stays left out.
 
 Which sub-column is "last" is read from the column as it is now. Each recorded gate change names the sub-column the card landed in, so time follows that sub-column through a later edit of the column. If the column gains a sub-column after it, or its sub-columns are reordered, time a card spent there counts as work once it is no longer last.
 
@@ -186,7 +186,7 @@ Analytics includes archived cards as part of the historical record.
 
 A few labels look alike but measure different things:
 
-- **Finished (7d) and Finished (30d)** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The **Done 30d** column under **Metrics (30d)** was removed in 1.3 because it repeated **Finished (30d)**; the API still returns `done_30d`, the same value as `velocity_30d`.
+- **Finished (7d) and Finished (30d)** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names. The API still returns `done_30d`, the same value as `velocity_30d`.
 - **Days first to last move** in the dwell heatmap is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. The API field keeps its name, and the **Export CSV** header stays `Velocity (days)` so scripts that read the file by column name keep working.
 - **`aging_cards`** in the MCP server compares a card's current dwell with the column's completed-dwell percentile. It is not the **WIP age** chart, which ages whole in-progress cards against cycle time.
 

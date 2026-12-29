@@ -112,7 +112,7 @@ Switching presets never rescales stored values. A field set up before presets op
 - **Prefix and Suffix:** up to 10 characters each, spaces kept.
 - **Decimals:** 0–10. Set, the value is rounded to exactly that many places.
     - Empty, digits show as typed, and a value written like `+5` or `1e3` stays as entered.
-    - Both add thousands separators (*changed in 1.3*: `33000` shows `$33,000`).
+    - Both add thousands separators (`33000` shows `$33,000`).
 - **Typing:** a formatted number box adds separators as you type and accepts pasted `$1,234.50` or `25%`; other text is refused with a message.
     - Formats are US style, so pasting `1,5` is refused (a decimal-comma keyboard's `,` enters a decimal point).
     - Up and Down step by 1 (10 with Shift).

@@ -354,7 +354,7 @@ Edit a file's title, description or pin. Stable in 1.x.
 
 There is no `PUT`. **Minimum role: Collaborator.**
 
-- Returns `404 Not Found` if the card is archived (*since 1.3*); nothing is saved.
+- Returns `404 Not Found` if the card is archived; nothing is saved.
 - Anyone with that role may pin or unpin any file.
 - Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
 

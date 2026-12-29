@@ -29,8 +29,8 @@ A read-only board snapshot: metadata, columns, swimlanes, up to 200 active cards
 | `columns` | array | Same shape as [`list_columns`](mcp-card-tools.md#list_columns)'s return. |
 | `swimlanes` | array | Same shape as [`list_swimlanes`](mcp-card-tools.md#list_swimlanes)'s return, including the admin/site_admin-only `contact_email` rule. |
 | `cards` | array | Same shape as [`list_cards`](mcp-card-tools.md#list_cards)'s return, unfiltered and excluding archived cards |
-| `cards_total` | integer | Number of active cards on the board. Added in 1.2 |
-| `cards_truncated` | boolean | `true` when `cards` holds fewer than `cards_total` rows. Added in 1.2 |
+| `cards_total` | integer | Number of active cards on the board. |
+| `cards_truncated` | boolean | `true` when `cards` holds fewer than `cards_total` rows. |
 | `labels` | array | `{id, uid, name, color}` objects, one per label defined on the board |
 | `health_status` | string or null | The board's own manual health status. *Added in 1.3.* |
 | `effective_health_status` | string or null | The status shown. *Added in 1.3.* |
@@ -83,7 +83,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 - **`comments`:**
     - `body_format` (since 1.3) is `"plain"` or `"markdown"`; inline images in a markdown body are `attachment:<id>` references, never file URLs.
     - `edited_at` (since 1.3) is when the author last edited the comment, `null` if never.
-    - `imported_from_username` is `null` except on a comment created by a board import (since 1.2), where it holds the author name the source named and `author` is the user who imported it.
+    - `imported_from_username` is `null` except on a comment created by a board import, where it holds the author name the source named and `author` is the user who imported it.
     - Since 1.3, at most the 200 newest, still oldest first.
 - **`comments_truncated`:** REST `GET .../comments/?limit=&offset=` returns all of them.
 

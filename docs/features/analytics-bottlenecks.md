@@ -28,7 +28,7 @@ Medians here are the nearest-rank 50th percentile: see [how medians are counted]
     - A choice with fewer than 5 finished cards shows "Not enough cards (3 of 5)" and no bar.
     - **Other · N** (the choices past the five largest) comes next, and **No value** comes last with a hollow dot, for finished cards with no value. It is left out when there are none.
 - When no card in the view has a value to break down by, a status line replaces the legend ("No cards in this view have a swimlane to break down by.", or the same for label or the field) and the charts stay uncolored.
-- **Swimlanes count at the time of the work** (*changed in 1.3*): counts follow the swimlane the card was in at the moment they are dated by. Blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane.
+- **Swimlanes count at the time of the work**: counts follow the swimlane the card was in at the moment they are dated by. Blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane.
     - A finished card counts under the swimlane it entered the done column in, and a card that moved to another swimlane after it finished stays with the first.
     - A card in progress counts under the swimlane it is in now.
     - A stay in a column, counted whole, counts under the swimlane the card was in when it left the column. A swimlane change made by the exit move itself does not count, and a change during the stay moves the whole stay to the later swimlane.

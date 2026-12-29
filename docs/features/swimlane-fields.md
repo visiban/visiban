@@ -51,7 +51,7 @@ Each field's **Show** control has three options:
 
 A full tier is disabled on other rows. The tab also has tier counters, **Find a field** and a band **Preview**. Dragging sets the order within a tier.
 
-*Changed in 1.3:* on a board whose fields have no [Show setting](../api/board-swimlanes.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
+On a board whose fields have no [Show setting](../api/board-swimlanes.md#band-visibility-since-13), the first two are Band and the rest Details, and dragging can move a field between them.
 
 When the Details fields would not fit the details limit, it grows to the smallest choice that holds them, and only fields past 2 + 16 are Hidden. It is never lowered. The first change to a Show setting, the limit or the field list records these, so the board looks the same.
 

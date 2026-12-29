@@ -100,8 +100,7 @@ card in the URL.
 **Rejected with `400`.** The body is `{"code": "<code>", "detail": "<message>"}`
 — both plain strings, the same shape as `feature_disabled` and
 `export_restricted` — so a client branches on `body.code === "<code>"` rather
-than string-matching the message. (1.2.0-beta.1 returned both values as
-single-item lists; that was normalized before 1.2.0.)
+than string-matching the message.
 
 | `code` | Condition |
 |---|---|
