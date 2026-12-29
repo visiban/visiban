@@ -133,7 +133,8 @@ plan. `backend-docker-push-arm64` / `frontend-docker-push-arm64` (`.arm64-docker
 instead run natively on `Max1-Runner-Visiban` (see Inventory above), on release tags only.
 `backend-manifest` / `frontend-manifest` then assemble the amd64 and arm64 single-arch images
 into real multi-arch manifest lists under `:<tag>` always, plus `:latest` and `:MAJOR.MINOR`
-for a stable release tag only (a pre-release tag gets no alias), via `manifest-tool`, on both
+for a stable release tag only (a pre-release tag gets no alias, and a patch on an older line
+does not get `:latest`), via `manifest-tool`, on both
 the GitLab registry and GHCR.
 
 `arm64-runner-preflight` runs before either arm64 leg and fails the pipeline within seconds if

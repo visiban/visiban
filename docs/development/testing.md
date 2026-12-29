@@ -96,7 +96,7 @@ A test marked `@pytest.mark.slow` (registered in `backend/setup.cfg`) leaves the
     - `test_seed_demo_data_demo_site_wipe` (the demo-site wipe lock guard) therefore runs only on main and nightly, while its two sibling wipe tests stay on MRs. Locally a plain `pytest` still runs everything.
 - **Coverage.** `backend-test-coverage` lists `backend-test-slow` with `needs: optional: true`, so an MR pipeline that did not create the job still combines the other data and keeps the 90% aggregate and 80% diff gates. When the job is present, the combine waits for all four shards.
 - **Marking a test.** Mark a test (or its class) only when the class's seed costs about 10 s or more on Postgres CI, read from the JUnit time of its first test (`setUpTestData` is paid by whichever test runs first; `backend/.test_durations` can understate or omit it), and prefer a cheaper test that proves the same thing (the title-corpus test runs at scale 3 instead of 20 for that reason). Slow tests must not be the only coverage of a rule an MR can break outside the paths above.
-- **Release guard.** `backend-test-slow` is in `ALWAYS_REQUIRED` in `scripts/wait-for-main-pipeline.py`, so a release tag needs all four shards green on the tagged main commit.
+- **Release guard.** `backend-test-slow` is in `ALWAYS_REQUIRED` in `scripts/wait-for-main-pipeline.py`, so a release tag needs all four shards green on the tagged main commit. A patch release is judged by its merge request's pipeline, so the job also runs in every MR into a `release/X.Y` branch.
 
 ### Serializer fallback guard *(1.3+, #1731)*
 
@@ -176,7 +176,7 @@ The config starts `daphne` on port 8111 (after `migrate`) and a production build
 
 - **Backend:** `daphne` started by Playwright's `webServer`, with Postgres and Valkey as services. It serves HTTP and WebSocket like production, and needs no image build or Compose stack in CI. It does not cover nginx; `compose-prod-drill` does that side (#1364).
 - **Data:** each journey calls `seed.py`, which creates its own users and board under a random suffix. Nothing is reset between journeys, so none depends on another's rows.
-- **CI:** the `playwright-e2e-real` job is not required for merging. It runs when the suite itself changes and on the nightly load-test schedule, and can be started by hand on any other merge request pipeline.
+- **CI:** the `playwright-e2e-real` job is not required for merging. It runs when the suite itself changes and on the nightly load-test schedule, and can be started by hand on any other merge request pipeline. In a merge request into a `release/X.Y` branch it runs by itself and blocks, because the release guard judges a patch release by that pipeline.
 
 ## End-to-end tests (Playwright)
 

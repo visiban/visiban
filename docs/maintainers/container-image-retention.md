@@ -138,12 +138,14 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 
 `backend-docker-push` / `frontend-docker-push` alone are not enough: on a release tag they push only `-amd64` tags. Only the manifest jobs write the real `:<tag>`.
 
-!!! warning "Re-running an old stable tag moves `:latest` backward"
-    For any stable (not pre-release) tag, the manifest jobs also write `latest` and
-    `MAJOR.MINOR`, without checking that it is the newest release.
+!!! warning "Re-running a tag older than the alias rule moves `:latest` backward"
+    The manifest jobs write `latest` only for the newest stable tag, and `MAJOR.MINOR` only
+    for the newest patch of that minor (`scripts/classify-release-tag.sh`, #3625). A tag's
+    pipeline runs the script as it was **at that tag**. If
+    `git show <tag>:scripts/classify-release-tag.sh` has no `ls-remote`, the tag predates the rule.
 
-    Re-running an old stable
-    release moves both back to it, on both registries. Confirm that is intended, or restore
+    Re-running such a stable
+    release moves both aliases back to it, on both registries. Confirm that is intended, or restore
     the tag another way (for example, re-push the digest if the other registry still has it).
     A pre-release tag recreates only its own `:<tag>`.
 
@@ -151,13 +153,13 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 
 | Tag | Written by | Architectures |
 |---|---|---|
-| `:latest` (GHCR and GitLab) | Stable release tags only (`backend-manifest` / `frontend-manifest`) | linux/amd64 + linux/arm64 |
+| `:latest` (GHCR and GitLab) | The newest stable release tag only (`backend-manifest` / `frontend-manifest`) | linux/amd64 + linux/arm64 |
 | `:main` (GitLab only) | Every `main` merge (`backend-docker-push` / `frontend-docker-push`, via kaniko) | amd64 only |
 | `:<short-sha>` (GitLab only) | `main` merges, for rollback | amd64 only |
 
 **Yes, but:**
 
-- **`:latest`:** a pre-release tag (`-alpha`/`-beta`/`-rc`) never touches it.
+- **`:latest`:** a pre-release tag (`-alpha`/`-beta`/`-rc`) never touches it, and neither does a patch on an older line (`v1.3.1` once `v1.4.0` is tagged). That patch moves only `:1.3`.
 - **`:<short-sha>`:** a merge whose pipeline a newer merge superseded gets none.
 - **Retention:** `:main` can be swept after a long idle period, so pin nothing to it.
 

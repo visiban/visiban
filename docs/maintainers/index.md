@@ -57,7 +57,8 @@ The version-string half of a release is enforced by a gate rather than by memory
   ever differs from the tag. The chart's own `version:` does **not** move with a release: it is
   the chart packaging version (SemVer for the chart's templates/values contract) and is bumped
   by hand in the MR that changes the chart, since the same app version can ship several chart
-  revisions (#1194).
+  revisions (#1194). A patch on an older line needs a chart version below the newest release's, or
+  `helm-publish` refuses it (#3625).
 - CI job `docs-version-accuracy` (script `scripts/check-docs-version-accuracy.sh`) runs on
   MRs, `main`, and tag pipelines. It reads the current version from `frontend/package.json`
   and fails on: a `Coming in X` / `Ships in X` / `Lands in X` / `Planned for X` claim naming
@@ -72,7 +73,8 @@ Publishing is gated too, with one exception.
 On a `v*` tag, every publish job `needs:`
 `release-main-pipeline-guard`: images, manifests, attestations, the Helm chart and the GitHub
 release. That job refuses unless every check in the tagged commit's own `main` pipeline is
-green, including `allow_failure: true` jobs (#1154).
+green, including `allow_failure: true` jobs (#1154). A patch release cut from a `release/X.Y`
+branch is judged by its merge request's pipeline instead.
 
 That includes the versioned docs:
 `main`'s `docs-build` leaves out a version whose tag does not exist yet, and `main` publishes

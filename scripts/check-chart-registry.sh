@@ -43,6 +43,10 @@
 #         the new chart could never outrank it. Publishing a pre-release AFTER
 #         its stable is shadowing by definition, whereas the reverse order
 #         (betas, then the stable) is the ordinary release path.
+#       - a STABLE chart above the newest published one, when that one carries a
+#         newer application than CI_COMMIT_TAG: a patch release on an older line
+#         would then become what a bare `helm install` resolves to (#3625).
+#         Unset CI_COMMIT_TAG skips this rule too.
 #
 #   check-chart-registry.sh --self-test
 #       Proves both modes can still fail, in the job that runs them (#3194).
@@ -178,6 +182,22 @@ check_candidate() {
     echo "\`helm push\` would overwrite it, silently changing what \`--version $cand\` installs for" >&2
     echo "everyone who pinned it. Bump \`version:\` in helm/visiban/Chart.yaml and re-run the job." >&2
     return 1
+  fi
+  if [ -z "$base" ] && [ -n "$tag" ]; then
+    # Helm resolves a bare install to the highest stable chart, whatever application
+    # version it carries, so an older line must publish below the newest one.
+    local top top_app
+    top="$(printf '%s\n' "$versions" | grep -E "$STABLE_RE" | sort -V | tail -n 1 || true)"
+    if [ -n "$top" ] && [ "$(printf '%s\n' "$top" "$cand" | sort -V | tail -n 1)" = "$cand" ]; then
+      top_app="$(app_version_of "$top")"
+      [[ "$top_app" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || die "chart $top has no readable appVersion ('$top_app')"
+      if [ "$top_app" != "${tag#v}" ] && [ "$(printf '%s\n' "$top_app" "${tag#v}" | sort -V | tail -n 1)" = "$top_app" ]; then
+        echo "check-chart-registry: FAIL  refusing to publish $cand for $tag: it would outrank chart $top, which carries the newer $top_app." >&2
+        echo "A bare \`helm install oci://${GHCR_HOST}/${CHART_REPO}\` would move back to $tag. Set \`version:\` in" >&2
+        echo "helm/visiban/Chart.yaml to an unpublished version below $top." >&2
+        return 1
+      fi
+    fi
   fi
   if [ -z "$base" ]; then
     echo "check-chart-registry: OK  $cand is a stable version not yet published; nothing can shadow it."
@@ -404,7 +424,20 @@ COSIGN
   expect "  …refused before any registry read (holds when GHCR is down)" 1 "from pre-release tag"
   run CHART_TAGS="0.3.0 0.4.0-beta.1" CI_COMMIT_TAG=v1.3.0-beta.2 -- --candidate 0.4.0-beta.2
   expect "a suffixed chart from a pre-release tag is accepted" 0
-  run CHART_TAGS="0.3.0 0.4.0-beta.1" CI_COMMIT_TAG=v1.3.0 -- --candidate 0.4.0
+  local line_cmd; line_cmd="$(mktemp)"
+  printf '%s\n' '#!/usr/bin/env bash' 'case "$1" in 0.3.0) echo 1.2.0 ;; 0.10.0) echo 1.4.0 ;; esac' > "$line_cmd"
+  chmod +x "$line_cmd"
+  run CHART_TAGS="0.3.0 0.9.0 0.10.0 0.11.0-beta.1" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.3.1 -- --candidate 0.10.1
+  expect "an older line's chart that would outrank the newest release's is refused" 1 "would outrank chart 0.10.0, which carries the newer 1.4.0"
+  run CHART_TAGS="0.3.0 0.9.0 0.10.0 0.11.0-beta.1" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.3.1 -- --candidate 0.9.1
+  expect "an older line's chart below the newest release's is accepted" 0
+  run CHART_TAGS="0.3.0 0.9.0 0.10.0" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.4.1 -- --candidate 0.10.1
+  expect "a patch of the newest line may outrank it" 0
+  run CHART_TAGS="0.10.0" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.10.0 -- --candidate 0.11.0
+  expect "application versions compare as numbers (1.10.0 is above 1.4.0)" 0
+  run CHART_TAGS="0.5.0" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.4.1 -- --candidate 0.6.0
+  expect "a newest chart with no readable appVersion fails closed" 2 "no readable appVersion"
+  run CHART_TAGS="0.3.0 0.4.0-beta.1" CHART_APPVERSION_OF="$line_cmd" CI_COMMIT_TAG=v1.3.0 -- --candidate 0.4.0
   expect "a stable chart from a stable tag is accepted" 0
   run CHART_TAGS="0.3.0 0.4.0" CI_COMMIT_TAG=v1.3.1 -- --candidate 0.4.0
   expect "an already-published stable version is refused (no overwrite)" 1 "already in"
@@ -455,7 +488,7 @@ COSIGN
   expect "cosign missing: exit 2, never a pass" 2 "not installed"
   rm -f "$cosign_stub" "$digest_cmd"
 
-  rm -f "$probe_beta_only" "$appv_cmd"
+  rm -f "$probe_beta_only" "$appv_cmd" "$line_cmd"
   echo
   if [ "$fails" -gt 0 ]; then echo "SELF-TEST FAILED: $fails case(s)."; return 1; fi
   echo "SELF-TEST OK: publish guard and default-resolution check both fail when they should."

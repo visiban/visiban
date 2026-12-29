@@ -447,7 +447,7 @@ What the refusal **did** stop, one tag-pipeline job each:
 |---|---|
 | `backend-docker-push`, `frontend-docker-push` | `<tag>-amd64` images on the GitLab registry and GHCR (intermediate tags) |
 | `backend-docker-push-arm64`, `frontend-docker-push-arm64` | `<tag>-arm64` images on both registries (intermediate tags) |
-| `backend-manifest`, `frontend-manifest` | the real `:<tag>` multi-arch images on both registries, plus `:latest` and `:MAJOR.MINOR` for a stable tag |
+| `backend-manifest`, `frontend-manifest` | the real `:<tag>` multi-arch images on both registries, plus `:MAJOR.MINOR` and `:latest` for a stable tag no newer release supersedes |
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
@@ -489,6 +489,37 @@ re-tagging. If the release has to be abandoned instead:
 - A change-conditional job (most lint and drill jobs, #1266) may be absent when the merge did not
   touch its paths.
 
+**A patch release from a `release/X.Y` branch** has no `main` pipeline. When the guard's
+10-minute wait for one ends empty and the tag is `vX.Y.Z` with Z of 1 or more, it judges the
+merge-request pipeline at the tagged commit by the same per-job rules instead. A `main`
+pipeline that exists is always the only judge, even a red one.
+`MAIN_PIPELINE_GUARD_NOT_FOUND_SECONDS` can lengthen that wait but not shorten it. The guard
+refuses unless all of these hold:
+
+- The tag is on the merge request's **head commit**, not its merge commit. Merge-request
+  pipelines test the head; the merge commit on `release/X.Y` has no pipeline.
+- The merge request comes from a branch of this project, targets exactly `release/X.Y`, and is
+  merged.
+- `release/X.Y` is a protected branch that only Maintainers can push and merge to, and the tag
+  is protected.
+- The merge request's diff starts at the previous release tag, `vX.Y.(Z-1)`, whose own tag
+  pipeline has a green guard. So one merge request carries the whole patch release, version bumps
+  included: path rules and the commit scan see only that diff.
+- That pipeline started after the merge request's diff was last computed. If you change the
+  target branch, run a new pipeline before you merge.
+- The newest merge-request pipeline at that commit is finished, green, and has every job in
+  `MR_REQUIRED`: the `ALWAYS_REQUIRED` jobs, with `gitleaks-commits` in place of the main-only
+  `gitleaks-history`. The test jobs among them run in every merge request into a `release/X.Y`
+  branch, whatever its diff touches.
+
+**Cutting a patch release that way** is manual: `scripts/release.sh` cuts only from `main`. The
+steps are in `.claude/skills/release/SKILL.md`, "Cutting a patch from a release branch". Branch
+from the previous release tag, not from the tip of `release/X.Y`: the tip is a merge commit, and
+the guard does not accept it as a base.
+
+`main-red-guard` runs in that merge request too, so a red `main` fails it. Fix `main` and retry the job, or
+add the `main-fix` label.
+
 **Read the refusal line; each has one cause:**
 
 | Refusal | Cause | Fix |
@@ -497,6 +528,9 @@ re-tagging. If the release has to be abandoned instead:
 | `main pipeline N at <sha> is not green:` and the jobs read `canceled` | A newer merge to `main` landed while that pipeline ran and auto-canceled its interruptible jobs | Select **Retry** on that `main` pipeline |
 | `<job>: not in the main pipeline, but it runs on every main pipeline` | An `ALWAYS_REQUIRED` job was renamed or removed, or its `rules:` were narrowed | Fix the list on a branch and **cut a new tag** |
 | `no main pipeline for <sha> after Ns` | The tag points at a commit that never had a `main` pipeline | Tag the merge commit on `main` |
+| `<tag> has no main pipeline and no merge-request pipeline that can stand in for it:` then the reason | One of the patch-release conditions above does not hold | Fix what the line names, then retry the guard job or tag again |
+| `merge-request pipeline N at <sha> is not green:` then a list of jobs | A job in that pipeline failed, is missing or has not finished | Retry the job in that merge-request pipeline, then retry the guard job |
+| `could not read the merge request that <tag> was cut from` | An API error, or a 404: `release/X.Y` or the previous release tag does not exist | Restore the branch or tag, or fix `GITLAB_API_TOKEN`, then retry the guard job |
 | `still waiting after Ns` | `main`'s pipeline did not finish within `MAIN_PIPELINE_GUARD_TIMEOUT_SECONDS` (default 2700) | Let `main` finish, then retry the guard job. |
 | `asked to check <sha>, but the commit checked out here is <other>` | `CI_COMMIT_SHA` (or `--sha`) was overridden to point at a different commit | Run the tag pipeline without overriding `CI_COMMIT_SHA` |
 | `GITLAB_API_TOKEN is not set` | The variable is missing, or the tag is not protected | Create it, or protect the `v*` tag pattern |
@@ -512,6 +546,8 @@ More on some of these refusals:
 - **`ALWAYS_REQUIRED` job:**
     - The narrowing is one `--check-ci-file` could not detect. The list is in `scripts/wait-for-main-pipeline.py`; cut the new tag once the fix merges. The guard reads its lists from the tagged commit, so retrying it on the old tag can never pass.
     - The same applies to a refusal over a new `manual` job missing from `EXEMPT_JOBS`. On an MR, `--check-ci-file` catches both drifts: a renamed `ALWAYS_REQUIRED` job, or one whose main rule gained `changes:` or `when: manual`, and a job that can be `manual` on main without being exempt.
+- **No merge-request pipeline that can stand in:** if the tag is on the merge commit, move it to the merge request's head commit (nothing was published). If the diff does not start at the previous release, open one merge request that carries the whole release.
+- **Merge-request pipeline not green:** this path does not wait for running jobs, so let the pipeline finish first.
 - **No `main` pipeline:** this is usually a tag on a feature branch or an unmerged commit. `scripts/release.sh` tags the merge commit for you.
 - **`CI_COMMIT_SHA` mismatch:** a pipeline variable is one way it gets overridden. The guard only vouches for the commit the job checked out. A missing `.git` (`GIT_STRATEGY: none`) refuses the same way.
 - **`GITLAB_API_TOKEN` not set:** the variable is needed in this project (the enterprise mirror needs its own). An unprotected tag means the protected variable was not injected. See [Tokens and Rotation](tokens-and-rotation.md#gitlab_api_token-and-the-release-guard), then retry the guard job.
