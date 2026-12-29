@@ -170,8 +170,7 @@ class CsvRowReadTests(_Base):
         self.assert_refused(self.post_csv(""), "CSV file is empty.", code=ImportErrorCode.INVALID_FILE)
 
     def test_rows_reuse_the_normalized_header_names(self):
-        # 100 padded 5,000-character names at 4 bytes per character are about
-        # 2 MB, and stay that size however many rows there are.
+        # Rows share the header strings.
         names = ["Title", "Column", "Swimlane"]
         names += [" \U0001f600" + "x" * 5000 + str(i) for i in range(WIDTH - 3)]
         body = ",".join(names) + "\n" + "t,A,B\n" * 100
