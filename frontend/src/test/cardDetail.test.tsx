@@ -541,9 +541,19 @@ describe('CardDetail', () => {
       rememberCardDetailTab('details')
     })
 
-    it('pins the comment composer clear of the home indicator on narrow screens (#967)', () => {
+    it('pads the home indicator once, in the footer pinned under the comment composer (#967, #3539)', () => {
       render(<CardDetail {...defaultProps()} />)
       fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const composer = document.querySelector('.sticky.border-t') as HTMLElement
+      expect(composer.className).not.toContain('safe-area-inset-bottom')
+      expect(screen.getByTestId('card-sheet-footer').className).toContain('max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]')
+    })
+
+    it('keeps the home-indicator padding in the composer when no footer is pinned under it (#3539)', () => {
+      const props = defaultProps()
+      render(<CardDetail {...props} board={{ ...props.board, current_user_role: 'collaborator' as const }} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      expect(screen.queryByTestId('card-sheet-footer')).not.toBeInTheDocument()
       const composer = document.querySelector('.sticky.border-t') as HTMLElement
       expect(composer.className).toContain('max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]')
     })
@@ -7822,7 +7832,9 @@ describe('CardDetail — a card action that fails after the card closed (#3528)'
   const startUnlinkParent = async (d: ReturnType<typeof deferred>) => {
     vi.mocked((await api()).unlinkCardParent).mockImplementationOnce(() => d.promise)
     const view = open({ card: makeCard({ parent: visibleParent as never }) })
-    fireEvent.click(await screen.findByRole('button', { name: 'Unlink parent Initiative' }))
+    const unlink = await screen.findByRole('button', { name: 'Unlink parent Initiative' })
+    await waitFor(() => expect(unlink).toBeEnabled()) // disabled until the parent boards read settles
+    fireEvent.click(unlink)
     return view
   }
 

@@ -41,7 +41,8 @@ const UNLINK_CLASS =
  * offered for a parent the viewer can't open too.
  */
 export default function CardParentSection({ board, card, canEdit, demoMode = false, onLateFailure }: Props) {
-  const unlinkParent = useLateFailure(unlinkCardParent, onLateFailure && ((err) => {
+  // Looked up at call time, not at render: many tests mock the API module with only what they call.
+  const unlinkParent = useLateFailure((...args: Parameters<typeof unlinkCardParent>) => unlinkCardParent(...args), onLateFailure && ((err) => {
     // 404: there was no parent left to unlink, which is what was asked.
     if ((err as { response?: { status?: number } })?.response?.status !== 404) onLateFailure("Parent not unlinked", err);
   }));

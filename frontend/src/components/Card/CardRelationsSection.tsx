@@ -116,8 +116,9 @@ export default function CardRelationsSection({
   addRequest = 0,
   onLateFailure,
 }: Props) {
-  const addRelation = useLateFailure(addCardRelation, onLateFailure && ((err) => onLateFailure("Relation not added", err, errorCopy(err))));
-  const removeRelation = useLateFailure(deleteCardRelation, onLateFailure && ((err) => onLateFailure("Relation not removed", err)));
+  // Looked up at call time, not at render: many tests mock the API module with only what they call.
+  const addRelation = useLateFailure((...args: Parameters<typeof addCardRelation>) => addCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not added", err, errorCopy(err))));
+  const removeRelation = useLateFailure((...args: Parameters<typeof deleteCardRelation>) => deleteCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not removed", err)));
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
   // Failed reads in a row; back to 0 only on success, so a running retry keeps the failure shown (#2905).
