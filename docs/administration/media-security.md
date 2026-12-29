@@ -2,8 +2,7 @@
 
 Visiban validates every attachment before it's written to storage and serves
 downloads through an authenticated view, not a public file mount. Below:
-both controls, plus what to configure if you move attachment storage to S3,
-GCS, or Azure Blob.
+both controls, plus what to check if you moved attachment storage to a bucket.
 
 ---
 
@@ -15,7 +14,7 @@ Three checks validate every card attachment before it is written to storage.
 
 The `Content-Type` header supplied by the browser is checked against an
 allowlist of permitted types. Anything not in the list is rejected with
-`HTTP 400` before any bytes are written to disk or object storage.
+`HTTP 400` before any bytes are written to storage.
 
 | Category | Allowed MIME types |
 |---|---|
@@ -89,11 +88,13 @@ A request that can't be matched to a real, permitted attachment gets `404`
 Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by
 default — there is no `django-storages` (or equivalent) dependency in the
 shipped image, and `STORAGES` in `backend/visiban/settings.py` is hardcoded
-to `FileSystemStorage`. Moving to S3-compatible storage is a supported
-customization, not a built-in toggle: see
-[Scaling → Attachment storage](../architecture/scaling.md#attachment-storage)
-for the `django-storages` install and settings override, which you need
-before running more than one backend replica.
+to `FileSystemStorage`. Object storage is not built in, tested or supported. To
+run more than one backend replica, use a volume that every replica shares; see
+[Scaling → Attachment storage](../architecture/scaling.md#attachment-storage).
+
+If you changed `STORAGES` to keep attachments in a bucket, the settings below
+apply until you move them to a shared volume; see the
+[1.2.1 upgrade notes](upgrade.md#upgrading-to-121).
 
 Because every download still goes through the authenticated `ServeMediaView`
 (see [above](#authenticated-serving-not-a-bare-static-file-mount)) — Django's

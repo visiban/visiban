@@ -61,7 +61,7 @@ A good starting point: `(2 × vCPU) + 1` workers.
 **How to scale out (horizontal):**
 Run multiple backend replicas behind a load balancer. Requirements before doing this:
 
-1. **Attachment storage must be on S3/GCS** — local disk is not shared between replicas; see [Attachment storage](#attachment-storage) below.
+1. **Attachment storage must be shared** — local disk is not shared between replicas; see [Attachment storage](#attachment-storage) below.
 2. **Valkey is already required** — the channel layer (WebSocket pub/sub) uses Valkey; this is already in the default stack.
 3. **Sticky sessions are not required** — WebSocket subscriptions use Django Channels group names keyed by board ID; any replica can handle any connection.
 4. **Database connections** — each replica opens its own connection pool. Add pgBouncer if the total connection count approaches PostgreSQL's `max_connections` (default 100).
@@ -156,38 +156,12 @@ CHANNEL_LAYERS = {
 
 The default configuration stores uploaded files on the container's local filesystem (`MEDIA_ROOT`). If you run two backend replicas, each has its own local disk — files uploaded via replica A are invisible to replica B.
 
-**Before adding a second backend replica, migrate attachments to S3 (or any S3-compatible store — MinIO, Cloudflare R2, Backblaze B2):**
+**Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes or an NFS mount. That needs no code change.
 
-```python
-# settings.py — add django-storages (Django 5 uses STORAGES, not DEFAULT_FILE_STORAGE)
-STORAGES["default"]["BACKEND"] = "storages.backends.s3boto3.S3Boto3Storage"
-AWS_STORAGE_BUCKET_NAME = os.environ["AWS_STORAGE_BUCKET_NAME"]
-AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL")  # For MinIO / R2
-AWS_S3_FILE_OVERWRITE = False
-AWS_DEFAULT_ACL = None  # Private by default
-```
+!!! warning "Object storage is not supported"
+    Object storage for attachments is not built in, tested or supported.
 
-```bash
-pip install django-storages boto3
-```
-
-Existing attachments on local disk must be migrated to S3 before switching. Use `aws s3 sync` or equivalent.
-
-**MinIO for self-hosters who want S3 compatibility without AWS:**
-
-```yaml
-# docker-compose.yml addition
-minio:
-  image: minio/minio
-  command: server /data --console-address ":9001"
-  environment:
-    MINIO_ROOT_USER: visiban
-    MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
-  volumes:
-    - minio_data:/data
-```
-
-**When to act:** Before adding a second backend replica. There is no workaround — shared filesystem (NFS) is an alternative but significantly slower and operationally complex compared to S3.
+**When to act:** Before adding a second backend replica.
 
 ---
 
@@ -253,7 +227,7 @@ Scale components in this order. Each step resolves the typical bottleneck before
 |---|---|---|
 | **1. Tune workers** | p95 REST > 300 ms | Increase daphne/uvicorn worker count |
 | **2. Vertical scale** | CPU > 70% sustained | Larger instance (vCPU + RAM) |
-| **3. Migrate to S3** | Before step 4 | Move attachments off local disk |
+| **3. Share attachment storage** | Before step 5 | Put `MEDIA_ROOT` on a volume every replica mounts |
 | **4. Add pgBouncer** | DB connections > 80% of `max_connections` | Connection pooling in front of PostgreSQL |
 | **5. Add backend replicas** | After steps 3–4 | `backend.replicaCount: 2+` in Helm |
 | **6. PostgreSQL read replica** | Analytics queries affecting write latency | Route analytics ViewSet to replica |

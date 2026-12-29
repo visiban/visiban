@@ -419,6 +419,12 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
         Then create a new link for anyone who still needs one.
 
+!!! note "If you moved attachments to object storage"
+    This applies only if you changed `STORAGES` to keep attachments in a bucket. Object storage is not built in, tested or supported, and since 1.2.1 the scaling guide no longer shows settings for it.
+
+    - **Keep the bucket private.** See [Block public access](media-security.md#block-public-access).
+    - **Plan a move to a shared volume.** Use a volume that every replica shares; see [Attachment storage](../architecture/scaling.md#attachment-storage). Back up the bucket first. Stop uploads until the switch is done. Copy the files under `MEDIA_ROOT`, keeping the same relative paths (`attachments/<year>/<month>/...`), then set `STORAGES` back to the default. The copied files and folders must be owned by the user the backend runs as (UID 1001 in the shipped images). There is no tool or tested procedure for this, so try it on a copy first.
+
 !!! note "Setting a password cancels a waiting email change"
     Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
 
