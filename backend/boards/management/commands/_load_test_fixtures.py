@@ -76,13 +76,13 @@ LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Chil
 #: reads with ``?placement=summary``. Each scenario reads one placement, as the web app does.
 LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
 LOAD_TEST_SHARE_LINK_BOARD_NAME = "Visiban Load Test Share Link Board"
-#: #2745: the dimension matrix boards, 2,000 and 500 cards (the #2652 acceptance size) x 12 dimensions.
 LOAD_TEST_READS_BOARD_NAME = "Visiban Load Test Reads Board"
 LOAD_TEST_DEPARTED_USERNAME = "loadtest_departed"
 READS_CARDS = 1000
 READS_RELATIONS = 600  # over BOARD_RELATIONS_LIMIT, so the read is truncated
 READS_EVENTS = 5000
 READS_UNASSIGNABLE_CARDS = 400
+#: #2745: the dimension matrix boards, 2,000 and 500 cards (the #2652 acceptance size) x 12 dimensions.
 LOAD_TEST_DIMENSION_MATRIX_BOARD_NAME = "Visiban Load Test Dimension Matrix Board"
 LOAD_TEST_DIMENSION_MATRIX_SMALL_BOARD_NAME = "Visiban Load Test Dimension Matrix 500 Board"
 # #3054: the public share read of a 500-card board; every card sits in an open column and has movement history.

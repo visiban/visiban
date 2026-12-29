@@ -1422,7 +1422,7 @@ def _quiet_remeasure_failures(contended=None, attempts_for=None, host=None):
     try:
         msg, res, slept, gate = case([(900.0, 0.98), (500.0, 0.06)], idle=[0.9, 0.9, 0.05])
         check("a contended breach then a quiet pass must recover, waiting for quiet first",
-              msg is None and res["remeasure_outcome"] == "recovered" and res["remeasure"]["p95_ms"] == 500.0
+              msg is None and res["remeasure_outcome"] == "recovered" and math.isclose(res["remeasure"]["p95_ms"], 500.0)
               and len(res["remeasure_attempts"]) == 2 and slept == [QUIET_SAMPLE_SECONDS] * 4
               and res["remeasure_wait_seconds"] == gate.waited == 4 * QUIET_SAMPLE_SECONDS,
               (msg, res, slept))
