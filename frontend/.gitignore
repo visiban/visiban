@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-split
 dist-style-guide
 dist-ssr
 *.local

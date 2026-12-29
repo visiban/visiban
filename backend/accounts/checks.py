@@ -490,3 +490,34 @@ def check_outbound_tls_extra_ca(app_configs, **kwargs):
         )
         for problem in problems
     ]
+
+
+@checks.register(checks.Tags.security)
+def check_csrf_cookie_domain_covers_origins(app_configs, **kwargs):
+    """Warn when no trusted origin is under ``CSRF_COOKIE_DOMAIN`` (#3579).
+
+    The setting exists so a web app on another hostname can read the token. If
+    no trusted origin is under the domain, it cannot, so the value is most
+    likely mistyped. A Warning: the backend's own pages still work.
+    """
+    from urllib.parse import urlsplit
+
+    from django.conf import settings
+
+    domain = (getattr(settings, "CSRF_COOKIE_DOMAIN", None) or "").lstrip(".").lower()
+    if not domain:
+        return []
+    hosts = [urlsplit(o).hostname or "" for o in getattr(settings, "CSRF_TRUSTED_ORIGINS", [])]
+    if any(h == domain or h.endswith(f".{domain}") for h in hosts):
+        return []
+    return [
+        checks.Warning(
+            f"CSRF_COOKIE_DOMAIN={domain} covers none of the trusted origins, so the "
+            "web app cannot read the CSRF token.",
+            hint=(
+                "Set it to the parent domain of the web app's hostname in "
+                "CORS_ALLOWED_ORIGINS (or CSRF_TRUSTED_ORIGINS), or leave it unset."
+            ),
+            id="accounts.W005",
+        )
+    ]

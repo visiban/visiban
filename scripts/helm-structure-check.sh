@@ -2512,6 +2512,23 @@ check_pat_refuse_legacy_tokens() {
 }
 
 # ---------------------------------------------------------------------------
+# 17d. CSRF_COOKIE_DOMAIN passes through only when set (#3579).
+# ---------------------------------------------------------------------------
+check_csrf_cookie_domain() {
+  section "17d. CSRF_COOKIE_DOMAIN is absent when empty and renders the set value (#3579)"
+  local got bad=0
+  got="$(backend_env_value CSRF_COOKIE_DOMAIN)"
+  if [ -n "$got" ]; then
+    fail "CSRF_COOKIE_DOMAIN renders by default, expected absent: $got"; bad=1
+  fi
+  got="$(backend_env_value CSRF_COOKIE_DOMAIN --set backend.settings.csrfCookieDomain=example.com)"
+  if ! grep -qE "^deployment/backend=example\.com\$" <<< "$got"; then
+    fail "backend.settings.csrfCookieDomain: the backend container does not get CSRF_COOKIE_DOMAIN: ${got:-<none>}"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "CSRF_COOKIE_DOMAIN is absent by default, and renders the set value"
+}
+
+# ---------------------------------------------------------------------------
 # 17c. SECURE_HSTS_SECONDS passes through only when set, 0 included (#3347).
 # ---------------------------------------------------------------------------
 check_secure_hsts_seconds() {
@@ -2763,6 +2780,7 @@ run_all_checks() {
   check_num_proxies_default
   check_feature_flags
   check_pat_refuse_legacy_tokens
+  check_csrf_cookie_domain
   check_secure_hsts_seconds
   check_db_pool
   check_git_lens_max_pages
@@ -3346,6 +3364,7 @@ selftest_define_fixtures() {
     "request_log|4h access_log commented out|templates/frontend-configmap.yaml|s/access_log .* visiban;/# &/"
     "request_log|4h referer added to the log format|templates/frontend-configmap.yaml|/log_format visiban /,/;\$/s/\"-\"/\"\$http_referer\"/"
     # 17c (#3347): a truthiness test drops 0, the value that turns the header off.
+    "csrf_cookie_domain|17d csrfCookieDomain not rendered|templates/_backend-env.tpl|s/name: CSRF_COOKIE_DOMAIN\$/name: CSRF_COOKIE_DOMAINX/"
     "secure_hsts_seconds|17c secureHstsSeconds 0 not rendered|templates/_backend-env.tpl|s/if not (kindIs \"invalid\" \$ctx.Values.backend.settings.secureHstsSeconds)/if \$ctx.Values.backend.settings.secureHstsSeconds/"
     # 4b (#1633): a missing hashed asset falls back to index.html again.
     "spa_cache_policy|SPA assets fall back to index.html|templates/frontend-configmap.yaml|s/try_files \$uri =404;/try_files \$uri \$uri\/ \/index.html;/"

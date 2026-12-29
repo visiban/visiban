@@ -6,4 +6,13 @@
 import { defineConfig, mergeConfig } from 'vite'
 import base from '../vite.config'
 
-export default mergeConfig(base, defineConfig({ preview: { headers: { 'Referrer-Policy': 'same-origin' } } }))
+// vite preview allows *.localhost by itself; another two-hostname domain
+// (E2E_SPLIT_DOMAIN, #3579) has to be named.
+const splitDomain = process.env.E2E_SPLIT_DOMAIN
+
+export default mergeConfig(base, defineConfig({
+  preview: {
+    headers: { 'Referrer-Policy': 'same-origin' },
+    ...(splitDomain ? { allowedHosts: [`app.${splitDomain}`] } : {}),
+  },
+}))

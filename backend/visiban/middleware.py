@@ -6,6 +6,7 @@ import os
 import re
 
 from django.conf import settings
+from django.middleware.csrf import get_token
 from django.http import (
     HttpResponseForbidden,
     HttpResponseNotAllowed,
@@ -18,6 +19,7 @@ from django.urls import Resolver404, resolve
 
 from accounts.models import get_maintenance_message, get_maintenance_state
 from visiban.authorization import ACCOUNT_GATES, FORCED_CHANGE_GATES, account_state_denial
+from visiban.cookie_domain import SHARED_CSRF_COOKIE_NAME
 from visiban.demo import (
     DEMO_ALLOWED_WRITES,
     DEMO_READ_ONLY_CODE,
@@ -1263,3 +1265,40 @@ class PendingAccountActionMiddleware:
         if user is None or not user.is_authenticated:
             return False
         return account_state_denial(user, exempt=_NOT_APPLIED_HERE) is not None
+
+
+class CsrfCookieDomainMiddleware:
+    """Send the shared-domain CSRF cookie with the web app's user read (#3579).
+
+    With ``CSRF_COOKIE_DOMAIN`` set, a session that began before the setting has
+    no shared cookie, only the API host's own, which the web app on the other
+    hostname cannot read. Every write, sign-out included, would answer 403 until that
+    session expired. The web app reads ``/api/v1/auth/user/`` on every load, so
+    that response sends the shared cookie.
+
+    With the setting unset again, a browser may hold only the shared cookie,
+    which the server no longer reads, so the same read sends ``csrftoken``.
+    Does nothing while the setting is unset and no shared cookie arrives.
+
+    Must sit after ``CsrfViewMiddleware``, which reads the incoming cookie and
+    writes the outgoing one.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if (
+            request.method == "GET"
+            and request.path_info == "/api/v1/auth/user/"
+            and (settings.CSRF_COOKIE_DOMAIN or self._left_on_shared_cookie(request))
+        ):
+            get_token(request)
+        return self.get_response(request)
+
+    @staticmethod
+    def _left_on_shared_cookie(request) -> bool:
+        return (
+            SHARED_CSRF_COOKIE_NAME in request.COOKIES
+            and settings.CSRF_COOKIE_NAME not in request.COOKIES
+        )

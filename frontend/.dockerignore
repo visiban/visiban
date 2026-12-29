@@ -6,6 +6,7 @@
 .gitignore
 node_modules
 dist
+dist-split
 dist-style-guide
 coverage
 .sonar

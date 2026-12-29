@@ -195,6 +195,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.settings.corsAllowedOrigins` | `https://visiban.example.com` | CORS allowed origins — **must match the public URL** |
 | `backend.settings.frontendUrl` | `https://visiban.example.com` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
 | `backend.settings.siteDomain` | `visiban.example.com` | Public hostname for OAuth callback URLs |
+| `backend.settings.csrfCookieDomain` | `""` (unset) | `CSRF_COOKIE_DOMAIN`: only when the web app and API use two hostnames (added in 1.3) |
 | `backend.settings.forceInsecureCookies` | `false` | Disable secure cookie flags for plain-HTTP deployments |
 | `backend.settings.secureHstsSeconds` | unset (the backend default of `31536000`, 1 year) | `SECURE_HSTS_SECONDS`: max-age of the backend's `Strict-Transport-Security` header (added in 1.3) |
 | `backend.settings.mcpServerEnabled` | `false` | Renders `MCP_SERVER_ENABLED=true` so the [MCP server](../api/mcp.md) is mounted at `/mcp` (added in 1.3) |
@@ -258,6 +259,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
     - Comma-separated and rendered verbatim (the chart does not append `localhost`/`127.0.0.1`).
     - A catch-all or loopback entry fails the render unless `backend.settings.allowUnsafeHosts` is `true`. Those are `*`, `localhost`, `localhost.localdomain`, `ip6-localhost`, `127.0.0.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`, the IPv6 loopback or unspecified address in any spelling (`[::1]`, `::1`, `[::]`, `[0:0:0:0:0:0:0:1]`), or a leading-dot form of any of these (`.localhost`).
 - **`backend.settings.allowUnsafeHosts`:** prefer sending the real `Host` header. Refused when `demo.enabled` is true.
+- **`backend.settings.csrfCookieDomain`:** every subdomain of the domain can then read or overwrite the CSRF token. Read [two hostnames](../administration/configuration-env-vars.md#split-origin-hostnames) first.
 - **`backend.settings.secureHstsSeconds`:** the header is sent on HTTPS requests, with `includeSubDomains`. `0` sends no header.
 - **`backend.settings.gitLensMaxPages`:** unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](../administration/configuration-features.md#lens-page-cap).
 - **`backend.settings.gitLensGitlabInstanceFetchBudget`:** applies with a GitLab token and takes `0` or more. Unset keeps the backend default of `0` (off).

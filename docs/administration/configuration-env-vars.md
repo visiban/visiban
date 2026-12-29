@@ -21,6 +21,7 @@ Only the first three are required. The rest default to safe local values, but pr
 | `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`); **must be set to your real domain in production** |
 | `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed frontend origins (default: `http://localhost:5173`). Also controls `CSRF_TRUSTED_ORIGINS` unless that is set explicitly. |
 | `CSRF_TRUSTED_ORIGINS` | No | Overrides CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. |
+| `CSRF_COOKIE_DOMAIN` | No | Parent domain for the CSRF cookie, only when the web app and the API use [two hostnames](#split-origin-hostnames) (default: unset) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`) |
 | `VITE_API_URL` | No | Browser-facing backend URL for the local stack (default: `http://localhost:8000`). Not a production setting: see below |
 | `DJANGO_SUPERUSER_USERNAME` | No | Overrides the bootstrap admin username (default: `admin`). |
@@ -69,11 +70,21 @@ Only the first three are required. The rest default to safe local values, but pr
     - It must move with `BACKEND_PORT` when running side-by-side stacks.
     - The local stack's Vite dev server reads it when the `frontend` container starts.
     - A built frontend has the value baked in. Setting it in `.env` does nothing for `docker-compose.prod.yml` or Helm: the released images are built with it empty, so the browser calls the API on the page's own origin.
-    - To serve the API from another origin, build the frontend image yourself with `--build-arg VITE_API_URL=https://yourdomain.com:8443`, keeping the [same hostname](#split-origin-hostnames). Then:
+    - To serve the API from another origin, build the frontend image yourself with `--build-arg VITE_API_URL=https://yourdomain.com:8443`, on the same hostname, or on [a second one](#split-origin-hostnames). Then:
         - Point Compose (the `frontend-build` service's `image:`) or Helm (`frontend.image.repository` and `frontend.image.tag`) at your image.
         - Add the API's `https://` and `wss://` origins to `connect-src` in the `Content-Security-Policy` header, or the browser blocks the calls. It is in `nginx/app.conf.template` (`app-http.conf.template` for `TLS_MODE=none`); on Compose, then run `./init-prod.sh`. The Helm chart has no setting for it: edit `templates/frontend-configmap.yaml` in your own copy of the chart.
     - When the SPA's origin differs from the API's, the SPA's origin must be in `CORS_ALLOWED_ORIGINS` (and `CSRF_TRUSTED_ORIGINS`, which defaults to it).
-    - <a id="split-origin-hostnames"></a>**The SPA and the API must use the same hostname.** They can differ by port. With two hostnames, such as `app.example.com` and `api.example.com`, sign-in succeeds but saving changes fails with `403 CSRF token missing`: the web app cannot read a cookie that the other hostname set.
+    - <a id="split-origin-hostnames"></a>**By default, the SPA and the API must use the same hostname.** They can differ by port. To use two, such as `app.example.com` and `api.example.com`, set `CSRF_COOKIE_DOMAIN` (1.3+).
+- **`CSRF_COOKIE_DOMAIN`:** for two hostnames only. Leave it unset otherwise: with one hostname, saving fails for browsers that still hold the old cookie.
+    - **What it fixes:** without it, sign-in succeeds but saving changes fails with `403 CSRF token missing`, because the web app cannot read a cookie that the other hostname set.
+    - **Value:** the parent domain both hostnames share, with no scheme or port. For `app.example.com` and `api.example.com`, set `CSRF_COOKIE_DOMAIN=example.com`. Two unrelated domains cannot work. A value that is not a domain name stops startup, and `manage.py check` warns (`accounts.W005`) when no trusted origin is under it. Do not use a public suffix such as `co.uk`: browsers reject the cookie.
+    - **Also set:** `ALLOWED_HOSTS` to the API hostname, and `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to the web app's origin.
+    - **Trade-off:** every subdomain of that domain can read or overwrite the CSRF token. Do not set it if you do not control every one of them. Two Visiban installs under one parent domain with the same value share the token, and saves keep working. With different, nested values (`example.com` and `corp.example.com`), saves can break. Only the CSRF cookie is shared: the session cookie stays on the API hostname.
+    - **Cookie name:** with the setting on, the CSRF cookie is named `csrftoken_shared`. A client of your own that signs in with a session must read that name. Over HTTPS it must also send an `Origin` header with the API's or the web app's origin; a `Referer` on the API hostname alone is refused.
+    - **Existing sign-ins:** no need to clear cookies. The web app's next page load gets the shared cookie.
+    - **Changing the value:** browsers keep the old value's cookie beside the new one. The web app and the server both use the last one listed, but a browser may not list the two in the same order for both. If saving then fails with `403`, clear the site's cookies.
+    - **Turning it off again:** put the web app and the API back on one hostname, since two cannot save without it. The server goes back to the `csrftoken` cookie. There is no need to clear cookies: a browser that has only `csrftoken_shared` gets `csrftoken` the next time the web app loads. A page that was already open may not save until it is reloaded. A client of your own must read `csrftoken` again.
+    - Helm: `backend.settings.csrfCookieDomain`.
 - **`EMAIL_VERIFICATION`:**
     - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the email is verified.
     - The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only.

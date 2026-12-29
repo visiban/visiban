@@ -26,7 +26,7 @@ const typeAwareDirectiveFilter = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist', 'dist-style-guide', '.vite']),
+  globalIgnores(['dist', 'dist-split', 'dist-style-guide', '.vite']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

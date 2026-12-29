@@ -48,7 +48,7 @@ createServer((req, res) => {
   if (url.pathname === '/authorize') {
     const redirectUri = url.searchParams.get('redirect_uri') ?? ''
     const state = url.searchParams.get('state')
-    if (!state || !redirectUri.startsWith('http://localhost:')) return json(res, 400, { error: 'invalid_request' })
+    if (!state || !/^http:\/\/(api\.[a-z0-9.-]+|localhost):/.test(redirectUri)) return json(res, 400, { error: 'invalid_request' })
     // A new identity each time, so no run finds it already connected.
     const sub = `stub-${randomBytes(6).toString('hex')}`
     const code = randomBytes(16).toString('hex')

@@ -114,6 +114,10 @@
             "frontendUrl": { "type": "string" },
             "siteDomain": { "type": "string" },
             "forceInsecureCookies": { "type": "boolean" },
+            "csrfCookieDomain": {
+              "type": "string",
+              "description": "CSRF_COOKIE_DOMAIN (#3579): parent domain shared by the web app and API hostnames. Empty (default) keeps a host-only cookie."
+            },
             "secureHstsSeconds": {
               "type": ["integer", "null"],
               "minimum": 0,

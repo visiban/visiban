@@ -248,6 +248,10 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: FORCE_INSECURE_COOKIES
   value: "true"
 {{- end }}
+{{- with $ctx.Values.backend.settings.csrfCookieDomain }}
+- name: CSRF_COOKIE_DOMAIN
+  value: {{ . | quote }}
+{{- end }}
 {{- /* SECURE_HSTS_SECONDS (#3347). null, or no key (`--reuse-values`), renders
   nothing, so the backend default applies. kindIs, not `with`: 0 (no header) is a
   real value. int64 before quote, or 31536000 renders as 3.1536e+07. */}}

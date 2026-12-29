@@ -262,7 +262,7 @@ Like every `/api/v1/` endpoint, they follow the 1.0+ compatibility rules: fields
 
 **Permission:** None — public endpoint. Without a pending sign-up in the session, `GET` and `POST` answer `410`.
 
-**CSRF:** `POST` and `DELETE` require the `X-CSRFToken` header. `GET` sets the `csrftoken` cookie.
+**CSRF:** `POST` and `DELETE` require the `X-CSRFToken` header. `GET` sets the `csrftoken` cookie (`csrftoken_shared` when [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) is set).
 
 No response may be cached (`Cache-Control: no-store`).
 

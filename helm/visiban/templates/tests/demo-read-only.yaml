@@ -26,7 +26,8 @@ Everything goes THROUGH THE FRONTEND SERVICE, i.e. the nginx a visitor's
 request crosses behind the tunnel, not straight to the backend. It uses the
 backend image because the flow needs a JSON parser and a session: Visiban signs
 in with dj-rest-auth SESSION + CSRF (not TruePPM's JWT), so the script carries
-`sessionid` and `csrftoken` by hand. It does not use a cookie jar on purpose:
+`sessionid` and the CSRF cookie (`csrftoken`, or
+`csrftoken_shared` with CSRF_COOKIE_DOMAIN) by hand. It does not use a cookie jar on purpose:
 production cookies are `Secure`, and a standards-following jar will not send
 them over this in-cluster plain-HTTP hop.
 
@@ -106,8 +107,9 @@ spec:
               h = {"Host": {{ include "visiban.probeHost" . | quote }}, "Accept": "application/json"}
               if cookies:
                   h["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
-              if "csrftoken" in cookies:
-                  h["X-CSRFToken"] = cookies["csrftoken"]
+              token = cookies.get("csrftoken_shared") or cookies.get("csrftoken")
+              if token:
+                  h["X-CSRFToken"] = token
               data = None
               if body is not None:
                   data = json.dumps(body).encode()
