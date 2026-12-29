@@ -184,6 +184,12 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: FORCE_INSECURE_COOKIES
   value: "true"
 {{- end }}
+{{- /* SECURE_HSTS_SECONDS (#3347), only with the opt-in; see
+  visiban.upstreamHttps. int64 before quote, or 31536000 renders as 3.1536e+07. */}}
+{{- if include "visiban.upstreamHttps" $ctx }}
+- name: SECURE_HSTS_SECONDS
+  value: {{ $ctx.Values.backend.settings.secureHstsSeconds | int64 | quote }}
+{{- end }}
 {{- /*
   NUM_PROXIES (#1180, #1951). An explicit operator value always wins. When it
   is unset, the chart's Ingress is enabled and the frontend Service is

@@ -69,6 +69,11 @@
             "frontendUrl": { "type": "string" },
             "siteDomain": { "type": "string" },
             "forceInsecureCookies": { "type": "boolean" },
+            "secureHstsSeconds": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "description": "SECURE_HSTS_SECONDS: max-age of the backend's Strict-Transport-Security header (#3347). Setting it, 0 included, also makes the chart's nginx pass an upstream X-Forwarded-Proto: https on to the backend. null (default) changes nothing; 0 sends no header."
+            },
             "adminAllowedIPs": { "type": "string" },
             "emailVerification": { "type": "string", "enum": ["optional", "mandatory", "none"] },
             "maxUploadSizeBytes": {

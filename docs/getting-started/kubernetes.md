@@ -230,7 +230,7 @@ To enable automatic Let's Encrypt certificates:
 
 ## Deploying without TLS
 
-If TLS is terminated upstream (AWS ALB, Cloudflare, etc.) or you are running in an air-gapped network:
+If you are running in an air-gapped network with no TLS anywhere (for TLS that ends at an ingress or load balancer, see [Behind a TLS ingress or load balancer](#behind-a-tls-ingress-or-load-balancer) instead):
 
 ```bash
 helm install visiban helm/visiban \
@@ -248,7 +248,23 @@ helm install visiban helm/visiban \
 On Helm installs the frontend's Content-Security-Policy names `ingress.host` for WebSocket connections (`wss://`, plus `ws://` when `ingress.tls.enabled` is `false`), and nothing is added when the ingress is disabled or no host is set, so WebSocket connections then rely on `'self'` (as does reaching the app through a different host name or `kubectl port-forward`); set `ingress.host` if your browser does not map `'self'` to `ws`/`wss`; the frame policy is `X-Frame-Options: DENY`, matching the Compose templates.
 
 !!! danger "Insecure cookies"
-    `forceInsecureCookies: true` disables `Secure` flags on session and CSRF cookies. Only use this when the entire path from browser to Visiban is within a trusted network, or when an upstream proxy terminates TLS and sets `X-Forwarded-Proto: https`.
+    `forceInsecureCookies: true` disables `Secure` flags on session and CSRF cookies. Only use this when the entire path from browser to Visiban is within a trusted network.
+
+### Behind a TLS ingress or load balancer
+
+Leave `forceInsecureCookies` at `false`, so cookies keep their `Secure` flag, and set `corsAllowedOrigins` and `frontendUrl` to `https://...`.
+
+By default the chart's nginx reports plain HTTP to the backend, even when the ingress sends `X-Forwarded-Proto: https`. The `share_url` in API responses and the OAuth callback address then start with `http://`, and the backend sends no HSTS header. *(1.2.1+)* Set `backend.settings.secureHstsSeconds` to have nginx pass that `https` on:
+
+```yaml
+backend:
+  settings:
+    secureHstsSeconds: 300   # 0 sends no HSTS header
+```
+
+1. **Register the `https://` callback first.** The callback address the backend sends to an OAuth or OIDC provider changes from `http://` to `https://`. Keep both registered during the change if your provider allows it, or sign-in with it fails.
+2. **Choose the HSTS time.** The backend sends `Strict-Transport-Security` for that many seconds, with `includeSubDomains`, so every subdomain of the Visiban host must also be served over HTTPS. Browsers remember it, so start with `0` or a small value and raise it (`31536000` is 1 year) once everything works.
+3. **Run `helm upgrade`.** It restarts the frontend and the backend. Remove the setting to go back; a browser that already received the HSTS header keeps to HTTPS until its time runs out.
 
 ## Using a pre-existing Secret
 
@@ -385,10 +401,17 @@ runs without persistence by default. The values it reads:
 
 ### Valkey password
 
-By default the bundled Valkey has no password. Access to it is restricted only
+!!! warning "Protect the bundled Valkey"
+    Only the backend should reach Valkey. With `valkey.auth.enabled` and
+    `networkPolicy.enabled` both off (the chart defaults), every pod in the
+    cluster can. Turn on at least one of the two, and both on a shared cluster.
+    Since 1.2.1 the notes printed by `helm install` and `helm upgrade` warn
+    until you do.
+
+By default the bundled Valkey has no password, so that upgrading an existing
+install changes nothing. Access to it is restricted only
 by the [network policies](#network-policies) below, and those are off by
-default and enforced only by a CNI that implements them. On a shared cluster,
-turn password authentication on. (`docker-compose.prod.yml` always runs Valkey
+default and enforced only by a CNI that implements them. (`docker-compose.prod.yml` always runs Valkey
 with a password.)
 
 Set `valkey.auth.enabled=true` and **exactly one** password source. The install

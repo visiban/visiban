@@ -45,8 +45,18 @@ backend:
     siteDomain: "visiban.example.com"
     # Set to true to disable secure cookie flags (SESSION_COOKIE_SECURE,
     # CSRF_COOKIE_SECURE) and HSTS. Required when ingress.tls.enabled is false
-    # AND there is no upstream TLS terminator setting X-Forwarded-Proto: https.
+    # AND there is no upstream TLS terminator.
     forceInsecureCookies: false
+    # Set this when an ingress or load balancer terminates TLS and sets
+    # X-Forwarded-Proto: https (#3347, chart 0.7.1). It does two things:
+    #   1. The chart's nginx passes that https on, so the backend builds https://
+    #      share links and OAuth callbacks. First register the https:// callback
+    #      with your OAuth or OIDC provider.
+    #   2. SECURE_HSTS_SECONDS: the backend sends Strict-Transport-Security, with
+    #      includeSubDomains, for this many seconds. 0 sends no header.
+    # null (default): the backend sees http, as in chart 0.7.0. Start with 0 or a
+    # small value such as 300; browsers remember a long one.
+    secureHstsSeconds: null
     # Comma-separated list of CIDRs / single IPs that may reach /admin/.
     # Empty (default) restricts /admin/ to loopback only — use kubectl
     # port-forward to access. Example: "10.0.0.0/8,192.168.1.42".
@@ -352,7 +362,9 @@ valkey:
     # Password auth for the bundled Valkey (#1211). Off by default, so an
     # existing install is unchanged on upgrade; access is then restricted only
     # by NetworkPolicy (networkPolicy.enabled), which also needs a CNI that
-    # enforces it. Recommended on, especially on a shared cluster.
+    # enforces it. With both off, every pod in the cluster can reach Valkey:
+    # turn on at least one (NOTES.txt warns until you do), and both on a shared
+    # cluster.
     #
     # When true, set EXACTLY ONE of password or existingSecret — the render
     # fails on neither or both (there is no auto-generated password: it would
@@ -423,6 +435,7 @@ externalRedis:
 # -- Network policies restrict pod-to-pod traffic to only the paths Visiban
 # needs (ingress→frontend, frontend→backend, backend→postgres/valkey).
 # Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, etc.).
+# Off by default for upgrade compatibility; recommended on. See valkey.auth.
 networkPolicy:
   enabled: false
 

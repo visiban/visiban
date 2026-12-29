@@ -621,3 +621,17 @@ values predate these keys carries an externalRedis map without them.
 {{- define "visiban.externalRedisAuthSecretKey" -}}
 {{- (dig "existingSecretPasswordKey" "" (.Values.externalRedis | default dict)) | default "redis-password" -}}
 {{- end }}
+
+{{/*
+Whether the operator opted in to HTTPS from the ingress: "true" or empty (#3347).
+Setting backend.settings.secureHstsSeconds, 0 included, is the opt-in. It is not
+the default on the 1.2 line, because the scheme change alters the OAuth callback
+address the API sends and turns on HSTS, and either can lock out users of an
+install that works today. One key on purpose: whoever opts in decides the HSTS
+max-age, and the key has the same meaning in 1.3, so the values file carries over.
+kindIs, not a truth test: 0 is a real value. A missing key (`--reuse-values`) is
+"invalid", like null.
+*/}}
+{{- define "visiban.upstreamHttps" -}}
+{{- if not (kindIs "invalid" .Values.backend.settings.secureHstsSeconds) -}}true{{- end -}}
+{{- end -}}

@@ -1,6 +1,6 @@
 # Secret Rotation
 
-Rotate Visiban's three most critical secrets — `DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS` — without downtime beyond a backend restart.
+Rotate Visiban's most critical settings — `DJANGO_SECRET_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`, and `CORS_ALLOWED_ORIGINS` — without downtime beyond a backend restart.
 
 ---
 
@@ -141,6 +141,23 @@ The database password is used by the Django backend to connect to PostgreSQL. Ro
     ```
 
     Look for the `daphne` startup line — a connection error means the password was not updated correctly in one of the two places.
+
+---
+
+## REDIS_PASSWORD
+
+The password of the Valkey service in `docker-compose.prod.yml`. Since 1.2.1 `init-prod.sh` warns when this or `DB_PASSWORD` is still the placeholder from `.env.example` (a first install is refused instead). The placeholder is public, so replace it.
+
+1. Generate a new password with `openssl rand -hex 32`.
+2. Update `REDIS_PASSWORD` in your `.env` file.
+3. Run `./init-prod.sh` again. Compose recreates Valkey and the backend, and boards reconnect on their own.
+4. If you run the opt-in `scheduler` service, recreate it too:
+
+    ```bash
+    docker compose -f docker-compose.prod.yml --profile scheduler up -d scheduler
+    ```
+
+For the Helm chart, see [Valkey password](../getting-started/kubernetes.md#valkey-password).
 
 ---
 

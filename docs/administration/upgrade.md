@@ -425,6 +425,21 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     - **Keep the bucket private.** See [Block public access](media-security.md#block-public-access).
     - **Plan a move to a shared volume.** Use a volume that every replica shares; see [Attachment storage](../architecture/scaling.md#attachment-storage). Back up the bucket first. Stop uploads until the switch is done. Copy the files under `MEDIA_ROOT`, keeping the same relative paths (`attachments/<year>/<month>/...`), then set `STORAGES` back to the default. The copied files and folders must be owned by the user the backend runs as (UID 1001 in the shipped images). There is no tool or tested procedure for this, so try it on a copy first.
 
+!!! note "Warnings about an unprotected Valkey and placeholder passwords"
+    No default changed, and nothing here stops an upgrade.
+
+    - **Helm.** The notes that `helm upgrade` prints warn when the bundled Valkey has neither a password nor a NetworkPolicy. **The upgrade does not turn either on:** follow [Valkey password](../getting-started/kubernetes.md#valkey-password), or set `networkPolicy.enabled=true` if your CNI enforces NetworkPolicy. Turning the password on restarts Valkey and the backend once.
+    - **Compose.** `init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` is still the placeholder from `.env.example`, and refuses it on a first install. To replace them, follow the steps for [`REDIS_PASSWORD`](secret-rotation.md#redis_password) and [`DB_PASSWORD`](secret-rotation.md#db_password). They differ: PostgreSQL needs the new password set in the database first.
+
+!!! note "HTTPS from a proxy in front of Visiban is now an option"
+    When an ingress or load balancer terminates TLS, the bundled HTTP nginx reports plain HTTP to the backend. The API then returns `http://` share links and OAuth callback addresses, and the backend sends no HSTS header. **The upgrade does not change this on its own:** the callback address your identity provider has registered would no longer match, and browsers remember an HSTS header. Turn it on when you are ready:
+
+    - **Helm.** Register the `https://` callback with your provider, then set `backend.settings.secureHstsSeconds`. See [Behind a TLS ingress or load balancer](../getting-started/kubernetes.md#behind-a-tls-ingress-or-load-balancer). In 1.3 the chart passes `https` on without this setting, so register the `https://` callback before you upgrade to 1.3 either way. The setting keeps its meaning there.
+    - **Compose with `TLS_MODE=none`.** Set `UPSTREAM_TLS_PROXY=true` in `.env` and run `./init-prod.sh`. It also removes an automatic `FORCE_INSECURE_COOKIES=true`, so cookies are `Secure` again. Set it only when the proxy alone can reach port 80. The backend then also sends HSTS for one year, with `includeSubDomains`; set `SECURE_HSTS_SECONDS` first to change that (`0` sends no header). With `TLS_MODE=letsencrypt` or `selfsigned` nothing changes.
+
+!!! note "Development Compose ports listen on this machine only"
+    Production installs (`docker-compose.prod.yml` and Helm) are not affected. The development files `docker-compose.yml` and `docker-compose.oidc.yml` now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1`. If you connect to one of them from another machine, set [`DEV_BIND_ADDRESS`](../getting-started/installation.md#dev-bind-address) in `.env`. The backend and frontend ports are unchanged.
+
 !!! note "Setting a password cancels a waiting email change"
     Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
 

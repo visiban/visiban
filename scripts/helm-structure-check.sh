@@ -30,8 +30,8 @@
 # and asserts the corresponding section rejects it.
 #
 # SCOPE, stated plainly because a self-test that looks comprehensive and is not
-# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4h, 6, 8, 9, 10, 11 (incl. 11d, 11e),
-# 12, 13, 15 and 16. Section 5 (probe paths) is asserted against the real chart only,
+# is worse than none: the fixtures cover sections 1, 2, 3, 4, 4h, 6, 8, 9, 10, 11 (incl. 11b3, 11d, 11e),
+# 12, 13, 15, 16 and 17. Section 5 (probe paths) is asserted against the real chart only,
 # and section 7 (NetworkPolicy client coverage) is fixture-covered only
 # through the demo render in section 9 — see the notes on those sections.
 
@@ -1471,6 +1471,39 @@ check_valkey_auth() {
 }
 
 # ---------------------------------------------------------------------------
+# 11b3. An unprotected bundled Valkey is called out in NOTES.txt (#3346).
+# ---------------------------------------------------------------------------
+# valkey.auth and networkPolicy both default to off so an upgrade changes
+# nothing, which leaves NOTES.txt as the only thing that tells the operator.
+check_valkey_unprotected_notes() {
+  section "11b3. NOTES.txt warns about an unprotected bundled Valkey (#3346)"
+
+  local label want notes bad=0 err
+  err="$(mktemp)"
+  # label|expected line (empty: no Valkey message at all)|helm flags
+  # RENDER_ARGS turns networkPolicy on, so the default is restated here.
+  local case flags
+  for case in \
+    "defaults|WARNING: The bundled Valkey is open|--set networkPolicy.enabled=false" \
+    "networkPolicy only|NOTE: The bundled Valkey has no password|--set networkPolicy.enabled=true" \
+    "password only||--set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
+    "external Valkey||--set valkey.enabled=false --set externalRedis.url=redis://h:6379/0 --set externalRedis.cacheUrl=redis://h:6379/1"; do
+    label="${case%%|*}"; want="${case#*|}"; flags="${want#*|}"; want="${want%%|*}"
+    # shellcheck disable=SC2086
+    if ! notes="$(render_notes "$CHART_UNDER_TEST" $flags 2>"$err")"; then
+      fail "$label: NOTES.txt does not render: $(head -3 "$err" | tr '\n' ' ')"; bad=1; continue
+    fi
+    if [ -n "$want" ]; then
+      grep -qF "$want" <<< "$notes" || { fail "$label: NOTES.txt lacks '$want'"; bad=1; }
+    elif grep -qF 'The bundled Valkey' <<< "$notes"; then
+      fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
+    fi
+  done
+  rm -f "$err"
+  [ "$bad" -eq 0 ] && pass "NOTES.txt warns when the bundled Valkey has no password and no NetworkPolicy, notes the missing password with a NetworkPolicy, and is silent otherwise"
+}
+
+# ---------------------------------------------------------------------------
 # 11c. An external Valkey/Redis password stays in a Secret (#1361).
 # ---------------------------------------------------------------------------
 # The external-instance half of 11b. With valkey.enabled=false and
@@ -2170,6 +2203,7 @@ run_all_checks() {
   check_secret_rotation_reaches_migrate
   check_env_contract
   check_nginx_upstream
+  check_forwarded_proto
   check_request_log
   check_spa_cache_policy
   check_frontend_security_headers
@@ -2182,6 +2216,7 @@ run_all_checks() {
   check_demo_guards
   check_image_pins
   check_valkey_auth
+  check_valkey_unprotected_notes
   check_external_redis_auth
   check_legacy_redis_alias
   check_email_password_wiring
@@ -2190,6 +2225,48 @@ run_all_checks() {
   check_allowed_hosts_not_widened
   check_postgres_password_guard
   check_num_proxies_default
+}
+
+# ---------------------------------------------------------------------------
+# 17. nginx passes an upstream https on only with the opt-in (#3347).
+# ---------------------------------------------------------------------------
+# backend.settings.secureHstsSeconds is the opt-in, 0 included. Unset, the pods
+# must render as before: a patch upgrade must not change the OAuth callback
+# address or start HSTS. The restart annotation matters because nginx never
+# rereads its ConfigMap.
+check_forwarded_proto() {
+  section "17. X-Forwarded-Proto and HSTS follow backend.settings.secureHstsSeconds (#3347)"
+
+  local value rendered conf map total mapped hsts note want_https want_note bad=0
+  for value in null 0 31536000; do
+    if ! rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" \
+      --set "backend.settings.secureHstsSeconds=$value" 2>&1)"; then
+      fail "secureHstsSeconds=$value does not render: $(head -3 <<< "$rendered" | tr '\n' ' ')"; bad=1; continue
+    fi
+    conf="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' <<< "$rendered")"
+    map="$(awk '/^map \$http_x_forwarded_proto \$visiban_forwarded_proto/,/^}/' <<< "$conf")"
+    grep -qE '^[[:space:]]+default[[:space:]]+\$scheme;' <<< "$map" \
+      || { fail "secureHstsSeconds=$value: the X-Forwarded-Proto map must fall back to \$scheme"; bad=1; }
+    total="$(grep -cE '^[[:space:]]*proxy_pass[[:space:]]' <<< "$conf" || true)"
+    mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
+    if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
+      fail "secureHstsSeconds=$value: $mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+    fi
+
+    want_https=1; want_note=1; [ "$value" = null ] && { want_https=0; want_note=0; }
+    if [ "$(grep -cE '^[[:space:]]+"~\*\^https \*\(,\|\$\)"[[:space:]]+https;' <<< "$map" || true)" -ne "$want_https" ]; then
+      fail "secureHstsSeconds=$value: the map must $([ "$want_https" -eq 1 ] && echo 'pass https through' || echo 'ignore the upstream header')"; bad=1
+    fi
+    note="$(yq 'select(.kind == "Deployment" and (.metadata.name | test("frontend$"))) | .spec.template.metadata.annotations."checksum/nginx-config" // ""' <<< "$rendered" | grep -cE '^[0-9a-f]{64}$' || true)"
+    if [ "$note" -ne "$want_note" ]; then
+      fail "secureHstsSeconds=$value: frontend pods carry $note nginx checksum annotation(s), expected $want_note"; bad=1
+    fi
+    hsts="$(yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$"))) | .spec.template.spec.containers[].env[] | select(.name == "SECURE_HSTS_SECONDS") | .value' <<< "$rendered" | grep -vE '^(---)?$' || true)"
+    if [ "$hsts" != "$([ "$value" = null ] || echo "$value")" ]; then
+      fail "secureHstsSeconds=$value: SECURE_HSTS_SECONDS renders as '${hsts:-<absent>}'"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "unset: nginx's own scheme, no SECURE_HSTS_SECONDS, no pod annotation; set, 0 included: an upstream https reaches Django from every proxied location, and nginx restarts"
 }
 
 # ---------------------------------------------------------------------------
@@ -2298,6 +2375,8 @@ self_test() {
     "11b backend loses REDIS_URL_PASSWORD|templates/_backend-env.tpl|s/- name: REDIS_URL_PASSWORD/- name: REDIS_PASSWORD/"
     # 11b: a crackable hash of the password comes back as a pod annotation.
     "11b password sha256 in a pod annotation|templates/valkey.yaml|s/checksum\/config: {{ .Values.valkey.commonConfiguration | toString | sha256sum }}/checksum\/config: {{ printf \"%v\" .Values.valkey.auth.password | sha256sum }}/"
+    # 11b3 (#3346): the warning about an unprotected Valkey disappears.
+    "11b3 unprotected Valkey warning removed|templates/NOTES.txt|s/WARNING: The bundled Valkey is open/The bundled Valkey/"
     # 11b: the server starts without --requirepass while clients present one.
     "11b valkey server started without requirepass|templates/valkey.yaml|s/ --requirepass \"\$REDISCLI_AUTH\"'/'/"
     # 11c (#1361): one backend container loses the external password env.
@@ -2323,6 +2402,13 @@ self_test() {
     "11e email password gate ignores host|templates/_helpers.tpl|s/(and (eq \$b \"\") .Values.backend.email.host)/false/"
     # 16 (#1951): the ingress-enabled default stops being 2.
     "16 ingress default changed|templates/_backend-env.tpl|s/  value: \"2\"/  value: \"1\"/"
+    # 17 (#3347): one location, the opt-in entry, the opt-in condition (both
+    # ways) and the restart annotation.
+    "17 one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "17 upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
+    "17 upstream https passed on without the opt-in|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if true -}}/"
+    "17 secureHstsSeconds 0 read as unset|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if .Values.backend.settings.secureHstsSeconds -}}/"
+    "17 frontend not restarted by the opt-in|templates/frontend-deployment.yaml|/checksum\/nginx-config/d"
     "10 SMTP guard removed|templates/_validate.tpl|s/{{- if or (eq (toString .Values.backend.email.backend) \"smtp\") .Values.backend.email.host -}}/{{- if false -}}/"
     # 12 (#1210, #1224): every overridable hardened workload (backend,
     # postgresql, frontend) loses its capability drop through their shared
