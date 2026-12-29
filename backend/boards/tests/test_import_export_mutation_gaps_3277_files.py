@@ -72,10 +72,18 @@ class BoardSettingMessageTests(SimpleTestCase):
             error({"weight_limits_suspended": True}),
             "'weight_limits_suspended' is true only with 'enforce_weight_limits' false.",
         )
-        self.assertEqual(
-            error({"weight_limits_restore_enforcement": True}),
-            "'weight_limits_restore_enforcement' is true only with 'weight_limits_suspended' true.",
-        )
+
+    def test_a_switched_board_imports_with_a_full_restore(self):
+        # #3611: the marker is set from the switch and never read from the file.
+        marker = "weight_limits_restore_enforcement"
+        switched = {"enforce_weight_limits": False, "weight_limits_suspended": True}
+        for given in ({}, {marker: False}, {marker: True}, {marker: "yes"}, {marker: None}):
+            out, reason = ie._validate_import_parent_settings({**switched, **given})
+            self.assertIsNone(reason, given)
+            self.assertIs(out[marker], True, given)
+            out, reason = ie._validate_import_parent_settings(given)
+            self.assertIsNone(reason, given)
+            self.assertNotIn(marker, out, given)
 
     def test_staleness_and_warning_percentage(self):
         def result(data):

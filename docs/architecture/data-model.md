@@ -105,7 +105,7 @@ Board
  ├── enforce_wip_hard (bool — hard-block mode with no admin override; default false)
  ├── enforce_weight_limits (bool — block placement or weight increases that exceed column weight budget; default true)
  ├── weight_limits_suspended (bool, read-only — weight limits switched to card counts: every stored weight limit is inactive, a swimlane's own limit_enforcement included, while enforce_weight_limits is off; default false; 1.3+, #2894)
- ├── weight_limits_restore_enforcement (bool, internal — enforce_weight_limits before that switch, which a restore puts back; never serialized; default false; 1.3+, #2894)
+ ├── weight_limits_restore_enforcement (bool, internal — enforce_weight_limits before that switch, which a restore puts back; never serialized or exported; default false; 1.3+, #2894)
  ├── example_card_uids (JSON, nullable, read-only — uids of the example cards a first board was created with; null = none, or cleared; 1.3+, #970)
  ├── allow_assignee_override (bool — a card's assignee may force past a Block limit; default false; 1.3+, #1923)
  ├── description (text, optional — board description; blank = no description)

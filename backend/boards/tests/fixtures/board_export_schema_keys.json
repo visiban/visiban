@@ -253,7 +253,6 @@
     "swimlanes[].weight_limit",
     "swimlanes[].wip_limit",
     "time_zone",
-    "weight_limits_restore_enforcement",
     "weight_limits_suspended"
   ]
 }

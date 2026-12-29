@@ -69,7 +69,6 @@ BOARD_SETTINGS = {
     "enforce_wip_hard": True,
     "enforce_weight_limits": False,
     "weight_limits_suspended": True,
-    "weight_limits_restore_enforcement": True,
     "allow_assignee_override": True,
     "card_density": "dense",
     "show_wip_at_limit": True,
