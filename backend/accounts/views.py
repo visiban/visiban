@@ -1435,7 +1435,10 @@ class InviteRegisterView(RegisterView):
     the invite is reserved for the new account instead, and the membership is
     granted when that address is confirmed (#1704).
 
-    In OPEN mode: delegates to the parent RegisterView unchanged.
+    In OPEN mode: delegates to the parent RegisterView, in this view's
+    transaction. In both modes the submitted address is locked first, so two
+    registrations for it are checked one after the other (#3555), and the
+    signup mail is sent after the transaction commits.
     In CLOSED mode: adapter.save_user raises PermissionDenied before this runs,
     for every token kind — CLOSED means no new accounts at all.
 
@@ -1473,9 +1476,16 @@ class InviteRegisterView(RegisterView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_submitted_signup_email
+
         mode = get_registration_mode()
+        # Before the invite row lock below: see ``signup_lock`` for the order.
+        lock_submitted_signup_email(request.data)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
-            return super().create(request, *args, **kwargs)
+            # The mail goes out after the commit, not under the address lock (#3555).
+            with account_mail_deferred_to_commit():
+                return super().create(request, *args, **kwargs)
 
         # A non-object body carries no token: it takes the same missing-token
         # refusal below, so the response reveals nothing about token validity.
@@ -1506,9 +1516,7 @@ class InviteRegisterView(RegisterView):
         # redemption rolls the new account back.
         self._registered_user = None
         # The signup confirmation mail goes out after this transaction commits,
-        # not under the board/invite row locks taken above (#1639).
-        from .adapter import account_mail_deferred_to_commit
-
+        # not under the address and board/invite row locks taken above (#1639).
         with account_mail_deferred_to_commit():
             response = super().create(request, *args, **kwargs)
         if self._registered_user is not None:
@@ -1686,6 +1694,19 @@ class VisibanSignupView(AllauthSignupView):
     way in; REST invite signup goes through ``InviteRegisterView``).
     """
 
+    def post(self, request, *args, **kwargs):
+        """Validate the form and create the account under the address's signup lock (#3555).
+
+        Mail goes out after the commit, as for invite registration: no SMTP
+        session runs under the lock, and a failed send leaves the account.
+        """
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_submitted_signup_email
+
+        with transaction.atomic(), account_mail_deferred_to_commit():
+            lock_submitted_signup_email(request.POST)
+            return super().post(request, *args, **kwargs)
+
     def closed(self):
         from urllib.parse import urlencode
 
@@ -1859,18 +1880,27 @@ class VisibanEmailView(AllauthEmailView):
         """Inlines allauth's ``_action_primary`` body (rather than pre-checking
         then calling ``super()``) so the ``EmailAddress`` this method already
         fetched for the collision check isn't looked up a second time —
-        perf-check, #1312 follow-up."""
+        perf-check, #1312 follow-up.
+
+        The check and the write run in one transaction that holds the address
+        lock and then the user row (``signup_lock``, #3555). Any mail allauth
+        sends for the change goes out after the commit."""
         from allauth.account.internal import flows
 
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_signup_email
         from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
         email_address = self._get_email_address(request)
         if email_address:
-            if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
-                get_adapter(request).add_message(
-                    request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
-                )
-                return HttpResponseRedirect(self.get_success_url())
-            if flows.manage_email.mark_as_primary(request, email_address):
-                return HttpResponseRedirect(self.get_success_url())
+            with transaction.atomic(), account_mail_deferred_to_commit():
+                lock_signup_email(email_address.email)
+                credentials.lock_user_row(request.user)
+                if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
+                    get_adapter(request).add_message(
+                        request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
+                    )
+                    return HttpResponseRedirect(self.get_success_url())
+                if flows.manage_email.mark_as_primary(request, email_address):
+                    return HttpResponseRedirect(self.get_success_url())
         return None
