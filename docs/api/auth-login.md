@@ -139,6 +139,8 @@ Set a new password using the token from the reset email. **No authentication req
 
 When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
+With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
 !!! note

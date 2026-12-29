@@ -5,7 +5,8 @@ the same arguments, prompts and validation. The one difference is the final
 step: the password save is followed, in the same transaction, by
 ``revoke_credentials_after_operator_reset``, so Personal Access Tokens and the
 DRF ``Token`` do not outlive the password they were issued under. Connected
-sign-in providers are kept and listed in the output. Registry
+sign-in providers are kept and listed in the output, except on an account that
+was never confirmed or used (``disconnect_providers_of_unused_account``). Registry
 Rule 3 in ``docs/development/security-invariants.md`` lists this caller.
 """
 
