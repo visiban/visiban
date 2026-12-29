@@ -39,6 +39,10 @@ const CHECK_HIT = "inline-flex items-center justify-center cursor-pointer max-lg
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Far past any real queue. A longer hand-typed `?page=` would make an offset like `5e+21`, which
+ * the server reads as 0; capped, it is past the end and steps back to the last page. */
+const MAX_PAGE = 1_000_000;
+
 function parseId(v: string | null): number | null {
   if (!v || !/^\d+$/.test(v)) return null;
   return Number(v);
@@ -83,7 +87,7 @@ export default function NeedsReassignmentPage({ user, onLogout, onUserUpdated }:
   const board = parseId(params.get("board"));
   const group = parseId(params.get("group"));
   // The address bar keeps a 1-based page; the API pages by row offset.
-  const page = Math.max(1, parseId(params.get("page")) ?? 1);
+  const page = Math.min(MAX_PAGE, Math.max(1, parseId(params.get("page")) ?? 1));
 
   const [data, setData] = useState<NeedsReassignmentPage | null>(null);
   const [loading, setLoading] = useState(true);

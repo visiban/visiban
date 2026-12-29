@@ -251,6 +251,16 @@ class QueueEndpointTests(TestCase):
         self.assertNotIn(b"Beta card", res.content)
         self.assertNotIn(b"Hidden card", res.content)
 
+    def test_no_window_reaches_a_board_the_caller_does_not_administer(self):
+        # The caller picks the window (#3596), so walk it row by row and past the end.
+        walked = []
+        for offset in range(6):
+            body = self._get(self.admin, offset=offset, page_size=1).json()
+            self.assertEqual(body["count"], 2)
+            self.assertEqual([b["id"] for b in body["boards"]], [self.board_a.pk])
+            walked += [r["card"]["id"] for r in body["results"]]
+        self.assertEqual(walked, [self.c1.pk, self.c2.pk])
+
     def test_pending_account_changes_are_refused(self):
         # Same default chain as every other endpoint: a forced password or
         # username change pending refuses both the list and the bulk action.
@@ -296,6 +306,16 @@ class QueueEndpointTests(TestCase):
         self.assertEqual(self._get(self.admin, group=self.sub.pk).json()["count"], 2)
         other = Group.objects.create(name="Other", owner=self.admin)
         self.assertEqual(self._get(self.admin, group=other.pk).json()["count"], 0)
+
+    def test_board_filter_outside_the_group_filter_keeps_its_own_answer(self):
+        # A group that holds none of the named boards must not turn a refusal into an empty list.
+        other = Group.objects.create(name="Other", owner=self.admin)
+        for board, code in ((self.board_hidden, 404), (self.board_b, 403), (self.board_a, 200)):
+            with self.subTest(board=board.name):
+                res = self._get(self.admin, board=board.pk, group=other.pk)
+                self.assertEqual(res.status_code, code)
+                if code == 200:
+                    self.assertEqual((res.json()["count"], res.json()["results"]), (0, []))
 
     def test_anonymous_is_rejected(self):
         self.client.force_authenticate(None)

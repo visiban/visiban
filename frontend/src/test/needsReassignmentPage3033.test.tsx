@@ -301,4 +301,13 @@ describe('Needs reassignment page (#3033)', () => {
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
     expect(mockList).toHaveBeenLastCalledWith({ board: null, group: null, offset: 0 })
   })
+  it('steps back to the last page for a ?page= too large to be an offset', async () => {
+    mockList.mockImplementation((args: { offset: number }) => Promise.resolve(
+      page({ count: 120, offset: args.offset, results: args.offset < 120 ? page().results : [] }),
+    ))
+    renderAt(`/needs-reassignment?page=${'9'.repeat(25)}`)
+    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
+    expect(Number.isSafeInteger(mockList.mock.calls[0][0].offset)).toBe(true)
+    expect(screen.getByTestId('where')).toHaveTextContent('/needs-reassignment?page=3')
+  })
 })

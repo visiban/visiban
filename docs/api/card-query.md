@@ -295,7 +295,6 @@ Lists flagged cards in the [standard paginated envelope](index.md#pagination), p
 
 - **`board`:** `404` if you cannot access the board (indistinguishable from a missing one); `403` if you can see it but do not administer it.
 - **`group`:** it only narrows the set of boards you already administer, never widens it. A group you cannot see matches nothing (empty result, not an error).
-
 - **`offset` and `page_size`:** a value that is not a number, or is negative, falls back to the default, as on every list with the standard envelope. So does a `page_size` of `0`.
 - **`count` changes as you work:** reassigning cards shortens the list, so an `offset` you computed earlier can land past the end. Go back to the last page that still has rows.
 
@@ -304,6 +303,8 @@ A `board` or `group` that is not a valid id answers `400` with the parameter nam
 ```json
 {"board": ["A valid integer is required."]}
 ```
+
+A successful response:
 
 ```json
 {
@@ -342,7 +343,7 @@ Limits and exceptions:
     - The set may grow; treat an unrecognized value as a generic reason.
 - **`boards`:** counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected.
 
-Errors: `400` (bad `board`/`group`/`page`), `401`, `403` (`board` given but not administered, or a token without the `read` scope), `404` (`board` not accessible).
+Errors: `400` (bad `board` or `group`), `401`, `403` (pending password or username change, `board` given but not administered, or a token without the `read` scope), `404` (`board` not accessible).
 
 ### `GET /api/v1/boards/{id}/needs-reassignment/`
 
@@ -417,4 +418,4 @@ The call is **not all-or-nothing**: it answers `200` with a result per card, in 
 
 `code` is `null` when `status` is `assigned`.
 
-Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id`. Each is keyed by the field, with a list of messages: `{"card_ids": ["At most 100 cards per request."]}`, `{"assignee_id": ["Required; null unassigns."]}`. A body that is not a JSON object is `{"detail": "..."}`. Also `401`; `403` for a token without the `write` scope, or on a `DEMO_MODE` instance (`code: "demo_read_only"`). Per-card refusals are never an HTTP error; they come back as `skipped` rows.
+Errors: `400` for an empty or missing `card_ids`, more than 100 ids, a non-integer id, a missing `assignee_id` key, or a non-integer `assignee_id`. Each is keyed by the field, with a list of messages: `{"card_ids": ["At most 100 cards per request."]}`, `{"assignee_id": ["Required; null unassigns."]}`. A body that is not a JSON object is `{"detail": "..."}`. Also `401`; `403` for a pending password or username change, for a token without the `write` scope, or on a `DEMO_MODE` instance (`code: "demo_read_only"`). Per-card refusals are never an HTTP error; they come back as `skipped` rows.

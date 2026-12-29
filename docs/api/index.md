@@ -277,7 +277,7 @@ Some list endpoints deliberately **do not** use it. Check the endpoint's own pag
 - **`GET /boards/{id}/cards/`:**
     - A deliberate second pagination style: it keeps `limit` (not `page_size`) because the response has no envelope to carry a `count`, and the same `limit` / `total` / `truncated` vocabulary is what MCP `list_cards` exposes, so the two stay in step.
     - A negative or non-integer `offset` is `0`, like every other endpoint; a bad `limit` is a `400` with `{detail, code: "invalid_query_param"}`.
-    - An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`, as on every endpoint that takes `offset`.
+    - An `offset` above 2^62 is a `400` with `{detail, code: "invalid_query_param"}`.
 - **`GET /boards/{id}/events/`:** `next_cursor` is an integer event id (pass it as `after`), and the deprecated `next` is also returned with the same value.
 - **`GET /groups/{id}/descendant-boards/`:** it returns every board in the group's subtree that the caller can access, which for a top-level group can be the whole organization. Use `GET /groups/{id}/descendant-boards/paged/` for bounded pages.
 - **Group `members`, `subgroups`, `boards`:**
