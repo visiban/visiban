@@ -181,11 +181,13 @@ def user_may_end_group_access(user, group, destination_id):
 
     A top-level ``group`` is its own top, so its admins decide alone.
     ``can_access_all_content`` always qualifies. A destination that does not
-    exist keeps nothing.
+    exist keeps nothing. An absent or anonymous user is denied (#1075).
 
     Pass a group read inside the write transaction: the ``parent`` cached on an
     older instance can name a parent the group has since left.
     """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
     if _admin_bypass(user):
         return True
     chain = _capped_chain_ids(group)

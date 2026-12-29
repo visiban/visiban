@@ -7,6 +7,7 @@ above what moves, or on the top-level group when none does.
 import threading
 from unittest import mock, skipUnless
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from rest_framework.exceptions import PermissionDenied
@@ -18,7 +19,7 @@ from boards.permissions import get_board_role
 from boards.tests.lock_wait import assert_blocked_on_lock
 from groups import services
 from groups.models import Group, GroupMembership, user_may_end_group_access
-from groups.views import require_group_admin_to_leave
+from groups.views import _subgroup_delete_refusal, require_group_admin_to_leave
 
 ADMIN = GroupMembership.Role.ADMIN
 LEAVE_REFUSED = (
@@ -300,6 +301,29 @@ class TopLevelGroupTests(_Tree):
 
 
 class RuleTests(_Tree):
+    def test_an_absent_or_anonymous_user_is_denied(self):
+        for user in (None, AnonymousUser()):
+            for group in (self.team, self.other):
+                with self.subTest(user=user, group=group.name):
+                    self.assertFalse(user_may_end_group_access(user, group, None))
+                    self.assertFalse(user_may_end_group_access(user, group, group.pk))
+                    self.assertEqual(_subgroup_delete_refusal(user, group, holds_boards=False), DELETE_NEEDS_ABOVE)
+
+    def test_the_preview_and_the_undo_of_a_move_follow_the_same_rule(self):
+        client = _client(self.division_admin)
+        url = f"/api/v1/groups/{self.nested.pk}/"
+        for target, expected in ((self.team2.pk, 200), (self.root.pk, 403), ("top", 403)):
+            with self.subTest(target=target):
+                self.assertEqual(client.get(f"{url}move-preview/", {"parent": target}).status_code, expected)
+        moved = _client(self.root_admin).post(
+            f"/api/v1/groups/{self.division2.pk}/move/", {"parent": self.division.pk}, format="json",
+        )
+        self.assertEqual(moved.status_code, 200, moved.content)
+        entry = moved.json()["history_entry_id"]
+        undo = f"/api/v1/groups/{self.division2.pk}/history/{entry}/undo/"
+        self.assertEqual(client.post(undo).status_code, 403)
+        self.assertEqual(_client(self.root_admin).post(undo).status_code, 201)
+
     def test_no_destination_is_the_strictest_case(self):
         self._make_admin(self.lead, self.division)
         require_group_admin_to_leave(self.lead, self.team.pk, self.team2.pk)

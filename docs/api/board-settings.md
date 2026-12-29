@@ -107,7 +107,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 
 - **Moving into a group:** since 1.2, the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md).
 - **Leaving a group** *(1.3+)*: moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or one of its ancestors), or all-content access; otherwise `403` and nothing changes.
-- **Leaving a subgroup** *(1.3+)*: the admin role must be on a group that stays above the board (the target group or one of its ancestors), or on an ancestor of that group. When no group stays above it, because the target is personal or in another tree, it must be on the subgroup's top-level group. All-content access always qualifies; otherwise `403`. So admin of the subgroup itself is enough only for a move to a group inside it.
+- **Leaving a subgroup** *(1.3+)*: the admin role must be on a group that is above the board both before and after the move, or on an ancestor of that group. Admin of the target alone is not enough when the target is not above the board now, for example a sibling subgroup. When no group stays above it, because the target is personal or in another tree, it must be on the subgroup's top-level group. All-content access always qualifies; otherwise `403`. So admin of the subgroup itself is enough only for a move to a group inside it.
 
 > **Added in 1.2**
 

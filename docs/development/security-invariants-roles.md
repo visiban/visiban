@@ -47,7 +47,7 @@ reads the group being left again, from the locked board row where there is one.
 | Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
 | Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
 | Django admin board form | Staff-only, as above | Not covered by this rule | |
-| Group delete | The board's group foreign key is set to null by the delete | Rule 18: owner plus admin standing on that group and, for a subgroup whose subtree holds boards, the leave rule with no destination | |
+| Group delete | The board's group foreign key is set to null by the delete | Rule 18: owner plus admin standing on that group and, for a subgroup, admin on an ancestor; while its subtree holds boards, the leave rule with no destination | |
 | MCP and WebSocket consumers | No writer of `Board.group` | Not applicable | |
 | Management commands and seed data | Operator tools, not request paths | Not covered by this rule | |
 

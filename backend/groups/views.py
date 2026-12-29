@@ -230,10 +230,13 @@ def _subgroup_delete_refusal(user, group, *, holds_boards):
     would (``user_may_end_group_access`` with no destination). A subtree with
     no boards ends nobody's access to a board, so the group's own place under
     its parent is all that goes, and admin above it is enough. A top-level
-    group has no ancestors and nothing more to check than Rule 18.
+    group has no ancestors and nothing more to check than Rule 18's owner gate,
+    which the caller runs first. An absent or anonymous user is refused (#1075).
     """
     from .models import user_may_end_group_access
 
+    if user is None or not getattr(user, "is_authenticated", False):
+        return _SUBGROUP_DELETE_NEEDS_ABOVE
     if group.parent_id is None:
         return None
     if not user_may_end_group_access(user, group, group.parent_id):
