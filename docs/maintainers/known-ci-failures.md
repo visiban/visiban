@@ -352,7 +352,8 @@ drill jobs, #1266) may be absent when the merge did not touch its paths.
 **A patch release from a `release/X.Y` branch** has no `main` pipeline. When the guard's
 10-minute wait for one ends empty and the tag is `vX.Y.Z` with Z of 1 or more, it judges the
 merge-request pipeline at the tagged commit by the same per-job rules instead. A `main`
-pipeline that exists is always the only judge, even a red one. The guard refuses unless all of
+pipeline that exists is always the only judge, even a red one. `MAIN_PIPELINE_GUARD_NOT_FOUND_SECONDS`
+can lengthen that wait but not shorten it. The guard refuses unless all of
 these hold:
 
 - The tag is on the merge request's **head commit**, not its merge commit. Merge-request
@@ -361,9 +362,12 @@ these hold:
   merged.
 - `release/X.Y` is a protected branch that only Maintainers can push and merge to, and the tag
   is protected.
-- The merge request's diff starts at the previous release tag, `vX.Y.(Z-1)`. So one merge
+- The merge request's diff starts at the previous release tag, `vX.Y.(Z-1)`, whose own tag
+  pipeline has a green guard. So one merge
   request carries the whole patch release, version bumps included: path rules and the commit
   scan see only that diff.
+- That pipeline started after the merge request's diff was last computed. If you change the
+  target branch, run a new pipeline before you merge.
 - The newest merge-request pipeline at that commit is finished, green, and has every job in
   `MR_REQUIRED`: the `ALWAYS_REQUIRED` jobs, with `gitleaks-commits` in place of the main-only
   `gitleaks-history`.

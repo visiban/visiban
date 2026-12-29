@@ -48,11 +48,12 @@ and reads that pipeline's jobs, not its top-level status:
 Patch releases from a `release/X.Y` branch
 ------------------------------------------
 A patch release is cut from a `release/X.Y` branch, whose commits never get a
-`main` pipeline. For a `vX.Y.Z` tag with Z >= 1, and only when the not-found
-wait below ends with no main pipeline at the commit, the guard judges the
-merge-request pipeline at that commit instead. A main pipeline that exists is
-always the only judge: a red one never falls back. All of these must hold, read
-from the API, or the guard refuses:
+`main` pipeline. For a `vX.Y.Z` tag with Z >= 1, and only when ten minutes or the
+not-found wait below, whichever is longer, end with no main pipeline at the
+commit, the guard judges the merge-request pipeline at that commit instead. A
+main pipeline that exists is always the only judge: a red one never falls back,
+and neither does one of a source the guard does not accept. All of these must
+hold, read from the API, or the guard refuses:
 
 * The tag exists, is protected, and points at the checked-out commit.
 * The commit is the head of a merge request (the commit that pipeline tested,
@@ -60,10 +61,14 @@ from the API, or the guard refuses:
   `release/X.Y`, and that merge request is merged.
 * `release/X.Y` is protected, and Developers can neither push nor merge to it.
 * The merge request's diff starts at the previous release, `vX.Y.(Z-1)`, whose
-  tag is protected too. `rules: changes:` and the commit scans in a merge-request
+  tag is protected too and whose own tag pipeline has this guard green: a tag
+  that was refused is no base to build on. `rules: changes:` and the commit scans in a merge-request
   pipeline see only that diff, so this is what makes the pipeline cover
   everything new since a release that passed. One merge request must therefore
   carry the whole patch release, version bumps included.
+* That pipeline started after the merge request's diff was last computed. GitLab
+  recomputes it when the target branch is changed, so a pipeline that ran
+  against another target does not count.
 * The newest merge-request pipeline at the commit has every MR_REQUIRED job, and
   every job in it is judged by the same rules as a main pipeline's. It must be
   finished: this path does not wait for running jobs.
@@ -270,6 +275,8 @@ FAILED_STATES = frozenset({"failed", "canceled", "skipped", "manual"})
 PER_PAGE = 100
 MAX_PAGES = 20
 
+MR_FALLBACK_MIN_WAIT = 600  # seconds a main pipeline gets to appear, whatever the not-found knob says
+_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z")
 # A stable patch tag, the only kind cut from a release/X.Y branch.
 _PATCH_TAG = re.compile(r"v([0-9]+\.[0-9]+)\.([1-9][0-9]*)")
 # A plain merge-request pipeline. `/merge` and `/train` refs test a commit that is not the head.
@@ -353,6 +360,30 @@ class GitLab:
             if m and p.get("source") == "merge_request_event" and p.get("sha") == sha:
                 out.append((int(m.group(1)), p))
         return sorted(out, key=lambda item: item[1]["id"], reverse=True)
+
+    def has_pipeline(self, sha: str, ref: str) -> bool:
+        """Whether `ref` has any pipeline at `sha`, whatever its source."""
+        data = self._get("/pipelines", {"ref": ref, "sha": sha, "per_page": 1})
+        if not isinstance(data, list):
+            raise ApiError("pipelines response is not a list of pipeline objects")
+        return bool(data)
+
+    def passed_guard(self, tag: str, sha: str) -> bool:
+        """Whether the newest pipeline of `tag` at `sha` has a green release guard."""
+        pipeline = self.latest_main_pipeline(sha, tag)
+        return pipeline is not None and any(
+            j["name"] == GUARD_JOB and j["status"] == "success" for j in self.jobs(pipeline["id"])
+        )
+
+    def diff_computed_at(self, iid: int, head: str, base: str) -> str | None:
+        """When the merge request's current diff was computed, or None if that diff is not base..head."""
+        data = self._get(f"/merge_requests/{int(iid)}/versions", {"per_page": PER_PAGE})
+        if not isinstance(data, list) or not all(isinstance(v, dict) and isinstance(v.get("id"), int) for v in data):
+            raise ApiError("merge request versions response is not a list of version objects")
+        newest = max(data, key=lambda v: v["id"], default={})
+        if newest.get("head_commit_sha") != head or newest.get("base_commit_sha") != base:
+            return None
+        return newest.get("created_at")
 
     def _object(self, path: str, what: str) -> dict:
         data = self._get(path, {})
@@ -444,7 +475,7 @@ def evaluate(
     return "PASS", problems, waiting, notes
 
 
-def release_mr_pipeline(gl: GitLab, sha: str, tag: str) -> tuple[dict | None, list[str]]:
+def release_mr_pipeline(gl: GitLab, sha: str, tag: str, ref: str) -> tuple[dict | None, list[str]]:
     """The merge-request pipeline a patch release may be judged by, or (None, why not).
 
     Every condition is compared to the exact expected value, so a field the API
@@ -456,6 +487,8 @@ def release_mr_pipeline(gl: GitLab, sha: str, tag: str) -> tuple[dict | None, li
         return None, [f"{tag!r} is not a vX.Y.Z patch tag (Z >= 1)"]
     target, previous = f"release/{m.group(1)}", f"v{m.group(1)}.{int(m.group(2)) - 1}"
 
+    if gl.has_pipeline(sha, ref):
+        return None, [f"{ref} has a pipeline at {sha} that the guard cannot judge; re-run it on {ref}"]
     candidates = gl.merge_request_pipelines(sha)
     if not candidates:
         return None, [
@@ -475,6 +508,8 @@ def release_mr_pipeline(gl: GitLab, sha: str, tag: str) -> tuple[dict | None, li
     base = gl.protected_tag_commit(previous)
     if not base:
         return None, [f"the previous release {previous} is not a protected tag"]
+    if not gl.passed_guard(previous, base):
+        return None, [f"the pipeline of the previous release {previous} has no green {GUARD_JOB}"]
 
     problems: list[str] = []
     for iid in dict.fromkeys(iid for iid, _ in candidates):
@@ -502,19 +537,26 @@ def release_mr_pipeline(gl: GitLab, sha: str, tag: str) -> tuple[dict | None, li
         ]
         if not why:
             # candidates are newest first: an older green pipeline cannot stand in for a newer one.
-            return next(p for i, p in candidates if i == iid), []
+            pipeline = next(p for i, p in candidates if i == iid)
+            started, computed = str(pipeline.get("created_at")), str(gl.diff_computed_at(iid, sha, base))
+            if _TIMESTAMP.fullmatch(started) and _TIMESTAMP.fullmatch(computed) and started >= computed:
+                return pipeline, []
+            why = [
+                f"has pipeline {pipeline['id']}, which did not start after its diff was last computed (was the "
+                "target branch changed?); run a new pipeline in the merge request"
+            ]
         problems += [f"merge request !{iid} {text}" for text in why]
     return None, problems
 
 
 def judge_release_mr(
-    gl: GitLab, sha: str, tag: str, *, poll: int, max_errors: int, sleep: Callable[[float], None]
+    gl: GitLab, sha: str, tag: str, ref: str, *, poll: int, max_errors: int, sleep: Callable[[float], None]
 ) -> int:
     """Judge a patch release that has no main pipeline by its merge-request pipeline. 0 = publish may proceed."""
     errors = 0
     while True:
         try:
-            pipeline, problems = release_mr_pipeline(gl, sha, tag)
+            pipeline, problems = release_mr_pipeline(gl, sha, tag, ref)
             jobs = gl.jobs(pipeline["id"]) if pipeline else []
             break
         except ApiError as exc:
@@ -564,6 +606,9 @@ def wait_for_main(
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
     start = clock()
+    patch = _PATCH_TAG.fullmatch(tag) is not None
+    if patch:
+        not_found_timeout = max(not_found_timeout, MR_FALLBACK_MIN_WAIT)
     errors = 0
     last_wait: list[str] = []
     seen_pipeline: int | None = None
@@ -617,10 +662,10 @@ def wait_for_main(
             )
             return 1
         if not found and elapsed >= not_found_timeout:
-            if _PATCH_TAG.fullmatch(tag):
+            if patch:
                 print(f"No {ref} pipeline for {sha} after {int(elapsed)}s. {tag} is a patch tag, so checking "
                       "the merge request it was cut from.")
-                return judge_release_mr(gl, sha, tag, poll=poll, max_errors=max_errors, sleep=sleep)
+                return judge_release_mr(gl, sha, tag, ref, poll=poll, max_errors=max_errors, sleep=sleep)
             print(
                 f"REFUSED: no {ref} pipeline for {sha} after {int(elapsed)}s. Is the tagged commit on "
                 f"{ref}? Release tags must point at a commit whose {ref} pipeline ran.",
@@ -1219,7 +1264,12 @@ def _self_test() -> int:
     # 14b. a patch release from release/X.Y, which has no main pipeline: judged
     # by its merge request's pipeline, and by nothing less.
     prev_sha = "ba5e00"
-    mr_pipe = {"id": 700, "sha": "abc123", "source": "merge_request_event", "ref": "refs/merge-requests/7/head"}
+    mr_pipe = {"id": 700, "sha": "abc123", "source": "merge_request_event", "ref": "refs/merge-requests/7/head",
+               "created_at": "2026-01-02T10:00:02.000Z"}
+    good_version = {"id": 71, "head_commit_sha": "abc123", "base_commit_sha": prev_sha,
+                    "created_at": "2026-01-02T10:00:00.000Z"}
+    old_version = dict(good_version, id=70, head_commit_sha="0lder", created_at="2026-01-01T10:00:00.000Z")
+    prev_pipe = {"id": 600, "sha": prev_sha, "source": "push", "status": "success"}
     good_mr = {"iid": 7, "sha": "abc123", "state": "merged", "target_branch": "release/1.2",
                "source_project_id": 42, "target_project_id": 42, "diff_refs": {"base_sha": prev_sha}}
     good_branch = {"name": "release/1.2", "protected": True, "developers_can_push": False,
@@ -1230,8 +1280,10 @@ def _self_test() -> int:
     class MrFake(Fake):
         """Fake plus the merge-request, branch and tag endpoints. An object of None is a 404."""
 
-        def __init__(self, *, main=(), mr_pipes=None, mrs=None, branch=good_branch, tags=None, jobs=None, errors=()):
-            super().__init__(list(main), jobs or {700: mr_jobs()})
+        def __init__(self, *, main=(), mr_pipes=None, mrs=None, branch=good_branch, tags=None, jobs=None, errors=(),
+                     versions=(good_version, old_version), prev=(prev_pipe,), prev_guard="success"):
+            super().__init__(list(main), {600: [job(GUARD_JOB, prev_guard)], **(jobs or {700: mr_jobs()})})
+            self.versions, self.prev = versions, prev
             self.mr_pipes = [mr_pipe] if mr_pipes is None else mr_pipes
             self.objects = {f"/merge_requests/{i}": m for i, m in (mrs or {7: good_mr}).items()}
             self.objects["/repository/branches/release%2F1.2"] = branch
@@ -1251,6 +1303,13 @@ def _self_test() -> int:
                 assert "sha=abc123" in parsed.query, url
                 self.calls.append((url, dict(headers)))
                 return json.dumps(self.mr_pipes).encode()
+            if path == "/pipelines" and "ref=v1.2.0" in parsed.query:
+                assert f"sha={prev_sha}" in parsed.query, url
+                self.calls.append((url, dict(headers)))
+                return json.dumps(self.prev).encode()
+            if path.endswith("/versions"):
+                self.calls.append((url, dict(headers)))
+                return json.dumps(self.versions).encode()
             if path.startswith(("/merge_requests/", "/repository/")):
                 self.calls.append((url, dict(headers)))
                 if self.objects.get(path) is None:
@@ -1263,11 +1322,11 @@ def _self_test() -> int:
         return [j for j in green_jobs() if j["name"] not in main_only] + [job("gitleaks-commits")]
 
     def mr_run(fake, tag="v1.2.1", **kw):
-        return run(fake, tag=tag, **kw)
+        return run(fake, tag=tag, **dict({"timeout": 1000}, **kw))
 
     rc, log, waited = mr_run(MrFake())
     check("patch tag, no main pipeline, green pipeline of the merged release/1.2 MR -> allowed, after the "
-          "not-found wait", rc == 0 and "merge-request pipeline 700" in log and waited >= 60, log)
+          "not-found wait", rc == 0 and "merge-request pipeline 700" in log and waited >= 600, log)
     jobs = replace(mr_jobs(), "dep-scan-osv", status="failed", allow_failure=True)
     rc, log, _ = mr_run(MrFake(jobs={700: jobs}))
     check("MR path: dep-scan-osv warn tier -> allowed with a note", rc == 0 and "tolerated" in log, log)
@@ -1286,6 +1345,13 @@ def _self_test() -> int:
     rc, log, _ = mr_run(fake, timeout=120, poll=30)
     check("MR path: a main pipeline still running at the timeout does not fall back -> refused",
           rc == 1 and "still waiting" in log, log)
+
+    rc, log, waited = mr_run(MrFake(), nf=0)
+    check("MR path: a zero not-found knob does not shorten the wait for a main pipeline", rc == 0 and waited >= 600, log)
+    for src in ("schedule", "api", "trigger"):
+        rc, log, _ = mr_run(MrFake(main=[dict(main_push, source=src)]))
+        check(f"MR path: a main pipeline of source {src} at the commit -> refused, no fallback",
+              rc == 1 and "main has a pipeline at" in log, log)
 
     for tag in ("", "v1.2.0", "v1.3.0", "v1.2.1-rc.1", "v1.2.01", "v1.2.1\n", "xv1.2.1"):
         fake = MrFake()
@@ -1335,6 +1401,20 @@ def _self_test() -> int:
         ("previous release tag missing (404)", dict(tags={"v1.2.0": None}), "could not read"),
         ("previous release tag unprotected", dict(tags={"v1.2.0": dict(good_tags["v1.2.0"], protected=False)}),
          "previous release"),
+        ("previous release has no tag pipeline", dict(prev=()), "previous release"),
+        ("previous release was refused by the guard", dict(prev_guard="failed"), "previous release"),
+        ("previous release's pipeline has no guard job", dict(jobs={700: mr_jobs(), 600: [job("other")]}),
+         "previous release"),
+        ("pipeline older than the current diff (target branch changed)",
+         dict(versions=[dict(good_version, created_at="2026-01-02T10:00:03.000Z")]), "diff was last computed"),
+        ("newest diff version has another base",
+         dict(versions=[dict(good_version, id=72, base_commit_sha="0ther"), good_version]), "diff was last computed"),
+        ("newest diff version has another head",
+         dict(versions=[dict(good_version, id=72, head_commit_sha="0ther"), good_version]), "diff was last computed"),
+        ("no diff versions", dict(versions=[]), "diff was last computed"),
+        ("diff version without a time", dict(versions=[without(good_version, "created_at")]), "diff was last computed"),
+        ("pipeline without a time", dict(mr_pipes=[without(mr_pipe, "created_at")]), "diff was last computed"),
+        ("MR into another project", dict(mrs={7: dict(good_mr, target_project_id=99)}), "branch of this project"),
         ("persistent API errors", dict(errors={"/merge_requests/7": 99}), "could not read"),
         ("pipeline with no jobs (skipped)", dict(jobs={700: []}), "no jobs yet"),
         ("failed allow_failure job", dict(jobs={700: replace(mr_jobs(), "playwright-e2e", status="failed")}),
@@ -1420,6 +1500,10 @@ def _self_test() -> int:
     check("missing CI environment -> invocation error, no API call", rc == 2 and not fake.calls, log)
     fake = Fake([], raw=lambda n: b"[]")
     rc, log = guard(dict(env, CI_COMMIT_TAG="v1.2.1"), fake)
+    fake2 = Fake([], raw=lambda n: b"[]")
+    rc2, log2 = guard(dict(env, CI_COMMIT_TAG="v1.2.1", CI_DEFAULT_BRANCH="other"), fake2)
+    check("an overridden CI_DEFAULT_BRANCH turns the patch-release path off -> refused",
+          rc2 == 1 and not any("merge_request" in u for u, _ in fake2.calls), log2)
     check("CI_COMMIT_TAG reaches the patch-release check", rc == 1 and "no merge-request pipeline tested" in log
           and all(h.get("PRIVATE-TOKEN") == token for _, h in fake.calls) and token not in log, log)
     rc, log = guard(dict(env, MAIN_PIPELINE_GUARD_POLL_SECONDS="0"), Fake(push, {900: green_jobs()}))
@@ -1729,9 +1813,12 @@ def run_guard(
         )
         return 1
     ref = env.get("CI_DEFAULT_BRANCH") or "main"
+    # CI_DEFAULT_BRANCH can be overridden by a pipeline variable. Looking for the
+    # main pipeline under another name must not read as "there is none".
+    tag = (env.get("CI_COMMIT_TAG") or "") if ref == "main" else ""
     print(f"Release guard (#1154): checking the {ref} pipeline at {sha}.")
     return wait_for_main(
-        GitLab(api, project, token, fetch=fetch), sha, ref, tag=env.get("CI_COMMIT_TAG") or "",
+        GitLab(api, project, token, fetch=fetch), sha, ref, tag=tag,
         sleep=sleep, clock=clock, **knobs,
     )
 
