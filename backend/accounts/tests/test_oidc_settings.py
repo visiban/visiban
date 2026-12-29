@@ -220,3 +220,18 @@ class AuthProvidersViewOIDCTests(TestCase):
         data = r.json()
         self.assertFalse(data["oidc"])
         self.assertIsNone(data["oidc_name"])
+
+
+class OIDCBackchannelLogoutTests(TestCase):
+    """allauth routes the page when OIDC is on; it does nothing without allauth.usersessions."""
+
+    def test_the_page_answers_400_and_ends_no_session(self):
+        from allauth.socialaccount.providers.openid_connect.views import backchannel_logout
+        from django.conf import settings
+        from django.test import RequestFactory
+
+        self.assertNotIn("allauth.usersessions", settings.INSTALLED_APPS)
+        request = RequestFactory().post("/accounts/oidc/oidc/logout/backchannel/", {"logout_token": "x"})
+        with self.assertNumQueries(0):
+            response = backchannel_logout(request, "oidc")
+        self.assertEqual(response.status_code, 400)

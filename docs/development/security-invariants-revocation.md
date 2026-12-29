@@ -388,7 +388,7 @@ access described in Rule 2.
 - allauth's provider flow itself signs a signed-in user out before it writes a record, except on the re-authentication round trip (`ProviderReauthStartView`, #2065), which writes one and leaves the user signed in.
 - allauth's own `did_recently_reauthenticate` isn't used because it never passes an account with no password, which is the account this rule is for.
 - It fails closed: a session with no `socialaccount` record within the window is refused, including one signed in by a REST login, a password login or `force_login`, none of which writes one.
-- allauth has always written the record on a provider sign-in, so a session that signed in through a provider shortly before #1260 shipped still passes inside the window.
+- allauth stores the user beside the records and returns none for anybody else. A record written by a release that pinned allauth 65.14.3 has no user, so someone who signed in just before the upgrade to 1.3 signs in again.
 - The rule raises the bar for a copied session cookie. It isn't a bound on a session holder who first connects a provider identity of their own, since that identity is already a lasting way in (connecting to an account with no usable password isn't recent-auth gated, see the provider-connect rule, and sends the owner a notice).
 - An account with no usable password and no linked identity can never pass, and is pointed to password reset by the refusal message.
 - The refusal is 403 `{"detail": ..., "code": "recent_login_required"}` before any write.

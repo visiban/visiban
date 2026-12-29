@@ -77,6 +77,11 @@ class ClearLoginLockoutTests(TestCase):
         clear_login_lockout(_request(), self.user)
         self.assertTrue(_consume(key, dry_run=True))
 
+    def test_an_empty_email_falls_back_to_the_username(self):
+        self.assertEqual(
+            self._attempt_key(email="", username="Robin"), self._attempt_key(username="Robin")
+        )
+
     def test_keeps_the_per_ip_bucket(self):
         key = self._attempt_key(username="Robin")
         self.assertTrue(_consume(key))

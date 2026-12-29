@@ -301,6 +301,17 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
     "allauth.socialaccount.providers.openid_connect.views.callback": _allow(
         _ALLAUTH_OAUTH, "accounts/oidc/*", optional=True
     ),
+    "allauth.socialaccount.providers.openid_connect.views.LogoutView": _allow(
+        _ALLAUTH_OAUTH, "accounts/oidc/*", optional=True
+    ),
+    "allauth.socialaccount.providers.openid_connect.views.LogoutCallbackView": _allow(
+        _ALLAUTH_OAUTH, "accounts/oidc/*", optional=True
+    ),
+    "allauth.socialaccount.providers.openid_connect.views.BackchannelLogoutView": _allow(
+        "Answers 400 before reading the request: allauth.usersessions is not installed.",
+        "accounts/oidc/*",
+        optional=True,
+    ),
     # allauth's legacy social/* URLs and dj-rest-auth's confirm-email placeholders:
     # redirects and static templates, no data. Pinned to these routes only.
     "django.views.generic.base.RedirectView": _allow(
@@ -1074,12 +1085,18 @@ FORCED_CHANGE_ROUTE_DECISIONS: dict[str, str] = {
     # Installed only when the OIDC env vars are set.
     r"accounts/oidc/^(?P<provider_id>[^/]+)/login/": _exempt(_SSO),
     r"accounts/oidc/^(?P<provider_id>[^/]+)/login/callback/": _exempt(_SSO),
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/": GATED,
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/callback/": GATED,
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/backchannel/": GATED,
 }
 
 #: Routes in the table that exist only under some configurations.
 FORCED_CHANGE_OPTIONAL_ROUTES = frozenset({
     r"accounts/oidc/^(?P<provider_id>[^/]+)/login/",
     r"accounts/oidc/^(?P<provider_id>[^/]+)/login/callback/",
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/",
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/callback/",
+    r"accounts/oidc/^(?P<provider_id>[^/]+)/logout/backchannel/",
 })
 
 #: Django admin site views exempt from the gate, by route.

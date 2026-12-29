@@ -209,9 +209,8 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     is not recent. That includes a session signed in some other way (a REST
     login, a password login or a test ``force_login``, none of which writes a
     ``socialaccount`` record) and one whose provider sign-in is older than the
-    window. A session signed in through a provider before this rule shipped
-    has the same record (allauth has always written it) and passes while it
-    is inside the window.
+    window. It also includes a record with no user stored beside it, as written
+    by a release that pinned allauth 65.14.3: that person signs in again.
     """
     from allauth.account import app_settings as account_settings
     from allauth.account.authentication import get_authentication_records

@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 from allauth.socialaccount.providers.github.views import GitHubOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
-from allauth.account.authentication import get_authentication_records
+from allauth.account.authentication import AUTHENTICATION_METHODS_SESSION_KEY
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.internal.flows.login import complete_login
@@ -147,23 +147,23 @@ class ReauthCallbackTests(TestCase):
                 self.assertEqual(
                     response["Location"], SPA + RETURN_TO + "&reauth_error=identity_mismatch"
                 )
-                self.assertEqual(get_authentication_records(request, self.user), [])
+                self.assertNotIn(AUTHENTICATION_METHODS_SESSION_KEY, request.session)
         self.assertFalse(SocialAccount.objects.filter(uid="gh-unknown").exists())
 
     def test_anonymous_inactive_and_forced_change_record_nothing(self):
         request, _ = self._run(user=AnonymousUser())
-        self.assertEqual(get_authentication_records(request, self.user), [])
+        self.assertNotIn(AUTHENTICATION_METHODS_SESSION_KEY, request.session)
         for field, value in (("is_active", False), ("must_change_password", True)):
             with self.subTest(field=field):
                 User.objects.filter(pk=self.user.pk).update(**{field: value})
                 request, _ = self._run(user=self.user)
-                self.assertEqual(get_authentication_records(request, self.user), [])
+                self.assertNotIn(AUTHENTICATION_METHODS_SESSION_KEY, request.session)
                 User.objects.filter(pk=self.user.pk).update(is_active=True, must_change_password=False)
 
     def test_a_redirect_without_the_marker_records_nothing(self):
         request, response = self._run(user=self.user, data={})
         self.assertEqual(response["Location"], SPA + RETURN_TO)
-        self.assertEqual(get_authentication_records(request, self.user), [])
+        self.assertNotIn(AUTHENTICATION_METHODS_SESSION_KEY, request.session)
 
 
 @override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, FRONTEND_URL=SPA)

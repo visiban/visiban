@@ -107,7 +107,7 @@ No role or existing credential is needed. A body with no `password` returns `400
 - **Locked out:**
     - Either of two rates tripped:
         - the per-account rate (5 failed attempts / 5 min; failures by username and by email count together, and a lockout tripped through one identifier blocks the other)
-        - the per-IP rate (10 failed attempts / min from that IP, across ANY accounts)
+        - the per-IP rate (10 failed attempts / min from that IP, across ANY accounts). *Changed in 1.3:* IPv6 addresses are counted per `/64` network.
     - Both return the same message, so the response does not say which (see [Rate limiting](../architecture/deployment.md#rate-limiting)).
     - While either is active the correct password is refused too, even for an account that never failed but shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate.
     - The **per-account** lockout has two early-recovery paths: a successful password reset clears it, or a site admin clears it via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin-users.md#post-apiv1adminusersidclear-lockout)).

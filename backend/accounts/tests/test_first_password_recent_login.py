@@ -119,6 +119,22 @@ class SessionRecentlySignedInHelperTests(TestCase):
         )
         self.assertFalse(credentials.session_recently_signed_in_by_provider(request, self.user))
 
+    def test_missing_session_or_user_is_not_recent(self):
+        SocialAccount.objects.get_or_create(user=self.user, provider="github", uid="gh-sso")
+        record = {"method": "socialaccount", "at": time.time(), "provider": "github", "uid": "gh-sso"}
+        request = _anonymous_request()
+        write_authentication_records(request.session, self.user.pk, [record])
+        self.assertTrue(credentials.session_recently_signed_in_by_provider(request, self.user))
+
+        for user in (None, AnonymousUser()):
+            with self.subTest(user=user):
+                self.assertFalse(credentials.session_recently_signed_in_by_provider(request, user))
+        no_session = RequestFactory().get("/")
+        self.assertFalse(credentials.session_recently_signed_in_by_provider(no_session, self.user))
+        # A record stored without its user, as allauth 65.14.3 wrote it.
+        del request.session["account_authentication_methods_user"]
+        self.assertFalse(credentials.session_recently_signed_in_by_provider(request, self.user))
+
     def test_account_with_usable_password_is_never_asked(self):
         self.user.set_password(NEW)
         self.user.save()

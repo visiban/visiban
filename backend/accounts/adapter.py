@@ -461,7 +461,7 @@ class RegistrationAdapter(DefaultAccountAdapter):
 
         from .backends import resolve_login_user
 
-        identifier = credentials.get("email", credentials.get("username", ""))
+        identifier = credentials.get("email") or credentials.get("username") or ""
         user = resolve_login_user(identifier, request)
         if user is not None:
             return account_lockout_cache_seed(get_current_site(request).domain, user)
