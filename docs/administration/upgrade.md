@@ -368,7 +368,7 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
         docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
         ```
 
-    - **Helm.** `helm upgrade` applies it.
+    - **Helm.** `helm upgrade` to the 1.2.1 images applies it. If you pin an older `frontend.image.tag`, the frontend pods don't restart on their own: run `kubectl rollout restart` on the frontend Deployment.
     - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
     - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
     - **Existing log files.** Files written before the upgrade keep the old format. Limit who can read your logs and any copies of them, and set a retention period.
