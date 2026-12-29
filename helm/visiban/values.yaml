@@ -219,7 +219,7 @@ frontend:
   # that needs a writable root filesystem, can relax either block without
   # forking the chart.
   #
-  # nginx:1.30-alpine cannot bind its own listen port as this non-root user
+  # nginx:1.27-alpine cannot bind its own listen port as this non-root user
   # without CAP_NET_BIND_SERVICE, which Docker/containerd's runc-based
   # runtimes do not grant an already-non-root process (the capability stays
   # out of the effective/ambient set — verified empirically, #1224). Rather

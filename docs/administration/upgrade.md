@@ -491,6 +491,9 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 
     With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
 
+!!! note "Recent boards starts empty once, and share responses are not cached"
+    Since 1.2.1 the Recent boards list in the browser is stored per user (#1955). It starts empty once after the upgrade, and is cleared at sign-out and session expiry. Public share-link responses carry `Cache-Control: no-store`. Nothing to do.
+
 !!! note "Creating a public share link needs a browser session"
     Since 1.2.1, creating or rotating a board's public share link with `POST /api/v1/boards/{id}/share/` needs a signed-in browser session (#3606). A request signed in with a personal access token or an API token gets `403` with `code: "session_required"`.
 
@@ -1765,7 +1768,7 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     shell alias built from an older NOTES output needs updating by hand.
 
     **What could break:** a custom frontend image built on something other
-    than `nginx:1.30-alpine`, or one that writes somewhere other than
+    than `nginx:1.27-alpine`, or one that writes somewhere other than
     `/var/cache/nginx`, `/run` or `/tmp`, may fail to start under a read-only
     root filesystem or may not have the `101:101` `nginx` user/group this
     chart defaults to. Verify an overridden `frontend.image` against a staging

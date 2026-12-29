@@ -557,7 +557,7 @@ drop on every rendered pod, with no exclusions.
     and that capability is not usable here either: Docker/containerd's
     runc-based container runtimes do not add a capability to an already
     non-root process's effective/ambient set from `capabilities.add` alone
-    (verified empirically against `nginx:1.30-alpine`, #1224), so the process
+    (verified empirically against `nginx:1.27-alpine`, #1224), so the process
     can never actually use it. The frontend container's own listen port moved
     to 8080 to sidestep this entirely — a non-privileged port needs no
     capability. This does **not** change the frontend **Service**'s port

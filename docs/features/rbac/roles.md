@@ -33,6 +33,7 @@ Visiban has five roles that control access at the group, board, and site level. 
 | Import board from file (personal) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Import board into a group | ✓ | ✓ | — | — | — |
 | Move board into a group | ✓ | ✓ | — | — | — |
+| Move board out of its group *(1.2.1+)* | ✓ | admin of that group or a parent group, or all-content access; board admin alone is not enough | — | — | — |
 | Delete board | ✓ | owner only | — | — | — |
 | Create / edit / delete columns | ✓ | ✓ | — | — | — |
 | Reorder columns | ✓ | ✓ | — | — | — |
