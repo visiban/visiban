@@ -57,7 +57,7 @@ command: daphne -b 0.0.0.0 -p 8000 --verbosity 1 -u /tmp/daphne.sock visiban.asg
 For production, run daphne behind Nginx and increase `--workers` or switch to `uvicorn` with multiple workers:
 
 ```
-uvicorn visiban.asgi:application --workers 8 --host 0.0.0.0 --port 8000
+uvicorn visiban.asgi:application --workers 8 --host 0.0.0.0 --port 8000 --no-access-log
 ```
 
 A good starting point: `(2 × vCPU) + 1` workers.
