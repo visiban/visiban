@@ -55,6 +55,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Sign-in and registration from a web page:** the page's origin must be the API's own or one in `CSRF_TRUSTED_ORIGINS`, or the answer is `403` `untrusted_origin`. Clients that send no browser headers are unchanged. See [Obtain a token](authentication.md#1-obtain-a-token).
 - **Reactivated accounts:** a session from before the deactivation stays signed out (`401`). The user signs in again.
 - **Subgroups:** deleting one, or moving a board out from under the groups above it, needs admin on one of those groups, as moving the subgroup does. Otherwise `403`. See [Delete a group](group-crud.md#delete-apiv1groupsid) and [move-group](board-settings.md#post-apiv1boardsidmove-group).
+- **Public share links:** creating or rotating one (`POST /api/v1/boards/{id}/share/`) needs a signed-in browser session. A token gets `403` `session_required`; it can still turn a link off with `DELETE`. See [Board sharing](board-members.md#board-sharing).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.

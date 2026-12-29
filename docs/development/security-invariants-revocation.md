@@ -667,6 +667,7 @@ access described in Rule 2.
 
 **Public board share link:** the enabler's standing (#1865).
 
+- `BoardViewSet.share` POST needs an interactive session (`request_is_interactive_session`, #3606), checked after the role; any other sign-in gets `403` `session_required`. DELETE only narrows access and accepts a `write` token. Coverage: `boards/tests/test_share_session_required_3606.py`.
 - `BoardViewSet.share` POST records the caller in `share_enabled_by` after re-deriving its standing (a fresh read of the account and of the board) under the board row lock.
 - The link lasts only while that account is active with an effective role of board `admin` or `site_admin` on the board (`boards/services/share_links.py` `share_enabler_has_standing`).
 - Standing is re-derived from current state with `get_board_role` / `get_board_roles`, so an account still an admin another way keeps it.

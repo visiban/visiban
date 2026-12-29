@@ -43,6 +43,7 @@ from boards.tests.test_event_payload_scoping import (
     _board_consumer,
     _group_consumer,
 )
+from boards.tests.session_client import session_client
 from groups.broadcast import broadcast_group_event
 from groups.models import Group, GroupFavorite, GroupMembership
 
@@ -275,7 +276,7 @@ class WritePathActorTests(WritePathBase):
 
     def test_board_share_frame_has_no_actor_and_omits_the_field_for_everyone(self):
         """The exception to this class's rule: a share-state frame has no actor (#2043)."""
-        sent = self._run(lambda: self.client.post(f"/api/v1/boards/{self.board.id}/share/"))
+        sent = self._run(lambda: session_client(self.actor).post(f"/api/v1/boards/{self.board.id}/share/"))
         ((group_name, message),) = sent
         self.assertEqual(group_name, f"board_{self.board.id}")
         self.assertEqual(message["payload"]["event"], "board.updated")

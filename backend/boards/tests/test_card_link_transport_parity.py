@@ -39,6 +39,7 @@ from boards.models import Board, Card, CardParentLink, CardParentUnlink
 from boards.permissions import get_board_roles
 from boards.services.card_links import children_for_viewer
 from boards.tests.test_card_parent_links import _LinkFixture
+from boards.tests.session_client import session_client
 from groups.models import Group, GroupMembership
 
 LINK_TABLE = CardParentLink._meta.db_table
@@ -247,7 +248,7 @@ class ShareLinkParityTests(_LinkedBoards, TestCase):
         self.client = self._client(self.owner)
 
     def test_public_share_cards_carry_no_parent_but_full_does(self):
-        res = self.client.post(f"/api/v1/boards/{self.cboard.pk}/share/")
+        res = session_client(self.owner).post(f"/api/v1/boards/{self.cboard.pk}/share/")
         self.assertEqual(res.status_code, 200, res.content)
         token = res.data["share_token"]
         # The authenticated read carries the parent, so the public assertion

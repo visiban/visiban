@@ -27,6 +27,7 @@ from boards.models import (
 from boards.serializers import CardSerializer
 from boards.services import planned_children
 from boards.tests.lock_wait import assert_blocked_on_lock
+from boards.tests.session_client import session_client
 
 Role = BoardMembership.Role
 PATCH_BROADCAST = "boards.broadcast.broadcast_board_event"
@@ -690,7 +691,7 @@ class StaleOverdueParityTests(PlannedFixture):
         query = client_for(self.maya).get("/api/v1/cards/", {"board": self.cboard.pk}).json()
         self.assertEqual(self.stale_by(query["results"]), self.expected)
         # Share link (anonymous; takes no planned context).
-        token = client_for(self.owner).post(f"/api/v1/boards/{self.cboard.pk}/share/").data["share_token"]
+        token = session_client(self.owner).post(f"/api/v1/boards/{self.cboard.pk}/share/").data["share_token"]
         public = APIClient().get(f"/api/share/{token}/").json()
         self.assertEqual(self.stale_by(public["cards"]), self.expected)
         for card in public["cards"]:

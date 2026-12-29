@@ -41,7 +41,7 @@ EVENT = "share_link.updated"
 
 def _client(user):
     c = APIClient()
-    c.force_authenticate(user)
+    c.force_login(user)
     return c
 
 

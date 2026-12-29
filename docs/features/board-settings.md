@@ -172,6 +172,10 @@ Toggle **Enable public share link** off to revoke the current token immediately.
 
 Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open. That tab switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
 
+### Protecting stored links
+
+Visiban's database and its backups hold share link tokens, so protect both as you would any store of credentials.
+
 ### Rate limiting
 
 The public board endpoint is rate-limited to **120 requests per hour per IP address** to prevent token enumeration, with a separate, higher per-token limit (240/hour) layered on top for a legitimately busy shared link.
@@ -180,7 +184,7 @@ The public board endpoint is rate-limited to **120 requests per hour per IP addr
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/boards/{id}/share/` | Board admin | Generate or regenerate the share token |
+| `POST` | `/api/v1/boards/{id}/share/` | Board admin, signed in with a browser session (1.3+) | Generate or regenerate the share token |
 | `DELETE` | `/api/v1/boards/{id}/share/` | Board admin | Revoke the share token |
 | `GET` | `/api/share/{token}/` | None (public) | Read-only board payload; rate-limited |
 

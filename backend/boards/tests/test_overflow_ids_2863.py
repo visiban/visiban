@@ -28,7 +28,8 @@ class NonFiniteNumberTests(TestCase):
             board=self.board, column=self.column, swimlane=self.lane, title="x", created_by=admin,
         )
         self.client = APIClient()
-        self.client.force_authenticate(admin)
+        # A session: creating a share link needs one (#3606).
+        self.client.force_login(admin)
         self.base = f"/api/v1/boards/{self.board.pk}"
         self.card_url = f"{self.base}/cards/{self.card.pk}/"
 

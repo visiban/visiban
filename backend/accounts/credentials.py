@@ -238,6 +238,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     return not recent.isdisjoint(linked)
 
 
+#: ``code`` of the 403 for a write that only an interactive session may make.
+SESSION_REQUIRED_CODE = "session_required"
+
+
 def request_is_interactive_session(request) -> bool:
     """True when *request* was authenticated by an interactive session.
 
@@ -249,7 +253,8 @@ def request_is_interactive_session(request) -> bool:
     ``PendingEmailView.delete``, ``PendingEmailResendView.post`` and
     ``ChooseUsernameView.post``, which call this directly, and
     ``mcp_scopes_require_session`` below), so they all move
-    together.
+    together. The webhook writes that need one (``webhooks/views.py``) and
+    enabling a public share link (``BoardViewSet.share``) call it too.
 
     The check is positive. On a DRF request the authenticator that accepted
     the credentials (``request.successful_authenticator``) must be a

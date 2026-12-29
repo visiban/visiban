@@ -81,7 +81,7 @@ class ShareLinkResolvedByHashTests(TestCase):
         self.admin = User.objects.create_user(username="hash_admin", password="pass")
         self.board = _make_board(self.admin)
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
         self.anon = APIClient()
 
     def enable(self):

@@ -55,7 +55,7 @@ python manage.py seed_demo_data --wipe --force --seed 42
 | `--aged-generations N` | `0` | Adds a separate board with N archived generations |
 | `--linked-boards` | off | Adds the card-parent-link fixture |
 | `--computed-values-board` | off | Adds the computed-values fixture: a 5,000-card board with the maximum 8 computed-value definitions |
-| `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card |
+| `--share-link-board` | off | Adds the public share-link fixture: a 500-card board with movement history for every card and its public link turned on |
 | `--dimension-matrix-boards` | off | Adds the dimension matrix fixtures: a 2,000-card and a 500-card board, each with 12 dimension fields, values and plans |
 | `--owned-checks-boards` | off | Adds the owned-checks fixture: 4 boards of 500 cards with 6 checks each, all owned by the `loadtest_checks` account |
 | `--move-preview-group` | off | Adds the group move-preview fixture: a group and subgroup with 4 boards of 2,500 cards, half assigned to members who lose access when the group moves |

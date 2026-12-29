@@ -68,7 +68,7 @@ class ShareComputedValuesBase(TestCase):
             board=self.board, name="Seats", field_type=F.NUMBER, position=0, number_prefix="$",
         )
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
         self.token = self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
         self.anon = APIClient()
         self.url = f"/api/share/{self.token}/"
@@ -246,7 +246,7 @@ class SwimlaneOnlyTests(ShareComputedValuesBase):
                 user = _make_user(f"share3224_{role}")
                 BoardMembership.objects.create(board=self.board, user=user, role=role)
                 client = APIClient()
-                client.force_authenticate(user)
+                client.force_login(user)
                 response = client.patch(url, {"show_on_share_link": True}, format="json")
                 self.assertEqual(response.status_code, 403, response.content)
                 response = client.post(

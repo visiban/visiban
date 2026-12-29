@@ -20,6 +20,7 @@ from boards.serializers import (
 from boards.services.lane_field_order import ORDER_OFF_MSG, resolve_order_under_lock
 from boards.tests.conftest import _make_board, _make_column, _make_membership, _make_swimlane, _make_user
 from boards.views import swimlanes as swimlane_views
+from boards.tests.session_client import session_client
 from groups.models import Group, GroupMembership
 
 FLAG = "per_swimlane_field_order"
@@ -83,7 +84,7 @@ class DefaultsTests(_Base):
 
     def test_the_share_link_payload_omits_both(self):
         self._store([self.c.pk, self.a.pk])
-        token = self.client.post(f"{self.board_url}share/").data["share_token"]
+        token = session_client(self.admin).post(f"{self.board_url}share/").data["share_token"]
         res = self._client().get(f"/api/share/{token}/")
         self.assertEqual(res.status_code, 200)
         self.assertNotIn(ORDER, res.content.decode())

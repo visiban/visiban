@@ -44,13 +44,13 @@ class EnableDisableShareTests(TestCase):
         self.viewer = _make_member(self.board, "viewer_user", role=BoardMembership.Role.VIEWER)
 
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
 
         self.member_client = APIClient()
-        self.member_client.force_authenticate(self.member)
+        self.member_client.force_login(self.member)
 
         self.viewer_client = APIClient()
-        self.viewer_client.force_authenticate(self.viewer)
+        self.viewer_client.force_login(self.viewer)
 
     def _enable_url(self):
         return f"/api/v1/boards/{self.board.id}/share/"
@@ -139,7 +139,7 @@ class PublicBoardEndpointTests(TestCase):
         )
 
         admin_client = APIClient()
-        admin_client.force_authenticate(self.admin)
+        admin_client.force_login(self.admin)
         r = admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
         self.token = r.data["share_token"]
 
@@ -264,14 +264,14 @@ class PublicBoardEndpointTests(TestCase):
 
     def test_revoked_token_returns_404(self):
         admin_client = APIClient()
-        admin_client.force_authenticate(self.admin)
+        admin_client.force_login(self.admin)
         admin_client.delete(f"/api/v1/boards/{self.board.id}/share/")
         r = self.anon.get(self._url())
         self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_old_token_404_after_regeneration_new_token_200(self):
         admin_client = APIClient()
-        admin_client.force_authenticate(self.admin)
+        admin_client.force_login(self.admin)
         old_token = self.token
 
         r2 = admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
@@ -310,7 +310,7 @@ class PublicCardLabelsTests(TestCase):
         self.label_b = Label.objects.create(board=self.board, name="Urgent", color="#00ff00")
 
         admin_client = APIClient()
-        admin_client.force_authenticate(self.admin)
+        admin_client.force_login(self.admin)
         r = admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
         self.token = r.data["share_token"]
         self.anon = APIClient()
@@ -422,10 +422,10 @@ class ShareTokenInBoardFullTests(TestCase):
         BoardMembership.objects.create(board=self.board, user=self.member, role=BoardMembership.Role.MEMBER)
 
         self.admin_client = APIClient()
-        self.admin_client.force_authenticate(self.admin)
+        self.admin_client.force_login(self.admin)
 
         self.member_client = APIClient()
-        self.member_client.force_authenticate(self.member)
+        self.member_client.force_login(self.member)
 
         # Enable sharing
         res = self.admin_client.post(f"/api/v1/boards/{self.board.id}/share/")
@@ -467,14 +467,14 @@ class ShareLinkActiveFieldTests(TestCase):
 
     def _full(self, user):
         client = APIClient()
-        client.force_authenticate(user)
+        client.force_login(user)
         r = client.get(f"/api/v1/boards/{self.board.id}/full/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         return r.data
 
     def _enable(self):
         client = APIClient()
-        client.force_authenticate(self.admin)
+        client.force_login(self.admin)
         r = client.post(f"/api/v1/boards/{self.board.id}/share/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         return r
@@ -496,7 +496,7 @@ class ShareLinkActiveFieldTests(TestCase):
     def test_false_again_after_disable(self):
         self._enable()
         client = APIClient()
-        client.force_authenticate(self.admin)
+        client.force_login(self.admin)
         client.delete(f"/api/v1/boards/{self.board.id}/share/")
         self.assertIs(self._full(self.admin)["share_link_active"], False)
 
@@ -598,7 +598,7 @@ class ShareFieldsWithoutRecordedEnablerTests(TestCase):
         self.board = _make_board(self.admin)
         self.member = _make_member(self.board, "member1939")
         self.client_admin = APIClient()
-        self.client_admin.force_authenticate(self.admin)
+        self.client_admin.force_login(self.admin)
         r = self.client_admin.post(
             f"/api/v1/boards/{self.board.id}/share/", {"expires_in_days": 7}, format="json",
         )
@@ -608,7 +608,7 @@ class ShareFieldsWithoutRecordedEnablerTests(TestCase):
 
     def _full(self, user):
         client = APIClient()
-        client.force_authenticate(user)
+        client.force_login(user)
         r = client.get(f"/api/v1/boards/{self.board.id}/full/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         return r.data

@@ -45,6 +45,7 @@ from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane,
     _make_user,
 )
+from boards.tests.session_client import session_client
 
 T = CardRelation.Type
 
@@ -779,7 +780,7 @@ class CardRelationExposureTests(_RelationTestBase):
     def setUp(self):
         super().setUp()
         self._link(self.card_a, self.card_b)
-        r = self.client.post(f"/api/v1/boards/{self.board.id}/share/")
+        r = session_client(self.owner).post(f"/api/v1/boards/{self.board.id}/share/")
         self.token = r.data["share_token"]
         self.anon = APIClient()
 
@@ -825,7 +826,7 @@ class CardRelationSameBoardBlockerTests(_RelationTestBase):
         self.other_lane = _make_swimlane(self.other_board)
         # card_a blocks card_b, then card_a is moved to the other board.
         self._link(self.card_a, self.card_b)
-        r = self.client.post(f"/api/v1/boards/{self.board.id}/share/")
+        r = session_client(self.owner).post(f"/api/v1/boards/{self.board.id}/share/")
         self.token = r.data["share_token"]
 
     def _move_blocker_off_board(self):
@@ -1069,7 +1070,7 @@ class CardRelationQueryCountTests(TestCase):
             CardRelation.objects.create(
                 from_card=earlier, to_card=later, relation_type=T.BLOCKS,
             )
-        token = self.client.post(
+        token = session_client(self.owner).post(
             f"/api/v1/boards/{self.board.id}/share/"
         ).data["share_token"]
         anon = APIClient()
