@@ -37,7 +37,7 @@ Under the header, the phone toolbar is:
 - A row of labeled buttons, wrapping rather than scrolling sideways: **Filters** (with the number of active filters), **Lanes**, **View** (with the children badge when the board has children on other boards). Board admins add a column from **Board actions ⋮**.
 - The quick filters (**Overdue**, **Stale**, **Due soon**), wrapping as needed, and under them the counts, for example "29 cards · 3 lanes · 12 in progress".
 
-**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes** (before, they were a row of their own under the toolbar). Show as, density and the other display options are in **View** (before, they were reached through **Filters**). Lane value filters are in **Filters**.
+**Filters**, **Lanes** and **View** each open a bottom sheet titled like the button, with a **Close** button. Go to lane, Sort lanes by and Collapse all are in **Lanes**. Show as, density and the other display options are in **View**. Lane value filters are in **Filters**.
 
 **The board toolbar** holds what you see: see [The board toolbar](#the-board-toolbar). On Summary, Analytics and Lens it holds the tabs and that tab's own controls.
 

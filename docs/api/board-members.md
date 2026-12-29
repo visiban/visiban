@@ -344,7 +344,7 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 
 - **`403 Forbidden`, which addresses count:** under `EMAIL_VERIFICATION=mandatory` only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
-- **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to this version are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
+- **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 
 Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it:
 
