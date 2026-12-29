@@ -547,7 +547,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it return
 
 #### Rate limits for password change
 
-Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour), and exceeding it returns `429 Too Many Requests`. A wrong current password is also counted against the same per-account `login_failed` budget as failed logins (5 per 5 minutes), so failures at login and here draw on one allowance; while an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
+Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour), and exceeding it returns `429 Too Many Requests`. A wrong current password is also counted against the same per-account `login_failed` budget as failed logins (5 per 5 minutes), so failures at login, here and on the "confirm your password" page draw on one allowance; while an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
 
 Failed password changes count toward the same per-account and per-IP failed-attempt budgets that sign-in uses, so repeated failures from one IP address can also affect sign-in from that address for a short time.
 

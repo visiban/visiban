@@ -383,6 +383,17 @@ class RegistrationAdapter(DefaultAccountAdapter):
             return account_lockout_cache_seed(get_current_site(request).domain, user)
         return super()._get_login_attempts_cache_key(request, **credentials)
 
+    def reauthenticate(self, user, password) -> bool:
+        """Confirm *user*'s password by username alone (#3602).
+
+        The exact username always names *user*, so a failure here counts with
+        failed sign-ins and ``clear_login_lockout`` clears both.
+        """
+        from allauth.core import context
+
+        confirmed = self.authenticate(context.request, username=user.get_username(), password=password)
+        return confirmed is not None and confirmed.pk == user.pk
+
     def get_client_ip(self, request) -> str:
         """Key allauth's per-IP rate limits on the same address DRF throttles on (#1180).
 
