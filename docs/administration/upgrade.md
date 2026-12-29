@@ -475,7 +475,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     A settings include that sets `SESSION_ENGINE` to an engine without a sessions table (`cache` or `signed_cookies`) is not covered: the backend logs a warning instead. Change the account's password as well in that case. A script that writes `is_active` with `QuerySet.update()` for both steps must call `accounts.credentials.end_user_sessions` itself.
 
 !!! note "Sign-in library upgraded (django-allauth 65.23.4)"
-    1.2.1 ships django-allauth 65.23.4 instead of 65.14.3 (#3599). It adds no database migration, needs no new setting, and changes nothing for people who are already signed in. What you may notice:
+    1.2.1 ships django-allauth 65.23.4 instead of 65.14.3 (#3599). It adds no database migration and needs no new setting, and people who are signed in stay signed in. What you may notice:
 
     - A sign-in or connect started at a provider (Google, GitHub, GitLab or OIDC) has to be finished within 10 minutes; after that, start it again. One that is under way while you upgrade also has to be started again.
     - Failed-login counts start from zero after the upgrade. The limit per IP address counts IPv6 clients by their `/64` network.
