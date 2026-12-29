@@ -78,7 +78,7 @@ class ReauthenticationLockoutTests(TestCase):
         self._assert_shares_the_account_budget()
         self.assertFalse(self._locked(other))
 
-    def test_only_this_accounts_password_is_accepted_and_every_other_one_is_counted(self):
+    def test_a_wrong_password_is_counted_whatever_the_primary_address(self):
         EmailAddress.objects.filter(user=self.user).update(email="other@example.com")
         self._user("other", "other@example.com", OTHER_PASSWORD, primary="second@example.com")
         for i in range(KEY_LIMIT):
