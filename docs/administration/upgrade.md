@@ -271,7 +271,7 @@ A plain `restart` isn't enough: it keeps the new image. If you run the scheduler
 
 ### Restoring from backup
 
-A database that a newer release has migrated cannot be run by the older release, so a restore always goes together with rolling the image tag back to the version the backup was taken on.
+Restore onto the release the backup was taken on: roll the image tag back as part of the restore. A newer release would migrate the restored database again as soon as it starts.
 
 The backup from [step 1](#1-back-up-the-database) is a plain SQL file, so it is restored with `psql`, not `pg_restore`. It contains no `DROP` statements, so restore into a freshly created, empty database.
 
