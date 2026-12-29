@@ -1874,9 +1874,9 @@ describe('AdminPage — Email (SMTP) settings', () => {
 
   it('warns when no mail server is configured at all', async () => {
     await renderEmailSection({ effective_host: '', effective_from_email: '' })
-    expect(
-      screen.getByText(/password resets and invites are not being delivered/i)
-    ).toBeInTheDocument()
+    const warning = screen.getByText(/password resets and invites are not being delivered/i)
+    // #3584: plain text-warning is 4.48:1 on this box's tint in light.
+    expect(warning).toHaveClass('text-warning-on-tint')
   })
 
   it('explains an EMAIL_BACKEND override without disabling the form', async () => {
