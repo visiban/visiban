@@ -39,6 +39,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from boards.broadcast import persist_board_event
 from boards.models import (
     Board,
     BoardMembership,
@@ -52,7 +53,6 @@ from boards.models import (
     CardMovement,
     CardDimensionPlan,
     CardParentLink,
-    BoardEvent,
     CardRelation,
     Column,
     ColumnEntryRequirement,
@@ -400,11 +400,14 @@ def seed_reads_board(owner, create_columns):
                      relation_type=CardRelation.Type.BLOCKS)
         for i in range(READS_RELATIONS)
     ], batch_size=_BULK_BATCH)
-    BoardEvent.objects.bulk_create([
-        BoardEvent(board_id=board.pk, event="card.updated", actor_id=owner.pk,
-                   data={"id": cards[i % len(cards)].pk, "title": cards[i % len(cards)].title})
-        for i in range(READS_EVENTS)
-    ], batch_size=_BULK_BATCH)
+    # Feed rows go through the one sanctioned writer, which also takes the board's feed lock.
+    # One transaction, so 5,000 rows are one commit.
+    with transaction.atomic():
+        for i in range(READS_EVENTS):
+            card = cards[i % len(cards)]
+            persist_board_event(
+                board.pk, "card.updated", {"id": card.pk, "title": card.title}, actor_id=owner.pk,
+            )
     return board
 
 
