@@ -698,7 +698,7 @@ nginx paths below are relative to the repository root.
 | nginx, frontend image | `frontend/nginx.default.conf` | The same |
 | nginx, Helm | `helm/visiban/templates/frontend-configmap.yaml` | The same |
 
-- A new route needs no entry in the backend. A new first path segment needs one in the map of all four nginx configs; until then nginx writes `/*` for it.
+- A new route needs no entry in the backend. A new first path segment, or a new one directly under `/api/`, `/api/v1/` or `/ws/`, needs one in the map of all four nginx configs; until then nginx writes `/*` for it.
 - A new logger that writes a request path is added to `REQUEST_LOGGERS`, or writes `route_shape(path)` itself.
 - A new server, proxy or nginx `server` block that ships with Visiban uses the same format.
 - nginx error lines quote the request and the referrer in a fixed format, so a `server` block writes them only at `emerg`.
