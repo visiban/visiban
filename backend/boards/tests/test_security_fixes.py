@@ -254,12 +254,12 @@ class ServeMediaContentDispositionTests(TestCase):
         r = self.client.get(f"/media/{self.pdf_attachment.file.name}")
         self.assertEqual(r.status_code, 200)
         self.assertIn("attachment", r.get("Content-Disposition", ""))
-        self.assertEqual(r.get("Content-Type"), "application/pdf")
+        self.assertEqual(r.get("Content-Type"), "application/octet-stream")
 
     def test_image_served_inline(self):
         r = self.client.get(f"/media/{self.img_attachment.file.name}")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.get("Content-Disposition"), "inline")
+        self.assertEqual(r.get("Content-Disposition"), 'inline; filename="photo.jpg"')
         self.assertEqual(r.get("Content-Type"), "image/jpeg")
 
     def test_unauthenticated_returns_401(self):

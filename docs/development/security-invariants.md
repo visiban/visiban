@@ -46,8 +46,8 @@ allowlisted.
 It also pins the registration and OAuth adapter call sites to the shared
 functions and to `registration_token_kind` (Rule 4 dispatch). It does not
 enumerate Rule 3 (the revocation table is a review checklist), Rule 5, Rule 9,
-Rule 10, Rule 13 or Rule 14 (review checklists, pinned by the tests named under
-each), and it does not test locking; the concurrent tests for each consume-once path do.
+Rule 10, Rule 13, Rule 14 or Rule 16 (review checklists, pinned by the tests named
+under each), and it does not test locking; the concurrent tests for each consume-once path do.
 Rule 15 is enumerated by its own test instead,
 `boards/tests/test_head_requests.py`; its shared code is a middleware
 (`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view
@@ -658,6 +658,29 @@ view opts in and none can opt out.
 - The body of a streaming response runs after the middleware has returned, so it must not branch on the method.
 
 Tests: `boards/tests/test_head_requests.py` walks the URLconf and compares `HEAD` with `GET`.
+
+## Rule 16: An attachment is never shown as anything but an image
+
+*Since 1.2.1.* A stored file is sent `inline` with its own type only when its
+name says it is a JPEG, PNG, GIF or WebP. Every other file is sent as
+`application/octet-stream` with an `attachment` disposition, and the header
+stays readable for any file name. Uploads also refuse a name whose extension
+does not match the declared type.
+
+**Why.** Attachments are served from the application's own origin. The serving
+side cannot trust what a writer stored, and it cannot lean on a CSP header,
+which the X-Accel path does not keep.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
+| REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
+| Django admin | `boards/admin.py` `CardAttachment` registration | Staff only; no upload check, so the download rule is what applies |
+| `seed_demo_data` | `boards/management/commands/seed_demo_data.py` | Fixed `.txt` names and contents |
+| `benchmark` | `boards/management/commands/benchmark.py` | Writes rows only, with a fixed `.txt` name |
+| Imports, MCP | `boards/views/import_export.py`, `mcp_server/tools.py` | Don't store files |
+
+Coverage: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
 
 ## How to add a rule
 

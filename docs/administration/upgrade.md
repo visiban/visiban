@@ -402,6 +402,11 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
 !!! note "Changing email settings requires a superuser"
     `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
 
+!!! note "Attachments: the extension must match the type, and non-images download as files"
+    Since 1.2.1 an upload whose file name extension does not match the declared `Content-Type`, or that has no extension, is refused with `400`. A script that uploads `notes.md` as `text/plain` must rename the file. See [allowed file types](../api/cards.md#post-apiv1boardsboard_idcardsidattachments).
+
+    A download of any file that is not a JPEG, PNG, GIF or WebP is sent as `application/octet-stream` with an `attachment` disposition, including files uploaded before 1.2.1. A script that relied on the download's `Content-Type` should go by the file name.
+
 !!! note "`HEAD` requests are answered as `GET`"
     A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
 
