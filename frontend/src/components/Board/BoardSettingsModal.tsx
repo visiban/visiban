@@ -566,7 +566,15 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const [healthAutoError, setHealthAutoError] = useState<string | null>(null);
   const [healthAutoSaving, setHealthAutoSaving] = useState(false);
   const healthAutoSavingRef = useRef(false);
-  const staleWarningSave = useLatestSave(board.stale_warning_pct ?? 50, (pct) => patchBoard(board.id, { stale_warning_pct: pct }));
+  const storedStaleWarningPct = board.stale_warning_pct ?? 50;
+  const staleWarningSave = useLatestSave(storedStaleWarningPct, (pct) => patchBoard(board.id, { stale_warning_pct: pct }));
+  const staleWarningSaving = staleWarningSave.saving;
+  // Another admin's change reaches the field unless this person has typed in it or is saving. Without that, only
+  // passing through the field would send the old number over theirs (#3524).
+  const staleWarningTyped = useRef(false);
+  useEffect(() => {
+    if (!staleWarningTyped.current && !staleWarningSaving()) setStalenessWarningPct(storedStaleWarningPct);
+  }, [storedStaleWarningPct, staleWarningSaving]);
   // Inline confirmation before enabling hard WIP mode — mirrors the member-removal confirm pattern.
   const [pendingHardWip, setPendingHardWip] = useState(false);
   const hardWipTriggerRef = useConfirmFocusReturn(pendingHardWip ? "hard-wip" : null);
@@ -593,6 +601,11 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const knownExportMinRole = (["viewer", "collaborator", "member", "admin"].includes(storedExportMinRole) ? storedExportMinRole : "admin") as BoardExportMinRole;
   const [exportMinRole, setExportMinRole] = useState<BoardExportMinRole>(knownExportMinRole);
   const exportMinRoleSave = useLatestSave(knownExportMinRole, (role) => patchBoard(board.id, { export_min_role: role }));
+  const exportMinRoleSaving = exportMinRoleSave.saving;
+  // The control also follows another admin's change, unless a pick made here is still being saved (#3524).
+  useEffect(() => {
+    if (!exportMinRoleSaving()) setExportMinRole(knownExportMinRole);
+  }, [knownExportMinRole, exportMinRoleSaving]);
   const [exportRoleError, setExportRoleError] = useState<string | null>(null);
 
   // #842 — export audit history. Lazy-loaded when an admin opens the Data tab
@@ -1231,6 +1244,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   };
 
   const handleStalenessWarningPctBlur = async () => {
+    staleWarningTyped.current = false;
     const clamped = Math.max(0, Math.min(100, stalenessWarningPct));
     setStalenessWarningPct(clamped);
     setCardAgingError(null);
@@ -2287,7 +2301,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           min="0"
                           max="100"
                           value={stalenessWarningPct}
-                          onChange={(e) => setStalenessWarningPct(Number(e.target.value))}
+                          onChange={(e) => { staleWarningTyped.current = true; setStalenessWarningPct(Number(e.target.value)); }}
                           onBlur={handleStalenessWarningPctBlur}
                           {...errorFieldProps(cardAgingError, "card-aging-error")}
                           className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"

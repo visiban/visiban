@@ -121,6 +121,21 @@ describe('export permission (#3524)', () => {
     expect(server.export_min_role).toBe('admin')
     await waitFor(() => expect(control()).toHaveTextContent('Admins only'))
   })
+
+  it("follows another admin's change, but not over a pick still being saved", async () => {
+    const view = openSettings('export')
+    const theirs = (export_min_role: 'viewer' | 'member') =>
+      view.rerender(<BoardSettingsModal currentUserId={1} board={board({ export_min_role })} isAdmin onClose={vi.fn()} initialTab="export" />)
+    await pick('Admins only')
+    await land(0)
+    theirs('member')
+    expect(control()).toHaveTextContent('Members and above')
+    await pick('Admins only')
+    theirs('viewer')
+    expect(control()).toHaveTextContent('Admins only')
+    await refuse(1)
+    expect(control()).toHaveTextContent('Anyone with read access (default)')
+  })
 })
 
 describe('stale warning percentage (#3524)', () => {
@@ -147,6 +162,24 @@ describe('stale warning percentage (#3524)', () => {
     await refuse(0)
     await refuse(1)
     expect(input()).toHaveValue(50)
+  })
+
+  it("passing through the field does not undo another admin's change; a number being typed stays", async () => {
+    const view = openSettings('rules')
+    const theirs = (stale_warning_pct: number) =>
+      view.rerender(<BoardSettingsModal currentUserId={1} board={board({ stale_warning_pct })} isAdmin onClose={vi.fn()} initialTab="rules" />)
+    theirs(70)
+    expect(input()).toHaveValue(70)
+    fireEvent.focus(input())
+    theirs(80)
+    fireEvent.blur(input())
+    expect(requests).toHaveLength(0)
+    expect(input()).toHaveValue(80)
+    fireEvent.change(input(), { target: { value: '30' } })
+    theirs(90)
+    expect(input()).toHaveValue(30)
+    fireEvent.blur(input())
+    expect(sent('stale_warning_pct')).toEqual([30])
   })
 })
 
@@ -322,5 +355,27 @@ describe('health status (#3524)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(trigger)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('the phone sheet cannot be closed while a status is being saved, so a refusal is still shown', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    let refuseSave!: () => void
+    render(
+      <HealthStatusControl
+        entityKind="swimlane" scope="lane" entityName="Lane A" parentName={null} canEdit trigger="icon" phoneSheet
+        onSave={() => new Promise((_, reject) => { refuseSave = () => reject(new Error('offline')) })}
+        health_status={null} effective_health_status={null} health_status_source={null}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Set health status for lane Lane A' }))
+    fireEvent.click(screen.getByRole('radio', { name: /At risk/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const close = screen.getByRole('button', { name: 'Close' })
+    fireEvent.click(close)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await act(async () => { refuseSave() })
+    fireEvent.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    vi.unstubAllGlobals()
   })
 })
