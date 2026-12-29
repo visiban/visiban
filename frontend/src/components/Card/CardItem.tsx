@@ -1739,8 +1739,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           : overlay
           ? undefined
           : hovered
-          ? "0 4px 0 rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35)"
-          : "0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25)",
+          ? "var(--card-shadow-hover)"
+          : "var(--card-shadow)",
       }}
     >
       {keyHint && <span id={hintId} hidden>{keyHint}</span>}

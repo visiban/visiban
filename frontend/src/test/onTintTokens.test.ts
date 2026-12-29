@@ -1209,3 +1209,21 @@ describe('card ring contrast (#3576)', () => {
     expect(tw).toContain('"card-ring": "rgb(var(--card-ring) / <alpha-value>)"')
   })
 })
+
+// #3337: card depth is a theme token. Dark keeps its original values; light has no solid rim.
+describe('card shadow tokens (#3337)', () => {
+  const value = (block: string, name: string) => block.split(`--${name}:`)[1].split(';')[0].trim()
+
+  it('keeps the dark values', () => {
+    expect(value(darkBlock, 'card-shadow')).toBe('0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25)')
+    expect(value(darkBlock, 'card-shadow-hover')).toBe('0 4px 0 rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35)')
+  })
+
+  it.each(['card-shadow', 'card-shadow-hover'])('light %s is blurred and at most 0.2 alpha', (name) => {
+    for (const layer of value(lightBlock, name).split(/,(?=\s*0 )/)) {
+      const [, , blur] = layer.trim().split(/\s+/)
+      expect(parseFloat(blur)).toBeGreaterThan(0)
+      expect(Number(layer.match(/([\d.]+)\)\s*$/)![1])).toBeLessThanOrEqual(0.2)
+    }
+  })
+})
