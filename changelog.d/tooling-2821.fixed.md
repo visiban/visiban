@@ -1,1 +1,0 @@
-- The pipefail lint now catches pipes after multi-line or ANSI-C quoted strings, comment-continued pipelines, `env`, `\head` and `/usr/bin/head` spellings, and `grep -m`; the Helm drill scripts no longer use early-exit pipe readers, and the remaining misses are documented as accepted limits (#2821).

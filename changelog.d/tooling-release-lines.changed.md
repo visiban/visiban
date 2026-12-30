@@ -1,1 +1,0 @@
-- The release tooling now supports a patch release cut from a protected `release/X.Y` branch: the tag guard judges it by its merge request's pipeline, and a patch on an older line no longer moves the `latest` image tag, GitHub's "Latest" badge or the chart a bare `helm install` resolves to (#3625).

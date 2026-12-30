@@ -1,1 +1,0 @@
-On a phone, sorting the swimlanes now changes the order they are drawn in. They used to stay in board order while the Lanes control said they were sorted. While a sort is on, a lane's actions no longer offer **Move earlier** and **Move later**, which move it in the shared board order.

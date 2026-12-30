@@ -1,1 +1,0 @@
-- `scripts/pre-push-guards.sh` now runs the fast members of the bundled CI script and self-test jobs, and the guard page lists what it still leaves to CI, with the reason (#2869).
