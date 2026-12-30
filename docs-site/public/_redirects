@@ -217,6 +217,9 @@
 /next/maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/security-deferred-label.md 302
 /maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-deferred-label.md 302
 /v1.2/maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-deferred-label.md 302
+/next/maintainers/release-cve-scan/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/release-cve-scan.md 302
+/maintainers/release-cve-scan/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/release-cve-scan.md 302
+/v1.2/maintainers/release-cve-scan/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/release-cve-scan.md 302
 /next/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/security-scanners.md 302
 /maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
 /v1.2/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
