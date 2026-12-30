@@ -1601,7 +1601,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     - Failed-login counts start from zero after the upgrade.
     - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in before the upgrade.
     - With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider.
-- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/configuration.md#request-log-format).
+- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/monitoring.md#request-log-format).
 - The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)
 
 ### Fixed
@@ -1610,7 +1610,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Moving a board to a place where you can no longer open it, for example to Personal when you are a group admin but not on the board, now succeeds and returns the board as usual instead of failing with a server error (#3605)
 
 ### Security
-- The frontend image ships updated busybox packages that fix CVE-2026-38754, CVE-2026-124747 and CVE-2026-140044.
+- The frontend image ships updated busybox and zlib packages that fix CVE-2026-38754, CVE-2026-124747, CVE-2026-140044 and CVE-2026-4738.
 - Only a superuser can now grant all-content access (`can_access_all_content`), which covers every board and group. The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` answers `400` to the grant from anyone else; every site admin can still revoke it from an account that is not a superuser. In the Django admin, accounts with all-content access now have the same protection as staff, superuser and site-admin accounts. The current-user object also reports the caller's own `is_superuser`. See the upgrade notes if none of your admins is a superuser (#1830)
 - Taking a board out of its group, to personal or to another group, now needs admin of that group (or a parent group) or all-content access, the same standing as placing a board in a group. Otherwise `move-group` and a board `PATCH`/`PUT` that changes `group` answer `403`. The **Move board** dialog shows those destinations disabled, with the reason
 - Recent boards are now stored per user and cleared on sign-out and session expiry (#1955).
