@@ -63,7 +63,8 @@ The version-string half of a release is enforced by a gate rather than by memory
   the chart packaging version (SemVer for the chart's templates/values contract) and is bumped
   by hand in the MR that changes the chart, since the same app version can ship several chart
   revisions (#1194). A patch on an older line needs a chart version below the newest release's, or
-  `helm-publish` refuses it (#3625).
+  `helm-publish` refuses it (#3625). A patch of the newest stable line needs one above the last stable
+  chart; `release.sh --line` refuses either mistake (#3640).
 - CI job `docs-version-accuracy` (script `scripts/check-docs-version-accuracy.sh`) runs on
   MRs, `main`, and tag pipelines. It reads the current version from `frontend/package.json`
   and fails on: a `Coming in X` / `Ships in X` / `Lands in X` / `Planned for X` claim naming

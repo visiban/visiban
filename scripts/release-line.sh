@@ -97,6 +97,35 @@ line_notes() {
   return "$rc"
 }
 
+# line_check_chart_order — the patch's chart version sits where a bare `helm install`, which takes
+# the highest stable chart, needs it: above the published ones while this is the newest stable
+# line, below the newest once it is not. helm-publish's --candidate guard accepts a lower chart
+# on the newest line, which would leave that install on the unpatched release.
+line_check_chart_order() {
+  local cand versions top higher
+  [[ "${RELEASE_SKIP_CHART_VERSION_CHECK:-}" == "1" ]] && return 0
+  cand="$(chart_version_for_tag "$TAG" helm/visiban/Chart.yaml)" || {
+    echo "Error: could not read the chart version from helm/visiban/Chart.yaml" >&2; return 1; }
+  versions="$(env -u CHART_TAGS -u GHCR_HOST -u CHART_REPO \
+    bash "$(dirname "${BASH_SOURCE[0]}")/check-chart-registry.sh" --versions)" || {
+    echo "Error: could not read the published chart versions" >&2; return 1; }
+  top="$(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$versions" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true)"
+  if [[ -z "$top" ]]; then
+    echo "Error: the registry lists no stable chart version, so the place of chart ${cand} cannot be checked" >&2
+    return 1
+  fi
+  higher="$(printf '%s\n' "$top" "$cand" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+  if [[ "$ALIASES" == latest,* ]]; then
+    if [[ "$cand" == "$top" || "$higher" != "$cand" ]]; then
+      echo "Error: chart ${cand} is not above ${top}, the last stable chart, so a bare \`helm install\` would not get ${TAG}. Set \`version:\` in helm/visiban/Chart.yaml above it (and below any newer pre-release's chart)." >&2
+      return 1
+    fi
+  elif [[ "$cand" == "$top" || "$higher" != "$top" ]]; then
+    echo "Error: chart ${cand} is not below ${top}, the newest stable chart, which belongs to a newer release. Set \`version:\` in helm/visiban/Chart.yaml below it." >&2
+    return 1
+  fi
+}
+
 line_require_go_ahead() { # <what would be pushed>
   if line_is_security && ! $LINE_GO_AHEAD; then
     echo "Error: ${TAG} is a security patch, and $1 is public the moment it is pushed. Nothing was pushed." >&2
@@ -247,6 +276,7 @@ line_stage() {
   fi
   line_check_public_text || exit 1
   check_chart_version_free "$TAG" || exit 1
+  line_check_chart_order || exit 1
   if line_is_security; then git config "branch.${RELEASE_BRANCH}.visibanSecurityPatch" true; fi
 }
 
@@ -266,6 +296,7 @@ line_push() {
   line_check_prepared || exit 1
   line_check_public_text || exit 1
   check_chart_version_free "$TAG" || exit 1
+  line_check_chart_order || exit 1
   mr="$(line_py open-mr "$LINE" "$VERSION")" || exit 1
   git push -u "$remote" "refs/heads/${RELEASE_BRANCH}:refs/heads/${RELEASE_BRANCH}" || exit 1
   if [[ -n "$mr" ]]; then
@@ -293,6 +324,7 @@ line_tag() {
     exit 1
   fi
   check_chart_version_free "$TAG" || exit 1
+  line_check_chart_order || exit 1
   notes="$(mktemp "${TMPDIR:-/tmp}/release-notes-${TAG}.XXXXXX")"
   line_notes > "$notes" || exit 1
   git tag "$TAG" "$head"
@@ -324,6 +356,11 @@ line_docs() {
     return 1
   fi
   if [[ -n "$(git status --porcelain)" ]]; then echo "Error: working tree is not clean" >&2; return 1; fi
+  # The list of hand edits below comes from the history, so a cut-off one would leave some out.
+  if [[ "$(git rev-parse --is-shallow-repository)" != false ]]; then
+    echo "Error: this clone is shallow, so its history cannot show what the line is missing. Use a full clone, or run: git fetch --unshallow ${remote}" >&2
+    return 1
+  fi
   here="$(git branch --show-current)"
   main="$(git ls-remote "$remote" refs/heads/main | cut -f1)"
   if [[ -z "$here" || "$here" == main || "$here" == release/* || -z "$main" ]] \

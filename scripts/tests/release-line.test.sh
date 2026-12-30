@@ -70,7 +70,22 @@ PY
   *) echo "api $1" >> "$ST/unexpected"; exit 97 ;;
 esac
 STUB
-for t in gh curl wget docker crane helm kubectl ssh cosign; do
+# The chart registry: $ST/charts lists the published versions, $ST/top_app the appVersion of any
+# of them, and $ST/registry_down makes it unreachable.
+cat > "$TMP/bin/curl" <<'STUB'
+#!/bin/sh
+for url; do :; done
+[ ! -e "$ST/registry_down" ] || exit 22
+[ -e "$ST/charts" ] || { echo "curl $*" >> "$ST/unexpected"; exit 97; }
+case "$url" in
+  */token\?*) echo '{"token":"t"}' ;;
+  */tags/list*) printf '{"name":"x","tags":[%s]}\n' "$(sed 's/[^ ][^ ]*/"&"/g; s/  */,/g' "$ST/charts")" ;;
+  */manifests/*) echo '{"config":{"mediaType":"x","digest":"sha256:ab"}}' ;;
+  */blobs/*) printf '{"appVersion":"%s"}\n' "$(cat "$ST/top_app")" ;;
+  *) echo "curl $url" >> "$ST/unexpected"; exit 97 ;;
+esac
+STUB
+for t in gh wget docker crane helm kubectl ssh cosign; do
   printf '%s\n' '#!/bin/sh' "echo \"$t \$*\" >> \"\$ST/unexpected\"" 'exit 97' > "$TMP/bin/$t"
 done
 # The real snapshot script needs the docs-site packages, so a stub node writes the pages.
@@ -337,6 +352,33 @@ new; patch security; line; g commit -q --allow-empty -m "fix: late (#102)"
 line --push --go-ahead; ok "the go-ahead does not skip the confidentiality check" says "confidential: #102"
 ENVS=(RELEASE_PUBLIC_REFS=102); line --push --go-ahead; ENVS=(); ok "a number the user cleared passes" worked
 
+# ─── Chart version order ─────────────────────────────────────────────────────
+chart() { # <chart version> <published versions> <appVersion of the newest> [newest]  — prepare runs the check
+  new; patch
+  [ "${4:-}" != newest ] || git -C "$W/origin.git" tag -d v9.9.0 >/dev/null
+  sed "s/^version: .*/version: $1/" "$R/helm/visiban/Chart.yaml" > "$W/c"; cp "$W/c" "$R/helm/visiban/Chart.yaml"
+  g commit -qam "chart version" --allow-empty
+  echo "$2" > "$ST/charts"; echo "$3" > "$ST/top_app"
+}
+ENVS=(RELEASE_SKIP_CHART_VERSION_CHECK=)
+chart 0.2.1 "0.0.9 0.2.0" 9.8.1 newest; line
+ok "newest line: a chart above the last stable one is accepted" worked
+chart 0.1.0 "0.0.9 0.2.0" 9.8.1 newest
+refused "newest line: a chart below the last stable one" "is not above 0.2.0"
+chart 0.10.0 "0.9.0 0.11.0-rc.1" 9.8.1 newest; line
+ok "newest line: versions compare as numbers, and a pre-release chart is no floor" worked
+chart 0.1.0 "0.0.9 0.5.0" 9.9.0; line
+ok "older line: a chart below the newest stable one is accepted" worked
+chart 0.6.0 "0.0.9 0.5.0" 9.7.0
+refused "older line: a chart above the newest stable one" "is not below 0.5.0"
+chart 0.2.1 "" 9.8.1 newest
+refused "a registry that lists no stable chart" "lists no stable chart version"
+chart 0.2.1 "0.2.0" 9.8.1 newest; touch "$ST/registry_down"
+refused "a registry that cannot be read" "could not read"
+chart 0.1.0 "0.0.9 0.2.0" 9.8.1 newest; ENVS=(); line; ENVS=(RELEASE_SKIP_CHART_VERSION_CHECK=)
+refused "newest line: a push with a chart below the last stable one" "is not above 0.2.0" --push
+ENVS=()
+
 # ─── Candidates ──────────────────────────────────────────────────────────────
 labeled='[{"iid":101,"state":"closed","closed_at":"2999-01-01"},{"iid":102,"state":"closed","closed_at":"2999-01-01"},{"iid":104,"state":"closed","closed_at":"2999-01-01"}]'
 new; echo "$labeled" > "$ST/issues_security.json"
@@ -394,6 +436,11 @@ ok "the changelog section lands above the previous patch" \
   [ "$(grep -o '^## \[[^]]*' "$R/CHANGELOG.md" | tr '\n' ' ')" = "## [Unreleased ## [9.9.0 ## [9.8.2 ## [9.8.1 " ]
 ok "the port commits and pushes nothing" [ "$(origin_refs)" = "$HEADS" ]
 line --docs; ok "the port refuses a dirty tree" says "working tree is not clean"
+git clone -q --depth 1 --no-single-branch "file://$W/origin.git" "$W/shallow"; git -C "$W/shallow" fetch -q --depth 1 --tags
+git -C "$W/shallow" checkout -q -b docs/port origin/main; KEEP="$R"; R="$W/shallow"; : > "$ST/node"
+line --docs; ok "the port refuses a shallow clone" says "this clone is shallow"
+ok "before it rebuilds anything" [ ! -s "$ST/node" ]
+R="$KEEP"
 g add -A; g commit -qm port; g checkout -q main; line --docs; ok "the port refuses to run on main" says "run this on a new branch"
 
 echo "release-line.test.sh: ${pass} passed, ${fail} failed"

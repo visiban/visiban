@@ -58,8 +58,8 @@ The commits under an issue are all those that mention it, so check which ones ar
 temporary one at the last stable tag:
 
 ```bash
-osv-scanner scan source --lockfile backend/requirements.lock --lockfile frontend/package-lock.json
-trivy fs --scanners vuln .
+osv-scanner scan source --lockfile requirements.txt:backend/requirements.lock --lockfile frontend/package-lock.json
+trivy fs --scanners vuln --file-patterns 'pip:requirements\.lock' .
 ```
 
 The candidate list ends with the open security issues on the tracker. No scheduled scan files issues
@@ -104,9 +104,15 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
    `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves every
    dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
    that predates that script is updated the way its own docs say.
-5. **Chart version.** Set `version:` in `helm/visiban/Chart.yaml` to an unpublished version below the
-   newest release's chart. Check it with
+5. **Chart version.** Set `version:` in `helm/visiban/Chart.yaml` to an unpublished version. Which
+   range depends on the line; a bare `helm install` takes the highest stable chart:
+   - **X.Y is still the newest stable line:** above the last stable chart, and below the chart of any
+     newer pre-release.
+   - **A newer stable release exists:** below the newest stable chart.
+
+   Check it with
    `CI_COMMIT_TAG=v<X.Y.Z> bash scripts/check-chart-registry.sh --candidate <chart version>`.
+   That does not check the lower bound on the newest line; `release.sh --line` does.
 6. **The line's CI must accept a patch release.** It needs `MR_REQUIRED` in
    `scripts/wait-for-main-pipeline.py` and `ls-remote` in `scripts/classify-release-tag.sh`, because the
    tag pipeline runs the tagged commit's own scripts. If either is missing, backport that change too.

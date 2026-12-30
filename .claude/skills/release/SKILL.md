@@ -454,6 +454,10 @@ Security checklist, in order: contents ready and tested; the user picks the day;
 and chart published; **publish the advisory** (affected and fixed versions, severity, credit); open the
 confidential issues if the user wants that; docs port.
 
+The chart `version:` (`/patch` Step 4) must be above the last stable chart while X.Y is the newest
+stable line, and below the newest stable chart once it is not. Stages 2, 3 and 5 read the registry and
+refuse otherwise, also when it cannot be read.
+
 Once a newer stable release exists, such a patch moves `:X.Y` and leaves `:latest`, GitHub's "Latest"
 badge and a bare `helm install` where they are. Check that in Step 3 instead of expecting this
 version. Until then it is the newest release and takes them all.
