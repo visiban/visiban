@@ -410,7 +410,7 @@ is missing or not protected that way, and so does the tag pipeline's guard.
 
 | Stage | Command | What it does |
 |---|---|---|
-| 1 | `--dry-run` | Names the version, says which aliases move, checks the remote and prints every step. Changes nothing |
+| 1 | `--dry-run` | Names the version, says which aliases move, checks the remote and prints every step. An open `security::deferred` issue is only a warning here; the other stages refuse. Changes nothing |
 | 2 | (none) | Rotates the changelog, sets every version, checks them, and commits **locally**. Needs `-y` after the notes are approved (Step 1c) |
 | 3 | `--push` | Pushes the branch and opens **one** merge request into `release/X.Y` |
 | 4 | the user merges | See below. The script never merges |

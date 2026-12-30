@@ -65,6 +65,7 @@ Accepted risk: accepted-by: @<maintainer>; reason: fixed by the patch being rele
 - **Only for a fix that is in the patch.** Check the branch, not the plan.
 - **After the tag:** close the issue once the images are published.
 - There is no flag for this in `release.sh --line`. A flag would be one more way around the check, and it would leave no record on the issue.
+- `release.sh --line X.Y --dry-run` commits nothing, so it lists such issues with a warning and still prints the plan. Every other stage refuses.
 
 ## Verdict script and its self-test
 

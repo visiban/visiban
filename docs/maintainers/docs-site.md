@@ -127,7 +127,7 @@ A patch cut from a `release/X.Y` branch doesn't publish its docs once a higher r
 scripts/release.sh --line 1.3 --docs
 ```
 
-It rebuilds the `v1.3` snapshot from the patch tag, sets that tag in `docs-versions.mjs`, and adds the patch's dated section to `CHANGELOG.md`. It then checks that the snapshot's home page, install page and image pins name the patch, and leaves everything uncommitted for review. Run `npm run build && npm run check`, and merge the result before the next pre-release tag.
+It rebuilds the `v1.3` snapshot from the patch tag, sets that tag in `docs-versions.mjs`, and adds the patch's dated section to `CHANGELOG.md`. It then checks that the snapshot's home page, install page and image pins name the patch, and leaves everything uncommitted for review. It prints the lines that the rebuild removed from the snapshot, so that a hand edit among them can be carried over, and the links in the new `CHANGELOG.md` section whose page or anchor is not on `main`. Run `npm run build && npm run check`, and merge the result before the next pre-release tag.
 
 A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
 

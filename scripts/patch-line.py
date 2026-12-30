@@ -32,6 +32,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import unicodedata
 import urllib.parse
 from pathlib import Path
 
@@ -470,8 +472,13 @@ def collect(line: str) -> dict:
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
         state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids)
+        dismiss = group(shas)
+        if dismiss == NO_SHIPPED_FILE and any(s.startswith("label security") for s in c["signals"]):
+            # The commit that fixes it may name no issue, so its test must not stand in for it.
+            dismiss, state = None, CANNOT_TELL
+            why = "it has a security label and no commit that names it changes a shipped file, so the fix may name no issue"
         row = {"id": key, "kind": "security" if key in security else "bug fix", "state": state, "why": why,
-               "open": c["number"] in open_issues, "group": group(shas), "signals": sorted(c["signals"])}
+               "open": c["number"] in open_issues, "group": dismiss, "signals": sorted(c["signals"])}
         issue = facts.get(c["number"]) if c["number"] else None
         if c["number"] and (issue is None or issue["confidential"]):
             # Number only: no title, and no commit subject that would stand in for one.
@@ -840,7 +847,66 @@ def cmd_port(line: str, tag: str, root: Path = Path(".")) -> str:
             raise Stop(f"cannot place the {version} section: {'no ' + before + ' heading on main' if ported else 'the tag has none'}")
         changelog.write_text(text[:at.start()] + ported.rstrip() + "\n\n" + text[at.start():])
     versions.write_text(new)
-    return f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section."
+    out = f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section."
+    broken = broken_links(section(changelog.read_text(), version), root)
+    if broken:
+        out += "\nLinks in that section that do not resolve here. Retarget them before `npm run check`:"
+        out += "".join(f"\n  {link}" for link in broken)
+    return out
+
+
+def anchors(markdown: str) -> set[str]:
+    """The heading ids of a page, as mkdocs and as Starlight make them."""
+    out, seen, fence = set(), {}, ""
+    for row in markdown.splitlines():
+        mark = re.match(r"\s*(`{3,}|~{3,})", row)
+        if mark:
+            if not fence:
+                fence = mark[1]
+            elif mark[1].startswith(fence):
+                fence = ""
+        if fence:
+            continue
+        out |= set(re.findall(r"<a\s[^>]*?(?:id|name)=[\"']([^\"']+)", row))
+        m = re.match(r"\s*#{1,6}\s+(.+?)\s*#*\s*$", row)
+        if not m:
+            continue
+        text = m[1]
+        own = re.search(r"\s*\{\s*#([\w-]+)[^}]*\}$", text)
+        if own:
+            out.add(own[1])
+            text = text[:own.start()]
+        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"<[^>`]+>(?=(?:[^`]*`[^`]*`)*[^`]*$)|[`*]", "", text).lower()
+        github = re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+        plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+        mkdocs = re.sub(r"[-\s]+", "-", re.sub(r"[^\w\s-]", "", plain).strip())
+        for slug, joiner in ((github, "-"), (mkdocs, "_")):
+            n = seen.get((joiner, slug), 0)
+            seen[joiner, slug] = n + 1
+            out.add(f"{slug}{joiner}{n}" if n else slug)
+    return out
+
+
+def broken_links(text: str, root: Path) -> list[str]:
+    """The links into docs/ whose page or anchor is not in this tree."""
+    pages = {}
+
+    def of(path: Path) -> set[str]:
+        if path not in pages:
+            pages[path] = anchors(path.read_text(errors="replace"))
+        return pages[path]
+
+    out = []
+    for link in dict.fromkeys(re.findall(r"\]\((?:\./)?(docs/[^)\s]+)", text)):
+        name, _, anchor = link.partition("#")
+        page = root / name
+        if page.exists() and (not anchor or page.suffix != ".md" or anchor in of(page)):
+            continue
+        elsewhere = [p.relative_to(root).as_posix() for p in sorted((root / "docs").rglob("*.md")) if anchor and anchor in of(p)]
+        what = "no such anchor" if page.exists() else "no such page"
+        out.append(f"{link}: {what}" + (f"; the anchor is in {', '.join(elsewhere[:3])}" if elsewhere else ""))
+    return out
 
 
 # ─── Self-test ───────────────────────────────────────────────────────────────
@@ -940,6 +1006,17 @@ def _self_test() -> int:
         "added (1)\n  extra 1\nremoved (1)\n  gone 1"))
     check("Security entries are read with their continuation lines, and only those",
           security_entries("### Security\n- one\n  more\n- two\n### Fixed\n- three\n") == ["one more", "two"])
+    check("heading ids are made both ways, outside code fences", anchors(
+        "## Kubernetes / Helm\n## `A_B` notes {#own}\n```\n## no\n```\n## Twice\n## Twice\n") >=
+        {"kubernetes--helm", "kubernetes-helm", "own", "a_b-notes", "twice", "twice-1", "twice_1"}
+        and "no" not in anchors("```\n## no\n```\n"))
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "docs").mkdir()
+        (Path(tmp) / "docs/a.md").write_text("# A\n")
+        (Path(tmp) / "docs/b.md").write_text("## Log format\n")
+        check("a link to a missing page or anchor is named, with where the anchor went", broken_links(
+            "[x](docs/a.md#log-format) [y](docs/b.md#log-format) [z](docs/c.md) [w](https://x.invalid/docs/a.md#n)", Path(tmp))
+            == ["docs/a.md#log-format: no such anchor; the anchor is in docs/b.md", "docs/c.md: no such page"])
     print("patch-line: self-test " + ("FAILED" if failures else "passed."))
     return 1 if failures else 0
 

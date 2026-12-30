@@ -55,6 +55,8 @@ print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "t
                   for n in re.findall(r"iids\[\]=(\d+)", sys.argv[1]) if n not in known("unknown")]))
 PY
     ;;
+  */issues\?labels=security::deferred\&*) file deferred.json ;;
+  */issues/*/notes*) echo '[]' ;;
   */issues\?*state=all*labels=security\&*) file issues_security.json ;;
   */issues\?*state=opened*labels=security\&*) file issues_open.json ;;
   */issues\?*) echo '[]' ;;
@@ -207,6 +209,18 @@ ok "security fragments on main do not make the patch a security patch" silent "-
 line --dry-run --security
 ok "a security dry run names the go-ahead" says "--push --go-ahead"
 ok "a security dry run names the advisory" says "Publish the security advisory"
+new; echo '[{"iid":101,"confidential":false,"author":{"username":"x"},"description":""}]' > "$ST/deferred.json"; BEFORE="$(refs)"
+line --dry-run
+ok "an open security::deferred issue does not stop a dry run" worked
+ok "which lists it" says "#101 confidential=false"
+ok "as a warning" says "WARN: only this dry run goes on"
+ok "and still prints the plan" says "The steps for v9.8.2"
+ok "and writes nothing" no_writes
+for stage in "" --push --tag; do
+  patch; line $stage; ok "but it stops the ${stage:-prepare} stage" says "open security::deferred issue(s)"
+  ok "with a failure (${stage:-prepare})" failed
+  g checkout -q main; g branch -q -D chore/release-9.8.2
+done
 sealed bash "$ROOT/scripts/release.sh" --line 9.7 --dry-run
 ok "a line with only pre-releases is refused" failed
 ok "and says why" says "no stable v9.7.* tag"
@@ -484,13 +498,23 @@ new; echo "$labeled" > "$ST/issues_security.json"
 g checkout -q -b hand origin/release/9.8; echo other > "$R/x"; g add -A; g commit -qm "fix: by hand (#101)"; g push -q origin hand:release/9.8
 tool candidates 9.8; ok "a hand-made backport cannot be judged; it is not called done" says "with no cherry-pick trailer or equal patch"
 
+# A labeled issue that only a test names: its fix may be a commit that names no issue.
+new; echo '[{"iid":110,"state":"closed","closed_at":"2999-01-01"}]' > "$ST/issues_security.json"
+g checkout -q -b later origin/main; mkdir -p "$R/tests"; echo t > "$R/tests/test_hole.py"; g add -A; g commit -qm "test: the hole (#110)"
+g push -q origin later:main; tool candidates 9.8
+ok "a security-labeled issue with only a test commit cannot be judged" says "so the fix may name no issue"
+ok "it is listed as cannot tell" grep -q '#110' <<<"$(sed -n '/^## cannot tell/,/^## open/p' <<<"$OUT")"
+ok "and is not in a group that may be left out" silent "- #110 title of 110  ["
+
 # ─── The port to main ────────────────────────────────────────────────────────
 new; g checkout -q -b docs/port origin/main
 sealed bash "$ROOT/scripts/release.sh" --line 9.9 --docs
 ok "a line whose newest release is X.Y.0 has nothing to port" says "there is nothing to port"
-new; patch; line; g tag v9.8.2; g push -q origin v9.8.2; g checkout -q -b docs/port origin/main
+new; patch; echo "A repair, [see](docs/index.md#nowhere) (#106)" > "$R/changelog.d/106.fixed.md"; g commit -qam "a link"
+line; g tag v9.8.2; g push -q origin v9.8.2; g checkout -q -b docs/port origin/main
 # main has moved on: a newer line's section sits above this line's.
 awk '/^## \[9.8.1\]/{print "## [9.9.0] — 2000-01-03\n\n- Newer.\n"} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"
+echo 'A correction by hand' >> "$R/docs-site/src/content/docs/v9.8/index.md"
 g commit -qam "newer section"; HEADS="$(origin_refs)"
 touch "$ST/stale"; line --docs; rm "$ST/stale"
 ok "a snapshot that still pins the old release is refused" says "does not say 'APP_VERSION=v9.8.2'"
@@ -498,6 +522,9 @@ g checkout -q -- .; touch "$ST/stale_upgrade"; line --docs; rm "$ST/stale_upgrad
 ok "and so is one whose zero-downtime page does" says "still pins another release than v9.8.2"
 g checkout -q -- .; line --docs
 ok "the port works" worked
+ok "it prints the lines the rebuild removed, not only the commits" says "    -A correction by hand"
+ok "and names the page" says "  docs-site/src/content/docs/v9.8/index.md:"
+ok "it names a changelog link that does not resolve on main" says "docs/index.md#nowhere: no such anchor"
 ok "it rebuilds the snapshot from the patch tag" grep -qx "node scripts/snapshot-from-tag.mjs v9.8.2 v9.8 --replace" "$ST/node"
 ok "the snapshot's banner names the patch" grep -q '\*\*9.8.2\*\* is the current stable release' "$R/docs-site/src/content/docs/v9.8/index.md"
 ok "docs-versions.mjs has the patch tag for that line only" \

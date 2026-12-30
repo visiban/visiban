@@ -16,8 +16,10 @@ It is not a `/wave` option, because `/wave` branches from `main` and a patch sta
 
 - Push nothing, open nothing and post nothing. A pushed branch is public, and mirrored to GitHub.
 - Never drop a candidate silently. Every one ends as *included*, or *left out* with a reason.
-- Name a confidential issue by number only, in chat too, and never write its title or its number into
-  a commit message, a changelog fragment, code or docs. What the fix does for the operator is enough.
+- Name a confidential issue by number only, in chat too, and never write its title into a commit
+  message, a changelog fragment, code or docs. Never add its number there either: what the fix does for
+  the operator is enough. `release.sh` refuses such a number unless `main` already names it; those are
+  public already, so they pass and are listed for you to read what the patch says about them.
 - If a source cannot be read, say which one and stop. Never treat it as empty.
 
 ## Step 1 — See where the line stands
@@ -38,6 +40,9 @@ scripts/release.sh --line <X.Y> --dry-run
 This names the next patch number, says whether `:latest` moves, and prints the steps. It refuses when
 `release/X.Y` is missing or not protected for Maintainers only. Creating or protecting that branch
 changes the shared repository, so ask the user first; the rule is in the release skill.
+
+Open `security::deferred` issues are listed with a warning, and the plan is still printed. Only this dry
+run goes on: every other stage refuses a stable tag until each one has an accepted-risk note (Step 5).
 
 If the user passed `--security`, add it to every `release.sh --line` command from here on.
 
@@ -73,10 +78,15 @@ Each candidate has one of three states:
 The commits under an issue are all those that mention it, so check which ones are the fix. Candidates that
 changed only CI, tests, docs or tooling, and Sonar fixes, are under headings of their own. Read each of those
 groups once, take out what matters to the patch (Step 4 needs some CI changes), and leave out the rest as a
-group with one reason.
+group with one reason. A security-labeled issue is never in the first of those groups: when no commit
+that names it changes a shipped file, it is `cannot tell`, so find the fix in the code.
 
-**Images.** Scan the released images before choosing, because their operating system packages are in no lock
-file:
+The list is built from what `main` has and the line lacks. A flaw that exists only in the line's own code
+(already removed or rewritten on `main`, or brought in by an earlier backport) cannot appear in it. The
+image and lock scans below, and the tracker, are what can show one.
+
+**Images.** The scans need trivy 0.77.0 or newer; `patch-image-scan.py` refuses an older one.
+Scan the released images before choosing, because their operating system packages are in no lock file:
 
 ```bash
 for i in backend frontend; do
@@ -178,6 +188,12 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
    packages in the **final** stage, before its `USER` line (`RUN apk upgrade --no-cache`, or
    `apt-get upgrade -y` between the `apt-get update` and the cleanup). For a package from a lock file, update
    the lock. If a fixed version cannot go in, say why. Findings without a fix are listed as remaining.
+   `pip` in the backend's final stage is neither an OS package nor in `requirements.lock`: it is what
+   the base image ships, so `apt-get upgrade` and a lock update leave it. Fix a finding in it with a
+   newer base image, or with a `pip install` of the fixed version in that stage, before `USER`.
+
+   To scan a rebuilt image on its own, give `--local <image>`; a single argument without it is read
+   from a registry.
 8. **Chart version.** Set `version:` in `helm/visiban/Chart.yaml` to an unpublished version. Which
    range depends on the line; a bare `helm install` takes the highest stable chart:
    - **X.Y is still the newest stable line:** above the last stable chart, and below the chart of any
@@ -223,3 +239,5 @@ Report:
 - what ran, and the result
 
 Then tell the user to run `/release <X.Y> patch`, with `--security` for a security patch.
+`release.sh --line <X.Y>` asks to confirm the release notes. Once the user has seen and approved them,
+run it with `-y`; never pass `-y` before that.

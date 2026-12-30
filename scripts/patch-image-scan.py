@@ -3,6 +3,7 @@
 
     patch-image-scan.py <published image>                    what the released image has
     patch-image-scan.py <published image> <rebuilt image>    cleared, remaining and new
+    patch-image-scan.py --local <rebuilt image>              what a rebuilt image alone has
     patch-image-scan.py --self-test
 
 The published image is read from its registry, and the rebuilt one from the local Docker
@@ -11,9 +12,9 @@ one is scanned first, and the published one for the same CPU architecture, so th
 comparison is between like and like.
 
 Exit codes: 0, the last image has no finding with a fixed version. 3, it has some: that is
-work for the patch. 1, a scan failed, saw no operating system packages, or met an operating
-system version that trivy has no data for. Nothing is reported then, because a scan that
-did not run is not a clean one.
+work for the patch. 1, trivy is older than MINIMUM, a scan failed or saw no operating system
+packages, or trivy warned that the operating system version is not on its end-of-life list.
+Nothing is reported then, because a scan that did not run is not a clean one.
 
 The vulnerability database is downloaded once, first, and the scans run one after the
 other: parallel ones collide on the lock of trivy's cache.
@@ -30,7 +31,9 @@ import tempfile
 RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
 
 
-# For an OS version that it does not know, trivy exits 0 with no findings; this is its only sign.
+MINIMUM = (0, 77, 0)
+# An older trivy's end-of-life list lacks newer OS versions. It still has vulnerability data, but
+# it cannot say whether the version still gets fixes, so the scan is not taken as a judgment.
 UNKNOWN_OS = "This OS version is not on the EOL list"
 
 
@@ -38,8 +41,8 @@ class Stop(Exception):
     """A scan did not produce a result that can be trusted."""
 
 
-def trivy(*args: str) -> str:
-    """Run trivy and return what it logged."""
+def trivy(*args: str, stdout: bool = False) -> str:
+    """Run trivy and return what it logged, or with `stdout` what it printed."""
     # An operator's TRIVY_SEVERITY or TRIVY_IGNORE_UNFIXED would silently hide findings.
     keep = ("TRIVY_CACHE_DIR", "TRIVY_DB_REPOSITORY", "TRIVY_USERNAME", "TRIVY_PASSWORD")
     env = {k: v for k, v in os.environ.items() if not k.startswith("TRIVY_") or k in keep}
@@ -51,7 +54,15 @@ def trivy(*args: str) -> str:
             raise Stop(f"trivy could not run: {exc}") from None
     if r.returncode:
         raise Stop(f"`trivy {' '.join(args[:2])}` failed ({r.returncode}): {(r.stderr or r.stdout).strip()[-600:]}")
-    return r.stderr
+    return r.stdout if stdout else r.stderr
+
+
+def check_version() -> None:
+    text = trivy("--version", stdout=True)
+    m = re.search(r"^Version: v?(\d+)\.(\d+)\.(\d+)", text, re.M)
+    if not m or tuple(map(int, m.groups())) < MINIMUM:
+        found = ".".join(m.groups()) if m else "of an unknown version"
+        raise Stop(f"trivy is {found}; upgrade it to {'.'.join(map(str, MINIMUM))} or newer")
 
 
 def scan(image: str, source: str, platform: str = "") -> dict:
@@ -62,8 +73,8 @@ def scan(image: str, source: str, platform: str = "") -> dict:
                     *(["--platform", platform] if platform else []), "--scanners", "vuln", "--format", "json",
                     "--output", path, image)
         if UNKNOWN_OS in log:
-            raise Stop(f"trivy has no data for the operating system version of {image} ({UNKNOWN_OS!r}); "
-                       "update trivy and scan again")
+            raise Stop(f"the operating system version of {image} is not on trivy's end-of-life list ({UNKNOWN_OS!r}), "
+                       "which is out of date for it; upgrade trivy and scan again")
         with open(path) as f:
             return read(image, f.read())
 
@@ -156,7 +167,7 @@ def _self_test() -> int:
         fake, path, env = os.path.join(tmp, "trivy"), os.environ.get("PATH", ""), dict(os.environ)
         # Records the arguments and what the working directory holds; `warn` is its log output.
         with open(fake, "w") as f:
-            f.write(f"#!/bin/sh\necho \"$TRIVY_SEVERITY$*\" >> {tmp}/calls\nls -A >> {tmp}/cwd\n"
+            f.write(f"#!/bin/sh\n[ \"$1\" != --version ] || {{ cat {tmp}/version 2>/dev/null || echo 'Version: 0.77.0'; exit 0; }}\necho \"$TRIVY_SEVERITY$*\" >> {tmp}/calls\nls -A >> {tmp}/cwd\n"
                     f"[ ! -e {tmp}/fail ] || exit 1\n[ ! -e {tmp}/warn ] || cat {tmp}/warn >&2\n"
                     f"while [ $# -gt 0 ]; do [ \"$1\" != --output ] || cp {tmp}/report \"$2\"; shift; done\n")
         os.chmod(fake, 0o755)
@@ -179,6 +190,15 @@ def _self_test() -> int:
                       f"image --no-progress --skip-db-update --image-src remote --platform linux/arm64 {tail} old"])
             with open(os.path.join(tmp, "cwd")) as f:
                 check("trivy runs in an empty directory", f.read() == "")
+            os.remove(os.path.join(tmp, "calls"))
+            check("a rebuilt image alone is read from Docker", main(["--local", "new"]) == 3 and main(["--local", "a", "b"]) == 2)
+            with open(os.path.join(tmp, "calls")) as f:
+                check("and never looked up in a registry", "--image-src docker" in f.read().splitlines()[-1])
+            for version, what in (("Version: 0.76.9", "an older trivy is refused"), ("Version: dev", "so is one without a number")):
+                with open(os.path.join(tmp, "version"), "w") as f:
+                    f.write(version + "\n")
+                check(what, main(["old"]) == 1)
+            os.remove(os.path.join(tmp, "version"))
             with open(os.path.join(tmp, "warn"), "w") as f:
                 f.write("WARN\t[alpine] This OS version is not on the EOL list\tfamily=\"alpine\" version=\"9\"\n")
             check("an operating system version that trivy does not know is not a clean scan", main(["old"]) == 1)
@@ -201,15 +221,18 @@ def _self_test() -> int:
 def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         return _self_test()
-    if len(argv) not in (1, 2) or any(a.startswith("-") for a in argv):
+    local = argv[:1] == ["--local"]
+    argv = argv[local:]
+    if len(argv) not in ((1,) if local else (1, 2)) or any(a.startswith("-") for a in argv):
         print(__doc__, file=sys.stderr)
         return 2
     try:
+        check_version()
         trivy("image", "--download-db-only", "--quiet")
         new = scan(argv[1], "docker") if argv[1:] else None
         if new and not new["arch"]:
             raise Stop(f"the scan of {argv[1]} does not say its architecture, so there is nothing to match {argv[0]} to")
-        old = scan(argv[0], "remote", f"linux/{new['arch']}" if new else "")
+        old = scan(argv[0], "docker" if local else "remote", f"linux/{new['arch']}" if new else "")
         if new and old["arch"] != new["arch"]:
             raise Stop(f"{argv[0]} was scanned as {old['arch'] or 'unknown'} and {argv[1]} is {new['arch']}; "
                        "the two cannot be compared")

@@ -354,6 +354,19 @@ line_tag() {
   line_steps_after_tag
 }
 
+# line_dropped_lines <dir> — what the rebuild took out of the pages. A commit name does not show
+# which hand edit is gone.
+line_dropped_lines() {
+  local out
+  out="$(git diff --no-color --no-ext-diff --no-textconv -U0 -- "$1" | awk '
+    /^diff --git / { file = $NF; sub(/^b\//, "", file); hunk = 0; named = 0; next }
+    /^@@/ { hunk = 1; next }
+    hunk && /^-./ { if (!named) { print "  " file ":"; named = 1 } print "    " $0 }')" || return 1
+  [[ -n "$out" ]] || return 0
+  echo "Lines that the rebuild removed. Some are what the patch changed; carry a hand edit among them over:"
+  printf '%s\n' "$out"
+}
+
 # line_docs — the port to main. The line's docs version is a copy of docs/ at its tag, so it is
 # rebuilt from the patch tag: that carries the banner, the install pins and the pages together.
 # Leaves the result uncommitted, because it drops hand edits made to the snapshot since.
@@ -381,7 +394,7 @@ line_docs() {
   echo "Commits that changed ${dir}. The rebuild drops any edit made to the pages by hand; carry over what still applies:"
   git log --format='  %h %s' -- "$dir"
   (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/snapshot-from-tag.mjs "$tag" "$slug" --replace) \
-    && line_py port "$LINE" "$tag" || {
+    && line_dropped_lines "$dir" && line_py port "$LINE" "$tag" || {
       echo "Error: the port stopped partway. See git status; restore docs-site and CHANGELOG.md before running it again." >&2; return 1; }
   # What the site root would show. A page that is missing counts as wrong.
   for f in "index:**${tag#v}** is the current stable release" "index:/releases/${tag}" "getting-started/installation:APP_VERSION=${tag}"; do

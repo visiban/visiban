@@ -1323,7 +1323,13 @@ if grep -qxF "$TAG" <<<"$(git tag)"; then
 fi
 refuse_if_published "${RELEASE_REMOTE:-origin}" "$TAG" || exit 1
 check_latest_not_drifted || exit 1
-security_deferred_gate_for_tag "$STABLE" "$TAG" || exit 1
+if [[ -n "$LINE" && "$LINE_STAGE" == plan ]]; then
+  # A line's dry run commits nothing, and /patch starts with it: list the issues and print the plan.
+  security_deferred_gate_for_tag "$STABLE" "$TAG" 2>&1 | sed 's/^Error:/WARN:/' \
+    || echo "WARN: only this dry run goes on. Every other stage refuses ${TAG} until the security::deferred gate passes." >&2
+else
+  security_deferred_gate_for_tag "$STABLE" "$TAG" || exit 1
+fi
 # Resolve the roll-up summary before branching so a missing/blank one stops the
 # cut with nothing to clean up (#1995).
 RELEASE_SUMMARY_TEXT="$(resolve_release_summary "$VERSION" "$SUMMARY_FILE")" || exit 1
