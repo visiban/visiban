@@ -2232,9 +2232,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       await deleteComment(board.id, card.id, commentId);
       setComments((prev) => prev.filter((x) => x.id !== commentId));
       setConfirmDeleteCommentId(null);
-    } catch {
+    } catch (err) {
       // Keep the prompt open so the user can retry or Cancel; never leave it stuck.
-      setCommentDeleteError("Failed to delete comment. Please try again.");
+      // With the card closed there is no prompt, so a toast says it instead (#3528).
+      if (!mountedRef.current) reportActionFailure("Comment not deleted", err);
+      else setCommentDeleteError("Failed to delete comment. Please try again.");
     } finally {
       setDeletingCommentId(null);
     }

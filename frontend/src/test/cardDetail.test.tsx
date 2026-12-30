@@ -7736,6 +7736,34 @@ describe('CardDetail — a card action that fails after the card closed (#3528)'
     expect(screen.queryByText(/Comment edit not saved/)).not.toBeInTheDocument()
   })
 
+  const startCommentDelete = async (d: ReturnType<typeof deferred>) => {
+    const { getCardComments, deleteComment } = await api()
+    const comment = { id: 1, author: fakeUser, body: 'Helo', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null }
+    vi.mocked(getCardComments).mockResolvedValueOnce([comment] as never)
+    vi.mocked(deleteComment).mockImplementationOnce(() => d.promise)
+    rememberCardDetailTab('comments')
+    const view = open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    return view
+  }
+
+  it('comment delete: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await startCommentDelete(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('Comment not deleted')
+  })
+
+  it('comment delete: an open card keeps only the inline line', async () => {
+    const d = deferred()
+    await startCommentDelete(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Failed to delete comment. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText(/Comment not deleted/)).not.toBeInTheDocument()
+  })
+
   const related = { id: 900, direction: 'blocked_by', card: { id: 42, uid: 'u42', title: 'Provision cluster', column: 10, archived: false } }
   const startRelation = async (kind: 'add' | 'remove', d: ReturnType<typeof deferred>) => {
     const { getCardRelations, addCardRelation, deleteCardRelation, searchCards } = await api()
