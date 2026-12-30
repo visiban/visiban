@@ -62,6 +62,11 @@ PY
   */issues\?*) echo '[]' ;;
   */merge_requests\?*state=merged*labels=*) file mrs_labeled.json ;;
   */merge_requests\?*state=opened*) file mrs_opened.json ;;
+  */pipelines\?scope=tags*) file tag_pipelines.json ;;
+  */pipelines/8/jobs*) cat "$ST/tag_jobs.json" ;;
+  */releases\?*) file releases.json ;;
+  */merge_requests\?*state=all*source_branch=*) file mrs_branch.json ;;
+  */pipelines/6/jobs*) cat "$ST/status_jobs.json" ;;
   */merge_requests/77) cat "$ST/mr.json" ;;
   */merge_requests/77/versions*) cat "$ST/versions.json" ;;
   */pipelines\?*source=merge_request_event*) file pipelines.json ;;
@@ -505,6 +510,77 @@ g push -q origin later:main; tool candidates 9.8
 ok "a security-labeled issue with only a test commit cannot be judged" says "so the fix may name no issue"
 ok "it is listed as cannot tell" grep -q '#110' <<<"$(sed -n '/^## cannot tell/,/^## open/p' <<<"$OUT")"
 ok "and is not in a group that may be left out" silent "- #110 title of 110  ["
+
+# ─── Status: which stage comes next ──────────────────────────────────────────
+status_is() { # <description> <stage>  — and it writes nothing, not even a fetch
+  local cfg after; BEFORE="$(refs)"; : > "$ST/calls"; cfg="$(cat "$R/.git/config"; ls "$R/.git/FETCH_HEAD" 2>/dev/null || true)"
+  line --status
+  after="$(cat "$R/.git/config"; ls "$R/.git/FETCH_HEAD" 2>/dev/null || true)"
+  ok "status: $1" grep -qx "stage: $2" <<<"$OUT"
+  ok "status writes nothing ($1)" no_writes
+  ok "not even to the clone's own files ($1)" [ "$cfg" = "$after" ]
+}
+ready() { g config branch.chore/release-9.8.2.visibanPatchReady "$(g rev-parse chore/release-9.8.2)"; }
+tagged() { # <tag> <pipeline status> <guard status>  — what GitLab holds about a tag
+  echo "[{\"id\":8,\"sha\":\"$(g rev-parse "$1^{commit}")\",\"status\":\"$2\"}]" > "$ST/tag_pipelines.json"
+  echo "[{\"name\":\"release-main-pipeline-guard\",\"status\":\"$3\"}]" > "$ST/tag_jobs.json"
+}
+finished() { tagged "$1" success success; echo "[{\"tag_name\":\"$1\"}]" > "$ST/releases.json"; }
+port() { # <tag> <base>  — main with that patch's docs version and changelog section
+  g checkout -q -B port "$2"
+  sed -i.bak "s/\(slug: 'v9.8'.*tag: '\)[^']*/\1$1/" "$R/docs-site/docs-versions.mjs"; rm "$R/docs-site/docs-versions.mjs.bak"
+  grep -q "^## \[${1#v}\]" "$R/CHANGELOG.md" || printf '\n## [%s] — 2000-01-04\n' "${1#v}" >> "$R/CHANGELOG.md"
+  g commit -qam "port $1" --allow-empty; g push -q origin port:main; g checkout -q main
+}
+base_new() { new; finished v9.8.1; port v9.8.1 origin/main; }
+new; finished v9.8.1; status_is "the newest patch is not ported" docs
+base_new; status_is "no patch branch, fixes waiting on main" patch
+base_new; g branch -q chore/release-9.8.2 v9.8.1; g config branch.chore/release-9.8.2.visibanPatchReady "$BASE"
+status_is "a branch with nothing on it" patch
+base_new; patch; status_is "a branch that /patch has not finished" patch
+ready; status_is "a finished branch" prepare
+ok "it names the worktree" says "worktree: "
+g commit -q --allow-empty -m more; status_is "a commit added after /patch finished" patch
+base_new; patch; line; HEAD_SHA="$(g rev-parse HEAD)"; status_is "a prepared branch" push
+line --push; status_is "pushed, with no merge request" push
+mr() { echo "[{\"iid\":77,\"state\":\"$1\",\"sha\":\"$2\"}]" > "$ST/mrs_branch.json"; }
+pipe() { # <pipeline status> <job status>
+  echo "{\"head_pipeline\":{\"id\":6,\"sha\":\"$HEAD_SHA\",\"status\":\"$1\"}}" > "$ST/mr.json"
+  echo "[{\"name\":\"lint\",\"status\":\"$2\"}]" > "$ST/status_jobs.json"
+}
+mr opened "$HEAD_SHA"; echo '{"head_pipeline":null}' > "$ST/mr.json"; status_is "no pipeline yet" pipeline
+pipe running running; status_is "a running pipeline" pipeline
+pipe success failed; status_is "a failed job that the pipeline allows" pipeline-failed
+ok "which is named" says "lint"
+pipe success success; status_is "a green merge request" merge
+pipe skipped success; line --status; ok "status: an unexpected pipeline state stops it" failed
+ok "with no stage" silent "stage: "
+pipe success success; touch "$ST/api_fail"; line --status; rm "$ST/api_fail"; ok "status: a GitLab error stops it" failed
+ok "with no stage (GitLab)" silent "stage: "
+mr merged "$HEAD_SHA"; line --status; ok "status: merged without the commit in release/9.8 stops" says "was it squashed or rebased"
+git -C "$W/origin.git" update-ref refs/heads/release/9.8 "$HEAD_SHA"; branch_json true false false
+status_is "a merged merge request" tag
+g checkout -q main; g tag v9.8.2 "$HEAD_SHA"; g push -q origin v9.8.2
+rm "$ST/releases.json"
+tagged v9.8.2 running running; status_is "the tag pipeline is running, and no next patch is begun" tag-pipeline
+tagged v9.8.2 failed failed; status_is "a refused tag" refused
+ok "which points at the recovery" says "Recovering a refused patch release"
+ok "and names the refused number" says "version: 9.8.2"
+ok "and proposes no later one" silent "9.8.3"
+tagged v9.8.2 failed skipped; status_is "a guard that never ran" refused
+tagged v9.8.2 failed success; status_is "a publish job that failed" tag-failed
+tagged v9.8.2 success success; status_is "no GitLab Release" release
+finished v9.8.2; status_is "published, not ported" docs
+ok "of the patch just tagged, although its branch is still there" says "previous: v9.8.2"
+echo '[]' > "$ST/tag_pipelines.json"; line --status; ok "status: a tag with no pipeline stops it" says "lists no tag pipeline"
+ok "with no stage (tag)" silent "stage: "
+finished v9.8.2; touch "$ST/fail_on"; echo releases > "$ST/fail_on"; line --status; rm "$ST/fail_on"
+ok "status: releases that cannot be read stop it" failed
+g branch -q -D chore/release-9.8.2
+port v9.8.2 origin/main; status_is "finished, with fixes still only on main" patch
+# main holds nothing but the line and its port.
+g checkout -q -B clean v9.8.2; git -C "$W/origin.git" update-ref refs/heads/main "$(g rev-parse v9.8.2)"; g fetch -q origin
+port v9.8.2 v9.8.2; status_is "finished, with nothing new to patch" done
 
 # ─── The port to main ────────────────────────────────────────────────────────
 new; g checkout -q -b docs/port origin/main

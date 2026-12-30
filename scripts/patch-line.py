@@ -12,6 +12,7 @@ command that writes is `port`, and it edits two files in the working tree.
     patch-line.py docs-deploy-check          refuse a .gitlab-ci.yml that deploys docs on a tag
     patch-line.py tag-jobs                   the CI jobs that a tag runs, here against main
     patch-line.py lock-changes <tag>         backend lock changes since the tag, major jumps first
+    patch-line.py status <X.Y>               which stage of the patch comes next; writes nothing
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
     patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
@@ -740,6 +741,148 @@ def cmd_tag_jobs() -> str:
     return "\n".join(out)
 
 
+_RUNNING = ("created", "waiting_for_resource", "preparing", "pending", "running", "scheduled", "canceling")
+
+
+def is_ancestor(old: str, new: str) -> bool:
+    have_commit(old)
+    have_commit(new)
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", old, new], capture_output=True)
+    if r.returncode not in (0, 1):
+        raise Stop(f"git could not compare {old[:9]} with {new[:9]}")
+    return r.returncode == 0
+
+
+def pipeline_stage(iid: int, head: str) -> tuple[str, str]:
+    """The stage of an open merge request whose head is `head`."""
+    pipeline = api_object(f"projects/:id/merge_requests/{iid}").get("head_pipeline")
+    if pipeline is None or pipeline.get("sha") != head:
+        return "pipeline", f"!{iid} has no pipeline for {head[:9]} yet"
+    jobs = api_list(f"projects/:id/pipelines/{int(pipeline['id'])}/jobs?per_page=100")
+    states = [pipeline.get("status")] + [j.get("status") for j in jobs]
+    bad = sorted(j.get("name", "?") for j in jobs if j.get("status") in ("failed", "canceled"))
+    if bad or states[0] in ("failed", "canceled"):
+        return "pipeline-failed", f"!{iid}, pipeline {pipeline['id']}: {', '.join(bad) or states[0]}"
+    if any(s in _RUNNING for s in states):
+        return "pipeline", f"!{iid}, pipeline {pipeline['id']} is still running"
+    if states[0] != "success" or not jobs:
+        raise Stop(f"pipeline {pipeline['id']} of !{iid} is {states[0]!r} with {len(jobs)} job(s), which is not expected")
+    return "merge", f"!{iid} is green. The user merges it, without squash and without rebase"
+
+
+def ported(line: str, tag: str) -> bool:
+    """Whether main has the docs version and the changelog section of a patch."""
+    main = remote_refs("refs/heads/main").get("refs/heads/main")
+    if not main:
+        raise Stop(f"no main branch on {remote()}")
+    have_commit(main)
+    versions = git("show", f"{main}:docs-site/docs-versions.mjs")
+    entry = re.findall(rf"\{{ slug: 'v{re.escape(line)}',[^}}\n]*tag: '(v[^']*)'", versions)
+    if len(entry) != 1:
+        raise Stop(f"docs-versions.mjs on main does not list v{line} exactly once")
+    return entry[0] == tag and bool(section(git("show", f"{main}:CHANGELOG.md"), tag[1:]))
+
+
+_GUARD = "release-main-pipeline-guard"
+_RECOVER = "docs/maintainers/known-ci-failures.md, \"Recovering a refused patch release\""
+
+
+def unfinished(line: str, tag: str) -> tuple[str, str] | None:
+    """What the newest tag of the line still lacks, or None when it is finished.
+
+    A later patch must not start before that: a tag that was refused is rebuilt under the same number.
+    """
+    commit = git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}").strip()
+    # By commit too: a tag that was deleted and made again leaves its old pipelines behind.
+    runs = [p for p in api_list(f"projects/:id/pipelines?scope=tags&ref={urllib.parse.quote(tag, safe='')}&per_page=100")
+            if p.get("sha") == commit]
+    if not runs:
+        raise Stop(f"GitLab lists no tag pipeline for {tag}, so it cannot be told whether it was published")
+    run_id = max(int(p["id"]) for p in runs)
+    state = next(p.get("status") for p in runs if int(p["id"]) == run_id)
+    jobs = api_list(f"projects/:id/pipelines/{run_id}/jobs?per_page=100")
+    guard = [j.get("status") for j in jobs if j.get("name") == _GUARD]
+    failed = state in ("failed", "canceled")
+    if guard and (guard[0] in ("failed", "canceled") or (failed and guard[0] != "success")):
+        return "refused", (f"{_GUARD} of {tag} did not pass (pipeline {run_id}), so it is not published. Retry the job, or "
+                           f"follow {_RECOVER}. That reuses the number: do not start the next one")
+    if state in _RUNNING:
+        return "tag-pipeline", f"the tag pipeline {run_id} of {tag} is still running"
+    if not guard or guard[0] != "success" or state not in ("success", "manual", "failed", "canceled"):
+        raise Stop(f"tag pipeline {run_id} of {tag} is {state!r} and its {_GUARD} is {guard or 'missing'}, which is not expected")
+    if failed:
+        return "tag-failed", f"the tag pipeline {run_id} of {tag} failed after the guard passed; retry what failed"
+    if not any(r.get("tag_name") == tag for r in api_list("projects/:id/releases?per_page=100")):
+        return "release", (f"{tag} has no GitLab Release. Create it: glab release create {tag} --name {tag} "
+                           "--notes-file <its CHANGELOG.md section>")
+    if tag.rsplit(".", 1)[1] != "0" and not ported(line, tag):
+        return "docs", f"{tag} is published and main does not have its docs and changelog yet"
+    return None
+
+
+def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
+    branch, target = f"chore/release-{version}", f"release/{line}"
+    head = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}", ok=(0, 1)).strip()
+    there = remote_refs(f"refs/heads/{branch}").get(f"refs/heads/{branch}")
+    if not head:
+        if there:
+            raise Stop(f"{branch} is on {remote()} and not in this clone; run: git fetch {remote()} {branch}:{branch}")
+        rows = [r for r in collect(line)["candidates"] if r["state"] != ON_LINE]
+        if not rows:
+            return "done", (f"{prev} is finished and main has no fix that the line lacks. Image and lock file scans "
+                            "are not part of this; /patch runs them")
+        return "patch", f"there is no {branch}; {len(rows)} candidate(s) are not on the line, which /patch lists"
+    tip = cmd_release_branch(line, prev)
+    if not is_ancestor(prev, head):
+        raise Stop(f"{branch} is not built on {prev}")
+    version_file = git("show", f"{head}:frontend/package.json")
+    prepared = f'"version": "{version}"' in version_file and bool(section(git("show", f"{head}:CHANGELOG.md"), version))
+    if not prepared:
+        ready = git("config", "--get", f"branch.{branch}.visibanPatchReady", ok=(0, 1)).strip()
+        if ready == head and head != git("rev-parse", f"{prev}^{{commit}}").strip():
+            return "prepare", f"/patch finished {branch} at {head[:9]}"
+        return "patch", f"/patch has not finished {branch} as it is now, at {head[:9]}"
+    mrs = api_list(f"projects/:id/merge_requests?scope=all&state=all&per_page=100"
+                   f"&source_branch={urllib.parse.quote(branch, safe='')}&target_branch={urllib.parse.quote(target, safe='')}")
+    if not all(isinstance(m.get("iid"), int) and m.get("state") in ("opened", "closed", "merged", "locked") for m in mrs):
+        raise Stop("GitLab returned a merge request without its number or a known state")
+    merged = [m for m in mrs if m["state"] == "merged" and m.get("sha") == head]
+    if merged:
+        have_commit(tip)
+        if not is_ancestor(head, tip):
+            raise Stop(f"!{merged[0]['iid']} is merged, but {head[:9]} is not in {target}; was it squashed or rebased?")
+        return "tag", f"!{merged[0]['iid']} is merged. --tag checks its pipeline again"
+    have_commit(tip)
+    if git("rev-parse", f"{tip}^{{tree}}") != git("rev-parse", f"{prev}^{{tree}}"):
+        if os.environ.get("RELEASE_ALLOW_EXTRA_LINE_COMMITS") != "1":
+            raise Stop(f"{target} has changes that are not in {prev}, and no merged request has {head[:9]} as its head")
+    opened = [m for m in mrs if m["state"] == "opened"]
+    if len(opened) > 1:
+        raise Stop(f"more than one open merge request from {branch}")
+    if there and there != head and not is_ancestor(there, head):
+        raise Stop(f"{branch} on {remote()} has commits that this clone's branch lacks")
+    if not opened or there != head or opened[0].get("sha") != head:
+        return "push", f"{branch} at {head[:9]} is not all pushed, or has no open merge request"
+    return pipeline_stage(opened[0]["iid"], head)
+
+
+def cmd_status(line: str) -> str:
+    """Which stage comes next, from git and GET calls only."""
+    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+        raise Stop(f"this clone is shallow; run: git fetch --unshallow {remote()}")
+    prev, patch = line_tag(line)
+    version = f"{line}.{patch + 1}"
+    pending = unfinished(line, prev)
+    if pending:
+        version = prev[1:]  # the number in hand; no later one is proposed until it is finished
+    stage, why = pending or branch_stage(line, prev, version)
+    out = [f"stage: {stage}", f"version: {version}", f"previous: {prev}", why]
+    where = re.search(rf"^worktree (.*)\n(?:(?!worktree ).+\n)*?branch refs/heads/chore/release-{re.escape(version)}$",
+                      git("worktree", "list", "--porcelain"), re.M)
+    out.append(f"worktree: {where[1] if where else 'none'}")
+    return "\n".join(out)
+
+
 def cmd_open_mr(line: str, version: str) -> str:
     mrs = api_list("projects/:id/merge_requests?scope=all&state=opened&per_page=100"
                    f"&source_branch={urllib.parse.quote(f'chore/release-{version}', safe='')}"
@@ -1022,7 +1165,7 @@ def _self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
-    commands = {"next": (cmd_next, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
+    commands = {"next": (cmd_next, 1), "status": (cmd_status, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
                 "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2), "docs-deploy-check": (cmd_docs_deploy_check, 0),
                 "tag-jobs": (cmd_tag_jobs, 0), "lock-changes": (cmd_lock_changes, 1)}
     try:

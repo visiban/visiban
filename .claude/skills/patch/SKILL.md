@@ -8,7 +8,8 @@ argument-hint: "<X.Y> [--security]"
 
 Prepare the contents of the next patch of the release line named in `$ARGUMENTS`, for example `1.3`.
 If no line was given, ask. This skill ends with a local branch. `/release <X.Y> patch` cuts it, and
-only the user can start that.
+only the user can start that. That command also runs this skill when the branch is missing or
+unfinished, and then carries on by itself. Never start a release from here.
 
 It is not a `/wave` option, because `/wave` branches from `main` and a patch starts at a release tag.
 
@@ -143,6 +144,9 @@ Work in a worktree of its own. The branch starts at the **last stable tag**, nev
 git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1)>
 ```
 
+If the branch is already there, an earlier run was interrupted or something was added since: go on in
+its worktree, and check what it holds against the chosen list.
+
 1. **Backport** each chosen fix with `git cherry-pick -x <sha>`, oldest first. The trailer is how the
    next run knows that it is on the line. **One trailer per commit on `main`**, each on its own line with
    the full SHA, also when you combine several into one commit. No merge commits. If a fix has to be
@@ -224,6 +228,13 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
 
 ## Step 5 — Hand off
 
+When the branch is complete and its tests have run, record that, so that `release.sh --line --status`
+knows. A commit added later makes the record stale, on purpose.
+
+```bash
+git config branch.chore/release-<X.Y.Z>.visibanPatchReady "$(git rev-parse chore/release-<X.Y.Z>)"
+```
+
 Report:
 
 - the version, and the branch and worktree
@@ -238,6 +249,9 @@ Report:
   patch fixes"). Never add it yourself
 - what ran, and the result
 
-Then tell the user to run `/release <X.Y> patch`, with `--security` for a security patch.
-`release.sh --line <X.Y>` asks to confirm the release notes. Once the user has seen and approved them,
-run it with `-y`; never pass `-y` before that.
+Then hand off, depending on who called:
+
+- **The release skill invoked this one:** return to it and continue at its next stage. Do not ask the
+  user to type anything.
+- **The user ran `/patch`:** tell them to type `/release <X.Y> patch`, with `--security` for a security
+  patch. Do not run any stage of the release.

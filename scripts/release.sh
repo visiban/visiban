@@ -1228,6 +1228,7 @@ for arg in "$@"; do
       # shellcheck source=scripts/release-line.sh
       source "$(dirname "$0")/release-line.sh"
       line_parse_args "$@" || exit $?
+      if [[ "$LINE_STAGE" == status ]]; then line_py status "$LINE" || exit 1; exit 0; fi
       if [[ "$LINE_STAGE" == docs ]]; then line_docs || exit 1; exit 0; fi
       set -- "${LINE_ARGS[@]}"
       break

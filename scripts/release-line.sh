@@ -9,6 +9,7 @@
 # pushed, merged or tagged without a separate decision, and each reads the state
 # of the remote again:
 #
+#   release.sh --line X.Y --status    say which of these comes next; writes nothing
 #   release.sh --line X.Y --dry-run   name the version and print the steps
 #   release.sh --line X.Y             commit the version bumps and notes locally
 #   release.sh --line X.Y --push      push the branch, open the merge request
@@ -30,7 +31,7 @@ LINE_PREV_TAG=""
 LINE_ARGS=()
 
 line_usage() {
-  echo "Usage: release.sh --line X.Y [--dry-run | --push | --tag | --docs] [--security] [--go-ahead] [-y|--yes] [--summary-file <path>]" >&2
+  echo "Usage: release.sh --line X.Y [--status | --dry-run | --push | --tag | --docs] [--security] [--go-ahead] [-y|--yes] [--summary-file <path>]" >&2
 }
 
 line_py() { python3 "$(dirname "${BASH_SOURCE[0]}")/patch-line.py" "$@"; }
@@ -43,6 +44,7 @@ line_parse_args() {
     case "$1" in
       --line) [[ $# -ge 2 ]] || { line_usage; return 2; }; LINE="$2"; shift ;;
       --line=*) LINE="${1#--line=}" ;;
+      --status) LINE_STAGE=status; stages=$((stages + 1)) ;;
       --dry-run) LINE_STAGE=plan; stages=$((stages + 1)) ;;
       --push) LINE_STAGE=push; stages=$((stages + 1)) ;;
       --tag) LINE_STAGE=tag; stages=$((stages + 1)) ;;
@@ -66,7 +68,8 @@ line_parse_args() {
   next="$(line_py next "$LINE")" || return 1
   LINE_PREV_TAG="${next%%$'\t'*}"
   LINE_ARGS+=("${next#*$'\t'}")
-  echo "Line ${LINE}: the last stable release is ${LINE_PREV_TAG}; the next patch is v${next#*$'\t'}."
+  # --status says which number is in hand, which is the last tag's until that one is finished.
+  [[ "${LINE_STAGE:-}" == status ]] || echo "Line ${LINE}: the last stable release is ${LINE_PREV_TAG}; the next patch is v${next#*$'\t'}."
 }
 
 # line_is_security — true for a patch marked with --security, now or when it was prepared,

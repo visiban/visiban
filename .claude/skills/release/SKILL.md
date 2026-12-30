@@ -1,6 +1,6 @@
 ---
 name: release
-description: Create a Visiban release with version bumps, changelog rotation, and a docs version cut. `/release <X.Y> patch` cuts the patch that `/patch` prepared for a release line.
+description: Create a Visiban release with version bumps, changelog rotation, and a docs version cut. `/release <X.Y> patch` cuts a patch of a release line, running the `patch` skill first when nothing is prepared.
 disable-model-invocation: true
 argument-hint: "[version string, e.g. 1.2.0] | <X.Y> patch [--security]"
 ---
@@ -395,9 +395,37 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
 ## Cutting a patch from a release branch
 
 `/release <X.Y> patch [--security]`. Use this when the patch must not carry what `main` has merged
-since the release, for example `v1.3.1` after 1.4 work has landed. `/patch <X.Y>` runs first: it decides
-the contents and leaves `chore/release-X.Y.Z` in a worktree. If that branch does not exist, stop and
-tell the user to run it.
+since the release, for example `v1.3.1` after 1.4 work has landed. The user types this once. The same
+command also resumes after an interruption or after the merge.
+
+**Find the stage first**, and again after each step:
+
+```bash
+git fetch origin --tags
+scripts/release.sh --line X.Y --status
+```
+
+It reads git and GitLab and writes nothing. It reports what the newest tag of the line still lacks before
+anything about the next patch. If it fails, report what it says and stop.
+
+| `stage:` | What to do |
+|---|---|
+| `refused` | The newest tag was not published. Follow what it prints and "Recovering a refused patch release" in `docs/maintainers/known-ci-failures.md`, which reuses the number. Never start the next one |
+| `tag-pipeline` | Wait, then run `--status` again |
+| `tag-failed` | Show the failed jobs and fix or retry them, asking the user first |
+| `release` | Ask with AskUserQuestion, then create the GitLab Release it names |
+| `patch` | Invoke the `patch` skill with the Skill tool, with `X.Y` (and `--security`). It decides the contents and leaves `chore/release-X.Y.Z` in a worktree. Then run `--status` again. Do not ask the user to type `/patch`. If nothing was chosen, say that there is nothing to patch and stop |
+| `prepare` | Stage 2 |
+| `push` | Ask with AskUserQuestion, then stage 3 |
+| `pipeline` | Wait for the merge request's pipeline, then run `--status` again |
+| `pipeline-failed` | Show the failed jobs and fix the cause on the branch, with its entry in the dated section, then ask and `--push` again |
+| `merge` | Ask the user with AskUserQuestion to merge it, without squash and without rebase. Never merge it yourself. Run `--status` again once they say they have |
+| `tag` | Ask with AskUserQuestion, then stage 5 |
+| `docs` | Stage 6, unless a merge request for the port is already open |
+| `done` | Say that there is nothing new to patch, and stop. Image and lock file scans are not part of this: run the `patch` skill only if the user asks |
+
+With no `release/X.Y` yet, `--status` fails once a patch branch exists, and `--dry-run` says so before
+that: create it as described below.
 
 `scripts/release.sh --line X.Y` does the rest in separate stages. Run them **with the patch worktree as
 the working directory**, using the script from an up-to-date `main` checkout, because the line's own
@@ -410,6 +438,7 @@ is missing or not protected that way, and so does the tag pipeline's guard.
 
 | Stage | Command | What it does |
 |---|---|---|
+| any | `--status` | Says which stage comes next. Writes nothing |
 | 1 | `--dry-run` | Names the version, says which aliases move, checks the remote and prints every step. An open `security::deferred` issue is only a warning here; the other stages refuse. Changes nothing |
 | 2 | (none) | Rotates the changelog, sets every version, checks them, and commits **locally**. Needs `-y` after the notes are approved (Step 1c) |
 | 3 | `--push` | Pushes the branch and opens **one** merge request into `release/X.Y` |
@@ -417,7 +446,7 @@ is missing or not protected that way, and so does the tag pipeline's guard.
 | 5 | `--tag` | Checks the merged request and its pipeline, tags its **head commit**, pushes the tag, creates the GitLab Release |
 | 6 | `--docs` | On a new branch from `main`: ports the docs version and the changelog section |
 
-Get the user's go-ahead before stage 3 and again before stage 5. Each stage reads the remote again and
+Get the user's go-ahead with AskUserQuestion before stage 3 and again before stage 5. Each stage reads the remote again and
 stops if it is not as expected. Every stage except `--docs` also refuses a line whose CI deploys docs on a
 version tag.
 
