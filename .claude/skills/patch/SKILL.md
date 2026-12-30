@@ -24,6 +24,14 @@ It is not a `/wave` option, because `/wave` branches from `main` and a patch sta
 
 ```bash
 git fetch origin --tags
+git rev-parse --is-shallow-repository
+```
+
+If that prints `true`, say that you are fetching the full history, and run
+`git fetch --unshallow origin`. It only downloads history. If it fails, stop: a shallow clone cannot
+show what the line is missing. Then:
+
+```bash
 scripts/release.sh --line <X.Y> --dry-run
 ```
 
@@ -86,8 +94,11 @@ temporary one at the last stable tag:
 
 ```bash
 osv-scanner scan source --lockfile requirements.txt:backend/requirements.lock --lockfile frontend/package-lock.json
-trivy fs --scanners vuln --file-patterns 'pip:requirements\.lock' .
+bash -c 'unset "${!TRIVY_@}"; trivy fs --config /dev/null --ignorefile /dev/null --scanners vuln --file-patterns "pip:requirements\.lock" .'
 ```
+
+Run the `trivy` line as written. A bare `trivy fs` obeys `TRIVY_*` variables, a `trivy.yaml` and a
+`.trivyignore` in the tree, and any of them can hide findings without saying so.
 
 No scheduled scan files issues for a release line, so the tracker is no replacement for these scans. If a
 scanner is not installed or fails, say plainly that this source is unavailable, and ask whether to go on
