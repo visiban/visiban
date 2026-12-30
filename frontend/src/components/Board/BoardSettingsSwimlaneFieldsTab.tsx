@@ -182,6 +182,9 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const [fields, setFields] = useState<SwimlaneCustomFieldDefinition[]>(
     () => [...board.swimlane_custom_field_definitions].sort((a, b) => a.position - b.position)
   );
+  // Saves of different fields overlap, so a reply edits the latest list, never the one it was sent from (#3524).
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
   const [editingId, setEditingId] = useState<number | "new" | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
@@ -221,21 +224,30 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   };
   // One save of a field's Show at a time: a second pick while it is on its way could land first and be undone (#3524).
   const tierSaving = useRef(new Set<number>());
+  // True from a pick on a board with no tiers set until the server takes one.
+  const tiersUnstored = useRef(false);
   const setTier = async (def: SwimlaneCustomFieldDefinition, tier: LaneTier) => {
     if (tierSaving.current.has(def.id)) return;
     if (tierOf(def) === tier && def.band_visibility != null) return;
     if (tierBlockedReason(def, tier)) return;
-    const prev = fields;
+    const before = fieldsRef.current.find((f) => f.id === def.id)?.band_visibility ?? null;
+    if (unset) tiersUnstored.current = true;
     tierSaving.current.add(def.id);
     setTierError(null);
     if (unset && cap > (board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP)) setGrownCap(cap);
     commit(materializeLocal(fields, cap).map((f) => (f.id === def.id ? { ...f, band_visibility: tier } : f)));
     try {
       const updated = await updateSwimlaneCustomFieldDefinition(board.id, def.id, { band_visibility: tier });
-      commit(materializeLocal(prev, cap).map((f) => (f.id === def.id ? updated : f)));
+      tiersUnstored.current = false;
+      commit(fieldsRef.current.map((f) => (f.id === def.id ? updated : f)));
     } catch (err: unknown) {
-      commit(prev);
-      setGrownCap(0);
+      // Nothing was stored and this is the last save out: the board still has no tiers set.
+      const stillUnset = tiersUnstored.current && tierSaving.current.size === 1;
+      commit(fieldsRef.current.map((f) => {
+        if (stillUnset) return { ...f, band_visibility: null };
+        return f.id === def.id ? { ...f, band_visibility: before } : f;
+      }));
+      if (stillUnset) setGrownCap(0);
       const detail = (err as { response?: { data?: { band_visibility?: unknown } } })?.response?.data?.band_visibility;
       setTierError(Array.isArray(detail) ? String(detail[0]) : typeof detail === "string" ? detail : "Couldn't change where this field shows. Try again.");
     } finally {
@@ -279,6 +291,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
 
   const commit = (next: SwimlaneCustomFieldDefinition[]) => {
     const sorted = [...next].sort((a, b) => a.position - b.position);
+    fieldsRef.current = sorted;
     setFields(sorted);
     onFieldsUpdated(sorted);
   };

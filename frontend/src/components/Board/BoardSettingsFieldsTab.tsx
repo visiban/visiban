@@ -194,6 +194,10 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     () => [...board.custom_field_definitions].sort((a, b) => a.position - b.position)
   );
 
+  // Saves of different fields overlap, so a reply edits the latest list, never the one it was sent from (#3524).
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
+
   // Re-sync from the parent's board state when it changes for a reason other
   // than this component's own edits (e.g. another admin editing fields
   // concurrently — board.custom_field_definitions updates via the
@@ -228,6 +232,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
 
   const commit = (next: CustomFieldDefinition[]) => {
     const sorted = [...next].sort((a, b) => a.position - b.position);
+    fieldsRef.current = sorted;
     setFields(sorted);
     onFieldsUpdated(sorted);
   };
@@ -370,13 +375,12 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   };
 
   const savePin = async (def: CustomFieldDefinition, pinned: boolean) => {
-    const prev = fields;
-    const next = fields.map((f) => (f.id === def.id ? { ...f, show_on_card: pinned } : f));
     pinSaving.current.add(def.id);
-    setFields(next);
+    fieldsRef.current = fieldsRef.current.map((f) => (f.id === def.id ? { ...f, show_on_card: pinned } : f));
+    setFields(fieldsRef.current);
     try {
       const updated = await updateCustomFieldDefinition(board.id, def.id, { show_on_card: pinned });
-      commit(fields.map((f) => (f.id === def.id ? updated : f)));
+      commit(fieldsRef.current.map((f) => (f.id === def.id ? updated : f)));
     } catch {
       // The server may have refused on a stale count (#2193): say so and
       // re-sync, keeping the pre-click list only if the re-sync fails too.
@@ -384,7 +388,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       try {
         commit(await listCustomFieldDefinitions(board.id));
       } catch {
-        setFields(prev);
+        fieldsRef.current = fieldsRef.current.map((f) => (f.id === def.id ? { ...f, show_on_card: def.show_on_card } : f));
+        setFields(fieldsRef.current);
       }
     } finally {
       pinSaving.current.delete(def.id);
@@ -402,7 +407,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     try {
       unpinned = await updateCustomFieldDefinition(board.id, replaceId, { show_on_card: false });
       const pinned = await updateCustomFieldDefinition(board.id, newId, { show_on_card: true });
-      commit(fields.map((f) => (f.id === replaceId ? unpinned! : f.id === newId ? pinned : f)));
+      commit(fieldsRef.current.map((f) => (f.id === replaceId ? unpinned! : f.id === newId ? pinned : f)));
     } catch {
       setSwapError("Couldn't finish replacing the pinned field. The list now shows what is pinned; try again.");
       try {
@@ -411,7 +416,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         // Re-sync failed too: keep only what the server actually confirmed.
         if (unpinned) {
           const confirmed = unpinned;
-          commit(fields.map((f) => (f.id === replaceId ? confirmed : f)));
+          commit(fieldsRef.current.map((f) => (f.id === replaceId ? confirmed : f)));
         }
       }
     }

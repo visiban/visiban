@@ -1304,6 +1304,43 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
   }
 
+  it('keeps both fields\' picks on the page and the board when replies land in reverse (#3524)', async () => {
+    const a = makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: 'details' })
+    const b = makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: 'details' })
+    const land: (() => void)[] = []
+    mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => new Promise((resolve) => { land.push(() => resolve({ ...(id === 4 ? a : b), ...d })) }))
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([a, b])} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = (f: string) => within(screen.getByRole('radiogroup', { name: `Show ${f}` })).getByRole('radio', { name: 'Hidden' })
+    fireEvent.click(show('Aaa'))
+    fireEvent.click(show('Bbb'))
+    await act(async () => land[1]())
+    await act(async () => land[0]())
+    expect(show('Aaa')).toHaveAttribute('aria-checked', 'true')
+    expect(show('Bbb')).toHaveAttribute('aria-checked', 'true')
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(['hidden', 'hidden'])
+  })
+
+  it.each([
+    ['one of two refused keeps the other', [false, true], ['details', 'hidden']],
+    ['both refused on a board with no tiers leaves it with none', [false, false], [null, null]],
+  ])('%s (#3524)', async (_name, ok, stored) => {
+    const start = ok[1] ? 'details' as const : null
+    const defs = [makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: start }), makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: start })]
+    const land: (() => void)[] = []
+    mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => new Promise((resolve, reject) => {
+      land.push(() => (ok[id - 4] ? resolve({ ...defs[id - 4], ...d }) : reject(new Error('400'))))
+    }))
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = (f: string) => within(screen.getByRole('radiogroup', { name: `Show ${f}` })).getByRole('radio', { name: 'Hidden' })
+    fireEvent.click(show('Aaa'))
+    fireEvent.click(show('Bbb'))
+    await act(async () => land[0]())
+    await act(async () => land[1]())
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(stored)
+  })
+
   it('ignores a second Show pick until the first is saved, so the two cannot land in reverse (#3524)', async () => {
     const def = makeDef({ id: 4, name: 'Tier', band_visibility: 'details' })
     let land: () => void = () => {}

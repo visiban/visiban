@@ -223,6 +223,27 @@ describe("BoardSettingsFieldsTab (#371)", () => {
     await waitFor(() => expect(onFieldsUpdated).toHaveBeenCalledWith([pinned]));
   });
 
+  it.each([
+    ["both saved", true, [true, true]],
+    ["the first refused and the re-read failed", false, [false, true]],
+  ])("keeps two fields' pins when replies land in reverse, %s (#3524)", async (_name, firstOk, pins) => {
+    const defs = [makeDefinition({ id: 1, name: "Sprint" }), makeDefinition({ id: 2, name: "Cost", position: 1 })];
+    const land: (() => void)[] = [];
+    vi.mocked(boardsApi.updateCustomFieldDefinition).mockImplementation((_b, id) => new Promise((resolve, reject) => {
+      land.push(() => (id === 1 && !firstOk ? reject(new Error("400")) : resolve({ ...defs[id - 1], show_on_card: true })));
+    }));
+    vi.mocked(boardsApi.listCustomFieldDefinitions).mockRejectedValue(new Error("offline"));
+    const onFieldsUpdated = vi.fn();
+    render(<BoardSettingsFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={onFieldsUpdated} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pin Sprint to card face" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pin Cost to card face" }));
+    await act(async () => land[1]());
+    await act(async () => land[0]());
+    expect(screen.queryByRole("button", { name: /unpin Sprint/ }) !== null).toBe(pins[0]);
+    expect(screen.getByRole("button", { name: /unpin Cost/ })).toBeInTheDocument();
+    if (firstOk) expect(onFieldsUpdated.mock.lastCall?.[0].map((f: CustomFieldDefinition) => f.show_on_card)).toEqual(pins);
+  });
+
   it("ignores a second pin click until the first is saved, so the two cannot land in reverse (#3524)", async () => {
     const def = makeDefinition({ id: 1, name: "Sprint", show_on_card: false });
     let land: () => void = () => {};
