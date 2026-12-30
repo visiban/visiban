@@ -371,9 +371,9 @@ docs_patch_slug() {
 # docs version's snapshot (#2019). A patch release does not cut a version, but
 # `/` and `/vX.Y/` are built from the vX.Y snapshot, so its install pins must
 # name the patch: APP_VERSION on the installation page (also re-pinned in docs/
-# on every release), and the `--set ...image.tag=` pins that Kubernetes pages up
-# to v1.2 carry. docs/getting-started/kubernetes.md no longer has those (#3387),
-# so on a snapshot of the newer page the image.tag seds change nothing.
+# on every release), and the `--set ...image.tag=` pins that the Kubernetes and
+# zero-downtime upgrade pages up to v1.2 carry. Neither page in docs/ has those now
+# (#3387), so on a snapshot of the newer pages the image.tag seds change nothing.
 # Prints each file it rewrote, for `git add`.
 pin_docs_snapshot() {
   local dir="$1/getting-started" f
@@ -381,7 +381,7 @@ pin_docs_snapshot() {
     [ -f "$f" ] || continue
     sed_inplace "s|^APP_VERSION=.*|APP_VERSION=$2|" "$f"; printf '%s\n' "$f"
   done
-  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx"; do
+  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx" "$1"/administration/zero-downtime-upgrade.{md,mdx}; do
     [ -f "$f" ] || continue
     sed_inplace "s|backend\.image\.tag=v[^ ]*|backend.image.tag=$2|" "$f"
     sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=$2|" "$f"; printf '%s\n' "$f"
@@ -1199,13 +1199,17 @@ STUB
   snap="$tmp/2019-snap/v1.3"; mkdir -p "$snap/getting-started"
   printf 'x\nAPP_VERSION=v1.3.0\ny\n' > "$snap/getting-started/installation.md"
   printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nSet `backend.image.tag` too.\n' > "$snap/getting-started/kubernetes.mdx"
+  mkdir -p "$snap/administration"
+  printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nFrom 1.4 back to 1.3.0.\n' > "$snap/administration/zero-downtime-upgrade.md"
   changed="$(pin_docs_snapshot "$snap" v1.3.1)"
   if grep -qx 'APP_VERSION=v1.3.1' "$snap/getting-started/installation.md" \
     && grep -q 'backend.image.tag=v1.3.1 ' "$snap/getting-started/kubernetes.mdx" \
     && grep -q 'frontend.image.tag=v1.3.1$' "$snap/getting-started/kubernetes.mdx" \
     && grep -q 'Set `backend.image.tag` too.' "$snap/getting-started/kubernetes.mdx" \
-    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 2 ]]; then
-    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation and kubernetes pages"
+    && [[ "$(grep -c 'image.tag=v1.3.1' "$snap/administration/zero-downtime-upgrade.md")" == 2 ]] \
+    && grep -qx 'From 1.4 back to 1.3.0.' "$snap/administration/zero-downtime-upgrade.md" \
+    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 3 ]]; then
+    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation, kubernetes and zero-downtime upgrade pages"
   else
     echo "SELF-TEST FAILED: pin_docs_snapshot (changed: $changed)" >&2; rc=1
   fi

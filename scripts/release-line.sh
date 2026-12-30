@@ -195,6 +195,7 @@ line_check_branch() {
       return 1
     fi
   done
+  line_py docs-deploy-check || return 1
 }
 
 # line_check_prepared — HEAD carries this version's bumps and all of its notes.
@@ -357,7 +358,7 @@ line_tag() {
 # rebuilt from the patch tag: that carries the banner, the install pins and the pages together.
 # Leaves the result uncommitted, because it drops hand edits made to the snapshot since.
 line_docs() {
-  local tag="$LINE_PREV_TAG" slug="v${LINE}" remote="${RELEASE_REMOTE:-origin}" main here dir f
+  local tag="$LINE_PREV_TAG" slug="v${LINE}" remote="${RELEASE_REMOTE:-origin}" main here dir f stale
   dir="docs-site/src/content/docs/${slug}"
   if [[ "$tag" == *.0 ]]; then
     echo "Error: ${tag} is the line's newest release and is not a patch; there is nothing to port" >&2
@@ -389,6 +390,14 @@ line_docs() {
       return 1
     fi
   done
+  # Older lines also pin the images on these pages.
+  stale="$(grep -E 'image\.tag=v[0-9]' "$dir"/getting-started/kubernetes.md* "$dir"/administration/zero-downtime-upgrade.md* 2>/dev/null \
+    | grep -vF -- "image.tag=${tag}" || true)"
+  if [[ -n "$stale" ]]; then
+    echo "Error: the rebuilt ${dir} still pins another release than ${tag}:" >&2
+    sed 's/^/  /' <<<"$stale" >&2
+    return 1
+  fi
   echo ""
   echo "Ported ${tag} to ${here}, uncommitted. Review git diff, run the docs-site build and checks (docs/maintainers/docs-site.md),"
   echo "commit, and open a merge request into main. It must merge before the next pre-release tag."

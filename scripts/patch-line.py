@@ -9,6 +9,8 @@ command that writes is `port`, and it edits two files in the working tree.
     patch-line.py release-branch <X.Y> <prev-tag>
                                              check the branch and tag; print the branch tip
     patch-line.py public-refs                refuse confidential issue numbers in stdin
+    patch-line.py docs-deploy-check          refuse a .gitlab-ci.yml that deploys docs on a tag
+    patch-line.py tag-jobs                   the CI jobs that a tag runs, here against main
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
     patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
@@ -36,8 +38,12 @@ SECURITY_LABELS = ("security", "security::deferred")
 ON_LINE, NOT_ON_LINE, CANNOT_TELL = "on the line", "not on the line", "cannot tell"
 _LINE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)")
 _STABLE = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
-_PICKED = re.compile(r"cherry[ -]picked from commit ([0-9a-f]{7,40})", re.I)
+# One trailer may name several commits: "picked from commits A, B and C".
+_PICKED = re.compile(r"cherry[ -]picked from commits?:?\s+([0-9a-f]{7,40}\b(?:(?:\s*[,&+]\s*(?:and\s+)?|\s+and\s+)"
+                     r"(?:commit\s+)?[0-9a-f]{7,40}\b)*)([^)\n]*)", re.I)
 _ADVISORY = re.compile(r"\b(?:CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b", re.I)
+# The same ids as they appear in file names too. Their digits are not issue numbers.
+_ADVISORY_ID = re.compile(r"(?<![0-9a-z])(?:(?:CVE|PYSEC)[-_]\d{4}[-_]\d+|GHSA(?:[-_][0-9a-z]{4}){3})(?![0-9a-z])", re.I)
 # owner/repo#N is another project's number, unless it is this one's.
 _REF = re.compile(r"(?<![&\w])([\w.-]+/[\w./-]+)?(?:[\w.-]*)#([1-9]\d{0,6})\b")
 _REF_URL = re.compile(r"visiban/visiban(?:/-)?/(?:issues|work_items)/([1-9]\d*)", re.I)
@@ -176,6 +182,7 @@ def cmd_release_branch(line: str, prev: str) -> str:
 
 def refs_in(text: str) -> set[int]:
     """The numbers of this project's issues named in `text`."""
+    text = _ADVISORY_ID.sub("x", text)
     found = {int(m[2]) for m in _REF.finditer(text) if m[1] is None or m[1].lower() == "visiban/visiban"}
     found |= {int(n) for rx in (_REF_URL, _REF_WORD) for n in rx.findall(text)}
     for slug in _FRAGMENT.findall(text):
@@ -183,8 +190,25 @@ def refs_in(text: str) -> set[int]:
     return found
 
 
+def name_numbers(name: str) -> set[int]:
+    """The bare numbers in a file name that may be issues."""
+    return {int(n) for n in _REF_NAME.findall(_ADVISORY_ID.sub("x", name))}
+
+
+def picked_from(message: str) -> dict[str, bool]:
+    """The commits that cherry-pick trailers name -> whether the whole commit came.
+
+    More text inside the parentheses ("..., the import part only)") says that it did not.
+    """
+    out: dict[str, bool] = {}
+    for shas, more in _PICKED.findall(message):
+        for sha in re.findall(r"\b[0-9a-f]{7,40}\b", shas, re.I):
+            out[sha.lower()] = out.get(sha.lower(), False) or not more.strip(" .")
+    return out
+
+
 def commits(*rev: str) -> dict[str, dict]:
-    """sha -> subject, message and security fragments written, for a range without merges."""
+    """sha -> subject, message, files and changelog fragments, for a range without merges."""
     out = {}
     log = git("log", "--no-merges", "--format=%x1e%H%x1f%s%x1f%B%x1f", "--name-status", *rev)
     for chunk in log.split("\x1e")[1:]:
@@ -192,7 +216,10 @@ def commits(*rev: str) -> dict[str, dict]:
         rows = [row.split("\t") for row in files.split("\n") if "\t" in row]
         fragments = [r[-1] for r in rows if r[0][0] != "D" and r[-1].startswith("changelog.d/")
                      and r[-1].endswith(".security.md")]
-        out[sha] = {"subject": subject, "body": body, "fragments": fragments}
+        fixed = [r[-1] for r in rows if r[0][0] in "AR" and r[-1].startswith("changelog.d/")
+                 and r[-1].endswith(".fixed.md")]
+        out[sha] = {"subject": subject, "body": body, "fragments": fragments, "fixed": fixed,
+                    "files": [name for r in rows for name in r[1:]]}
     return out
 
 
@@ -203,6 +230,72 @@ def patch_ids(shas) -> dict[str, str]:
     diff = git("show", "--no-color", "--no-ext-diff", "--no-textconv", *shas)
     pairs = (row.split() for row in git("patch-id", "--stable", stdin=diff).splitlines())
     return {sha: pid for pid, sha in pairs}
+
+
+# Files that are in no image, chart or compose install. Anything unknown counts as shipped.
+_NOT_SHIPPED = re.compile(
+    r"\.gitlab|\.claude/|docs/|docs-site/|changelog\.d/|[^/]+\.md$|(?:sonar-project\.properties|renovate\.json"
+    r"|\.gitleaks\.toml|\.hadolint\.yaml|\.trivyignore\.yaml|\.gitignore|\.gitattributes)$|frontend/(?:e2e|ui-conventions)/"
+    r"|(?:.*/)?(?:tests?/|test_[^/]*\.py$|[^/]*\.(?:test|spec)\.[jt]sx?$|(?:CLAUDE\.md|osv-scanner\.toml|\.coveragerc"
+    r"|\.test_durations)$)"
+    r"|scripts/(?:tests|fixtures|compat-baseline)/|scripts/(?:check|ci|sonar|cost|release|patch|pre-push|license"
+    r"|pip-audit|npm-audit|osv|fuzz|kaizen|main[-_]red|wait-for)[^/]*$")
+NO_SHIPPED_FILE, SONAR = "CI, tests, docs or tooling only", "Sonar findings"
+
+
+def group(found: dict[str, dict]) -> str | None:
+    """The group a candidate can be dismissed with, or None when it needs a decision of its own."""
+    if not found:
+        return None
+    if all(c["files"] and all(_NOT_SHIPPED.match(f) for f in c["files"]) for c in found.values()):
+        return NO_SHIPPED_FILE
+    if all(re.search(r"\bsonar", c["subject"], re.I) for c in found.values()):
+        return SONAR
+    return None
+
+
+_IMAGE_FILE = re.compile(r"(?:.*/)?Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|helm/visiban/values[^/]*\.yaml")
+
+
+def image_refs(name: str, text: str) -> set[str]:
+    """The images that a Dockerfile, compose file or values file uses, without this project's own."""
+    out, stages = set(), {"scratch"}
+    if "Dockerfile" in name.rsplit("/", 1)[-1]:
+        for ref, stage in re.findall(r"^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", text, re.M | re.I):
+            if ref not in stages:
+                out.add(ref)
+            stages.add(stage)
+        out |= {ref for ref in re.findall(r"^COPY\s.*?--from=(\S+)", text, re.M | re.I) if ":" in ref}
+    else:
+        out |= set(re.findall(r"^ *(?:- )?image: *[\"']?([^\s\"'#]+)", text, re.M))
+        pairs = re.findall(r"^( *)repository:\s*[\"']?([^\s\"'#]+).*\n(?:\1(?: *#.*)?\n|\1 *#.*\n|\s*\n)*\1tag:\s*[\"']?([^\s\"'#]*)",
+                           text, re.M)
+        out |= {f"{repository}:{tag}" for _, repository, tag in pairs}
+    # ${BASE_REGISTRY}/ is the same registry on both sides.
+    out = {re.sub(r"^\$\{?\w+\}?/", "", ref) for ref in out}
+    return {ref for ref in out if "visiban/visiban/" not in ref}
+
+
+def split_image(ref: str) -> tuple[str, str]:
+    path, slash, last = ref.rpartition("/")
+    name, colon, tag = last.partition(":")
+    return path + slash + name, tag if colon else "(no tag)"
+
+
+def base_images(line_rev: str, main_rev: str) -> list[dict]:
+    """Per file and image: the tags on the line and on main."""
+    seen: dict[tuple[str, str], dict[str, set]] = {}
+    for side, rev in (("line", line_rev), ("main", main_rev)):
+        any_here = False
+        for name in git("ls-tree", "-r", "--name-only", rev).splitlines():
+            if _IMAGE_FILE.fullmatch(name):
+                for image, tag in map(split_image, image_refs(name, git("show", f"{rev}:{name}"))):
+                    any_here = True
+                    seen.setdefault((name, image), {"line": set(), "main": set()})[side].add(tag)
+        if not any_here:
+            raise Stop(f"no base image found in the Dockerfiles, compose files or chart of {rev[:9]}")
+    return [{"file": f, "image": i, "line": sorted(t["line"]), "main": sorted(t["main"])}
+            for (f, i), t in sorted(seen.items())]
 
 
 def security_entries(changelog: str) -> list[str]:
@@ -234,15 +327,19 @@ def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, di
     """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`."""
     if not found:
         return CANNOT_TELL, "no commit on main names it"
-    picked = {p for c in line.values() for p in _PICKED.findall(c["body"])}
-    proof = {}
+    trailers = [t for c in line.values() for t in picked_from(c["body"]).items()]
+    proof, part = {}, False
     for sha in found:
-        if any(sha.startswith(p) for p in picked):
+        if any(whole and sha.startswith(p) for p, whole in trailers):
             proof[sha] = "cherry-pick trailer"
         elif ids.get(sha) in line_ids:
             proof[sha] = "same patch-id"
+        else:
+            part = part or any(sha.startswith(p) for p, _ in trailers)
     if len(proof) == len(found):
         return ON_LINE, ", ".join(sorted(set(proof.values())))
+    if part:
+        return CANNOT_TELL, "a cherry-pick trailer names it with a restriction, so only a part of it may be on the line"
     if proof:
         return CANNOT_TELL, f"{len(proof)} of {len(found)} commits are on the line"
     subjects = {c["subject"] for c in found.values()}
@@ -281,14 +378,16 @@ def collect(line: str) -> dict:
         for n in numbers:
             add(f"#{n}", signal, n, shas)
 
-    # 1. Labels on the tracker.
+    # 1. Labels on the tracker. An open issue needs a decision too: its fix may already be on main.
     cut = urllib.parse.quote(since)
     open_issues = []
     for label in SECURITY_LABELS:
         for issue in api_list(f"projects/:id/issues?scope=all&state=all&labels={label}&updated_after={cut}&per_page=100"):
             if issue.get("state") == "closed" and (issue.get("closed_at") or "9") >= since[:10]:
                 add_numbers([issue["iid"]], f"label {label} on a closed issue")
-        open_issues += api_list(f"projects/:id/issues?scope=all&state=opened&labels={label}&per_page=100")
+        for issue in api_list(f"projects/:id/issues?scope=all&state=opened&labels={label}&per_page=100"):
+            open_issues.append(issue["iid"])
+            add_numbers([issue["iid"]], f"label {label} on an open issue")
     for mr in api_list("projects/:id/merge_requests?scope=all&state=merged&target_branch=main&labels=security"
                        f"&updated_after={cut}&per_page=100"):
         merge = mr.get("merge_commit_sha") or mr.get("squash_commit_sha") or mr.get("sha")
@@ -332,6 +431,17 @@ def collect(line: str) -> dict:
         elif entry[:60] not in fragment_text:
             add(f"entry: {entry[:60]}", "Security entry in CHANGELOG.md", None, (), entry)
 
+    # 5. Ordinary bug fixes: not a security signal, so they are listed apart from the rest.
+    security = set(found)
+    for sha, c in on_main.items():
+        for path in c["fixed"]:
+            text = re.sub(r"^- ", "", git("show", f"{sha}:{path}").strip())
+            numbers = refs_in(path) or set(sorted(refs_in(text))[:1])
+            if not numbers:
+                add(path, "bug fix changelog fragment", None, [sha], text.split("\n")[0][:100])
+            for n in numbers:
+                add(f"#{n}", "bug fix changelog fragment", n, [sha])
+
     # Every commit on main that names a candidate issue belongs to it.
     for sha, c in on_main.items():
         for n in refs_in(c["body"]):
@@ -347,7 +457,8 @@ def collect(line: str) -> dict:
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
         state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids)
-        row = {"id": key, "state": state, "why": why, "signals": sorted(c["signals"])}
+        row = {"id": key, "kind": "security" if key in security else "bug fix", "state": state, "why": why,
+               "open": c["number"] in open_issues, "group": group(shas), "signals": sorted(c["signals"])}
         issue = facts.get(c["number"]) if c["number"] else None
         if c["number"] and (issue is None or issue["confidential"]):
             # Number only: no title, and no commit subject that would stand in for one.
@@ -363,14 +474,9 @@ def collect(line: str) -> dict:
         rows.append(row)
     order = {NOT_ON_LINE: 0, CANNOT_TELL: 1, ON_LINE: 2}
     rows.sort(key=lambda r: (order[r["state"]], r["id"]))
-    still_open = {i["iid"]: i for i in open_issues}
     return {
         "line": line, "previous_tag": prev, "main": main, "since": base,
-        "release_branch": refs.get(branch_ref), "candidates": rows,
-        "open_security_issues": [
-            {"id": f"#{n}", "title": None if i.get("confidential") is not False else i.get("title")}
-            for n, i in sorted(still_open.items())
-        ],
+        "release_branch": refs.get(branch_ref), "candidates": rows, "base_images": base_images(tips[-1], main),
     }
 
 
@@ -392,36 +498,81 @@ def cmd_candidates(line: str, as_json: bool) -> str:
     data = collect(line)
     if as_json:
         return json.dumps(data, indent=2)
+    rows = data["candidates"]
+    unfixed = [r for r in rows if r["open"] and not r["commits"]]
+    bugs = [r for r in rows if r["kind"] == "bug fix"]
+    fixes = [r for r in rows if r["kind"] == "security" and r not in unfixed]
     out = [f"Line {line}: last stable tag {data['previous_tag']}, main at {data['main'][:9]}, "
            f"release/{line} {'at ' + data['release_branch'][:9] if data['release_branch'] else 'does not exist yet'}",
-           f"{len(data['candidates'])} candidate(s)"]
+           f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision."]
+
+    def label(r: dict) -> str:
+        text = r["title"] or ("" if r["visibility"] == "public" else f"({r['visibility']})")
+        return f"- {r['id']} {text}".rstrip()
+
+    def short(r: dict) -> str:
+        return f"{label(r)}  [{r['state']}] {' '.join(c['sha'][:9] for c in r['commits'][:4])}".rstrip()
+
     for state in (NOT_ON_LINE, CANNOT_TELL, ON_LINE):
-        rows = [r for r in data["candidates"] if r["state"] == state]
-        out += ["", f"## {state} ({len(rows)})"]
-        for r in rows:
-            label = r["title"] or ("" if r["visibility"] == "public" else f"({r['visibility']})")
-            out.append(f"- {r['id']} {label}".rstrip())
+        here = [r for r in fixes if r["state"] == state]
+        out += ["", f"## {state} ({len(here)})"]
+        for r in (r for r in here if not r["group"]):
+            out.append(label(r))
             out.append(f"    found by: {'; '.join(r['signals'])}. {r['why']}")
             out += [f"    {c['sha'][:9]} {c.get('subject', '')}".rstrip() for c in r["commits"]]
-    out += ["", f"## open security issues ({len(data['open_security_issues'])})"]
-    out += [f"- {i['id']} {i['title'] or '(confidential)'}" for i in data["open_security_issues"]]
+        out += in_groups(here, short)
+    out += ["", f"## open security issues with no commit on main since the release ({len(unfixed)})",
+            "Each one needs a decision too: its fix may already be on main, under another number."]
+    out += [label(r) for r in unfixed]
+    out += ["", f"## bug fixes, choose ({len(bugs)})", "Not security candidates. From the `fixed` changelog fragments on main."]
+    out += [short(r) for r in bugs if not r["group"]] + in_groups(bugs, short)
+    out += ["", "## base images, line -> main", "The same tag can still be a newer image: a rebuild needs `--pull`."]
+    for i in data["base_images"]:
+        there, here = (", ".join(i[side]) or "not used" for side in ("main", "line"))
+        out.append(f"- {i['file']}: {i['image']} {here}" + (" (same)" if here == there else f" -> {there}"))
     return "\n".join(out)
+
+
+def in_groups(rows: list[dict], short) -> list[str]:
+    """The candidates that one reason may dismiss together, under a heading each."""
+    out = []
+    for name in (NO_SHIPPED_FILE, SONAR):
+        here = [r for r in rows if r["group"] == name]
+        if here:
+            out += [f"### {name} ({len(here)}): may be left out as a group, with one reason", *map(short, here)]
+    return out
 
 
 # ─── Checks around the push and the tag ──────────────────────────────────────
 
 
+def numbers_on_main() -> set[int]:
+    """The issue numbers that main already names in its log, its files or its file names."""
+    ref = f"refs/remotes/{remote()}/main"
+    main = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", ok=(0, 1)).strip()
+    if not main:
+        raise Stop(f"{remote()}/main cannot be read, so it is not known which numbers are public; run: git fetch {remote()}")
+    names = git("ls-tree", "-r", "--name-only", main)
+    # Colors in stylesheets and drawings look like references. Exit 1 is "no match".
+    lines = git("grep", "-hIiE", "-e", "#[1-9]|issue|work_items/", main, "--", ".", ":!*.css", ":!*.svg", ":!*.lock",
+                ":!*package-lock.json", ok=(0, 1))
+    return refs_in(git("log", "--format=%B", main)) | refs_in(lines) | refs_in(names) | name_numbers(names)
+
+
 def cmd_public_refs(text: str) -> str:
     """Refuse text that names a confidential issue, or one whose visibility cannot be read.
 
-    A line that starts with `file: ` is a file name, where a bare number counts too.
+    A line that starts with `file: ` is a file name, where a bare number counts too. A number
+    that main already names is public whatever its issue is, so it is reported and not refused.
     """
     allowed = {int(n) for n in re.findall(r"\d+", os.environ.get("RELEASE_PUBLIC_REFS", ""))}
     names = [row for row in text.splitlines() if row.startswith("file: ")]
-    numbers = (refs_in(text) | {int(n) for row in names for n in _REF_NAME.findall(row)}) - allowed
+    numbers = refs_in(text).union(*map(name_numbers, names)) - allowed
+    on_main = numbers_on_main()
     facts = issue_facts(numbers)
-    secret = [n for n in sorted(numbers) if n in facts and facts[n]["confidential"]]
-    unknown = [n for n in sorted(numbers) if n not in facts]
+    confidential = [n for n in sorted(numbers) if n in facts and facts[n]["confidential"]]
+    secret = [n for n in confidential if n not in on_main]
+    unknown = [n for n in sorted(numbers - on_main) if n not in facts]
     problems = []
     if secret:
         problems.append("confidential: " + ", ".join(f"#{n}" for n in secret))
@@ -431,7 +582,107 @@ def cmd_public_refs(text: str) -> str:
         raise Stop("the public text of this release names issues it must not (" + "; ".join(problems) + "). Rewrite the "
                    "commit that has it: a later commit does not take it out of the history that is pushed. Once you know that a number may be public, name it in "
                    'RELEASE_PUBLIC_REFS="<n> <n>"')
+    if confidential:
+        return (f"{len(numbers)} issue reference(s) checked. Confidential, but main already names them: "
+                + ", ".join(f"#{n}" for n in confidential) + ". Read what this patch says about them")
     return f"{len(numbers)} issue reference(s) checked, none confidential"
+
+
+# ─── The line's CI file ──────────────────────────────────────────────────────
+
+
+def ci_jobs(text: str) -> dict[str, str]:
+    """Top-level key -> its block, without comment lines."""
+    jobs, name = {}, None
+    for row in text.splitlines():
+        if not row.strip() or row.lstrip().startswith("#"):
+            continue
+        if not row[0].isspace():
+            name = row.partition(":")[0].strip("\"'")
+            jobs[name] = ""
+        if name is not None:
+            jobs[name] += row + "\n"
+    return jobs
+
+
+def with_parents(name: str, jobs: dict[str, str], seen: tuple = ()) -> list[str]:
+    """The job's block, then those of the jobs it extends, nearest first."""
+    block = jobs.get(name, "")
+    m = re.search(r"^ +extends:(.*(?:\n +- .*)*)", block, re.M)
+    parents = re.findall(r"[\w.][\w.-]*", m[1]) if m else []
+    return [block] + [b for p in parents if p not in seen for b in with_parents(p, jobs, (*seen, name))]
+
+
+def runs_on_tags(name: str, jobs: dict[str, str]) -> bool:
+    """Whether a version tag starts this job by itself. Rules that cannot be read count as yes."""
+    for block in with_parents(name, jobs):
+        m = re.search(r"^( +)(rules|only|except):(.*)\n((?:\1 .*\n|\1- .*\n)*)", block, re.M)
+        if m:
+            break
+    else:
+        return True
+    if m[2] == "only":
+        return bool(re.search(r"\btags\b", m[3] + m[4]))
+    if m[2] == "except":
+        return not re.search(r"\btags\b", m[3] + m[4])
+    if not m[4]:
+        return True  # an anchor or a reference
+    dash = re.match(r" *", m[4])[0]
+    for rule in re.split(rf"^{dash}- ", m[4], flags=re.M)[1:]:
+        when = re.search(r"\bwhen: *[\"']?(\w+)", rule)
+        starts = not when or when[1] not in ("never", "manual")
+        cond = re.search(r"\bif: *(.*)", rule)
+        if not cond:
+            return starts
+        if "CI_COMMIT_TAG" in cond[1]:
+            if starts:
+                return True
+            if when[1] == "never" and "&&" not in cond[1] and "null" not in cond[1] and "!~" not in cond[1]:
+                return False
+        elif starts and re.search(r"CI_PIPELINE_SOURCE *== *[\"']push", cond[1]) and "CI_COMMIT_BRANCH" not in cond[1]:
+            return True
+    return False
+
+
+def cmd_docs_deploy_check() -> str:
+    """A patch tag must not publish an old line's docs over the site.
+
+    `pages` may run on a tag when it reads docs-build's publish decision, which is `skip` for
+    any tag but the newest release.
+    """
+    jobs = ci_jobs(Path(".gitlab-ci.yml").read_text())
+    bad = [name for name in jobs if not name.startswith(".") and runs_on_tags(name, jobs) and (
+        name == "docs-deploy" or "mike deploy" in "".join(with_parents(name, jobs))
+        or (name == "pages" and "publish-decision" not in jobs[name]))]
+    if bad:
+        raise Stop(f".gitlab-ci.yml deploys docs on a version tag ({', '.join(bad)}), so the tag of this patch would replace "
+                   "the published docs site with this line's. Take the tag rule out of the job in the patch")
+    return ""
+
+
+SAFEGUARDS = {"github-release": ("--verify-tag", "--latest=false"), "helm-publish": ("check-chart-registry.sh --candidate",)}
+
+
+def cmd_tag_jobs() -> str:
+    """The jobs a version tag starts, in this working tree against main."""
+    main = git("rev-parse", "--verify", "--quiet", f"refs/remotes/{remote()}/main^{{commit}}", ok=(0, 1)).strip()
+    if not main:
+        raise Stop(f"{remote()}/main cannot be read; run: git fetch {remote()}")
+    sides = []
+    for text in (Path(".gitlab-ci.yml").read_text(), git("show", f"{main}:.gitlab-ci.yml")):
+        jobs = ci_jobs(text)
+        sides.append({n: "".join(with_parents(n, jobs)) for n, block in jobs.items()
+                      if re.search(r"^ +(?:script|extends|trigger):", block, re.M) and not n.startswith(".") and runs_on_tags(n, jobs)})
+    here, there = sides
+    differ = sorted(n for n in here.keys() & there.keys() if here[n] != there[n])
+    out = [f"{len(here)} job(s) run on a version tag here, {len(there)} on main."]
+    for what, names in (("differ from main", differ), ("only here", sorted(here.keys() - there.keys())),
+                        ("only on main", sorted(there.keys() - here.keys()))):
+        out.append(f"{what} ({len(names)}): {', '.join(names) or 'none'}")
+    lacks = [f"{job}: {word}" for job, words in SAFEGUARDS.items() for word in words
+             if word in there.get(job, "") and word not in here.get(job, "")]
+    out.append("safeguards of main that are missing here: " + ("; ".join(lacks) or "none"))
+    return "\n".join(out)
 
 
 def cmd_open_mr(line: str, version: str) -> str:
@@ -530,16 +781,49 @@ def _self_test() -> int:
           refs_in("acme/tool#21 &#39; #123abc docs/page.md#30") == set())
     check("a number in a file name counts, a migration number does not",
           _REF_NAME.findall("file: tests/test_import_1234.py a/fix-567.spec.ts 0042_card.py v1.3") == ["1234", "567"])
+    check("an advisory id holds no issue number", refs_in(
+        "changelog.d/GHSA-6746-7777-8888.security.md changelog.d/31-cve-2026-12345.security.md GHSA-1111-2222-3333 (#32)") == {31, 32}
+        and name_numbers("file: tests/test_cve_2026_12345.py a/ghsa-6746-abcd-1234.md b/PYSEC-2026-123.md fix-567.ts") == {567})
     a, b = "a" * 40, "b" * 40
     fix = {a: {"subject": "fix: x", "body": "fix: x (#5)"}}
     state = lambda line, ids=None, lids=(), found=fix: on_line_state(found, 5, line, ids or {}, set(lids))[0]  # noqa: E731
     check("a cherry-pick trailer proves it", state({b: {"subject": "s", "body": f"(cherry picked from commit {a})"}}) == ON_LINE)
+    lists = ("cherry picked from commits {} and {}", "cherry-picked from commits {}, {}", "cherry picked from commits: {}, and {}",
+             "cherry picked from commit {}\ncherry picked from commit {}")
+    check("a trailer may name several commits", all(picked_from(t.format(a, b[:9])) == {a: True, b[:9]: True} for t in lists)
+          and picked_from(f"cherry picked from commit {a} which fixes {b}") == {a: False})
+    check("a trailer for a part of a commit is `cannot tell`", all(
+        state({b: {"subject": "s", "body": f"(cherry picked from commits {a}{more})"}}) == CANNOT_TELL
+        for more in (" and 1234567, accounts files only", ",\nwithout the tests")))
     check("an equal patch-id proves it", state({}, {a: "p"}, ["p"]) == ON_LINE)
     check("the same issue on the line without proof is `cannot tell`", state({b: {"subject": "s", "body": "port (#5)"}}) == CANNOT_TELL)
     check("no commit on main is `cannot tell`", state({}, found={}) == CANNOT_TELL)
     two = {**fix, b: {"subject": "fix: y", "body": "fix: y (#5)"}}
     check("half of the commits on the line is `cannot tell`", state({}, {a: "p"}, ["p"], two) == CANNOT_TELL)
     check("no trace on the line is `not on the line`", state({}) == NOT_ON_LINE)
+    touched = lambda subject, *files: group({a: {"subject": subject, "files": list(files)}})  # noqa: E731
+    check("CI, test and docs changes and Sonar fixes are groups; a shipped or unknown file is not", [
+        touched("ci: x", ".gitlab-ci.yml", "scripts/check-x.sh", "backend/boards/tests/test_a.py", "docs/a.md", "frontend/src/A.test.tsx"),
+        touched("chore(sonar): x", "backend/boards/views.py"), touched("docs: x", "docs/a.md", "scripts/backup.sh"),
+        touched("ci: x", "some-new-file"), group({})] == [NO_SHIPPED_FILE, SONAR, None, None, None])
+    check("images are read from a Dockerfile, without stages or build arguments", image_refs("web/Dockerfile.prod",
+          "ARG R=docker.io\nFROM ${R}/node:1-alpine AS builder\nFROM --platform=x builder AS dev\nFROM nginx\nCOPY --from=busybox:2 a b\n"
+          "COPY --from=builder a b\n") == {"node:1-alpine", "nginx", "busybox:2"})
+    check("and from compose and chart values", image_refs("values.yaml",
+          'image: "db:1"\nx:\n  image:\n    repository: ghcr.io/visiban/visiban/backend\n    tag: "v1"\n  y:\n    repository: a/b\n'
+          '    # why\n    tag: "2"\n') == {"db:1", "a/b:2"})
+    check("an image tag is not a registry port", [split_image(i) for i in ("r:5000/a/b:1", "r:5000/a", "n:1@sha256:0")]
+          == [("r:5000/a/b", "1"), ("r:5000/a", "(no tag)"), ("n", "1@sha256:0")])
+    tag, main_only = "    - if: '$CI_COMMIT_TAG =~ /^v/'\n", "    - if: '$CI_COMMIT_BRANCH == \"main\"'\n"
+    on_tags = lambda body, more="": runs_on_tags("j", ci_jobs(f"j:\n  script: [x]\n{body}{more}"))  # noqa: E731
+    check("a job that a tag starts is found", all(map(on_tags, (
+        "  rules:\n" + tag, "  rules:\n" + main_only + tag + "      variables:\n        A: b\n", "", "  rules: *shared\n",
+        "  only:\n    - tags\n", "  rules:\n  - changes: [a]\n", "  rules:\n    # note\n" + tag,
+        "  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"push\"'\n")))
+          and on_tags("  extends: .p\n", ".p:\n  rules:\n" + tag))
+    check("a job that it does not start is not", not any(map(on_tags, (
+        "  rules:\n" + main_only, "  rules:\n" + tag + "      when: never\n    - when: on_success\n", "  rules:\n" + tag + "      when: manual\n",
+        "  only: [main]\n", "  except: [tags]\n"))) and not on_tags("  extends:\n    - .p\n", ".p:\n  rules:\n" + main_only))
     check("Security entries are read with their continuation lines, and only those",
           security_entries("### Security\n- one\n  more\n- two\n### Fixed\n- three\n") == ["one more", "two"])
     print("patch-line: self-test " + ("FAILED" if failures else "passed."))
@@ -548,7 +832,8 @@ def _self_test() -> int:
 
 def main(argv: list[str]) -> int:
     commands = {"next": (cmd_next, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
-                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2)}
+                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2), "docs-deploy-check": (cmd_docs_deploy_check, 0),
+                "tag-jobs": (cmd_tag_jobs, 0)}
     try:
         if argv == ["--self-test"]:
             return _self_test()
