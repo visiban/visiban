@@ -270,6 +270,10 @@ echo 102 6746 7777 8888 > "$ST/confidential"; line
 ok "a confidential number that main already names passes" worked
 ok "and is reported" says "Confidential, but main already names them: #102. Read"
 ok "an advisory id in a file name is not looked up as an issue" [ "$(grep -c 6746 "$ST/calls")" -eq 0 ]
+new; patch; echo "x" > "$R/changelog.d/x.fixed.md"; g add -A; g commit -qm "fix: named on main (#102)"; echo 102 >> "$ST/unknown"; line
+ok "a number that GitLab does not return but main names passes" worked
+ok "and is listed" says "Not returned by GitLab, but main already names them: #102. Read"
+ok "and nothing is called not confidential" silent "none confidential"
 new; patch; g update-ref -d refs/remotes/origin/main
 refused "a clone that has no origin/main to compare with" "origin/main cannot be read"
 new; patch; awk '{print} /CI_COMMIT_BRANCH/{print "    - if: $CI_COMMIT_TAG"}' "$R/.gitlab-ci.yml" > "$W/c"; cp "$W/c" "$R/.gitlab-ci.yml"; g commit -qam "docs on tags"

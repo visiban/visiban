@@ -40,8 +40,9 @@ ON_LINE, NOT_ON_LINE, CANNOT_TELL = "on the line", "not on the line", "cannot te
 _LINE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)")
 _STABLE = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 # One trailer may name several commits: "picked from commits A, B and C".
-_PICKED = re.compile(r"cherry[ -]picked from commits?:?\s+([0-9a-f]{7,40}\b(?:(?:\s*[,&+]\s*(?:and\s+)?|\s+and\s+)"
+_PICKED = re.compile(r"([^(\n]*)cherry[ -]picked from commits?:?\s+([0-9a-f]{7,40}\b(?:(?:\s*[,&+]\s*(?:and\s+)?|\s+and\s+)"
                      r"(?:commit\s+)?[0-9a-f]{7,40}\b)*)([^)\n]*)", re.I)
+_REVERTS = re.compile(r"\breverts\s+commit\s+([0-9a-f]{7,40})\b", re.I)
 _ADVISORY = re.compile(r"\b(?:CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b", re.I)
 # The same ids as they appear in file names too. Their digits are not issue numbers.
 _ADVISORY_ID = re.compile(r"(?<![0-9a-z])(?:(?:CVE|PYSEC)[-_]\d{4}[-_]\d+|GHSA(?:[-_][0-9a-z]{4}){3})(?![0-9a-z])", re.I)
@@ -199,12 +200,13 @@ def name_numbers(name: str) -> set[int]:
 def picked_from(message: str) -> dict[str, bool]:
     """The commits that cherry-pick trailers name -> whether the whole commit came.
 
-    More text inside the parentheses ("..., the import part only)") says that it did not.
+    More text inside the parentheses ("..., the import part only)", "(partially cherry picked
+    ...") says that it did not.
     """
     out: dict[str, bool] = {}
-    for shas, more in _PICKED.findall(message):
+    for before, shas, more in _PICKED.findall(message):
         for sha in re.findall(r"\b[0-9a-f]{7,40}\b", shas, re.I):
-            out[sha.lower()] = out.get(sha.lower(), False) or not more.strip(" .")
+            out[sha.lower()] = out.get(sha.lower(), False) or not (before.strip() or more.strip(" ."))
     return out
 
 
@@ -324,19 +326,29 @@ def issue_facts(numbers) -> dict[int, dict]:
 
 
 def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, dict],
-                  ids: dict[str, str], line_ids: set[str]) -> tuple[str, str]:
+                  ids: dict[str, str], line_ids: dict[str, str]) -> tuple[str, str]:
     """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`."""
     if not found:
         return CANNOT_TELL, "no commit on main names it"
-    trailers = [t for c in line.values() for t in picked_from(c["body"]).items()]
+    trailers = [(p, whole, on) for on, c in line.items() for p, whole in picked_from(c["body"]).items()]
+    reverts = {r.lower() for c in line.values() for r in _REVERTS.findall(c["body"])}
+    titles = {t for c in line.values() for t in re.findall(r'^Revert "(.*)"$', c["subject"])}
+
+    def undone(sha: str, commit: dict) -> bool:
+        return commit["subject"] in titles or any(sha.startswith(r) for r in reverts)
+
     proof, part = {}, False
-    for sha in found:
-        if any(whole and sha.startswith(p) for p, whole in trailers):
+    for sha, c in found.items():
+        picks = [on for p, whole, on in trailers if whole and sha.startswith(p)]
+        same = [on for on, pid in line_ids.items() if ids.get(sha) == pid]
+        if (picks or same) and (undone(sha, c) or any(undone(on, line[on]) for on in picks + same if on in line)):
+            return CANNOT_TELL, "a commit on the line reverts it, so look whether it is still there"
+        if picks:
             proof[sha] = "cherry-pick trailer"
-        elif ids.get(sha) in line_ids:
+        elif same:
             proof[sha] = "same patch-id"
         else:
-            part = part or any(sha.startswith(p) for p, _ in trailers)
+            part = part or any(sha.startswith(p) for p, _, _ in trailers)
     if len(proof) == len(found):
         return ON_LINE, ", ".join(sorted(set(proof.values())))
     if part:
@@ -450,7 +462,7 @@ def collect(line: str) -> dict:
                 found[f"#{n}"]["commits"].add(sha)
 
     ids = patch_ids(sorted({s for c in found.values() for s in c["commits"]}))
-    line_ids = set(patch_ids(sorted(on_branch)).values())
+    line_ids = patch_ids(sorted(on_branch))
     named = {s: refs_in(on_main[s]["body"]) for c in found.values() for s in c["commits"] if s in on_main}
     facts = issue_facts({c["number"] for c in found.values() if c["number"]}.union(*named.values()))
     public = {n for n, issue in facts.items() if not issue["confidential"]}
@@ -574,6 +586,7 @@ def cmd_public_refs(text: str) -> str:
     confidential = [n for n in sorted(numbers) if n in facts and facts[n]["confidential"]]
     secret = [n for n in confidential if n not in on_main]
     unknown = [n for n in sorted(numbers - on_main) if n not in facts]
+    unread = [n for n in sorted(numbers & on_main) if n not in facts]
     problems = []
     if secret:
         problems.append("confidential: " + ", ".join(f"#{n}" for n in secret))
@@ -583,10 +596,14 @@ def cmd_public_refs(text: str) -> str:
         raise Stop("the public text of this release names issues it must not (" + "; ".join(problems) + "). Rewrite the "
                    "commit that has it: a later commit does not take it out of the history that is pushed. Once you know that a number may be public, name it in "
                    'RELEASE_PUBLIC_REFS="<n> <n>"')
-    if confidential:
-        return (f"{len(numbers)} issue reference(s) checked. Confidential, but main already names them: "
-                + ", ".join(f"#{n}" for n in confidential) + ". Read what this patch says about them")
-    return f"{len(numbers)} issue reference(s) checked, none confidential"
+    out = [f"{len(numbers)} issue reference(s) checked"]
+    for what, listed in (("Confidential, but main already names them", confidential),
+                         ("Not returned by GitLab, but main already names them", unread)):
+        if listed:
+            out.append(f"{what}: " + ", ".join(f"#{n}" for n in listed))
+    if len(out) == 1:
+        return out[0] + ", none confidential"
+    return ". ".join(out) + ". Read what this patch says about them"
 
 
 # ─── The line's CI file ──────────────────────────────────────────────────────
@@ -614,6 +631,39 @@ def with_parents(name: str, jobs: dict[str, str], seen: tuple = ()) -> list[str]
     return [block] + [b for p in parents if p not in seen for b in with_parents(p, jobs, (*seen, name))]
 
 
+# What is certainly false, or certainly true, in the push pipeline of a version tag.
+_FALSE_ON_TAG = re.compile(
+    r"""\$CI_(?:COMMIT_BRANCH|MERGE_REQUEST_\w+|OPEN_MERGE_REQUESTS)(?:\s*(?:==|=~)(?!\s*null\b).*)?"""
+    r"""|\$CI_PIPELINE_SOURCE\s*==\s*(["'])(?!push\1)\w+\1|\$CI_COMMIT_TAG\s*==\s*null""")
+_TRUE_ON_TAG = re.compile(
+    r"""\$CI_COMMIT_TAG(?:\s*!=\s*null|\s*=~\s*/\^v/)?|\$CI_PIPELINE_SOURCE\s*==\s*(["'])push\1""")
+
+
+def rule_condition(rule: str, column: int) -> str | None:
+    """The `if:` of one rule: "" when it has none, None when it cannot be read here.
+
+    `column` is where the rule's keys start. A value that goes on over more lines is not read.
+    """
+    m = re.search(rf"(?:\A|^ {{{column}}})if:(.*)((?:\n {{{column + 1},}}\S.*)*)", rule, re.M)
+    if not m:
+        return None if re.search(r"(?<![\w-])if:|<<:|!reference|\A[*&{\[]", rule) else ""
+    text = m[1].strip()
+    if m[2] or not text or text[0] in ">|*&!":
+        return None
+    if text[0] in "\"'":
+        quoted = re.fullmatch(rf"{text[0]}(.*){text[0]}(?:\s+#.*)?", text)
+        return quoted[1] if quoted else None
+    return re.sub(r"\s+#.*", "", text)
+
+
+def can_match_tag(cond: str) -> bool:
+    """False only when every `||` branch holds something that is false on a tag."""
+    if "(" in cond:
+        return True
+    return any(not any(_FALSE_ON_TAG.fullmatch(part.strip()) for part in branch.split("&&"))
+               for branch in cond.split("||"))
+
+
 def runs_on_tags(name: str, jobs: dict[str, str]) -> bool:
     """Whether a version tag starts this job by itself. Rules that cannot be read count as yes."""
     for block in with_parents(name, jobs):
@@ -632,16 +682,13 @@ def runs_on_tags(name: str, jobs: dict[str, str]) -> bool:
     for rule in re.split(rf"^{dash}- ", m[4], flags=re.M)[1:]:
         when = re.search(r"\bwhen: *[\"']?(\w+)", rule)
         starts = not when or when[1] not in ("never", "manual")
-        cond = re.search(r"\bif: *(.*)", rule)
-        if not cond:
-            return starts
-        if "CI_COMMIT_TAG" in cond[1]:
-            if starts:
+        cond = rule_condition(rule, len(dash) + 2)
+        if starts:
+            if not cond or can_match_tag(cond):
                 return True
-            if when[1] == "never" and "&&" not in cond[1] and "null" not in cond[1] and "!~" not in cond[1]:
-                return False
-        elif starts and re.search(r"CI_PIPELINE_SOURCE *== *[\"']push", cond[1]) and "CI_COMMIT_BRANCH" not in cond[1]:
-            return True
+        # A rule that stops the job counts only when it certainly applies to every version tag.
+        elif cond is not None and (not cond or _TRUE_ON_TAG.fullmatch(cond)) and not re.search(r"\bexists:", rule):
+            return False
     return False
 
 
@@ -824,7 +871,8 @@ def _self_test() -> int:
         and name_numbers("file: tests/test_cve_2026_12345.py a/ghsa-6746-abcd-1234.md b/PYSEC-2026-123.md fix-567.ts") == {567})
     a, b = "a" * 40, "b" * 40
     fix = {a: {"subject": "fix: x", "body": "fix: x (#5)"}}
-    state = lambda line, ids=None, lids=(), found=fix: on_line_state(found, 5, line, ids or {}, set(lids))[0]  # noqa: E731
+    state = lambda line, ids=None, lids=(), found=fix: on_line_state(  # noqa: E731
+        found, 5, line, ids or {}, {f"{n}" * 40: pid for n, pid in enumerate(lids, 1)})[0]
     check("a cherry-pick trailer proves it", state({b: {"subject": "s", "body": f"(cherry picked from commit {a})"}}) == ON_LINE)
     lists = ("cherry picked from commits {} and {}", "cherry-picked from commits {}, {}", "cherry picked from commits: {}, and {}",
              "cherry picked from commit {}\ncherry picked from commit {}")
@@ -833,6 +881,15 @@ def _self_test() -> int:
     check("a trailer for a part of a commit is `cannot tell`", all(
         state({b: {"subject": "s", "body": f"(cherry picked from commits {a}{more})"}}) == CANNOT_TELL
         for more in (" and 1234567, accounts files only", ",\nwithout the tests")))
+    check("a partial pick said before `cherry picked` is `cannot tell`", state(
+        {b: {"subject": "s", "body": f"(partially cherry picked from commit {a})"}}) == CANNOT_TELL)
+    pick, c, d = {"subject": "fix: x", "body": f"(cherry picked from commit {a})"}, "c" * 40, "d" * 40
+    check("a pick that the line reverted is `cannot tell`", all(state({b: pick, c: undo}) == CANNOT_TELL for undo in (
+        {"subject": "s", "body": f"This reverts commit {b}."}, {"subject": "s", "body": f"This reverts commit {a[:12]}."},
+        {"subject": 'Revert "fix: x"', "body": "by hand"}))
+          and state({"1" * 40: {"subject": "s", "body": ""}, d: {"subject": "s", "body": "This reverts commit " + "1" * 40}},
+                    {a: "p"}, ["p"]) == CANNOT_TELL
+          and state({b: pick, c: {"subject": "s", "body": f"This reverts commit {d}."}}) == ON_LINE)
     check("an equal patch-id proves it", state({}, {a: "p"}, ["p"]) == ON_LINE)
     check("the same issue on the line without proof is `cannot tell`", state({b: {"subject": "s", "body": "port (#5)"}}) == CANNOT_TELL)
     check("no commit on main is `cannot tell`", state({}, found={}) == CANNOT_TELL)
@@ -859,9 +916,20 @@ def _self_test() -> int:
         "  only:\n    - tags\n", "  rules:\n  - changes: [a]\n", "  rules:\n    # note\n" + tag,
         "  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"push\"'\n")))
           and on_tags("  extends: .p\n", ".p:\n  rules:\n" + tag))
+    never = lambda cond: f"  rules:\n    - if: '{cond}'\n      when: never\n{tag}"  # noqa: E731
+    check("a condition that cannot be read counts as yes", all(map(on_tags, (
+        never("$CI_COMMIT_TAG =~ /-rc/"), never("$CI_COMMIT_TAG && $SKIP"),
+        "  rules:\n    - if: >-\n        $CI_COMMIT_TAG\n",
+        "  rules:\n    - if: >-\n        $SKIP\n      when: never\n" + tag,
+        "  rules:\n    - if: $CI_COMMIT_BRANCH == \"main\" ||\n        $CI_COMMIT_TAG\n",
+        "  rules:\n    - if: '$CI_COMMIT_REF_NAME =~ /^v/'\n",
+        "  rules:\n    - if: '$CI_COMMIT_BRANCH == null'\n",
+        "  rules:\n    - if: '$CI_COMMIT_BRANCH == \"main\" || $CI_COMMIT_REF_NAME =~ /^v/'  # why\n"))))
     check("a job that it does not start is not", not any(map(on_tags, (
         "  rules:\n" + main_only, "  rules:\n" + tag + "      when: never\n    - when: on_success\n", "  rules:\n" + tag + "      when: manual\n",
-        "  only: [main]\n", "  except: [tags]\n"))) and not on_tags("  extends:\n    - .p\n", ".p:\n  rules:\n" + main_only))
+        "  only: [main]\n", "  except: [tags]\n", never("$CI_COMMIT_TAG =~ /^v/"), never("$CI_PIPELINE_SOURCE == \"push\""),
+        "  rules:\n    - if: '$CI_PIPELINE_SOURCE == \"schedule\" && $X == \"true\"'\n",
+        "  rules:\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'\n      changes:\n        - a\n"))) and not on_tags("  extends:\n    - .p\n", ".p:\n  rules:\n" + main_only))
     lock = lock_report("a==1.9 \\\n    --hash=x\nB_c==0.4.1\nd==2.0\ne==1.0\ngone==1\ncal==2026.3\n",
                        "a==2.0 ; python_version > '3'\nb-c==0.5.0\nd==3.1\ne==1.4\nextra[x]==1\ncal==2027.1\n", "d>=2\n# a\ne~=1.0\n")
     check("major jumps of transitive packages are told apart", lock == (
