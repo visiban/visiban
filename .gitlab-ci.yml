@@ -820,6 +820,9 @@ api-compat-check:
 # schema, not behavior, and re-litigating that here would just train
 # reviewers to override the gate instead of reading it.
 backend-diff-coverage:
+  variables:
+    # Full history: a release-branch merge request can be longer than the default clone depth.
+    GIT_DEPTH: "0"
   extends: .pip-cache
   stage: test
   needs: [backend-test-coverage]
@@ -2613,6 +2616,9 @@ serializer-ts-parity:
 # Threshold starts at 80% of changed lines, blocking. Same escape hatch as
 # the backend job — see docs/development/testing.md#diff-coverage-escape-hatch.
 frontend-diff-coverage:
+  variables:
+    # Full history: a release-branch merge request can be longer than the default clone depth.
+    GIT_DEPTH: "0"
   stage: test
   needs: [frontend-test]
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
@@ -2648,6 +2654,9 @@ frontend-diff-coverage:
 # backend-test-coverage / frontend-test, so both stay in lockstep with this
 # job's own `changes:` list.
 added-files-coverage-check:
+  variables:
+    # Full history: a release-branch merge request can be longer than the default clone depth.
+    GIT_DEPTH: "0"
   stage: test
   needs:
     - job: backend-test-coverage
@@ -2905,6 +2914,9 @@ broadcast-deferral:
 # To skip manually for a legitimate edge case, add the ~no-changelog label.
 
 changelog-check:
+  variables:
+    # Full history: a release-branch merge request can be longer than the default clone depth.
+    GIT_DEPTH: "0"
   extends: .on-mr
   stage: lint
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
