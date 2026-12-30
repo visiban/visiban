@@ -957,7 +957,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                             onClick={() => { cellFocus.current = { rowId: row.id, colId: col.id, seq: readSeq }; onOptionsChange({ ...options, showDone: true }); }}
                             className={`${FOCUS} ${tgt} w-full text-[13px] text-fg-secondary hover:text-fg rounded`}
                           >
-                            {row.rollup.done} done · <span className="text-info underline">Show</span>
+                            {row.rollup.done} done · <span className={`${hovered || ahead ? "text-info-on-tint" : "text-info"} underline`}>Show</span>
                           </button>
                         ) : (
                           <span {...focusProps({ ...base, i: 0, key: `${gridKey}:${r}:${ci + 1}:0` })} className={`${FOCUS} text-[13px] text-fg-secondary rounded`}>0 done</span>
@@ -978,7 +978,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                               }}
                               className={`${FOCUS} ${tgt} text-left rounded border border-dashed border-line-strong px-2 text-xs text-fg-secondary hover:text-fg`}
                             >
-                              {planned.length} planned · <span className="text-info underline">{plannedShown ? "Hide" : "Show"}</span>
+                              {planned.length} planned · <span className={`${hovered || ahead ? "text-info-on-tint" : "text-info"} underline`}>{plannedShown ? "Hide" : "Show"}</span>
                             </button>
                           )}
                           {kids.length === 0 && planned.length === 0 && (

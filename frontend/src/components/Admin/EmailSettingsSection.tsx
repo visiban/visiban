@@ -559,7 +559,7 @@ export default function EmailSettingsSection({ currentUser }: Props) {
             {sourceLabel}
           </p>
           {detailLines.map((line) => (
-            <p key={line} className="text-xs text-fg-muted truncate min-w-0" title={line}>
+            <p key={line} className={`text-xs truncate min-w-0 ${tone === "warning" ? "text-fg-secondary" : "text-fg-muted"}`} title={line}>
               {line}
             </p>
           ))}

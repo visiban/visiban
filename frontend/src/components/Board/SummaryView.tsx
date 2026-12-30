@@ -132,7 +132,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                       : <span className="text-fg-muted">—</span>}
                   </td>
                   <td className="py-2 pr-6">
-                    <div className="flex h-5 rounded overflow-hidden gap-px min-w-[120px]" style={{ width: 200 }}>
+                    <div className="flex h-5 rounded overflow-hidden border border-line-boundary min-w-[120px]" style={{ width: 200 }}>
                       {columns.map((col, idx) => {
                         const count = row.stage_distribution[col] ?? 0;
                         const pct = (count / total) * 100;
@@ -146,7 +146,7 @@ export default function SummaryView({ boardId, columns, before, onOpenSwimlane }
                           <div
                             key={col}
                             title={`${col}: ${count}`}
-                            className="first:rounded-l last:rounded-r overflow-hidden flex items-center justify-center text-xs font-bold text-fg leading-none"
+                            className={`overflow-hidden flex items-center justify-center text-xs font-bold text-fg leading-none ${count > 0 ? "border-l border-line-boundary first:border-l-0" : ""}`}
                             style={{
                               width: `${pct}%`,
                               // #3581: alpha on the fill only, never `opacity`, which fades the label with it.

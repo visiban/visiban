@@ -1119,7 +1119,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
                       // right-to-left clip — overflow-hidden + the inner span's
                       // min-w-0 (above) just stop its own text bleeding past its
                       // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className={`inline-flex items-center gap-1 text-xs ${selected || contextTarget ? "text-info-on-tint" : "text-info"} hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                     >
                       {content}
                     </a>
@@ -1811,7 +1811,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : selected || contextTarget ? "text-info-on-tint" : "text-info"}${selectionPad}${
             menuEnabled ? menuReserve : ""
           }`}>
             {card.parent.hidden ? (
