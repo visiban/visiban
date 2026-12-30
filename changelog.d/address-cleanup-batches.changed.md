@@ -1,0 +1,1 @@
+The stale email address cleanup that runs during the upgrade now commits one batch of accounts at a time, so a sign-in or email change on a not-yet-processed account no longer waits for the whole run.

@@ -1,5 +1,6 @@
 """An address an account no longer uses keeps no ``EmailAddress`` row (#3343)."""
 import importlib
+from types import SimpleNamespace
 
 import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
@@ -353,8 +354,16 @@ class StaleAddressMigrationTests(TestCase):
             )
         return user
 
+    def test_each_batch_commits_on_its_own(self):
+        # The previous release may still be serving, so row locks must not be
+        # held until the whole run ends: the migration is non-atomic and each
+        # batch opens its own transaction.
+        self.assertIs(_migration.Migration.atomic, False)
+
     def _run(self):
-        _migration.remove_stale_email_addresses(_historical_apps(), None)
+        _migration.remove_stale_email_addresses(
+            _historical_apps(), SimpleNamespace(connection=connection)
+        )
 
     def test_out_of_date_primary_and_unconfirmed_rows_removed(self):
         user = self._user(
