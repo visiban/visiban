@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import axios from "axios";
 import { addChild, getChildBoardOptions } from "../../api/cards";
-import { patchBoard } from "../../api/boards";
+import { getBoardFull, patchBoard } from "../../api/boards";
 import type { ChildBoardOptions, EffectiveBoardMember } from "../../types";
 import LaneTeamAssignee from "../Board/LaneTeamAssignee";
 import { assignableMembers, childCaption, memberName } from "../../utils/swimlaneDefaultTeam";
@@ -11,7 +11,7 @@ import UnavailableChildBoards from "./UnavailableChildBoards";
 import ModalWrapper from "../shared/ModalWrapper";
 import SelectDropdown from "../Common/SelectDropdown";
 import HelpLink from "../Common/HelpLink";
-import { limitBlockedMessage } from "../Board/moveBlockedMessages";
+import { limitBlockedMessage, limitRefusal } from "../Board/moveBlockedMessages";
 
 interface Props {
   /** The parent card and the board it is on. */
@@ -38,6 +38,8 @@ interface Props {
    * the child is Needed: Now as before.
    */
   laterColumns?: { id: number; name: string }[];
+  /** The board the children are already on, with the viewer's role there, for the limit refusal's next step (#3559). */
+  childBoard?: { id: number; role: string };
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * coded copy when there is none, never the bare code. A field error (`{title: ["..."]}`) shows its
  * first message.
  */
-function refusal(err: unknown): { text: string; refetch: boolean } {
+function refusal(err: unknown, isAdmin: boolean): { text: string; refetch: boolean } {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
     const data = err.response?.data as Record<string, unknown> | undefined;
@@ -60,7 +62,7 @@ function refusal(err: unknown): { text: string; refetch: boolean } {
     }
   }
   // A child lands in the parent's board column, which can be at its limit (#3231): name the cause and next step.
-  const limit = limitBlockedMessage(err);
+  const limit = limitBlockedMessage(err, undefined, true, isAdmin);
   if (limit) return { text: limit, refetch: false };
   return { text: "Couldn't add the child. Try again.", refetch: false };
 }
@@ -70,7 +72,7 @@ function refusal(err: unknown): { text: string; refetch: boolean } {
  * where a child may go (`child-board-options`): a parent's children share one board, so once it has any the
  * select is replaced by that board's name, and a board the viewer cannot open disables Add child.
  */
-export default function AddChildDialog({ boardId, boardName, cardId, parentTitle, parentColumn, members, onClose, onAdded, onWriteStart, onWriteFailed, laterColumns }: Props) {
+export default function AddChildDialog({ boardId, boardName, cardId, parentTitle, parentColumn, members, onClose, onAdded, onWriteStart, onWriteFailed, laterColumns, childBoard }: Props) {
   const uid = useId();
   const titleId = `${uid}-title`;
   const selectId = `${uid}-board`;
@@ -85,6 +87,14 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   const [title, setTitle] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // The add has already been refused while this is true, so the dialog can be closed again (#3559).
+  const [readingRole, setReadingRole] = useState(false);
+  const mounted = useRef(true);
+  const chosenRef = useRef("");
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   // #2211: Unassign drops the lane team's member for this child only.
@@ -163,6 +173,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
     const targetId = fixedVisible ? fixedVisible.id : Number(chosen);
     setSubmitting(true);
     setError(null);
+    chosenRef.current = chosen;
     onWriteStart?.();
     try {
       await addChild(boardId, cardId, {
@@ -178,8 +189,21 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
         ...(dueDate && { due_date: dueDate }),
       });
     } catch (err) {
-      const r = refusal(err);
       onWriteFailed?.();
+      // The role on the board the child goes to, not the open card's. `can_set_default` implies admin there,
+      // but false says nothing (it needs admin on both boards), and `childBoard` is unset until the parent has
+      // children. So on a limit refusal only, read that board's role; unknown reads the non-admin wording (#3559).
+      let role: string | null | undefined = chosenBoard?.can_set_default === true ? "admin"
+        : childBoard?.id === targetId ? childBoard.role : undefined;
+      if (role === undefined && limitRefusal(err)) {
+        setReadingRole(true);
+        try { role = (await getBoardFull(targetId)).current_user_role; } catch { /* stays unknown */ }
+        if (!mounted.current) return;
+        setReadingRole(false);
+        // Another board was picked meanwhile: this refusal is no longer about what is on screen.
+        if (chosenRef.current !== chosen) { setSubmitting(false); return; }
+      }
+      const r = refusal(err, role === "admin" || role === "site_admin");
       setError(r.text);
       if (r.refetch) setReload((n) => n + 1);
       setSubmitting(false);
@@ -198,7 +222,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
     <ModalWrapper
       open
       onClose={onClose}
-      dismissable={!submitting}
+      dismissable={!submitting || readingRole}
       title={targetName ? `Add child to ${targetName}` : "Add child"}
       labelId={titleId}
       subtitle={parentTitle ? `Parent: ${parentTitle}${parentColumn ? ` · ${parentColumn}` : ""}` : "Where should this child go?"}
@@ -270,7 +294,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
                 id={selectId}
                 ariaDescribedBy={selectDescribedBy}
                 value={chosen}
-                onChange={(v) => { setChosen(v); setMakeDefault(false); setUnassigned(false); }}
+                onChange={(v) => { chosenRef.current = v; setChosen(v); setMakeDefault(false); setUnassigned(false); }}
                 placeholder="Choose a board"
                 options={[
                   ...options.boards.map((b) => ({ value: String(b.id), label: b.name })),
@@ -394,7 +418,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
             <button
               type="button"
               onClick={onClose}
-              disabled={submitting}
+              disabled={submitting && !readingRole}
               className="text-fg-secondary text-sm hover:text-fg hover:bg-surface-hover px-3 py-1.5 max-sm:min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Cancel

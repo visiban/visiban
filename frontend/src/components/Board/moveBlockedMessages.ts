@@ -171,6 +171,52 @@ export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibi
   return eligibility.kind === "none" ? NEXT_STEP_SOFT_NO_OVERRIDE(name) : null;
 }
 
+/** What a limit refusal is on, as a phrase: `"Doing"`, `swimlane "East"`; null when the body does not name it. */
+function namedContainer(error: LimitRefusal): { kind: "column" | "swimlane" | "class"; name: string; phrase: string } | null {
+  const swimlane = error.code.startsWith("swimlane_");
+  const name = limitContainer(error);
+  if (!name) return null;
+  if (swimlane) return { kind: "swimlane", name, phrase: `swimlane "${name}"` };
+  if (isClassLimit(error)) return error.class_name ? { kind: "class", name: `${name}\n${error.class_name}`, phrase: `"${name}"` } : null;
+  return { kind: "column", name, phrase: `"${name}"` };
+}
+
+/**
+ * The clause and next step for one or more limit refusals in a partial-failure sentence (#3262):
+ * "{n} of {m} cards could not be moved — {clause}. {next}". One container gets the single-card next step;
+ * several of one kind name the first in `order` (board order) and count the rest. Null when the bodies or
+ * `order` cannot say which, or the refusals are on different kinds, so the caller keeps its generic wording.
+ */
+export function limitFailureSummary(
+  refusals: LimitRefusal[], isAdmin = false, order?: { column?: string[]; swimlane?: string[] },
+): { clause: string; next: string } | null {
+  const named = refusals.map((r) => namedContainer(r));
+  if (named.length === 0 || named.some((c) => c === null)) return null;
+  const all = named as NonNullable<(typeof named)[number]>[];
+  const kind = all[0].kind;
+  if (all.some((c) => c.kind !== kind)) return null;
+  const names = [...new Set(all.map((c) => c.name))];
+  // A hard refusal decides the next step: nobody can move past it.
+  const lead = refusals.find((r) => isHardLimit(r.code)) ?? refusals[0];
+  if (names.length === 1) {
+    // A weight refusal can leave room for a lighter card, so it is not "at" the limit.
+    const clause = isClassLimit(lead) ? `${all[0].phrase} is at its ${lead.class_name} limit`
+      : refusals.every((r) => r.code.endsWith("weight_limit_exceeded")) ? `${all[0].phrase} would go over its weight limit`
+      : `${all[0].phrase} is at its limit`;
+    return { clause, next: limitNextStep(lead, undefined, isAdmin) ?? "" };
+  }
+  if (kind === "class") return null;
+  const positions = order?.[kind];
+  if (!positions || names.some((n) => !positions.includes(n))) return null;
+  const first = [...names].sort((a, b) => positions.indexOf(a) - positions.indexOf(b))[0];
+  const others = names.length - 1;
+  const clause = `${all.find((c) => c.name === first)!.phrase} and ${others} other ${kind}${others === 1 ? "" : "s"} are at their limit`;
+  const hard = isHardLimit(lead.code);
+  const where = kind === "swimlane" ? "Edit swimlane" : "Column settings";
+  const raise = isAdmin ? `raise the limits in ${where}` : hard ? "ask an admin to raise the WIP limits" : "ask a board admin to raise the limits";
+  return { clause, next: hard ? `To unblock, make room in each, or ${raise}.` : `Make room in each first, or ${raise}.` };
+}
+
 /** True for the hard WIP refusals, which no role can override. */
 export function isHardLimit(code: string): boolean {
   return code === "wip_hard_blocked" || code === "swimlane_wip_hard_blocked" || code === "class_wip_hard_blocked";

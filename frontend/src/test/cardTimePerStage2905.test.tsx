@@ -72,7 +72,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     ]))
     expect(rows()).toEqual([
       ['Doing | 1 d', '2026-01-01 00:00 to 2026-01-02 00:00', 'Lane: East', 'Visit 1 of 2, 7 d in total'],
-      ['Lane change: East to West | 2 d', '2026-01-02 00:00 to 2026-01-04 00:00'],
+      ['Lane change in Doing: East to West | 2 d', '2026-01-02 00:00 to 2026-01-04 00:00'],
       ['Todo | 1 d', '2026-01-04 00:00 to 2026-01-05 00:00', 'Lane: West'],
       ['Doing | 2 d', '2026-01-05 00:00 to 2026-01-07 00:00', 'Lane: West', 'Visit 2 of 2, 7 d in total'],
       ['Doing (current) | 2 d', 'Restored from archive', 'Since 2026-01-09 00:00', 'Lane: West'],
@@ -89,7 +89,7 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(screen.queryByText(/^Lane/)).not.toBeInTheDocument()
     unmount()
     await show(history([seg(2, 0, 3, { swimlane_id: null, swimlane_name: '' }), seg(2, 3, null)]))
-    expect(rows()[1][0]).toBe('Lane change: a deleted lane to East (current) | 7 d')
+    expect(rows()[1][0]).toBe('Lane change in Doing: a deleted lane to East (current) | 7 d')
   })
 
   it('ends an archived card at the archive, with no current visit', async () => {
@@ -120,6 +120,33 @@ describe('CardTimePerStage (#2905, #1388)', () => {
     expect(screen.getByText('Visit 1 of 2')).toBeInTheDocument()
     expect(screen.getByText('Visit 2 of 2')).toBeInTheDocument()
     expect(screen.queryByText('Restored from archive')).not.toBeInTheDocument()
+    expect(screen.getByText('Returned here; the trip in between was not recorded')).toBeInTheDocument()
+  })
+
+  it('does not read a return to another lane after an unrecorded move as a lane change (#3340)', async () => {
+    await show(history([seg(2, 0, 3, { measured: false }), seg(2, 3, null, west)]))
+    expect(rows()).toEqual([
+      ['Doing | Not measured', '2026-01-01 00:00 to 2026-01-04 00:00', 'Lane: East', 'Visit 1 of 2'],
+      ['Doing (current) | 7 d', 'Returned here; the trip in between was not recorded', 'Since 2026-01-04 00:00', 'Lane: West', 'Visit 2 of 2'],
+    ])
+    expect(screen.queryByText(/Lane change/)).not.toBeInTheDocument()
+    expect(segments().every((s) => s.dataset.laneChange === undefined)).toBe(true)
+  })
+
+  it('still reads the lane parts of one unmeasured stay as a lane change (#3340)', async () => {
+    await show(history([seg(2, 0, 1, { measured: false }), seg(2, 1, 3, { ...west, measured: false }), seg(1, 3, null, west)]))
+    expect(rows()[1][0]).toBe('Lane change in Doing: East to West | Not measured')
+    expect(screen.queryByText(/not recorded/)).not.toBeInTheDocument()
+  })
+
+  it('keeps each row self-explaining when the list is cut to the latest 8 (#3338, #3340)', async () => {
+    const before = Array.from({ length: 3 }, (_, i) => seg(i % 2 === 0 ? 1 : 3, i, i + 1))
+    const after = Array.from({ length: 5 }, (_, i) => seg(i % 2 === 0 ? 1 : 3, 5 + i * 0.5, 5.5 + i * 0.5))
+    // The row that first names Doing (index 3) falls just outside the latest 8; the lane change and the return are inside.
+    await show(history([...before, seg(2, 3, 4), seg(2, 4, 5, west), ...after, seg(2, 7.5, 8, { measured: false }), seg(2, 8, null)]))
+    expect(rows()).toHaveLength(8)
+    expect(rows().map((r) => r[0])).toContain('Lane change in Doing: East to West | 1 d')
+    expect(rows().at(-1)).toContain('Returned here; the trip in between was not recorded')
   })
 
   it('labels a restore with no archive on record, without counting a new visit', async () => {

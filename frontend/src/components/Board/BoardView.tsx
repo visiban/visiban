@@ -2849,6 +2849,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       variant: kind === "failed" ? "danger" : "success",
       title: text,
       testId: "card-action-toast",
+      // The failure sentence ends in the next step, which the phone clamp would cut off (#3262).
+      fullText: kind === "failed",
     });
   }, [notifyToast, dismissToast]);
 
@@ -2865,6 +2867,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     maintenanceBlocked: blockedByMaintenance,
     movesPaused,
     columns: board.columns,
+    swimlanes: board.swimlanes,
     stalenessDays: board.staleness_threshold_days ?? 14,
     staleWarningPct: board.stale_warning_pct ?? 50,
   };

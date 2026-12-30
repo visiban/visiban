@@ -359,6 +359,13 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(props.onSurfaced).toHaveBeenCalledTimes(1)
   })
 
+  it('a limit refusal on the retry names what is full and the next step (#3262)', async () => {
+    const user = userEvent.setup()
+    setup({ eligibility: { kind: 'admin' }, retry: vi.fn().mockResolvedValue({ ok: false, error: httpError(409, { code: 'wip_limit_exceeded', column_name: 'Proposal', current_count: 3, wip_limit: 3 }) }) })
+    await user.click(screen.getByRole('button', { name: 'Save and move' }))
+    expect(await screen.findByText('Your values were saved, but the card could not be moved. WIP limit reached: "Proposal" is at its limit of 3 cards (3 active). Move a card out of "Proposal" first, or raise the limit in Column settings.')).toBeInTheDocument()
+  })
+
   it('any other failure stays open and says the values were saved', async () => {
     const user = userEvent.setup()
     setup({ retry: vi.fn().mockResolvedValue({ ok: false, error: new Error('down') }) })

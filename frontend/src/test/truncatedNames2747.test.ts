@@ -95,7 +95,6 @@ const ALLOWED: Record<string, number> = {
   'components/Board/Lens/LensProvenanceBanner.tsx': 1,
   'components/Board/SampleGallery.tsx': 1, // built-in sample titles
   'components/Board/flowMetrics/FlowRow.tsx': 1,
-  'components/Board/BulkActionToolbar.tsx': 1, // bulk error message
   'components/Common/ToastRegion.tsx': 1,
   'components/Layout/Navbar.tsx': 1, // search placeholder, app copy that the button's aria-label carries
   'components/Board/YourViewIndicator.tsx': 1, // reasons line (#2711); the Filters panel and the Lanes menu list each reason in full

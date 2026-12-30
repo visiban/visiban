@@ -133,3 +133,33 @@ test('a refused edit names its cause in the toolbar and keeps focus on the butto
   await expect(bar.getByRole('menu')).toHaveCount(0)
   await expect(bar.getByRole('status')).toContainText('2 of 2 cards could not be assigned — you can only assign cards you created.')
 })
+
+// #3262: the refusal ends with the next step, so the toolbar must show all of it, not clamp it away.
+for (const width of [320, 1024]) {
+  test(`a bulk move refused by a limit shows its whole message at ${width}px (#3262)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await routeAuth(page)
+    await routeBoard(page, BOARD_DENSE as unknown as typeof BOARD_FULL)
+    const column = 'Waiting on security questionnaire and procurement review'
+    await page.route('**/api/v1/boards/*/cards/*/move/', (route) => route.fulfill({
+      status: 409, contentType: 'application/json',
+      body: JSON.stringify({ code: 'wip_limit_exceeded', column_name: column, current_count: 3, wip_limit: 3 }),
+    }))
+    await page.goto(`/boards/${BOARD_DENSE.id}`)
+    for (const id of [CARD.id, CARD_BUSY.id]) {
+      const face = page.locator(`[data-card-id="${id}"]`)
+      await expect(face).toBeVisible({ timeout: 10_000 })
+      // As above: at 320 the sticky lane label covers the card, so toggle the checkbox directly.
+      await face.getByRole('checkbox').dispatchEvent('click')
+    }
+    const bar = page.getByText('2 selected').locator('xpath=..')
+    await bar.getByRole('button', { name: 'Move to...' }).click()
+    await bar.getByRole('menuitem').first().click()
+    const message = bar.getByRole('status').locator('span')
+    await expect(message).toContainText('raise the limit')
+    expect(await message.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    const box = (await bar.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  })
+}

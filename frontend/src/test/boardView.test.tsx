@@ -5541,6 +5541,15 @@ describe('BoardView card actions (#2059)', () => {
     expect(screen.queryByTestId('card-action-toast')).not.toBeInTheDocument()
   })
 
+  it('a failed card action shows its whole message on a phone (#3262)', async () => {
+    vi.mocked(archiveCard).mockRejectedValue(new Error('offline'))
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('open-menu-2'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive card' }))
+    const failure = await screen.findByTestId('card-action-toast')
+    expect(within(failure).getByTitle(/could not be archived/)).not.toHaveClass('max-[640px]:line-clamp-3')
+  })
+
   it('archiving on the board view raises the archive toast and no second announcement', async () => {
     vi.mocked(archiveCard).mockResolvedValue(undefined as never)
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)

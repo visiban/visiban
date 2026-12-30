@@ -5,6 +5,12 @@ const axiosErr = (status?: number, data: unknown = {}) =>
   Object.assign(new Error('x'), { isAxiosError: true, response: status ? { status, data } : undefined })
 
 describe('failureReason', () => {
+  it('names the full column, swimlane or class when the body does (#3262)', () => {
+    expect(failureReason(axiosErr(409, { code: 'wip_limit_exceeded', column_name: 'Doing' }))).toBe('"Doing" is at its limit')
+    expect(failureReason(axiosErr(409, { code: 'swimlane_weight_limit_exceeded', swimlane_name: 'East' }))).toBe('swimlane "East" would go over its weight limit')
+    expect(failureReason(axiosErr(409, { code: 'class_wip_limit_exceeded', column_name: 'Doing', class_name: 'Expedite' }))).toBe('"Doing" is at its Expedite limit')
+  })
+
   it('blames the network when there is no response or the error is not axios', () => {
     expect(failureReason(axiosErr())).toBe('a network error occurred')
     expect(failureReason(new Error('x'))).toBe('a network error occurred')

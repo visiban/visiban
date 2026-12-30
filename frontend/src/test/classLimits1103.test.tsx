@@ -154,7 +154,7 @@ describe('class refusal copy (#1103)', () => {
   })
   it('names it for create, restore, bulk moves and the server\'s `also`', () => {
     expect(limitBlockedMessage(refused(soft))).toMatch(/^Class limit reached: "Proposal" is at its Expedite limit of 1 card \(1 active\)\. Move a card with class/)
-    expect(failureReason(refused(soft))).toBe('a class limit was reached')
+    expect(failureReason(refused(soft))).toBe('"Proposal" is at its Expedite limit')
     expect(isLimitFailure(refused(hard))).toBe(true)
     expect(moveBlockedFromError(refused(soft))).toEqual(soft)
     expect(alsoSentences([soft])).toEqual(['"Proposal" is at its Expedite limit of 1 card (1 active).'])

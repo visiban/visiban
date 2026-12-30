@@ -29,6 +29,8 @@ export interface StageVisit {
   current: boolean;
   /** Same column, no gap, another lane: what changed is the lane only. */
   laneChangeFrom: string | null;
+  /** The card came back to this column after moves no row records (#3340). */
+  returned: boolean;
   /** The card came back from the archive into this visit. */
   restored: boolean;
   /** Set on the first row of a run when the card has been in this column more than once. */
@@ -47,7 +49,12 @@ const laneDiffers = (a: CardStageSegment, b: CardStageSegment) =>
  * "Visit n of m" counts runs of segments in one column: a lane change or a
  * restore does not send the card anywhere, so neither starts a new visit. Two
  * stays that touch with neither of those are a return: the card left the column
- * without a record and was moved back.
+ * without a record and was moved back. A return can also land in another lane;
+ * it is told from a lane change by the rows not connecting: the earlier stay is
+ * unmeasured (the next row left from another column) and this one is measured.
+ * The lane parts of one stay always share `measured` (#3340). If the returned
+ * stay is itself unmeasured (the card left again without a record), a return
+ * into another lane cannot be told from a lane change and reads as one.
  * Names come from the live columns first, so a rename shows without a refetch.
  */
 export function buildStageVisits(history: CardStageHistory, columns: Column[], now: number): StageVisit[] {
@@ -56,10 +63,15 @@ export function buildStageVisits(history: CardStageHistory, columns: Column[], n
   const runs = new Map<string, { of: number; totalMs: number | null }>();
   const lengths = segments.map((s) =>
     s.measured && s.entered_at !== null ? Math.max(0, (s.left_at !== null ? time(s.left_at) : now) - time(s.entered_at)) : null);
+  const returns = segments.map((s, i) => {
+    const previous = segments[i - 1];
+    if (previous === undefined || columnKey(previous) !== columnKey(s)) return false;
+    if (s.restored || previous.left_at !== s.entered_at) return false;
+    return !laneDiffers(previous, s) || (!previous.measured && s.measured);
+  });
   const startsRun = segments.map((s, i) => {
     const previous = segments[i - 1];
-    if (previous === undefined || columnKey(previous) !== columnKey(s)) return true;
-    return !s.restored && previous.left_at === s.entered_at && !laneDiffers(previous, s);
+    return previous === undefined || columnKey(previous) !== columnKey(s) || returns[i];
   });
   segments.forEach((s, i) => {
     const run = runs.get(columnKey(s)) ?? { of: 0, totalMs: 0 };
@@ -74,7 +86,7 @@ export function buildStageVisits(history: CardStageHistory, columns: Column[], n
     const sameColumn = previous !== undefined && columnKey(previous) === key;
     const touching = previous !== undefined && previous.left_at !== null && previous.left_at === s.entered_at;
     const otherLane = previous !== undefined && laneDiffers(previous, s);
-    const laneOnly = sameColumn && touching && otherLane;
+    const laneOnly = sameColumn && touching && otherLane && !returns[i];
     const gap = previous !== undefined && previous.left_at !== null && s.entered_at !== null && time(s.entered_at) > time(previous.left_at);
     if (startsRun[i]) seen.set(key, (seen.get(key) ?? 0) + 1);
     const run = runs.get(key)!;
@@ -88,6 +100,7 @@ export function buildStageVisits(history: CardStageHistory, columns: Column[], n
       ms: lengths[i],
       current,
       laneChangeFrom: laneOnly ? previous.swimlane_name || "a deleted lane" : null,
+      returned: returns[i],
       // A gap is an archive on record; the flag also covers a restore with none.
       restored: s.restored || gap,
       repeat: startsRun[i] && run.of > 1 ? { n: seen.get(key)!, of: run.of, totalMs: run.totalMs } : null,
