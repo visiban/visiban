@@ -493,8 +493,11 @@ published artifact must never be replaced by different content under the same ve
 2. Create one new branch from the previous release tag, `vX.Y.(Z-1)`. Put the whole release and
    the fix on it as new commits (`git cherry-pick` is fine). Do not merge or branch from the
    refused head or from `release/X.Y`.
-3. Open one new merge request into `release/X.Y` and continue from step 5 of "Cutting a patch from
-   a release branch" in `.claude/skills/release/SKILL.md`, with the same version number.
+3. Continue from stage 2 of "Cutting a patch from a release branch" in
+   `.claude/skills/release/SKILL.md`. With the tag gone, `scripts/release.sh --line X.Y` picks the same
+   version number again. While `release/X.Y` still holds the refused patch, it stops and lists those
+   commits; set `RELEASE_ALLOW_EXTRA_LINE_COMMITS=1` to go on. The old `chore/release-X.Y.Z` branch
+   on origin has to be deleted first, or the push is rejected.
 4. If that merge request has conflicts, do not merge the target into the branch: that moves the
    diff start. `release/X.Y` has to go back to the commit before the refused merge (the merge
    commit's first parent). This **changes branch protection**: a Maintainer temporarily allows
@@ -541,8 +544,9 @@ refuses unless all of these hold:
   `gitleaks-history`. The test jobs among them run in every merge request into a `release/X.Y`
   branch, whatever its diff touches.
 
-**Cutting a patch release that way** is manual: `scripts/release.sh` cuts only from `main`. The
-steps are in `.claude/skills/release/SKILL.md`, "Cutting a patch from a release branch". Branch
+**Cutting a patch release that way** is what `scripts/release.sh --line X.Y` does, one stage at a
+time. It checks these conditions before it pushes and again before it tags. The stages are in
+`.claude/skills/release/SKILL.md`, "Cutting a patch from a release branch". Branch
 from the previous release tag, not from the tip of `release/X.Y`: the tip is a merge commit, and
 the guard does not accept it as a base.
 

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Usage: ./scripts/release.sh [-y|--yes] [--summary-file <path>] <version>
 # Example: ./scripts/release.sh 0.2.0-beta.1
+#
+# A patch on a release line, from its last tag: ./scripts/release.sh --line X.Y [stage]
+# The stages are in scripts/release-line.sh.
 set -euo pipefail
 
 # sed_inplace <expr> <file> -- portable in-place edit (#1539). BSD sed needs `-i ''`
@@ -368,9 +371,9 @@ docs_patch_slug() {
 # docs version's snapshot (#2019). A patch release does not cut a version, but
 # `/` and `/vX.Y/` are built from the vX.Y snapshot, so its install pins must
 # name the patch: APP_VERSION on the installation page (also re-pinned in docs/
-# on every release), and the `--set ...image.tag=` pins that Kubernetes pages up
-# to v1.2 carry. docs/getting-started/kubernetes.md no longer has those (#3387),
-# so on a snapshot of the newer page the image.tag seds change nothing.
+# on every release), and the `--set ...image.tag=` pins that the Kubernetes and
+# zero-downtime upgrade pages up to v1.2 carry. Neither page in docs/ has those now
+# (#3387), so on a snapshot of the newer pages the image.tag seds change nothing.
 # Prints each file it rewrote, for `git add`.
 pin_docs_snapshot() {
   local dir="$1/getting-started" f
@@ -378,7 +381,7 @@ pin_docs_snapshot() {
     [ -f "$f" ] || continue
     sed_inplace "s|^APP_VERSION=.*|APP_VERSION=$2|" "$f"; printf '%s\n' "$f"
   done
-  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx"; do
+  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx" "$1"/administration/zero-downtime-upgrade.{md,mdx}; do
     [ -f "$f" ] || continue
     sed_inplace "s|backend\.image\.tag=v[^ ]*|backend.image.tag=$2|" "$f"
     sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=$2|" "$f"; printf '%s\n' "$f"
@@ -1196,13 +1199,17 @@ STUB
   snap="$tmp/2019-snap/v1.3"; mkdir -p "$snap/getting-started"
   printf 'x\nAPP_VERSION=v1.3.0\ny\n' > "$snap/getting-started/installation.md"
   printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nSet `backend.image.tag` too.\n' > "$snap/getting-started/kubernetes.mdx"
+  mkdir -p "$snap/administration"
+  printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nFrom 1.4 back to 1.3.0.\n' > "$snap/administration/zero-downtime-upgrade.md"
   changed="$(pin_docs_snapshot "$snap" v1.3.1)"
   if grep -qx 'APP_VERSION=v1.3.1' "$snap/getting-started/installation.md" \
     && grep -q 'backend.image.tag=v1.3.1 ' "$snap/getting-started/kubernetes.mdx" \
     && grep -q 'frontend.image.tag=v1.3.1$' "$snap/getting-started/kubernetes.mdx" \
     && grep -q 'Set `backend.image.tag` too.' "$snap/getting-started/kubernetes.mdx" \
-    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 2 ]]; then
-    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation and kubernetes pages"
+    && [[ "$(grep -c 'image.tag=v1.3.1' "$snap/administration/zero-downtime-upgrade.md")" == 2 ]] \
+    && grep -qx 'From 1.4 back to 1.3.0.' "$snap/administration/zero-downtime-upgrade.md" \
+    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 3 ]]; then
+    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation, kubernetes and zero-downtime upgrade pages"
   else
     echo "SELF-TEST FAILED: pin_docs_snapshot (changed: $changed)" >&2; rc=1
   fi
@@ -1210,6 +1217,24 @@ STUB
   [[ $rc -eq 0 ]] && echo "release: self-test passed."
   exit $rc
 fi
+
+# A patch on a release line (#3640). It computes the version, runs one stage at a time, and
+# shares the checks and file rewrites below. Without --line, LINE is empty and the script
+# releases from main.
+LINE=""
+for arg in "$@"; do
+  case "$arg" in
+    --line|--line=*)
+      # shellcheck source=scripts/release-line.sh
+      source "$(dirname "$0")/release-line.sh"
+      line_parse_args "$@" || exit $?
+      if [[ "$LINE_STAGE" == status ]]; then line_py status "$LINE" || exit 1; exit 0; fi
+      if [[ "$LINE_STAGE" == docs ]]; then line_docs || exit 1; exit 0; fi
+      set -- "${LINE_ARGS[@]}"
+      break
+      ;;
+  esac
+done
 
 # -y/--yes (also RELEASE_ASSUME_YES=1) skips the release-notes confirmation
 # gate below (confirm_release_notes). Stripped from "$@" before the
@@ -1299,7 +1324,13 @@ if grep -qxF "$TAG" <<<"$(git tag)"; then
 fi
 refuse_if_published "${RELEASE_REMOTE:-origin}" "$TAG" || exit 1
 check_latest_not_drifted || exit 1
-security_deferred_gate_for_tag "$STABLE" "$TAG" || exit 1
+if [[ -n "$LINE" && "$LINE_STAGE" == plan ]]; then
+  # A line's dry run commits nothing, and /patch starts with it: list the issues and print the plan.
+  security_deferred_gate_for_tag "$STABLE" "$TAG" 2>&1 | sed 's/^Error:/WARN:/' \
+    || echo "WARN: only this dry run goes on. Every other stage refuses ${TAG} until the security::deferred gate passes." >&2
+else
+  security_deferred_gate_for_tag "$STABLE" "$TAG" || exit 1
+fi
 # Resolve the roll-up summary before branching so a missing/blank one stops the
 # cut with nothing to clean up (#1995).
 RELEASE_SUMMARY_TEXT="$(resolve_release_summary "$VERSION" "$SUMMARY_FILE")" || exit 1
@@ -1307,6 +1338,10 @@ RELEASE_SUMMARY_TEXT="$(resolve_release_summary "$VERSION" "$SUMMARY_FILE")" || 
 PIPELINE_TIMEOUT="$(resolve_pipeline_timeout)" || exit 1
 PIPELINE_POLLS=$(( (PIPELINE_TIMEOUT + PIPELINE_POLL_SECONDS - 1) / PIPELINE_POLL_SECONDS ))
 
+if [[ -n "$LINE" ]]; then
+# The branch exists: /patch made it from the previous tag. Every stage but the first ends here.
+line_stage
+else
 # Create release branch from latest main
 git checkout main
 git pull origin main
@@ -1315,6 +1350,7 @@ git pull origin main
 check_chart_version_free "$TAG" || exit 1
 RELEASE_BRANCH="chore/release-${VERSION}"
 git checkout -b "$RELEASE_BRANCH"
+fi
 
 # ─── Release notes — resolved and confirmed before any manifest is touched ──
 #
@@ -1330,6 +1366,8 @@ git checkout -b "$RELEASE_BRANCH"
 # anything (release-default-summary.py).
 abort_release_branch() {
   git reset --hard HEAD
+  # A patch branch holds the fixes: undo this run's edits and keep it.
+  [[ -z "$LINE" ]] || return 0
   git checkout main
   git branch -D "$RELEASE_BRANCH"
 }
@@ -1395,6 +1433,8 @@ sed_inplace "s|ghcr.io/visiban/visiban/frontend:v[^ ]*|ghcr.io/visiban/visiban/f
 # Update docs/getting-started/installation.md APP_VERSION example
 # Same v-prefixed tag form as .env.example above -- #1174.
 sed_inplace "s|^APP_VERSION=.*|APP_VERSION=${TAG}|" docs/getting-started/installation.md
+# An older line's Kubernetes page still has the image.tag= pins that main dropped (#3387).
+[[ -z "$LINE" ]] || pin_docs_snapshot docs "$TAG" >/dev/null
 
 # Update docs/index.md's pre-release/stable banner.
 #
@@ -1646,7 +1686,11 @@ if [[ "$ERRORS" -gt 0 ]]; then
   echo "" >&2
   echo "Error: ${ERRORS} version consistency check(s) failed (see WARN lines above)." >&2
   echo "Refusing to commit, push, or tag a release with drifted version references." >&2
-  echo "Rolling back: resetting the working tree, deleting ${RELEASE_BRANCH}, and returning to main. No files were left modified — nothing to git checkout by hand." >&2
+  if [[ -n "$LINE" ]]; then
+    echo "Rolling back: resetting the working tree. ${RELEASE_BRANCH} and its commits are kept." >&2
+  else
+    echo "Rolling back: resetting the working tree, deleting ${RELEASE_BRANCH}, and returning to main. No files were left modified — nothing to git checkout by hand." >&2
+  fi
   abort_release_branch
   exit 1
 fi
@@ -1660,7 +1704,10 @@ git add CHANGELOG.md .env.example docker-compose.prod.yml \
         helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
 # shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
 [ -z "$DOCS_CUT" ] || git add $DOCS_CUT
+# The tree was clean before this script's edits, so on a line every tracked change is one of them.
+[[ -z "$LINE" ]] || git add -u
 git commit -m "chore: release ${TAG}"
+if [[ -n "$LINE" ]]; then line_prepared; exit 0; fi
 git push -u origin "$RELEASE_BRANCH"
 
 echo "Pushed branch $RELEASE_BRANCH"

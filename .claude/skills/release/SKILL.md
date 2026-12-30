@@ -1,16 +1,17 @@
 ---
 name: release
-description: Create a Visiban release with version bumps, changelog rotation, and a docs version cut. Covers the manual steps for a patch cut from a release/X.Y branch.
+description: Create a Visiban release with version bumps, changelog rotation, and a docs version cut. `/release <X.Y> patch` cuts a patch of a release line, running the `patch` skill first when nothing is prepared.
 disable-model-invocation: true
-argument-hint: "[version string, e.g. 1.2.0]"
+argument-hint: "[version string, e.g. 1.2.0] | <X.Y> patch [--security]"
 ---
 
 # Release
 
 You are creating a release for Visiban. Follow these steps exactly — the release script handles the git, MR, pipeline and tagging automatically, and the tag pipeline publishes the images, chart and docs. Do not attempt to replicate what the script does manually.
 
-`scripts/release.sh` cuts only from `main`. For a patch to a line `main` has moved past, use
-[Cutting a patch from a release branch](#cutting-a-patch-from-a-release-branch) instead of Step 2.
+If `$ARGUMENTS` is `<X.Y> patch`, or the patch is for a line that `main` has moved past, follow
+[Cutting a patch from a release branch](#cutting-a-patch-from-a-release-branch) instead of Steps 0 and 2.
+Everything else on this page describes a release from `main`.
 
 ## Step 0 — Get the version string
 
@@ -393,43 +394,105 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
 
 ## Cutting a patch from a release branch
 
-Use this when the patch must not carry what `main` has merged since the release, for example
-`v1.3.1` after 1.4 work has landed. `scripts/release.sh` cannot do it: it branches from `main`,
-opens its MR against `main` and tags `main`'s merge commit. Every step below is by hand. Steps 0,
-1 and 1c still apply (version, credentials, deferred issues, approved notes); get the user's
-go-ahead before pushing the branch, before merging and before tagging.
+`/release <X.Y> patch [--security]`. Use this when the patch must not carry what `main` has merged
+since the release, for example `v1.3.1` after 1.4 work has landed. The user types this once. The same
+command also resumes after an interruption or after the merge.
 
-A tag pipeline runs the CI file and scripts of the tagged commit. The line must therefore already
-carry the guard's patch-release path (`MR_REQUIRED` in `scripts/wait-for-main-pipeline.py`) and the
-alias rule (`ls-remote` in `scripts/classify-release-tag.sh`). If the line was cut before those
-landed, include them in the patch.
+**Find the stage first**, and again after each step:
 
-1. **Once per line:** create `release/X.Y` at the tag `vX.Y.0` and protect it **at once**, with
-   push and merge allowed for Maintainers only. The guard refuses an unprotected branch, or one
-   Developers can push or merge to.
-2. Branch from the **previous release tag**, `vX.Y.(Z-1)`, not from the tip of `release/X.Y`
-   (that is a merge commit, which the guard does not accept as a base).
-3. Put the whole release on that one branch: the backported fixes, the dated `CHANGELOG.md`
-   section, and every version `release.sh` would have bumped (Step 2, items 4 and 5). Bump
-   `version:` in `helm/visiban/Chart.yaml` to an unpublished version **below** the newest
-   release's chart, and check it with
-   `CI_COMMIT_TAG=vX.Y.Z bash scripts/check-chart-registry.sh --candidate <chart version>`.
-4. Run `scripts/check-security-deferred.sh`, which `release.sh` would have run for a stable tag.
-5. Open **one** MR into `release/X.Y`. It gets a merge-request pipeline, and the test jobs the
-   guard requires run in it whatever the diff touches. Wait until every job is finished and green,
-   the `allow_failure` ones included. If you change its target branch, run a new pipeline.
-6. Merge it **without squash and without rebasing**. The tag goes on the MR's head commit, and a squash
-   or a rebase would leave that commit out of the branch.
-7. Tag the MR's **head commit**, not the merge commit, and push the tag:
-   `git tag vX.Y.Z <head sha> && git push origin vX.Y.Z`. Merge-request pipelines test the head;
-   the merge commit has no pipeline, so the guard would refuse it.
-8. Watch `release-main-pipeline-guard`. It waits ten minutes for a `main` pipeline before it judges
-   the MR's. Refusals are in `docs/maintainers/known-ci-failures.md`.
-9. Create the GitLab Release by hand from the approved notes:
-   `glab release create vX.Y.Z --notes-file <file>`.
-10. Port the dated `CHANGELOG.md` section and any upgrade notes to `main` in a normal MR. Port the
-    new install pins to that line's docs snapshot there too: the patch's own `pages` job does not
-    publish once a newer release tag exists, pre-releases included.
+```bash
+git fetch origin --tags
+git rev-parse --is-shallow-repository   # if true, say so and run: git fetch --unshallow origin
+scripts/release.sh --line X.Y --status
+```
+
+It reads git and GitLab and writes nothing. It reports what the newest tag of the line still lacks before
+anything about the next patch. If it fails, report what it says and stop.
+
+| `stage:` | What to do |
+|---|---|
+| `refused` | The tag was not published. Follow what it prints. For a patch that is "Recovering a refused patch release" in `docs/maintainers/known-ci-failures.md`, which reuses the number; never start the next one. An `X.Y.0` can be fixed forward, and that recipe is not for it |
+| `tag-pipeline` | Wait, then run `--status` again |
+| `tag-failed` | Show the failed jobs and fix or retry them, asking the user first |
+| `release` | Ask with AskUserQuestion, then create the GitLab Release it names |
+| `patch` | Invoke the `patch` skill with the Skill tool, with `X.Y` (and `--security`). It decides the contents and leaves `chore/release-X.Y.Z` in a worktree. Then run `--status` again. Do not ask the user to type `/patch`. If nothing was chosen, say that there is nothing to patch and stop |
+| `prepare` | Stage 2. Keep a `main has N commits since` line, if printed, for the push question |
+| `push` | Ask with AskUserQuestion, then stage 3. If `--status` prints that `main` has moved since `/patch` judged it, or that this is not recorded, put that line in the question |
+| `pipeline` | Wait for the merge request's pipeline, then run `--status` again |
+| `pipeline-failed` | Show the failed jobs and fix the cause on the branch, with its entry in the dated section, then ask and `--push` again |
+| `merge` | Ask the user with AskUserQuestion to merge it, without squash and without rebase. Never merge it yourself. Run `--status` again once they say they have |
+| `tag` | Ask with AskUserQuestion, then stage 5 |
+| `docs` | If a merge request for the port is already open, say so and stop. Otherwise stage 6 |
+| `done` | Say that there is nothing new to patch, and stop. Image and lock file scans are not part of this: run the `patch` skill only if the user asks |
+
+With no `release/X.Y` yet, `--status` fails once a patch branch exists, and `--dry-run` says so before
+that: create it as described below.
+
+`scripts/release.sh --line X.Y` does the rest in separate stages. Run them **with the patch worktree as
+the working directory**, using the script from an up-to-date `main` checkout, because the line's own
+copy may be older: `<main checkout>/scripts/release.sh --line X.Y ...`. The version is the highest stable
+`vX.Y.*` tag plus one; you do not pass it. Steps 1 and 1c still apply (credentials, approved notes).
+
+**Once per line:** create `release/X.Y` at the tag `vX.Y.0` and protect it **at once**, with push and
+merge allowed for Maintainers only. Ask the user before doing this. Every stage refuses while the branch
+is missing or not protected that way, and so does the tag pipeline's guard.
+
+| Stage | Command | What it does |
+|---|---|---|
+| any | `--status` | Says which stage comes next. Writes nothing |
+| 1 | `--dry-run` | Names the version, says which aliases move, checks the remote and prints every step. An open `security::deferred` issue is only a warning here; the other stages refuse. Changes nothing |
+| 2 | (none) | Rotates the changelog, sets every version, checks them, and commits **locally**. Needs `-y` after the notes are approved (Step 1c) |
+| 3 | `--push` | Pushes the branch and opens **one** merge request into `release/X.Y` |
+| 4 | the user merges | See below. The script never merges |
+| 5 | `--tag` | Checks the merged request and its pipeline, tags its **head commit**, pushes the tag, creates the GitLab Release |
+| 6 | `--docs` | On a new branch from `main`: ports the docs version and the changelog section |
+
+Get the user's go-ahead with AskUserQuestion before stage 3 and again before stage 5. Each stage reads the remote again and
+stops if it is not as expected. Every stage except `--docs` also refuses a line whose CI deploys docs on a
+version tag.
+
+- **Before the merge:** wait until every job of the merge request is finished and green, the
+  `allow_failure` ones included. If you change its target branch, run a new pipeline. A fix goes on the
+  branch as a new commit, with its entry written straight into the dated `CHANGELOG.md` section, then
+  `--push` again.
+- **The merge:** the user does it, **without squash and without rebasing**. The tag goes on the head
+  commit, because merge-request pipelines test that and the merge commit has no pipeline.
+- **After the tag:** watch `release-main-pipeline-guard`. It waits ten minutes for a `main` pipeline
+  before it judges the merge request's. Refusals are in `docs/maintainers/known-ci-failures.md`.
+- **The docs port must merge before the next pre-release tag.** The patch's own `pages` job publishes
+  nothing once a higher tag exists, so `main` has to carry the patch's docs. `--docs` rebuilds the line's
+  docs version from the tag, which brings the "current stable release" banner, its release-notes link and
+  the install pins, points `docs-site/docs-versions.mjs` at the tag, and adds the dated `CHANGELOG.md`
+  section. It leaves all of that uncommitted: the rebuild drops edits made to the pages by hand, and it
+  lists the commits to check. Port upgrade notes to `docs/` yourself, run the docs-site checks
+  (`docs/maintainers/docs-site.md`), and open a normal merge request.
+- **Remind the user** that www.visiban.com has its own version pins, in its own repository.
+
+### Security patches
+
+Pass `--security` at stage 2. A patch with a security changelog entry is treated the same way without it,
+and later stages remember. `--push` and `--tag` then refuse until they are given `--go-ahead`. **Pass that
+only after the user has said to publish, for that stage, in this conversation.** Do not push the branch by
+hand either: a pushed branch is public and is mirrored to GitHub.
+
+For every patch, each stage reads the message, new file names and added lines of every commit, and refuses
+a reference to a confidential issue or to one that GitLab does not return, unless `origin/main` already
+names that number. It lists the confidential ones among those: read what the patch says about them. Rewrite the commit that has it;
+a later commit does not take it out of the history that gets pushed. Only when the user
+confirms that a number may be public, pass it in `RELEASE_PUBLIC_REFS="<n>"`. The check knows numbers, not
+prose: read the notes yourself for text that gives away more than the fix does.
+
+Security checklist, in order: contents ready and tested; the user picks the day; push; merge; tag; images
+and chart published; **publish the advisory** (affected and fixed versions, severity, credit); open the
+confidential issues if the user wants that; docs port.
+
+The deferred-security check blocks a patch on an issue that the patch itself fixes, because that issue
+closes after the tag. The user adds an accepted-risk note with a short expiry to it; see "An issue that a
+patch fixes" in `docs/maintainers/security-deferred-label.md`. Do not bypass the check for this.
+
+The chart `version:` (`/patch` Step 4) must be above the last stable chart and below the chart of any
+newer pre-release while X.Y is the newest stable line, and below the newest stable chart once it is not.
+Stages 2, 3 and 5 read the registry and refuse otherwise, also when it cannot be read.
 
 Once a newer stable release exists, such a patch moves `:X.Y` and leaves `:latest`, GitHub's "Latest"
 badge and a bare `helm install` where they are. Check that in Step 3 instead of expecting this

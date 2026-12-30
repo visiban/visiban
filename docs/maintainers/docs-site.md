@@ -112,12 +112,22 @@ node scripts/snapshot-from-tag.mjs v1.2.0 v1.2 --replace
 npm run build && npm run check
 ```
 
-This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include:
+This drops fixes made to the snapshot since the cut, so carry them over from the diff. They include:
 
 - the small-screen notes (#2792)
 - three links that were already broken at `v1.0.0`
 - the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3)
 - the `v1.0` and `v1.1` `APP_VERSION` pins, which the tags wrote without the `v` that image tags carry (`1.0.0`, `1.1.0`)
+
+### After a patch on an older line
+
+A patch cut from a `release/X.Y` branch doesn't publish its docs once a higher release tag exists, pre-releases included. `main` has to carry them. On a new branch from `main`, after the patch is tagged:
+
+```bash
+scripts/release.sh --line 1.3 --docs
+```
+
+It rebuilds the `v1.3` snapshot from the patch tag, sets that tag in `docs-versions.mjs`, and adds the patch's dated section to `CHANGELOG.md`. It then checks that the snapshot's home page, install page and image pins name the patch, and leaves everything uncommitted for review. It prints the lines that the rebuild removed from the snapshot, so that a hand edit among them can be carried over, and the links in the new `CHANGELOG.md` section whose page or anchor is not on `main`. Run `npm run build && npm run check`, and merge the result before the next pre-release tag.
 
 A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
 

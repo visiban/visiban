@@ -68,6 +68,7 @@ These checks have no row, so a red there is still found only by the pipeline:
 |---|---|
 | `script-tests`: `wt-prune.test.sh` | Takes over 100 seconds locally. |
 | `lint-selftests-alpine`: `tests/release.test.sh` | Takes over 100 seconds locally. |
+| `lint-selftests-alpine`: `tests/release-line.test.sh` | Takes over 100 seconds locally. |
 | `lint-selftests-alpine`: `check-sonar-exclusions.sh` | Takes over 100 seconds locally. |
 | `lint-selftests-alpine`: `check-release-attestations.sh --self-test` | Takes about a minute locally. |
 | `nginx-security-headers`: the `--runtime` step | Needs an `nginx` binary; the two static steps have a row. |

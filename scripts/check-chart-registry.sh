@@ -48,6 +48,10 @@
 #         would then become what a bare `helm install` resolves to (#3625).
 #         Unset CI_COMMIT_TAG skips this rule too.
 #
+#   check-chart-registry.sh --versions
+#       Prints the published chart versions, one per line (scripts/release-line.sh
+#       reads it). Exits 2 when the registry cannot be read.
+#
 #   check-chart-registry.sh --self-test
 #       Proves both modes can still fail, in the job that runs them (#3194).
 #
@@ -497,6 +501,7 @@ COSIGN
 case "${1:-}" in
   --self-test)  self_test ;;
   --candidate)  [ -n "${2:-}" ] || die "--candidate needs a version"; check_candidate "$2" ;;
+  --versions)   list_versions ;;
   "")           check_default ;;
-  *)            die "usage: $0 [--self-test | --candidate <version>]" ;;
+  *)            die "usage: $0 [--self-test | --candidate <version> | --versions]" ;;
 esac

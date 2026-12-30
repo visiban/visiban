@@ -736,6 +736,10 @@ lint-selftests-alpine:
         # write their own copies of the files release.sh rewrites, so those paths are
         # not in `rules:changes`. python3 is for assemble-changelog.sh and release.sh.
         sh scripts/ci-hermetic-run.sh bash scripts/tests/release.test.sh  # #2461: poisoned + canary
+        # Patches on a release line: release.sh --line and the candidate list (#3640).
+        python3 scripts/patch-line.py --self-test
+        python3 scripts/patch-image-scan.py --self-test
+        sh scripts/ci-hermetic-run.sh bash scripts/tests/release-line.test.sh
       }
 
       m_compose_hygiene() {

@@ -52,6 +52,11 @@ The version-string half of a release is enforced by a gate rather than by memory
     `github-release` job, which reads that dated section. Pre-releases and bug-fix patches are
     unchanged.
 
+- `scripts/release.sh --line X.Y` cuts a patch of a release line from its last tag instead of from
+  `main`, in separate stages that stop before the push, the merge and the tag. `/patch <X.Y>` decides
+  the contents first (`scripts/patch-line.py candidates` lists what `main` has and the line lacks), and
+  `/release <X.Y> patch` runs the stages. See
+  [A patch on an older line](docs-site.md#after-a-patch-on-an-older-line) for the docs step.
 - `helm/visiban/Chart.yaml`: `release.sh` rewrites and stages `appVersion` (bare version, e.g.
   `1.2.0-rc.1`) — you do not bump it by hand, and the `helm-publish` tag job hard-fails if it
   ever differs from the tag. The chart's own `version:` does **not** move with a release: it is
@@ -59,6 +64,8 @@ The version-string half of a release is enforced by a gate rather than by memory
   by hand in the MR that changes the chart, since the same app version can ship several chart
   revisions (#1194). A patch on an older line needs a chart version below the newest release's, or
   `helm-publish` refuses it (#3625).
+  A patch of the newest stable line needs one above the last stable chart and below the chart of any newer pre-release, or that release would rank below the patch;
+  `release.sh --line` refuses each of these mistakes (#3640).
 - CI job `docs-version-accuracy` (script `scripts/check-docs-version-accuracy.sh`) runs on
   MRs, `main`, and tag pipelines. It reads the current version from `frontend/package.json`
   and fails on: a `Coming in X` / `Ships in X` / `Lands in X` / `Planned for X` claim naming
