@@ -318,6 +318,22 @@ describe("LinksAndFiles", () => {
     await waitFor(() => expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error)));
   });
 
+  it("reports a DELETE refused while another tab is open, and keeps no line for the list (#3528)", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockRejectedValue(new Error("boom"));
+    const report = vi.fn();
+    const { props, rerender } = setup({ onRemovalLateFailure: report });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    rerender(<Host {...props} hideList />);
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS); });
+    expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error));
+    rerender(<Host {...props} />);
+    expect(await screen.findByText("Affected tenants")).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to remove/)).not.toBeInTheDocument();
+  });
+
   it("the add form moves to Title only on a pasted link, never on blur", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     setup();

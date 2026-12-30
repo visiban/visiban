@@ -2155,12 +2155,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // own rules and keep `canEdit`. An unknown user or creator denies.
   const canEditContent = canEdit && canEditCardContent(localCard, currentUser?.id, canModifyInDemo);
   const readOnlyNoteId = `card-readonly-${card.id}`;
-  // #3528: a checklist, description or weight failure says so inside the Card tab. On another tab the same failure is
-  // shown under the header instead, so only one of the two is ever on screen.
-  const offCardTabError = tab === "details" ? null
+  // #3528: a checklist, description, weight or comment failure says so beside its control. While that tab is not the
+  // open one the same failure is shown under the header instead, so only one of the two is ever on screen.
+  const cardTabError = tab === "details" ? null
     : checklistError !== null ? `Checklist: ${checklistError}`
       : descStatus === "error" ? descFailure
         : weightStatus === "error" || weightLimitReason !== null ? weightFailure : null;
+  // A failed post shows in the composer, on the Card tab and on Comments and history; a failed delete only on the latter.
+  const offCardTabError = cardTabError
+    ?? (tab === "children" && commentError !== null ? `Comment: ${commentError}` : null)
+    ?? (tab !== "comments" ? commentDeleteError : null);
   const headerError = fieldSaveError ?? offCardTabError;
   const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.

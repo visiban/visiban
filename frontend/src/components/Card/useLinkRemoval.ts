@@ -48,7 +48,7 @@ export function useLinkRemoval(
   cardId: number,
   /** Sends a file's DELETE and updates the card's count; rejects on failure. */
   onRemoveAttachment: (id: number) => Promise<void>,
-  /** A DELETE refused after the sheet closed (#3528). */
+  /** A DELETE refused after the list unmounted or the sheet closed (#3528). */
   onLateFailure: ReportActionFailure,
 ): LinkRemoval {
   const toast = useToast();
@@ -85,9 +85,11 @@ export function useLinkRemoval(
       try {
         await send(item);
       } catch (err) {
-        if (!mounted.current) reportLate(item, err);
         unhide(item.key);
-        setError(failure(item));
+        // The list's own line says it while the list is shown. Gone with a tab switch or with the sheet, the
+        // sheet reports it (#3528), and no line is kept to repeat it when the list comes back.
+        if (!mounted.current || !listener.current) reportLate(item, err);
+        else setError(failure(item));
       }
     }));
   };

@@ -7736,13 +7736,13 @@ describe('CardDetail — a card action that fails after the card closed (#3528)'
     expect(screen.queryByText(/Comment edit not saved/)).not.toBeInTheDocument()
   })
 
-  const startCommentDelete = async (d: ReturnType<typeof deferred>) => {
+  const startCommentDelete = async (d: ReturnType<typeof deferred>, props: Partial<React.ComponentProps<typeof CardDetail>> = {}) => {
     const { getCardComments, deleteComment } = await api()
     const comment = { id: 1, author: fakeUser, body: 'Helo', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null }
     vi.mocked(getCardComments).mockResolvedValueOnce([comment] as never)
     vi.mocked(deleteComment).mockImplementationOnce(() => d.promise)
     rememberCardDetailTab('comments')
-    const view = open()
+    const view = open(props)
     fireEvent.click(await screen.findByRole('button', { name: 'Delete comment' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     return view
@@ -7967,5 +7967,32 @@ describe('CardDetail — a card action that fails after the card closed (#3528)'
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('comment post: refused while the Children tab is open shows under the header', async () => {
+    const d = deferred()
+    vi.mocked((await api()).addCardComment).mockImplementationOnce(() => d.promise)
+    open({ board: makeBoard({ cards_can_have_children: true }) })
+    const composer = within(screen.getByTestId('card-tab-composer'))
+    fireEvent.change(composer.getByTestId('mention-textarea'), { target: { value: 'hello' } })
+    fireEvent.click(composer.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('tab', { name: /Children/ }))
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent('Comment: Could not post comment.')
+    // Back where the composer is, only its own line says it.
+    fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+    expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Could not post comment.')).toHaveLength(1)
+  })
+
+  it.each([/^Card/, /Children/])('comment delete: refused after leaving for the %s tab shows under the header', async (name) => {
+    const d = deferred()
+    await startCommentDelete(d, { board: makeBoard({ cards_can_have_children: true }) })
+    fireEvent.click(screen.getByRole('tab', { name }))
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent('Failed to delete comment. Please try again.')
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Failed to delete comment. Please try again.')).toHaveLength(1)
   })
 })
