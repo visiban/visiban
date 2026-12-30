@@ -1253,3 +1253,20 @@ describe('switch thumb contrast (#3535)', () => {
     expect(src).not.toMatch(/bg-fg shadow/)
   })
 })
+
+// Small `text-info` is under 4.5:1 on a primary or info tint in light. Text there uses
+// `text-info-on-tint`. One line at a time: a tint on a parent element is not seen.
+describe('text on a primary or info tint', () => {
+  // Icon only, so the 3:1 floor applies.
+  const ICON_ONLY = ['components/Card/FieldSetBlocks.tsx']
+  const tint = /(?<![:\w-])bg-(primary|primary-emphasis|info)\/\d+/
+  const text = /(?<![:\w-])text-info(?![-/\w])/
+
+  it('never pairs the tint with plain text-info', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith('test/') && !ICON_ONLY.includes(f))
+      .flatMap((f) => readFileSync(`src/${f}`, 'utf8').split('\n')
+        .flatMap((line, i) => (tint.test(line) && text.test(line) ? [`${f}:${i + 1}`] : [])))
+    expect(offenders).toEqual([])
+  })
+})

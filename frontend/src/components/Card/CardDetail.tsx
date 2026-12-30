@@ -3800,7 +3800,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           onKeyDown={(e) => { if (e.key === "Enter" && !isImeComposing(e)) void handleCreateLabel(); }}
                           aria-label="New label name"
                           placeholder="Label name"
-                          className="max-sm:min-h-11 text-xs bg-sunken border border-info rounded-full px-2.5 py-1 outline-none w-28 text-fg"
+                          className="max-sm:min-h-11 text-xs bg-sunken border border-info rounded-full px-2.5 py-1 outline-none w-28 text-fg placeholder-fg-muted"
                         />
                         <ColorSwatchPicker
                           colors={PALETTE_COLORS}

@@ -808,7 +808,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               }}
               onDoubleClick={(e) => e.stopPropagation()}
               className={`shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                policyRect ? "text-info bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
+                policyRect ? "text-info-on-tint bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
               }`}
             >
               <svg aria-hidden="true" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

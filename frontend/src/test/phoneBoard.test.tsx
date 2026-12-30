@@ -896,7 +896,7 @@ describe('PhoneBoard sub-column switcher (#2278)', () => {
     const doing = within(group).getByRole('button', { name: 'Doing, 1 card' })
     const ready = within(group).getByRole('button', { name: 'Ready, 2 cards' })
     expect(doing).toHaveAttribute('aria-pressed', 'true')
-    expect(doing).toHaveClass('bg-primary-emphasis/20', 'text-info')
+    expect(doing).toHaveClass('bg-primary-emphasis/20', 'text-info-on-tint')
     expect(doing.className).not.toContain('bg-info/10')
     expect(within(doing).getByTestId('active-mark')).toBeInTheDocument()
     expect(ready.querySelector('[aria-hidden="true"]')).toBeNull() // #2877: no empty slot when idle

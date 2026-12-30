@@ -610,7 +610,7 @@ export default function PhoneBoard({
                   aria-label={`${sub.name}, ${n} ${n === 1 ? "card" : "cards"}`}
                   onClick={() => setPicked({ columnId: column.id, index: i })}
                   className={`flex-1 min-w-0 min-h-11 px-2 inline-flex items-center justify-center gap-1 text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${i > 0 ? "border-l border-line-boundary" : ""} ${
-                    on ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-secondary hover:bg-surface-hover"
+                    on ? "bg-primary-emphasis/20 text-info-on-tint font-semibold" : "text-fg-secondary hover:bg-surface-hover"
                   }`}
                 >
                   {on && <ActiveMark active />}

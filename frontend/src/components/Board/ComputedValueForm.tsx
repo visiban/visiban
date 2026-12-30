@@ -233,7 +233,7 @@ export default function ComputedValueForm({ board, initial, saving, error, onSav
           value={label}
           placeholder={defaultLabel}
           onChange={(e) => setTypedLabel(e.target.value)}
-          className="w-full bg-surface border border-line rounded px-3 py-1.5 min-h-9 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
+          className="w-full bg-surface border border-line rounded px-3 py-1.5 min-h-9 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
         />
       </div>
 

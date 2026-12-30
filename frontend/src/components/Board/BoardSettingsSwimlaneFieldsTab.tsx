@@ -1088,7 +1088,7 @@ function FieldEditPanel({
                 onChange={(e) => setPasteListText(e.target.value)}
                 placeholder="One choice per line"
                 rows={4}
-                className="bg-surface border border-line rounded px-2 py-1.5 text-xs text-fg-secondary w-full focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="bg-surface border border-line rounded px-2 py-1.5 text-xs text-fg-secondary placeholder-fg-muted w-full focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
               {/* The count is what Add will actually add (#2192): before, it counted
                   raw lines, so a paste of already-listed choices said "Add 3" and

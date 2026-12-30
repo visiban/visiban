@@ -193,7 +193,7 @@ function CheckboxDropdownInner<T extends string | number>(
         {showBadge && (
           <span
             aria-hidden="true"
-            className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full"
+            className="bg-primary-emphasis/20 text-info-on-tint px-2 py-0.5 text-xs rounded-full"
           >
             {badge}
           </span>

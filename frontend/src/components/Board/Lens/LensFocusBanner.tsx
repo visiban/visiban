@@ -15,7 +15,7 @@ export default function LensFocusBanner({ label, onExit }: Props) {
     <div
       role="status"
       aria-atomic="true"
-      className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info transition-opacity duration-150"
+      className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info-on-tint transition-opacity duration-150"
     >
       <svg
         className="w-4 h-4 shrink-0"
@@ -32,7 +32,7 @@ export default function LensFocusBanner({ label, onExit }: Props) {
         <line x1="12" y1="8" x2="15" y2="8" />
       </svg>
       <span className="shrink-0">Focused on:</span>
-      <span className="font-medium text-info truncate max-w-[24rem]" title={label}>
+      <span className="font-medium text-info-on-tint truncate max-w-[24rem]" title={label}>
         {label}
       </span>
       <div className="flex-1" />

@@ -91,7 +91,7 @@ describe('ColumnHeader Policy button (#1101)', () => {
     await user.click(btn)
     const dialog = screen.getByRole('dialog', { name: 'Column policy for Review' })
     expect(btn).toHaveAttribute('aria-expanded', 'true')
-    expect(btn.className).toContain('text-info bg-info/10')
+    expect(btn.className).toContain('text-info-on-tint bg-info/10')
     expect(within(dialog).getByText('Confirm on entry')).toBeInTheDocument()
     expect(within(dialog).getByText('Has an owner')).toBeInTheDocument()
     expect(within(dialog).getByText('Docs updated')).toBeInTheDocument()

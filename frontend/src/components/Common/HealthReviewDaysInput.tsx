@@ -84,7 +84,7 @@ export default function HealthReviewDaysInput({ value, onSave, entityKind, disab
           onKeyDown={(e) => {
             if (e.key === "Enter" && !isImeComposing(e)) { e.preventDefault(); void commit(); }
           }}
-          className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40"
+          className="placeholder-fg-muted bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40"
         />
         <span className="text-sm text-fg-tertiary">days</span>
         <span role="status" className="text-success text-xs">{saved && !error ? "Saved" : ""}</span>
