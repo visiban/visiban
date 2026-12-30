@@ -463,6 +463,8 @@ Returns the list of configured OAuth providers. No authentication required. Used
 
 A failed OAuth (or invite-gated registration) flow redirects the browser back to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page reads this parameter and shows a message, then strips it from the URL.
 
+*Changed in 1.2.1:* the browser pages and provider URLs under `/accounts/` (the provider `login/` and callback URLs, including generic OIDC, and pages such as `/accounts/email/`) accept only `GET`, `HEAD` and `POST`. Any other method gets `405 Method Not Allowed` with `Allow: GET, HEAD, POST`, and the view does not run. These URLs are for links and forms, not API clients. The REST endpoints under `/api/v1/` are not affected and keep their own method rules.
+
 *Changed in 1.2.1:* a provider round trip (sign-in or connect) has to be finished within 10 minutes of starting it. A later return gets the backend's own error page, not an `auth_error` redirect; start again.
 
 | Code | Meaning |
