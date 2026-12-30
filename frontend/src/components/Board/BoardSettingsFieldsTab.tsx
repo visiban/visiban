@@ -37,6 +37,7 @@ import { typeLockedMessage } from "../../constants/customFields";
 import { isImeComposing } from "../../utils/imeComposition";
 import { ownResolution } from "../../utils/choiceResolution";
 import { choiceRenames } from "../../utils/choiceRenames";
+import { mergeRead } from "./mergeRead";
 
 interface Props {
   board: BoardFull;
@@ -237,6 +238,15 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     onFieldsUpdated(sorted);
   };
 
+  /** The server's whole list, without undoing what other fields saved while it was out; `own` takes the server's row. */
+  const readFields = async (...own: number[]) => {
+    const asked = fieldsRef.current;
+    const busy = new Set(pinSaving.current);
+    own.forEach((id) => busy.delete(id));
+    const read = await listCustomFieldDefinitions(board.id);
+    return mergeRead(read, asked, fieldsRef.current, busy);
+  };
+
   const startAdd = () => {
     setEditingId("new");
     setForm(emptyForm());
@@ -386,10 +396,9 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       // re-sync, keeping the pre-click list only if the re-sync fails too.
       setSwapError(PIN_ERROR);
       try {
-        commit(await listCustomFieldDefinitions(board.id));
+        commit(await readFields(def.id));
       } catch {
-        fieldsRef.current = fieldsRef.current.map((f) => (f.id === def.id ? { ...f, show_on_card: def.show_on_card } : f));
-        setFields(fieldsRef.current);
+        commit(fieldsRef.current.map((f) => (f.id === def.id ? { ...f, show_on_card: def.show_on_card } : f)));
       }
     } finally {
       pinSaving.current.delete(def.id);
@@ -411,7 +420,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     } catch {
       setSwapError("Couldn't finish replacing the pinned field. The list now shows what is pinned; try again.");
       try {
-        commit(await listCustomFieldDefinitions(board.id));
+        commit(await readFields(replaceId, newId));
       } catch {
         // Re-sync failed too: keep only what the server actually confirmed.
         if (unpinned) {
@@ -509,7 +518,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         });
         // Commit the created field first: if the follow-up pin is refused the
         // field still exists server-side, and a second Save would re-create it.
-        commit([...fields, created]);
+        commit(fieldsRef.current.concat(created));
         // At the cap the pin goes through the swap prompt (the editor's "you'll
         // pick a swap" hint), never a PATCH the server refuses (#2193).
         let swapFor: number | null = null;
@@ -518,11 +527,11 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           else {
             try {
               const pinned = await updateCustomFieldDefinition(board.id, created.id, { show_on_card: true });
-              commit([...fields, pinned]);
+              commit(fieldsRef.current.map((f) => (f.id === created.id ? pinned : f)));
             } catch {
               setSwapError(PIN_ERROR);
               try {
-                commit(await listCustomFieldDefinitions(board.id));
+                commit(await readFields(created.id));
               } catch {
                 // Re-sync failed: the created field is already in the list.
               }
@@ -574,7 +583,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           ...renamesBody,
           ...pinBody,
         });
-        commit(fields.map((f) => (f.id === editingId ? updated : f)));
+        commit(fieldsRef.current.map((f) => (f.id === editingId ? updated : f)));
         setSwapPromptId(needsSwap ? editingId : null);
       }
       cancelEdit();
@@ -600,18 +609,22 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const prev = fields;
     // Deleting from inside the editor: close it on success, or the editor would stay open on a removed field.
     // Focus after the delete: the modal's restoreFocusTo fallback (#2204).
     const wasEditing = editingId === deleteTarget.id;
-    setFields(fields.filter((f) => f.id !== deleteTarget.id));
+    const without = fields.filter((f) => f.id !== deleteTarget.id);
+    setFields(without);
     try {
       await deleteCustomFieldDefinition(board.id, deleteTarget.id);
       // Close only once the DELETE succeeded, so a failure keeps unsaved edits.
       if (wasEditing) cancelEdit();
-      commit(fields.filter((f) => f.id !== deleteTarget.id));
+      commit(fieldsRef.current.filter((f) => f.id !== deleteTarget.id));
     } catch {
-      setFields(prev);
+      // Put back only this row: other fields may have saved while the DELETE was out. The parent is told only
+      // if one of those saves sent it a list without the row.
+      const restored = fieldsRef.current.filter((f) => f.id !== deleteTarget.id).concat(deleteTarget).sort((a, b) => a.position - b.position);
+      if (fieldsRef.current === without) setFields(restored);
+      else commit(restored);
     } finally {
       setDeleteTarget(null);
       setDeleteInput("");
@@ -624,17 +637,18 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     const oldIndex = fields.findIndex((f) => f.id === active.id);
     const newIndex = fields.findIndex((f) => f.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
-    const prev = fields;
+    const asked = fieldsRef.current;
+    const busy = new Set(pinSaving.current);
     const reordered = arrayMove(fields, oldIndex, newIndex);
     setFields(reordered);
     try {
       const updated = await reorderCustomFields(board.id, reordered.map((f) => f.id));
-      commit(updated);
+      commit(mergeRead(updated, asked, fieldsRef.current, busy));
     } catch {
       // Matches reorderColumns' rollback-to-pre-drag-order semantics — there's
       // no concurrent-add race here (creation happens through this same tab,
       // serially), so a straight rollback is correct rather than a re-fetch.
-      setFields(prev);
+      setFields([...fieldsRef.current].sort((a, b) => a.position - b.position));
     }
   };
 

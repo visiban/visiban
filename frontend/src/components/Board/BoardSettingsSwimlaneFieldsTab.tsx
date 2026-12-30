@@ -30,6 +30,7 @@ import { resolveChoiceColor } from "../../constants/choiceColors";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import { typeLockedMessage } from "../../constants/customFields";
 import { isImeComposing } from "../../utils/imeComposition";
+import { mergeRead } from "./mergeRead";
 
 interface Props {
   board: BoardFull;
@@ -230,8 +231,8 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     if (tierSaving.current.has(def.id)) return;
     if (tierOf(def) === tier && def.band_visibility != null) return;
     if (tierBlockedReason(def, tier)) return;
-    const before = fieldsRef.current.find((f) => f.id === def.id)?.band_visibility ?? null;
-    if (unset) tiersUnstored.current = true;
+    const before = materializeLocal(fieldsRef.current, cap).find((f) => f.id === def.id)?.band_visibility ?? null;
+    if (tierSaving.current.size === 0) tiersUnstored.current = unset;
     tierSaving.current.add(def.id);
     setTierError(null);
     if (unset && cap > (board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP)) setGrownCap(cap);
@@ -382,7 +383,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           ...thresholds,
           is_admin_only: form.is_admin_only,
         });
-        commit([...fields, created]);
+        commit(fieldsRef.current.concat(created));
         const own = order.ownLanes.length;
         if (own > 0) order.setStatus(`${created.name} was added to the end of the board order and to the ${own === 1 ? "1 swimlane with its" : `${own} swimlanes with their`} own order.`);
       } else if (editingId !== null) {
@@ -396,7 +397,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           ...thresholds,
           is_admin_only: form.is_admin_only,
         });
-        commit(fields.map((f) => (f.id === editingId ? updated : f)));
+        commit(fieldsRef.current.map((f) => (f.id === editingId ? updated : f)));
       }
       cancelEdit();
     } catch (err: unknown) {
@@ -420,17 +421,21 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const prev = fields;
     // Deleting from inside the editor: close it on success, or the editor would stay open on a removed field.
     const wasEditing = editingId === deleteTarget.id;
-    setFields(fields.filter((f) => f.id !== deleteTarget.id));
+    const without = fields.filter((f) => f.id !== deleteTarget.id);
+    setFields(without);
     try {
       await deleteSwimlaneCustomFieldDefinition(board.id, deleteTarget.id);
       // Close only once the DELETE succeeded, so a failure keeps unsaved edits.
       if (wasEditing) cancelEdit();
-      commit(fields.filter((f) => f.id !== deleteTarget.id));
+      commit(fieldsRef.current.filter((f) => f.id !== deleteTarget.id));
     } catch {
-      setFields(prev);
+      // Put back only this row: other fields may have saved while the DELETE was out. The parent is told only
+      // if one of those saves sent it a list without the row.
+      const restored = fieldsRef.current.filter((f) => f.id !== deleteTarget.id).concat(deleteTarget).sort((a, b) => a.position - b.position);
+      if (fieldsRef.current === without) setFields(restored);
+      else commit(restored);
     } finally {
       setDeleteTarget(null);
       setDeleteInput("");
@@ -450,13 +455,15 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     const oldIndex = fields.findIndex((f) => f.id === active.id);
     const newIndex = fields.findIndex((f) => f.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
-    const prev = fields;
+    const asked = fieldsRef.current;
+    const busy = new Set(tierSaving.current);
     const reordered = arrayMove(fields, oldIndex, newIndex);
     setFields(reordered);
     try {
-      commit(await reorderSwimlaneCustomFields(board.id, reordered.map((f) => f.id)));
+      const updated = await reorderSwimlaneCustomFields(board.id, reordered.map((f) => f.id));
+      commit(mergeRead(updated, asked, fieldsRef.current, busy));
     } catch {
-      setFields(prev);
+      setFields([...fieldsRef.current].sort((a, b) => a.position - b.position));
     }
   };
 

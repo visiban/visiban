@@ -241,7 +241,7 @@ describe("BoardSettingsFieldsTab (#371)", () => {
     await act(async () => land[0]());
     expect(screen.queryByRole("button", { name: /unpin Sprint/ }) !== null).toBe(pins[0]);
     expect(screen.getByRole("button", { name: /unpin Cost/ })).toBeInTheDocument();
-    if (firstOk) expect(onFieldsUpdated.mock.lastCall?.[0].map((f: CustomFieldDefinition) => f.show_on_card)).toEqual(pins);
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: CustomFieldDefinition) => f.show_on_card)).toEqual(pins);
   });
 
   it("ignores a second pin click until the first is saved, so the two cannot land in reverse (#3524)", async () => {
