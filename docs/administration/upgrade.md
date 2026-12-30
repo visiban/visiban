@@ -24,7 +24,7 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 | 1.0.x | 1.0.x (patch) | Yes | Nothing extra |
 | 1.0.x | 1.1.x (minor) | Yes | [Upgrading to 1.1.x](upgrade/1.1.md), for any migration-window exceptions |
 | 1.1.x | 1.2.x (minor) | Yes | [Upgrading to 1.2.x](upgrade/1.2.md) |
-| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | [Upgrading to 1.2.1](upgrade/1.2.1.md): check accounts first; Compose also re-renders and recreates `nginx` |
+| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | [Upgrading to 1.2.1](upgrade/1.2.1.md): check accounts first; Compose also re-renders and recreates `nginx`; granting all-content access needs a superuser, and moving a board out of its group needs group admin |
 | 1.2.x | 1.3.x (minor) | Yes, except Helm with the Bitnami PostgreSQL subchart | [Upgrading to 1.3.x](upgrade/1.3.md) |
 
 Limits and exceptions:

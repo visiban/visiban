@@ -1586,9 +1586,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Board import does less work on large files (#2629).
 - Hardened the invite-join and public-share client calls: board and group join tokens are allowlist-validated (`[A-Za-z0-9_-]`, 1-256 chars) and share tokens must be UUIDs before being placed in the request path, so a crafted token such as `..` can no longer redirect the request to a different endpoint. The SSRF egress deny-list address literals are recorded as a reviewed Sonar false positive.
 - Resolved the four new-code SonarCloud vulnerabilities that were failing the quality gate: board and group join tokens are allowlist-validated before use in join requests, the hosted-demo reset instant is stored in sessionStorage only after being normalized to an ISO timestamp, and the helm structure check's placeholder passwords are a reviewed false positive.
-## [1.2.1] — RELEASE-DATE
+## [1.2.1] — 2026-12-30
 
 ### Changed
+- The frontend image and the `nginx` service in `docker-compose.prod.yml` move from `nginx:1.27-alpine` to `nginx:1.30-alpine` (#1754).
 - Changing the instance email settings now requires a superuser. Site admins who are not superusers can still view the settings and send a test email; saving a change returns `403` for them.
 - After a password reset, including one by an administrator or from the command line, the account owner gets an email that lists the connected sign-in providers and says where to disconnect one (#3555)
 - A `HEAD` request is answered as the `GET` of the same URL, without a body.
@@ -1600,16 +1601,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     - Failed-login counts start from zero after the upgrade.
     - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in before the upgrade.
     - With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider.
-- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/monitoring.md#request-log-format).
+- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/configuration.md#request-log-format).
+- The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)
 
 ### Fixed
+- The release backend image now creates `/app/media` and `/app/staticfiles` owned by the service user, so a first start with the production Compose file no longer stops with `PermissionError` (#2463).
 - Simultaneous sign-ups with one email address now create one account: registration, invite registration, provider sign-up and accounts created by an administrator run one after the other for the same address, and the later one gets the usual "already registered" answer. An email change to that address waits its turn too. Of two simultaneous first sign-ins with one provider account, the later one returns to the login page, where signing in again works. The confirmation email is sent after the account is saved, so a mail server failure no longer undoes the sign-up: the account is created and the failure is logged (#3555)
 - Moving a board to a place where you can no longer open it, for example to Personal when you are a group admin but not on the board, now succeeds and returns the board as usual instead of failing with a server error (#3605)
 
 ### Security
+- Only a superuser can now grant all-content access (`can_access_all_content`), which covers every board and group. The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` answers `400` to the grant from anyone else; every site admin can still revoke it from an account that is not a superuser. In the Django admin, accounts with all-content access now have the same protection as staff, superuser and site-admin accounts. The current-user object also reports the caller's own `is_superuser`. See the upgrade notes if none of your admins is a superuser (#1830)
+- Taking a board out of its group, to personal or to another group, now needs admin of that group (or a parent group) or all-content access, the same standing as placing a board in a group. Otherwise `move-group` and a board `PATCH`/`PUT` that changes `group` answer `403`. The **Move board** dialog shows those destinations disabled, with the reason
+- Recent boards are now stored per user and cleared on sign-out and session expiry (#1955).
+- A provider email-verified flag that reaches Visiban unconverted now counts as verified only when it is the boolean `true` (#2201).
 - The analytics **Export CSV** file now quotes swimlane and column names that contain a comma, a quote or a line break, and puts an apostrophe before a name that starts with a spreadsheet formula character, so each name stays in its own cell as text
+- Board import does less work on large files (#2629).
 - Updated bundled dependencies to releases that fix published advisories: Django 5.2.20, Twisted 26.10.0, sqlparse 0.6.1, opentelemetry-api 1.45.2, axios 1.22.0, react-router 7.18.7 and parse5 8.1.1 (#3065)
 - CSV board imports now refuse a header line wider than 100 columns and stop reading a file one row past the 500-card limit. A board's own export is not affected; remove unneeded columns from a wider file and import it again
+- Public share-link responses now send `Cache-Control: no-store`, so browsers and shared proxies do not keep a copy.
 - Changing an account's email address now removes the previous address from the account, on the profile API, in Settings and in the Django admin. The upgrade also cleans up accounts where an earlier change left an out-of-date address behind. With `EMAIL_VERIFICATION=mandatory` it skips accounts whose email is blank, and an account left without a confirmed address must confirm its current one before the next sign-in; see the [1.2.1 upgrade notes](https://gitlab.com/visiban/visiban/-/blob/v1.2.1/docs/administration/upgrade.md#upgrading-to-121).
 - Board imports (JSON and Trello) now check how many values a file holds, and JSON imports how much memory its text needs, before parsing it. A file over the limit is refused with `400`; a board within the documented card and row limits is not affected (#3344)
 - Changing, resetting or administratively setting a password now also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed.
@@ -1626,8 +1635,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Deactivating an account now ends its sessions for good: after the account is reactivated, a browser that was signed in before has to sign in again (#3604)
 - Creating or rotating a board's public share link needs a signed-in browser session. `POST /api/v1/boards/{id}/share/` with an access token answers `403` with `code: "session_required"`; a `write` token can still turn a link off (#3606)
 
-### For contributors
-- The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)
+---
 
 ## [1.2.0] — 2026-10-31
 
