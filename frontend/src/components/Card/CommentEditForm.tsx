@@ -41,7 +41,7 @@ export default function CommentEditForm({
   initialBody, initialFormat = "markdown", onSave, onCancel, members, attachments, onUploadImage, onUploadFiles, onDiscardImages,
   removedImageIds, onLateFailure,
 }: CommentEditFormProps) {
-  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure("Comment edit not saved", err, bodyRefusal(err) ?? undefined)));
+  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure("Comment edit not saved", err, bodyRefusal(err) ?? undefined)), () => onLateFailure?.succeeded?.("Comment edit not saved"));
   const [draft, setDraft] = useState(() => (initialFormat === "markdown" ? initialBody : plainToMarkdown(initialBody)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

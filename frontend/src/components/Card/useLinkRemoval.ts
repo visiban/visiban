@@ -9,7 +9,7 @@ import { deleteCardReference } from "../../api/cards";
 import { useToast } from "../../contexts/useToast";
 import { REMOVE_UNDO_MS, itemTitle } from "./linksAndFilesItems";
 import type { LinkItem } from "./linksAndFilesItems";
-import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 interface Pending {
   items: LinkItem[];
@@ -73,7 +73,8 @@ export function useLinkRemoval(
   };
   const failure = (item: LinkItem) => `Failed to remove ${itemTitle(item)}. Please try again.`;
 
-  const reportLate = (item: LinkItem, err: unknown) => lateFailureRef.current(`“${itemTitle(item)}” not removed`, err);
+  const lateTitle = (item: LinkItem) => `“${itemTitle(item)}” not removed`;
+  const reportLate = (item: LinkItem, err: unknown) => lateFailureRef.current(lateTitle(item), err, removalRefusalReason(err));
 
   const commit = async (items: LinkItem[]) => {
     if (current.current?.items === items) {
@@ -84,6 +85,7 @@ export function useLinkRemoval(
     await Promise.all(items.map(async (item) => {
       try {
         await send(item);
+        lateFailureRef.current.succeeded?.(lateTitle(item));
       } catch (err) {
         unhide(item.key);
         // The list's own line says it while the list is shown. Gone with a tab switch or with the sheet, the

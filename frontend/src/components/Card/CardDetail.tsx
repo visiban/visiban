@@ -71,7 +71,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, type ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -1290,7 +1290,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
   const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
-  // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
+  // The field or action the header alert is about, when its next success should clear it (#3508, #3528); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
     setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
@@ -1315,16 +1315,16 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
    * #3528: see `ReportActionFailure`. A section calls this only once its own inline message is unmounted; the
    * handlers here call it only once the sheet is, so an open sheet never gets a second message.
    */
-  const reportActionFailure: ReportActionFailure = (failed, err, reason) => {
+  const reportActionFailure: ReportActionFailure = Object.assign((failed: string, err: unknown, reason?: string) => {
     const why = reason ?? fieldSaveFailureReason(err, "card", viewerIsAdmin);
     if (!mountedRef.current) {
       toast.notify(lateActionFailureToast(card, failed, why));
       return;
     }
-    lateFailureOf.current = null;
+    lateFailureOf.current = `action:${failed}`;
     setFieldSaveError(`${failed}. ${why}`);
     setFieldSaveFailures((n) => n + 1);
-  };
+  }, { succeeded: (failed: string) => clearLateFailure(`action:${failed}`) });
   const reportLateCustomField = (definitionId: number, err: unknown) =>
     reportLateFailure(`field:${definitionId}`, board.custom_field_definitions?.find((d) => d.id === definitionId)?.name ?? "the field", err);
   /**
@@ -2155,17 +2155,19 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // own rules and keep `canEdit`. An unknown user or creator denies.
   const canEditContent = canEdit && canEditCardContent(localCard, currentUser?.id, canModifyInDemo);
   const readOnlyNoteId = `card-readonly-${card.id}`;
-  // #3528: a checklist, description, weight or comment failure says so beside its control. While that tab is not the
+  // #3528: a checklist, description, weight, label or comment failure says so beside its control. While that tab is not the
   // open one the same failure is shown under the header instead, so only one of the two is ever on screen.
   const cardTabError = tab === "details" ? null
     : checklistError !== null ? `Checklist: ${checklistError}`
       : descStatus === "error" ? descFailure
-        : weightStatus === "error" || weightLimitReason !== null ? weightFailure : null;
+        : weightStatus === "error" || weightLimitReason !== null ? weightFailure
+          : labelError !== null ? `Label: ${labelError}` : null;
   // A failed post shows in the composer, on the Card tab and on Comments and history; a failed delete only on the latter.
   const offCardTabError = cardTabError
     ?? (tab === "children" && commentError !== null ? `Comment: ${commentError}` : null)
     ?? (tab !== "comments" ? commentDeleteError : null);
-  const headerError = fieldSaveError ?? offCardTabError;
+  // Both when there are two: an older alert must not hide a newer failure from another tab.
+  const headerErrors = [fieldSaveError, offCardTabError].filter((message): message is string => !!message);
   const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.
   // A UI restriction only: the demo fence would allow the archive itself.
@@ -2239,7 +2241,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     } catch (err) {
       // Keep the prompt open so the user can retry or Cancel; never leave it stuck.
       // With the card closed there is no prompt, so a toast says it instead (#3528).
-      if (!mountedRef.current) reportActionFailure("Comment not deleted", err);
+      if (!mountedRef.current) reportActionFailure("Comment not deleted", err, removalRefusalReason(err));
       else setCommentDeleteError("Failed to delete comment. Please try again.");
     } finally {
       setDeletingCommentId(null);
@@ -3353,7 +3355,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
         {/* The key is inside the slot: a repeat of the same message is a new node in an alert that was already there. */}
-        <p role="alert" data-testid={headerError ? "card-field-save-error" : undefined} className={headerError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{headerError && <span key={fieldSaveFailures}>{headerError}</span>}</p>
+        <p role="alert" data-testid={headerErrors.length ? "card-field-save-error" : undefined} className={headerErrors.length ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{headerErrors.map((message, i) => <span key={`${i}:${fieldSaveFailures}`} className="block">{message}</span>)}</p>
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while

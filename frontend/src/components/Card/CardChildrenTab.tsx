@@ -35,7 +35,7 @@ import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 import SingleKeyHint from "../Common/SingleKeyHint";
 import { useMountedRef } from "../../hooks/useMountedRef";
-import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 /** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
 const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
@@ -314,12 +314,13 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     unlinkFocus.current = { gone: child.id, to: list[0]?.id ?? children.find((c) => c.id !== child.id)?.id ?? "add" };
     try {
       await unlinkCardChild(board.id, cardId, child.id);
+      onLateFailure?.succeeded?.(`“${child.title}” not unlinked`);
       setAnnouncement(`Unlinked ${child.title}.`);
       offerUndoUnlink(child);
       reloadAfterWrite();
     } catch (err) {
       // #3528: the tab, and with it this line, may be gone by now.
-      if (!mountedRef.current) onLateFailure?.(`“${child.title}” not unlinked`, err);
+      if (!mountedRef.current) onLateFailure?.(`“${child.title}” not unlinked`, err, removalRefusalReason(err));
       unlinkFocus.current = null;
       localWrite.current = false;
       setActionError(`Couldn't unlink ${child.title}. Try again.`);

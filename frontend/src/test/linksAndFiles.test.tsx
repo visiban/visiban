@@ -315,7 +315,7 @@ describe("LinksAndFiles", () => {
     fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     view.unmount();
-    await waitFor(() => expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error)));
+    await waitFor(() => expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error), undefined));
   });
 
   it("reports a DELETE refused while another tab is open, and keeps no line for the list (#3528)", async () => {
@@ -328,7 +328,7 @@ describe("LinksAndFiles", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     rerender(<Host {...props} hideList />);
     await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS); });
-    expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error));
+    expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error), undefined);
     rerender(<Host {...props} />);
     expect(await screen.findByText("Affected tenants")).toBeInTheDocument();
     expect(screen.queryByText(/Failed to remove/)).not.toBeInTheDocument();

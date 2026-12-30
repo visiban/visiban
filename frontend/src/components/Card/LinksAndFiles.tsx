@@ -246,7 +246,7 @@ export default function LinksAndFiles(props: Props) {
   const clearStatus = () => { setStatus(null); removal.clearError(); };
   const upload = () => { clearStatus(); onUploadClick(); };
 
-  const pin = useLateFailure(patchItem, onLateFailure && ((err) => onLateFailure("Pin not changed", err)));
+  const pin = useLateFailure(patchItem, onLateFailure && ((err) => onLateFailure("Pin not changed", err)), () => onLateFailure?.succeeded?.("Pin not changed"));
   const busyPins = useRef(new Set<string>());
   const togglePin = async (item: LinkItem) => {
     if (busyPins.current.has(item.key)) return;
@@ -293,6 +293,7 @@ export default function LinksAndFiles(props: Props) {
       const message = await onReplaceFile(old, file);
       // #3528: the list, and with it the status line, may be gone by now.
       if (message && !mountedRef.current) onLateFailure?.(`“${old.title || old.filename}” not replaced`, null, message);
+      if (!message) onLateFailure?.succeeded?.(`“${old.title || old.filename}” not replaced`);
       setStatus(message);
     } catch {
       setStatus(`Failed to replace ${old.title || old.filename}. Please try again.`);
@@ -556,7 +557,7 @@ function UploadButton({ onClick, uploading, label }: { onClick: () => void; uplo
 }
 
 function AddLinkForm({ onAdd, onCancel, initialUrl = "", onLateFailure }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void; initialUrl?: string; onLateFailure?: ReportActionFailure }) {
-  const add = useLateFailure(onAdd, onLateFailure && ((err) => onLateFailure("Link not added", err)));
+  const add = useLateFailure(onAdd, onLateFailure && ((err) => onLateFailure("Link not added", err)), () => onLateFailure?.succeeded?.("Link not added"));
   const [url, setUrl] = useState(initialUrl);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -629,7 +630,7 @@ function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplace
   onReplaceFile?: () => void;
 }) {
   const isRef = item.type === "reference";
-  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure(`Changes to “${itemTitle(item)}” not saved`, err)));
+  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure(`Changes to “${itemTitle(item)}” not saved`, err)), () => onLateFailure?.succeeded?.(`Changes to “${itemTitle(item)}” not saved`));
   const initialTitle = isRef ? item.ref.title : item.att.title ?? item.att.filename;
   const initialDescription = isRef ? item.ref.description : item.att.description ?? "";
   const initialPinned = pinnedAt(item) != null;

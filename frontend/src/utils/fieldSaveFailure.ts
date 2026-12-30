@@ -63,7 +63,17 @@ export const lateSaveFailureToast = (card: { id: number; title: string }, what: 
  * `failed` says which action, e.g. "Relation not removed"; `reason` overrides the sentence made from `err`.
  * CardDetail provides it: a toast naming the card when the sheet is closed, else the line under its header.
  */
-export type ReportActionFailure = (failed: string, err: unknown, reason?: string) => void;
+export type ReportActionFailure = ((failed: string, err: unknown, reason?: string) => void) & {
+  /** The same action has since gone through: a header line still saying it failed goes. */
+  succeeded?: (failed: string) => void;
+};
+
+/**
+ * The reason for a refused removal of an item on a card. A 404 there usually means someone else removed that item,
+ * so the general "this card may have been deleted" sentence would be wrong. Undefined: say what `err` says.
+ */
+export const removalRefusalReason = (err: unknown): string | undefined =>
+  (err as { response?: { status?: number } } | null)?.response?.status === 404 ? "It may already have been removed." : undefined;
 
 /** The toast for such a failure once the sheet is closed. */
 export const lateActionFailureToast = (card: { id: number; title: string }, failed: string, reason: string): ToastInput => ({

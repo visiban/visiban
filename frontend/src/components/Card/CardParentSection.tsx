@@ -45,7 +45,7 @@ export default function CardParentSection({ board, card, canEdit, demoMode = fal
   const unlinkParent = useLateFailure((...args: Parameters<typeof unlinkCardParent>) => unlinkCardParent(...args), onLateFailure && ((err) => {
     // 404: there was no parent left to unlink, which is what was asked.
     if ((err as { response?: { status?: number } })?.response?.status !== 404) onLateFailure("Parent not unlinked", err);
-  }));
+  }), () => onLateFailure?.succeeded?.("Parent not unlinked"));
   const inRouter = useInRouterContext();
   const { notify, dismiss } = useToast();
   // A leftover parent on a board whose switch was turned off (#2446) is a parent, not a child: the

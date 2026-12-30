@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLateFailure } from "../../hooks/useLateFailure";
-import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 import { addCardRelation, deleteCardRelation, getCardRelations } from "../../api/cards";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type {
@@ -117,8 +117,8 @@ export default function CardRelationsSection({
   onLateFailure,
 }: Props) {
   // Looked up at call time, not at render: many tests mock the API module with only what they call.
-  const addRelation = useLateFailure((...args: Parameters<typeof addCardRelation>) => addCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not added", err, errorCopy(err))));
-  const removeRelation = useLateFailure((...args: Parameters<typeof deleteCardRelation>) => deleteCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not removed", err)));
+  const addRelation = useLateFailure((...args: Parameters<typeof addCardRelation>) => addCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not added", err, errorCopy(err))), () => onLateFailure?.succeeded?.("Relation not added"));
+  const removeRelation = useLateFailure((...args: Parameters<typeof deleteCardRelation>) => deleteCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not removed", err, removalRefusalReason(err))), () => onLateFailure?.succeeded?.("Relation not removed"));
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
   // Failed reads in a row; back to 0 only on success, so a running retry keeps the failure shown (#2905).
