@@ -448,7 +448,8 @@ interface FetchTouches {
  * updateCard drops labels the board no longer has (#1888). A card the screen
  * held in a deleted column but nothing wrote during the fetch is decided by
  * the replayed cascade alone, so a snapshot that has it in another column (a
- * move this tab missed) keeps it there.
+ * move this tab missed) keeps it there. A written card left without a column
+ * or swimlane at the end is dropped (withoutPlacelessCards, #3339).
  */
 
 function mergeFullSnapshot(
@@ -465,7 +466,20 @@ function mergeFullSnapshot(
   }
   const withCards = mergeSnapshotCards(prev, snapshot, touches);
   afterCards?.(withCards);
-  return touches.replay.reduce((board, write) => write(board), withCards);
+  return withoutPlacelessCards(touches.replay.reduce((board, write) => write(board), withCards), touches.written);
+}
+
+/**
+ * `b` without the cards whose column or swimlane is not on the board (#3339), of `among` when given. A card's row
+ * can reach a board that never had its column: created, then deleted with the column, while the board was being
+ * read. The delete finds no column to take the card with, so the card would stay. Call it only once every write is
+ * applied, because the frame that adds the column can come after the card's.
+ */
+function withoutPlacelessCards(b: BoardFull, among?: ReadonlySet<number>): BoardFull {
+  const columns = new Set(b.columns.map((c) => c.id));
+  const lanes = new Set(b.swimlanes.map((s) => s.id));
+  const cards = b.cards.filter((c) => (among && !among.has(c.id)) || (columns.has(c.column) && lanes.has(c.swimlane)));
+  return cards.length === b.cards.length ? b : { ...b, cards };
 }
 
 /** The card half of mergeFullSnapshot (#2038). */
@@ -622,6 +636,12 @@ function listChange<T extends { id: number; position: number }>(before: T[], nex
     }
     return ordered;
   };
+}
+
+/** The settings `patch` changes; a partial map (`card_sections`) counts key by key. */
+function changedSettings(patch: Record<string, unknown>): string[] {
+  return Object.entries(patch).flatMap(([field, value]) => (value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.keys(value).map((key) => `${field}.${key}`) : field));
 }
 
 /** Insert `item`, or replace the entry with its id: idempotent, so safe to replay (#2130). */
@@ -823,6 +843,8 @@ export function useBoard() {
   // so a frame committed in between is never delivered and the snapshot does
   // not contain it either. A ref (not state) because only that open reads it.
   const lastFullAtRef = useRef<number | null>(null);
+  // The latest updateBoardSettings call that changed each setting (#3524).
+  const newestSettingChange = useRef(new Map<string, object>());
   const getLastFullFetchAt = useCallback(() => lastFullAtRef.current, []);
 
   // The writes applied while the latest `/full/` fetch is in flight, or null
@@ -1796,6 +1818,13 @@ export function useBoard() {
     refreshArchivedCount();
   }, [refreshArchivedCount, writeBoard]);
 
+  // Runs once a first-open replay has applied its last event (#3339). Not
+  // recorded for an in-flight fetch: mergeFullSnapshot does the same for the
+  // cards it keeps, and recording a removal would drop the snapshot's copy.
+  const dropCardsWithoutPlace = useCallback(() => {
+    setBoard((b) => (b ? withoutPlacelessCards(b) : b));
+  }, []);
+
   // card.deleted. Recorded for an in-flight fetch even when the card is not on
   // screen, so a snapshot read before the delete cannot bring it back (#2038).
   const evictCardByUid = useCallback((cardUid: string) => {
@@ -1890,8 +1919,16 @@ export function useBoard() {
 
   // Resolves with the error on failure, null on success, so a settings control
   // can say why the server refused (the Child cards switch, #1104).
+  // Two quick changes of one setting are sent in turn (patchBoard, #3524). When the
+  // first is refused, the second is still on its way and is what the control shows:
+  // a reload would put the older value back over it, and a message would be about a
+  // value the user has already replaced. So only the newest change of a setting
+  // reloads and reports.
   const updateBoardSettings = useCallback(async (patch: Record<string, unknown>): Promise<unknown> => {
     if (!boardRef.current) return null;
+    const change = {};
+    const settings = changedSettings(patch);
+    for (const setting of settings) newestSettingChange.current.set(setting, change);
     // Recorded although optimistic: a failure reloads, superseding any fetch
     // this was recorded for (#2130).
     // `card_sections` is a partial map (only the switches being set, #2891), so it
@@ -1917,10 +1954,11 @@ export function useBoard() {
     } catch (err) {
       // Reload fresh state on failure. The settings modal toasts the returned
       // error (#3365); callers that show their own inline error do not.
+      if (settings.length > 0 && settings.every((setting) => newestSettingChange.current.get(setting) !== change)) return null;
       if (boardIdRef.current === boardId) load();
       return err;
     }
   }, [boardId, load, writeBoard]);
 
-  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, ...({ recountArchivedCards } as { recountArchivedCards?: () => void }), moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
+  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, ...({ recountArchivedCards, dropCardsWithoutPlace } as { recountArchivedCards?: () => void; dropCardsWithoutPlace?: () => void }), moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
 }

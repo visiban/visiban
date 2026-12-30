@@ -25,6 +25,8 @@ import { STORAGE_KEY, themeSeededFromDefault, useTheme } from "./ThemeContext";
  *  3. On every in-session change via setPreference, we PATCH the server so the
  *     choice propagates to other devices. Write-on-change is acceptable — theme
  *     changes are extremely infrequent and the request is a single-field PATCH.
+ *     Two quick changes go out in turn (updateCurrentUser, #3524), so the last
+ *     one is what the next load reads.
  */
 const SYNC_SENTINEL_KEY = "user:prefs:theme-synced";
 

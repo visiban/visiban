@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { isImeComposing } from "../../utils/imeComposition";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useLatestSave } from "../../hooks/useLatestSave";
 
 export const HEALTH_OFF_TRACK_MAX = 1000;
 /** Above the Board Settings modal (40) and the 41 tier; see the registry in useEscapeStack. */
@@ -35,8 +36,8 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
   const [saved, setSaved] = useState(false);
   const focused = useRef(false);
   // Enter commits, then the blur that usually follows would commit the same
-  // value again while the first PATCH is in flight: one save at a time.
-  const savingRef = useRef(false);
+  // value again while the first PATCH is in flight: only a new value is sent.
+  const { send, accepted, saving } = useLatestSave(value, onSave);
   const inputRef = useRef<HTMLInputElement>(null);
   // Reverts a typed value and keeps the modal open, only while this input has focus.
   useEscapeStack(() => {
@@ -47,10 +48,10 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
     setError(null);
   }, ESCAPE_PRIORITY);
 
-  // A remote board.updated reaches the input unless the user is typing in it.
+  // A remote board.updated reaches the input unless the user is typing in it, or a newer value of theirs is being saved.
   useEffect(() => {
-    if (!focused.current) setDraft(String(value));
-  }, [value]);
+    if (!focused.current && !saving()) setDraft(String(value));
+  }, [value, saving]);
 
   const commit = async () => {
     if (disabled) return;
@@ -61,18 +62,12 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
       return;
     }
     setError(null);
-    if (next === value || savingRef.current) return;
-    savingRef.current = true;
-    try {
-      await onSave(next);
-      setSaved(true);
-    } catch {
-      setDraft(String(value));
-      setSaved(false);
-      setError("Failed to save the threshold. Please try again.");
-    } finally {
-      savingRef.current = false;
-    }
+    const outcome = await send(next);
+    if (outcome === "saved") setSaved(true);
+    if (outcome !== "refused") return;
+    setDraft(String(accepted()));
+    setSaved(false);
+    setError("Failed to save the threshold. Please try again.");
   };
 
   const describedBy = [`${id}-hint`, disabled ? `${id}-disabled` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ");

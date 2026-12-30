@@ -17,7 +17,13 @@ vi.mock('../api/auth', async (importOriginal) => ({
   dismissNotice: (...a: unknown[]) => mockDismiss(...a),
   updateQuietDefaultsPrefs: (...a: unknown[]) => mockPrefs(...a),
 }))
-vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
+const matrixRefresh = vi.hoisted(() => ({ keys: [] as number[] }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: function MatrixStub({ refreshKey }: { refreshKey: number }) {
+    matrixRefresh.keys.push(refreshKey)
+    return <div data-testid="matrix-stub" />
+  },
+}))
 const relationsProps = vi.hoisted(() => ({ current: null as null | import('react').ComponentProps<typeof import('../components/Board/RelationsView').default> }))
 vi.mock('../components/Board/RelationsView', () => ({
   default: function RelationsStub(props: NonNullable<typeof relationsProps.current>) {
@@ -593,5 +599,47 @@ describe('BoardView and Relations view (#1387)', () => {
       expect(tick()).toBe(1)
       hidden.mockRestore()
     })
+  })
+})
+
+/** The Matrix side of the same re-read: a missed frame is never replayed, so a reconnect asks again (#3552). */
+describe('Matrix view reads again (#3552)', () => {
+  const tick = () => matrixRefresh.keys.at(-1)
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const open = () => {
+    mockSearchParams = new URLSearchParams('layout=matrix')
+    setBoard({ cards: [FREE, BLOCKED], custom_field_definitions: [DIM] })
+    show()
+  }
+  beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); matrixRefresh.keys = [] })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('once after a reconnect, in the view already on screen', async () => {
+    open()
+    const shown = screen.getByTestId('matrix-stub')
+    act(() => socket.onReconnected())
+    await wait(3000)
+    expect(tick()).toBe(1)
+    expect(screen.getByTestId('matrix-stub')).toBe(shown)
+  })
+
+  it('once after a first-open replay falls back to a re-read', async () => {
+    open()
+    act(() => replay.resync())
+    await wait(3000)
+    expect(tick()).toBe(1)
+  })
+
+  it('once for a reconnect and the frames that come with it', async () => {
+    open()
+    act(() => { socket.onReconnected(); socket.onEvent({ event: 'card.updated', data: FREE }) })
+    await wait(3000)
+    expect(tick()).toBe(1)
+  })
+
+  it('not on its own when nothing dropped', async () => {
+    open()
+    await wait(5000)
+    expect(tick()).toBe(0)
   })
 })

@@ -169,9 +169,17 @@ export default function HealthStatusControl({
     if (refocus) triggerRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // The popover stays open until its save is over, so a second status cannot be sent alongside the first and land
+  // before it (#3524). The popover blocks its own ways out; this blocks the trigger, which would close it.
+  const savingRef = useRef(false);
+  const whileSaving = async <T,>(write: Promise<T>): Promise<T> => {
+    savingRef.current = true;
+    try { return await write; } finally { savingRef.current = false; }
+  };
+
   const save = useCallback(async (next: HealthStatus | null, note?: string | null) => {
     // basic mode keeps the one-argument call (#1133 callers, lanes).
-    const result = note === undefined ? await onSave(next) : await onSave(next, note);
+    const result = await whileSaving(note === undefined ? onSave(next) : onSave(next, note));
     setAnchorRect(null);
     triggerRef.current?.focus();
     announce(healthStatusAnnouncement(
@@ -181,7 +189,7 @@ export default function HealthStatusControl({
 
   const confirm = useCallback(async (status: HealthStatus, note: string | null) => {
     if (!onConfirm) return;
-    await onConfirm(status, note);
+    await whileSaving(onConfirm(status, note));
     setAnchorRect(null);
     triggerRef.current?.focus();
     announce(`Health status confirmed: ${HEALTH_STATUS_LABELS[status]}.`);
@@ -218,6 +226,7 @@ export default function HealthStatusControl({
   const popoverId = useId();
   const triggerProps = { controls: open ? popoverId : undefined, focusKey: focusKey ?? (entityKind === "board" ? "health" : undefined) };
   const openFromTrigger = () => {
+    if (savingRef.current) return;
     if (open) { close(false); return; }
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) setAnchorRect(rect);

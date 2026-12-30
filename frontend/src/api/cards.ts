@@ -1,8 +1,7 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage, CardExtensionSection, CardExtensionSectionList, CardExtensionUpdate, CardExtensionUpdateResult } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
-import { cardOrder, landed, saveInOrder, sendOutliving } from "./saveOrder";
-import { ChangedElsewhereError } from "../utils/fieldSaveFailure";
+import { cardOrder, patchInOrder, saveInOrder, storedOrder } from "./saveOrder";
 
 export interface CardPatch {
   title?: string;
@@ -54,10 +53,6 @@ export const createCard = (boardId: number, data: {
   /** #2211: true only for that pre-assignment, so the assignee is notified; default false (silent). */
   notify_assignee?: boolean;
 }) => client.post<Card>(`/api/v1/boards/${boardId}/cards/`, data).then((r) => r.data);
-
-const patchInOrder = <T>(url: string, data: object) => (outlive: boolean) => (outlive
-  ? sendOutliving(data, (config) => (config ? client.patch<T>(url, data, config) : client.patch<T>(url, data)))
-  : client.patch<T>(url, data)).then((r) => r.data);
 
 /** Two saves of the same field go out in turn, so the last one wins (#3509). A custom field counts as its own field. */
 export const updateCard = (boardId: number, cardId: number, data: CardPatch) => saveInOrder(
@@ -246,23 +241,13 @@ export const addChecklistItem = (boardId: number, cardId: number, text: string) 
  */
 export const updateChecklistItem = (boardId: number, cardId: number, itemId: number, data: Partial<CardChecklistItem>) => {
   const fields = Object.keys(data);
-  const held = (item: CardChecklistItem) => JSON.stringify(fields.map((field) => (field === "assignee_id"
-    ? item.assignee?.id ?? null : item[field as keyof CardChecklistItem])));
   return saveInOrder<CardChecklistItem>(
     fields.map((field) => `${cardId}:item:${itemId}:${field}`),
     patchInOrder<CardChecklistItem>(`/api/v1/boards/${boardId}/cards/${cardId}/checklist/${itemId}/`, data),
-    async (saved, _, overtaken, again, superseded) => {
-      const theirs = (await landed<CardChecklistItem>(overtaken)).map((item) => held(item));
-      if (theirs.length === 0) return saved;
-      const now = (await getChecklist(boardId, cardId)).find((item) => item.id === itemId);
-      if (!now || held(now) === held(saved)) return saved;
-      if (!theirs.includes(held(now))) {
-        // A later save of ours may be what is stored: it has its own check.
-        if (superseded()) return saved;
-        throw new ChangedElsewhereError();
-      }
-      return again();
-    },
+    storedOrder(
+      async () => (await getChecklist(boardId, cardId)).find((item) => item.id === itemId),
+      (item) => fields.map((field) => (field === "assignee_id" ? item.assignee?.id ?? null : item[field as keyof CardChecklistItem])),
+    ),
   );
 };
 
@@ -522,23 +507,18 @@ export const setNeeded = (boardId: number, cardId: number, neededAtColumn: numbe
  */
 export const updateCardExtension = (boardId: number, cardId: number, extId: string, body: CardExtensionUpdate): Promise<unknown> => {
   const keys = Object.keys(body.values);
-  const held = (section: CardExtensionSection | null | undefined) => JSON.stringify(keys.map((key) => section?.fields.find((f) => f.key === key)?.value ?? null));
-  const answered = (reply: unknown) => held((reply as CardExtensionUpdateResult | null)?.section);
   return saveInOrder<unknown>(
     keys.map((key) => `${cardId}:extension:${extId}:${key}`),
     patchInOrder<unknown>(`/api/v1/boards/${boardId}/cards/${cardId}/extensions/${extId}/`, body),
-    async (saved, _, overtaken, again, superseded) => {
-      const theirs = (await landed<unknown>(overtaken)).map((reply) => answered(reply));
-      if (theirs.length === 0) return saved;
-      const sections = ((await getCardExtensions(boardId, cardId)) as CardExtensionSectionList | null)?.sections;
-      const now = sections?.find((s) => s.id === extId);
-      if (!now || held(now) === answered(saved)) return saved;
-      if (!theirs.includes(held(now))) {
-        // A later save of ours may be what is stored: it has its own check.
-        if (superseded()) return saved;
-        throw new ChangedElsewhereError();
-      }
-      return again();
-    },
+    storedOrder<unknown>(
+      async () => {
+        const section = ((await getCardExtensions(boardId, cardId)) as CardExtensionSectionList | null)?.sections?.find((s) => s.id === extId);
+        return section && { section };
+      },
+      (reply) => {
+        const section: CardExtensionSection | null | undefined = (reply as CardExtensionUpdateResult | null)?.section;
+        return keys.map((key) => section?.fields.find((f) => f.key === key)?.value ?? null);
+      },
+    ),
   );
 };

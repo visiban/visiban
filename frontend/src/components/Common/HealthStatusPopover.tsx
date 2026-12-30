@@ -453,7 +453,7 @@ export default function HealthStatusPopover({
         maxHeight: visibleMaxHeight(),
       }}
     >
-      {sheet && <PhoneSheetHeader titleId={`${noteId}-title`} title="Health status" onClose={() => onDismiss(true)} />}
+      {sheet && <PhoneSheetHeader titleId={`${noteId}-title`} title="Health status" onClose={() => { if (!savingRef.current) onDismiss(true); }} />}
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onKeyDown={(e) => {

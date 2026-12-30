@@ -1304,6 +1304,151 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
   }
 
+  it('keeps both fields\' picks on the page and the board when replies land in reverse (#3524)', async () => {
+    const a = makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: 'details' })
+    const b = makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: 'details' })
+    const land: (() => void)[] = []
+    mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => new Promise((resolve) => { land.push(() => resolve({ ...(id === 4 ? a : b), ...d })) }))
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([a, b])} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = (f: string) => within(screen.getByRole('radiogroup', { name: `Show ${f}` })).getByRole('radio', { name: 'Hidden' })
+    fireEvent.click(show('Aaa'))
+    fireEvent.click(show('Bbb'))
+    await act(async () => land[1]())
+    await act(async () => land[0]())
+    expect(show('Aaa')).toHaveAttribute('aria-checked', 'true')
+    expect(show('Bbb')).toHaveAttribute('aria-checked', 'true')
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(['hidden', 'hidden'])
+  })
+
+  it.each([
+    ['one of two refused keeps the other', [false, true], ['details', 'hidden']],
+    ['both refused on a board with no tiers leaves it with none', [false, false], [null, null]],
+  ])('%s (#3524)', async (_name, ok, stored) => {
+    const start = ok[1] ? 'details' as const : null
+    const defs = [makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: start }), makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: start })]
+    const land: (() => void)[] = []
+    mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => new Promise((resolve, reject) => {
+      land.push(() => (ok[id - 4] ? resolve({ ...defs[id - 4], ...d }) : reject(new Error('400'))))
+    }))
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = (f: string) => within(screen.getByRole('radiogroup', { name: `Show ${f}` })).getByRole('radio', { name: 'Hidden' })
+    fireEvent.click(show('Aaa'))
+    fireEvent.click(show('Bbb'))
+    await act(async () => land[0]())
+    await act(async () => land[1]())
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(stored)
+  })
+
+  it.each([['first', 0], ['second', 1]])('on a board with no tiers, a refused pick keeps its derived tier when the other saves, %s reply first (#3524)', async (_n, firstReply) => {
+    const defs = [makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: null }), makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: null })]
+    const land: (() => void)[] = []
+    mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => new Promise((resolve, reject) => {
+      land.push(() => (id === 5 ? resolve({ ...defs[1], ...d }) : reject(new Error('400'))))
+    }))
+    const onFieldsUpdated = vi.fn()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = (f: string) => within(screen.getByRole('radiogroup', { name: `Show ${f}` })).getByRole('radio', { name: 'Hidden' })
+    fireEvent.click(show('Aaa'))
+    fireEvent.click(show('Bbb'))
+    await act(async () => land[firstReply]())
+    await act(async () => land[1 - firstReply]())
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(['band', 'hidden'])
+  })
+
+  it('a refused pick after the board gained tiers does not clear every tier (#3524)', async () => {
+    const make = (v: 'band' | null) => [makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: v }), makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: v })]
+    mockApi.updateSwimlaneCustomFieldDefinition.mockRejectedValue(new Error('400'))
+    const onFieldsUpdated = vi.fn()
+    const view = render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(make(null))} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    const show = () => within(screen.getByRole('radiogroup', { name: 'Show Aaa' })).getByRole('radio', { name: 'Hidden' })
+    await act(async () => { fireEvent.click(show()) })
+    view.rerender(<BoardSettingsSwimlaneFieldsTab board={makeBoard(make('band'))} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+    await act(async () => { fireEvent.click(show()) })
+    expect(onFieldsUpdated.mock.lastCall?.[0].map((f: SwimlaneCustomFieldDefinition) => f.band_visibility)).toEqual(['band', 'band'])
+  })
+
+  describe('a list reply keeps a Show pick saved while it was out (#3524)', () => {
+    const a = makeDef({ id: 4, name: 'Aaa', position: 0, band_visibility: 'details' })
+    const b = makeDef({ id: 5, name: 'Bbb', position: 1, band_visibility: 'details' })
+    const tiersOf = (list: SwimlaneCustomFieldDefinition[]) => Object.fromEntries(list.map((f) => [f.name, f.band_visibility]))
+    let land: () => void = () => {}
+    let fail: () => void = () => {}
+    const pending = (value: unknown) => () => new Promise((resolve, reject) => { land = () => resolve(value); fail = () => reject(new Error('x')) })
+    function setup() {
+      mockApi.updateSwimlaneCustomFieldDefinition.mockImplementation((_b: number, id: number, d: object) => Promise.resolve({ ...(id === 4 ? a : b), ...d }))
+      const onFieldsUpdated = vi.fn()
+      render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([a, b])} isAdmin onFieldsUpdated={onFieldsUpdated} />)
+      return onFieldsUpdated
+    }
+    const radio = () => within(screen.getByRole('radiogroup', { name: 'Show Aaa' })).getByRole('radio', { name: 'Hidden' })
+    const pick = () => act(async () => { fireEvent.click(radio()) })
+
+    it('field editor Save', async () => {
+      const onFieldsUpdated = setup()
+      mockApi.updateSwimlaneCustomFieldDefinition.mockImplementationOnce(pending(b))
+      fireEvent.click(screen.getByTitle('Edit Bbb'))
+      fireEvent.click(screen.getByRole('button', { name: 'Save field' }))
+      await pick()
+      await act(async () => land())
+      expect(tiersOf(onFieldsUpdated.mock.lastCall![0])).toEqual({ Aaa: 'hidden', Bbb: 'details' })
+    })
+
+    it('create', async () => {
+      const user = userEvent.setup()
+      const onFieldsUpdated = setup()
+      mockApi.createSwimlaneCustomFieldDefinition.mockImplementation(pending(makeDef({ id: 9, name: 'New', position: 2, band_visibility: 'hidden' })))
+      await user.click(screen.getByRole('button', { name: '+ Add field' }))
+      await user.type(screen.getByPlaceholderText('e.g. Account owner'), 'New')
+      await user.click(screen.getByRole('button', { name: 'Save field' }))
+      await pick()
+      await act(async () => land())
+      expect(tiersOf(onFieldsUpdated.mock.lastCall![0])).toEqual({ Aaa: 'hidden', Bbb: 'details', New: 'hidden' })
+    })
+
+    it.each([['saved', true, { Aaa: 'hidden' }], ['refused', false, { Aaa: 'hidden', Bbb: 'details' }]])('delete, %s', async (_n, ok, expected) => {
+      const user = userEvent.setup()
+      const onFieldsUpdated = setup()
+      mockApi.deleteSwimlaneCustomFieldDefinition.mockImplementation(pending(undefined))
+      await user.click(screen.getByTitle('Delete Bbb'))
+      const dialog = await screen.findByRole('dialog', { name: 'Delete field?' })
+      await user.type(within(dialog).getByPlaceholderText('Bbb'), 'Bbb')
+      await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+      // The dialog hides the list from the accessibility tree while the DELETE is out.
+      await act(async () => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Show Aaa', hidden: true })).getByRole('radio', { name: 'Hidden', hidden: true })) })
+      await act(async () => (ok ? land() : fail()))
+      expect(tiersOf(onFieldsUpdated.mock.lastCall![0])).toEqual(expected)
+    })
+
+    it.each([['saved', true], ['refused', false]])('drag reorder, %s', async (_n, ok) => {
+      const onFieldsUpdated = setup()
+      mockApi.reorderSwimlaneCustomFields.mockImplementation(pending([{ ...b, position: 0 }, { ...a, position: 1 }]))
+      await act(async () => { dnd.onDragEnd!({ active: { id: 5 }, over: { id: 4 } }) })
+      await pick()
+      await act(async () => (ok ? land() : fail()))
+      expect(radio()).toHaveAttribute('aria-checked', 'true')
+      expect(tiersOf(onFieldsUpdated.mock.lastCall![0])).toEqual({ Aaa: 'hidden', Bbb: 'details' })
+    })
+  })
+
+  it('ignores a second Show pick until the first is saved, so the two cannot land in reverse (#3524)', async () => {
+    const def = makeDef({ id: 4, name: 'Tier', band_visibility: 'details' })
+    let land: () => void = () => {}
+    mockApi.updateSwimlaneCustomFieldDefinition.mockClear()
+    mockApi.updateSwimlaneCustomFieldDefinition.mockReturnValueOnce(new Promise((resolve) => { land = () => resolve({ ...def, band_visibility: 'hidden' }) }))
+    renderTab([def])
+    const show = (name: string) => within(screen.getByRole('radiogroup', { name: 'Show Tier' })).getByRole('radio', { name })
+    fireEvent.click(show('Hidden'))
+    fireEvent.click(show('Band'))
+    expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenCalledTimes(1)
+    expect(show('Hidden')).toHaveAttribute('aria-checked', 'true')
+    await act(async () => land())
+    mockApi.updateSwimlaneCustomFieldDefinition.mockResolvedValueOnce({ ...def, band_visibility: 'band' })
+    await act(async () => { fireEvent.click(show('Band')) })
+    expect(mockApi.updateSwimlaneCustomFieldDefinition).toHaveBeenLastCalledWith(1, 4, { band_visibility: 'band' })
+  })
+
   it('shows the Format block only for number and sends the options on create', async () => {
     const user = userEvent.setup()
     mockApi.createSwimlaneCustomFieldDefinition.mockResolvedValue(makeDef({ id: 9, name: 'ARR', field_type: 'number' }))

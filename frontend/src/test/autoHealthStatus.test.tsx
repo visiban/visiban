@@ -270,7 +270,8 @@ describe('HealthOffTrackInput (#2245)', () => {
     await user.type(input, '7')
     await user.tab()
     await waitFor(() => expect(filledAlert()).toHaveTextContent('Failed to save the threshold.'))
-    expect(input).toHaveValue(3)
+    // The last value the server took (#3524): the 5 saved above, not the 3 the page opened with.
+    expect(input).toHaveValue(5)
   })
 
   it('is disabled with a hint while auto health is off', () => {

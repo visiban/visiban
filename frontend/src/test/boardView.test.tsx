@@ -656,6 +656,16 @@ describe('BoardView', () => {
     expect(silentReload).not.toHaveBeenCalled()
   })
 
+  it('drops cards left without a column or swimlane once the first-open replay is applied (#3339)', async () => {
+    const dropCardsWithoutPlace = vi.fn()
+    mockBoardContextValue = defaultContext({ board: makeBoard({ event_cursor: 7 }), getLastFullFetchAt: () => Date.now(), dropCardsWithoutPlace })
+    render(<BoardView currentUser={fakeUser} />)
+    const options = socketOptionsSpy.mock.calls.at(-1)?.[0] as { onFirstConnected: () => void }
+    expect(dropCardsWithoutPlace).not.toHaveBeenCalled()
+    await act(async () => { options.onFirstConnected() })
+    expect(dropCardsWithoutPlace).toHaveBeenCalledTimes(1)
+  })
+
   it('passes an onReconnected to useBoardSocket that triggers a silent reload (#1463)', () => {
     const silentReload = vi.fn()
     mockBoardContextValue = defaultContext({ silentReload })
