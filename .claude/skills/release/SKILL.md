@@ -402,6 +402,7 @@ command also resumes after an interruption or after the merge.
 
 ```bash
 git fetch origin --tags
+git rev-parse --is-shallow-repository   # if true, say so and run: git fetch --unshallow origin
 scripts/release.sh --line X.Y --status
 ```
 
