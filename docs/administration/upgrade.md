@@ -367,7 +367,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     Backend images up to 1.2.0 did not create `/app/staticfiles` or `/app/media`, so Docker created both volumes owned by `root` and `backend-init` could stop with `PermissionError`. The 1.2.1 image creates them (#2463). Docker leaves the owner of a volume that already holds files as it is. If `backend-init` still reports `PermissionError` after the upgrade, give both volumes to uid 1001 once, then repeat the command that failed:
 
     ```bash
-    docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
+    docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init -R 1001:1001 /app/staticfiles /app/media
     ```
 
 !!! note "Accounts keep only their current email address after a change"
