@@ -34,6 +34,9 @@ import ImageViewer from "./ImageViewer";
 import { shouldIgnoreShortcut } from "../../utils/keyboard";
 
 import { namesSummary } from "./cardSectionSummary";
+import { useLateFailure } from "../../hooks/useLateFailure";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import type { ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 /** A request from the card sheet (#2895): paste of a link, Alt+L, Alt+U. `seq` makes a repeat a new request. */
 export interface LinksCommand {
@@ -153,6 +156,8 @@ interface Props {
   command?: LinksCommand | null;
   /** The command was acted on: the sheet clears it so a remount (tab switch) does not replay it. */
   onCommandHandled?: () => void;
+  /** A link or file change refused after the list or its form unmounted (#3528). */
+  onLateFailure?: ReportActionFailure;
 }
 
 export default function LinksAndFiles(props: Props) {
@@ -160,8 +165,9 @@ export default function LinksAndFiles(props: Props) {
     boardId, cardId, externalRef, attachments, attachmentsLoading, attachmentsFailures = 0, onRetryLoad, onAttachmentsChange, removal,
     onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
     demoReason, refreshSignal = 0, formatDate, onCountChange, onSummaryChange, onPinnedChange, onErrorChange, headingHidden = false,
-    uploads, command, onCommandHandled,
+    uploads, command, onCommandHandled, onLateFailure,
   } = props;
+  const mountedRef = useMountedRef();
   const [initialUrl, setInitialUrl] = useState("");
   const [addKey, setAddKey] = useState(0);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
@@ -240,13 +246,14 @@ export default function LinksAndFiles(props: Props) {
   const clearStatus = () => { setStatus(null); removal.clearError(); };
   const upload = () => { clearStatus(); onUploadClick(); };
 
+  const pin = useLateFailure(patchItem, onLateFailure && ((err) => onLateFailure("Pin not changed", err)), () => onLateFailure?.succeeded?.("Pin not changed"));
   const busyPins = useRef(new Set<string>());
   const togglePin = async (item: LinkItem) => {
     if (busyPins.current.has(item.key)) return;
     busyPins.current.add(item.key);
     clearStatus();
     try {
-      await patchItem(item, { pinned: !pinnedAt(item) });
+      await pin(item, { pinned: !pinnedAt(item) });
     } catch {
       setStatus(`Failed to ${pinnedAt(item) ? "unpin" : "pin"} ${itemTitle(item)}. Please try again.`);
     } finally {
@@ -283,7 +290,11 @@ export default function LinksAndFiles(props: Props) {
     // Upload-then-delete lives in the host (it owns the count and the upload
     // guard); it resolves with the message to show, or null on success.
     try {
-      setStatus(await onReplaceFile(old, file));
+      const message = await onReplaceFile(old, file);
+      // #3528: the list, and with it the status line, may be gone by now.
+      if (message && !mountedRef.current) onLateFailure?.(`“${old.title || old.filename}” not replaced`, null, message);
+      if (!message) onLateFailure?.succeeded?.(`“${old.title || old.filename}” not replaced`);
+      setStatus(message);
     } catch {
       setStatus(`Failed to replace ${old.title || old.filename}. Please try again.`);
     }
@@ -385,6 +396,7 @@ export default function LinksAndFiles(props: Props) {
           key={addKey}
           initialUrl={initialUrl}
           onCancel={closeAddForm}
+          onLateFailure={onLateFailure}
           onAdd={async (body) => {
             const ref = await addCardReference(boardId, cardId, body);
             // Our own card.updated echo can refetch first; never list the new link twice.
@@ -438,6 +450,7 @@ export default function LinksAndFiles(props: Props) {
                     onCancel={() => closeEditForm(item.key)}
                     onRemove={() => remove(item)}
                     onReplaceFile={item.type === "attachment" && !uploadBlockedReason ? () => { replaceTarget.current = item.att; replaceInputRef.current?.click(); } : undefined}
+                    onLateFailure={onLateFailure}
                     onSave={async (patch) => { await patchItem(item, patch); closeEditForm(item.key); }}
                   />
                 </li>
@@ -543,7 +556,8 @@ function UploadButton({ onClick, uploading, label }: { onClick: () => void; uplo
   );
 }
 
-function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void; initialUrl?: string }) {
+function AddLinkForm({ onAdd, onCancel, initialUrl = "", onLateFailure }: { onAdd: (body: { url: string; title: string; description?: string }) => Promise<void>; onCancel: () => void; initialUrl?: string; onLateFailure?: ReportActionFailure }) {
+  const add = useLateFailure(onAdd, onLateFailure && ((err) => onLateFailure("Link not added", err)), () => onLateFailure?.succeeded?.("Link not added"));
   const [url, setUrl] = useState(initialUrl);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -562,7 +576,7 @@ function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url
     setError(null);
     try {
       // The domain stands in for an empty title (the API requires one).
-      await onAdd({ url: clean, title: title.trim() || recognizeLink(clean).domain, description: description.trim() || undefined });
+      await add({ url: clean, title: title.trim() || recognizeLink(clean).domain, description: description.trim() || undefined });
     } catch {
       setError("Could not add the link. Please try again.");
       setBusy(false);
@@ -605,7 +619,8 @@ function AddLinkForm({ onAdd, onCancel, initialUrl = "" }: { onAdd: (body: { url
   );
 }
 
-function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplaceFile }: {
+function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplaceFile, onLateFailure }: {
+  onLateFailure?: ReportActionFailure;
   item: Exclude<LinkItem, { type: "pull_request" }>;
   /** How many other items are pinned; two or more shows the pin help. */
   pinnedElsewhere: number;
@@ -615,6 +630,7 @@ function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplace
   onReplaceFile?: () => void;
 }) {
   const isRef = item.type === "reference";
+  const send = useLateFailure(onSave, onLateFailure && ((err) => onLateFailure(`Changes to “${itemTitle(item)}” not saved`, err)), () => onLateFailure?.succeeded?.(`Changes to “${itemTitle(item)}” not saved`));
   const initialTitle = isRef ? item.ref.title : item.att.title ?? item.att.filename;
   const initialDescription = isRef ? item.ref.description : item.att.description ?? "";
   const initialPinned = pinnedAt(item) != null;
@@ -641,7 +657,7 @@ function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplace
     if (busy) return;
     setBusy(true);
     try {
-      await onSave(patch);
+      await send(patch);
     } catch {
       setBusy(false);
       setError("Could not save. Please try again.");

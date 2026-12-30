@@ -71,7 +71,7 @@ import { lastActivitySummary } from "../../utils/cardTimelineLabels";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
-import { ChangedElsewhereError, fieldSaveFailureReason, lateSaveFailureToast } from "../../utils/fieldSaveFailure";
+import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -1290,7 +1290,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
   const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
-  // The field the header alert is about, when it was raised for an editor that had unmounted (#3508); else null.
+  // The field or action the header alert is about, when its next success should clear it (#3508, #3528); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
     setFieldSaveError(`Couldn't save ${subject}. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
@@ -1311,6 +1311,20 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     showFieldSaveError(subject, err);
     lateFailureOf.current = key;
   };
+  /**
+   * #3528: see `ReportActionFailure`. A section calls this only once its own inline message is unmounted; the
+   * handlers here call it only once the sheet is, so an open sheet never gets a second message.
+   */
+  const reportActionFailure: ReportActionFailure = Object.assign((failed: string, err: unknown, reason?: string) => {
+    const why = reason ?? fieldSaveFailureReason(err, "card", viewerIsAdmin);
+    if (!mountedRef.current) {
+      toast.notify(lateActionFailureToast(card, failed, why));
+      return;
+    }
+    lateFailureOf.current = `action:${failed}`;
+    setFieldSaveError(`${failed}. ${why}`);
+    setFieldSaveFailures((n) => n + 1);
+  }, { succeeded: (failed: string) => clearLateFailure(`action:${failed}`) });
   const reportLateCustomField = (definitionId: number, err: unknown) =>
     reportLateFailure(`field:${definitionId}`, board.custom_field_definitions?.find((d) => d.id === definitionId)?.name ?? "the field", err);
   /**
@@ -1405,6 +1419,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // minimum, so an overdue date is not shown as invalid.
   const dueDateMin = localCard.due_date ? undefined : todayInTimezone(userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
 
+  // The sentences of a failed description and weight save, for the header when the Card tab is not open (#3528).
+  const [descFailure, setDescFailure] = useState<string | null>(null);
+  const [weightFailure, setWeightFailure] = useState<string | null>(null);
   const saveWeight = async (weight: number) => {
     setWeightLimitRefused(false);
     try {
@@ -1416,6 +1433,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
+      setWeightFailure(`Couldn't save the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
       throw err;
     }
   };
@@ -1687,8 +1705,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     labelCreateInFlight.current = true;
     setLabelError(null);
     const color = colorOverride ?? newLabelColor;
+    let created = false;
     try {
       const label = await createLabel(board.id, { name: newLabelName.trim(), color });
+      created = true;
       // Do not call onLabelAdded here — the WebSocket label.created broadcast is
       // the source of truth for board.labels and will add it once. Calling it here
       // too produces a duplicate label in the board's label list.
@@ -1697,7 +1717,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       setNewLabelName("");
       focusNewLabelTriggerRef.current = true;
       setAddingLabel(false);
-    } catch {
+    } catch (err) {
+      // #3528. A label that was made but not put on the card is reported by `save`.
+      if (!created && !mountedRef.current) reportActionFailure("Label not created", err);
       setLabelError("Failed to create label. Only board admins can create labels.");
     } finally {
       labelCreateInFlight.current = false;
@@ -1736,6 +1758,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       finishCommentPost(commentKey, commentBody, false);
       // Typed text is kept so the user can retry without retyping. A refusal
       // that says why (the card's comment cap, #2376) is shown as sent.
+      // With the sheet closed (#3528) the draft is still stored for this card: only the message is missing.
+      if (!mountedRef.current) reportActionFailure("Comment not posted", err, refusalDetail(err) ?? undefined);
       setCommentError(refusalDetail(err) ?? "Could not post comment.");
     } finally {
       commentInFlight.current = false;
@@ -1828,7 +1852,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   };
 
   // Held here, not in the list: the list unmounts on a tab switch.
-  const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment);
+  const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment, reportActionFailure);
   // Paste, drop and the phone Add sheet (#2895): held here so an upload in flight survives a tab switch.
   const cardUploads = useCardUploads({
     cardId: card.id,
@@ -2131,6 +2155,19 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // own rules and keep `canEdit`. An unknown user or creator denies.
   const canEditContent = canEdit && canEditCardContent(localCard, currentUser?.id, canModifyInDemo);
   const readOnlyNoteId = `card-readonly-${card.id}`;
+  // #3528: a checklist, description, weight, label or comment failure says so beside its control. While that tab is not the
+  // open one the same failure is shown under the header instead, so only one of the two is ever on screen.
+  const cardTabError = tab === "details" ? null
+    : checklistError !== null ? `Checklist: ${checklistError}`
+      : descStatus === "error" ? descFailure
+        : weightStatus === "error" || weightLimitReason !== null ? weightFailure
+          : labelError !== null ? `Label: ${labelError}` : null;
+  // A failed post shows in the composer, on the Card tab and on Comments and history; a failed delete only on the latter.
+  const offCardTabError = cardTabError
+    ?? (tab === "children" && commentError !== null ? `Comment: ${commentError}` : null)
+    ?? (tab !== "comments" ? commentDeleteError : null);
+  // Both when there are two: an older alert must not hide a newer failure from another tab.
+  const headerErrors = [fieldSaveError, offCardTabError].filter((message): message is string => !!message);
   const readOnlyDescribedBy = canEdit && !canEditContent && tab === "details" ? readOnlyNoteId : undefined;
   // Shared demo (#1914, design frame 7): the footer note replaces Archive.
   // A UI restriction only: the demo fence would allow the archive itself.
@@ -2201,9 +2238,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       await deleteComment(board.id, card.id, commentId);
       setComments((prev) => prev.filter((x) => x.id !== commentId));
       setConfirmDeleteCommentId(null);
-    } catch {
+    } catch (err) {
       // Keep the prompt open so the user can retry or Cancel; never leave it stuck.
-      setCommentDeleteError("Failed to delete comment. Please try again.");
+      // With the card closed there is no prompt, so a toast says it instead (#3528).
+      if (!mountedRef.current) reportActionFailure("Comment not deleted", err, removalRefusalReason(err));
+      else setCommentDeleteError("Failed to delete comment. Please try again.");
     } finally {
       setDeletingCommentId(null);
     }
@@ -3106,7 +3145,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // and history has no bar and its composer sticks to the body's foot, so its footer stays pinned.
   // In landscape nothing pins at the sheet's foot, so it ends the body on every tab (#3561).
   const footerInBody = phoneLandscape || (phoneSheet && tab !== "comments");
-  const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 border-t border-line";
+  // #3539: a pinned footer is the sheet's last row, so on a phone it pads the home indicator (keeping its 12px floor).
+  const footerFrame = footerInBody ? "-mx-5 mt-6 px-5 pt-3 border-t border-line" : "px-5 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line";
   const sheetFooter = demoMode ? (
     // Shared demo (frame 7): no destructive or removing action here.
     <div className={footerFrame}>
@@ -3134,6 +3174,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       )}
     </div>
   );
+  // With a footer pinned under the body, nothing above it may pad the home indicator a second time (#3539).
+  const footerPinned = !footerInBody && !!sheetFooter;
 
   return (
     <InlineRenameContext.Provider value={inlineRename}>
@@ -3211,7 +3253,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {/* #3530: below 640px the header's padding and row gap tighten (16px to 8px, 12px to 8px); every control
             keeps its 44px box, and the -my-2 hit areas (Back, Close, Block…) reach 8px past a 28px row, so the 8px row gap
             keeps the title input from painting over them. */}
-        <div className={`flex ${stackedHeader ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center phone-land:items-center phone-land:pr-3 phone-land:pb-0.5 phone-land:pt-[max(0.125rem,env(safe-area-inset-top))] ${stackedHeader ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-2 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
+        <div className={`flex ${stackedHeader ? "items-center" : "items-start"} gap-3 px-5 py-4 border-b border-line max-sm:flex-wrap max-sm:items-center phone-land:items-center phone-land:pr-3 phone-land:pb-0.5 phone-land:pt-[max(0.125rem,env(safe-area-inset-top))] ${stackedHeader ? "flex-wrap pt-[max(1rem,env(safe-area-inset-top))] max-sm:gap-y-2 max-sm:pb-0.5 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))]" : ""}`}>
           {/* #3213: the first row never wraps. On a phone the header wraps only to put the title block on its own line:
               a wrapping row breaks lines by each item's unshrunk width, so the back link and the controls share this
               non-wrapping row, where the link shrinks and wraps its own text instead of pushing Close down. */}
@@ -3313,7 +3355,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         <p role="alert" data-testid={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "card-assign-me-error" : undefined} className={(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? "px-5 pt-1 text-xs text-danger" : "sr-only"}>{(!keyboardUp && assignMeFailedFor === localCard.id && localCard.assignee == null) ? <>Couldn't assign you.</> : null}</p>
         {/* #3364: in the header, so it shows wherever the failed field is scrolled to. */}
         {/* The key is inside the slot: a repeat of the same message is a new node in an alert that was already there. */}
-        <p role="alert" data-testid={fieldSaveError ? "card-field-save-error" : undefined} className={fieldSaveError ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{fieldSaveError && <span key={fieldSaveFailures}>{fieldSaveError}</span>}</p>
+        <p role="alert" data-testid={headerErrors.length ? "card-field-save-error" : undefined} className={headerErrors.length ? "px-5 pt-1 text-xs text-danger break-words" : "sr-only"}>{headerErrors.map((message, i) => <span key={`${i}:${fieldSaveFailures}`} className="block">{message}</span>)}</p>
 
         {/* Tabs (#967): full tablist pattern with roving tabIndex. A count
             is part of the tab's name ("Comments, 4") and is left out while
@@ -3321,7 +3363,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {/* #3561: the wrapper is always there (`contents` when it does nothing), so rotating remounts nothing. In
             landscape it is the second and last fixed line: the tabs scroll sideways, Move and Comment never shrink. */}
         <div className={phoneLandscape ? "flex items-center gap-1.5 border-b border-line pr-3" : "contents"} data-testid="card-tab-line">
-        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneLandscape ? "flex flex-1 min-w-0 overflow-x-auto text-sm" : phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-1 text-sm" : "flex border-b border-line text-sm"}>
+        <div role="tablist" aria-label="Card sections" data-testid="card-tablist" className={phoneLandscape ? "flex flex-1 min-w-0 overflow-x-auto text-sm" : phoneSheet ? "flex gap-1.5 overflow-x-auto border-b border-line px-3 py-0.5 text-sm" : "flex border-b border-line text-sm"}>
           {visibleTabs.map((t) => {
             const count = t === "comments" ? commentsAndHistoryCount : t === "children" ? childrenCount(childrenState.data) : undefined;
             return (
@@ -3372,7 +3414,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{loadingAnnouncement}</p>
 
         <div className="relative flex-1 overflow-hidden">
-          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${canComment && (tab === "details" || tab === "comments") ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"} ${phoneLandscape && !(tab === "details" && canComment && composerShown) ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}>
+          <div ref={bodyScrollRef} onScroll={() => { updateBodyShadows(); updateActiveSection(); }} aria-busy={loading} role="tabpanel" id={`card-tabpanel-${card.id}`} aria-labelledby={`card-tab-${tab}-${card.id}`} className={`h-full relative overflow-y-auto px-5 py-4 scroll-pb-10 ${tab === "details" ? "scroll-pt-16" : "scroll-pt-6"} ${footerPinned || (canComment && (tab === "details" || tab === "comments")) ? "" : "max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"} ${phoneLandscape && !(tab === "details" && canComment && composerShown) ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}>
           {phoneLandscape && commentsLoadFailed && tab !== "comments" && <div className="-mt-2 mb-6">{commentsFailure}</div>}
           {tab === "details" ? (
             <div className="flex flex-col gap-6 phone-land:gap-4">
@@ -3434,7 +3476,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   the canvas "The child's side". Renders nothing on a parent
                   board, or with no parent and nothing to link to. Reads the
                   live `card`, whose `parent` the store refreshes. */}
-              <CardParentSection board={board} card={card} canEdit={canEdit} demoMode={demoMode} />
+              <CardParentSection board={board} card={card} canEdit={canEdit} demoMode={demoMode} onLateFailure={reportActionFailure} />
 
               {/* Manual blocked state (#1149): first in the body, because a
                   blocked card's most important fact is that it is blocked. */}
@@ -3673,6 +3715,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     // "error" on failure — it never rejects itself.
                     const saved = save({ description: md });
                     void descRunSave(saved);
+                    saved.catch((err: unknown) => setDescFailure(`Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`));
                     // The editor removes "Remove file" images only once this resolves (#3309).
                     return saved;
                   }}
@@ -4228,6 +4271,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
               {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}
               <LinksAndFiles
+                onLateFailure={reportActionFailure}
                 boardId={board.id}
                 cardId={localCard.id}
                 externalRef={localCard.external_ref ?? null}
@@ -4280,6 +4324,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   and renders nothing at all for a reader with no relations to
                   read. */}
               {cardSections.relations && <CardRelationsSection
+                onLateFailure={reportActionFailure}
                 board={board}
                 card={localCard}
                 canEdit={canEdit}
@@ -4362,6 +4407,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             </div>
           ) : tab === "children" ? (
             <CardChildrenTab
+              onLateFailure={reportActionFailure}
               board={board}
               currentUserId={currentUser?.id}
               cardId={card.id}
@@ -4489,6 +4535,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                               onDiscardImages={discardInline}
                               removedImageIds={removedInlineIds}
                               onSave={(body) => handleEditComment(c.id, body)}
+                              onLateFailure={reportActionFailure}
                               onCancel={() => setEditingCommentId(null)}
                             />
                           ) : (
@@ -4528,7 +4575,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   <CardCommentComposer
                     idSuffix="thread"
                     tourStep="comment-composer"
-                    className="sticky -bottom-4 -mb-4 pb-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] phone-land:static phone-land:mb-0 phone-land:pb-2 pt-2 bg-surface border-t border-line"
+                    className={`sticky -bottom-4 -mb-4 pb-4 ${footerPinned ? "" : "max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]"} phone-land:static phone-land:mb-0 phone-land:pb-2 pt-2 bg-surface border-t border-line`}
                     value={commentBody}
                     onChange={changeComposer}
                     onSubmit={handleComment}
@@ -4570,7 +4617,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             onFocus={phoneLandscape ? () => setComposerOpen(true) : undefined}
             // iOS sends a blur with no relatedTarget when Post or Attach is tapped: only a move to another element closes it.
             onBlur={phoneLandscape ? (e) => { if (!pressOutsideComposer.current && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setComposerOpen(false); } : undefined}
-            className={!composerShown ? "sr-only" : `shrink-0 border-t border-line bg-surface px-5 ${phoneLandscape ? "pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : `pt-2 pb-2 ${phoneSheet ? "max-sm:pt-1 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`}`}
+            className={!composerShown ? "sr-only" : `shrink-0 border-t border-line bg-surface px-5 ${phoneLandscape ? "pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]" : `pt-2 pb-2 ${phoneSheet ? "max-sm:pt-0.5 max-sm:pb-1" : "max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"}`}`}
             data-testid="card-tab-composer"
           >
             <p key={justPosted?.id ?? "none"} role="status" aria-live="polite" aria-atomic="true" className="sr-only">{justPosted ? "Comment posted" : ""}</p>

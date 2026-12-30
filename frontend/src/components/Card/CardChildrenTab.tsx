@@ -34,6 +34,8 @@ import { activeWipLimit } from "../../utils/wipLimit";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 import SingleKeyHint from "../Common/SingleKeyHint";
+import { useMountedRef } from "../../hooks/useMountedRef";
+import { removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 
 /** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
 const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
@@ -100,6 +102,8 @@ interface Props {
    * opens Children mode at that lane. Absent: no link.
    */
   lane?: { id: number; name: string } | null;
+  /** An unlink refused after this tab unmounted (#3528). */
+  onLateFailure?: ReportActionFailure;
 }
 
 const ARCHIVED_PARENT_REASON = "This card is archived. Restore it before adding or linking children.";
@@ -111,7 +115,8 @@ const ARCHIVED_PARENT_REASON = "This card is archived. Restore it before adding 
  * `CardMovement` history and broadcasts apply unchanged. The parent board's role never authorizes a write on
  * the child board: Move needs member on the child board, Add child and Link existing member on both.
  */
-export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, rollup = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null, lane = null }: Props) {
+export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, rollup = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null, lane = null, onLateFailure }: Props) {
+  const mountedRef = useMountedRef();
   const { notify, dismiss } = useToast();
   // Minute ticker (#2210 footer uses the same one) so "Work moved Xd ago" never goes stale
   // while the tab stays open.
@@ -309,10 +314,13 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     unlinkFocus.current = { gone: child.id, to: list[0]?.id ?? children.find((c) => c.id !== child.id)?.id ?? "add" };
     try {
       await unlinkCardChild(board.id, cardId, child.id);
+      onLateFailure?.succeeded?.(`“${child.title}” not unlinked`);
       setAnnouncement(`Unlinked ${child.title}.`);
       offerUndoUnlink(child);
       reloadAfterWrite();
-    } catch {
+    } catch (err) {
+      // #3528: the tab, and with it this line, may be gone by now.
+      if (!mountedRef.current) onLateFailure?.(`“${child.title}” not unlinked`, err, removalRefusalReason(err));
       unlinkFocus.current = null;
       localWrite.current = false;
       setActionError(`Couldn't unlink ${child.title}. Try again.`);

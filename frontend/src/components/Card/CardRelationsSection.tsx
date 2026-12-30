@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLateFailure } from "../../hooks/useLateFailure";
+import { removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
 import { addCardRelation, deleteCardRelation, getCardRelations } from "../../api/cards";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type {
@@ -64,6 +66,8 @@ interface Props {
   onErrorChange?: (hasError: boolean) => void;
   /** Retry was pressed on a failed read (#2905): the list may come back empty and take this panel away, focus with it. */
   onRetryLoad?: () => void;
+  /** An add or removal refused after this section unmounted (#3528). */
+  onLateFailure?: ReportActionFailure;
 }
 
 /** Rendered top to bottom: what blocks me, what I block, loose associations. */
@@ -110,7 +114,11 @@ export default function CardRelationsSection({
   onErrorChange,
   onRetryLoad,
   addRequest = 0,
+  onLateFailure,
 }: Props) {
+  // Looked up at call time, not at render: many tests mock the API module with only what they call.
+  const addRelation = useLateFailure((...args: Parameters<typeof addCardRelation>) => addCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not added", err, errorCopy(err))), () => onLateFailure?.succeeded?.("Relation not added"));
+  const removeRelation = useLateFailure((...args: Parameters<typeof deleteCardRelation>) => deleteCardRelation(...args), onLateFailure && ((err) => onLateFailure("Relation not removed", err, removalRefusalReason(err))), () => onLateFailure?.succeeded?.("Relation not removed"));
   const [relations, setRelations] = useState<CardRelation[]>([]);
   const [loading, setLoading] = useState(true);
   // Failed reads in a row; back to 0 only on success, so a running retry keeps the failure shown (#2905).
@@ -208,7 +216,7 @@ export default function CardRelationsSection({
     setSubmitting(true);
     setActionError(null);
     try {
-      const created = await addCardRelation(board.id, card.id, picked.id, direction);
+      const created = await addRelation(board.id, card.id, picked.id, direction);
       setRelations((prev) => [...prev, created]);
       // A card with no relations renders collapsed, so the first one added
       // would otherwise land in a hidden list and read as a silent failure.
@@ -227,7 +235,7 @@ export default function CardRelationsSection({
     removeInFlight.current = true;
     setActionError(null);
     try {
-      await deleteCardRelation(board.id, card.id, rel.id);
+      await removeRelation(board.id, card.id, rel.id);
       setRelations((prev) => prev.filter((r) => r.id !== rel.id));
       // An archived blocker was never counted, so removing it must not
       // decrement — see the archived filter in _active_blockers_prefetch().

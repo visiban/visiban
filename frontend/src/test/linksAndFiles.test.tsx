@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import type { CardAttachment, CardReference } from "../types";
 import { useState } from "react";
 import type { LinksCommand } from "../components/Card/LinksAndFiles";
@@ -14,7 +14,6 @@ vi.mock("../api/cards", () => ({
 }));
 
 import * as api from "../api/cards";
-import { ToastContext } from "../contexts/useToast";
 import LinksAndFiles from "../components/Card/LinksAndFiles";
 import { useLinkRemoval } from "../components/Card/useLinkRemoval";
 import { REMOVE_UNDO_MS, fileHref, formatSize, sortItems, metaSource } from "../components/Card/linksAndFilesItems";
@@ -43,12 +42,14 @@ function att(over: Partial<CardAttachment> = {}): CardAttachment {
 
 type HostProps = Omit<React.ComponentProps<typeof LinksAndFiles>, "removal"> & {
   onRemoveAttachment: (id: number) => Promise<void>;
+  /** The sheet's report for a removal refused after it closed (#3528). */
+  onRemovalLateFailure?: (failed: string, err: unknown) => void;
   /** Stands in for the sheet's tab switch, which unmounts the list only. */
   hideList?: boolean;
 };
 
-function Host({ onRemoveAttachment, hideList, ...props }: HostProps) {
-  const removal = useLinkRemoval(props.boardId, props.cardId, onRemoveAttachment);
+function Host({ onRemoveAttachment, onRemovalLateFailure = () => {}, hideList, ...props }: HostProps) {
+  const removal = useLinkRemoval(props.boardId, props.cardId, onRemoveAttachment, onRemovalLateFailure);
   return hideList ? null : <LinksAndFiles {...props} removal={removal} />;
 }
 
@@ -306,21 +307,31 @@ describe("LinksAndFiles", () => {
     expect(screen.getByText("Too big.")).toBeInTheDocument();
   });
 
-  it("raises a danger toast when the DELETE sent on sheet close fails", async () => {
+  it("reports a DELETE sent on sheet close that fails (#3528)", async () => {
     vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
     vi.mocked(api.deleteCardReference).mockRejectedValue(new Error("boom"));
-    const notify = vi.fn();
-    const { props } = setup();
-    cleanup();
-    const view = render(
-      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}><Host {...props} /></ToastContext.Provider>,
-    );
+    const report = vi.fn();
+    const view = setup({ onRemovalLateFailure: report });
     fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     view.unmount();
-    await waitFor(() => expect(notify).toHaveBeenCalledWith(
-      { variant: "danger", title: "Failed to remove Affected tenants. Please try again." },
-    ));
+    await waitFor(() => expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error), undefined));
+  });
+
+  it("reports a DELETE refused while another tab is open, and keeps no line for the list (#3528)", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockRejectedValue(new Error("boom"));
+    const report = vi.fn();
+    const { props, rerender } = setup({ onRemovalLateFailure: report });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    rerender(<Host {...props} hideList />);
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS); });
+    expect(report).toHaveBeenCalledWith("“Affected tenants” not removed", expect.any(Error), undefined);
+    rerender(<Host {...props} />);
+    expect(await screen.findByText("Affected tenants")).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to remove/)).not.toBeInTheDocument();
   });
 
   it("the add form moves to Title only on a pasted link, never on blur", async () => {
@@ -731,5 +742,34 @@ describe("onPinnedChange (#2905 first-screen Pinned strip)", () => {
     // The references had loaded: the pinned list arrives as soon as the attachments do.
     rerender(<Host {...props} attachmentsLoading={false} />);
     await waitFor(() => expect(onPinnedChange.mock.calls.at(-1)![0]).toHaveLength(1));
+  });
+});
+
+describe("Replace file refused after the list is gone (#3528)", () => {
+  const replace = async (gone: boolean) => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([]);
+    let answer!: (message: string) => void;
+    const onLateFailure = vi.fn();
+    const view = setup({
+      attachments: [att()], onLateFailure,
+      onReplaceFile: vi.fn(() => new Promise<string | null>((resolve) => { answer = resolve; })),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit report.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace file" }));
+    const input = view.container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["x"], "new.pdf")] } });
+    if (gone) view.unmount();
+    await act(async () => { answer("Too big."); });
+    return onLateFailure;
+  };
+
+  it("reports the refusal once the list has unmounted", async () => {
+    expect(await replace(true)).toHaveBeenCalledWith("“report.pdf” not replaced", null, "Too big.");
+  });
+
+  it("keeps the status line, and reports nothing, while the list is shown", async () => {
+    const onLateFailure = await replace(false);
+    expect(screen.getByText("Too big.")).toBeInTheDocument();
+    expect(onLateFailure).not.toHaveBeenCalled();
   });
 });

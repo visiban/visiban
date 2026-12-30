@@ -10,6 +10,9 @@ import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
 import { keepUnsaved } from '../components/Card/useLiveCardFields'
 import { pickOption } from './pickOption'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { useBoard } from '../hooks/useBoard'
+import MoveBlockedToast from '../components/Board/MoveBlockedToast'
 import type { Card, BoardFull, Label, User } from '../types'
 
 vi.mock('../api/cards', () => ({
@@ -24,6 +27,15 @@ vi.mock('../api/cards', () => ({
   getCardBlocks: vi.fn().mockResolvedValue([]),
   // Parent row (#1104): a card whose parent was never read triggers one read.
   getCardParent: vi.fn().mockResolvedValue(null),
+  unlinkCardParent: vi.fn(),
+  linkCardParent: vi.fn(),
+  unlinkCardChild: vi.fn(),
+  // #3528: useBoard, mounted by the closed-card move test.
+  moveCard: vi.fn(),
+  getArchivedCards: vi.fn().mockResolvedValue([]),
+  addCardReference: vi.fn(),
+  updateCardReference: vi.fn(),
+  deleteCardReference: vi.fn(),
   getParentBoards: vi.fn().mockResolvedValue([]),
   deleteCard: vi.fn(),
   archiveCard: vi.fn(),
@@ -54,6 +66,8 @@ vi.mock('../api/cards', () => ({
 
 vi.mock('../api/boards', () => ({
   createLabel: vi.fn(),
+  getBoardFull: vi.fn(),
+  getColumns: vi.fn().mockResolvedValue([]),
 }))
 
 // The Next action panel (#2893) repeats the first open checklist item's text and
@@ -534,9 +548,19 @@ describe('CardDetail', () => {
       rememberCardDetailTab('details')
     })
 
-    it('pins the comment composer clear of the home indicator on narrow screens (#967)', () => {
+    it('pads the home indicator once, in the footer pinned under the comment composer (#967, #3539)', () => {
       render(<CardDetail {...defaultProps()} />)
       fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      const composer = document.querySelector('.sticky.border-t') as HTMLElement
+      expect(composer.className).not.toContain('safe-area-inset-bottom')
+      expect(screen.getByTestId('card-sheet-footer').className).toContain('max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]')
+    })
+
+    it('keeps the home-indicator padding in the composer when no footer is pinned under it (#3539)', () => {
+      const props = defaultProps()
+      render(<CardDetail {...props} board={{ ...props.board, current_user_role: 'collaborator' as const }} />)
+      fireEvent.click(screen.getByRole('tab', { name: /^Comments/ }))
+      expect(screen.queryByTestId('card-sheet-footer')).not.toBeInTheDocument()
       const composer = document.querySelector('.sticky.border-t') as HTMLElement
       expect(composer.className).toContain('max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]')
     })
@@ -7613,5 +7637,475 @@ describe('CardDetail stale Move pick (#3471)', () => {
     expect(filledAlert(popover)).toHaveTextContent('Card could not be moved — "In Progress" has reached its limit.')
     expect(column).toHaveTextContent('To Do')
     expect(column).toHaveFocus()
+  })
+})
+
+// #3528: an action still in flight when the card closes has no inline place left to report a refusal.
+describe('CardDetail — a card action that fails after the card closed (#3528)', () => {
+  const api = () => import('../api/cards')
+  const deferred = () => {
+    let reject!: (e: unknown) => void
+    const promise = new Promise<never>((_res, rej) => { reject = rej })
+    return { promise, reject }
+  }
+  const refused = { isAxiosError: true, response: { status: 500 } }
+  const reason = 'Something went wrong on the server. Please try again.'
+  const sheet = (props: Partial<React.ComponentProps<typeof CardDetail>> = {}) => {
+    const all = { ...defaultProps(), currentUser: fakeUser, ...props }
+    return <ToastProvider><CardDetail key={all.card.id} {...all} /></ToastProvider>
+  }
+  const open = (props: Partial<React.ComponentProps<typeof CardDetail>> = {}) => render(sheet(props))
+  const closed = <ToastProvider><div /></ToastProvider>
+  const expectToast = (title: string) => {
+    expect(screen.getByText(`${title} on “Test Card”`)).toBeInTheDocument()
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionStorage.clear()
+    rememberCardDetailTab('details')
+  })
+
+  const postComment = async (d: ReturnType<typeof deferred>) => {
+    vi.mocked((await api()).addCardComment).mockImplementationOnce(() => d.promise)
+    rememberCardDetailTab('comments')
+    const view = open()
+    fireEvent.change(screen.getByTestId('mention-textarea'), { target: { value: 'hello' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+    return view
+  }
+
+  it('comment post: a toast, and the draft is back when the card is reopened', async () => {
+    const d = deferred()
+    const view = await postComment(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTitle(`Comment not posted on “Test Card” — ${reason}`)).toBeInTheDocument()
+    view.rerender(sheet())
+    expect(screen.getByTestId('mention-textarea')).toHaveValue('hello')
+  })
+
+  it('comment post: a newer draft started on the reopened card is not overwritten', async () => {
+    const d = deferred()
+    const view = await postComment(d)
+    view.rerender(closed)
+    view.rerender(sheet())
+    fireEvent.change(screen.getByTestId('mention-textarea'), { target: { value: 'newer' } })
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    view.rerender(sheet())
+    expect(screen.getByTestId('mention-textarea')).toHaveValue('newer')
+  })
+
+  it('comment post: switching to another card names the first one and shows nothing inside the second', async () => {
+    const d = deferred()
+    const view = await postComment(d)
+    view.rerender(sheet({ card: makeCard({ id: 2, title: 'Other Card' }) }))
+    await act(async () => { d.reject(refused) })
+    expectToast('Comment not posted')
+    expect(screen.queryByText('Could not post comment.')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+  })
+
+  it('comment post: an open card keeps its inline line and raises no toast', async () => {
+    const d = deferred()
+    await postComment(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Could not post comment.')).toBeInTheDocument()
+    expect(screen.queryByText(/Comment not posted/)).not.toBeInTheDocument()
+  })
+
+  const saveCommentEdit = async (d: ReturnType<typeof deferred>) => {
+    const { getCardComments, editComment } = await api()
+    const comment = { id: 1, author: fakeUser, body: 'Helo', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null }
+    vi.mocked(getCardComments).mockResolvedValueOnce([comment] as never)
+    vi.mocked(editComment).mockImplementationOnce(() => d.promise)
+    rememberCardDetailTab('comments')
+    const view = open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    return view
+  }
+
+  it('comment edit: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await saveCommentEdit(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('Comment edit not saved')
+  })
+
+  it('comment edit: an open card keeps only the form line', async () => {
+    const d = deferred()
+    await saveCommentEdit(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText("Couldn't save your edit. Please try again.")).toBeInTheDocument()
+    expect(screen.queryByText(/Comment edit not saved/)).not.toBeInTheDocument()
+  })
+
+  const startCommentDelete = async (d: ReturnType<typeof deferred>, props: Partial<React.ComponentProps<typeof CardDetail>> = {}) => {
+    const { getCardComments, deleteComment } = await api()
+    const comment = { id: 1, author: fakeUser, body: 'Helo', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null }
+    vi.mocked(getCardComments).mockResolvedValueOnce([comment] as never)
+    vi.mocked(deleteComment).mockImplementationOnce(() => d.promise)
+    rememberCardDetailTab('comments')
+    const view = open(props)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    return view
+  }
+
+  it('comment delete: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await startCommentDelete(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('Comment not deleted')
+  })
+
+  it('comment delete: an open card keeps only the inline line', async () => {
+    const d = deferred()
+    await startCommentDelete(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Failed to delete comment. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText(/Comment not deleted/)).not.toBeInTheDocument()
+  })
+
+  const related = { id: 900, direction: 'blocked_by', card: { id: 42, uid: 'u42', title: 'Provision cluster', column: 10, archived: false } }
+  const startRelation = async (kind: 'add' | 'remove', d: ReturnType<typeof deferred>) => {
+    const { getCardRelations, addCardRelation, deleteCardRelation, searchCards } = await api()
+    // One relation already, so the Connected section is shown for both.
+    vi.mocked(getCardRelations).mockResolvedValueOnce([related] as never)
+    if (kind === 'remove') {
+      vi.mocked(deleteCardRelation).mockImplementationOnce(() => d.promise)
+    } else {
+      vi.mocked(searchCards).mockResolvedValue([makeCard({ id: 43, title: 'Rotate keys' })])
+      vi.mocked(addCardRelation).mockImplementationOnce(() => d.promise)
+    }
+    const user = userEvent.setup()
+    const view = open({ card: makeCard({ blocker_count: 1 }) })
+    if (kind === 'remove') await user.click(await screen.findByRole('button', { name: 'Remove relation to Provision cluster' }))
+    else {
+      await waitForSheetLoaded()
+      await user.click(await screen.findByRole('button', { name: '+ Add relation' }))
+      await user.type(screen.getAllByRole('combobox').find((el) => el.tagName === 'INPUT')!, 'Prov')
+      await user.click(await screen.findByRole('option', { name: /Rotate keys/ }))
+    }
+    return view
+  }
+
+  it.each([['add', 'Relation not added'], ['remove', 'Relation not removed']] as const)('relation %s: a toast once the card is closed', async (kind, title) => {
+    const d = deferred()
+    const view = await startRelation(kind, d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast(title)
+  })
+
+  it('relation remove: an open card keeps only the inline line, and the header says so from another tab', async () => {
+    const d = deferred()
+    await startRelation('remove', d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Could not remove the relation. Try again.')).toBeInTheDocument()
+    expect(screen.queryByText(/Relation not removed/)).not.toBeInTheDocument()
+  })
+
+  it('relation remove: refused after a tab switch is in the card header', async () => {
+    const d = deferred()
+    await startRelation('remove', d)
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent(`Relation not removed. ${reason}`)
+  })
+
+  const link = { id: 3, url: 'https://example.com/a', title: 'Spec', description: '', pinned_at: null, position: 0, created_by: fakeUser, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+  const startLink = async (kind: 'add' | 'edit' | 'pin' | 'remove', d: ReturnType<typeof deferred>) => {
+    const { getCardReferences, addCardReference, updateCardReference, deleteCardReference } = await api()
+    vi.mocked(getCardReferences).mockResolvedValueOnce([link] as never)
+    // Only the request this case sends: an unused once-mock would be served to a later test.
+    const request = kind === 'add' ? addCardReference : kind === 'remove' ? deleteCardReference : updateCardReference
+    vi.mocked(request as typeof deleteCardReference).mockImplementationOnce(() => d.promise)
+    const view = open()
+    await waitForSheetLoaded()
+    if (kind === 'add') {
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Add link' }))[0])
+      const form = screen.getByTestId('add-link-form')
+      fireEvent.change(within(form).getByLabelText('Link'), { target: { value: 'https://example.com/a' } })
+      fireEvent.submit(form)
+    } else if (kind === 'pin') {
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Pin Spec' }))[0])
+    } else {
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Edit Spec' }))[0])
+      const form = screen.getByTestId('edit-item-form')
+      if (kind === 'edit') {
+        fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Spec 2' } })
+        fireEvent.submit(form)
+      } else fireEvent.click(within(form).getByRole('button', { name: /^Remove/ }))
+    }
+    return view
+  }
+
+  it.each([
+    ['add', 'Link not added'], ['edit', 'Changes to “Spec” not saved'], ['pin', 'Pin not changed'], ['remove', '“Spec” not removed'],
+  ] as const)('link %s: a toast once the card is closed', async (kind, title) => {
+    const d = deferred()
+    const view = await startLink(kind, d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast(title)
+  })
+
+  it('link add: an open card keeps only the form line', async () => {
+    const d = deferred()
+    await startLink('add', d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Could not add the link. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText(/Link not added/)).not.toBeInTheDocument()
+  })
+
+  const visibleParent = { hidden: false, id: 77, uid: 'u77', title: 'Initiative', board_id: 7, board_name: 'Portfolio', column_name: 'Doing', archived: false }
+  const startUnlinkParent = async (d: ReturnType<typeof deferred>) => {
+    vi.mocked((await api()).unlinkCardParent).mockImplementationOnce(() => d.promise)
+    const view = open({ card: makeCard({ parent: visibleParent as never }) })
+    const unlink = await screen.findByRole('button', { name: 'Unlink parent Initiative' })
+    await waitFor(() => expect(unlink).toBeEnabled()) // disabled until the parent boards read settles
+    fireEvent.click(unlink)
+    return view
+  }
+
+  it('parent unlink: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await startUnlinkParent(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('Parent not unlinked')
+  })
+
+  it('parent unlink: an open card keeps only the inline line', async () => {
+    const d = deferred()
+    await startUnlinkParent(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText('Failed to unlink the parent. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText(/Parent not unlinked/)).not.toBeInTheDocument()
+  })
+
+  const child = { id: 11, title: 'Kickoff', board_id: 7, column_id: 100, column_name: 'To do', swimlane_id: 50, swimlane_name: 'Lane', archived: false, position: 0, assignee: null, blocked: false, blocked_at: null, priority: 'low', due_date: null, labels: [] }
+  const startUnlinkChild = async (d: ReturnType<typeof deferred>) => {
+    const { getCardChildren, unlinkCardChild } = await api()
+    vi.mocked(getCardChildren).mockResolvedValueOnce({
+      count: 1, visible: true, offset: 0, limit: 50, results: [child],
+      board: { id: 7, name: 'Delivery', role: 'member', enforce_wip_limits: false, enforce_wip_hard: false, columns: [{ id: 100, name: 'To do', color: '#6B7280', wip_limit: null, is_done: false, card_count: 1 }] },
+    } as never)
+    vi.mocked(unlinkCardChild).mockImplementationOnce(() => d.promise)
+    const view = open({ board: makeBoard({ cards_can_have_children: true }), initialTab: 'children' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink child Kickoff' }))
+    return view
+  }
+
+  it('child unlink: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await startUnlinkChild(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('“Kickoff” not unlinked')
+  })
+
+  it('child unlink: an open card keeps only the inline line', async () => {
+    const d = deferred()
+    await startUnlinkChild(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText("Couldn't unlink Kickoff. Try again.")).toBeInTheDocument()
+    expect(screen.queryByText(/not unlinked/)).not.toBeInTheDocument()
+  })
+
+  const createNewLabel = async (d: ReturnType<typeof deferred>) => {
+    const { createLabel } = await import('../api/boards')
+    vi.mocked(createLabel).mockImplementationOnce(() => d.promise)
+    const view = open()
+    fireEvent.click(screen.getByText('+ New label'))
+    fireEvent.change(screen.getByPlaceholderText('Label name'), { target: { value: 'Urgent' } })
+    fireEvent.keyDown(screen.getByPlaceholderText('Label name'), { key: 'Enter' })
+    return view
+  }
+
+  it('label create: a toast once the card is closed', async () => {
+    const d = deferred()
+    const view = await createNewLabel(d)
+    view.rerender(closed)
+    await act(async () => { d.reject(refused) })
+    expectToast('Label not created')
+  })
+
+  it('label create: an open card keeps only the inline line', async () => {
+    const d = deferred()
+    await createNewLabel(d)
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByText(/Failed to create label/)).toBeInTheDocument()
+    expect(screen.queryByText(/Label not created/)).not.toBeInTheDocument()
+  })
+
+  const switchTo = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
+  const header = () => screen.queryByTestId('card-field-save-error')
+  const gone = { isAxiosError: true, response: { status: 404 } }
+  const neutral = 'It may already have been removed.'
+
+  it('label create: refused after a tab switch is in the card header', async () => {
+    const d = deferred()
+    await createNewLabel(d)
+    switchTo(/Comments/)
+    await act(async () => { d.reject(refused) })
+    expect(header()).toHaveTextContent('Label: Failed to create label.')
+  })
+
+  it('an older header alert does not hide a newer failure from another tab', async () => {
+    const label = deferred()
+    const relation = deferred()
+    await startRelation('remove', relation)
+    fireEvent.click(screen.getByText('+ New label'))
+    vi.mocked((await import('../api/boards')).createLabel).mockImplementationOnce(() => label.promise)
+    fireEvent.change(screen.getByPlaceholderText('Label name'), { target: { value: 'Urgent' } })
+    fireEvent.keyDown(screen.getByPlaceholderText('Label name'), { key: 'Enter' })
+    switchTo(/Comments/)
+    await act(async () => { relation.reject(refused) })
+    await act(async () => { label.reject(refused) })
+    expect(header()).toHaveTextContent('Relation not removed.')
+    expect(header()).toHaveTextContent('Label: Failed to create label.')
+  })
+
+  it('the header alert goes when the same action next succeeds', async () => {
+    const d = deferred()
+    await startRelation('remove', d)
+    switchTo(/Comments/)
+    await act(async () => { d.reject(refused) })
+    expect(header()).toHaveTextContent('Relation not removed.')
+    const { getCardRelations, deleteCardRelation } = await api()
+    vi.mocked(getCardRelations).mockResolvedValueOnce([related] as never)
+    vi.mocked(deleteCardRelation).mockResolvedValueOnce(undefined as never)
+    switchTo(/^Card/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove relation to Provision cluster' }))
+    await waitFor(() => expect(header()).not.toBeInTheDocument())
+  })
+
+  it.each(['parent unlink', 'pin'] as const)('%s: the header alert goes when it next succeeds', async (what) => {
+    const d = deferred()
+    if (what === 'pin') await startLink('pin', d)
+    else await startUnlinkParent(d)
+    switchTo(/Comments/)
+    await act(async () => { d.reject(refused) })
+    expect(header()).toBeInTheDocument()
+    const { getCardReferences, updateCardReference, unlinkCardParent } = await api()
+    if (what === 'pin') {
+      vi.mocked(getCardReferences).mockResolvedValueOnce([link] as never)
+      vi.mocked(updateCardReference).mockResolvedValueOnce({ ...link, pinned_at: '2026-01-02T00:00:00Z' } as never)
+    } else vi.mocked(unlinkCardParent).mockResolvedValueOnce(undefined as never)
+    switchTo(/^Card/)
+    const again = (await screen.findAllByRole('button', { name: what === 'pin' ? 'Pin Spec' : 'Unlink parent Initiative' }))[0]
+    await waitFor(() => expect(again).toBeEnabled())
+    fireEvent.click(again)
+    await waitFor(() => expect(header()).not.toBeInTheDocument())
+  })
+
+  it.each(['relation', 'child', 'comment', 'link'] as const)('removing a %s that is already gone does not blame the card', async (what) => {
+    const d = deferred()
+    const view = what === 'relation' ? await startRelation('remove', d)
+      : what === 'child' ? await startUnlinkChild(d)
+        : what === 'comment' ? await startCommentDelete(d)
+          : await startLink('remove', d)
+    view.rerender(closed)
+    await act(async () => { d.reject(gone) })
+    expect(screen.getByTitle(new RegExp(neutral))).toBeInTheDocument()
+    expect(screen.queryByTitle(/may have been deleted or moved/)).not.toBeInTheDocument()
+  })
+
+  // #3528 asked for this before dropping Move from the list: the board's own message covers a closed card.
+  it('a move refused after the card closed is reported by the board', async () => {
+    const { moveCard } = await api()
+    const { getBoardFull } = await import('../api/boards')
+    const column = (id: number, name: string, position: number) => ({ ...makeBoard().columns[0], id, uid: `coluid${id}`, name, position })
+    const board = makeBoard({ columns: [column(10, 'To Do', 0), column(11, 'Doing', 1)], cards: [makeCard()] })
+    vi.mocked(getBoardFull).mockResolvedValue(board)
+    const d = deferred()
+    vi.mocked(moveCard).mockImplementationOnce(() => d.promise)
+    function Board() {
+      const { board: live, moveCard: move, moveError, clearMoveError } = useBoard()
+      const [isOpen, setOpen] = useState(true)
+      return (
+        <ToastProvider>
+          {live && isOpen && <CardDetail {...defaultProps()} currentUser={fakeUser} board={live} card={live.cards[0]} onMoveCard={move} onClose={() => setOpen(false)} />}
+          {moveError && <MoveBlockedToast error={moveError} eligibility={{ kind: 'none' } as never} onForce={vi.fn()} onDismiss={clearMoveError} />}
+        </ToastProvider>
+      )
+    }
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/boards/1']}><Routes><Route path="/boards/:id" element={<Board />} /></Routes></MemoryRouter>)
+    await user.click(await screen.findByRole('button', { name: /^Move card: in / }))
+    const popover = document.querySelector<HTMLElement>('[data-move-popover]')!
+    await user.click(within(popover).getAllByRole('combobox')[1])
+    await user.click(screen.getByRole('option', { name: /Doing/ }))
+    await user.click(within(popover).getByRole('button', { name: /^Move$/ }))
+    expect(moveCard).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /^Close/ }))
+    expect(screen.queryByRole('tab', { name: /Comments/ })).not.toBeInTheDocument()
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('move-blocked-toast')).toBeInTheDocument()
+  })
+
+  // The 2026-12-26 note: these errors are drawn inside the Card tab.
+  it.each(['checklist', 'description', 'weight'] as const)('%s: refused while another tab is open shows under the header', async (what) => {
+    const d = deferred()
+    const { getChecklist, updateChecklistItem } = await api()
+    if (what === 'checklist') {
+      vi.mocked(getChecklist).mockResolvedValueOnce([{ id: 1, text: 'Item 1', is_checked: false, position: 0 }] as never)
+      vi.mocked(updateChecklistItem).mockImplementationOnce(() => d.promise)
+    } else mockUpdateCard.mockImplementationOnce(() => d.promise)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      open()
+      if (what === 'checklist') fireEvent.click((await screen.findAllByRole('checkbox'))[0])
+      else if (what === 'description') {
+        fireEvent.change(screen.getByTestId('rich-text-editor'), { target: { value: 'new' } })
+        fireEvent.click(screen.getByTestId('description-save'))
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Increase weight' }))
+        await act(async () => { vi.advanceTimersByTime(700) })
+      }
+      fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+      await act(async () => { d.reject(refused) })
+      expect(screen.getByTestId('card-field-save-error')).toHaveTextContent(
+        what === 'checklist' ? 'Checklist: Could not update item.' : `Couldn't save the ${what}. ${reason}`,
+      )
+      // Back on the Card tab the section's own line has it, and the header says nothing.
+      fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+      expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('comment post: refused while the Children tab is open shows under the header', async () => {
+    const d = deferred()
+    vi.mocked((await api()).addCardComment).mockImplementationOnce(() => d.promise)
+    open({ board: makeBoard({ cards_can_have_children: true }) })
+    const composer = within(screen.getByTestId('card-tab-composer'))
+    fireEvent.change(composer.getByTestId('mention-textarea'), { target: { value: 'hello' } })
+    fireEvent.click(composer.getByRole('button', { name: 'Post' }))
+    fireEvent.click(screen.getByRole('tab', { name: /Children/ }))
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent('Comment: Could not post comment.')
+    // Back where the composer is, only its own line says it.
+    fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+    expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Could not post comment.')).toHaveLength(1)
+  })
+
+  it.each([/^Card/, /Children/])('comment delete: refused after leaving for the %s tab shows under the header', async (name) => {
+    const d = deferred()
+    await startCommentDelete(d, { board: makeBoard({ cards_can_have_children: true }) })
+    fireEvent.click(screen.getByRole('tab', { name }))
+    await act(async () => { d.reject(refused) })
+    expect(screen.getByTestId('card-field-save-error')).toHaveTextContent('Failed to delete comment. Please try again.')
+    fireEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    expect(screen.queryByTestId('card-field-save-error')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Failed to delete comment. Please try again.')).toHaveLength(1)
   })
 })
