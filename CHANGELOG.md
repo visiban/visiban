@@ -10,6 +10,57 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.2.1] — 2026-12-30
+
+### Changed
+- The frontend image and the `nginx` service in `docker-compose.prod.yml` move from `nginx:1.27-alpine` to `nginx:1.30-alpine` (#1754).
+- Changing the instance email settings now requires a superuser. Site admins who are not superusers can still view the settings and send a test email; saving a change returns `403` for them.
+- After a password reset, including one by an administrator or from the command line, the account owner gets an email that lists the connected sign-in providers and says where to disconnect one (#3555)
+- A `HEAD` request is answered as the `GET` of the same URL, without a body.
+- Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`; other methods get `405 Method Not Allowed`. Pages that only redirect are unchanged (#3564)
+- **Upgraded django-allauth to 65.23.4** (#3599). What you may notice:
+    - A sign-in or connect started at a provider (Google, GitHub, GitLab or OIDC) has to be finished within 10 minutes; after that, start it again. One that is under way while you upgrade also has to be started again.
+    - An OIDC provider that sends `email_verified` as text is read by its value: `"true"` is verified, any other text is not.
+    - The limit on failed logins per IP address counts IPv6 clients by their `/64` network.
+    - Failed-login counts start from zero after the upgrade.
+    - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in before the upgrade.
+    - With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider.
+- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/configuration.md#request-log-format).
+- The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)
+
+### Fixed
+- The release backend image now creates `/app/media` and `/app/staticfiles` owned by the service user, so a first start with the production Compose file no longer stops with `PermissionError` (#2463).
+- Simultaneous sign-ups with one email address now create one account: registration, invite registration, provider sign-up and accounts created by an administrator run one after the other for the same address, and the later one gets the usual "already registered" answer. An email change to that address waits its turn too. Of two simultaneous first sign-ins with one provider account, the later one returns to the login page, where signing in again works. The confirmation email is sent after the account is saved, so a mail server failure no longer undoes the sign-up: the account is created and the failure is logged (#3555)
+- Moving a board to a place where you can no longer open it, for example to Personal when you are a group admin but not on the board, now succeeds and returns the board as usual instead of failing with a server error (#3605)
+
+### Security
+- Only a superuser can now grant all-content access (`can_access_all_content`), which covers every board and group. The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` answers `400` to the grant from anyone else; every site admin can still revoke it from an account that is not a superuser. In the Django admin, accounts with all-content access now have the same protection as staff, superuser and site-admin accounts. The current-user object also reports the caller's own `is_superuser`. See the upgrade notes if none of your admins is a superuser (#1830)
+- Taking a board out of its group, to personal or to another group, now needs admin of that group (or a parent group) or all-content access, the same standing as placing a board in a group. Otherwise `move-group` and a board `PATCH`/`PUT` that changes `group` answer `403`. The **Move board** dialog shows those destinations disabled, with the reason
+- Recent boards are now stored per user and cleared on sign-out and session expiry (#1955).
+- A provider email-verified flag that reaches Visiban unconverted now counts as verified only when it is the boolean `true` (#2201).
+- The analytics **Export CSV** file now quotes swimlane and column names that contain a comma, a quote or a line break, and puts an apostrophe before a name that starts with a spreadsheet formula character, so each name stays in its own cell as text
+- Board import does less work on large files (#2629).
+- Updated bundled dependencies to releases that fix published advisories: Django 5.2.20, Twisted 26.10.0, sqlparse 0.6.1, opentelemetry-api 1.45.2, axios 1.22.0, react-router 7.18.7 and parse5 8.1.1 (#3065)
+- CSV board imports now refuse a header line wider than 100 columns and stop reading a file one row past the 500-card limit. A board's own export is not affected; remove unneeded columns from a wider file and import it again
+- Public share-link responses now send `Cache-Control: no-store`, so browsers and shared proxies do not keep a copy.
+- Changing an account's email address now removes the previous address from the account, on the profile API, in Settings and in the Django admin. The upgrade also cleans up accounts where an earlier change left an out-of-date address behind. With `EMAIL_VERIFICATION=mandatory` it skips accounts whose email is blank, and an account left without a confirmed address must confirm its current one before the next sign-in; see the [1.2.1 upgrade notes](https://gitlab.com/visiban/visiban/-/blob/v1.2.1/docs/administration/upgrade.md#upgrading-to-121).
+- Board imports (JSON and Trello) now check how many values a file holds, and JSON imports how much memory its text needs, before parsing it. A file over the limit is refused with `400`; a board within the documented card and row limits is not affected (#3344)
+- Changing, resetting or administratively setting a password now also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed.
+- Helm: `helm install` and `helm upgrade` now warn when the bundled Valkey has neither a password nor a NetworkPolicy. No chart default changed, so turn on at least one yourself. Docker Compose: `init-prod.sh` refuses the `.env.example` placeholder for `REDIS_PASSWORD` or `DB_PASSWORD` on a first install, and warns on an existing one.
+- Behind a proxy that terminates TLS, the backend can now see `https`, so share links and OAuth callbacks built by the API use `https://` and HSTS is sent. It is off until you turn it on: set the new `backend.settings.secureHstsSeconds` for Helm, or `UPSTREAM_TLS_PROXY=true` for Docker Compose with `TLS_MODE=none`, which also keeps `Secure` cookies. Register the `https://` OAuth callback first; see the upgrade notes.
+- Opening a WebSocket with a scoped access token now needs both the `read` and `write` scopes. Tokens that hold both, tokens created before 1.2, and signed-in sessions work as before; replace a `write`-only token that a WebSocket client uses (#3348)
+- Access tokens with an `mcp:read` or `mcp:write` scope are now created from a signed-in session only, in Settings > Access Tokens. A request authenticated with a token can still create tokens with the other scopes where it could before (#3349)
+- The development Compose files now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1` only. Set `DEV_BIND_ADDRESS` in `.env` to reach them from another machine. The backend and frontend ports are unchanged, and production Compose installs are not affected.
+- Confirming an additional email address keeps the account's email as it is. To change the account's email, use Settings or "Make Primary" on the manage-email page (#3446)
+- **Attachment downloads and uploads are stricter.** Only JPEG, PNG, GIF and WebP attachments served from `/media/` (local storage) are shown in the browser; every other file served from there, including ones already stored, downloads as `application/octet-stream`. File names in any language keep the download header intact, also behind Nginx X-Accel. An upload whose extension does not match its declared type, or has no extension, is now refused with `400` (#3594)
+- Setting a password on an account that has never signed in and has no verified address disconnects its sign-in providers when `EMAIL_VERIFICATION=mandatory`, whether the password is set by reset link, by `changepassword` or by an administrator. Every other account keeps its connected providers (#3601)
+- Failed attempts on the "confirm your password" page count toward the same limit as failed sign-ins on that account, and a password reset or an administrator unlock clears both (#3602)
+- API sign-in and registration (`POST /api/v1/auth/login/` and `POST /api/v1/auth/registration/`) accept a request sent by a web page only from an origin the instance trusts: its own, or one in `CSRF_TRUSTED_ORIGINS` (defaults to `CORS_ALLOWED_ORIGINS`). Any other page gets `403` with `code: "untrusted_origin"`. The web app, and scripts that send no browser headers, are unchanged (#3603)
+- Deactivating an account now ends its sessions for good: after the account is reactivated, a browser that was signed in before has to sign in again (#3604)
+- Creating or rotating a board's public share link needs a signed-in browser session. `POST /api/v1/boards/{id}/share/` with an access token answers `403` with `code: "session_required"`; a `write` token can still turn a link off (#3606)
+
+---
+
 ## [1.2.0] — 2026-10-31
 
 **Visiban 1.2 in short.** Replace the spreadsheet, see the work, ask your own agent about it, with every move on the record. This summary covers everything new since 1.1.0. Upgrade urgency: recommended for all 1.1.x installs. It is a zero-downtime minor upgrade and most changes are additive, but Helm and Compose operators should read the action items below first.

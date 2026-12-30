@@ -1,1 +1,0 @@
-- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](docs/administration/configuration.md#request-log-format).

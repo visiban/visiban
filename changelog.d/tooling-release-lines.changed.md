@@ -1,1 +1,0 @@
-The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)

@@ -1,1 +1,0 @@
-The analytics **Export CSV** file now quotes swimlane and column names that contain a comma, a quote or a line break, and puts an apostrophe before a name that starts with a spreadsheet formula character, so each name stays in its own cell as text
