@@ -65,11 +65,17 @@ export default {
         "primary-hover": "rgb(var(--primary-hover) / <alpha-value>)",
         "primary-emphasis": "rgb(var(--primary-emphasis) / <alpha-value>)",
         "primary-soft": "rgb(var(--primary-soft) / <alpha-value>)",
+        // Search-match / selected card ring: darker than primary-soft in light (#3576).
+        "card-ring": "rgb(var(--card-ring) / <alpha-value>)",
         "chart-cat-1": "rgb(var(--chart-cat-1) / <alpha-value>)",
         "chart-cat-2": "rgb(var(--chart-cat-2) / <alpha-value>)",
         "chart-cat-3": "rgb(var(--chart-cat-3) / <alpha-value>)",
         "chart-cat-4": "rgb(var(--chart-cat-4) / <alpha-value>)",
         "chart-cat-5": "rgb(var(--chart-cat-5) / <alpha-value>)",
+
+        // Switch parts (#3535).
+        "switch-thumb": "rgb(var(--switch-thumb) / <alpha-value>)",
+        "switch-track-off": "rgb(var(--switch-track-off) / <alpha-value>)",
 
         // Primary CTA fill — darker than `--primary` in light mode (issue #855) so
         // white-on-fill comfortably clears WCAG AAA. Matches `--primary` in dark mode.

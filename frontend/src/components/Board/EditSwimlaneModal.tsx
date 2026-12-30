@@ -487,7 +487,7 @@ export default function EditSwimlaneModal({ boardId, swimlane, cardCount, onUpda
                       className="sr-only"
                     />
                     <span className="text-sm text-fg font-medium">{label}</span>
-                    <span className="text-xs text-fg-muted mt-0.5">{description}</span>
+                    <span className="text-xs text-fg-tertiary mt-0.5">{description}</span>
                   </label>
                 ))}
               </div>

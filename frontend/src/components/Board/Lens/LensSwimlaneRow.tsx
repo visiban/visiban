@@ -66,7 +66,7 @@ function LensSwimlaneRow({
           </span>
           {swimlane.is_current && (
             <span
-              className="shrink-0 bg-primary-emphasis/20 text-info text-xs px-1.5 py-0.5 rounded-full font-medium"
+              className="shrink-0 bg-primary-emphasis/20 text-info-on-tint text-xs px-1.5 py-0.5 rounded-full font-medium"
               title="The milestone currently being worked on"
             >
               Current

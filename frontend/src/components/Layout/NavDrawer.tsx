@@ -253,7 +253,7 @@ export default function NavDrawer({ user, onLogout }: { user: User; onLogout?: (
             aria-label={`${plural(downs.length, "downstream board", "downstream boards")} of ${b.name}`}
             onClick={() => updatePref({ ...pref, open: toggleId(pref.open, b.id) })}
             className={`shrink-0 inline-flex items-center justify-center gap-1 h-7 min-w-10 px-1.5 max-sm:h-11 max-sm:w-[52px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 rounded-md border text-xs tabular-nums transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              expanded ? "border-primary-soft bg-primary/15 text-info" : "border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg"
+              expanded ? "border-primary-soft bg-primary/15 text-info-on-tint" : "border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg"
             }`}
             data-testid={`nav-downstream-toggle-${b.id}`}
           >

@@ -155,6 +155,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(screen.getByRole('link', { name: /^Revenue\s*,\s*group\s*,\s*2\s+boards$/ })).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveClass('text-info-on-tint') // #3585: text-info on bg-primary/15 is 4.04:1 in light
     const list = screen.getByRole('list', { name: 'Downstream of Sales Pipeline' })
     expect(toggle).toHaveAttribute('aria-controls', list.id)
     expect(screen.getByText('Feeds 2 boards, from card links')).toHaveAttribute('aria-hidden', 'true')

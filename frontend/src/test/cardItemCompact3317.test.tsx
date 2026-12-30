@@ -119,7 +119,7 @@ describe('Compact row content (#3317)', () => {
     const { container } = render(<CardItem card={makeCard({ due_date: PAST, is_stale: true, last_moved_at: new Date(Date.now() - 40 * 86_400_000).toISOString() })} compact staleness_threshold_days={14} />)
     const root = container.querySelector('[data-card-id]') as HTMLElement
     expect(root.style.borderColor).toBe('')
-    expect(root.style.boxShadow).toBe('none')
+    expect(root.style.boxShadow).not.toContain('--card-shadow')
     expect(root.className).not.toContain('hover:-translate-y-px')
     expect(root.className).toContain('border-line')
     expect(container.querySelector('[class*="bg-stale"]')).toBeNull()
@@ -516,7 +516,7 @@ describe('Compact drag and hover states (#3317 state matrix)', () => {
 
   it('at rest a Compact card has no shadow, and an expanded drag source keeps the #2276 fade', () => {
     renderDeal(fullDeal())
-    expect(face().style.boxShadow).toBe('none')
+    expect(face().style.boxShadow).not.toContain('--card-shadow')
     expect(screen.getByTestId('card-compact-row')).not.toHaveAttribute('data-drag-source')
     dnd.dragging = true
     const { container } = render(<CardItem card={{ ...fullDeal(), id: 8 }} density="standard" customFieldDefinitions={DEFS} />)

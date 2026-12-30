@@ -77,7 +77,7 @@ function getCardEl(container: HTMLElement): HTMLElement {
 // stuck-hover report. They do not claim how a browser fails to send the leave.
 
 // The hovered card carries the lifted shadow; at rest it carries the flat one.
-const LIFTED = '0 4px 0'
+const LIFTED = 'var(--card-shadow-hover)'
 
 async function hoverUntilPeek(container: HTMLElement) {
   const cardEl = getCardEl(container)

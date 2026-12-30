@@ -58,7 +58,7 @@ export function DemoModeBar({ nextResetAt }: DemoModeBarProps) {
         <div
           data-testid="demo-mode-bar"
           data-state="normal"
-          className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info shrink-0"
+          className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info-on-tint shrink-0"
         >
           <span className="font-medium shrink-0">Shared demo</span>
           <span aria-hidden="true" className="text-info/50">·</span>

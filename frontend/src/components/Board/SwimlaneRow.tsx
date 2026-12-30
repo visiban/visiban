@@ -972,7 +972,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                 {sep}
                 <div data-motion-column={col.id} className={`w-10 shrink-0 flex items-center justify-center py-1${hasMatch ? " animate-pulse motion-reduce:animate-none bg-info/15" : ""}`}>
                   {(hasMatch ? matchCount : cellCount) > 0 && (
-                    <span className={`text-xs font-medium ${hasMatch ? "text-info" : "text-fg-tertiary"}`}>
+                    <span className={`text-xs font-medium ${hasMatch ? "text-info-on-tint" : "text-fg-tertiary"}`}>
                       {hasMatch ? matchCount : cellCount}
                     </span>
                   )}

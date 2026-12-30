@@ -91,6 +91,7 @@
   --chart-cat-4: 249 168 212;      /* pink-300 */
   --chart-cat-5: 253 224 71;       /* yellow-300 */
   --primary-soft: 96 165 250;      /* blue-400 — first-encounter dots, soft accents */
+  --card-ring: 96 165 250;         /* #3576: search-match and selected card ring; blue-400 */
 
   /* Primary CTA fill. In dark mode this mirrors --primary/--primary-hover (blue-600/700),
      which clears WCAG AA against white on slate-900. In light mode it darkens to blue-900 (hover blue-950)
@@ -124,6 +125,14 @@
 
   /* Modal backdrop / scrim */
   --backdrop: 0 0 0;
+
+  /* Card depth at rest and on hover (#3337). */
+  --card-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25);
+  --card-shadow-hover: 0 4px 0 rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35);
+
+  /* Switch knob and off track (#3535): the knob is light in both themes, >= 3:1 on both tracks. */
+  --switch-thumb: 226 232 240;     /* slate-200 */
+  --switch-track-off: 71 85 105;   /* slate-600 */
 }
 
 [data-theme="light"] {
@@ -189,6 +198,7 @@
   --chart-cat-4: 190 24 93;        /* pink-700 */
   --chart-cat-5: 161 98 7;         /* yellow-700 */
   --primary-soft: 96 165 250;
+  --card-ring: 37 99 235;          /* #3576: blue-600, 4.73:1 on canvas (--primary-soft was 2.32) */
 
   /* Primary CTA fill is blue-900 on white for comfortable AAA contrast (#855). Hover goes one
      step darker, to blue-950, so a primary button darkens on hover in both themes (#484);
@@ -214,6 +224,13 @@
   --accent-violet: 124 58 237;     /* violet-600 — WCAG AA on white */
 
   --backdrop: 0 0 0;
+
+  /* Soft, low-alpha slate depth: the dark theme's solid offset read as a gray rim on white (#3337). */
+  --card-shadow: 0 1px 2px rgba(15,23,42,0.08), 0 1px 4px rgba(15,23,42,0.08);
+  --card-shadow-hover: 0 2px 4px rgba(15,23,42,0.08), 0 6px 16px rgba(15,23,42,0.14);
+
+  --switch-thumb: 255 255 255;     /* white */
+  --switch-track-off: 100 116 139; /* slate-500: white on slate-200 was 1.23:1 */
 }
 
 body {

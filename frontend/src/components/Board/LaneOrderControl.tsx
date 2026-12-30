@@ -700,7 +700,7 @@ function ScopeSwitch({ mine, blocked, onChange }: { mine: boolean; blocked: stri
         aria-describedby={off ? `${id}-why` : undefined}
         onClick={() => { if (!on && !off) onChange(value); }}
         className={`flex-1 basis-0 inline-flex items-center justify-center gap-1 min-h-9 max-[599px]:min-h-11 [@media(pointer:coarse)]:min-h-11 px-2 text-sm transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${value ? "border-r border-line-strong" : ""} ${
-          on ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-secondary font-normal hover:text-fg hover:bg-surface-hover"
+          on ? "bg-primary-emphasis/20 text-info-on-tint font-semibold" : "text-fg-secondary font-normal hover:text-fg hover:bg-surface-hover"
         }`}
       >
         {on && <ActiveMark active />}
@@ -863,7 +863,7 @@ function SortFieldPicker({ options, selected, emptyKeys, mine, onSelect }: {
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }}
         onKeyDown={onKey}
-        className={`bg-surface border border-line-strong rounded px-2 py-1 text-sm min-h-8 max-[599px]:min-h-11 ${focusRing}`}
+        className={`bg-surface border border-line-strong rounded px-2 py-1 text-sm placeholder-fg-muted min-h-8 max-[599px]:min-h-11 ${focusRing}`}
       />
       <span id={`${id}-result`} role="status" className="text-xs text-fg-tertiary">
         {q && flat.length > 0 ? `${flat.length} of ${all.length} fields match "${query.trim()}". Arrow keys to move, Enter to choose.` : ""}

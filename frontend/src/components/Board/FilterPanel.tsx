@@ -1226,7 +1226,7 @@ export default function FilterPanel({
                   <span>Advanced</span>
                   <span className="flex items-center gap-1.5 font-normal normal-case">
                     {orApplies && <span data-testid="filter-panel-advanced-any">Matching any</span>}
-                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info px-2 py-0.5 text-xs rounded-full">{advActiveCount} active</span>}
+                    {advActiveCount > 0 && <span data-testid="filter-panel-advanced-count" aria-hidden="true" className="bg-primary-emphasis/20 text-info-on-tint px-2 py-0.5 text-xs rounded-full">{advActiveCount} active</span>}
                   </span>
                 </button>
               </h3>

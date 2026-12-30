@@ -24,6 +24,10 @@ export const PRIORITY_COLORS: Record<string, string> = {
   urgent: "#B91C1C",
 };
 
+/** The High chip's fill inside a dimmed aging card body (#3582). Parent `opacity` cannot be undone by a
+ *  child, and at 85% the dark label on PRIORITY_COLORS.high fell to 3.66:1; on this red-400 it is 4.8:1. */
+export const PRIORITY_HIGH_DIMMED_FILL = "#F87171";
+
 /** Color for a priority with no entry in PRIORITY_COLORS: the palette Gray (#1892).
  *  One definition, so the card face, card peek and share page cannot drift apart. */
 export const PRIORITY_FALLBACK_COLOR = COLUMN_COLORS[0];

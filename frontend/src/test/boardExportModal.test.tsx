@@ -52,7 +52,7 @@ describe('BoardExportModal', () => {
     expect(
       screen.getByText(EXPORT_FORMAT_HELP.csv),
     ).toBeInTheDocument()
-    expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toBeInTheDocument()
+    expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toHaveClass('text-fg-tertiary') // #3586
     expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
   })
 

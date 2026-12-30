@@ -88,6 +88,7 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(screen.queryByRole('switch', { name: 'Child cards' })).toBeNull()
     expect(sw('cover-image')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('radio', { name: /Everything/ })).toBeChecked()
+    expect(screen.getByText(/^Your own mix/)).toHaveClass('text-fg-tertiary') // #3586
   })
 
   it('sends only the toggled key and shows Custom', async () => {

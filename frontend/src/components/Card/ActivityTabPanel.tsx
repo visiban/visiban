@@ -376,7 +376,7 @@ export default function ActivityTabPanel({
                 {on && <ActiveMark active />}
                 <span>{o.label}</span>
                 {count !== undefined && " "}
-                {count !== undefined && <span className="text-fg-tertiary font-normal">{count}</span>}
+                {count !== undefined && <span className={`${on ? "text-fg-secondary" : "text-fg-tertiary"} font-normal`}>{count}</span>}
               </button>
             );
           })}

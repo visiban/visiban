@@ -192,7 +192,7 @@ Use `SplitButton` whenever a toolbar action has a dominant single-click behavior
 - **Segmentation token:** `border-line-strong` on the chevron's left edge — not `border-line`. The stronger token is required so the visual bisection is obvious at rest on `bg-surface`.
 - **Primary segment size:** `text-xs px-2 py-1 rounded-l` by default. `size="toolbar"` (the Lens Collapse button, #2302) makes the wrapper `h-9 border border-line-strong rounded` and both segments `text-sm px-3` / `px-2`, matching the board's Filter, View and Activity buttons.
 - **Chevron segment size:** `px-1.5 py-1 rounded-r` with a `w-3 h-3` chevron SVG (stroke 1.5). Use the same chevron shape as `SingleSelectDropdown` (`M4 6l4 4 4-4`).
-- **Menu open state** on the chevron: `text-info bg-info/10`, identical to the active-toggle treatment used by other Row 2 controls. The primary segment never changes state.
+- **Menu open state** on the chevron: `text-info-on-tint bg-info/10`, identical to the active-toggle treatment used by other Row 2 controls. The primary segment never changes state.
 - **Menu panel** uses the shared dropdown chrome: `bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[200px]`, right-aligned to the chevron.
 - **Items author their own content** via `renderMenu({ close })` — SplitButton owns positioning, outside-click, Escape handling, and open state; the caller decides the item shape, vocabulary, and disabled logic.
 - **Menu vocabulary** must match app-wide terminology. In Visiban, the axis terms are "swimlanes" and "columns" (not "lanes", "rows"). Use action-first copy (`Hide all swimlanes`, not `Collapse lanes`) so occasional users aren't forced to learn domain jargon to operate the menu.
@@ -203,7 +203,7 @@ Use `SplitButton` whenever a toolbar action has a dominant single-click behavior
 
 `OverflowMenu` in `src/components/Layout/` is the Row 2 kebab (`⋮`) menu. It is driven by an `items: OverflowItem[]` prop so enterprise surfaces (such as an audit log) can inject entries without modifying the OSS component.
 
-- **Trigger icon:** `p-1.5 rounded` kebab (`w-4 h-4` SVG with three `r=1.75` circles), `text-fg-tertiary hover:text-fg hover:bg-surface-hover`. Open-state uses `text-info bg-info/10`.
+- **Trigger icon:** `p-1.5 rounded` kebab (`w-4 h-4` SVG with three `r=1.75` circles), `text-fg-tertiary hover:text-fg hover:bg-surface-hover`. Open-state uses `text-info-on-tint bg-info/10`.
 - **First-encounter dot:** uses the shared `user:prefs:overflow-seen` key via `useOverflowSeenPref`. The dot clears on **intentional click of the kebab**, never on the `.` keyboard shortcut — the shortcut proves the user already knows the menu exists.
 - **Row anatomy:** `flex items-center gap-3 px-3 py-1.5 text-sm text-fg-secondary`, three slots — a `w-4 text-center` icon, a `flex-1 min-w-0 break-words` label (#2747), and an optional right-aligned `<kbd>` shortcut hint styled identically to `KeyboardShortcutsOverlay`.
 - **Checked items and a footer line (#2927).** An item with `checked` defined renders as `role="menuitemradio"` with `aria-checked`, and a `SelectedCheck` (#2183) after the label in a fixed `w-3` slot, so checking never shifts the row and tint is never the only cue (the Board ▾ menu's current tab). `footer` renders a muted, non-interactive `text-xs text-fg-muted` line under the items, separated by a top border; it is not a menu item (arrow keys skip it) and the menu's `aria-describedby` points at it.

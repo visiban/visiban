@@ -1184,3 +1184,89 @@ describe('teal and cyan avatar initials (#3572)', () => {
     expect(worst).toBeGreaterThanOrEqual(floor)
   })
 })
+
+// #3586: the description line of a selected option card. fg-muted is under AA there in dark.
+describe('option card description on the selected fill (#3586)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: fg-tertiary holds 4.5:1 on primary-emphasis/10 over a raised surface', (_n, block) => {
+    const tint = rgbOf(block, 'primary-emphasis')
+    const fill = rgbOf(block, 'surface-raised').map((v, i) => 0.1 * tint[i] + 0.9 * v)
+    expect(ratio(rgbOf(block, 'fg-tertiary'), fill)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// #3576: the search-match / selected card ring against every surface it can sit beside.
+describe('card ring contrast (#3576)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: --card-ring holds 3:1', (_n, block) => {
+    for (const surf of ['canvas', 'surface', 'surface-sunken']) {
+      expect(ratio(rgbOf(block, 'card-ring'), rgbOf(block, surf))).toBeGreaterThanOrEqual(3)
+    }
+    expect(tw).toContain('"card-ring": "rgb(var(--card-ring) / <alpha-value>)"')
+  })
+})
+
+// #3337: card depth is a theme token. Dark keeps its original values; light has no solid rim.
+describe('card shadow tokens (#3337)', () => {
+  const value = (block: string, name: string) => block.split(`--${name}:`)[1].split(';')[0].trim()
+
+  it('keeps the dark values', () => {
+    expect(value(darkBlock, 'card-shadow')).toBe('0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25)')
+    expect(value(darkBlock, 'card-shadow-hover')).toBe('0 4px 0 rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35)')
+  })
+
+  it.each(['card-shadow', 'card-shadow-hover'])('light %s is blurred and at most 0.2 alpha', (name) => {
+    for (const layer of value(lightBlock, name).split(/,(?=\s*0 )/)) {
+      const [, , blur] = layer.trim().split(/\s+/)
+      expect(parseFloat(blur)).toBeGreaterThan(0)
+      expect(Number(layer.match(/([\d.]+)\)\s*$/)![1])).toBeLessThanOrEqual(0.2)
+    }
+  })
+})
+
+// #3535: every switch draws the same light knob, 3:1 on the on and off tracks in both themes.
+describe('switch thumb contrast (#3535)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: the thumb holds 3:1 on both tracks', (_n, block) => {
+    const thumb = rgbOf(block, 'switch-thumb')
+    expect(lum(thumb)).toBeGreaterThan(0.7)
+    for (const track of ['primary', 'switch-track-off']) {
+      expect(ratio(thumb, rgbOf(block, track))).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each([
+    'src/components/Common/Toggle.tsx',
+    'src/components/Page/parts.tsx',
+    'src/components/Board/ChildCardsSettings.tsx',
+    'src/components/Board/HideFilterBarButton.tsx',
+  ])('%s uses the switch tokens', (file) => {
+    const src = readFileSync(file, 'utf8')
+    expect(src).toContain('bg-switch-thumb')
+    expect(src).toContain('bg-switch-track-off')
+    expect(src).not.toMatch(/bg-fg shadow/)
+  })
+})
+
+// Small `text-info` is under 4.5:1 on a primary or info tint in light. Text there uses
+// `text-info-on-tint`. One line at a time: a tint on a parent element is not seen.
+describe('text on a primary or info tint', () => {
+  // Icon only, so the 3:1 floor applies.
+  const ICON_ONLY = ['components/Card/FieldSetBlocks.tsx']
+  const tint = /(?<![:\w-])bg-(primary|primary-emphasis|info)\/\d+/
+  const text = /(?<![:\w-])text-info(?![-/\w])/
+
+  it('never pairs the tint with plain text-info', () => {
+    const offenders = (readdirSync('src', { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith('test/') && !ICON_ONLY.includes(f))
+      .flatMap((f) => readFileSync(`src/${f}`, 'utf8').split('\n')
+        .flatMap((line, i) => (tint.test(line) && text.test(line) ? [`${f}:${i + 1}`] : [])))
+    expect(offenders).toEqual([])
+  })
+})

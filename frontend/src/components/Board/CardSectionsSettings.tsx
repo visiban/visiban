@@ -210,7 +210,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
                       className="sr-only"
                     />
                     <span className="flex items-center gap-1 text-sm font-medium text-fg"><ActiveMark active={checked} />{s.name}</span>
-                    <span className="mt-0.5 text-xs text-fg-muted">{s.description}</span>
+                    <span className="mt-0.5 text-xs text-fg-tertiary">{s.description}</span>
                     <span className="mt-1 text-xs text-fg-tertiary">On: {s.on.map((k) => CARD_SECTION_ROWS.find((r) => r.key === k)!.name).join(", ")}</span>
                   </label>
                 );
@@ -219,7 +219,7 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
               <label className={`relative flex cursor-default flex-col rounded-lg border p-3 ${setup === "custom" ? SETUP_SELECTED : "border-line-strong"}`}>
                 <input type="radio" name={`${baseId}-setup`} value="custom" checked={setup === "custom"} disabled readOnly className="sr-only" />
                 <span className="flex items-center gap-1 text-sm font-medium text-fg"><ActiveMark active={setup === "custom"} />Custom</span>
-                <span className="mt-0.5 text-xs text-fg-muted">Your own mix. Changing any switch below makes it Custom.</span>
+                <span className="mt-0.5 text-xs text-fg-tertiary">Your own mix. Changing any switch below makes it Custom.</span>
               </label>
             </div>
           </fieldset>

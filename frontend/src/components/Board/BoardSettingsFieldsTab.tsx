@@ -1051,7 +1051,7 @@ function FieldEditPanel({
   // Only a dropdown can be a dimension, so the other types wait until it is off.
   const typeHeldByDimension = isDimension && !typeLocked;
   const pastedCount = pasteListOpen ? pastedChoicesToAdd(pasteListText, form.choices).length : 0;
-  const inputClasses = "bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-full";
+  const inputClasses = "bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted w-full";
   const atPinCap = pinnedCount >= PIN_CAP && !pinChecked && !isDimension;
   // The type button that raised the "Change type" prompt is the trigger focus returns to (#1367).
   const typeTriggerRef = useConfirmFocusReturn(pendingTypeChange);
@@ -1223,7 +1223,7 @@ function FieldEditPanel({
                 onChange={(e) => setPasteListText(e.target.value)}
                 placeholder="One choice per line"
                 rows={4}
-                className="bg-surface border border-line rounded px-2 py-1.5 text-xs text-fg-secondary w-full focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="bg-surface border border-line rounded px-2 py-1.5 text-xs text-fg-secondary placeholder-fg-muted w-full focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               />
               {/* The count is what Add will actually add (#2192): before, it counted
                   raw lines, so a paste of already-listed choices said "Add 3" and

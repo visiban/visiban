@@ -343,6 +343,8 @@ describe("ActivityTabPanel", () => {
       expect(params).toMatchObject({ include_counts: true });
       const buttons = within(group()).getAllByRole("button");
       expect(buttons.map((b) => b.textContent)).toEqual(["Comments 3", "Moves 9", "Field changes 10"]);
+      // #3586: fg-tertiary on the selected fill is 4.04:1 in dark.
+      expect(within(toggle(/^Comments/)).getByText("3")).toHaveClass("text-fg-secondary");
       buttons.forEach((b) => expect(b).toHaveAttribute("aria-pressed", "true"));
       expect(toggle(/^Moves/)).toHaveAccessibleName("Moves 9");
       // A real space between label and count keeps the visible text a whole-word match for the name (#2467).

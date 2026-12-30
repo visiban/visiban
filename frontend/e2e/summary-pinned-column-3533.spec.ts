@@ -2,7 +2,7 @@ import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, COLUMN_DONE, COLUMN_TODO } from './fixtures/board'
 
-// #3533 — scrolled sideways on a phone, the distribution segments (inline opacity, so each is its
+// #3533 — scrolled sideways on a phone, the distribution segments (then inline opacity, so each was its
 // own stacking context) painted over the pinned Swimlane cells. jsdom has no layout or painting, so
 // this asks the browser which element is topmost at the name cell's center.
 

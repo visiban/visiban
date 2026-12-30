@@ -120,7 +120,7 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
         <span className="shrink-0">Top level</span>
         {topBlocked
           ? <span id={`${uid}-top`} className="min-w-0 break-words text-xs font-normal text-fg-tertiary">{topLevelReason}</span>
-          : <span className="text-xs font-normal text-fg-tertiary">no parent</span>}
+          : <span className={`text-xs font-normal ${topSelected ? "text-fg-secondary" : "text-fg-tertiary"}`}>no parent</span>}
       </button>
       <div role="tree" aria-label={label} className="max-h-[220px] min-h-[96px] relative overflow-y-auto py-1">
         {rows.length === 0 && <p className="px-4 py-3 text-sm text-fg-secondary">No groups match &ldquo;{query.trim()}&rdquo;</p>}
@@ -178,11 +178,11 @@ export default function GroupParentPicker({ groups, value, onChange, disabledRea
                     </>
                   ) : g.name}
                 </span>
-                {disabled && <span id={descId} className="min-w-0 break-words text-xs text-fg-tertiary">{reason}</span>}
+                {disabled && <span id={descId} className={`min-w-0 break-words text-xs ${selected ? "text-fg-secondary" : "text-fg-tertiary"}`}>{reason}</span>}
               </div>
               {selected && !disabled && (
                 <>
-                  {currentValue === g.id && <span className="text-xs text-fg-tertiary shrink-0">Current</span>}
+                  {currentValue === g.id && <span className="text-xs text-fg-secondary shrink-0">Current</span>}
                   <svg viewBox="0 0 16 16" className="w-4 h-4 text-primary-emphasis shrink-0" aria-hidden="true" focusable="false">
                     <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

@@ -48,7 +48,7 @@ export default function LensProvenanceBanner({ provider, repo, url, truncated, s
     closedNote = `Showing up to ${closedLimit} most recently updated closed issues`;
 
   return (
-    <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info shrink-0">
+    <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info-on-tint shrink-0">
       {/* The live region wraps only the changing text; the help link sits outside it so a
           refetch never re-announces it (frontend/CLAUDE.md). */}
       <div role="status" aria-atomic="true" className="flex-1 flex items-center gap-3 min-w-0">
@@ -63,7 +63,7 @@ export default function LensProvenanceBanner({ provider, repo, url, truncated, s
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="font-medium text-info-on-tint hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             title={`Open ${repo} on ${providerName}`}
           >
             {repo}
@@ -82,9 +82,9 @@ export default function LensProvenanceBanner({ provider, repo, url, truncated, s
       )}
       {closedNote && (
         // One line that truncates (full text in title) so it never pushes the
-        // freshness/Refresh control out of view; text-info because it names an
+        // freshness/Refresh control out of view; text-info-on-tint because it names an
         // omission, not ambient metadata (#1581 ux-review).
-        <span className="text-info ml-2 min-w-0 truncate" title={closedNote} data-testid="lens-closed-note">
+        <span className="text-info-on-tint ml-2 min-w-0 truncate" title={closedNote} data-testid="lens-closed-note">
           {closedNote}
         </span>
       )}

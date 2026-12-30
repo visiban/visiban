@@ -224,7 +224,7 @@ export default function StyleGuide() {
                 aria-pressed={theme === t}
                 onClick={() => choose(t)}
                 className={`h-9 max-sm:h-11 [@media(pointer:coarse)]:min-h-11 px-3 rounded border border-line-strong text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-                  theme === t ? "bg-primary-emphasis/20 text-info" : "text-fg-secondary hover:bg-surface-hover"
+                  theme === t ? "bg-primary-emphasis/20 text-info-on-tint" : "text-fg-secondary hover:bg-surface-hover"
                 }`}
               >
                 {t === "light" ? "Light" : "Dark"}

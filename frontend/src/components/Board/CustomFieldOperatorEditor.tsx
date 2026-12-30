@@ -130,7 +130,7 @@ export function TextFilterEditor({ definition: def, value, onChange, inputClass,
           value={typed}
           placeholder={`${def.name} ${label}…`}
           onChange={(e) => onChange(op === "contains" ? { kind: "text", query: e.target.value } : { kind: "text", query: "", op, operand: e.target.value })}
-          className={`${inputClass} max-sm:min-h-11`}
+          className={`${inputClass} max-sm:min-h-11 placeholder-fg-muted`}
         />
       )}
       <EmptyHelp op={op} />

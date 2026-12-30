@@ -320,7 +320,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
   };
 
   const dashed = dashedWhenEmpty && !local ? "border-dashed" : "";
-  const inputClasses = `${dashed} max-sm:min-h-11 bg-surface border border-line rounded text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent ${
+  const inputClasses = `${dashed} max-sm:min-h-11 bg-surface border border-line rounded text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted ${
     size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm"
   }`;
 

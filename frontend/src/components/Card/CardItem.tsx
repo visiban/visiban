@@ -13,7 +13,7 @@ import type { Card, CardDensity, Column, CustomFieldDefinition } from "../../typ
 import { staleClock, staleWhyText } from "../../utils/staleClock";
 import { isWaiting, waitingOn } from "../../utils/cardWaiting";
 import { effectiveStaleDays, staleSummary, staleReaderFact, staleFaceIsShort, staleCueLabel } from "../../utils/staleness";
-import { colorForPriority, readableTextOn } from "../../constants/colors";
+import { colorForPriority, readableTextOn, PRIORITY_HIGH_DIMMED_FILL } from "../../constants/colors";
 import {
   blockedIndicatorLabel, isCardBlocked, isManuallyBlocked,
 } from "../../utils/blockedState";
@@ -282,6 +282,8 @@ const NEEDS_REASSIGNMENT_SHORT = "⇄";
 // drop plan drops the lead's word itself (#2924, DENSE_WORD_DROPPED); without one, inside the lead `flex-wrap h-4` (with the lead's `max-w-full`) does the same to the word (glyph stays, word drops; the word and its
 // sr-only twin stay in the DOM for the accessible name).
 // #3317: the Compact row's vertical padding per density, so the card is 36 / 30 / 26 px with its 1 px borders.
+/** The `ring-*` classes paint through `box-shadow`, so an inline one must list their layers or it hides them (#3576). */
+const RING_LAYERS = "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000)";
 const COMPACT_PY: Record<CardDensity, string> = { comfortable: "py-[7px]", standard: "py-1", dense: "py-[3px]" };
 const DENSE_ITEM_CLASS = "shrink-0 whitespace-nowrap flex-wrap content-start h-4 overflow-hidden";
 // #3329: a dropped callout or glyph goes after everything that stays, onto the row's clipped second line.
@@ -1117,7 +1119,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
                       // right-to-left clip — overflow-hidden + the inner span's
                       // min-w-0 (above) just stop its own text bleeding past its
                       // own max-w-[10rem] edge, the same fix applied there.
-                      className="inline-flex items-center gap-1 text-xs text-info hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      className={`inline-flex items-center gap-1 text-xs ${selected || contextTarget ? "text-info-on-tint" : "text-info"} hover:underline shrink-0 max-w-[min(10rem,100%)] [@media(pointer:coarse)]:min-h-11 min-w-0 overflow-hidden rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                     >
                       {content}
                     </a>
@@ -1388,6 +1390,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
   const chipEntries: { kind: ChipKind; key: string; text: string; fits?: boolean; node: React.ReactNode }[] = [];
   if (fullFace) {
     if (sections.priority && (card.priority === "high" || card.priority === "urgent")) {
+      // #3582: the chip sits in the body that aging dims, so High takes a lighter fill there.
+      const chipFill = card.priority === "high" && bodyOpacityClass ? PRIORITY_HIGH_DIMMED_FILL : priorityColor;
       chipEntries.push({
         kind: "priority", key: "priority", text: `Priority: ${card.priority}`,
         node: (
@@ -1395,7 +1399,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             key="priority"
             data-testid="card-priority-chip"
             className="text-xs font-semibold shrink-0 capitalize px-1.5 py-0.5 rounded leading-none"
-            style={{ backgroundColor: priorityColor, color: readableTextOn(priorityColor) }}
+            style={{ backgroundColor: chipFill, color: readableTextOn(chipFill) }}
             title={`Priority: ${card.priority}`}
           >
             {card.priority}
@@ -1709,7 +1713,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis focus-visible:ring-offset-2 focus-visible:ring-offset-sunken
         ${isDragging && !overlay ? (compact ? "!border-dashed !border-line-boundary !shadow-none !translate-y-0" : "opacity-25 !shadow-none !translate-y-0") : ""}
         ${overlay ? "rotate-2 opacity-95 !-translate-y-1 shadow-2xl motion-reduce:rotate-0 motion-reduce:!translate-y-0" : ""}
-        ${current ? `${isOverdueCard ? "" : "border-2 -m-px border-primary-emphasis"} ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken` : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-primary-soft ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-primary-soft${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
+        ${current ? `${isOverdueCard ? "" : "border-2 -m-px border-primary-emphasis"} ring-2 ring-primary-emphasis ring-offset-2 ring-offset-sunken` : contextTarget ? `ring-1 ring-info${overlayClass ? "" : " bg-info/10"}` : highlighted ? "ring-2 ring-card-ring ring-offset-1 ring-offset-sunken animate-pulse motion-reduce:animate-none" : selected ? `ring-2 ring-card-ring${overlayClass ? "" : " bg-primary-emphasis/20"}` : ""}
         ${arrived ? `outline outline-2 outline-dashed outline-info motion-safe:animate-pulse ${current || contextTarget || highlighted || selected ? "outline-offset-[5px]" : "outline-offset-0"}` : ""}
       `}
       onMouseEnter={handleMouseEnter}
@@ -1733,12 +1737,10 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
         // so it is left to the class here; an inline value would override it.
         // #3317: Compact cards have no shadow and no lift; only the drag copy (overlay) keeps one.
         boxShadow: (isDragging || compact) && !overlay
-          ? "none"
+          ? RING_LAYERS
           : overlay
           ? undefined
-          : hovered
-          ? "0 4px 0 rgba(0,0,0,0.5), 0 6px 16px rgba(0,0,0,0.35)"
-          : "0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25)",
+          : `${RING_LAYERS}, var(${hovered ? "--card-shadow-hover" : "--card-shadow"})`,
       }}
     >
       {keyHint && <span id={hintId} hidden>{keyHint}</span>}
@@ -1809,7 +1811,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && density === "comfortable" && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${selectionPad}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-[11px] leading-snug break-words ${card.parent.hidden ? "text-fg-tertiary" : selected || contextTarget ? "text-info-on-tint" : "text-info"}${selectionPad}${
             menuEnabled ? menuReserve : ""
           }`}>
             {card.parent.hidden ? (

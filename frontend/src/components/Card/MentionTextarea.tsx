@@ -255,7 +255,7 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         rows={rows}
-        className={`max-sm:min-h-11 ${className ?? ""}`}
+        className={`max-sm:min-h-11 placeholder-fg-muted ${className ?? ""}`}
         // ARIA 1.2 combobox: focus stays here while arrow keys move the active option (#2137).
         role="combobox"
         aria-label={ariaLabel ?? placeholder}

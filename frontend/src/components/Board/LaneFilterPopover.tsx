@@ -738,7 +738,7 @@ export function JoinToggle({ label, join, onChange, texts = { and: "And", or: "O
       aria-pressed={join === j}
       onClick={() => onChange(j)}
       className={`inline-flex items-center justify-center gap-1 min-h-6 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
-        join === j ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-tertiary font-normal hover:text-fg-secondary hover:bg-surface-hover"
+        join === j ? "bg-primary-emphasis/20 text-info-on-tint font-semibold" : "text-fg-tertiary font-normal hover:text-fg-secondary hover:bg-surface-hover"
       }`}
     >
       {join === j && <ActiveMark active />}
@@ -810,7 +810,7 @@ export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCou
         Lane filters
         {activeRuleCount > 0 && " "}
         {activeRuleCount > 0 && (
-          <span aria-hidden="true" className="bg-primary-emphasis/30 text-info text-xs rounded-full px-1.5 tabular-nums">{activeRuleCount}</span>
+          <span aria-hidden="true" className="bg-primary-emphasis/30 text-info-on-tint text-xs rounded-full px-1.5 tabular-nums">{activeRuleCount}</span>
         )}
         <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 20 20" fill="currentColor">
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />

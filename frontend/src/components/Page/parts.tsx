@@ -252,12 +252,12 @@ export function Switch({ checked, onChange, disabled, busy, id, "aria-label": ar
     >
       <span
         className={`relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full border transition-colors group-focus/switch:ring-2 group-focus/switch:ring-primary-emphasis group-focus/switch:ring-offset-1 ring-offset-surface ${
-          checked ? "bg-primary border-primary" : "bg-surface-active border-line-boundary"
+          checked ? "bg-primary border-primary" : "bg-switch-track-off border-line-boundary"
         }`}
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-5 w-5 rounded-full bg-fg shadow transition-transform ${checked ? "translate-x-[20px]" : "translate-x-[2px]"}`}
+          className={`inline-block h-5 w-5 rounded-full bg-switch-thumb shadow transition-transform ${checked ? "translate-x-[20px]" : "translate-x-[2px]"}`}
         />
       </span>
     </button>

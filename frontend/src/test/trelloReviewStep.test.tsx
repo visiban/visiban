@@ -78,6 +78,7 @@ describe('TrelloReviewStep', () => {
     const group = screen.getByRole('group', { name: "Some Trello data can't be imported" })
     expect(within(group).getByText('Archived lists and their cards will be skipped.')).toBeInTheDocument()
     expect(within(group).getByText(/won't be imported/)).toBeInTheDocument()
+    expect(within(group).getByText('Everything else will import normally.')).toHaveClass('text-fg-secondary') // #3586
   })
 
   it('omits the warnings group when there is nothing to warn about', () => {

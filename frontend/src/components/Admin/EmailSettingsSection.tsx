@@ -559,7 +559,7 @@ export default function EmailSettingsSection({ currentUser }: Props) {
             {sourceLabel}
           </p>
           {detailLines.map((line) => (
-            <p key={line} className="text-xs text-fg-muted truncate min-w-0" title={line}>
+            <p key={line} className={`text-xs truncate min-w-0 ${tone === "warning" ? "text-fg-secondary" : "text-fg-muted"}`} title={line}>
               {line}
             </p>
           ))}
@@ -568,7 +568,7 @@ export default function EmailSettingsSection({ currentUser }: Props) {
               are first-run states. A fixed h-4 would clip the second line into
               the block below. The space is still reserved unconditionally. */}
           <p className="text-xs min-h-4">
-            {warningText && <span className="text-warning">{warningText}</span>}
+            {warningText && <span className="text-warning-on-tint">{warningText}</span>}
           </p>
         </div>
 
