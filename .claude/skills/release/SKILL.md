@@ -418,7 +418,8 @@ is missing or not protected that way, and so does the tag pipeline's guard.
 | 6 | `--docs` | On a new branch from `main`: ports the docs version and the changelog section |
 
 Get the user's go-ahead before stage 3 and again before stage 5. Each stage reads the remote again and
-stops if it is not as expected.
+stops if it is not as expected. Every stage except `--docs` also refuses a line whose CI deploys docs on a
+version tag.
 
 - **Before the merge:** wait until every job of the merge request is finished and green, the
   `allow_failure` ones included. If you change its target branch, run a new pipeline. A fix goes on the
@@ -445,7 +446,8 @@ only after the user has said to publish, for that stage, in this conversation.**
 hand either: a pushed branch is public and is mirrored to GitHub.
 
 For every patch, each stage reads the message, new file names and added lines of every commit, and refuses
-a reference to a confidential issue or to one that GitLab does not return. Rewrite the commit that has it;
+a reference to a confidential issue or to one that GitLab does not return, unless `origin/main` already
+names that number. It lists the confidential ones among those: read what the patch says about them. Rewrite the commit that has it;
 a later commit does not take it out of the history that gets pushed. Only when the user
 confirms that a number may be public, pass it in `RELEASE_PUBLIC_REFS="<n>"`. The check knows numbers, not
 prose: read the notes yourself for text that gives away more than the fix does.
@@ -454,10 +456,13 @@ Security checklist, in order: contents ready and tested; the user picks the day;
 and chart published; **publish the advisory** (affected and fixed versions, severity, credit); open the
 confidential issues if the user wants that; docs port.
 
+The deferred-security check blocks a patch on an issue that the patch itself fixes, because that issue
+closes after the tag. The user adds an accepted-risk note with a short expiry to it; see "An issue that a
+patch fixes" in `docs/maintainers/security-deferred-label.md`. Do not bypass the check for this.
+
 The chart `version:` (`/patch` Step 4) must be above the last stable chart and below the chart of any
 newer pre-release while X.Y is the newest stable line, and below the newest stable chart once it is not.
-Stages 2, 3 and 5 read the registry and
-refuse otherwise, also when it cannot be read.
+Stages 2, 3 and 5 read the registry and refuse otherwise, also when it cannot be read.
 
 Once a newer stable release exists, such a patch moves `:X.Y` and leaves `:latest`, GitHub's "Latest"
 badge and a bare `helm install` where they are. Check that in Step 3 instead of expecting this

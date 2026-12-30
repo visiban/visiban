@@ -738,6 +738,7 @@ lint-selftests-alpine:
         sh scripts/ci-hermetic-run.sh bash scripts/tests/release.test.sh  # #2461: poisoned + canary
         # Patches on a release line: release.sh --line and the candidate list (#3640).
         python3 scripts/patch-line.py --self-test
+        python3 scripts/patch-image-scan.py --self-test
         sh scripts/ci-hermetic-run.sh bash scripts/tests/release-line.test.sh
       }
 

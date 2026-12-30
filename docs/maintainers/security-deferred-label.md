@@ -53,6 +53,19 @@ Accepted risk: accepted-by: @<maintainer>; reason: <why shipping is acceptable>;
 
 **Yes, but:** Add the note only on a maintainer's explicit decision. Resolving the issue (closing it) is the normal way out; the note is for knowingly shipping with the gap.
 
+### An issue that a patch fixes
+
+A patch release can be blocked by the very issue it fixes: the issue stays open until the fix is published, and the check runs before the tag. Use the same note, added by a maintainer, with a short expiry:
+
+```
+Accepted risk: accepted-by: @<maintainer>; reason: fixed by the patch being released, closes after the tag; expires: YYYY-MM-DD
+```
+
+- **Expiry:** a few days after the planned tag. If the patch slips or drops the fix, the issue blocks again.
+- **Only for a fix that is in the patch.** Check the branch, not the plan.
+- **After the tag:** close the issue once the images are published.
+- There is no flag for this in `release.sh --line`. A flag would be one more way around the check, and it would leave no record on the issue.
+
 ## Verdict script and its self-test
 
 The accepted-risk verdict (the note regex plus the calendar and expiry check) is `scripts/security-deferred-verdict.sh`, not inline shell.

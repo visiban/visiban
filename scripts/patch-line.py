@@ -11,6 +11,7 @@ command that writes is `port`, and it edits two files in the working tree.
     patch-line.py public-refs                refuse confidential issue numbers in stdin
     patch-line.py docs-deploy-check          refuse a .gitlab-ci.yml that deploys docs on a tag
     patch-line.py tag-jobs                   the CI jobs that a tag runs, here against main
+    patch-line.py lock-changes <tag>         backend lock changes since the tag, major jumps first
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
     patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
@@ -728,6 +729,43 @@ def cmd_mr_ready(tag: str, head: str) -> str:
     return str(pipeline["ref"]).split("/")[2]
 
 
+# ─── The rebuilt backend lock ────────────────────────────────────────────────
+
+
+def lock_pins(text: str) -> dict[str, str]:
+    return {name.lower().replace("_", "-"): version
+            for name, version in re.findall(r"^([\w.-]+)(?:\[[^\]]*\])?==([^\s;\\]+)", text, re.M)}
+
+
+def is_major(old: str, new: str) -> bool:
+    """A change of the first number, unless that is a year."""
+    first = [int((re.findall(r"\d+", v) or ["0"])[0]) for v in (old, new)]
+    return first[0] != first[1] and first[0] < 1990
+
+
+def lock_report(old_lock: str, new_lock: str, requirements: str) -> str:
+    old, new = lock_pins(old_lock), lock_pins(new_lock)
+    if not old or not new:
+        raise Stop("a backend/requirements.lock has no pins in it")
+    direct = {m.lower().replace("_", "-") for m in re.findall(r"^([A-Za-z0-9][\w.-]*)", requirements, re.M)}
+    changed = [n for n in sorted(old.keys() & new.keys()) if old[n] != new[n]]
+    major = [n for n in changed if is_major(old[n], new[n])]
+    zero = [n for n in changed if n not in major and old[n].startswith("0.") and old[n].split(".")[1] != new[n].split(".")[1]]
+    row = lambda n: f"  {n} {old[n]} -> {new[n]}"  # noqa: E731
+    groups = (("MAJOR, transitive: hold back unless an advisory needs it", [row(n) for n in major if n not in direct]),
+              ("MAJOR, in requirements.txt: ask the user", [row(n) for n in major if n in direct]),
+              ("minor of a 0.x version: goes in, but read its release notes", [row(n) for n in zero]),
+              ("compatible", [row(n) for n in changed if n not in major + zero]),
+              ("added", [f"  {n} {new[n]}" for n in sorted(new.keys() - old.keys())]),
+              ("removed", [f"  {n} {old[n]}" for n in sorted(old.keys() - new.keys())]))
+    return "\n".join(part for name, rows in groups for part in (f"{name} ({len(rows)})", *rows))
+
+
+def cmd_lock_changes(tag: str) -> str:
+    lock = "backend/requirements.lock"
+    return lock_report(git("show", f"{tag}:{lock}"), Path(lock).read_text(), Path("backend/requirements.txt").read_text())
+
+
 # ─── The step on main after the tag ──────────────────────────────────────────
 
 
@@ -824,6 +862,14 @@ def _self_test() -> int:
     check("a job that it does not start is not", not any(map(on_tags, (
         "  rules:\n" + main_only, "  rules:\n" + tag + "      when: never\n    - when: on_success\n", "  rules:\n" + tag + "      when: manual\n",
         "  only: [main]\n", "  except: [tags]\n"))) and not on_tags("  extends:\n    - .p\n", ".p:\n  rules:\n" + main_only))
+    lock = lock_report("a==1.9 \\\n    --hash=x\nB_c==0.4.1\nd==2.0\ne==1.0\ngone==1\ncal==2026.3\n",
+                       "a==2.0 ; python_version > '3'\nb-c==0.5.0\nd==3.1\ne==1.4\nextra[x]==1\ncal==2027.1\n", "d>=2\n# a\ne~=1.0\n")
+    check("major jumps of transitive packages are told apart", lock == (
+        "MAJOR, transitive: hold back unless an advisory needs it (1)\n  a 1.9 -> 2.0\n"
+        "MAJOR, in requirements.txt: ask the user (1)\n  d 2.0 -> 3.1\n"
+        "minor of a 0.x version: goes in, but read its release notes (1)\n  b-c 0.4.1 -> 0.5.0\n"
+        "compatible (2)\n  cal 2026.3 -> 2027.1\n  e 1.0 -> 1.4\n"
+        "added (1)\n  extra 1\nremoved (1)\n  gone 1"))
     check("Security entries are read with their continuation lines, and only those",
           security_entries("### Security\n- one\n  more\n- two\n### Fixed\n- three\n") == ["one more", "two"])
     print("patch-line: self-test " + ("FAILED" if failures else "passed."))
@@ -833,7 +879,7 @@ def _self_test() -> int:
 def main(argv: list[str]) -> int:
     commands = {"next": (cmd_next, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
                 "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2), "docs-deploy-check": (cmd_docs_deploy_check, 0),
-                "tag-jobs": (cmd_tag_jobs, 0)}
+                "tag-jobs": (cmd_tag_jobs, 0), "lock-changes": (cmd_lock_changes, 1)}
     try:
         if argv == ["--self-test"]:
             return _self_test()

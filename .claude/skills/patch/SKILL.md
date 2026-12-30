@@ -1,6 +1,6 @@
 ---
 name: patch
-description: Decide and prepare what goes into a patch release of an existing release line X.Y. Lists the security fixes on main that the line lacks, its open CVE findings and its outdated dependencies, asks which to take, and builds a local branch from the line's last stable tag. Pushes nothing; the cut itself is `/release <X.Y> patch`. Use when the user asks for a patch, a backport release or a security release of a released version.
+description: Decide and prepare what goes into a patch release of an existing release line X.Y. Lists the security and bug fixes on main that the line lacks, the open security issues, the vulnerabilities in its images and lock files, and its outdated dependencies and base images, asks which to take, and builds a local branch from the line's last stable tag. Pushes nothing; the cut itself is `/release <X.Y> patch`. Use when the user asks for a patch, a backport release or a security release of a released version.
 argument-hint: "<X.Y> [--security]"
 ---
 
@@ -41,20 +41,47 @@ If the user passed `--security`, add it to every `release.sh --line` command fro
 python3 scripts/patch-line.py candidates <X.Y>
 ```
 
-It needs a full clone and refuses a shallow one. It looks for four signals and shows which of them
-found each candidate: the `security` and `security::deferred` labels on closed issues and merged merge
-requests, security changelog fragments, `### Security` entries in `CHANGELOG.md`, and advisory ids in
-commit messages. Each candidate has one of three states:
+It needs a full clone and refuses a shallow one. The list has four parts. **Every row needs a decision:**
+
+1. **Security candidates.** Four signals find them, and each row shows which ones did: the `security` and
+   `security::deferred` labels on issues and on merged merge requests, security changelog fragments,
+   `### Security` entries in `CHANGELOG.md`, and advisory ids in commit messages.
+2. **Open security issues** with no commit on `main` since the release. Do not skip them because they are
+   open: the fix may already be on `main` under another number. Read the issue and the code. An open issue
+   that a commit does name is in part 1.
+3. **Bug fixes**, from the `fixed` changelog fragments. They are not security candidates, and the list can be
+   long. Pick the ones worth proposing: data loss, a broken upgrade or install, a feature that does not work.
+   The rest may be left out together, with one reason that you state.
+4. **Base images**, line against `main`: Dockerfiles, compose files and chart values.
+
+Each candidate has one of three states:
 
 | State | Meaning |
 |---|---|
 | `not on the line` | No trace of it there |
-| `cannot tell` | No commit names it, only some of its commits are there, or a commit on the line names it without proof. **Look at the code on the line.** Never read this as "already there" |
+| `cannot tell` | No commit names it, only some of its commits are there, a trailer says that only a part came, or a commit on the line names it without proof. **Look at the code on the line.** Never read this as "already there" |
 | `on the line` | Every commit is there, by cherry-pick trailer or equal patch |
 
-The commits under an issue are all those that mention it, so check which ones are the fix.
+The commits under an issue are all those that mention it, so check which ones are the fix. Candidates that
+changed only CI, tests, docs or tooling, and Sonar fixes, are under headings of their own. Read each of those
+groups once, take out what matters to the patch (Step 4 needs some CI changes), and leave out the rest as a
+group with one reason.
 
-**CVE findings.** Scan the line's own lock files, not `main`'s, in the worktree from Step 4 or a
+**Images.** Scan the released images before choosing, because their operating system packages are in no lock
+file:
+
+```bash
+for i in backend frontend; do
+  python3 scripts/patch-image-scan.py ghcr.io/visiban/visiban/$i:v<X.Y.(Z-1)>
+done
+```
+
+One after the other, never in parallel: scans collide on trivy's cache lock. Exit 3 means that there are
+findings with a fixed version. Exit 1 means that the image was **not scanned**: say so, and never report it
+as clean. If the report says `END OF LIFE`, or a runtime (Python, Node.js, nginx, PostgreSQL, Valkey) is past
+its end of support, which trivy does not tell you, flag it and ask the user about a newer one.
+
+**Lock files.** Scan the line's own, not `main`'s, in the worktree from Step 4 or a
 temporary one at the last stable tag:
 
 ```bash
@@ -62,13 +89,14 @@ osv-scanner scan source --lockfile requirements.txt:backend/requirements.lock --
 trivy fs --scanners vuln --file-patterns 'pip:requirements\.lock' .
 ```
 
-The candidate list ends with the open security issues on the tracker. No scheduled scan files issues
-for a release line, so say that those issues are not a CVE scan of it. If neither scanner is installed,
-say plainly that this source is unavailable, and ask whether to go on without it.
+No scheduled scan files issues for a release line, so the tracker is no replacement for these scans. If a
+scanner is not installed or fails, say plainly that this source is unavailable, and ask whether to go on
+without it.
 
 **Outdated dependencies.** In the same worktree, compare with the newest version that the line's
 declared constraints allow: `npm outdated` in `frontend/`, and the lock rebuild in Step 4 for the
-backend. Include the base images in the Dockerfiles and the images in `helm/visiban/values.yaml`.
+backend. `npm update` never moves an exact pin or an entry in `overrides` (`frontend/package.json`), and the
+backend rebuild never moves an `==` in `requirements.txt`. Check each of those by hand for an advisory.
 
 ## Step 3 — Let the user choose
 
@@ -77,7 +105,8 @@ release, in which case it is left out as "not affected", with the commit that in
 
 Show one table: candidate, signals, state, severity, risk of backporting it, and your recommendation
 with a reason. Ask which to include. A patch has no new features, no removed or renamed API fields,
-and as few migrations as possible.
+and as few migrations as possible. A changed behavior is allowed when a security or bug fix needs it: it gets
+a `changed` fragment and an upgrade note.
 
 - **Compatible updates** (patch and minor, within the declared constraints): all of them go in.
 - **A major version:** only when an advisory needs it, and only after asking the user about that one.
@@ -94,17 +123,51 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
 ```
 
 1. **Backport** each chosen fix with `git cherry-pick -x <sha>`, oldest first. The trailer is how the
-   next run knows that it is on the line. No merge commits. If a fix has to be rewritten for the line,
-   keep the trailer and say what differs.
+   next run knows that it is on the line. **One trailer per commit on `main`**, each on its own line with
+   the full SHA, also when you combine several into one commit. No merge commits. If a fix has to be
+   rewritten for the line, keep the trailer and say in a sentence what differs. If only a part of the commit
+   comes along, say so inside the parentheses, `(cherry picked from commit <sha>, the import part only)`:
+   the next run then asks for a look instead of calling it done.
 2. **Read each commit message, comment and fragment that came along.** Reword anything that names a
    confidential issue. `release.sh` checks this and refuses.
-3. **Every included change has a fragment** in `changelog.d/`, of type `security` or `fixed`, that says
-   what it means to an operator.
-4. **Update dependencies.** Frontend: `npm update` in `frontend/`. Backend: empty
+3. **Every included change has a fragment** in `changelog.d/` that says what it means to an operator, of type
+   `security`, `fixed`, or `changed` when an upgrade note comes with it. With a `changed` fragment, classify
+   the patch by Step 1c-i of the release skill: if it counts as a feature release, or you cannot tell, it
+   needs a roll-up summary (`--summary-file` at stage 2).
+4. **Upgrade notes.** Whatever an operator must do or will notice goes into the line's upgrade notes
+   (`docs/administration/upgrade.md`, or the release's page under `docs/administration/upgrade/`): refused
+   settings, ended sessions, changed defaults, a manual step.
+5. **Migrations.** A backported migration depends only on migrations that the line has, never on `main`'s.
+   It must also be idempotent: `main` has the same change under another name, and an install that upgrades
+   later runs both. Test that path, from the patch to `main`, and check for a second leaf node.
+6. **Update dependencies.** Frontend: `npm update` in `frontend/`. Backend: empty
    `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves every
    dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
-   that predates that script is updated the way its own docs say.
-5. **Chart version.** Set `version:` in `helm/visiban/Chart.yaml` to an unpublished version. Which
+   that predates that script is updated the way its own docs say. Then list what moved:
+
+   ```bash
+   python3 <main checkout>/scripts/patch-line.py lock-changes v<X.Y.(Z-1)>
+   ```
+
+   An emptied lock also lets packages that `requirements.txt` does not name jump a major version. **Hold
+   those back** unless an advisory needs the new one: empty the lock again, put one `name==<old version>`
+   line in it for each, and run the script again, which keeps a pin it finds there.
+7. **Images.** Move a base image when the scan or an end of life asks for it. Change the Dockerfile that the
+   release builds, `grep -nE 'dockerfile=|--file .*Dockerfile' .gitlab-ci.yml` (`backend/Dockerfile` and
+   `frontend/Dockerfile`, not the `.prod` ones), and keep the `.prod` ones, the compose files and the chart
+   in step. Then build and compare, one image after the other:
+
+   ```bash
+   docker build --pull --no-cache -t visiban-patch/frontend:<X.Y.Z> -f frontend/Dockerfile frontend
+   python3 <main checkout>/scripts/patch-image-scan.py ghcr.io/visiban/visiban/frontend:v<X.Y.(Z-1)> visiban-patch/frontend:<X.Y.Z>
+   ```
+
+   and the same for `backend`. Report cleared, remaining and new. **A finding with a fixed version in the
+   rebuilt image is work to do**, even on a base image pulled today: take a newer base image, or upgrade the
+   packages in the **final** stage, before its `USER` line (`RUN apk upgrade --no-cache`, or
+   `apt-get upgrade -y` between the `apt-get update` and the cleanup). For a package from a lock file, update
+   the lock. If a fixed version cannot go in, say why. Findings without a fix are listed as remaining.
+8. **Chart version.** Set `version:` in `helm/visiban/Chart.yaml` to an unpublished version. Which
    range depends on the line; a bare `helm install` takes the highest stable chart:
    - **X.Y is still the newest stable line:** above the last stable chart, and below the chart of any
      newer pre-release.
@@ -114,11 +177,23 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
    `CI_COMMIT_TAG=v<X.Y.Z> bash scripts/check-chart-registry.sh --candidate <chart version>`.
    On the newest line that checks neither bound, only that the version is unpublished;
    `release.sh --line` checks both.
-6. **The line's CI must accept a patch release.** It needs `MR_REQUIRED` in
-   `scripts/wait-for-main-pipeline.py` and `ls-remote` in `scripts/classify-release-tag.sh`, because the
-   tag pipeline runs the tagged commit's own scripts. If either is missing, backport that change too.
-7. **Run the tests**: each backported fix's own tests, then the backend and frontend suites. Scan again,
-   and report which findings remain.
+9. **The line's CI must accept a patch release**, because the tag pipeline runs the tagged commit's own CI
+   file and scripts. `release.sh --line` refuses a line without `MR_REQUIRED` in
+   `scripts/wait-for-main-pipeline.py` or `ls-remote` in `scripts/classify-release-tag.sh`, and one that
+   deploys docs on a version tag, which would replace the published site with this line's. Compare the rest:
+
+   ```bash
+   python3 <main checkout>/scripts/patch-line.py tag-jobs
+   ```
+
+   Read the difference of each job that publishes. Backport what the report calls a missing safeguard:
+   `--verify-tag` and `--latest=false` in `github-release`, and the chart overwrite guard in `helm-publish`.
+10. **Expiry dates.** Suppressions on the line may run out before the tag, and turn its pipeline red. Check
+   `expires` in `.gitlab/secret-detection-suppressions.json` and `.gitlab/sast-suppressions.json`,
+   `expired_at` in `.trivyignore.yaml`, and `ignoreUntil` in each `osv-scanner.toml`. Renew one only after
+   looking at the finding again, and remove one that an update has made unnecessary.
+11. **Run the tests**: each backported fix's own tests, then the backend and frontend suites. Scan the lock
+   files again, and report which findings remain.
 
 ## Step 5 — Hand off
 
@@ -127,7 +202,13 @@ Report:
 - the version, and the branch and worktree
 - **included**: each fix and each dependency update, old version to new
 - **left out**: each remaining candidate and its reason
-- CVE findings that remain, and why
+- vulnerabilities per image and lock file: cleared, remaining with the reason, and new; and any scan that did
+  not run
+- anything past its end of life, and what the user decided
+- open `security::deferred` issues. `release.sh` refuses a stable tag while one is open without an
+  accepted-risk note, **also when this patch fixes it**, because the issue closes after the tag. Give the
+  user the note to add to each of those (`docs/maintainers/security-deferred-label.md`, "An issue that a
+  patch fixes"). Never add it yourself
 - what ran, and the result
 
 Then tell the user to run `/release <X.Y> patch`, with `--security` for a security patch.
