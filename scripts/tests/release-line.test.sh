@@ -42,6 +42,7 @@ fi
 shift; [ "$1" != --paginate ] || shift
 [ $# -eq 1 ] || { echo "api $*" >> "$ST/unexpected"; exit 97; }  # a method or field would make it a write
 [ ! -e "$ST/api_fail" ] || { echo "HTTP 500" >&2; exit 1; }
+if [ -e "$ST/fail_on" ] && grep -qF -- "$(cat "$ST/fail_on")" <<<"$1"; then echo "HTTP 503" >&2; exit 1; fi
 [ ! -e "$ST/api_html" ] || { echo "<html>"; exit 0; }
 file() { if [ -e "$ST/$1" ]; then cat "$ST/$1"; else echo '[]'; fi; }
 case "$1" in
@@ -57,10 +58,14 @@ PY
   */issues\?*state=all*labels=security\&*) file issues_security.json ;;
   */issues\?*) echo '[]' ;;
   */merge_requests\?*state=merged*labels=*) file mrs_labeled.json ;;
-  */merge_requests\?*state=merged*) file mrs_merged.json ;;
   */merge_requests\?*state=opened*) file mrs_opened.json ;;
   */merge_requests/77) cat "$ST/mr.json" ;;
-  */pipelines\?*) file pipelines.json ;;
+  */merge_requests/77/versions*) cat "$ST/versions.json" ;;
+  */pipelines\?*source=merge_request_event*) file pipelines.json ;;
+  */pipelines\?*ref=v9.8.1*) echo "[{\"id\":4,\"source\":\"push\"}]" ;;
+  */pipelines\?*) echo '[]' ;;
+  */pipelines/4/jobs*) cat "$ST/prev_jobs.json" ;;
+  projects/:id) echo '{"id":1}' ;;
   */pipelines/5/jobs*) cat "$ST/jobs.json" ;;
   *) echo "api $1" >> "$ST/unexpected"; exit 97 ;;
 esac
@@ -92,6 +97,7 @@ git init -q "$SRC"; git -C "$SRC" symbolic-ref HEAD refs/heads/main
   for f in .env.example docs/getting-started/installation.md docs-site/src/content/docs/v9.8/getting-started/installation.md; do
     echo 'APP_VERSION=v9.8.1' > "$f"
   done
+  printf '%s\n' '  --set backend.image.tag=v9.8.1 \' '  --set frontend.image.tag=v9.8.1' > docs/getting-started/kubernetes.md
   printf '%s\n' '{' '  "version": "9.8.1"' '}' > frontend/package.json
   printf '%s\n' 'ghcr.io/visiban/visiban/backend:v9.8.1' 'ghcr.io/visiban/visiban/frontend:v9.8.1' > README.md
   printf '%s\n' '!!! note "Latest release"' '    **9.8.1** is the current stable release.' > docs/index.md
@@ -112,6 +118,8 @@ echo one > "$SRC/one"; echo "Closes a hole (#101)" > "$SRC/changelog.d/101.secur
 g add -A; g commit -qm "fix: close a hole (#101)"; FIX="$(g rev-parse HEAD)"
 echo two > "$SRC/two"; g add -A; g commit -qm "fix: hidden detail (#102)"
 echo "A fix without a number" > "$SRC/changelog.d/plain.security.md"; g add -A; g commit -qm "fix: plain"
+echo "No number here" > "$SRC/changelog.d/mixed.security.md"; g add -A; g commit -qm "fix: named in passing (#102)"
+g rm -q two; g commit -qm "fix: only removes a file, CVE-2026-0001"
 g tag v9.9.0; g tag v9.10.0-rc.1
 
 N=0
@@ -159,6 +167,7 @@ for step in "/patch 9.8" "commit locally" "open one merge request into release/9
   ok "the dry run prints the step: $step" says "$step"
 done
 ok "a dry run writes nothing" no_writes
+ok "security fragments on main do not make the patch a security patch" silent "--go-ahead"
 line --dry-run --security
 ok "a security dry run names the go-ahead" says "--push --go-ahead"
 ok "a security dry run names the advisory" says "Publish the security advisory"
@@ -177,7 +186,8 @@ line --dry-run; ok "a clone without the previous tag is refused" says "missing i
 
 # ─── Refusals ────────────────────────────────────────────────────────────────
 refused() { # <description> <expected text> [stage]
-  BEFORE="$(refs)"; : > "$ST/calls"; line ${3:+"$3"}
+  # shellcheck disable=SC2086  # the stage may be two words
+  BEFORE="$(refs)"; : > "$ST/calls"; line ${3:-}
   ok "$1 is refused" failed; ok "$1 is refused for that reason" says "$2"; ok "$1 changes nothing" no_writes
 }
 for stage in --dry-run "" --push --tag; do
@@ -205,6 +215,19 @@ new; patch; g commit -q --allow-empty -m "fix: more (#102)"; refused "a commit t
 new; patch; echo "# see #103" > "$R/note"; g add -A; g commit -qm x
 refused "an added line with an unreadable issue" "possibly confidential: #103"
 
+new; patch; echo "# see #102" > "$R/note"; g add -A; g commit -qm x; g rm -q note; g commit -qm y
+refused "a reference that a later commit removes" "confidential: #102"
+new; patch; echo 1234 >> "$ST/confidential"; echo x > "$R/test_import_1234.py"; g add -A; g commit -qm x
+refused "a new file named after a confidential issue" "confidential: #1234"
+new; patch; echo '*.svg binary' > "$R/.gitattributes"; echo '<!-- #102 -->' > "$R/a.svg"; g add -A; g commit -qm x
+refused "a reference in text that git calls binary" "confidential: #102"
+new; patch; line; echo "Late (#101)" > "$R/changelog.d/late.fixed.md"; g add -A; g commit -qm late
+refused "a changelog entry added after the notes were written" "its notes would lack them" --push
+new; patch; line
+for path in repository/tags iids state=opened\&per_page; do
+  echo "$path" > "$ST/fail_on"; refused "a push when GitLab fails on $path" "HTTP 503" --push; rm "$ST/fail_on"
+done
+
 # A failed version check undoes the edits and keeps the branch with its fixes.
 new; patch; sed -i.bak 's/^appVersion/"appVersion"/' "$R/helm/visiban/Chart.yaml"; rm "$R/helm/visiban/Chart.yaml.bak"
 g commit -qam "break the chart"; refused "a version that cannot be bumped" "version consistency check(s) failed"
@@ -215,11 +238,12 @@ new; patch; FIXED="$(g rev-parse HEAD)"; ORIGIN="$(origin_refs)"
 line
 ok "prepare works" worked
 ok "prepare is one commit on top of the fixes" [ "$(g rev-parse HEAD^)" = "$FIXED" ]
+ok "prepare leaves nothing uncommitted" [ -z "$(g status --porcelain)" ]
 ok "prepare stays on the patch branch" [ "$(g branch --show-current)" = chore/release-9.8.2 ]
 ok "prepare pushes nothing" [ "$(origin_refs)" = "$ORIGIN" ]
 ok "prepare calls no write API" [ "$(grep -cv '^glab api ' "$ST/calls")" -eq 0 ]
 for f in .env.example frontend/package.json README.md helm/visiban/values.yaml helm/visiban/Chart.yaml docs/index.md \
-  docs/getting-started/installation.md docs-site/src/content/docs/v9.8/getting-started/installation.md; do
+  docs/getting-started/installation.md docs/getting-started/kubernetes.md docs-site/src/content/docs/v9.8/getting-started/installation.md; do
   OUT="$(cat "$R/$f")"
   ok "$f names the patch" says 9.8.2
   ok "$f no longer names the previous release" silent 9.8.1
@@ -241,9 +265,10 @@ mr_state() { # the user merged it on GitLab
   local tip
   tip="$(git -C "$R" -c user.email=t@t -c user.name=t commit-tree "$HEAD_SHA^{tree}" -p "$BASE" -p "$HEAD_SHA" -m merge)"
   g push -q origin "$tip:refs/heads/release/9.8"; branch_json true false false
-  echo "[{\"iid\":77,\"sha\":\"$HEAD_SHA\"}]" > "$ST/mrs_merged.json"
-  echo "{\"iid\":77,\"state\":\"merged\",\"sha\":\"$HEAD_SHA\",\"target_branch\":\"release/9.8\",\"source_project_id\":1,\"target_project_id\":1,\"squash_commit_sha\":null,\"diff_refs\":{\"base_sha\":\"$BASE\"}}" > "$ST/mr.json"
-  echo "[{\"id\":5,\"sha\":\"$HEAD_SHA\",\"ref\":\"refs/merge-requests/77/head\"}]" > "$ST/pipelines.json"
+  echo "[{\"id\":1,\"head_commit_sha\":\"$HEAD_SHA\",\"base_commit_sha\":\"$BASE\",\"created_at\":\"2026-01-01T00:00:00.000Z\"}]" > "$ST/versions.json"
+  echo '[{"id":1,"name":"release-main-pipeline-guard","status":"success"}]' > "$ST/prev_jobs.json"
+  echo "{\"iid\":77,\"state\":\"merged\",\"sha\":\"$HEAD_SHA\",\"target_branch\":\"release/9.8\",\"source_project_id\":1,\"target_project_id\":1,\"diff_refs\":{\"base_sha\":\"$BASE\"}}" > "$ST/mr.json"
+  echo "[{\"id\":5,\"sha\":\"$HEAD_SHA\",\"source\":\"merge_request_event\",\"created_at\":\"2026-01-01T00:01:00.000Z\",\"ref\":\"refs/merge-requests/77/head\"}]" > "$ST/pipelines.json"
   python3 - "$ROOT/scripts/wait-for-main-pipeline.py" > "$ST/jobs.json" <<'PY'
 import importlib.util, json, os, sys
 sys.path.insert(0, os.path.dirname(sys.argv[1]))
@@ -254,14 +279,28 @@ s.loader.exec_module(m)
 print(json.dumps([{"id": i, "name": n, "status": "success"} for i, n in enumerate(m.MR_REQUIRED)]))
 PY
 }
-refused "a tag before the merge" "expected one merged request" --tag
+refused "a tag before the merge" "no merge-request pipeline tested" --tag
 mr_state
-for change in 's/"merged"/"opened"/|is not merged' 's/"squash_commit_sha":null/"squash_commit_sha":"abc"/|was squashed' \
-  's/"base_sha":"./"base_sha":"z/|does not start at the previous release' 's/"source_project_id":1/"source_project_id":2/|not come from a branch'; do
+for change in 's/"merged"/"opened"/|not merged' \
+  's/"base_sha":"./"base_sha":"z/|has a diff that starts at' 's/"source_project_id":1/"source_project_id":2/|does not come from a branch'; do
   cp "$ST/mr.json" "$W/keep"; sed "${change%%|*}" "$W/keep" > "$ST/mr.json"
   refused "a merge request with ${change%%|*}" "${change#*|}" --tag
   cp "$W/keep" "$ST/mr.json"
 done
+cp "$ST/versions.json" "$W/keep"; sed 's/T00:00/T09:00/' "$W/keep" > "$ST/versions.json"
+refused "a pipeline older than the diff" "did not start after its diff was last computed" --tag; cp "$W/keep" "$ST/versions.json"
+cp "$ST/prev_jobs.json" "$W/keep"; sed 's/success/failed/' "$W/keep" > "$ST/prev_jobs.json"
+refused "a previous release that was refused" "has no green release-main-pipeline-guard" --tag; cp "$W/keep" "$ST/prev_jobs.json"
+echo 101 >> "$ST/confidential"; refused "a tag for an issue made confidential meanwhile" "confidential: #101" --tag; echo 102 > "$ST/confidential"
+for path in repository/branches iids merge_requests/77 pipelines/5/jobs; do
+  echo "$path" > "$ST/fail_on"; refused "a tag when GitLab fails on $path" "HTTP 503" --tag; rm "$ST/fail_on"
+done
+cp "$ST/branch.json" "$W/keep"
+TIP="$(git -C "$W/origin.git" rev-parse release/9.8)"; git -C "$W/origin.git" update-ref refs/heads/release/9.8 "$BASE"; branch_json true false false
+refused "a head that is not in the release branch" "was it squashed or rebased?" --tag
+git -C "$W/origin.git" update-ref refs/heads/release/9.8 "$TIP"; cp "$W/keep" "$ST/branch.json"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$W/origin.git/hooks/pre-receive"; chmod +x "$W/origin.git/hooks/pre-receive"
+refused "a tag that the remote rejects" "the local tag is removed" --tag; rm "$W/origin.git/hooks/pre-receive"
 cp "$ST/jobs.json" "$W/keep"
 sed 's/"success"/"failed", "allow_failure": true/' "$W/keep" > "$ST/jobs.json"; refused "a red pipeline" "is not green" --tag
 echo '[{"id":1,"name":"x","status":"success"}]' > "$ST/jobs.json"
@@ -292,6 +331,8 @@ for how in flag fragment; do
   mr_state; refused "security ($how): a tag before the go-ahead" "Nothing was pushed" --tag
   line --tag --go-ahead; ok "security ($how): the go-ahead allows the tag" at refs/tags/v9.8.2 "$HEAD_SHA"
 done
+new; patch; line; refused "security: the flag given only at --push" "Nothing was pushed" "--push --security"
+refused "security: and left off the time after" "Nothing was pushed" --push
 new; patch security; line; g commit -q --allow-empty -m "fix: late (#102)"
 line --push --go-ahead; ok "the go-ahead does not skip the confidentiality check" says "confidential: #102"
 ENVS=(RELEASE_PUBLIC_REFS=102); line --push --go-ahead; ENVS=(); ok "a number the user cleared passes" worked
@@ -310,6 +351,8 @@ ok "a fragment without a number is still listed" says "- changelog.d/plain.secur
 ok "a confidential issue is a number" says "- #102 (confidential)"
 ok "its title is not printed" silent "title of 102"
 ok "its commit subject is not printed" silent "hidden detail"
+ok "nor through a row that has no number" silent "named in passing"
+ok "a fix that only deletes files is listed" says "- CVE-2026-0001"
 ok "candidates writes nothing" no_writes
 tool candidates 9.8; ok "the list is reproducible" [ "$OUT" = "$FIRST" ]
 for broken in api_fail api_html; do
@@ -333,7 +376,8 @@ tool candidates 9.8; ok "a hand-made backport cannot be judged; it is not called
 
 # ─── The port to main ────────────────────────────────────────────────────────
 new; g checkout -q -b docs/port origin/main
-line --docs; ok "a port with a clean tree needs a patch tag to port" [ "$RC" -ne 0 -o -e "$ST/node" ]
+sealed bash "$ROOT/scripts/release.sh" --line 9.9 --docs
+ok "a line whose newest release is X.Y.0 has nothing to port" says "there is nothing to port"
 new; patch; line; g tag v9.8.2; g push -q origin v9.8.2; g checkout -q -b docs/port origin/main
 # main has moved on: a newer line's section sits above this line's.
 awk '/^## \[9.8.1\]/{print "## [9.9.0] — 2000-01-03\n\n- Newer.\n"} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"

@@ -1422,6 +1422,8 @@ sed_inplace "s|ghcr.io/visiban/visiban/frontend:v[^ ]*|ghcr.io/visiban/visiban/f
 # Update docs/getting-started/installation.md APP_VERSION example
 # Same v-prefixed tag form as .env.example above -- #1174.
 sed_inplace "s|^APP_VERSION=.*|APP_VERSION=${TAG}|" docs/getting-started/installation.md
+# An older line's Kubernetes page still has the image.tag= pins that main dropped (#3387).
+[[ -z "$LINE" ]] || pin_docs_snapshot docs "$TAG" >/dev/null
 
 # Update docs/index.md's pre-release/stable banner.
 #
@@ -1673,8 +1675,11 @@ if [[ "$ERRORS" -gt 0 ]]; then
   echo "" >&2
   echo "Error: ${ERRORS} version consistency check(s) failed (see WARN lines above)." >&2
   echo "Refusing to commit, push, or tag a release with drifted version references." >&2
-  [[ -z "$LINE" ]] || echo "(On a release line the patch branch and its commits are kept.)" >&2
-  echo "Rolling back: resetting the working tree, deleting ${RELEASE_BRANCH}, and returning to main. No files were left modified — nothing to git checkout by hand." >&2
+  if [[ -n "$LINE" ]]; then
+    echo "Rolling back: resetting the working tree. ${RELEASE_BRANCH} and its commits are kept." >&2
+  else
+    echo "Rolling back: resetting the working tree, deleting ${RELEASE_BRANCH}, and returning to main. No files were left modified — nothing to git checkout by hand." >&2
+  fi
   abort_release_branch
   exit 1
 fi
@@ -1688,6 +1693,8 @@ git add CHANGELOG.md .env.example docker-compose.prod.yml \
         helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
 # shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
 [ -z "$DOCS_CUT" ] || git add $DOCS_CUT
+# The tree was clean before this script's edits, so on a line every tracked change is one of them.
+[[ -z "$LINE" ]] || git add -u
 git commit -m "chore: release ${TAG}"
 if [[ -n "$LINE" ]]; then line_prepared; exit 0; fi
 git push -u origin "$RELEASE_BRANCH"

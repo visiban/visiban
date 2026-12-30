@@ -10,8 +10,7 @@ command that writes is `port`, and it edits two files in the working tree.
                                              check the branch and tag; print the branch tip
     patch-line.py public-refs                refuse confidential issue numbers in stdin
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
-    patch-line.py mr-ready <X.Y> <version> <head> <base>
-                                             the merged, green release merge request's number
+    patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
     patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
     patch-line.py --self-test
 
@@ -41,8 +40,10 @@ _PICKED = re.compile(r"cherry[ -]picked from commit ([0-9a-f]{7,40})", re.I)
 _ADVISORY = re.compile(r"\b(?:CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b", re.I)
 # owner/repo#N is another project's number, unless it is this one's.
 _REF = re.compile(r"(?<![&\w])([\w.-]+/[\w./-]+)?(?:[\w.-]*)#([1-9]\d{0,6})\b")
-_REF_URL = re.compile(r"visiban/visiban/-/(?:issues|work_items)/([1-9]\d*)")
-_REF_WORD = re.compile(r"\bissues?[ -]([1-9]\d*)\b", re.I)
+_REF_URL = re.compile(r"visiban/visiban(?:/-)?/(?:issues|work_items)/([1-9]\d*)", re.I)
+_REF_WORD = re.compile(r"(?<![a-z])issues?[ _:#-]+([1-9]\d*)(?![0-9a-z])", re.I)
+# In a file name, as in test_import_1234.py. Migration numbers start with a zero.
+_REF_NAME = re.compile(r"(?<![0-9A-Za-z])[1-9]\d{2,6}(?![0-9A-Za-z])")
 _FRAGMENT = re.compile(r"changelog\.d/([\w-]+)\.(?:added|changed|fixed|security)\.md")
 
 
@@ -175,7 +176,7 @@ def cmd_release_branch(line: str, prev: str) -> str:
 
 def refs_in(text: str) -> set[int]:
     """The numbers of this project's issues named in `text`."""
-    found = {int(m[2]) for m in _REF.finditer(text) if m[1] is None or m[1] == "visiban/visiban"}
+    found = {int(m[2]) for m in _REF.finditer(text) if m[1] is None or m[1].lower() == "visiban/visiban"}
     found |= {int(n) for rx in (_REF_URL, _REF_WORD) for n in rx.findall(text)}
     for slug in _FRAGMENT.findall(text):
         found |= {int(n) for n in re.findall(r"(?<![0-9A-Za-z])[1-9]\d+(?![0-9A-Za-z])", slug.replace("-", " "))}
@@ -183,12 +184,14 @@ def refs_in(text: str) -> set[int]:
 
 
 def commits(*rev: str) -> dict[str, dict]:
-    """sha -> subject, message and security fragments added, for a range without merges."""
+    """sha -> subject, message and security fragments written, for a range without merges."""
     out = {}
-    log = git("log", "--no-merges", "--format=%x1e%H%x1f%s%x1f%B%x1f", "--name-only", "--diff-filter=AM", *rev)
+    log = git("log", "--no-merges", "--format=%x1e%H%x1f%s%x1f%B%x1f", "--name-status", *rev)
     for chunk in log.split("\x1e")[1:]:
         sha, subject, body, files = chunk.split("\x1f", 3)
-        fragments = [f for f in files.split("\n") if f.startswith("changelog.d/") and f.endswith(".security.md")]
+        rows = [row.split("\t") for row in files.split("\n") if "\t" in row]
+        fragments = [r[-1] for r in rows if r[0][0] != "D" and r[-1].startswith("changelog.d/")
+                     and r[-1].endswith(".security.md")]
         out[sha] = {"subject": subject, "body": body, "fragments": fragments}
     return out
 
@@ -337,7 +340,9 @@ def collect(line: str) -> dict:
 
     ids = patch_ids(sorted({s for c in found.values() for s in c["commits"]}))
     line_ids = set(patch_ids(sorted(on_branch)).values())
-    facts = issue_facts({c["number"] for c in found.values() if c["number"]})
+    named = {s: refs_in(on_main[s]["body"]) for c in found.values() for s in c["commits"] if s in on_main}
+    facts = issue_facts({c["number"] for c in found.values() if c["number"]}.union(*named.values()))
+    public = {n for n, issue in facts.items() if not issue["confidential"]}
     rows = []
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
@@ -352,7 +357,9 @@ def collect(line: str) -> dict:
         else:
             row["visibility"] = "public"
             row["title"] = issue.get("title") if issue else (c["text"] or None)
-            row["commits"] = [{"sha": s, "subject": v["subject"]} for s, v in shas.items()]
+            # A commit that also names an issue that is not known to be public shows no subject.
+            row["commits"] = [{"sha": s, "subject": v["subject"]} if named[s] <= public else {"sha": s}
+                              for s, v in shas.items()]
         rows.append(row)
     order = {NOT_ON_LINE: 0, CANNOT_TELL: 1, ON_LINE: 2}
     rows.sort(key=lambda r: (order[r["state"]], r["id"]))
@@ -405,9 +412,13 @@ def cmd_candidates(line: str, as_json: bool) -> str:
 
 
 def cmd_public_refs(text: str) -> str:
-    """Refuse text that names a confidential issue, or one whose visibility cannot be read."""
+    """Refuse text that names a confidential issue, or one whose visibility cannot be read.
+
+    A line that starts with `file: ` is a file name, where a bare number counts too.
+    """
     allowed = {int(n) for n in re.findall(r"\d+", os.environ.get("RELEASE_PUBLIC_REFS", ""))}
-    numbers = refs_in(text) - allowed
+    names = [row for row in text.splitlines() if row.startswith("file: ")]
+    numbers = (refs_in(text) | {int(n) for row in names for n in _REF_NAME.findall(row)}) - allowed
     facts = issue_facts(numbers)
     secret = [n for n in sorted(numbers) if n in facts and facts[n]["confidential"]]
     unknown = [n for n in sorted(numbers) if n not in facts]
@@ -417,59 +428,53 @@ def cmd_public_refs(text: str) -> str:
     if unknown:
         problems.append("not returned by GitLab, so possibly confidential: " + ", ".join(f"#{n}" for n in unknown))
     if problems:
-        raise Stop("the public text of this release names issues it must not (" + "; ".join(problems) + "). Reword the "
-                   "commits, the changelog and the diff. Once you know that a number may be public, name it in "
+        raise Stop("the public text of this release names issues it must not (" + "; ".join(problems) + "). Rewrite the "
+                   "commit that has it: a later commit does not take it out of the history that is pushed. Once you know that a number may be public, name it in "
                    'RELEASE_PUBLIC_REFS="<n> <n>"')
     return f"{len(numbers)} issue reference(s) checked, none confidential"
 
 
-def mr_query(line: str, version: str, state: str) -> str:
-    return (f"projects/:id/merge_requests?scope=all&state={state}&per_page=100"
-            f"&source_branch={urllib.parse.quote(f'chore/release-{version}', safe='')}"
-            f"&target_branch={urllib.parse.quote(f'release/{check_line(line)}', safe='')}")
-
-
 def cmd_open_mr(line: str, version: str) -> str:
-    mrs = api_list(mr_query(line, version, "opened"))
+    mrs = api_list("projects/:id/merge_requests?scope=all&state=opened&per_page=100"
+                   f"&source_branch={urllib.parse.quote(f'chore/release-{version}', safe='')}"
+                   f"&target_branch={urllib.parse.quote(f'release/{check_line(line)}', safe='')}")
     if len(mrs) > 1:
         raise Stop(f"more than one open merge request from chore/release-{version}")
     return str(mrs[0]["iid"]) if mrs else ""
 
 
-def cmd_mr_ready(line: str, version: str, head: str, base: str) -> str:
-    """The merge request to tag, judged by the rules the tag pipeline's guard will apply."""
-    mrs = [m for m in api_list(mr_query(line, version, "merged")) if m.get("sha") == head]
-    if len(mrs) != 1:
-        raise Stop(f"expected one merged request into release/{line} with its head at {head[:9]}, found {len(mrs)}")
-    mr = api_object(f"projects/:id/merge_requests/{int(mrs[0]['iid'])}")
-    checks = (
-        (mr.get("state") == "merged", "is not merged"),
-        (mr.get("sha") == head, "has another head commit"),
-        (mr.get("target_branch") == f"release/{line}", "has another target branch"),
-        (mr.get("source_project_id") is not None and mr.get("source_project_id") == mr.get("target_project_id"),
-         "does not come from a branch of this project"),
-        (not mr.get("squash_commit_sha"), "was squashed, so its head is not on the branch"),
-        ((mr.get("diff_refs") or {}).get("base_sha") == base, "has a diff that does not start at the previous release"),
-    )
-    problems = [f"!{mr.get('iid')} {why}" for good, why in checks if not good]
-    if problems:
-        raise Stop("; ".join(problems))
-    pipes = [p for p in api_list(f"projects/:id/pipelines?sha={head}&source=merge_request_event&per_page=100")
-             if p.get("sha") == head and p.get("ref", "").startswith(f"refs/merge-requests/{mr['iid']}/")]
-    if not pipes:
-        raise Stop(f"!{mr['iid']} has no merge-request pipeline at {head[:9]}")
-    newest = max(pipes, key=lambda p: p["id"])
-    jobs = api_list(f"projects/:id/pipelines/{int(newest['id'])}/jobs?per_page=100")
-    # The guard of the commit being tagged, because that is the copy the tag pipeline runs.
+def cmd_mr_ready(tag: str, head: str) -> str:
+    """The merge request to tag, judged by the code that will judge the tag.
+
+    It loads release-main-pipeline-guard from the commit being tagged, because that is the
+    copy the tag pipeline runs, and gives it glab to read with. Only one answer is supplied
+    here: the tag does not exist yet, so the guard is told that it will be at `head`.
+    """
     spec = importlib.util.spec_from_file_location("release_guard", Path("scripts/wait-for-main-pipeline.py").resolve())
-    sys.dont_write_bytecode = True  # leave no __pycache__ in the tree that is about to be tagged
     guard = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True  # leave no __pycache__ in the tree that is about to be tagged
     sys.modules["release_guard"] = guard
     spec.loader.exec_module(guard)
-    verdict, bad, waiting, _ = guard.evaluate(jobs, guard.MR_REQUIRED, "missing, but a patch release needs it")
+
+    class Glab(guard.GitLab):
+        def _get(self, path: str, params: dict) -> object:
+            return api(f"projects/:id{path}" + ("?" + urllib.parse.urlencode(params) if params else ""))
+
+        def protected_tag_commit(self, name: str) -> str | None:
+            return head if name == tag else super().protected_tag_commit(name)
+
+    gl = Glab("https://gitlab.com/api/v4", str(api_object("projects/:id")["id"]), None)
+    try:
+        pipeline, problems = guard.release_mr_pipeline(gl, head, tag, "main")
+        if pipeline is None:
+            raise Stop(f"{tag} cannot be tagged yet: " + "; ".join(problems))
+        verdict, bad, waiting, _ = guard.evaluate(gl.jobs(pipeline["id"]), guard.MR_REQUIRED,
+                                                  "missing, but a patch release needs it")
+    except guard.ApiError as exc:
+        raise Stop(str(exc)) from None
     if verdict != "PASS":
-        raise Stop(f"pipeline {newest['id']} of !{mr['iid']} is not green: " + "; ".join(bad + waiting))
-    return str(mr["iid"])
+        raise Stop(f"merge-request pipeline {pipeline['id']} is not green: " + "; ".join(bad + waiting))
+    return str(pipeline["ref"]).split("/")[2]
 
 
 # ─── The step on main after the tag ──────────────────────────────────────────
@@ -519,9 +524,12 @@ def _self_test() -> int:
     check("a line with only pre-releases has no stable tag", newest_stable("9.7", ["v9.7.0-rc.1"]) is None)
     check("issue references are found in every form",
           refs_in("(#12) see issue#13, visiban/visiban#14, issue 15, https://gitlab.com/visiban/visiban/-/issues/16 "
-                  "changelog.d/17.security.md changelog.d/tooling-18-x.fixed.md #19/#20") == {12, 13, 14, 15, 16, 17, 18, 19, 20})
+                  "changelog.d/17.security.md changelog.d/tooling-18-x.fixed.md #19/#20 "
+                  "Visiban/Visiban#21 gitlab.com/visiban/visiban/issues/22 test_issue_23.py issue: 24") == set(range(12, 25)))
     check("other projects' numbers, entities and hex colors are not references",
           refs_in("acme/tool#21 &#39; #123abc docs/page.md#30") == set())
+    check("a number in a file name counts, a migration number does not",
+          _REF_NAME.findall("file: tests/test_import_1234.py a/fix-567.spec.ts 0042_card.py v1.3") == ["1234", "567"])
     a, b = "a" * 40, "b" * 40
     fix = {a: {"subject": "fix: x", "body": "fix: x (#5)"}}
     state = lambda line, ids=None, lids=(), found=fix: on_line_state(found, 5, line, ids or {}, set(lids))[0]  # noqa: E731
@@ -540,12 +548,12 @@ def _self_test() -> int:
 
 def main(argv: list[str]) -> int:
     commands = {"next": (cmd_next, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
-                "mr-ready": (cmd_mr_ready, 4), "port": (cmd_port, 2)}
+                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2)}
     try:
         if argv == ["--self-test"]:
             return _self_test()
         if argv == ["public-refs"]:
-            out = cmd_public_refs(sys.stdin.read())
+            out = cmd_public_refs(sys.stdin.buffer.read().decode(errors="replace"))
         elif argv[:1] == ["candidates"] and len(argv) in (2, 3) and argv[2:] in ([], ["--json"]):
             out = cmd_candidates(argv[1], bool(argv[2:]))
         elif argv and argv[0] in commands and len(argv) == commands[argv[0]][1] + 1:
@@ -553,7 +561,7 @@ def main(argv: list[str]) -> int:
         else:
             print(__doc__, file=sys.stderr)
             return 2
-    except (Stop, OSError, KeyError, TypeError) as exc:
+    except (Stop, OSError, KeyError, TypeError, AttributeError) as exc:
         print(f"Error: {exc if isinstance(exc, Stop) else repr(exc)}", file=sys.stderr)
         return 1
     if out:

@@ -71,12 +71,20 @@ line_parse_args() {
 
 # line_is_security — true for a patch marked with --security, now or when it was prepared,
 # and for any patch whose notes have a Security section. Leaving the flag off a later
-# command does not turn the mode off.
+# command does not turn the mode off. Neither does a check that cannot run: "could not look"
+# is not "not a security patch".
 line_is_security() {
+  local out rc=0
   $LINE_SECURITY && return 0
-  [[ "$(git config --get "branch.${RELEASE_BRANCH}.visibanSecurityPatch" || true)" == true ]] && return 0
-  [[ -n "$(git diff --name-only "${LINE_PREV_TAG}" HEAD -- 'changelog.d/*.security.md')" ]] && return 0
-  grep -q '^### Security' <<<"$(line_notes)"
+  out="$(git config --get "branch.${RELEASE_BRANCH}.visibanSecurityPatch")" || rc=$?
+  [[ $rc -gt 1 || "$out" == true ]] && return 0   # 1 means that it is not set
+  # A dry run from another branch says nothing about the patch's own contents.
+  out="$(git branch --show-current)" || return 0
+  [[ "$out" == "$RELEASE_BRANCH" ]] || return 1
+  out="$(git diff --name-only "$LINE_PREV_TAG" HEAD -- 'changelog.d/*.security.md')" || return 0
+  [[ -n "$out" ]] && return 0
+  out="$(line_notes)" || return 0
+  grep -q '^### Security' <<<"$out"
 }
 
 # line_notes — the dated changelog section of this version at HEAD, empty before it is prepared.
@@ -152,24 +160,39 @@ line_check_branch() {
   done
 }
 
-# line_check_prepared — HEAD carries this version's bumps and notes.
+# line_check_prepared — HEAD carries this version's bumps and all of its notes.
 line_check_prepared() {
+  local left
   if ! grep -q "\"version\": \"${VERSION}\"" frontend/package.json || [[ -z "$(line_notes)" ]]; then
     echo "Error: ${RELEASE_BRANCH} has no ${VERSION} release commit yet; run release.sh --line ${LINE} first" >&2
     return 1
   fi
+  left="$(git ls-tree --name-only HEAD changelog.d/)" || return 1
+  left="$(grep -vx 'changelog.d/README.md' <<<"$left" || true)"
+  if [[ -n "$left" ]]; then
+    echo "Error: these entries were added after the ${VERSION} section was written, so its notes would lack them:" >&2
+    sed 's/^/  /' <<<"$left" >&2
+    echo "Move each one into the ${VERSION} section of CHANGELOG.md, delete the file, and commit." >&2
+    return 1
+  fi
 }
 
-# line_check_public_text — everything this patch would publish: commit messages, the names of
-# the files each commit touched, added lines, and the summary file. Lock files hold no references.
+# line_check_public_text — everything this patch would publish: the message, the new file names
+# and the added lines of every commit, and the summary file. Each commit is read, not the sum of
+# them: a line that a later commit removes is still pushed. --text, because .gitattributes calls
+# some text files binary. Lock files and images hold no references.
 line_check_public_text() {
-  local text
-  text="$(
-    git log --name-only --format='%an%n%B' "${LINE_PREV_TAG}..HEAD" &&
-    git diff --no-color --no-ext-diff "$LINE_PREV_TAG" HEAD -- . ':!*package-lock.json' ':!*.lock' | sed -n 's/^+//p' &&
+  local range="${LINE_PREV_TAG}..HEAD"
+  if ! {
+    git log --format='%an%n%B' "$range" &&
+    git log --diff-filter=AR --name-only --format= "$range" | sed 's/^/file: /' &&
+    git log -p --format= --no-color --no-ext-diff --no-textconv --text "$range" -- . ':!*package-lock.json' ':!*.lock' \
+      ':!*.png' ':!*.jpg' ':!*.jpeg' ':!*.gif' ':!*.webp' ':!*.ico' ':!*.woff' ':!*.woff2' | sed -n 's/^+//p' &&
     { [[ -z "$SUMMARY_FILE" ]] || cat "$SUMMARY_FILE"; }
-  )" || { echo "Error: could not collect the text this patch would publish" >&2; return 1; }
-  line_py public-refs <<<"$text"
+  } | line_py public-refs; then
+    echo "Error: the text this patch would publish did not pass that check. Nothing was pushed." >&2
+    return 1
+  fi
 }
 
 line_steps_after_tag() {
@@ -213,6 +236,7 @@ line_stage() {
     exit 0
   fi
   line_check_branch || exit 1
+  if $LINE_SECURITY; then git config "branch.${RELEASE_BRANCH}.visibanSecurityPatch" true; fi
   case "$LINE_STAGE" in
     push) line_push; exit 0 ;;
     tag) line_tag; exit 0 ;;
@@ -261,8 +285,9 @@ line_tag() {
   local remote="${RELEASE_REMOTE:-origin}" head mr notes
   line_require_go_ahead "the tag" || exit 1
   line_check_prepared || exit 1
+  line_check_public_text || exit 1
   head="$(git rev-parse HEAD)"
-  mr="$(line_py mr-ready "$LINE" "$VERSION" "$head" "$(git rev-parse "${LINE_PREV_TAG}^{commit}")")" || exit 1
+  mr="$(line_py mr-ready "$TAG" "$head")" || exit 1
   if ! git merge-base --is-ancestor "$head" "$LINE_TIP"; then
     echo "Error: ${head:0:9}, the head of !${mr}, is not in release/${LINE}; was it squashed or rebased?" >&2
     exit 1
@@ -272,7 +297,7 @@ line_tag() {
   line_notes > "$notes" || exit 1
   git tag "$TAG" "$head"
   if ! git push "$remote" "refs/tags/${TAG}"; then
-    git tag -d "$TAG" >/dev/null
+    git tag -d "$TAG" >/dev/null; rm -f "$notes"
     echo "Error: the tag was not pushed, and the local tag is removed. Fix the cause and run this again." >&2
     exit 1
   fi
@@ -307,7 +332,7 @@ line_docs() {
     return 1
   fi
   if [[ ! -d "$dir" ]]; then echo "Error: ${dir} does not exist" >&2; return 1; fi
-  echo "Changes made to ${dir} by hand since it was cut. The rebuild drops them; carry over what still applies:"
+  echo "Commits that changed ${dir}. The rebuild drops any edit made to the pages by hand; carry over what still applies:"
   git log --format='  %h %s' -- "$dir"
   (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/snapshot-from-tag.mjs "$tag" "$slug" --replace) \
     && line_py port "$LINE" "$tag" || {

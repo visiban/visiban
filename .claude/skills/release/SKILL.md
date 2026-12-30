@@ -422,7 +422,8 @@ stops if it is not as expected.
 
 - **Before the merge:** wait until every job of the merge request is finished and green, the
   `allow_failure` ones included. If you change its target branch, run a new pipeline. A fix goes on the
-  branch as a new commit, then `--push` again.
+  branch as a new commit, with its entry written straight into the dated `CHANGELOG.md` section, then
+  `--push` again.
 - **The merge:** the user does it, **without squash and without rebasing**. The tag goes on the head
   commit, because merge-request pipelines test that and the merge commit has no pipeline.
 - **After the tag:** watch `release-main-pipeline-guard`. It waits ten minutes for a `main` pipeline
@@ -443,8 +444,9 @@ and later stages remember. `--push` and `--tag` then refuse until they are given
 only after the user has said to publish, for that stage, in this conversation.** Do not push the branch by
 hand either: a pushed branch is public and is mirrored to GitHub.
 
-For every patch, stages 1 to 3 read the commit messages, file names, added lines and notes, and refuse a
-reference to a confidential issue or to one that GitLab does not return. Reword it. Only when the user
+For every patch, each stage reads the message, new file names and added lines of every commit, and refuses
+a reference to a confidential issue or to one that GitLab does not return. Rewrite the commit that has it;
+a later commit does not take it out of the history that gets pushed. Only when the user
 confirms that a number may be public, pass it in `RELEASE_PUBLIC_REFS="<n>"`. The check knows numbers, not
 prose: read the notes yourself for text that gives away more than the fix does.
 
