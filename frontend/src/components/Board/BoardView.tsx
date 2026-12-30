@@ -2849,6 +2849,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       variant: kind === "failed" ? "danger" : "success",
       title: text,
       testId: "card-action-toast",
+      // The failure sentence ends in the next step, which the phone clamp would cut off (#3262).
+      fullText: kind === "failed",
     });
   }, [notifyToast, dismissToast]);
 
