@@ -1,0 +1,1 @@
+- Updated the js-yaml and ws development dependencies to patched releases, clearing GHSA-2xrw-5p2q-h55j (js-yaml), GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr (ws).
