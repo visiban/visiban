@@ -52,6 +52,11 @@ The version-string half of a release is enforced by a gate rather than by memory
     `github-release` job, which reads that dated section. Pre-releases and bug-fix patches are
     unchanged.
 
+- `scripts/release.sh --line X.Y` cuts a patch of a release line from its last tag instead of from
+  `main`, in separate stages that stop before the push, the merge and the tag. `/patch <X.Y>` decides
+  the contents first (`scripts/patch-line.py candidates` lists what `main` has and the line lacks), and
+  `/release <X.Y> patch` runs the stages. See
+  [A patch on an older line](docs-site.md#after-a-patch-on-an-older-line) for the docs step.
 - `helm/visiban/Chart.yaml`: `release.sh` rewrites and stages `appVersion` (bare version, e.g.
   `1.2.0-rc.1`) — you do not bump it by hand, and the `helm-publish` tag job hard-fails if it
   ever differs from the tag. The chart's own `version:` does **not** move with a release: it is

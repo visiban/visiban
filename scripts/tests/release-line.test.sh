@@ -1,0 +1,356 @@
+#!/usr/bin/env bash
+# scripts/tests/release-line.test.sh — `release.sh --line X.Y` and patch-line.py (#3640).
+#
+# Every case runs in a throwaway repository with a local bare origin. glab is a stub that
+# answers GETs from files and records each call; git may use only local transports.
+# The temporary directory (a few MB) is left for the system to clean up.
+#
+# Run: bash scripts/tests/release-line.test.sh
+set -euo pipefail
+# shellcheck disable=SC2046  # word splitting wanted: one variable name per word
+unset $(git rev-parse --local-env-vars)
+export GIT_ALLOW_PROTOCOL=file
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/release-line-test.XXXXXX")"
+pass=0; fail=0; OUT=""; RC=0
+ok() { # <description> <condition...>
+  local what="$1"; shift
+  if "$@"; then pass=$((pass + 1)); else
+    echo "  FAIL: $what (rc=$RC)"; sed 's/^/    /' <<<"$OUT"; fail=$((fail + 1)); fi
+}
+says() { grep -qF -- "$1" <<<"$OUT"; }
+silent() { ! says "$1"; }
+failed() { [ "$RC" -ne 0 ]; }
+worked() { [ "$RC" -eq 0 ]; }
+
+# ─── Fixture ─────────────────────────────────────────────────────────────────
+mkdir -p "$TMP/bin" "$TMP/home"
+cat > "$TMP/bin/glab" <<'STUB'
+#!/usr/bin/env bash
+echo "glab $*" >> "$ST/calls"
+if [ "$1" != api ]; then
+  case "$1 $2" in
+    "release create")
+      [ ! -e "$ST/release_fail" ] || exit 1
+      while [ $# -gt 0 ]; do [ "$1" != --notes-file ] || cp "$2" "$ST/notes"; shift; done ;;
+    "mr create") echo "https://gitlab.invalid/x/-/merge_requests/77" ;;
+    *) echo "$*" >> "$ST/unexpected"; exit 97 ;;
+  esac
+  exit 0
+fi
+shift; [ "$1" != --paginate ] || shift
+[ $# -eq 1 ] || { echo "api $*" >> "$ST/unexpected"; exit 97; }  # a method or field would make it a write
+[ ! -e "$ST/api_fail" ] || { echo "HTTP 500" >&2; exit 1; }
+[ ! -e "$ST/api_html" ] || { echo "<html>"; exit 0; }
+file() { if [ -e "$ST/$1" ]; then cat "$ST/$1"; else echo '[]'; fi; }
+case "$1" in
+  */repository/branches/release%2F9.8) cat "$ST/branch.json" ;;
+  */repository/tags/v9.8.1) cat "$ST/tag.json" ;;
+  *"iids[]="*) python3 - "$1" "$ST" <<'PY'
+import json, re, sys
+known = lambda f: set(open(f"{sys.argv[2]}/{f}").read().split())
+print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "title": f"title of {n}"}
+                  for n in re.findall(r"iids\[\]=(\d+)", sys.argv[1]) if n not in known("unknown")]))
+PY
+    ;;
+  */issues\?*state=all*labels=security\&*) file issues_security.json ;;
+  */issues\?*) echo '[]' ;;
+  */merge_requests\?*state=merged*labels=*) file mrs_labeled.json ;;
+  */merge_requests\?*state=merged*) file mrs_merged.json ;;
+  */merge_requests\?*state=opened*) file mrs_opened.json ;;
+  */merge_requests/77) cat "$ST/mr.json" ;;
+  */pipelines\?*) file pipelines.json ;;
+  */pipelines/5/jobs*) cat "$ST/jobs.json" ;;
+  *) echo "api $1" >> "$ST/unexpected"; exit 97 ;;
+esac
+STUB
+for t in gh curl wget docker crane helm kubectl ssh cosign; do
+  printf '%s\n' '#!/bin/sh' "echo \"$t \$*\" >> \"\$ST/unexpected\"" 'exit 97' > "$TMP/bin/$t"
+done
+# The real snapshot script needs the docs-site packages, so a stub node writes the pages.
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$TMP/bin/npm"
+cat > "$TMP/bin/node" <<'STUB'
+#!/bin/sh
+echo "node $*" >> "$ST/node"
+d="src/content/docs/$3"
+git show "$2:docs/index.md" > "$d/index.md"
+[ -e "$ST/stale" ] || git show "$2:docs/getting-started/installation.md" > "$d/getting-started/installation.md"
+STUB
+chmod +x "$TMP"/bin/*
+
+g() { git -C "$R" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+SRC="$TMP/src"; R="$SRC"
+git init -q "$SRC"; git -C "$SRC" symbolic-ref HEAD refs/heads/main
+(
+  cd "$SRC"
+  mkdir -p scripts changelog.d frontend docs/getting-started helm/visiban docs-site/src/content/docs/v9.8/getting-started
+  cp "$ROOT"/scripts/{assemble-changelog.sh,check-changelog-markup.sh,classify-release-tag.sh,wait-for-main-pipeline.py} scripts/
+  printf '%s\n' '#!/bin/sh' 'exit 0' > scripts/check-docs-version-accuracy.sh; chmod +x scripts/*.sh
+  echo readme > changelog.d/README.md
+  printf '%s\n' '# Changelog' '' '## [Unreleased]' '' '---' '' '## [9.8.1] — 2000-01-02' '' '### Fixed' '- Old.' > CHANGELOG.md
+  for f in .env.example docs/getting-started/installation.md docs-site/src/content/docs/v9.8/getting-started/installation.md; do
+    echo 'APP_VERSION=v9.8.1' > "$f"
+  done
+  printf '%s\n' '{' '  "version": "9.8.1"' '}' > frontend/package.json
+  printf '%s\n' 'ghcr.io/visiban/visiban/backend:v9.8.1' 'ghcr.io/visiban/visiban/frontend:v9.8.1' > README.md
+  printf '%s\n' '!!! note "Latest release"' '    **9.8.1** is the current stable release.' > docs/index.md
+  cp docs/index.md docs-site/src/content/docs/v9.8/index.md
+  for i in backend frontend; do
+    printf '%s\n' "$i:" '  image:' "    repository: ghcr.io/visiban/visiban/$i" '    tag: "v9.8.1"'
+  done > helm/visiban/values.yaml
+  printf '%s\n' 'version: 0.1.0' 'appVersion: "9.8.1"' > helm/visiban/Chart.yaml
+  # shellcheck disable=SC2016  # literal text
+  for _ in 1 2 3 4; do echo '# ${APP_VERSION:?}'; done > docker-compose.prod.yml
+  printf '%s\n' 'export const versions = [' "  { slug: 'v9.9', label: 'v9.9', tag: 'v9.9.0' }," \
+    "  { slug: 'v9.8', label: 'v9.8', tag: 'v9.8.0' }," ']' > docs-site/docs-versions.mjs
+)
+g add -A; g commit -qm "chore: release v9.8.1"
+for t in v9.8.0 v9.8.1 v9.8.2-rc.1 v9.7.0-rc.1; do g tag "$t"; done
+g branch release/9.8
+echo one > "$SRC/one"; echo "Closes a hole (#101)" > "$SRC/changelog.d/101.security.md"
+g add -A; g commit -qm "fix: close a hole (#101)"; FIX="$(g rev-parse HEAD)"
+echo two > "$SRC/two"; g add -A; g commit -qm "fix: hidden detail (#102)"
+echo "A fix without a number" > "$SRC/changelog.d/plain.security.md"; g add -A; g commit -qm "fix: plain"
+g tag v9.9.0; g tag v9.10.0-rc.1
+
+N=0
+new() { # a fresh origin, clone and stub state
+  N=$((N + 1)); W="$TMP/$N"; mkdir -p "$W/st"; ST="$W/st"
+  git clone -q --bare "$SRC" "$W/origin.git"
+  git clone -q "$W/origin.git" "$W/repo"; R="$W/repo"
+  git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
+  : > "$ST/calls"; echo 102 > "$ST/confidential"; echo 103 > "$ST/unknown"
+  BASE="$(g rev-parse 'v9.8.1^{commit}')"
+  branch_json true false false
+  echo "{\"name\":\"v9.8.1\",\"protected\":true,\"commit\":{\"id\":\"$BASE\"}}" > "$ST/tag.json"
+}
+branch_json() { # <protected> <developers_can_push> <developers_can_merge>
+  echo "{\"name\":\"release/9.8\",\"protected\":$1,\"developers_can_push\":$2,\"developers_can_merge\":$3,\"commit\":{\"id\":\"$(git -C "$W/origin.git" rev-parse release/9.8)\"}}" > "$ST/branch.json"
+}
+patch() { # [fragment type]  — the branch /patch makes: a backport on the previous tag
+  g checkout -q -b chore/release-9.8.2 v9.8.1
+  echo fix > "$R/fix"; echo "A repair (#101)" > "$R/changelog.d/101.${1:-fixed}.md"
+  g add -A; g commit -qm "fix: a repair (#101)"
+}
+ENVS=()
+sealed() { # <command...>  in the fixture; sets OUT and RC
+  RC=0
+  OUT="$(cd "$R" && env -i PATH="$TMP/bin:$PATH" HOME="$TMP/home" TMPDIR="$TMP" ST="$ST" GIT_CONFIG_NOSYSTEM=1 \
+    GIT_ALLOW_PROTOCOL=file CLASSIFY_RETRY_SECONDS=0 RELEASE_ASSUME_YES=1 RELEASE_SKIP_LATEST_CHECK=1 \
+    RELEASE_SKIP_CHART_VERSION_CHECK=1 ${ENVS[@]+"${ENVS[@]}"} "$@" 2>&1)" || RC=$?
+}
+line() { sealed bash "$ROOT/scripts/release.sh" --line 9.8 "$@"; }
+tool() { sealed python3 "$ROOT/scripts/patch-line.py" "$@"; }
+origin_refs() { git -C "$W/origin.git" for-each-ref; }
+refs() { origin_refs; g for-each-ref refs/heads refs/tags; g status --porcelain; }
+no_writes() { ! grep -qv '^glab api ' "$ST/calls" && [ ! -e "$ST/unexpected" ] && [ "$(refs)" = "$BEFORE" ]; }
+wrote() { grep -qF -- "$1" "$ST/calls"; }
+at() { [ "$(git -C "$W/origin.git" rev-parse -q --verify "$1" || true)" = "$2" ]; }
+
+# ─── Version and dry run ─────────────────────────────────────────────────────
+new; BEFORE="$(refs)"
+line --dry-run
+ok "a dry run works from main" worked
+ok "the next number is the highest stable patch plus one; v9.8.2-rc.1 does not count" says "the next patch is v9.8.2."
+ok "an older line does not take :latest" says ":9.8 will move to v9.8.2, and backend:latest/frontend:latest will NOT be touched"
+for step in "/patch 9.8" "commit locally" "open one merge request into release/9.8" "The user merges it" \
+  "tag the merge request's head commit v9.8.2" "create the GitLab Release" "release-main-pipeline-guard" "--docs" "www.visiban.com"; do
+  ok "the dry run prints the step: $step" says "$step"
+done
+ok "a dry run writes nothing" no_writes
+line --dry-run --security
+ok "a security dry run names the go-ahead" says "--push --go-ahead"
+ok "a security dry run names the advisory" says "Publish the security advisory"
+sealed bash "$ROOT/scripts/release.sh" --line 9.7 --dry-run
+ok "a line with only pre-releases is refused" failed
+ok "and says why" says "no stable v9.7.* tag"
+sealed bash "$ROOT/scripts/release.sh" --line 9.9 --dry-run
+ok "the newest line with no release branch is refused" says "release/9.9 does not exist"
+ok "the newest stable line does announce :latest" says "frontend:latest (and :9.9) will move to v9.9.1"
+for bad in "9.8.2" "--push --tag" "--bogus"; do
+  # shellcheck disable=SC2086
+  line $bad; ok "arguments '$bad' are a usage error" [ "$RC" -eq 2 ]
+done
+new; g tag -d v9.8.1 >/dev/null
+line --dry-run; ok "a clone without the previous tag is refused" says "missing in this clone"
+
+# ─── Refusals ────────────────────────────────────────────────────────────────
+refused() { # <description> <expected text> [stage]
+  BEFORE="$(refs)"; : > "$ST/calls"; line ${3:+"$3"}
+  ok "$1 is refused" failed; ok "$1 is refused for that reason" says "$2"; ok "$1 changes nothing" no_writes
+}
+for stage in --dry-run "" --push --tag; do
+  new; patch; git -C "$W/origin.git" branch -q -D release/9.8
+  refused "a missing release branch (${stage:-prepare})" "release/9.8 does not exist" "$stage"
+  new; patch; branch_json false false false
+  refused "an unprotected release branch (${stage:-prepare})" "only Maintainers" "$stage"
+  new; patch; echo x >> "$R/README.md"
+  refused "a dirty tree (${stage:-prepare})" "working tree is not clean" "$stage"
+done
+new; patch; branch_json true true false; refused "a branch Developers can push to" "only Maintainers"
+new; patch; branch_json true false true; refused "a branch Developers can merge to" "only Maintainers"
+new; patch; branch_json null false false; refused "protection that is not reported" "only Maintainers"
+new; patch; sed -i.bak 's/true/false/' "$ST/tag.json"; refused "an unprotected previous tag" "not a protected tag"
+new; patch; touch "$ST/api_fail"; refused "a GitLab error" "deferred"
+new; refused "a branch that is not the patch branch" "this stage runs on chore/release-9.8.2"
+new; g checkout -q -b chore/release-9.8.2 v9.8.1; g merge -q --no-ff -m m origin/main
+refused "a merge commit on the patch branch" "contains a merge commit"
+new; patch; git -C "$W/origin.git" update-ref refs/heads/release/9.8 "$(g rev-parse origin/main)"; branch_json true false false
+refused "a release branch with changes of its own" "has changes that are not in v9.8.1"
+new; patch; g rm -q scripts/wait-for-main-pipeline.py; g commit -qm x
+refused "a line without the guard's patch path" "predates patch releases"
+new; patch; refused "a push before the release commit exists" "no 9.8.2 release commit yet" --push
+new; patch; g commit -q --allow-empty -m "fix: more (#102)"; refused "a commit that names a confidential issue" "confidential: #102"
+new; patch; echo "# see #103" > "$R/note"; g add -A; g commit -qm x
+refused "an added line with an unreadable issue" "possibly confidential: #103"
+
+# A failed version check undoes the edits and keeps the branch with its fixes.
+new; patch; sed -i.bak 's/^appVersion/"appVersion"/' "$R/helm/visiban/Chart.yaml"; rm "$R/helm/visiban/Chart.yaml.bak"
+g commit -qam "break the chart"; refused "a version that cannot be bumped" "version consistency check(s) failed"
+ok "the patch branch is still checked out" [ "$(g branch --show-current)" = chore/release-9.8.2 ]
+
+# ─── Prepare, push, tag ──────────────────────────────────────────────────────
+new; patch; FIXED="$(g rev-parse HEAD)"; ORIGIN="$(origin_refs)"
+line
+ok "prepare works" worked
+ok "prepare is one commit on top of the fixes" [ "$(g rev-parse HEAD^)" = "$FIXED" ]
+ok "prepare stays on the patch branch" [ "$(g branch --show-current)" = chore/release-9.8.2 ]
+ok "prepare pushes nothing" [ "$(origin_refs)" = "$ORIGIN" ]
+ok "prepare calls no write API" [ "$(grep -cv '^glab api ' "$ST/calls")" -eq 0 ]
+for f in .env.example frontend/package.json README.md helm/visiban/values.yaml helm/visiban/Chart.yaml docs/index.md \
+  docs/getting-started/installation.md docs-site/src/content/docs/v9.8/getting-started/installation.md; do
+  OUT="$(cat "$R/$f")"
+  ok "$f names the patch" says 9.8.2
+  ok "$f no longer names the previous release" silent 9.8.1
+done
+OUT="$(cat "$R/CHANGELOG.md")"; ok "the fragment became a dated section" says "A repair (#101)"
+line; ok "preparing twice is refused" says "already has a 9.8.2 section"
+HEAD_SHA="$(g rev-parse HEAD)"
+line --push
+ok "push works for an ordinary patch" worked
+ok "push sends the branch" at refs/heads/chore/release-9.8.2 "$HEAD_SHA"
+ok "push opens the merge request into the release branch" \
+  wrote "--source-branch chore/release-9.8.2 --target-branch release/9.8 --squash-before-merge=false"
+ok "push stops before the merge" says "Stopped before the merge"
+echo '[{"iid":77}]' > "$ST/mrs_opened.json"; : > "$ST/calls"
+line --push; ok "pushing again reuses the open merge request" says "Updated the open merge request !77"
+ok "and creates no second one" [ "$(grep -c 'mr create' "$ST/calls")" -eq 0 ]
+
+mr_state() { # the user merged it on GitLab
+  local tip
+  tip="$(git -C "$R" -c user.email=t@t -c user.name=t commit-tree "$HEAD_SHA^{tree}" -p "$BASE" -p "$HEAD_SHA" -m merge)"
+  g push -q origin "$tip:refs/heads/release/9.8"; branch_json true false false
+  echo "[{\"iid\":77,\"sha\":\"$HEAD_SHA\"}]" > "$ST/mrs_merged.json"
+  echo "{\"iid\":77,\"state\":\"merged\",\"sha\":\"$HEAD_SHA\",\"target_branch\":\"release/9.8\",\"source_project_id\":1,\"target_project_id\":1,\"squash_commit_sha\":null,\"diff_refs\":{\"base_sha\":\"$BASE\"}}" > "$ST/mr.json"
+  echo "[{\"id\":5,\"sha\":\"$HEAD_SHA\",\"ref\":\"refs/merge-requests/77/head\"}]" > "$ST/pipelines.json"
+  python3 - "$ROOT/scripts/wait-for-main-pipeline.py" > "$ST/jobs.json" <<'PY'
+import importlib.util, json, os, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+s = importlib.util.spec_from_file_location("g", sys.argv[1])
+m = importlib.util.module_from_spec(s)
+sys.modules["g"] = m
+s.loader.exec_module(m)
+print(json.dumps([{"id": i, "name": n, "status": "success"} for i, n in enumerate(m.MR_REQUIRED)]))
+PY
+}
+refused "a tag before the merge" "expected one merged request" --tag
+mr_state
+for change in 's/"merged"/"opened"/|is not merged' 's/"squash_commit_sha":null/"squash_commit_sha":"abc"/|was squashed' \
+  's/"base_sha":"./"base_sha":"z/|does not start at the previous release' 's/"source_project_id":1/"source_project_id":2/|not come from a branch'; do
+  cp "$ST/mr.json" "$W/keep"; sed "${change%%|*}" "$W/keep" > "$ST/mr.json"
+  refused "a merge request with ${change%%|*}" "${change#*|}" --tag
+  cp "$W/keep" "$ST/mr.json"
+done
+cp "$ST/jobs.json" "$W/keep"
+sed 's/"success"/"failed", "allow_failure": true/' "$W/keep" > "$ST/jobs.json"; refused "a red pipeline" "is not green" --tag
+echo '[{"id":1,"name":"x","status":"success"}]' > "$ST/jobs.json"
+refused "a pipeline without the required jobs" "missing, but a patch release needs it" --tag
+cp "$W/keep" "$ST/jobs.json"; : > "$ST/calls"
+line --tag
+ok "tag works once merged and green" worked
+ok "the tag is the merge request's head, not the merge commit" at refs/tags/v9.8.2 "$HEAD_SHA"
+ok "the release is created" wrote "glab release create v9.8.2 --name v9.8.2"
+ok "the release has the dated section" grep -qF "A repair (#101)" "$ST/notes"
+ok "nothing ever merges" [ "$(grep -c 'mr merge' "$ST/calls")" -eq 0 ]
+line --tag; ok "a second --tag cannot cut the next number" failed
+
+# The tag is pushed but the release is not created: say how to finish, with the notes kept.
+new; patch; line; HEAD_SHA="$(g rev-parse HEAD)"; mr_state; touch "$ST/release_fail"; line --tag
+ok "a failed release creation is an error" failed
+ok "and prints the command that finishes it" says "  glab release create v9.8.2 --name v9.8.2 --notes-file $TMP/release-notes-v9.8.2."
+
+# ─── Security mode ───────────────────────────────────────────────────────────
+for how in flag fragment; do
+  new
+  if [ "$how" = flag ]; then patch; line --security; else patch security; line; fi
+  ok "security ($how): prepare works and asks for the go-ahead" says "only when they say so"
+  # The flag is left off from here on: the mode has to survive that.
+  refused "security ($how): a push before the go-ahead" "Nothing was pushed" --push
+  line --push --go-ahead; HEAD_SHA="$(g rev-parse HEAD)"
+  ok "security ($how): the go-ahead allows the push" at refs/heads/chore/release-9.8.2 "$HEAD_SHA"
+  mr_state; refused "security ($how): a tag before the go-ahead" "Nothing was pushed" --tag
+  line --tag --go-ahead; ok "security ($how): the go-ahead allows the tag" at refs/tags/v9.8.2 "$HEAD_SHA"
+done
+new; patch security; line; g commit -q --allow-empty -m "fix: late (#102)"
+line --push --go-ahead; ok "the go-ahead does not skip the confidentiality check" says "confidential: #102"
+ENVS=(RELEASE_PUBLIC_REFS=102); line --push --go-ahead; ENVS=(); ok "a number the user cleared passes" worked
+
+# ─── Candidates ──────────────────────────────────────────────────────────────
+labeled='[{"iid":101,"state":"closed","closed_at":"2999-01-01"},{"iid":102,"state":"closed","closed_at":"2999-01-01"},{"iid":104,"state":"closed","closed_at":"2999-01-01"}]'
+new; echo "$labeled" > "$ST/issues_security.json"
+echo "[{\"iid\":9,\"merge_commit_sha\":\"$(g rev-parse origin/main)\",\"description\":\"\"}]" > "$ST/mrs_labeled.json"
+BEFORE="$(refs)"; tool candidates 9.8; FIRST="$OUT"
+ok "candidates works" worked
+ok "a fix found twice shows both signals" \
+  says "found by: label security on a closed issue; security changelog fragment. no trace of it on the line"
+ok "a labeled merge request is a candidate" says "- !9"
+ok "a labeled issue with no commit cannot be judged" says "no commit on main names it"
+ok "a fragment without a number is still listed" says "- changelog.d/plain.security.md"
+ok "a confidential issue is a number" says "- #102 (confidential)"
+ok "its title is not printed" silent "title of 102"
+ok "its commit subject is not printed" silent "hidden detail"
+ok "candidates writes nothing" no_writes
+tool candidates 9.8; ok "the list is reproducible" [ "$OUT" = "$FIRST" ]
+for broken in api_fail api_html; do
+  touch "$ST/$broken"; tool candidates 9.8; rm "$ST/$broken"
+  ok "candidates stops on $broken" failed; ok "with no list ($broken)" silent "## "
+done
+g checkout -q -b newer origin/main; g commit -q --allow-empty -m newer; g push -q origin newer:main
+g clone -q "$TMP/1/origin.git" "$W/behind" 2>/dev/null; git -C "$W/behind" remote set-url origin "$W/origin.git"; KEEP="$R"; R="$W/behind"
+tool candidates 9.8; ok "candidates stops when the clone is behind" says "is not in this clone"
+git clone -q --depth 1 "file://$W/origin.git" "$W/shallow"; R="$W/shallow"
+tool candidates 9.8; ok "candidates stops in a shallow clone" says "this clone is shallow"
+R="$KEEP"; mv "$W/origin.git" "$W/gone"
+tool candidates 9.8; ok "candidates stops when git cannot read the remote" failed; ok "with no list (git)" silent "## "
+
+new; echo "$labeled" > "$ST/issues_security.json"
+g checkout -q -b side origin/release/9.8; g cherry-pick -x "$FIX" >/dev/null; g push -q origin side:release/9.8
+tool candidates 9.8; ok "a cherry-pick is on the line" says "cherry-pick trailer"
+new; echo "$labeled" > "$ST/issues_security.json"
+g checkout -q -b hand origin/release/9.8; echo other > "$R/x"; g add -A; g commit -qm "fix: by hand (#101)"; g push -q origin hand:release/9.8
+tool candidates 9.8; ok "a hand-made backport cannot be judged; it is not called done" says "with no cherry-pick trailer or equal patch"
+
+# ─── The port to main ────────────────────────────────────────────────────────
+new; g checkout -q -b docs/port origin/main
+line --docs; ok "a port with a clean tree needs a patch tag to port" [ "$RC" -ne 0 -o -e "$ST/node" ]
+new; patch; line; g tag v9.8.2; g push -q origin v9.8.2; g checkout -q -b docs/port origin/main
+# main has moved on: a newer line's section sits above this line's.
+awk '/^## \[9.8.1\]/{print "## [9.9.0] — 2000-01-03\n\n- Newer.\n"} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"
+g commit -qam "newer section"; HEADS="$(origin_refs)"
+touch "$ST/stale"; line --docs; rm "$ST/stale"
+ok "a snapshot that still pins the old release is refused" says "does not say 'APP_VERSION=v9.8.2'"
+g checkout -q -- .; line --docs
+ok "the port works" worked
+ok "it rebuilds the snapshot from the patch tag" grep -qx "node scripts/snapshot-from-tag.mjs v9.8.2 v9.8 --replace" "$ST/node"
+ok "the snapshot's banner names the patch" grep -q '\*\*9.8.2\*\* is the current stable release' "$R/docs-site/src/content/docs/v9.8/index.md"
+ok "docs-versions.mjs has the patch tag for that line only" \
+  [ "$(grep -o "tag: 'v[^']*'" "$R/docs-site/docs-versions.mjs" | tr '\n' ' ')" = "tag: 'v9.9.0' tag: 'v9.8.2' " ]
+ok "the changelog section lands above the previous patch" \
+  [ "$(grep -o '^## \[[^]]*' "$R/CHANGELOG.md" | tr '\n' ' ')" = "## [Unreleased ## [9.9.0 ## [9.8.2 ## [9.8.1 " ]
+ok "the port commits and pushes nothing" [ "$(origin_refs)" = "$HEADS" ]
+line --docs; ok "the port refuses a dirty tree" says "working tree is not clean"
+g add -A; g commit -qm port; g checkout -q main; line --docs; ok "the port refuses to run on main" says "run this on a new branch"
+
+echo "release-line.test.sh: ${pass} passed, ${fail} failed"
+[ "$fail" -eq 0 ]

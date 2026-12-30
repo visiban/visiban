@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Usage: ./scripts/release.sh [-y|--yes] [--summary-file <path>] <version>
 # Example: ./scripts/release.sh 0.2.0-beta.1
+#
+# A patch on a release line, from its last tag: ./scripts/release.sh --line X.Y [stage]
+# The stages are in scripts/release-line.sh.
 set -euo pipefail
 
 # sed_inplace <expr> <file> -- portable in-place edit (#1539). BSD sed needs `-i ''`
@@ -1211,6 +1214,23 @@ STUB
   exit $rc
 fi
 
+# A patch on a release line (#3640). It computes the version, runs one stage at a time, and
+# shares the checks and file rewrites below. Without --line, LINE is empty and the script
+# releases from main.
+LINE=""
+for arg in "$@"; do
+  case "$arg" in
+    --line|--line=*)
+      # shellcheck source=scripts/release-line.sh
+      source "$(dirname "$0")/release-line.sh"
+      line_parse_args "$@" || exit $?
+      if [[ "$LINE_STAGE" == docs ]]; then line_docs || exit 1; exit 0; fi
+      set -- "${LINE_ARGS[@]}"
+      break
+      ;;
+  esac
+done
+
 # -y/--yes (also RELEASE_ASSUME_YES=1) skips the release-notes confirmation
 # gate below (confirm_release_notes). Stripped from "$@" before the
 # positional VERSION arg is read so it can appear in either position:
@@ -1307,6 +1327,10 @@ RELEASE_SUMMARY_TEXT="$(resolve_release_summary "$VERSION" "$SUMMARY_FILE")" || 
 PIPELINE_TIMEOUT="$(resolve_pipeline_timeout)" || exit 1
 PIPELINE_POLLS=$(( (PIPELINE_TIMEOUT + PIPELINE_POLL_SECONDS - 1) / PIPELINE_POLL_SECONDS ))
 
+if [[ -n "$LINE" ]]; then
+# The branch exists: /patch made it from the previous tag. Every stage but the first ends here.
+line_stage
+else
 # Create release branch from latest main
 git checkout main
 git pull origin main
@@ -1315,6 +1339,7 @@ git pull origin main
 check_chart_version_free "$TAG" || exit 1
 RELEASE_BRANCH="chore/release-${VERSION}"
 git checkout -b "$RELEASE_BRANCH"
+fi
 
 # ─── Release notes — resolved and confirmed before any manifest is touched ──
 #
@@ -1330,6 +1355,8 @@ git checkout -b "$RELEASE_BRANCH"
 # anything (release-default-summary.py).
 abort_release_branch() {
   git reset --hard HEAD
+  # A patch branch holds the fixes: undo this run's edits and keep it.
+  [[ -z "$LINE" ]] || return 0
   git checkout main
   git branch -D "$RELEASE_BRANCH"
 }
@@ -1646,6 +1673,7 @@ if [[ "$ERRORS" -gt 0 ]]; then
   echo "" >&2
   echo "Error: ${ERRORS} version consistency check(s) failed (see WARN lines above)." >&2
   echo "Refusing to commit, push, or tag a release with drifted version references." >&2
+  [[ -z "$LINE" ]] || echo "(On a release line the patch branch and its commits are kept.)" >&2
   echo "Rolling back: resetting the working tree, deleting ${RELEASE_BRANCH}, and returning to main. No files were left modified — nothing to git checkout by hand." >&2
   abort_release_branch
   exit 1
@@ -1661,6 +1689,7 @@ git add CHANGELOG.md .env.example docker-compose.prod.yml \
 # shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
 [ -z "$DOCS_CUT" ] || git add $DOCS_CUT
 git commit -m "chore: release ${TAG}"
+if [[ -n "$LINE" ]]; then line_prepared; exit 0; fi
 git push -u origin "$RELEASE_BRANCH"
 
 echo "Pushed branch $RELEASE_BRANCH"
