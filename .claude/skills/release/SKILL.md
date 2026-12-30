@@ -411,18 +411,18 @@ anything about the next patch. If it fails, report what it says and stop.
 
 | `stage:` | What to do |
 |---|---|
-| `refused` | The newest tag was not published. Follow what it prints and "Recovering a refused patch release" in `docs/maintainers/known-ci-failures.md`, which reuses the number. Never start the next one |
+| `refused` | The tag was not published. Follow what it prints. For a patch that is "Recovering a refused patch release" in `docs/maintainers/known-ci-failures.md`, which reuses the number; never start the next one. An `X.Y.0` can be fixed forward, and that recipe is not for it |
 | `tag-pipeline` | Wait, then run `--status` again |
 | `tag-failed` | Show the failed jobs and fix or retry them, asking the user first |
 | `release` | Ask with AskUserQuestion, then create the GitLab Release it names |
 | `patch` | Invoke the `patch` skill with the Skill tool, with `X.Y` (and `--security`). It decides the contents and leaves `chore/release-X.Y.Z` in a worktree. Then run `--status` again. Do not ask the user to type `/patch`. If nothing was chosen, say that there is nothing to patch and stop |
-| `prepare` | Stage 2 |
-| `push` | Ask with AskUserQuestion, then stage 3 |
+| `prepare` | Stage 2. Keep a `main has N commits since` line, if printed, for the push question |
+| `push` | Ask with AskUserQuestion, then stage 3. If `--status` prints that `main` has moved since `/patch` judged it, or that this is not recorded, put that line in the question |
 | `pipeline` | Wait for the merge request's pipeline, then run `--status` again |
 | `pipeline-failed` | Show the failed jobs and fix the cause on the branch, with its entry in the dated section, then ask and `--push` again |
 | `merge` | Ask the user with AskUserQuestion to merge it, without squash and without rebase. Never merge it yourself. Run `--status` again once they say they have |
 | `tag` | Ask with AskUserQuestion, then stage 5 |
-| `docs` | Stage 6, unless a merge request for the port is already open |
+| `docs` | If a merge request for the port is already open, say so and stop. Otherwise stage 6 |
 | `done` | Say that there is nothing new to patch, and stop. Image and lock file scans are not part of this: run the `patch` skill only if the user asks |
 
 With no `release/X.Y` yet, `--status` fails once a patch branch exists, and `--dry-run` says so before

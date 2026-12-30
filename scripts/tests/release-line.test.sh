@@ -64,6 +64,7 @@ PY
   */merge_requests\?*state=opened*) file mrs_opened.json ;;
   */pipelines\?scope=tags*) file tag_pipelines.json ;;
   */pipelines/8/jobs*) cat "$ST/tag_jobs.json" ;;
+  */pipelines/9/jobs*) cat "$ST/refused_jobs.json" ;;
   */releases\?*) file releases.json ;;
   */merge_requests\?*state=all*source_branch=*) file mrs_branch.json ;;
   */pipelines/6/jobs*) cat "$ST/status_jobs.json" ;;
@@ -538,10 +539,18 @@ base_new; status_is "no patch branch, fixes waiting on main" patch
 base_new; g branch -q chore/release-9.8.2 v9.8.1; g config branch.chore/release-9.8.2.visibanPatchReady "$BASE"
 status_is "a branch with nothing on it" patch
 base_new; patch; status_is "a branch that /patch has not finished" patch
-ready; status_is "a finished branch" prepare
+ready; g config branch.chore/release-9.8.2.visibanPatchMain "$(g rev-parse origin/main)"
+status_is "a finished branch" prepare
+ok "main has not moved, so nothing is said about it" silent "/patch judged"
+g config --unset branch.chore/release-9.8.2.visibanPatchMain; status_is "a finished branch with no record of main" prepare
+ok "which is said" says "which main /patch judged is not recorded"
+g config branch.chore/release-9.8.2.visibanPatchMain "$(g rev-parse 'origin/main~1')"; status_is "main moved after /patch" prepare
+ok "and how far is said" says "main has 1 commits since /patch judged it; run patch-line.py candidates 9.8"
 ok "it names the worktree" says "worktree: "
 g commit -q --allow-empty -m more; status_is "a commit added after /patch finished" patch
 base_new; patch; line; HEAD_SHA="$(g rev-parse HEAD)"; status_is "a prepared branch" push
+g config branch.chore/release-9.8.2.visibanPatchMain "$(g rev-parse 'origin/main~2')"; status_is "prepared, and main moved" push
+ok "and it is said before the push" says "main has 2 commits since /patch judged it"
 line --push; status_is "pushed, with no merge request" push
 mr() { echo "[{\"iid\":77,\"state\":\"$1\",\"sha\":\"$2\"}]" > "$ST/mrs_branch.json"; }
 pipe() { # <pipeline status> <job status>
@@ -560,6 +569,24 @@ ok "with no stage (GitLab)" silent "stage: "
 mr merged "$HEAD_SHA"; line --status; ok "status: merged without the commit in release/9.8 stops" says "was it squashed or rebased"
 git -C "$W/origin.git" update-ref refs/heads/release/9.8 "$HEAD_SHA"; branch_json true false false
 status_is "a merged merge request" tag
+# The refused tag was deleted: its pipeline stays, next to the one of the finished v9.8.1.
+KEPT="$(cat "$ST/tag_pipelines.json")"
+echo "${KEPT%]},{\"id\":9,\"sha\":\"$HEAD_SHA\",\"status\":\"failed\"}]" > "$ST/tag_pipelines.json"
+echo '[{"name":"release-main-pipeline-guard","status":"failed"}]' > "$ST/refused_jobs.json"
+status_is "a merged request whose tag was refused and deleted" refused
+ok "which points at the recovery (deleted tag)" says "Recovering a refused patch release"
+echo "$KEPT" > "$ST/tag_pipelines.json"
+# The branch is gone from both sides, as after a merge and `wt prune`.
+g checkout -q main
+git -C "$W/origin.git" update-ref -d refs/heads/chore/release-9.8.2; g branch -q -D chore/release-9.8.2; g fetch -q --prune origin
+line --status; ok "status: merged, untagged, branch gone stops" says "git branch chore/release-9.8.2 $HEAD_SHA"
+ok "naming the request" says "!77 is merged"
+ok "with no stage (branch gone)" silent "stage: "
+echo '[]' > "$ST/mrs_branch.json"; line --status
+ok "status: a moved release branch with no request stops" says "has changes that are not in v9.8.1"
+ok "with no stage (moved line)" silent "stage: "
+mr merged "$HEAD_SHA"; g branch -q chore/release-9.8.2 "$HEAD_SHA"; g checkout -q chore/release-9.8.2
+status_is "the restored branch" tag
 g checkout -q main; g tag v9.8.2 "$HEAD_SHA"; g push -q origin v9.8.2
 rm "$ST/releases.json"
 tagged v9.8.2 running running; status_is "the tag pipeline is running, and no next patch is begun" tag-pipeline
@@ -581,6 +608,11 @@ port v9.8.2 origin/main; status_is "finished, with fixes still only on main" pat
 # main holds nothing but the line and its port.
 g checkout -q -B clean v9.8.2; git -C "$W/origin.git" update-ref refs/heads/main "$(g rev-parse v9.8.2)"; g fetch -q origin
 port v9.8.2 v9.8.2; status_is "finished, with nothing new to patch" done
+
+new; tagged v9.9.0 failed failed; tool status 9.9
+ok "status: a refused X.Y.0" grep -qx "stage: refused" <<<"$OUT"
+ok "which may be fixed forward" says "An X.Y.0 can be fixed forward"
+ok "and is not sent to the patch recipe" silent "Recovering a refused patch release"
 
 # ─── The port to main ────────────────────────────────────────────────────────
 new; g checkout -q -b docs/port origin/main

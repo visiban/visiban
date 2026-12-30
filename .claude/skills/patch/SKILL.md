@@ -229,10 +229,12 @@ its worktree, and check what it holds against the chosen list.
 ## Step 5 — Hand off
 
 When the branch is complete and its tests have run, record that, so that `release.sh --line --status`
-knows. A commit added later makes the record stale, on purpose.
+knows. A commit added later makes the record stale, on purpose. Record also the `main` that the choice
+was made against (the one that `candidates` named), so that `--status` can say when `main` has moved on.
 
 ```bash
 git config branch.chore/release-<X.Y.Z>.visibanPatchReady "$(git rev-parse chore/release-<X.Y.Z>)"
+git config branch.chore/release-<X.Y.Z>.visibanPatchMain <the main SHA that candidates named>
 ```
 
 Report:

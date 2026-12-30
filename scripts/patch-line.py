@@ -787,25 +787,39 @@ _GUARD = "release-main-pipeline-guard"
 _RECOVER = "docs/maintainers/known-ci-failures.md, \"Recovering a refused patch release\""
 
 
+def tag_pipeline(tag: str, commit: str) -> tuple[int, str, list] | None:
+    """The newest tag pipeline of `tag` at `commit`: its id, state and guard statuses.
+
+    By commit too: a tag that was deleted and made again leaves its old pipelines behind.
+    """
+    runs = [p for p in api_list(f"projects/:id/pipelines?scope=tags&ref={urllib.parse.quote(tag, safe='')}&per_page=100")
+            if p.get("sha") == commit]
+    if not runs:
+        return None
+    run_id = max(int(p["id"]) for p in runs)
+    state = next(p.get("status") for p in runs if int(p["id"]) == run_id)
+    jobs = api_list(f"projects/:id/pipelines/{run_id}/jobs?per_page=100")
+    return run_id, state, [j.get("status") for j in jobs if j.get("name") == _GUARD]
+
+
 def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     """What the newest tag of the line still lacks, or None when it is finished.
 
     A later patch must not start before that: a tag that was refused is rebuilt under the same number.
     """
     commit = git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}").strip()
-    # By commit too: a tag that was deleted and made again leaves its old pipelines behind.
-    runs = [p for p in api_list(f"projects/:id/pipelines?scope=tags&ref={urllib.parse.quote(tag, safe='')}&per_page=100")
-            if p.get("sha") == commit]
-    if not runs:
+    found = tag_pipeline(tag, commit)
+    if not found:
         raise Stop(f"GitLab lists no tag pipeline for {tag}, so it cannot be told whether it was published")
-    run_id = max(int(p["id"]) for p in runs)
-    state = next(p.get("status") for p in runs if int(p["id"]) == run_id)
-    jobs = api_list(f"projects/:id/pipelines/{run_id}/jobs?per_page=100")
-    guard = [j.get("status") for j in jobs if j.get("name") == _GUARD]
+    run_id, state, guard = found
     failed = state in ("failed", "canceled")
     if guard and (guard[0] in ("failed", "canceled") or (failed and guard[0] != "success")):
-        return "refused", (f"{_GUARD} of {tag} did not pass (pipeline {run_id}), so it is not published. Retry the job, or "
-                           f"follow {_RECOVER}. That reuses the number: do not start the next one")
+        if tag.rsplit(".", 1)[1] == "0":
+            recover = ("see docs/maintainers/known-ci-failures.md for the refusal. An X.Y.0 can be fixed forward, so the "
+                       "patch recovery recipe is not for it")
+        else:
+            recover = f"follow {_RECOVER}. That reuses the number: do not start the next one"
+        return "refused", f"{_GUARD} of {tag} did not pass (pipeline {run_id}), so it is not published. Retry the job, or {recover}"
     if state in _RUNNING:
         return "tag-pipeline", f"the tag pipeline {run_id} of {tag} is still running"
     if not guard or guard[0] != "success" or state not in ("success", "manual", "failed", "canceled"):
@@ -820,6 +834,54 @@ def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     return None
 
 
+def branch_requests(branch: str, target: str) -> list[dict]:
+    mrs = api_list(f"projects/:id/merge_requests?scope=all&state=all&per_page=100"
+                   f"&source_branch={urllib.parse.quote(branch, safe='')}&target_branch={urllib.parse.quote(target, safe='')}")
+    if not all(isinstance(m.get("iid"), int) and m.get("state") in ("opened", "closed", "merged", "locked") for m in mrs):
+        raise Stop("GitLab returned a merge request without its number or a known state")
+    return mrs
+
+
+def extra_commits(prev: str, tip: str) -> bool:
+    """Whether the release branch holds something that the previous tag does not."""
+    have_commit(tip)
+    return git("rev-parse", f"{tip}^{{tree}}") != git("rev-parse", f"{prev}^{{tree}}")
+
+
+def merged_without_branch(line: str, prev: str, version: str) -> None:
+    """Stop when release/X.Y has moved on from the previous tag and the patch branch is gone.
+
+    GitLab removes the source branch on merge and `wt prune` the local one, so a merged patch
+    that is not tagged yet would otherwise read as nothing begun.
+    """
+    branch, target = f"chore/release-{version}", f"release/{line}"
+    tip = remote_refs(f"refs/heads/{target}").get(f"refs/heads/{target}")
+    if not tip or not extra_commits(prev, tip):
+        return
+    for m in branch_requests(branch, target):
+        sha = m.get("sha")
+        if m["state"] == "merged" and sha and is_ancestor(sha, tip):
+            raise Stop(f"!{m['iid']} is merged into {target} and {version} is not tagged, but {branch} is gone. Run: "
+                       f"git branch {branch} {sha}\nThen run --status again")
+    if os.environ.get("RELEASE_ALLOW_EXTRA_LINE_COMMITS") != "1":
+        raise Stop(f"{target} has changes that are not in {prev}, and there is no {branch}")
+
+
+def main_moved(line: str, branch: str) -> str:
+    """A line to add when main has gained commits since /patch judged it, or "" when it has not."""
+    again = f"run patch-line.py candidates {line}"
+    judged = git("config", "--get", f"branch.{branch}.visibanPatchMain", ok=(0, 1)).strip()
+    if not judged:
+        return f"\nwhich main /patch judged is not recorded; {again}"
+    main = remote_refs("refs/heads/main").get("refs/heads/main")
+    if not main:
+        raise Stop(f"no main branch on {remote()}")
+    have_commit(main)
+    have_commit(judged)
+    count = int(git("rev-list", "--count", f"{judged}..{main}"))
+    return f"\nmain has {count} commits since /patch judged it; {again}" if count else ""
+
+
 def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
     branch, target = f"chore/release-{version}", f"release/{line}"
     head = git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}", ok=(0, 1)).strip()
@@ -827,6 +889,7 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
     if not head:
         if there:
             raise Stop(f"{branch} is on {remote()} and not in this clone; run: git fetch {remote()} {branch}:{branch}")
+        merged_without_branch(line, prev, version)
         rows = [r for r in collect(line)["candidates"] if r["state"] != ON_LINE]
         if not rows:
             return "done", (f"{prev} is finished and main has no fix that the line lacks. Image and lock file scans "
@@ -840,20 +903,21 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
     if not prepared:
         ready = git("config", "--get", f"branch.{branch}.visibanPatchReady", ok=(0, 1)).strip()
         if ready == head and head != git("rev-parse", f"{prev}^{{commit}}").strip():
-            return "prepare", f"/patch finished {branch} at {head[:9]}"
+            return "prepare", f"/patch finished {branch} at {head[:9]}" + main_moved(line, branch)
         return "patch", f"/patch has not finished {branch} as it is now, at {head[:9]}"
-    mrs = api_list(f"projects/:id/merge_requests?scope=all&state=all&per_page=100"
-                   f"&source_branch={urllib.parse.quote(branch, safe='')}&target_branch={urllib.parse.quote(target, safe='')}")
-    if not all(isinstance(m.get("iid"), int) and m.get("state") in ("opened", "closed", "merged", "locked") for m in mrs):
-        raise Stop("GitLab returned a merge request without its number or a known state")
+    mrs = branch_requests(branch, target)
     merged = [m for m in mrs if m["state"] == "merged" and m.get("sha") == head]
     if merged:
         have_commit(tip)
         if not is_ancestor(head, tip):
             raise Stop(f"!{merged[0]['iid']} is merged, but {head[:9]} is not in {target}; was it squashed or rebased?")
+        # A tag that was refused and then deleted leaves its pipeline, so the same commit must not be tagged again.
+        refused = tag_pipeline(f"v{version}", head)
+        if refused and refused[2][:1] != ["success"]:
+            return "refused", (f"{_GUARD} of v{version} did not pass at {head[:9]} (pipeline {refused[0]}), so do not tag that "
+                               f"commit again. Follow {_RECOVER}. That reuses the number")
         return "tag", f"!{merged[0]['iid']} is merged. --tag checks its pipeline again"
-    have_commit(tip)
-    if git("rev-parse", f"{tip}^{{tree}}") != git("rev-parse", f"{prev}^{{tree}}"):
+    if extra_commits(prev, tip):
         if os.environ.get("RELEASE_ALLOW_EXTRA_LINE_COMMITS") != "1":
             raise Stop(f"{target} has changes that are not in {prev}, and no merged request has {head[:9]} as its head")
     opened = [m for m in mrs if m["state"] == "opened"]
@@ -862,7 +926,7 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
     if there and there != head and not is_ancestor(there, head):
         raise Stop(f"{branch} on {remote()} has commits that this clone's branch lacks")
     if not opened or there != head or opened[0].get("sha") != head:
-        return "push", f"{branch} at {head[:9]} is not all pushed, or has no open merge request"
+        return "push", f"{branch} at {head[:9]} is not all pushed, or has no open merge request" + main_moved(line, branch)
     return pipeline_stage(opened[0]["iid"], head)
 
 
