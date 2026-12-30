@@ -644,11 +644,13 @@ test.describe('throughput forecast', () => {
       test('fits the panel, with 44px targets and percentile labels apart', async ({ page }) => {
         await openAnalytics(page)
         const panel = page.getByTestId('throughput-forecast')
-        const fits = async () => {
+        // Retried: a chart draws at its default width until its ResizeObserver reports the real one, so a read
+        // right after the answer appears can catch that first draw. An overflow that stays still fails.
+        const fits = () => expect(async () => {
           for (const id of ['analytics-page', 'throughput-forecast']) {
             expect(await page.getByTestId(id).evaluate((el) => el.scrollWidth <= el.clientWidth), id).toBe(true)
           }
-        }
+        }).toPass({ timeout: 5_000 })
         const tall = async (targets: ReturnType<Page['locator']>[]) => {
           for (const target of targets) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         }
