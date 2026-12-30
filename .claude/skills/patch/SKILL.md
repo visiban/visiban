@@ -112,7 +112,8 @@ git worktree add -b chore/release-<X.Y.Z> ../visiban-wt/patch-<X.Y.Z> v<X.Y.(Z-1
 
    Check it with
    `CI_COMMIT_TAG=v<X.Y.Z> bash scripts/check-chart-registry.sh --candidate <chart version>`.
-   That does not check the lower bound on the newest line; `release.sh --line` does.
+   On the newest line that checks neither bound, only that the version is unpublished;
+   `release.sh --line` checks both.
 6. **The line's CI must accept a patch release.** It needs `MR_REQUIRED` in
    `scripts/wait-for-main-pipeline.py` and `ls-remote` in `scripts/classify-release-tag.sh`, because the
    tag pipeline runs the tagged commit's own scripts. If either is missing, backport that change too.

@@ -98,11 +98,12 @@ line_notes() {
 }
 
 # line_check_chart_order — the patch's chart version sits where a bare `helm install`, which takes
-# the highest stable chart, needs it: above the published ones while this is the newest stable
-# line, below the newest once it is not. helm-publish's --candidate guard accepts a lower chart
-# on the newest line, which would leave that install on the unpatched release.
+# the highest stable chart, needs it. On the newest stable line: above the published ones, and
+# below the chart of a newer pre-release, or that release's own stable chart would later rank below
+# this patch. On an older line: below the newest stable one. helm-publish's --candidate guard
+# checks neither bound on the newest line.
 line_check_chart_order() {
-  local cand versions top higher
+  local cand versions top higher pre
   [[ "${RELEASE_SKIP_CHART_VERSION_CHECK:-}" == "1" ]] && return 0
   cand="$(chart_version_for_tag "$TAG" helm/visiban/Chart.yaml)" || {
     echo "Error: could not read the chart version from helm/visiban/Chart.yaml" >&2; return 1; }
@@ -118,6 +119,13 @@ line_check_chart_order() {
   if [[ "$ALIASES" == latest,* ]]; then
     if [[ "$cand" == "$top" || "$higher" != "$cand" ]]; then
       echo "Error: chart ${cand} is not above ${top}, the last stable chart, so a bare \`helm install\` would not get ${TAG}. Set \`version:\` in helm/visiban/Chart.yaml above it (and below any newer pre-release's chart)." >&2
+      return 1
+    fi
+    # The lowest pre-release base above $top, if there is one.
+    pre="$(sed -nE 's/^([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/p' <<<"$versions" | { cat; echo "$top"; } \
+      | sort -u -t. -k1,1n -k2,2n -k3,3n | grep -Fx -A1 -- "$top" | sed -n 2p)"
+    if [[ -n "$pre" && "$(printf '%s\n' "$pre" "$cand" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" == "$pre" ]]; then
+      echo "Error: chart ${cand} is not below ${pre}, the chart of a newer pre-release, so a bare \`helm install\` would stay on ${TAG} after that release. Set \`version:\` in helm/visiban/Chart.yaml between ${top} and ${pre}." >&2
       return 1
     fi
   elif [[ "$cand" == "$top" || "$higher" != "$top" ]]; then

@@ -71,7 +71,7 @@ PY
 esac
 STUB
 # The chart registry: $ST/charts lists the published versions, $ST/top_app the appVersion of any
-# of them, and $ST/registry_down makes it unreachable.
+# of them, $ST/registry_down makes it unreachable, and $ST/second_read_fails only the second list.
 cat > "$TMP/bin/curl" <<'STUB'
 #!/bin/sh
 for url; do :; done
@@ -79,7 +79,13 @@ for url; do :; done
 [ -e "$ST/charts" ] || { echo "curl $*" >> "$ST/unexpected"; exit 97; }
 case "$url" in
   */token\?*) echo '{"token":"t"}' ;;
-  */tags/list*) printf '{"name":"x","tags":[%s]}\n' "$(sed 's/[^ ][^ ]*/"&"/g; s/  */,/g' "$ST/charts")" ;;
+  */tags/list*)
+    # The first read is helm-publish's guard, the second is the chart order check.
+    if [ -e "$ST/second_read_fails" ]; then
+      if [ -e "$ST/read_once" ]; then exit 22; fi
+      : > "$ST/read_once"
+    fi
+    printf '{"name":"x","tags":[%s]}\n' "$(sed 's/[^ ][^ ]*/"&"/g; s/  */,/g' "$ST/charts")" ;;
   */manifests/*) echo '{"config":{"mediaType":"x","digest":"sha256:ab"}}' ;;
   */blobs/*) printf '{"appVersion":"%s"}\n' "$(cat "$ST/top_app")" ;;
   *) echo "curl $url" >> "$ST/unexpected"; exit 97 ;;
@@ -375,8 +381,18 @@ chart 0.2.1 "" 9.8.1 newest
 refused "a registry that lists no stable chart" "lists no stable chart version"
 chart 0.2.1 "0.2.0" 9.8.1 newest; touch "$ST/registry_down"
 refused "a registry that cannot be read" "could not read"
+chart 0.2.1 "0.2.0" 9.8.1 newest; touch "$ST/second_read_fails"
+refused "a chart order check that cannot read the registry" "could not read the published chart versions"
+for v in 0.8.0 0.8.1 0.9.0; do
+  chart "$v" "0.7.0 0.8.0-alpha.1 0.8.0-alpha.4 0.8.0-beta.1 0.10.0-alpha.1" 9.8.1 newest
+  refused "newest line: chart $v against a newer pre-release's 0.8.0" "is not below 0.8.0, the chart of a newer pre-release"
+done
+chart 0.7.1 "0.7.0 0.7.0-rc.1 0.8.0-alpha.1 0.10.0-alpha.1" 9.8.1 newest; line
+ok "newest line: a chart between the last stable one and the newer pre-release is accepted" worked
 chart 0.1.0 "0.0.9 0.2.0" 9.8.1 newest; ENVS=(); line; ENVS=(RELEASE_SKIP_CHART_VERSION_CHECK=)
 refused "newest line: a push with a chart below the last stable one" "is not above 0.2.0" --push
+ENVS=(); line --push; HEAD_SHA="$(g rev-parse HEAD)"; mr_state; ENVS=(RELEASE_SKIP_CHART_VERSION_CHECK=)
+refused "newest line: a tag with a chart below the last stable one" "is not above 0.2.0" --tag
 ENVS=()
 
 # ─── Candidates ──────────────────────────────────────────────────────────────
