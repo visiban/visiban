@@ -31,6 +31,7 @@ CI_POISON_VARS="
   ISSUES_API_TOKEN
   RENOVATE_TOKEN
   COST_RECORD_GAPS_TOKEN
+  CVE_SCAN_ISSUES_TOKEN
 "
 
 # Not poisoned, each with a reason, one `NAME:reason` per line (never grows silently:
@@ -41,6 +42,8 @@ SIGSTORE_ID_TOKEN:per-job OIDC id_token, not a protected variable
 GIT_LENS_GITLAB_TOKEN:application setting for Git Lens (#1645), not a CI/CD variable; helm-structure-check.sh only passes a dummy value to helm template
 METRICS_TOKEN:application setting for the metrics endpoint (#1467), not a CI/CD variable; helm-structure-check.sh only looks for its name in the rendered chart
 METRICS_CHECK_TOKEN:shell variable helm-structure-check.sh sets itself, a dummy value for helm template (#1467)
+TRIVY_REGISTRY_TOKEN:trivy registry-login setting check-release-cves.py passes through, not a CI/CD variable here (#3639)
+REGISTRY_TOKEN:part of the same name as matched in cve_scan_selftest.py, not a CI/CD variable (#3639)
 "
 
 for _v in $CI_POISON_VARS; do

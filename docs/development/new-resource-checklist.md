@@ -161,6 +161,11 @@ Constants the checker finds that need no update when you add a resource. Same ro
 | Constant | Script | Why it is not a registry |
 |---|---|---|
 | `HTTP_METHODS` | check-api-compat.py | The fixed OpenAPI/HTTP verb vocabulary |
+| `RANK` | check-release-cves.py | The fixed severity labels |
+| `TRIVYIGNORES` | check-release-cves.py | The file names trivy reads by default |
+| `KEEP_ENV` | check-release-cves.py | The environment a scanner may see; ported allowlist, not per resource |
+| `KEEP_ENV_TRIVY` | check-release-cves.py | The extra environment trivy may see |
+| `PATH_ENV` | check-release-cves.py | Which of those hold paths |
 | `WRITE_HTTP_METHODS` | check-rbac-coverage.py | The fixed set of mutating HTTP verbs |
 | `DRF_ACTION_GROUPS` | check-rbac-coverage.py | DRF's own method-to-action mapping, not extended per resource |
 | `CALLER_IDENTITY_ROOTS` | check-rbac-coverage.py | The spellings of the caller's identity in a DRF view; fixed by the framework |

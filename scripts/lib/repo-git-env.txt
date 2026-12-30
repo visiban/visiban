@@ -1,0 +1,16 @@
+# The variables that point git at a repository, an index, or a config other than the one the
+# working directory (or `git -C`) names. A git hook exports GIT_DIR and GIT_INDEX_FILE; a self-test
+# that inherits one runs its scratch `git init`, `git config` and `git commit` against the outer
+# repository. One name per line, read by clear_git_env.py. Ported from macrodream/blueprint.
+GIT_DIR
+GIT_WORK_TREE
+GIT_INDEX_FILE
+GIT_COMMON_DIR
+GIT_PREFIX
+GIT_OBJECT_DIRECTORY
+GIT_ALTERNATE_OBJECT_DIRECTORIES
+GIT_NAMESPACE
+GIT_CONFIG
+GIT_CONFIG_PARAMETERS
+GIT_CONFIG_COUNT
+GIT_CEILING_DIRECTORIES

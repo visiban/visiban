@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # scripts/osv-severity-gate.sh — severity gate for the dep-scan-osv CI job.
 #
-# OSV-Scanner has no native severity threshold (confirmed on v2.3.5: no
+# OSV-Scanner has no native severity threshold (confirmed on v2.3.8: no
 # --severity / --fail-on / --audit-level flag), so it exits non-zero on *any*
 # non-ignored advisory. That meant a single fixable LOW could red-wall the
 # whole pipeline just as easily as a HIGH — no way to distinguish "block" from
@@ -48,7 +48,16 @@
 # scripts/tests/osv-severity-gate.test.sh — this in-script mode is the
 # smaller, CI-wired proof, not a replacement for that suite.
 #
+# --findings <results.json> (#3639): print the classification as one JSON array
+# (every advisory group, with its FAIL or WARN bucket) instead of a report, and
+# exit 0 whether or not there are findings. For scripts/check-release-cves.py,
+# which acts on each finding and must not carry a second copy of the severity
+# rules. Only this mode reads OSV_SEVERITY_THRESHOLD (LOW, MEDIUM, HIGH or
+# CRITICAL; default HIGH); the report mode above always blocks at HIGH. A file
+# that is missing, empty, unparseable or has no `results` key is exit 1.
+#
 # Usage: sh scripts/osv-severity-gate.sh <osv-results.json>
+#        sh scripts/osv-severity-gate.sh --findings <osv-results.json>
 #        sh scripts/osv-severity-gate.sh --self-test
 set -eu
 
@@ -56,13 +65,14 @@ set -eu
 # severity is group.max_severity (a CVSS base score string, "" when unscored).
 # The fallback label is the max database_specific.severity across the group's
 # member vulnerabilities (matched by id OR alias). A group FAILs when the CVSS
-# score is >= 7.0, or (unscored) the label is HIGH/CRITICAL.
+# score is at or above $threshold_cvss, or the label ranks at or above
+# $threshold_rank (7.0 and HIGH in the report mode).
 # Defined before run_gate/self_test below so it is set before either can be
 # called, including on the --self-test path which returns before the normal
 # argument-parsing section that used to define it.
 # shellcheck disable=SC2016  # $-vars below are jq variables, not shell — single-quote intentionally.
 FILTER='
-[ .results[]
+[ (.results // [])[]
   | .source.path as $src
   | .packages[]
   | .package as $pkg
@@ -74,10 +84,10 @@ FILTER='
        | select(([.id] + (.aliases // [])) as $names
                 | ($g.ids // []) | any(. as $id | $names | index($id)))
        | (.database_specific.severity // "" | ascii_upcase) ]) as $labels
-  | (($cvss != null and $cvss >= 7.0)
-     or ($labels | any(. == "HIGH" or . == "CRITICAL"))) as $fail
+  | ($labels | map({"LOW":1,"MEDIUM":2,"MODERATE":2,"HIGH":3,"CRITICAL":4}[.] // 0) | (max // 0)) as $label_rank
+  | (($cvss != null and $cvss >= $threshold_cvss) or ($label_rank >= $threshold_rank)) as $fail
   | { src: $src, pkg: $pkg.name, version: $pkg.version,
-      ids: ($g.ids | join(",")),
+      ids: ($g.ids | join(",")), names: (($g.ids // []) + ($g.aliases // []) | unique),
       cvss: ($cvss // "n/a"),
       label: ($labels | map(select(. != "")) | (first // "UNSCORED")),
       bucket: (if $fail then "FAIL" else "WARN" end) }
@@ -98,7 +108,10 @@ run_gate() {
     return 1
   fi
 
-  FINDINGS="$(jq -c "$FILTER" "$RESULTS")" || {
+  # The shared filter tolerates `results: null`; this mode never has, so keep
+  # refusing a file with no results array.
+  FINDINGS="$(jq -e '.results | type == "array"' "$RESULTS" >/dev/null &&
+    jq -c --argjson threshold_cvss 7.0 --argjson threshold_rank 3 "$FILTER" "$RESULTS")" || {
     echo "osv-severity-gate: could not parse '$RESULTS' as OSV-Scanner JSON." >&2
     return 1
   }
@@ -135,6 +148,28 @@ run_gate() {
 
   echo "osv-severity-gate: WARN — only MEDIUM/LOW advisories present (non-blocking)." >&2
   return 2
+}
+
+# print_findings <results-file>: the --findings mode (see the header).
+print_findings() {
+  case "${OSV_SEVERITY_THRESHOLD:-HIGH}" in
+    LOW) THRESHOLD_CVSS=0.1; THRESHOLD_RANK=1 ;;
+    MEDIUM) THRESHOLD_CVSS=4.0; THRESHOLD_RANK=2 ;;
+    HIGH) THRESHOLD_CVSS=7.0; THRESHOLD_RANK=3 ;;
+    CRITICAL) THRESHOLD_CVSS=9.0; THRESHOLD_RANK=4 ;;
+    *)
+      echo "osv-severity-gate: OSV_SEVERITY_THRESHOLD must be one of LOW, MEDIUM, HIGH, CRITICAL (got '$OSV_SEVERITY_THRESHOLD')." >&2
+      return 3
+      ;;
+  esac
+  if [ ! -s "$1" ] || ! jq -e 'type == "object" and has("results")' "$1" >/dev/null 2>&1; then
+    echo "osv-severity-gate: no OSV-Scanner results to classify (missing, empty or not a results file)." >&2
+    return 1
+  fi
+  jq -c --argjson threshold_cvss "$THRESHOLD_CVSS" --argjson threshold_rank "$THRESHOLD_RANK" "$FILTER" "$1" 2>/dev/null || {
+    echo "osv-severity-gate: could not parse the results file as OSV-Scanner JSON." >&2
+    return 1
+  }
 }
 
 # self_test — synthetic OSV JSON fixtures covering the classification
@@ -200,12 +235,38 @@ JSON
   fi
   echo "Case 4 OK: MEDIUM/LOW-only advisory warns non-blocking (exit 2)."
 
+  # --findings: same classification, as data.
+  echo '{}' > "$ST_TMP/no-results-key.json"
+  echo '{"results":null}' > "$ST_TMP/null-results.json"
+  assert_findings() { # <name> <fixture> <expect-rc> <expect-text> [threshold]
+    ST_RC=0
+    ( OSV_SEVERITY_THRESHOLD="${5:-HIGH}"; print_findings "$2" ) >"$ST_TMP/findings-out" 2>&1 || ST_RC=$?
+    if [ "$ST_RC" -ne "$3" ] || ! grep -qF "$4" "$ST_TMP/findings-out"; then
+      echo "SELF-TEST FAILED: --findings: $1 (exit $ST_RC, expected $3 with '$4')." >&2
+      exit 1
+    fi
+    echo "Case OK: --findings: $1."
+  }
+  assert_findings "HIGH is bucket FAIL" "$ST_TMP/high.json" 0 '"bucket":"FAIL"'
+  assert_findings "LOW is bucket WARN" "$ST_TMP/low.json" 0 '"bucket":"WARN"'
+  assert_findings "the threshold applies" "$ST_TMP/low.json" 0 '"bucket":"FAIL"' LOW
+  assert_findings "a clean scan is an empty list" "$ST_TMP/null-results.json" 0 "[]"
+  assert_findings "a missing file fails" "$ST_TMP/does-not-exist.json" 1 "no OSV-Scanner results"
+  assert_findings "a file with no results key fails" "$ST_TMP/no-results-key.json" 1 "no OSV-Scanner results"
+  assert_findings "a bad threshold is refused" "$ST_TMP/clean.json" 3 "must be one of" BOGUS
+
   echo "=== osv-severity-gate.sh --self-test: PASSED ==="
 }
 
 if [ "${1:-}" = "--self-test" ]; then
   self_test
   exit 0
+fi
+
+if [ "${1:-}" = "--findings" ]; then
+  [ -n "${2:-}" ] || { echo "osv-severity-gate: --findings needs a results file." >&2; exit 3; }
+  print_findings "$2"
+  exit $?
 fi
 
 RESULTS="${1:-}"

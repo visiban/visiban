@@ -367,7 +367,7 @@ case "$1 ${2:-}" in
     # bad-sha that is the off-main one, so the ancestry check alone stands before the tag.
     green=merge_sha
     [[ "$scenario" == "bad-sha" ]] && green=side_sha
-    if [[ "$2" == "projects/:id/pipelines?sha=$(cat "$st/$green" 2>/dev/null)&per_page=1" ]]; then
+    if [[ "$2" == "projects/:id/pipelines?sha=$(cat "$st/$green" 2>/dev/null)&ref=main&source=push&per_page=1" ]]; then
       echo "main-pipeline-poll" >> "$st/polls"
       if [[ "$scenario" == "main-running" ]]; then echo '[{"status":"running"}]'; else echo '[{"status":"success"}]'; fi
     else

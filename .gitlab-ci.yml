@@ -3897,6 +3897,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/kaizen_yield_watch.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/npm-audit-gate.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/osv-severity-gate.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/cve-scan-module.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-safety.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/post-edit-checks.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/setup-hooks-check.test.sh
@@ -5373,7 +5374,7 @@ trivy-scan:
 # intent and keeps schedule-config-check asserting the schedule exists.)
 #
 # Severity gate: OSV-Scanner has no native severity threshold (confirmed on
-# v2.3.5 — no --severity / --fail-on / --audit-level flag), so it exits
+# v2.3.8 — no --severity / --fail-on / --audit-level flag), so it exits
 # non-zero on ANY non-ignored advisory. scripts/osv-severity-gate.sh
 # classifies the JSON output and FAILS only on HIGH/CRITICAL (blocks the
 # pipeline); MEDIUM/LOW/unscored WARN (exit 2, mapped to allow_failure below —
@@ -5403,7 +5404,9 @@ dep-scan-osv:
       - 2
   before_script:
     - apk add --no-cache curl jq
-    - curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o /usr/local/bin/osv-scanner "https://github.com/google/osv-scanner/releases/download/v2.3.5/osv-scanner_linux_amd64"
+    - curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o /usr/local/bin/osv-scanner "https://github.com/google/osv-scanner/releases/download/v2.3.8/osv-scanner_linux_amd64"
+    # Same version and checksum as scripts/lib/supply-chain-pins.sh (cve-scan).
+    - echo "bc98e15319ed0d515e3f9235287ba53cdc5535d576d24fd573978ecfe9ab92dc  /usr/local/bin/osv-scanner" | sha256sum -c -
     - chmod +x /usr/local/bin/osv-scanner
   script:
     # Write JSON report first (osv-scanner exits non-zero on any finding; the
@@ -5425,6 +5428,71 @@ dep-scan-osv:
     expire_in: 1 week
     paths:
       - osv-report.json
+
+# cve-scan (#3639): the scans above read only main's lockfiles, and nothing looks
+# at a published release image again. On the Nightly schedule this scans main's
+# lockfiles, each supported release line's lockfiles and that line's published
+# images, and files ONE CONFIDENTIAL issue per advisory, package and line. It
+# only reports. Every variable is described in the header of
+# scripts/check-release-cves.py; setup and the token are in
+# docs/maintainers/release-cve-scan.md. Ported from macrodream/blueprint.
+#
+# Without CVE_SCAN_ISSUES_TOKEN the schedule run FAILS and names it: a scan that
+# cannot file must not look clean. It has no dependents and is in `security`, so
+# it holds back no other Nightly job.
+#
+# CVE_SCAN_LINES must list exactly the lines SECURITY.md marks as supported;
+# scripts/check-cve-scan-lines.py fails otherwise. A merge request that touches
+# the scan or either side of that agreement runs the self-tests and the check.
+#
+# PUBLIC LOGS: the log names lines, refs and images, never an advisory or a number of findings.
+# Do not add artifacts or a cache: either would publish the findings.
+cve-scan:
+  stage: security
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/alpine:3.22
+  # Two live runs at once would each see "no issue yet" and file it twice. Per
+  # ref, so a long Nightly scan (on main) does not queue merge request self-tests.
+  resource_group: cve-scan-$CI_COMMIT_REF_SLUG
+  interruptible: false  # files issues (#2419)
+  timeout: 2h
+  variables:
+    GIT_DEPTH: "0"  # the release lines are tags
+    GIT_STRATEGY: clone
+    CVE_SCAN_LINES: "1.2=stable:v1.2.*"
+    CVE_SCAN_IMAGES: "ghcr.io/visiban/visiban/backend:{tag} ghcr.io/visiban/visiban/frontend:{tag}"
+    CVE_SCAN_IGNORE_UNFIXED: "1"
+    CVE_SCAN_MAX_NEW_ISSUES: "200"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CVE_SCAN == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - .gitlab-ci.yml
+        - SECURITY.md
+        - scripts/check-release-cves.py
+        - scripts/check-cve-scan-lines.py
+        - scripts/osv-severity-gate.sh
+        - scripts/lib/cve_scan_selftest.py
+        - scripts/lib/forge_http.py
+        - scripts/lib/clear_git_env.py
+        - scripts/lib/repo-git-env.txt
+        - scripts/lib/supply-chain-pins.sh
+  before_script:
+    - apk add --no-cache bash curl git jq python3
+    - bash -c 'set -euo pipefail; . scripts/lib/supply-chain-pins.sh; install_osv_scanner /usr/local/bin; install_trivy /usr/local/bin'
+  script:
+    # Self-tests first, in this same job. REAL=1 adds the cases that run the two
+    # pinned scanners themselves, offline.
+    - sh scripts/osv-severity-gate.sh --self-test
+    - CVE_SCAN_SELF_TEST_REAL=1 python3 scripts/check-release-cves.py --self-test
+    - python3 scripts/check-cve-scan-lines.py --self-test
+    - python3 scripts/check-cve-scan-lines.py
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "schedule" ]; then
+        python3 scripts/check-release-cves.py
+      else
+        echo "Merge request: self-tests only; the live scan runs on the Nightly schedule."
+      fi
 
 # gitleaks: full working-tree secret scan using the upstream default ruleset.
 # Complements the GitLab secret-detection component included at the top of

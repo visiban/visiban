@@ -1778,7 +1778,7 @@ echo "Confirming main's own pipeline at ${MERGE_SHA:0:8}..."
 MAIN_PIPELINE_STATUS=""
 MAIN_WAIT_START=$SECONDS
 for _ in $(seq 1 "$PIPELINE_POLLS"); do  # main wait
-  MAIN_PIPELINE_STATUS=$(glab api "projects/:id/pipelines?sha=${MERGE_SHA}&per_page=1" 2>/dev/null \
+  MAIN_PIPELINE_STATUS=$(glab api "projects/:id/pipelines?sha=${MERGE_SHA}&ref=main&source=push&per_page=1" 2>/dev/null \
     | python3 -c "import json,sys; d=json.load(sys.stdin); print((d[0]['status'] if d else ''))" 2>/dev/null || true)
   case "$MAIN_PIPELINE_STATUS" in
     success) break ;;

@@ -22,6 +22,7 @@ Where each job runs is in the table; it is not uniform.
 
 **Yes, but:**
 
+- **Published release images** are not scanned by any job above. The Nightly [`cve-scan`](release-cve-scan.md) covers them; it blocks no merge on findings.
 - **`secret_detection`:** the component job itself only reports; the gate reads its report.
 
 `dep-scan-osv`, `pip-audit`, and the license checks are deliberately outside this table and set their own blocking behavior. Outside it doesn't mean non-blocking: the license checks fail the pipeline on MRs, on `main`, and on scheduled `main` pipelines other than the Sonar one.

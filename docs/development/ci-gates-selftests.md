@@ -12,7 +12,9 @@ This is the catalog of gate scripts, the CI job that runs each one and what its 
 | `scripts/helm-structure-check.sh` | `helm-template` | `--self-test` injects each defect class into a throwaway copy of the chart. |
 | `scripts/lock-backend-requirements.sh` | `backend-lock-check` | Network-free self-test swaps in a stub `uv` and a synthetic `backend/` tree, then proves a fresh lock passes `--check`, a drifted `requirements.txt` makes `--check` exit non-zero, and an unknown argument is rejected ([#1378](https://gitlab.com/visiban/visiban/-/issues/1378)). |
 | `scripts/check-migration-numbering.sh` | `migration-numbering-check` | Self-test builds a synthetic two-branch git repo and reproduces a numbering collision. |
-| `scripts/osv-severity-gate.sh` | `dep-scan-osv` | Covers the block/warn/clean/fail-safe boundary with synthetic OSV-Scanner JSON. |
+| `scripts/osv-severity-gate.sh` | `dep-scan-osv`, `cve-scan` | Covers the block/warn/clean/fail-safe boundary and the `--findings` mode with synthetic OSV-Scanner JSON. |
+| `scripts/check-release-cves.py` (with `scripts/lib/cve_scan_selftest.py`) | `cve-scan` (Nightly: self-test then the live scan; MRs touching it, `SECURITY.md` or the CI file: self-tests only) | #3639: stub scanners and a fake tracker; `CVE_SCAN_SELF_TEST_REAL=1` also runs the pinned scanners offline. |
+| `scripts/check-cve-scan-lines.py` | `cve-scan` | #3639: fails when `CVE_SCAN_LINES` and the `SECURITY.md` table disagree. |
 | `scripts/license-gate.py` | `backend-license-check`, `frontend-license-check` | #1755: a blocklist. |
 | `scripts/check-trivyignore-expiry.sh` | `trivy-scan` | #1072: fails the job on a bad `.trivyignore.yaml` entry. |
 | `scripts/check-issue-collision.sh` | pre-push git hook only (not a CI job — see [Known gaps](ci-gates.md#known-gaps-and-deferred-work)) | Offline self-test against stubbed forge responses. |

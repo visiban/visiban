@@ -35,9 +35,11 @@ The Visiban schedules:
     - `dep-scan-osv` (blocking on HIGH/CRITICAL, warns otherwise).
     - `trivy-scan` (blocking since #1072: HIGH/CRITICAL vulnerability, misconfiguration and secret findings all count; it runs on MRs that change its inputs and on Nightly via `CVE_SCAN=true`, not on every `main` push (#1267), and accepted findings live in `.trivyignore.yaml` with an expiry).
     - `sonar:scan`, `backend-schema-fuzz-deep`, `backend-test-slow` (blocking, #2524), `check-release-attestations` (blocking, #1542).
+    - `cve-scan` (blocking, #3639: scans `main` and every supported release line and its images, and files confidential issues; needs `CVE_SCAN_ISSUES_TOKEN` and fails naming it until then; no job waits on it). See [Release CVE scan](../maintainers/release-cve-scan.md).
     - `kaizen-yield-watch` (`allow_failure: exit_codes: 3`, a partial run).
     - `docs-external-links` (`allow_failure: true`, #3428: checks every external link written in `docs/`; see [Documentation site](../maintainers/docs-site.md)).
     - `stale-mr-report` (`allow_failure: true`, #2867: lists open MRs more than 100 commits behind `main` or with a head pipeline over 14 days old, via `scripts/check-stale-mrs.sh`; needs `GITLAB_API_TOKEN`, otherwise it only warns)
+    - **Red `cve-scan`:** it could not scan or file (exit 2 or 3; a missing token is one), or an issue could not be filed safely or the new-issue cap was reached (exit 1). A finding alone does not turn it red.
     - **Red:** a dependency on `main` has a new HIGH/CRITICAL advisory, a `trivy-scan` finding appears (a new misconfiguration or secret counts too) or a `.trivyignore.yaml` entry expires, or one of the `main` jobs it still runs failed (see below).
     - Fix or document it (an expiring `IgnoredVulns` entry for OSV).
     - **Yellow `backend-schema-fuzz-deep`:** a real API contract defect, never a flake (#1165); see its tracking issue.

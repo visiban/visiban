@@ -1,7 +1,7 @@
 """scripts/lib/forge_http.py - send a GitLab token only to the forge this CI job runs on.
 
 Ported from macrodream/blueprint (where it was first written for check-release-pipeline.py,
-macrodream/blueprint#323, and shared in #426) for cost-record-gaps.py (#3152), the shared HTTP
+macrodream/blueprint#323, and shared in #426) for cost-record-gaps.py (#3152) and check-release-cves.py (#3639, the one that also writes), the shared HTTP
 helper for any script under scripts/ that reads the GitLab API with urllib. urllib's
 default opener is wrong for a token in three ways, and each is closed here:
 
