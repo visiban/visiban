@@ -349,8 +349,11 @@ The production stack (`docker-compose.prod.yml`) replaces the Vite dev server wi
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git && cd visiban
+git checkout v1.2.1        # the release you are installing; same tag as APP_VERSION
 cp .env.example .env
 ```
+
+Check out the release tag so that the Compose file, nginx templates, `init-prod.sh` and `.env.example` match the images.
 
 Open `.env` in a text editor and set the following values. Every line marked **required** must be changed before continuing.
 
@@ -497,7 +500,7 @@ See [First Boot](first-boot.md) for full details.
 ### Subsequent deploys
 
 The production stack runs the released images named by `APP_VERSION` in your
-`.env`; it builds nothing locally, and `git pull` does not change your `.env`.
+`.env`; it builds nothing locally, and checking out a new release does not change your `.env`.
 To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
 
 ### Certificate renewal
@@ -533,11 +536,14 @@ Take a database backup first (see [Backing up and restoring](#backing-up-and-res
 
 ```bash
 cd visiban
-git pull origin main                     # updated compose file, nginx templates, scripts
-# Edit .env: set APP_VERSION to the new release tag (vX.Y.Z)
+git fetch --tags origin
+git checkout vX.Y.Z                      # the release tag: compose file, nginx templates, scripts
+# Edit .env: set APP_VERSION to the same tag (vX.Y.Z)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+Check out the release tag, not `main`: `main` can hold compose and nginx changes that the released images don't support yet.
 
 Changing `APP_VERSION` is the step that actually upgrades: without it, `pull`
 fetches the version you already run. The `backend-init` service applies the
