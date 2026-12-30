@@ -173,8 +173,8 @@ Pin to a specific release. A tag ending in `-alpha.N`, `-beta.N` or `-rc.N` is a
 The example below shows the version this branch is at, which may be a pre-release:
 
 ```bash
-docker pull ghcr.io/visiban/visiban/backend:v1.3.0-alpha.4
-docker pull ghcr.io/visiban/visiban/frontend:v1.3.0-alpha.4
+docker pull ghcr.io/visiban/visiban/backend:v1.3.0-beta.1
+docker pull ghcr.io/visiban/visiban/frontend:v1.3.0-beta.1
 ```
 
 All release tags are listed at [github.com/visiban/visiban/releases](https://github.com/visiban/visiban/releases).

@@ -1,1 +1,0 @@
-- Updated the development-only `minimatch` dependency to clear GHSA-p9q2-3w37-w9wr, a denial-of-service advisory in the lint toolchain.

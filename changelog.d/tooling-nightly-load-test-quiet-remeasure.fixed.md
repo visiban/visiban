@@ -1,1 +1,0 @@
-**The nightly load test waits for a quiet runner before re-measuring a slow result.** A breach measured while other jobs keep the host busy is tried again, and still fails the job if the host never goes quiet. No budget changed.

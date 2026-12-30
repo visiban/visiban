@@ -1,1 +1,0 @@
-- `kaizen-yield-watch` now reads every merged MR back to its watermark, exits 3 and writes no state when it cannot, and its committed baseline is caught up (#2688).
