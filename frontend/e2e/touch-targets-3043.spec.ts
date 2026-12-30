@@ -208,6 +208,14 @@ test.describe('toolbar row at 1024px with a coarse pointer', () => {
   })
 })
 
+// Every visible header control's box in one in-page read. Reading them one call at a time let the header move
+// between two reads while it was still settling, which showed up as a different "overlap" on each run.
+const headerBoxes = (banner: Locator) => banner.locator('a:visible, button:visible').evaluateAll((els) =>
+  els.map((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return { name: el.getAttribute('aria-label') ?? (el as HTMLElement).innerText.trim(), b: { x, y, width, height } }
+  }))
+
 // #3122: from 640px a long board name keeps at least 12 characters, without pushing the header out of line.
 for (const width of [768, 900]) {
   test.describe(`long board name at ${width}px with a coarse pointer`, () => {
@@ -236,9 +244,7 @@ for (const width of [768, 900]) {
       })
       expect(shown).toBeGreaterThanOrEqual(floor - 0.5)
       expect(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-      const boxes = []
-      const controls = banner.locator('a:visible, button:visible')
-      for (let i = 0; i < await controls.count(); i++) boxes.push((await controls.nth(i).boundingBox())!)
+      const boxes = (await headerBoxes(banner)).map((c) => c.b)
       boxes.sort((a, b) => a.x - b.x)
       for (let i = 1; i < boxes.length; i++) {
         expect.soft(boxes[i].x, `header control ${i} overlaps the one before it`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5)
@@ -262,14 +268,7 @@ test.describe('breadcrumb trail at 640px with a coarse pointer', () => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     const banner = page.getByRole('banner')
     await expect(banner.getByRole('button', { name: /switch board$/ })).toBeVisible({ timeout: 10_000 })
-    const controls = banner.locator('a:visible, button:visible')
-    const n = await controls.count()
-    const boxes: { name: string; b: { x: number; y: number; width: number; height: number } }[] = []
-    for (let i = 0; i < n; i++) {
-      const c = controls.nth(i)
-      const b = await c.boundingBox()
-      if (b && b.width > 0) boxes.push({ name: (await c.getAttribute('aria-label')) ?? (await c.innerText()).trim(), b })
-    }
+    const boxes = (await headerBoxes(banner)).filter((c) => c.b.width > 0)
     expect(boxes.length).toBeGreaterThan(4)
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
