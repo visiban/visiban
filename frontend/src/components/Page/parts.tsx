@@ -46,7 +46,7 @@ export function Button({ variant = "secondary", size, fullWidth, className, type
  * header (#2473); pages outside the shell use `CenteredLayout`, which keeps its own `h1`.
  * `accessory` holds the star and status control on the Overview layout, beside the heading.
  */
-export function PageHeading({ title, description, accessory, actions, id, headingRef, level: Tag = "h2", help }: {
+export function PageHeading({ title, description, accessory, actions, id, headingRef, level: Tag = "h2", help, stackActionsWhenNarrow = false }: {
   title: ReactNode;
   /** Registry topic (#2593): one "?" help link beside the heading. */
   help?: HelpTopicKey;
@@ -58,10 +58,15 @@ export function PageHeading({ title, description, accessory, actions, id, headin
   level?: "h2" | "h3";
   /** Makes the heading focusable (`tabIndex=-1`) so a page can move focus here when the row that held it goes away. */
   headingRef?: Ref<HTMLHeadingElement>;
+  /**
+   * Keeps the heading and description at least 12rem wide, so the actions drop below them on a
+   * phone instead of squeezing the description into a narrow column (#3482).
+   */
+  stackActionsWhenNarrow?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1${stackActionsWhenNarrow ? " basis-48" : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           <Tag id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="min-w-0 text-2xl font-semibold text-fg break-words focus:outline-none">{title}</Tag>
           {help && <HelpLink topic={help} />}
