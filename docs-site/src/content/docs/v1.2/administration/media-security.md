@@ -5,21 +5,19 @@ lastUpdated: false
 
 Visiban validates every attachment before it's written to storage and serves
 downloads through an authenticated view, not a public file mount. Below:
-both controls, plus what to configure if you move attachment storage to S3,
-GCS, or Azure Blob.
+both controls, plus what to check if you moved attachment storage to a bucket.
 
 ---
 
 ## Attachment upload validation
 
-Every file uploaded as a card attachment is validated by two independent
-checks before it is written to storage.
+Three checks validate every card attachment before it is written to storage.
 
 ### MIME type allowlist
 
 The `Content-Type` header supplied by the browser is checked against an
 allowlist of permitted types. Anything not in the list is rejected with
-`HTTP 400` before any bytes are written to disk or object storage.
+`HTTP 400` before any bytes are written to storage.
 
 | Category | Allowed MIME types |
 |---|---|
@@ -36,6 +34,13 @@ types, but text types (`text/plain`, `text/csv`) are trusted on their
 declared MIME alone because they have no distinguishing byte signatures.
 :::
 
+### File name extension
+
+The file name's extension must match the declared type, ignoring case. A
+mismatch, or a name with no extension, is rejected with `HTTP 400`. The
+[API reference](/v1.2/api/cards/#post-apiv1boardsboard_idcardsidattachments)
+lists the accepted extensions.
+
 ### Magic-byte validation
 
 For all binary file types, Visiban reads the first 12 bytes of the uploaded
@@ -50,10 +55,15 @@ storage.
 
 ### Content-Disposition
 
-Attachment download URLs include `Content-Disposition: attachment` so that
-browsers always prompt the user to save the file rather than rendering it
-inline. The frontend also sets the HTML `download` attribute on attachment
-links as defense-in-depth.
+For a file served from `/media/` (Visiban's local storage), the stored file name decides how it is sent:
+
+| File name | `Content-Type` | `Content-Disposition` |
+|---|---|---|
+| JPEG, PNG, GIF or WebP extension | The image type | `inline` |
+| Anything else | `application/octet-stream` | `attachment`, so browsers save the file instead of showing it |
+
+This applies to files served from `/media/` that earlier releases stored, too. The frontend also sets
+the HTML `download` attribute on attachment links as defense-in-depth.
 
 ### Authenticated serving, not a bare static-file mount
 
@@ -82,28 +92,19 @@ A request that can't be matched to a real, permitted attachment gets `404`
 Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by
 default — there is no `django-storages` (or equivalent) dependency in the
 shipped image, and `STORAGES` in `backend/visiban/settings.py` is hardcoded
-to `FileSystemStorage`. Moving to S3-compatible storage is a supported
-customization, not a built-in toggle: see
-[Scaling → Attachment storage](/v1.2/architecture/scaling/#attachment-storage)
-for the `django-storages` install and settings override, which you need
-before running more than one backend replica.
+to `FileSystemStorage`. Object storage is not built in, tested or supported. To
+run more than one backend replica, use a volume that every replica shares; see
+[Scaling → Attachment storage](/v1.2/architecture/scaling/#attachment-storage).
 
-Because every download still goes through the authenticated `ServeMediaView`
-(see [above](#authenticated-serving-not-a-bare-static-file-mount)) — Django's
-storage backend only changes where bytes are read from, not who can request
-them — most bucket-level hardening below is defense-in-depth, not the primary
-access control. `X-Accel-Redirect` only works for local files Nginx can read
-directly, so `USE_X_ACCEL_REDIRECT` has no effect once you switch to S3;
-Django streams every download itself via `FileResponse` after fetching it
-from the bucket.
+If you changed `STORAGES` to keep attachments in a bucket, the settings below
+apply until you move them to a shared volume; see the
+[1.2.1 upgrade notes](/v1.2/administration/upgrade/#upgrading-to-121).
 
 ### Block public access
 
 :::caution
 Attachment files contain potentially sensitive user content. The storage
-bucket **must not** be publicly accessible — `ServeMediaView`'s board
-membership check is the only thing standing between a card attachment and
-the internet if the bucket itself is public.
+bucket **must not** be publicly accessible.
 :::
 
 - **AWS S3:** Enable "Block all public access" on the bucket.
@@ -136,10 +137,7 @@ account used by the Visiban backend. Example AWS S3 bucket policy:
 
 ### Disable CORS on the bucket
 
-Attachment downloads are always proxied through the application backend, never
-served directly from the bucket to the browser. There is no need to enable a
-permissive CORS policy on the bucket. If your infrastructure requires a CORS
-policy, restrict `AllowedOrigins` to your application's own domain.
+Do not add a permissive CORS policy to the bucket. If your infrastructure requires one, restrict `AllowedOrigins` to your application's own domain.
 
 ### Enable server-side encryption
 

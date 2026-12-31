@@ -33,6 +33,8 @@ Feature changes take effect within approximately 60 seconds due to server-side c
 
 Configure the SMTP server used for password-reset and email-verification messages, without editing environment variables or restarting the backend. Available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](/v1.2/administration/configuration/#configuring-smtp-from-the-admin-ui).
 
+*(1.2.1+)* **Who can change it:** only a superuser. Other site admins can view the settings and send a test email, but saving a change is refused. If none of your admins is a superuser, create one with `python manage.py createsuperuser` (see [Site admins](/v1.2/administration/site-admins/)).
+
 ### Maintenance mode
 
 > **Added in 1.2**
@@ -108,7 +110,7 @@ Copy the temporary password before closing the dialog — it is not shown again.
 
 #### Deactivate / Reactivate
 
-Deactivated accounts cannot log in. No data is deleted. Can be reversed at any time by clicking **Reactivate**. On a superuser account, **Deactivate** and **Reactivate** are available to superusers only.
+Deactivated accounts cannot log in. No data is deleted. Can be reversed at any time by clicking **Reactivate**. *(1.2.1+)* The person then signs in again: browsers that were signed in before the deactivation stay signed out. On a superuser account, **Deactivate** and **Reactivate** are available to superusers only.
 
 You cannot deactivate your own account from this panel.
 
@@ -137,13 +139,13 @@ The last active site admin on the instance cannot be demoted.
 Controls the `can_access_all_content` flag independently of admin status (for accounts that are not superusers). When enabled, the user can read and write every board and group on the instance regardless of membership.
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
-- **Grant all-content** and **Revoke all-content** on a superuser account are available to superusers only.
+- *(1.2.1+)* **Grant all-content** is available to, and shown to, superusers only, on every account. A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](/v1.2/administration/site-admins/#granting-and-revoking-content-access-separately).
 - **Revoke all-content** removes that access. The user will only see boards and groups they are explicitly a member of. It is not shown for a superuser account, because superuser status implies all-content access (the API refuses it); remove superuser status in the Django admin first.
 
 These two flags — `is_site_admin` (admin panel access) and `can_access_all_content` (board/group omniscience) — are independent for accounts that are not superusers (a superuser always has both). See [Site Admins](/v1.2/administration/site-admins/) for a detailed explanation of the two-flag model and examples of common configurations.
 
 :::tip
-The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently for accounts that are not superusers, use the admin panel toggles described here, or edit the user directly in the [Django admin](/v1.2/administration/django-admin/) at `/admin/accounts/user/`.
+The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently for accounts that are not superusers, use the admin panel actions described here. The user form in the [Django admin](/v1.2/administration/django-admin/) does not carry either flag; it only sets **Superuser status**, which implies both.
 :::
 
 #### Force password reset
@@ -160,7 +162,7 @@ Clears `has_completed_tour` for a user, so they see the [onboarding tour](/v1.2/
 
 > **Added in 1.2**
 
-Clears the per-account login lockout (on a superuser account this is available to superusers only; 5 failed login or password-change attempts within 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) immediately, letting the user log in again without waiting out the rest of the 5-minute window.
+Clears the per-account login lockout (on a superuser account this is available to superusers only; 5 failed login, password-change or password-confirmation attempts within 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) immediately, letting the user log in again without waiting out the rest of the 5-minute window.
 
 A successful password reset already clears this automatically, so **Clear lockout** is for the case where that isn't an option — for example the user contacts support directly instead of using the reset-password flow, or reset emails aren't reaching them. It is safe to click at any time: if the account isn't currently locked out, nothing happens.
 

@@ -13,6 +13,60 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+<a id="121-2026-12-30"></a>
+
+## [1.2.1] — 2026-12-30
+
+### Changed
+- The frontend image and the `nginx` service in `docker-compose.prod.yml` move from `nginx:1.27-alpine` to `nginx:1.30-alpine` (#1754).
+- Changing the instance email settings now requires a superuser. Site admins who are not superusers can still view the settings and send a test email; saving a change returns `403` for them.
+- After a password reset, including one by an administrator or from the command line, the account owner gets an email that lists the connected sign-in providers and says where to disconnect one (#3555)
+- A `HEAD` request is answered as the `GET` of the same URL, without a body.
+- Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`; other methods get `405 Method Not Allowed`. Pages that only redirect are unchanged (#3564)
+- **Upgraded django-allauth to 65.23.4** (#3599). What you may notice:
+    - A sign-in or connect started at a provider (Google, GitHub, GitLab or OIDC) has to be finished within 10 minutes; after that, start it again. One that is under way while you upgrade also has to be started again.
+    - An OIDC provider that sends `email_verified` as text is read by its value: `"true"` is verified, any other text is not.
+    - The limit on failed logins per IP address counts IPv6 clients by their `/64` network.
+    - Failed-login counts start from zero after the upgrade.
+    - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in before the upgrade.
+    - With generic OIDC, the session also keeps the provider's ID token, used to sign out at the provider.
+- The server's request log now writes the method, a route-shaped path, status and size, and nginx adds the request time and the backend's status. If a log parser reads the full URL, the referrer or nginx's error lines, see [Request log format](/v1.2/administration/configuration/#request-log-format).
+- The release tooling no longer lets a patch on an older release line move the `latest` image tag, the `MAJOR.MINOR` tag, GitHub's "Latest" badge or the chart that a bare `helm install` resolves to back to an older version, and it refuses to overwrite a published Helm chart version. The chart is now version 0.7.1 (#3625)
+
+### Fixed
+- The release backend image now creates `/app/media` and `/app/staticfiles` owned by the service user, so a first start with the production Compose file no longer stops with `PermissionError` (#2463).
+- Simultaneous sign-ups with one email address now create one account: registration, invite registration, provider sign-up and accounts created by an administrator run one after the other for the same address, and the later one gets the usual "already registered" answer. An email change to that address waits its turn too. Of two simultaneous first sign-ins with one provider account, the later one returns to the login page, where signing in again works. The confirmation email is sent after the account is saved, so a mail server failure no longer undoes the sign-up: the account is created and the failure is logged (#3555)
+- Moving a board to a place where you can no longer open it, for example to Personal when you are a group admin but not on the board, now succeeds and returns the board as usual instead of failing with a server error (#3605)
+
+### Security
+- The frontend image ships updated busybox and zlib packages that fix CVE-2026-38754, CVE-2026-124747, CVE-2026-140044 and CVE-2026-4738.
+- Only a superuser can now grant all-content access (`can_access_all_content`), which covers every board and group. The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` answers `400` to the grant from anyone else; every site admin can still revoke it from an account that is not a superuser. In the Django admin, accounts with all-content access now have the same protection as staff, superuser and site-admin accounts. The current-user object also reports the caller's own `is_superuser`. See the upgrade notes if none of your admins is a superuser (#1830)
+- Taking a board out of its group, to personal or to another group, now needs admin of that group (or a parent group) or all-content access, the same standing as placing a board in a group. Otherwise `move-group` and a board `PATCH`/`PUT` that changes `group` answer `403`. The **Move board** dialog shows those destinations disabled, with the reason
+- Recent boards are now stored per user and cleared on sign-out and session expiry (#1955).
+- A provider email-verified flag that reaches Visiban unconverted now counts as verified only when it is the boolean `true` (#2201).
+- The analytics **Export CSV** file now quotes swimlane and column names that contain a comma, a quote or a line break, and puts an apostrophe before a name that starts with a spreadsheet formula character, so each name stays in its own cell as text
+- Board import does less work on large files (#2629).
+- Updated bundled dependencies to releases that fix published advisories: Django 5.2.20, Twisted 26.10.0, sqlparse 0.6.1, opentelemetry-api 1.45.2, axios 1.22.0, react-router 7.18.7 and parse5 8.1.1 (#3065)
+- CSV board imports now refuse a header line wider than 100 columns and stop reading a file one row past the 500-card limit. A board's own export is not affected; remove unneeded columns from a wider file and import it again
+- Public share-link responses now send `Cache-Control: no-store`, so browsers and shared proxies do not keep a copy.
+- Changing an account's email address now removes the previous address from the account, on the profile API, in Settings and in the Django admin. The upgrade also cleans up accounts where an earlier change left an out-of-date address behind. With `EMAIL_VERIFICATION=mandatory` it skips accounts whose email is blank, and an account left without a confirmed address must confirm its current one before the next sign-in; see the [1.2.1 upgrade notes](https://gitlab.com/visiban/visiban/-/blob/v1.2.1/docs/administration/upgrade.md#upgrading-to-121).
+- Board imports (JSON and Trello) now check how many values a file holds, and JSON imports how much memory its text needs, before parsing it. A file over the limit is refused with `400`; a board within the documented card and row limits is not affected (#3344)
+- Changing, resetting or administratively setting a password now also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed.
+- Helm: `helm install` and `helm upgrade` now warn when the bundled Valkey has neither a password nor a NetworkPolicy. No chart default changed, so turn on at least one yourself. Docker Compose: `init-prod.sh` refuses the `.env.example` placeholder for `REDIS_PASSWORD` or `DB_PASSWORD` on a first install, and warns on an existing one.
+- Behind a proxy that terminates TLS, the backend can now see `https`, so share links and OAuth callbacks built by the API use `https://` and HSTS is sent. It is off until you turn it on: set the new `backend.settings.secureHstsSeconds` for Helm, or `UPSTREAM_TLS_PROXY=true` for Docker Compose with `TLS_MODE=none`, which also keeps `Secure` cookies. Register the `https://` OAuth callback first; see the upgrade notes.
+- Opening a WebSocket with a scoped access token now needs both the `read` and `write` scopes. Tokens that hold both, tokens created before 1.2, and signed-in sessions work as before; replace a `write`-only token that a WebSocket client uses (#3348)
+- Access tokens with an `mcp:read` or `mcp:write` scope are now created from a signed-in session only, in Settings > Access Tokens. A request authenticated with a token can still create tokens with the other scopes where it could before (#3349)
+- The development Compose files now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1` only. Set `DEV_BIND_ADDRESS` in `.env` to reach them from another machine. The backend and frontend ports are unchanged, and production Compose installs are not affected.
+- Confirming an additional email address keeps the account's email as it is. To change the account's email, use Settings or "Make Primary" on the manage-email page (#3446)
+- **Attachment downloads and uploads are stricter.** Only JPEG, PNG, GIF and WebP attachments served from `/media/` (local storage) are shown in the browser; every other file served from there, including ones already stored, downloads as `application/octet-stream`. File names in any language keep the download header intact, also behind Nginx X-Accel. An upload whose extension does not match its declared type, or has no extension, is now refused with `400` (#3594)
+- Setting a password on an account that has never signed in and has no verified address disconnects its sign-in providers when `EMAIL_VERIFICATION=mandatory`, whether the password is set by reset link, by `changepassword` or by an administrator. Every other account keeps its connected providers (#3601)
+- Failed attempts on the "confirm your password" page count toward the same limit as failed sign-ins on that account, and a password reset or an administrator unlock clears both (#3602)
+- API sign-in and registration (`POST /api/v1/auth/login/` and `POST /api/v1/auth/registration/`) accept a request sent by a web page only from an origin the instance trusts: its own, or one in `CSRF_TRUSTED_ORIGINS` (defaults to `CORS_ALLOWED_ORIGINS`). Any other page gets `403` with `code: "untrusted_origin"`. The web app, and scripts that send no browser headers, are unchanged (#3603)
+- Deactivating an account now ends its sessions for good: after the account is reactivated, a browser that was signed in before has to sign in again (#3604)
+- Creating or rotating a board's public share link needs a signed-in browser session. `POST /api/v1/boards/{id}/share/` with an access token answers `403` with `code: "session_required"`; a `write` token can still turn a link off (#3606)
+
+---
+
 <a id="120-2026-10-31"></a>
 
 ## [1.2.0] — 2026-10-31
@@ -79,6 +133,8 @@ Existing behavior that works differently now. None of it removes an API field or
 Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANGELOG.md).
 
 
+<a id="changed_1"></a>
+
 ### Changed
 - A release tag's pipeline no longer publishes images, image signatures, the Helm chart or the GitHub release unless the tagged commit's own `main` pipeline passed. Before, the tag pipeline's image pushes waited only on one test job each, so all of these could ship while `playwright-e2e`, `migration-check` or a security gate was red on that commit. A new `release-main-pipeline-guard` job now runs first in every `v*` tag pipeline and every publish job waits on it. It checks each job in that commit's `main` pipeline, not the pipeline's overall status, so a failed `allow_failure` job also blocks the release. If it cannot find or read that pipeline, it refuses. This also covers tags pushed by hand, which `scripts/release.sh`'s own pre-tag check does not see. Not covered: the versioned docs for a release are still deployed by `main`'s `docs-deploy` when the release merge lands, before the tag exists, so they go live whatever the guard decides (#1154)
 - Removed the withdrawn braces GHSA-vfj7-8cjw-p6xm accepted-risk waiver from the frontend OSV-Scanner config (#1415)
@@ -87,10 +143,14 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - MCP tool errors now come back with `isError: true`. In the 1.2 pre-releases, a `{"error": {"code": ...}}` result (a WIP limit, a permission or scope denial, a not-found id, a validation error, a throttle denial) came back with `isError: false`, so an agent framework that checks `isError` treated every one of these failures as a success. The error payload is unchanged: it is still in `structuredContent.result` and in the single JSON text block, with the same `code` and fields, and the tools' `outputSchema` is unchanged. A client that reads `structuredContent.result.error` needs no change. A client that treated `isError: true` as "no structured payload" should now read `structuredContent` on errors, but must still allow for an `isError: true` result without it (an input-schema rejection or an unexpected server error). Also, `create_card` and `update_card` no longer list the `assignee_email` argument in their input schema. For clients of v1.2.0-beta.2 through rc.1 nothing else changes: a non-null value (including `""`) is still rejected with a `validation_error` and changes nothing, now as an `isError: true` result, and an explicit `null` is still ignored. For clients of v1.2.0-beta.1 and earlier, where `assignee_email` was the working email-based assignee lookup, that lookup is gone; send `assignee` (a username). See the MCP API reference, "Result envelope" (#2004)
 - Three revoke-style endpoints that are new in 1.2 now answer `204 No Content` with no body, like the other 1.2 revoke endpoints: `DELETE /api/v1/auth/me/pending-email/` (cancel a pending email change), `DELETE /api/v1/auth/me/pending-connect/` (dismiss the "Connect \{Provider\}?" prompt), and `DELETE /api/v1/auth/me/connected-accounts/{provider}/` (disconnect a sign-in provider). In 1.2 pre-releases the first two answered `200` with the updated profile and the third answered `200` with the refreshed connected-accounts list. None of them existed in 1.1, so no 1.1 client is affected. A client that used the returned body should re-fetch `GET /api/v1/auth/user/` or `GET /api/v1/auth/me/connected-accounts/` instead; the bundled web app does (#2005)
 
+<a id="fixed_1"></a>
+
 ### Fixed
 - Helm: the 1.1 `redis.enabled` values key is honored as a deprecated alias for `valkey.enabled` (so `redis.enabled: false` with `externalRedis.url` no longer fails the schema check or silently deploys a bundled Valkey), any other leftover `redis.*` key now fails the render with a message naming the rename to `valkey:`, and the 1.1 to 1.2 upgrade notes no longer say no change is needed (#2002).
 - Helm: a 1.1 values file that sets `backend.email.host`/`user`/`password` without `backend.email.backend` keeps authenticating to SMTP after upgrade. The chart now renders `EMAIL_HOST_PASSWORD` (and the `email-password` Secret key) when `backend` is `smtp` or empty with `host` set, while `EMAIL_BACKEND` stays unset so Admin -> Settings -> Email keeps working; the changed default is documented in the 1.1 to 1.2 upgrade notes (#2016).
 - Hovering a card no longer makes the whole board jump: the metadata row's hover expansion used to grow the card in place, which grew its cell and every cell in that swimlane row. The expanded card is now an overlay that covers its cell-mates and stays inside the cell's bounds, so nothing around it moves. While a card is expanded, the other cards in its cell are blurred and faded to near-invisible
+
+<a id="security_1"></a>
 
 ### Security
 - Accept the twisted.names DNS spoofing advisory GHSA-jj36-9pvh-vj5r (fixed only in the 26.10.0rc1 prerelease) with an expiring dependency-scan ignore; Visiban never uses the twisted.names DNS client.
@@ -111,7 +171,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The hosted demo (`seed_demo_data --demo-site`) now includes a "Product Roadmap (Trello import)" board, made by the real Trello importer so it carries genuine import provenance. It is created after every other board so the Sales Territory (Overlay) board stays at `/boards/6`, and it keeps the export's historical dates. Its shape is the importer's test fixture (`backend/boards/tests/fixtures/trello_export.json`), so editing that fixture changes the demo. An Issue Board Lens board is excluded from the demo: it needs `GIT_LENS_ENABLED` and a live public repo on the demo deployment, a deployment-config decision outside the seed (#1908).
 - Settings > Access Tokens now has a scope selector (`read` and `write` pre-checked, `mcp:read` and `mcp:write` opt-in) and shows each token's scopes, so an MCP token can be created from the web UI.
 
-<a id="changed_1"></a>
+<a id="changed_2"></a>
 
 ### Changed
 - Card list `GET /boards/{id}/cards/` now treats a negative or non-integer `offset` as 0 (as on every other endpoint) instead of returning 400, and MCP `list_cards` now clamps a negative `offset` to 0 instead of returning a validation error (a non-numeric `offset` is still rejected by the MCP tool schema). A bad card-list `limit` now returns `{detail, code: "invalid_query_param"}` instead of the field-keyed `{"limit": "..."}` body. `limit` naming and the MCP `total`/`truncated` keys are unchanged and now documented as deliberate.
@@ -155,7 +215,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The Helm chart's frontend nginx now sends the same Content-Security-Policy and `X-Frame-Options: DENY` headers as the bundled Compose nginx templates, with `connect-src` scoped to `ingress.host`.
 - MCP tool errors: the full set of error `code` values is now documented and pinned by a test, and an unregistered error class now returns the generic `internal_error` code instead of leaking its Python class name. `validation_error` is documented as carrying `errors` rather than `detail`.
 
-<a id="fixed_1"></a>
+<a id="fixed_2"></a>
 
 ### Fixed
 - Text typed into a field in the moment right after it first appears is no longer discarded. This affected the maintenance notice in Site Administration, card and swimlane custom-field inputs, and the Issue Board Lens milestone and assignee filters. The saved maintenance notice is now in place the first time its field is shown.
@@ -192,7 +252,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - MCP `create_card` with `position` now creates and places the card in one transaction. Before, a reorder that failed after the card was created returned an error (`version_conflict` or `card_not_found`) with no card id while the card stayed on the board, so retrying the call created a duplicate. A failed call now writes nothing and sends no WebSocket frame, so it is safe to retry.
 - Custom date fields now display in your Settings → Profile date format in the card editor instead of ISO, and in filter chips instead of a fixed US format.
 
-<a id="security_1"></a>
+<a id="security_2"></a>
 
 ### Security
 - Setting a first password on an account that signs in only through an identity provider now requires a recent sign-in with that provider in the same browser session (within allauth's `ACCOUNT_REAUTHENTICATION_TIMEOUT`, 5 minutes by default), on both `POST /api/v1/auth/change-password/` and `POST /api/v1/auth/password/change/`. Otherwise the request answers `403` with `"code": "recent_login_required"`, and Settings asks the user to sign out and sign in again. Accounts that already have a password are unaffected (#1260).
@@ -228,7 +288,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Creating an account with `createsuperuser` and a password, or through the admin users API, is now recorded in the admin action log.
 - Add a `--extra-boards N` flag to `seed_demo_data` (requires `--scale` above 1) that seeds N small boards owned by `demo3`, giving one user many accessible boards for the nightly load test's new multi-board card search scenario. Default output is unchanged.
 
-<a id="changed_2"></a>
+<a id="changed_3"></a>
 
 ### Changed
 - Card movement history is now kept when a card is hard-deleted, whether directly or by deleting its column or swimlane (#1469). The board's History view keeps listing those movements under the card's original UID and title. Deleting the whole board still removes all of its history. Summary and Analytics numbers are unchanged. Movement records are now read-only in the Django admin: they can be viewed and searched but no longer added, edited or deleted. Upgrading runs a batched backfill of `card_movements`. Installs that migrate while the previous release is still serving should run `manage.py backfill_card_movement_snapshots` once after the rollout; History lists such movements either way, and the command makes them survive their card's deletion. See the 1.2 upgrade notes.
@@ -244,7 +304,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Nightly load-test budgets re-derived from a NUC run that includes the timestamptz backport, the card-filter fix and the multi-board scenario; `card_search_multi_board` now has a gated 120 ms budget.
 - Group member removal and role changes now refuse to remove or demote the group owner or the group's last admin; transfer ownership first, or keep at least one admin.
 
-<a id="fixed_2"></a>
+<a id="fixed_3"></a>
 
 ### Fixed
 - Fixed an N+1 query in `GET /api/v1/groups/{id}/boards/?expand=group` where each board triggered extra group and ancestor lookups; query count is now constant in the number of boards.
@@ -273,7 +333,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Raised the weekly backend-mutation CI job to 50 shards (re-split cards, permissions and import_export) with a 90-minute timeout so shards no longer time out.
 - Fixed the nightly load test failing on its multi-board check: board counting now reads the pagination `count` instead of a `next` link the boards list does not return, so the 200-board fixture is no longer counted as 50.
 
-<a id="security_2"></a>
+<a id="security_3"></a>
 
 ### Security
 - Hardened the read-only issue lens so provider-supplied URLs (issue links, merge request links, repository link) are only opened or linked when they use http or https; anything else renders as plain text. Added a shared `isSafeHttpUrl` helper and a frontend rule requiring it for externally sourced URLs.
@@ -299,7 +359,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Add an api-compat-check CI gate that diffs the OpenAPI schema and settings env var names against the v1.1.0 baseline (#1667).
 - System check `accounts.W002` (`manage.py check` / `check --deploy`) now recommends listing exact hostnames when `ALLOWED_HOSTS` contains `*` or a leading-dot entry and `DEBUG` is off.
 
-<a id="changed_3"></a>
+<a id="changed_4"></a>
 
 ### Changed
 - The `benchmark` management command now fails when `DEBUG` is off instead of silently exiting 0, and is available as a manual `backend-benchmark` CI job for on-demand query-count budget checks.
@@ -325,7 +385,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The board member list (`GET /api/v1/boards/{id}/full/` `members`) lists the board's own members (direct, group-inherited and the owner). Users with all-content access who hold no role on the board are listed only for a site-admin reader, and a board admin who is not a site admin receives `is_site_admin` on rows backed by a board membership, the rows the Members settings lock. The card assignee picker shows an assignee who is not in the member list by name.
 - The admin users list (`GET /api/v1/admin/users/`) and the user update response now include a read-only `is_superuser` field. **Site Admin → Users** uses it to leave out **Demote admin** and **Revoke all-content** on superuser rows, since superuser status always implies site admin and all-content access; remove superuser status in the Django admin first.
 
-<a id="fixed_3"></a>
+<a id="fixed_4"></a>
 
 ### Fixed
 - Board Settings → Members: the Remove button now appears right after assigning a role to a member who had access through a group or instance-wide access, without reloading.
@@ -355,7 +415,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Group writes racing a delete of the same group (invite link create, send and revoke, label create and edit, star, subgroup create, rename, board defaults, member role change, ownership transfer, and board import into the group) no longer fail with a server error or, for board defaults, silently re-create the deleted group; they now answer "not found" (an unknown-parent error for a subgroup) and write nothing.
 - Clear the SonarCloud new-code security and reliability findings: confine the fuzz-baseline and pip-audit gate paths with `resolve_within`, and document the remaining taint-engine and aliased-`BaseCommand` false positives as narrow per-file criteria.
 
-<a id="security_3"></a>
+<a id="security_4"></a>
 
 ### Security
 - Changing or deleting another staff, superuser or site-admin account in the Django admin is now limited to superusers, a user who owns groups can no longer be deleted from the Django admin until ownership is transferred, and the admin API leaves a superuser account's activation, all-content access and password-change requirement to superusers.
@@ -409,7 +469,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Board admins can now create shareable board invite links from Board Settings → Members (`POST /api/v1/boards/{id}/invite-links/`): a link grants member, collaborator or viewer access, always expires after 1, 7 or 30 days, can be single-use, and a board can have up to 5 active links. On an open site a newcomer can sign up from the link and join; on an invite-only or closed site a shareable link only admits people who already have an account. Site admins get a new **Board Invites** tab in the admin panel, backed by `GET/DELETE /api/v1/admin/board-invite-links/`, to list and revoke every board's invites. Board invite rows gain an additive `use_count` field.
 - Group admins and site admins can now email an invite link straight to someone's address instead of copying it: an "Invite by email" section in the group's Invite links panel and in Site Admin → Invite Links sends a single-use link that expires in 7 days, shows an "Emailed" badge in the list, doesn't count against the shareable-link limits, and is revoked automatically if the mail server rejects the message. Operators can turn the feature off with `INVITE_EMAIL_ENABLED=false` (#731).
 
-<a id="changed_4"></a>
+<a id="changed_5"></a>
 
 ### Changed
 - The OpenAPI schema now says how far constraint-shaped fields are enforced. `Column.wip_limit` and `weight_limit` and the board's `enforce_wip_limits`, `enforce_wip_hard` and `enforce_weight_limits` are described as binding on the card move endpoint only. `Board.allowed_priorities` and `Group.default_board_member_role` are marked as not yet enforced, `Group.allowed_priorities` as advisory, and `Card.version` as checked only on move. A new Field Enforcement architecture page classifies every such field as binding, advisory, or scaffold. Descriptions only — no field, type, or behavior changed (#1077).
@@ -447,7 +507,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Product description updated across the README, docs landing page, Helm chart, OpenAPI metadata, and web app meta tags: Visiban is now described as an open-source Kanban board where every row is an entity and every move is on the record. The docs highlights list now covers 1.2 features (custom fields, MCP server, Trello import).
 - Added a pre-tag `:latest` drift guard to `scripts/release.sh`: it runs the existing `check-latest-tag-stability.sh` read-only before branching, and stops the release (with the registry repair commands) if `backend:latest`/`frontend:latest` is not on the newest stable release, instead of failing the tag pipeline after the tag is already pushed. `RELEASE_SKIP_LATEST_CHECK=1` bypasses it.
 
-<a id="fixed_4"></a>
+<a id="fixed_5"></a>
 
 ### Fixed
 - Disconnecting a connected sign-in account on the Settings page now asks a full-sentence confirmation naming the provider, and pressing Escape cancels it instead of leaving the page.
@@ -518,7 +578,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - CSV board export now lists a card's labels in a stable, alphabetical order instead of arbitrary database order.
 - Sample boards no longer place cards in a column that contradicts their title (customer success, hiring), and only the first column of each sample allows card creation.
 
-<a id="security_4"></a>
+<a id="security_5"></a>
 
 ### Security
 - Secret scanning now blocks on the working tree (`gitleaks-scan`) and on full git history of main (`gitleaks-history`), Semgrep blocks at High/Critical with expiring suppressions, `frontend-sast` is blocking, and the GitLab SAST and secret-detection components are pinned instead of floating on `@~latest`; the component's `secret_detection` report is now gated by `secret-detection-gate` (#1537).
@@ -577,12 +637,12 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 ### Added
 - Added a 7th try.visiban.com showcase board, "Sales Territory (Overlay)", demonstrating an enterprise overlay sales coverage model (primary AE plus overlay AE/SA specialists and an admin-only Account Director, shared across accounts with one deliberate coverage gap) alongside the existing Sales Territory board (#1412)
 
-<a id="changed_5"></a>
+<a id="changed_6"></a>
 
 ### Changed
 - The stable-vs-pre-release classification that decides whether a release tag updates `backend:latest`/`frontend:latest` is now a single, self-tested script (`scripts/classify-release-tag.sh`) instead of duplicated regex logic, and a new tag-pipeline check (`latest-tag-stability-check`) fails the pipeline if `:latest` on either registry ever drifts from the newest stable release again. `scripts/release.sh` also now states what the upcoming tag will do to `:latest` before anything is tagged or pushed.
 
-<a id="fixed_5"></a>
+<a id="fixed_6"></a>
 
 ### Fixed
 - OpenAPI schema for `POST /api/v1/auth/password/change/`, `/auth/password/reset/`, `/auth/password/reset/confirm/`, and `/auth/login/` now documents the real `{"detail": ...}`/`{"key": ...}` response instead of the request body's fields — a client generated from the published schema previously built the wrong response parser for these endpoints (#1408)
@@ -591,7 +651,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The swimlane label panel no longer turns transparent on hover, so cards scrolled underneath it no longer show through the lane name and field chips.
 - Fixed the `backend-manifest`/`frontend-manifest` CI jobs re-pointing `backend:latest`/`frontend:latest` (on both the GitLab registry and GHCR) at every pre-release tag's build, including alpha/beta/rc builds. An unpinned `docker pull` now keeps resolving to the last stable release; only a stable `vX.Y.Z` tag updates `:latest` (and `:MAJOR.MINOR`). A pre-release tag publishes only its own exact version tag.
 
-<a id="security_5"></a>
+<a id="security_6"></a>
 
 ### Security
 - Accepted the `braces` stack-exhaustion advisory (GHSA-vfj7-8cjw-p6xm) in `frontend/osv-scanner.toml` with an expiring ignore (until 2026-11-30), unblocking the `dep-scan-osv` gate. No patched release exists; `braces` is a dev-only, build-time transitive of Tailwind and is not shipped in the production bundle.
@@ -615,7 +675,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Number custom fields gain optional, display-only **number formatting**, for both card and swimlane fields: a **Prefix** and **Suffix** (up to 10 characters each, spaces kept — e.g. `$` or ` h`) and a fixed number of **Decimals** (0–10, with thousands grouping), set in a new **Format** block with a live preview in Board Settings. Values show formatted on the card face, card detail, hover peek and swimlane row chips (`$1,234.50`, `-$5.00`); the value editor keeps a plain number box with the prefix and suffix shown beside it. The stored value is unchanged — still the raw number string on the wire, in CSV and JSON exports, and in filters. The API change is additive: `number_prefix`, `number_suffix` (default `""`) and `number_decimals` (default `null`) on both custom field definition endpoints, their WebSocket events, and the JSON export's field schema (migration `0065`, nullable/defaulted columns only). Setting any of them on a non-number field is a `400`, and retyping a field away from number clears them (#1391).
 - Custom fields gain a **Multi-select** type, for both card and swimlane fields: pick any number of a field's choices from a searchable checklist that saves once when it closes. Values show as small chips (two on the card face, three on a swimlane row, with a `+N` overflow) and the filter bar matches cards holding any of the checked choices. Renaming or removing a choice keeps existing values as plain entries, listed under "No longer a choice" in the editor. The API change is additive: `field_type` accepts `"multi_select"` (migration `0064` is a no-op at the database level); the value stays a **string** on the wire — a canonical, deduplicated JSON array string in choice order such as `"[\"web\",\"ios\"]"` — and writes may also send an array of strings. Every entry must be a current choice or one already stored on that card or swimlane, and the encoded value is capped at 500 characters. CSV export joins entries with `"; "`. Enterprise `CUSTOM_FIELD_VALIDATORS` hooks and the `custom_field_value_changed` signals now see the JSON array string for multi-select fields. The `400` message for choices sent on a type that cannot carry them changes from "Only a dropdown field can have choices." to "Only a dropdown or multi-select field can have choices." Clients that do not know the type should render the value as plain text (#1391).
 
-<a id="changed_6"></a>
+<a id="changed_7"></a>
 
 ### Changed
 - Internal: `backend-schema-fuzz`'s accepted-failure baseline (`backend/schemathesis-baseline.json`) pruned from 41 to 12 entries — #1119 and #1123 closed without their schema-drift entries being removed, so two full-length `st run --baseline-update --baseline-prune` passes (different seeds) confirmed which entries no longer reproduce. Every surviving entry now documents why it's accepted in a `reason` field. No application behavior change (#1170)
@@ -637,7 +697,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - CI: scheduled CVE/OSV, Sonar and kaizen scans now share one nightly schedule, and a new opt-in deep schema-fuzz job runs there with its own issue filer (#1383).
 - Removed the Contributor License Agreement. Contributions are now accepted under the project's Apache 2.0 license on inbound=outbound terms (Section 5 of the license), documented in `CONTRIBUTING.md`; the default MR template's CLA checkbox is replaced by an Apache 2.0 acknowledgment.
 
-<a id="fixed_6"></a>
+<a id="fixed_7"></a>
 
 ### Fixed
 - Fixed a production Docker Compose deployment bug where the backend-init container could fail `collectstatic` with `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'` on a fresh install. The image never created `/app/staticfiles` before `docker-compose.prod.yml`'s named `staticfiles` volume mounted over it, so Docker seeded the new volume as `root:root` instead of the non-root service user — caught by the new `compose-prod-drill` CI job (#1152), which was the first time this path had ever actually executed end-to-end.
@@ -687,7 +747,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Saving your profile in Settings and then leaving the page within a second and a half no longer sends you back to the previous page after you've already moved on.
 - Resolve the five SonarCloud S9383 reliability findings in the custom-field value editor (floating `onCommit` promises) and add SonarCloud quality badges to the README.
 
-<a id="security_6"></a>
+<a id="security_7"></a>
 
 ### Security
 - Registration, profile updates, and admin-created accounts now refuse a username or email address that another account already uses to log in, so one account can no longer interfere with another account's email login.
@@ -715,12 +775,12 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 ## [1.2.0-alpha.2] — 2026-09-29
 
 
-<a id="changed_7"></a>
+<a id="changed_8"></a>
 
 ### Changed
 - `scripts/release.sh` now shows the release notes extracted from `CHANGELOG.md`'s `[Unreleased]` section — the same text that becomes the dated CHANGELOG entry and the GitLab Release page body — and asks for confirmation before touching any other file, right after creating the release branch. Aborting leaves the tree untouched (`git reset --hard`, back to `main`, release branch deleted). Non-interactive runs (used by the `/release` skill after the user has approved the notes in chat) pass `-y`/`--yes` or set `RELEASE_ASSUME_YES=1`; a non-TTY run without either now fails closed instead of shipping unreviewed notes. Mirrors the release-summary confirmation TruePPM's `scripts/release.sh` already had.
 
-<a id="fixed_7"></a>
+<a id="fixed_8"></a>
 
 ### Fixed
 - `scripts/release.sh` now bumps `helm/visiban/Chart.yaml`'s `appVersion` on every release, alongside the existing `helm/visiban/values.yaml` image tag pin. Previously it was never updated, so the `helm-publish` CI job's appVersion-vs-tag guard failed at tag time and no chart was published for that release — this affected `v1.2.0-alpha.1`, whose Helm chart was never published; the demo site at try.visiban.com deploys from this chart, so it stayed on the previous release until this fix.
@@ -799,7 +859,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The issue board lens now offers a **Pipeline (workflow)** column view in the toolbar and setup modal, rendering issues across Backlog → To Do → Doing → Review → Done. Each card shows why it landed where it did — the linked branch (Doing) and the open merge request that references or closes it (Review) — with the MR opening in a new tab.
 - The issue board lens gained native-board view comforts: collapse individual swimlanes or focus a single lane (both shareable via the URL), and a compact card-density toggle that strips cards to the essentials for an at-a-glance scan (persisted per user).
 
-<a id="changed_8"></a>
+<a id="changed_9"></a>
 
 ### Changed
 - Replaced Redis with [Valkey](https://valkey.io) — the BSD-3, Linux Foundation fork of Redis — as the Channels (WebSocket) and cache backend across Docker Compose (dev and production), CI, and the Helm chart (in-cluster service `<release>-valkey-primary`). Valkey is wire-compatible with Redis 7, so the `redis://` URL scheme and the `REDIS_URL`, `REDIS_CACHE_URL`, `REDIS_PASSWORD`, and `REDIS_PORT` environment variables are unchanged. The store holds only ephemeral channel-layer and cache data, so no data migration is required — see the upgrade guide.
@@ -858,7 +918,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - The experimental issue board lens now caches each repository's rendered board once and shares it across all board members (GitLab) instead of fetching per viewer, serving results stale-while-revalidate behind a single-flight lock so many members viewing the same board no longer multiply outbound GitHub/GitLab API calls. Responses now support conditional requests (`ETag`/`304`). GitHub reads stay scoped to each viewer's own token.
 - The issue board lens toolbar now folds like the board's on narrow screens: below the large breakpoint the card-layout toggle moves into a **Lens actions** menu instead of pushing the row into a sideways scroll. The lens also picks up the same keyboard shortcuts as the board — `F` toggles the filter row and `⌘⇧L` (`Ctrl+Shift+L`) switches card layout — so controls that look identical now behave identically.
 
-<a id="fixed_8"></a>
+<a id="fixed_9"></a>
 
 ### Fixed
 - Fixed real-time board updates silently stopping on connections idle for more than 5 seconds. `backend/requirements.txt` left the `redis-py` client unpinned, so fresh installs pulled redis-py 8.0.0, which enforces a 5-second socket read timeout on the block-forever `BZPOPMIN` that `channels-redis` uses in its receive loop — killing every idle WebSocket. `redis-py` is now pinned to `>=4.6,<6`.
@@ -950,7 +1010,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Fixed the OpenAPI schema for `CurrentUser.username` and `BoardUser.username` incorrectly declaring an ASCII-only `pattern`, even though the API has always accepted international usernames. Clients validating strictly against the published schema would reject legitimate non-ASCII usernames.
 - `scripts/wt prune` now reaps a merged worktree even when its branch's local tip never appears in `origin/main`'s history — a squash merge, an amend/rebase after the last push, or a default branch whose own history was rewritten after the merge landed all used to be reported as "commits NOT in origin/main" and kept forever, silently eating the WIP cap.
 
-<a id="security_7"></a>
+<a id="security_8"></a>
 
 ### Security
 - Patched known CVEs flagged by the scheduled dependency scan. Backend: `daphne` 4.1.2 → 4.2.2 (PYSEC-2026-213, PYSEC-2026-214), `cryptography` 46.0.7 → 48.0.1 (GHSA-537c-gmf6-5ccf), and a new `ujson>=5.13.0` floor — pulled transitively via `daphne`→`autobahn` — to clear GHSA-c38f-wx89-p2xg, GHSA-c8rr-9gxc-jprv, GHSA-wgvc-ghv9-3pmm, and GHSA-3j69-69wj-xqx2. Frontend: refreshed `frontend/package-lock.json` via `npm audit fix` to clear high-severity advisories in `form-data` (GHSA-hmw2-7cc7-3qxx) and `vite`/`launch-editor` (GHSA-fx2h-pf6j-xcff, GHSA-v6wh-96g9-6wx3), plus moderate/low advisories in `js-yaml`, `markdown-it`, `@babel/core`, and `esbuild` (#1069).
@@ -992,13 +1052,13 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 ---
 
 
-<a id="changed_9"></a>
+<a id="changed_10"></a>
 
 ### Changed
 - The group WebSocket channel's membership events were renamed from `membership.added` / `membership.updated` to `member.added` / `member.updated`, mirroring the board channel's `member.*` events so a single client socket layer handles both. This aligns the new-in-1.1 group real-time contract before it freezes at GA.
 - Docker Compose host ports are now overridable via `.env` (`DB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`, `KEYCLOAK_PORT`, `REDIS_PORT`) and the project name via `COMPOSE_PROJECT_NAME`, so a second Visiban checkout (or another project sharing the same default ports) can run side-by-side on one host without colliding. Vite's HMR client port follows `FRONTEND_PORT` automatically when the host port is remapped, and the browser-facing backend URL is now configurable via `VITE_API_URL` so the frontend on the secondary stack can call the remapped backend.
 
-<a id="fixed_9"></a>
+<a id="fixed_10"></a>
 
 ### Fixed
 - The Helm chart now deploys cleanly against v1.1: the OIDC env var name mismatch that silently broke OIDC SSO is corrected, the SMTP/email block is wired, the admin IP allowlist is exposed via `backend.settings.adminAllowedIPs`, and `secret.djangoSecretKey` rotations now take effect in the same `helm upgrade` invocation (a hook-managed bootstrap Secret lands before the migrate Job runs)
@@ -1031,7 +1091,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - WebSocket `GroupDetail` handler now processes `group.star_changed` events so group star state stays in sync across open sessions
 - Re-seeding demo boards after 2026-04-01 no longer produces an entirely past-dated set of card due dates — due dates are now anchored to today so upcoming and overdue cards appear correctly after any re-seed; the fixed anchor is preserved only for `--export` runs to keep committed sample-board snapshots git-stable
 
-<a id="security_8"></a>
+<a id="security_9"></a>
 
 ### Security
 - Patched three high-severity frontend dependency advisories found in the 1.1 pre-release audit: `axios` 1.15.0 → 1.17.0 (prototype-pollution MitM/SSRF, credential leak, ReDoS), `react-router-dom` 7.13.x → 7.17.0 (turbo-stream deserialization RCE, XSS, DoS), and `vitest` / `@vitest/coverage-v8` 3.2 → 4.1 (arbitrary file read/execute when the Vitest UI server is running). Transitive `brace-expansion` and `ws` advisories were also resolved. `npm audit` now reports zero vulnerabilities.
@@ -1060,7 +1120,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Added 1.1 upgrade-guide note covering pre-1.0 → 1.1 direct upgrades that need the `groups/0003_placeholder` reconciliation step before `migrate`, and an explicit irreversibility warning for `boards/0050` (`BoardExportLog` audit table — rollback drops audit rows).
 - Added query-count scale tests for `GET /api/v1/boards/{id}/cards/archived/` and `GET /api/v1/notifications/` to catch future N+1 regressions on those endpoints.
 
-<a id="changed_10"></a>
+<a id="changed_11"></a>
 
 ### Changed
 - Added `BoardRole` and `BoardOrSiteRole` type aliases in `frontend/src/types/index.ts` and replaced inline literal unions across `Board.role`, `BoardFull.current_user_role`, `Group.default_board_member_role`, `BoardMembership.role`, and `GroupInviteLink.role` so the four-role and five-role variants stay in lockstep.
@@ -1084,7 +1144,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Group write paths now broadcast on the group channel: `update_member` PATCH, group create/update/destroy, `board_defaults`, group label CRUD, star/unstar, and `JoinGroupView.post` (new-member arrival). GroupDetail and sidebar trees stay live without requiring a manual refresh.
 - `card.unarchived` broadcast now serializes inside the atomic block and registers the on_commit lambda with a plain dict, matching every other broadcast site in the codebase. The previous closure carried an ORM `Board` instance that ran serializer logic post-commit.
 
-<a id="fixed_10"></a>
+<a id="fixed_11"></a>
 
 ### Fixed
 - Replaced sub-12px text sizes with the design-system minimum (`text-xs`) in the navbar notification dropdown, board settings modal section headers and share URL, board view corner stats and Analytics "Beta" badge, filter bar `/` shortcut hint, swimlane column-insert affordance, and the `xs` Avatar variant.
@@ -1138,7 +1198,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - `manage.py benchmark` `_bench_full` no longer crashes with `AttributeError: 'WSGIRequest' object has no attribute 'query_params'`. The benchmark drives the endpoint through `APIClient` instead of constructing a raw `WSGIRequest` and invoking the serializer directly.
 - Fix double-deploy race and missing MAJOR.MINOR alias for docs.visiban.com on release tags — CI `docs-deploy` job is now the sole owner of mike deploys; `release.sh` no longer calls mike directly.
 
-<a id="security_9"></a>
+<a id="security_10"></a>
 
 ### Security
 - Strip `is_moderator` from `member.added` / `member.updated` WebSocket broadcasts when the subscriber is below admin role. The REST surface already filtered the field per #920; the broadcast surface now matches at the consumer layer.
@@ -1207,7 +1267,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - A new full-screen tour step type introduces the Space+drag panning hint without requiring a spotlight anchor on a specific element (#770)
 - Users can restart the onboarding tour at any time from Settings → Behavior or from the keyboard shortcuts overlay (#770)
 
-<a id="changed_11"></a>
+<a id="changed_12"></a>
 
 ### Changed
 - Documented WebSocket close code `4001` (unauthenticated) alongside the existing `4003` (unauthorized) in the WebSocket API reference. Behavior is unchanged.
@@ -1243,7 +1303,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - A new global search entry now sits in the Row 1 chrome (🔍 Search ⌘K) as a single source of truth — the duplicate Row 2 command-palette icon button is removed. The board filter bar gains a scope toggle ("This board" / "Everywhere") to the left of the search input; selecting "Everywhere" opens the command palette and persists the choice via `?scope=all` for link-sharing. The board search input shows the exact copy `Search cards on this board…`, disables itself while scope is Everywhere, and reveals a `Searching across all your boards` helper line beneath. The `? for shortcuts` hint text is removed from the toolbar (the `?` hotkey and the keyboard-icon button remain). `SingleSelectDropdown` grows an optional `triggerPrefix` prop so callers can render an icon inside the trigger without forking the component (#852)
 - Board toolbar Collapse is now a split button — clicking the primary label still toggles everything while the chevron opens a menu to hide or show only swimlanes, only columns, or everything. A new overflow kebab (`⋮`) at the right edge consolidates Export, Keyboard shortcuts, and Replay onboarding tour behind one entry point, reachable from anywhere with the `.` shortcut. On viewports below 1024 px the Layout toggle, Archived, Activity drawer, and Settings fold into the overflow menu so the toolbar degrades gracefully without hiding functionality; below 768 px the toolbar scrolls horizontally with the overflow kebab and connection status pinned to the right edge. Export now has a `⌘⇧E` / `Ctrl+Shift+E` shortcut.
 
-<a id="fixed_11"></a>
+<a id="fixed_12"></a>
 
 ### Fixed
 - `SelectDropdown` now supports full keyboard navigation: Arrow Down/Up open and navigate the list, Enter/Space select, Escape closes. The trigger has `role="combobox"`, the panel `role="listbox"`, and each option `role="option"` with `aria-selected`. All surfaces using `SelectDropdown` (board member role picker, card assignee, and more) benefit automatically.
@@ -1391,7 +1451,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Boards in nested groups where the user holds no group membership were similarly invisible and are now shown
 - The Recent Boards section failed to record a visit when navigating directly to a board URL due to a race condition between the visit recorder and the initial board list fetch; the ordering is now enforced so every direct-load visit is captured
 
-<a id="security_10"></a>
+<a id="security_11"></a>
 
 ### Security
 - Broadcast `member.removed` to active board WebSocket connections when a user's group membership is revoked, closing stale connections that were inherited solely through that group.
@@ -1444,7 +1504,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Added `docs/architecture/decisions.md` explaining the reasoning behind each technology choice. Tagged Generic OIDC, Analytics, and Staleness notifications as Beta in the documentation.
 - Add `TLS_MODE` env var for Docker production deployments with three modes: `letsencrypt` (default), `selfsigned` (self-signed cert for staging), and `none` (plain HTTP for air-gapped/internal networks). Add `FORCE_INSECURE_COOKIES` env var to allow Django secure cookie flags to be disabled for plain-HTTP deployments. Rename `init-letsencrypt.sh` to `init-prod.sh` (old script remains as a deprecation shim). Add Helm `backend.settings.forceInsecureCookies` value and document self-signed and no-TLS Kubernetes deployments. **Upgrade note:** the certbot service now requires `--profile letsencrypt` — existing deployments using `docker compose up -d` directly (not via `init-prod.sh`) must add the profile flag to maintain certificate auto-renewal.
 
-<a id="changed_12"></a>
+<a id="changed_13"></a>
 
 ### Changed
 - Documented the confirmed OSS/enterprise authentication boundary: generic OIDC (Keycloak, Okta, Authentik) is OSS; SAML 2.0 and SCIM directory sync are enterprise. Updated CLAUDE.md, authentication docs, and the open-core boundary reference accordingly.
@@ -1453,7 +1513,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Hardened Docker Compose and Helm deployment: multi-stage backend Dockerfile (removes gcc from final image), read-only containers with no-new-privileges, separate init service for migrations, PodDisruptionBudgets, pod anti-affinity, NetworkPolicy templates, default ingress annotations for WebSocket timeouts and upload limits. Added Kubernetes quickstart guide, health check endpoint docs, SMTP configuration reference, and ingress annotation documentation.
 - API documentation corrections across authentication, boards, cards, and groups endpoints — fields, permissions, and response examples updated to match current implementation.
 
-<a id="fixed_12"></a>
+<a id="fixed_13"></a>
 
 ### Fixed
 - Bumped `cryptography` from 46.0.6 to 46.0.7 to resolve CVE-2026-39892 (buffer overflow affecting Python 3.11+). Added enterprise URL extension point in `visiban/urls.py` and enterprise settings include hook in `visiban/settings.py` so the enterprise package can register additional routes and override settings without modifying OSS files.
@@ -1516,7 +1576,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - In-app notification bell in the navbar shows unread count badge, lists recent notifications, and navigates to the relevant board or card on click. Board-invite notifications are sent when a member is added. Archived-card deep-links from notifications now show a contextual "This card has been archived" message instead of a generic "Card not found" banner.
 - Add `sonar-project.properties` to suppress confirmed false positives (test passwords, CI credentials, seed data PRNG, migration complexity).
 
-<a id="changed_13"></a>
+<a id="changed_14"></a>
 
 ### Changed
 - Upgrade Django 5.1 → 5.2 LTS and bump djangorestframework, channels, channels-redis, django-cors-headers, django-filter, and django-environ to their latest compatible releases.
@@ -1525,7 +1585,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Redesign group creation modal: close by default after creation, show inline subgroup creation for top-level groups, and close immediately for subgroup creation.
 - Reorganized the board toolbar into three semantic zones (view navigation, board controls, utilities/status), reducing visual clutter from 5 dividers to 2. Converted keyboard shortcuts and settings buttons to icon-only with tooltips, moved Archived toggle next to Filters, and removed the permanent "Space + drag to pan" hint (now in the keyboard shortcuts overlay). Added a reusable Tooltip component.
 
-<a id="fixed_13"></a>
+<a id="fixed_14"></a>
 
 ### Fixed
 - Invite link join flow no longer requires a second click — authenticated users are joined automatically on arrival; OAuth users are joined immediately after provider redirect without landing on the Dashboard first; password login/register users are joined automatically when returned to the join page (#433)
@@ -1647,7 +1707,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - WebSocket connections in the production Docker Compose stack are now reliable — nginx renders its config from a template at startup (no pre-generated host file required) and uses a proper `connection_upgrade` map, so real-time board updates are delivered correctly without manual setup steps.
 - Real-time board updates (card moves, column changes) are now delivered correctly to all connected users in production Docker deployments — the WebSocket no longer falls back to `localhost` when the app is served from a non-localhost origin.
 
-<a id="security_11"></a>
+<a id="security_12"></a>
 
 ### Security
 - Harden auth surface: reject PATs for deactivated users, enforce Django password validators on password change and admin user creation, fix X-Forwarded-For trust model in admin IP middleware, add explicit login brute-force rate limits.
@@ -1709,7 +1769,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Enforce case-insensitive username uniqueness — a PostgreSQL functional index now prevents `Kelly` and `kelly` from coexisting. Existing collisions are resolved automatically by the migration (winner keeps username, losers pick a new one via a non-dismissable modal on next login). A new `POST /api/auth/choose-username/` endpoint lets affected users (and API/PAT clients) set a new username.
 - Users now receive a notification when they are added to a board — the notification appears in the bell dropdown and respects a new "Board invites" preference in Settings → Notifications (default: on)
 
-<a id="changed_14"></a>
+<a id="changed_15"></a>
 
 ### Changed
 - CI default job setting changed from `interruptible: true` to `interruptible: false` — main-branch pipelines were being silently canceled when two MRs landed in quick succession; `workflow: auto_cancel: on_new_commit: interruptible` preserves the optimisation on feature branches for any job that opts in
@@ -1733,7 +1793,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - New `ux-design` agent proposes concrete UI layout, component composition, interaction flow, and state handling before implementation — runs on Opus with 3 parallel Sonnet sub-agents for research; workflow order is now `architect` → `ux-design` → implement → `ux-review`
 - Changelog workflow now uses fragment files in changelog.d/ instead of direct CHANGELOG.md edits — eliminates merge conflicts between concurrent branches
 
-<a id="fixed_14"></a>
+<a id="fixed_15"></a>
 
 ### Fixed
 - Site-wide invite links (`vbnl_…`) now correctly route through registration — `JoinPage` detects the `vbnl_` prefix, stores the token in `sessionStorage`, and redirects to the register page; `LoginPage` reads and submits it on registration then clears it from storage
@@ -1796,7 +1856,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - `BoardViewSet.perform_create` now wraps board, membership, column, and swimlane creation in `transaction.atomic()` — previously a failure during swimlane creation left orphaned board and column records in the database (#419)
 - Invite link join flow no longer requires a second click — authenticated users are joined automatically on arrival; OAuth users are joined immediately after provider redirect without landing on the Dashboard first; password login/register users are joined automatically when returned to the join page (#433)
 
-<a id="security_12"></a>
+<a id="security_13"></a>
 
 ### Security
 - `delete_attachment` now enforces the same ownership gate as `delete_comment` — members can only delete their own attachments unless they have the moderator entitlement; previously any member-role user could delete attachments uploaded by other members (#378)
@@ -1836,7 +1896,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Icons added for the four new board templates (Content Production, Hiring & Recruiting, Legal & Compliance, Infrastructure & DevOps) in the Create Board modal template picker
 - Demo seed data richly expanded: all 10 board templates now have 30–54 cards each (up from 11–14), with varied movement histories (stage skipping and occasional backtracks), full card content (descriptions, checklists, comments, labels, due dates, weights, assignees), and a standalone `generate_seed_data.py` script to regenerate all JSON files without requiring a Django environment
 
-<a id="fixed_15"></a>
+<a id="fixed_16"></a>
 
 ### Fixed
 
@@ -1878,7 +1938,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Analytics heatmap now shows dwell-time data across all period views (7d, 30d, 90d) — cards that entered a column before the selected window were previously excluded entirely, causing those periods to show dashes; entry time is now capped at the window start so active cards always contribute
 - Analytics stall detection now uses the board's `staleness_threshold_days` setting to decide when a card is stalled, instead of the selected period length — previously 7d incorrectly flagged every unmoved card as stalled regardless of the configured threshold
 
-<a id="changed_15"></a>
+<a id="changed_16"></a>
 
 ### Changed
 
@@ -1918,7 +1978,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Card detail side panel now carries `role="complementary"` for landmark navigation (#296)
 - Interactive elements across the board UI (cards, column collapse/edit buttons, swimlane collapse/edit buttons, navbar bell/user/sign-out, bulk action toolbar buttons) now show a `focus-visible` ring on keyboard focus and suppress the ring on mouse interaction (#269, #298)
 
-<a id="changed_16"></a>
+<a id="changed_17"></a>
 
 ### Changed
 
@@ -1929,7 +1989,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - WIP and weight limit enforcement is now **on by default** for newly created boards — existing boards are unchanged; only boards created after this release will have enforcement enabled automatically (#307)
 - Column header WIP over-limit stat now uses text color only (`text-red-400 font-semibold`), matching the weight over-limit treatment — removes the inconsistent filled background that appeared when both stats were shown simultaneously (#268)
 
-<a id="fixed_16"></a>
+<a id="fixed_17"></a>
 
 ### Fixed
 
@@ -1993,7 +2053,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Docs: `docs/api/cards.md` — documents that `GET /api/boards/{id}/cards/` returns all cards without pagination; `docs/api/authentication.md` documents `GET /api/auth/me/`, `PATCH /api/auth/me/`, and `GET /api/auth/site-config/`; `docs/api/boards.md` documents `staleness_threshold_days` and `allowed_priorities` fields (#256)
 - Docs: Card Archiving, Demo Data, and Secret Rotation pages now appear in the docs sidebar — they existed but were missing from the mkdocs nav; fix broken `../administration/` link in the features index
 
-<a id="changed_17"></a>
+<a id="changed_18"></a>
 
 ### Changed
 
@@ -2006,7 +2066,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - `getSiteConfig` return type now includes `registration_mode` — the field was returned by the API but omitted from the TypeScript return type (#256)
 - Removed `NotificationPrefs` TypeScript interface and `DEFAULT_NOTIFICATION_PREFS` constant — field names did not match the backend (`card_assigned` vs `notif_card_assigned`), and `notification_prefs` was never a User field on the API (#256)
 
-<a id="fixed_17"></a>
+<a id="fixed_18"></a>
 
 ### Fixed
 
@@ -2025,7 +2085,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - API docs: user search query parameter (`?search=`), rate limit (30 req/min), OAuth providers response shape, and change-password request body corrected to match the live API (#286, #279)
 - `seed_demo_data` production guard (`DEBUG=False` → `CommandError`) is verified correct and covered by tests
 
-<a id="security_13"></a>
+<a id="security_14"></a>
 
 ### Security
 
@@ -2069,7 +2129,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Role picker descriptions updated for accuracy: Collaborator is now clearly described as "can comment and upload files — cannot create or move cards"; Viewer is now "read-only — cannot comment or upload"; these descriptions appear in board settings and the board members panel (#246)
 - Group Admin role now shows a contextual tooltip explaining that Group Admin automatically grants board-admin rights on all boards in the group — helping team leads understand the recommended role to assign (#246)
 
-<a id="changed_18"></a>
+<a id="changed_19"></a>
 
 ### Changed
 
@@ -2084,7 +2144,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - CI: added `backend-sast` (bandit, medium+ severity) and `frontend-sast` (eslint-plugin-security) jobs to the security stage; both run on MR pipelines and on `main` when relevant files change
 - `CLAUDE.md`: added secure coding guidelines covering ORM-only queries, boundary validation, secret generation, IDOR prevention, and `dangerouslySetInnerHTML` restrictions
 
-<a id="fixed_18"></a>
+<a id="fixed_19"></a>
 
 ### Fixed
 
@@ -2170,7 +2230,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Collapsed column cells now pulse with a blue highlight and show the filter match count when a search or filter is active and matching cards are hidden inside — so results are visible without expanding every column
 - Empty board cells (no cards, not adding) now show a dashed border to visually communicate the drop zone; `+ Add card` button uses a lighter style in empty cells vs. non-empty cells (#200)
 
-<a id="changed_19"></a>
+<a id="changed_20"></a>
 
 ### Changed
 
@@ -2202,7 +2262,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Frontend UI conventions moved from the root `CLAUDE.md` into `frontend/CLAUDE.md` alongside the code they govern
 - `docs-deploy` CI job no longer fires automatically on version tag pushes — docs are deployed by `scripts/release.sh` directly via `mike deploy`; the CI job is retained as a manual recovery tool only
 
-<a id="fixed_19"></a>
+<a id="fixed_20"></a>
 
 ### Fixed
 
@@ -2228,7 +2288,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 
 ## [1.0.0-rc.4] — 2026-03-14
 
-<a id="fixed_20"></a>
+<a id="fixed_21"></a>
 
 ### Fixed
 
@@ -2237,7 +2297,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - `nginx/app.conf.template` (production Docker Compose) was missing the `/_allauth/` proxy block; OAuth login and logout callbacks would return 404 in production; the block is now present and matches the Helm nginx configmap
 - `docker-compose.prod.yml` was missing `REDIS_CACHE_URL`; Django defaulted to `redis://localhost:6379/1` which is unreachable inside the container, causing the health check to fail with a 500 on startup
 
-<a id="changed_20"></a>
+<a id="changed_21"></a>
 
 ### Changed
 
@@ -2306,7 +2366,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - **Board Settings** modal extended with three tabs: **Members** (view members and manage roles; inline remove confirmation; role descriptions on hover — admin only for edits), **Invite** (typeahead user search, staged invite list with per-user role picker — admin only), and **Data** (existing CSV/JSON export); the separate Members button is replaced by a unified Settings button visible to all roles
 - `GET /api/users/?search=<query>` endpoint for authenticated user search (name/email/username), used by the Invite tab typeahead
 
-<a id="changed_21"></a>
+<a id="changed_22"></a>
 
 ### Changed
 
@@ -2320,7 +2380,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - GitLab project now requires a passing pipeline before any MR can be merged (`only_allow_merge_if_pipeline_succeeds`); documented in `CLAUDE.md`
 - All native `<select>` dropdowns replaced with a consistent custom `SelectDropdown` component matching the board filter bar style: dark `bg-slate-800` trigger with chevron, `bg-slate-800 border-slate-600 rounded-lg` menu panel, hover-highlighted items, and 3D engraved separators between every adjacent item; separators are automatic — no per-option config needed; board filter bar dropdowns (`SingleSelectDropdown`, `CheckboxDropdown`) updated to match; Label filter shows “No labels on this board” when the board has none; separator style and pattern documented in `CLAUDE.md` for future dropdowns; affects board member role selects, group member role selects, default board member role, invite link role/expiry, card assignee, and the timezone setting (#156)
 
-<a id="fixed_21"></a>
+<a id="fixed_22"></a>
 
 ### Fixed
 
@@ -2418,7 +2478,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Docs: updated API docs (boards.md) with export and import endpoints, including `group_id` parameter for group-targeted imports
 - Docs: updated RBAC permission table with export, import, bulk operations, and analytics CSV export permissions
 
-<a id="changed_22"></a>
+<a id="changed_23"></a>
 
 ### Changed
 
@@ -2429,7 +2489,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Analytics CSV export button restricted to admin and site_admin roles (closes #68)
 - CI pipeline optimized: path-based job skipping (backend/frontend changes only trigger relevant jobs), DAG scheduling with `needs: []` for parallel stage execution, `node_modules/` cached alongside npm download cache
 
-<a id="fixed_22"></a>
+<a id="fixed_23"></a>
 
 ### Fixed
 
@@ -2468,7 +2528,7 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - Column trash zone: dragging a column to the right edge reveals a red "Delete" drop target; dropping shows a confirmation dialog with the card count before deleting (closes #23)
 - Self-hosting docs: backup/restore guide and upgrade instructions for production deployments (closes #67)
 
-<a id="fixed_23"></a>
+<a id="fixed_24"></a>
 
 ### Fixed
 
@@ -2500,14 +2560,14 @@ Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANG
 - CI dependency caching: `.npm-cache` template (keyed on `package-lock.json`) applied to all four frontend jobs; `.pip-cache` template (keyed on `requirements.txt`) applied to all four backend jobs — eliminates redundant downloads on warm runs
 - Upgraded vulnerable dependencies: Django 5.1.4→5.1.15, django-allauth 65.3.0→65.14.1, requests 2.32.3→2.32.4, cryptography 44.0.2→46.0.5 (fixes 21 CVEs flagged by pip-audit)
 
-<a id="fixed_24"></a>
+<a id="fixed_25"></a>
 
 ### Fixed
 
 - SAST findings: `getCookie` in `api/client.ts` inlined as a literal regex (removes `new RegExp(name)` dynamic construction, resolves `detect-non-literal-regexp`); `CardDetail.tsx` mention regex and `LoginPage.tsx` password comparison annotated with `// nosemgrep` — both are false positives (hyphen at end of character class is literal, not a range; client-side form validation has no timing-attack surface)
 - "Due today" filter matched nothing in non-UTC timezones — `due_date` (a YYYY-MM-DD string) was parsed by `new Date()` as UTC midnight, causing an off-by-one day error compared to the local-timezone midnight; filter now compares date strings directly (closes #62)
 
-<a id="changed_23"></a>
+<a id="changed_24"></a>
 
 ### Changed
 
@@ -2534,7 +2594,7 @@ UX polish release — @mention comments, notification deep-links, empty state pr
 - Empty state prompts on board — centred message + "Add first column" button when no columns exist; "Add first swimlane" button when no swimlanes exist; dashed drop-target placeholder in empty cells during drag (closes #51)
 - Collapsed columns now span the full board height and display per-swimlane card counts; column header continues to show the aggregate total (closes #55)
 
-<a id="fixed_25"></a>
+<a id="fixed_26"></a>
 
 ### Fixed
 
@@ -2573,7 +2633,7 @@ First public beta release.
 - `CHANGELOG.md` — this file
 - MkDocs documentation site with feature pages, RBAC pages, API authentication guide, and architecture overview
 
-<a id="fixed_26"></a>
+<a id="fixed_27"></a>
 
 ### Fixed
 
@@ -2640,7 +2700,7 @@ First public beta release.
 - Card creation recorded as first entry in movement history
 - Apache 2.0 license
 
-<a id="fixed_27"></a>
+<a id="fixed_28"></a>
 
 ### Fixed
 

@@ -121,7 +121,7 @@ Use **Age** when you want to find current bottlenecks. Use **Throughput** when y
 
 ### CSV export
 
-Click **Export CSV** to download the heatmap data as a comma-separated file for use in spreadsheets. The export includes all active columns, the velocity column, and a stalled card count per swimlane. The export button is only visible to **admin** and **site_admin** users.
+Click **Export CSV** to download the heatmap data as a comma-separated file for use in spreadsheets. The export includes all active columns, the velocity column, and a stalled card count per swimlane. A swimlane or column name that contains a comma, a quote or a line break is quoted, and a name that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front so a spreadsheet reads it as text. The export button is only visible to **admin** and **site_admin** users.
 
 ### API reference
 

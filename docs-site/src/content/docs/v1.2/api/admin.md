@@ -227,6 +227,8 @@ guide.
 
 ### `PATCH /api/v1/admin/email-settings/`
 
+*(1.2.1+)* **Permission:** superuser only. A site admin who is not a superuser (including one with all-content access) receives `403 Forbidden`; `GET` stays open to every site admin.
+
 Accepts any subset of `config_source`, `host`, `port`, `username`, `password`, `use_tls`,
 `use_ssl`, `from_email`, `timeout`.
 
@@ -250,6 +252,8 @@ existing value writes no row.
 ### `POST /api/v1/admin/email-settings/test/`
 
 Sends a test email using the configuration currently in effect and reports the result.
+
+Available to any site admin. It changes no settings and accepts no server overrides.
 
 **The recipient is always the requesting admin's own email address.** It cannot be
 supplied in the request body — an admin-gated endpoint that delivered to an arbitrary
@@ -451,13 +455,15 @@ Update a user's account flags. Site admin only.
 |---|---|---|
 | `is_active` | boolean | `false` deactivates the account (blocks login without deleting data). Cannot deactivate your own account. Only a superuser can change `is_active` on a superuser account. |
 | `is_site_admin` | boolean | Grant or revoke admin panel access. Cannot demote yourself. Cannot demote the last active admin. |
-| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](/v1.2/administration/site-admins/). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
+| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. *(1.2.1+)* Only a superuser can grant it, on any account; any site admin can revoke it from an account that is not a superuser. A grant by anyone else returns `400`. Setting `true` on an account that already has it changes nothing and is not refused, except that the superuser-account rule still applies. Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](/v1.2/administration/site-admins/). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
 | `has_completed_tour` | boolean | Reset (`false`) to re-show the onboarding tour to this user on next login |
 | `must_change_password` | boolean | `true` forces a password reset on next login. Only a superuser can change this on a superuser account (`400` otherwise). |
 
 > **Added in 1.2**
 
-Setting `is_active: false` also deletes the user's personal access tokens and API auth token (so they do not come back on reactivation) and revokes the user's pending invite links exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate): unused site invite links, pending board invites and active, unused group invite links (each affected board and group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled (each affected board receives a `board.updated` event). Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer (links where they are still a group admin by membership are kept). Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role (each affected board receives a `board.updated` event). Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
+Setting `is_active: false` also deletes the user's personal access tokens and API auth token and, *(1.2.1+)*, ends their browser sessions (so none of them comes back on reactivation) and revokes the user's pending invite links exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate): unused site invite links, pending board invites and active, unused group invite links (each affected board and group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled (each affected board receives a `board.updated` event). Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer (links where they are still a group admin by membership are kept). Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role (each affected board receives a `board.updated` event). Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
+
+*(1.2.1+)* Setting `is_active: true` on a deactivated account also ends any browser session it still has, so the user signs in again.
 
 > **Added in 1.2**
 
@@ -473,6 +479,7 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 | Status | Body | When |
 |---|---|---|
 | `400 Bad Request` | `{"detail": "..."}` | Invalid field value, or attempting to demote yourself / the last active site admin, or to set `is_site_admin: false` on a superuser (remove superuser status first; the body carries both `detail` and an `is_site_admin` field error). |
+| `400 Bad Request` | `{"can_access_all_content": ["Only a superuser can grant all-content access."], "detail": "Only a superuser can grant all-content access."}` | *(1.2.1+)* Caller is not an active superuser and set `can_access_all_content: true` on an account that does not have it. Nothing in the request is applied. |
 | `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
 | `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller attempted to set `is_active: false` on a user who owns one or more boards. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation. |
 
@@ -480,7 +487,7 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 
 Deactivate a user account and transfer ownership of any boards they own to other members.
 
-Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](/v1.2/api/boards/#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](/v1.2/api/groups/) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled, and each affected board receives a `board.updated` event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x), #1939).
+Deactivation also deletes the user's personal access tokens and API auth token, *(1.2.1+)* ends their browser sessions, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](/v1.2/api/boards/#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](/v1.2/api/groups/) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled, and each affected board receives a `board.updated` event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x), #1939).
 
 **Permission:** `IsSiteAdmin`. Cannot deactivate your own account. Only a superuser can deactivate a superuser account (`400`).
 
@@ -539,7 +546,7 @@ If a `transfers` item is malformed (missing or non-integer `board_id` or `transf
 
 ### `POST /api/v1/admin/users/{id}/clear-lockout/`
 
-Clear the target user's per-account login lockout early (#1203). The per-account `login_failed` lockout (5 failed login or password-change attempts / 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) normally expires on its own; this endpoint gives a site admin a way to lift it immediately, for the case where a user can't wait it out and either can't complete a password reset (the other early-recovery path, which clears the lockout automatically) or hasn't needed to change their password at all.
+Clear the target user's per-account login lockout early (#1203). The per-account `login_failed` lockout (5 failed login, password-change or password-confirmation attempts / 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) normally expires on its own; this endpoint gives a site admin a way to lift it immediately, for the case where a user can't wait it out and either can't complete a password reset (the other early-recovery path, which clears the lockout automatically) or hasn't needed to change their password at all.
 
 **Permission:** `IsSiteAdmin`. Only a superuser can clear the lockout of a superuser account (`400` otherwise).
 
