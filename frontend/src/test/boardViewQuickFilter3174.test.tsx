@@ -357,6 +357,21 @@ describe('BoardView — column stale quick filter (#3174)', () => {
     expect(shownSet()).toBe('none')
   })
 
+  it('shows a hidden lane while it holds a stale match, and hides it again on clear (#3652)', async () => {
+    localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenSwimlaneIds: [21] }))
+    const lane = makeBoard().swimlanes[0]
+    const user = userEvent.setup()
+    renderBoard({
+      swimlanes: [lane, { ...lane, id: 21, uid: 'laneuid00021', name: 'Customer B', position: 1 }],
+      cards: CARDS.map((c) => (c.id === 1 ? { ...c, swimlane: 21 } : c)),
+    })
+    expect(screen.queryByTestId('swim-21')).toBeNull()
+    await user.click(countButton('Col 10'))
+    expect(screen.getByTestId('swim-21')).toHaveAttribute('data-filtered', '1,2')
+    await user.click(screen.getByRole('button', { name: 'Clear filter: stale cards in Col 10' }))
+    expect(screen.queryByTestId('swim-21')).toBeNull()
+  })
+
   it('drops the quick filter when its column no longer exists, and does not bring it back', async () => {
     const user = userEvent.setup()
     const view = renderBoard()

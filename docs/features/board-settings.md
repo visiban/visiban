@@ -53,6 +53,7 @@ What decides this: this board's lock if set, otherwise each person's own switch.
 Every column header also shows its stale count to everyone, in amber, while the column holds a stale card: "1 stale card", "3 stale cards", or "3 stale cards, 1 shown" while your filters hide some (a done column never shows one).
 
 - Select it to show that column's stale cards at once; a **Stale in Review** chip appears in the toolbar, and its × or Escape clears it.
+- A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
 - On a collapsed column the count takes the strip's one status glyph only when no WIP or entry glyph needs it, and is always part of the strip's accessible name.
 
 | Column | Meaning |
