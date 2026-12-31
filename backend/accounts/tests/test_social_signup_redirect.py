@@ -13,6 +13,7 @@ from django.test import Client, RequestFactory, TestCase
 
 from accounts.models import User
 from allauth.account.models import EmailAddress
+from allauth.core.context import request_context
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.internal.flows.signup import (
     get_pending_signup,
@@ -77,7 +78,9 @@ class ProcessAutoSignupEmailTriggerTests(TestCase):
         sociallogin = _make_sociallogin("collide@example.com")
         req = RequestFactory().get("/accounts/github/login/callback/")
 
-        auto_signup, resp = process_auto_signup_email(req, sociallogin)
+        # As AccountMiddleware does: allauth is told "mandatory" with no request (#3647).
+        with request_context(req):
+            auto_signup, resp = process_auto_signup_email(req, sociallogin)
 
         self.assertFalse(auto_signup)
         self.assertIsNone(resp)  # None means "fall through to redirect_to_signup", not a direct response.
@@ -87,7 +90,9 @@ class ProcessAutoSignupEmailTriggerTests(TestCase):
         self.assertEqual(sociallogin.email_addresses, [])  # provider genuinely returned no email
         req = RequestFactory().get("/accounts/github/login/callback/")
 
-        auto_signup, resp = process_auto_signup_email(req, sociallogin)
+        # As AccountMiddleware does: allauth is told "mandatory" with no request (#3647).
+        with request_context(req):
+            auto_signup, resp = process_auto_signup_email(req, sociallogin)
 
         self.assertFalse(auto_signup)
         self.assertIsNone(resp)
@@ -100,7 +105,9 @@ class ProcessAutoSignupEmailTriggerTests(TestCase):
         sociallogin = _make_sociallogin("brand-new@example.com")
         req = RequestFactory().get("/accounts/github/login/callback/")
 
-        auto_signup, resp = process_auto_signup_email(req, sociallogin)
+        # As AccountMiddleware does: allauth is told "mandatory" with no request (#3647).
+        with request_context(req):
+            auto_signup, resp = process_auto_signup_email(req, sociallogin)
 
         self.assertTrue(auto_signup)
         self.assertIsNone(resp)
