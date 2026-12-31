@@ -73,6 +73,7 @@ A group has an optional short **description**, shown under its name. Admins clic
     - An input opens under the group's subgroups: <kbd>Enter</kbd> creates and stays for the next sibling, <kbd>Tab</kbd> indents under the group you just created, <kbd>Esc</kbd> finishes. New rows are tinted and tagged **Created**.
     - At level 6 <kbd>Tab</kbd> is ignored and the row says "Level 6 of 6 · limit". A group cannot be added under a row at level 6.
     - If the server refuses a name, your text stays and the reason shows under the input.
+- **Import:** the **Import** button at the top opens the same dialog as on [Home](navigation.md#home), for a board file or a [group export](export-import.md#export-a-group-of-boards), which becomes a new top-level group. It is also **Import board** in the command palette.
 - **Keyboard:** see [Keyboard shortcuts](keyboard-shortcuts.md#groups-page).
 - **Live updates:** while a group is selected, a rename, a health change, a new subgroup under it, a deletion or a star you make elsewhere shows up without a reload. Changes to groups you have not selected appear the next time the page loads.
 - **Command palette:** <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) finds groups too, listed above boards with their path, health and board count. Press <kbd>Tab</kbd> to show only groups.
@@ -83,9 +84,10 @@ A group has an optional short **description**, shown under its name. Admins clic
     - The wide layout reads the same address (`?group=` is the selected group, else `?in=`) and writes `?group=` when you pick a row, so resizing between phone and wide keeps your place.
     - Search looks across every level and shows where each match lives.
     - The bar at the bottom starts a **New group** at the top level, or **New subgroup in** the group you are in if you administer it.
+    - **Import** sits beside the page title at the top level only.
     - Rows are 56 px tall and every control is at least 44 px.
 - **Read-only view:** if you administer no group, a banner says what is missing (creating subgroups, placing boards and moving groups need a group admin) and links to a group page where you can see its admins. There is no I'm admin filter, no Admin chip and no subgroup, board or settings action. **New group** stays: any signed-in user can start a top-level group.
-- **First run, loading and errors:** with no groups, the page explains what groups are and offers **Create your first group**.
+- **First run, loading and errors:** with no groups, the page explains what groups are and offers **Create your first group** and **Import**.
 
     While loading, placeholder rows keep the tree's columns so nothing jumps. If the load fails you get **Retry** and **Back to Home**, never the empty state. A search with no match offers **Clear search**, and group admins also get **Create**.
 

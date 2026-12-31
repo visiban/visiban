@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { Group, User } from "../../../types";
 import { Button, FilterPill } from "../../Page";
@@ -51,7 +51,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
  * hardware Back button and a shared link both work. The wide-screen tree,
  * with its columns and keyboard model, is not rendered here.
  */
-export default function GroupsPhoneDrillDown({ user, groups, loading = false, canCreateTop, onStar, onCreate, mayMove, onMove }: {
+export default function GroupsPhoneDrillDown({ user, groups, loading = false, canCreateTop, onStar, onCreate, mayMove, onMove, importAction }: {
   user: User;
   groups: Group[];
   /** First load: the same heading, search, chips (no counts) and 56 px skeleton rows, so nothing jumps when data lands. */
@@ -64,6 +64,8 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
   /** Move to… sheet (#3031, artboard 6): shown when `mayMove` allows it. */
   mayMove?: (group: Group) => boolean;
   onMove?: (group: Group) => void;
+  /** The page's Import button, shown in the top level's title row. */
+  importAction?: ReactNode;
 }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -151,9 +153,12 @@ export default function GroupsPhoneDrillDown({ user, groups, loading = false, ca
     // #3217: a bottom-padded frame (GroupsPage main, `pb-[max(1.25rem,inset)]`) sits below a sticky bar's containing block, so the bar would float one
     // frame padding above the screen bottom. The create bar owns the inset, so the root extends over the frame's padding when it shows one, and the bar's sticky offset is the same negative amount (a scroll container's padding insets the sticky view rectangle).
     <div className={`flex flex-col gap-3 flex-1 min-h-0${canAddHere ? " -mb-[max(1.25rem,env(safe-area-inset-bottom))]" : ""}`}>
-      <div className="flex items-center gap-1 -mx-1">
+      {/* A fixed floor: Import lands with the list, and the row must not grow under the search field (#3441). */}
+      <div className="flex items-center gap-1 -mx-1 min-h-11">
         {level && <button type="button" aria-label="Back" onClick={back} className={`${TOUCH} text-fg`}><Chevron dir="left" /></button>}
         <h2 ref={headingRef} tabIndex={-1} className="flex-1 min-w-0 break-words text-lg font-semibold text-fg focus:outline-none px-1">{level ? level.name : "Groups"}</h2>
+        {/* #3441: at the top level only; an import creates a new top-level group, never one inside this level. */}
+        {!level && importAction && <span className="shrink-0 px-1">{importAction}</span>}
       </div>
       {level && (
         <nav aria-label="Group path" className="flex flex-wrap items-center text-xs text-fg-secondary">

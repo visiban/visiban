@@ -890,7 +890,7 @@ def fork_time(runner, cwd, branch):
     rebase keeps author time while rewriting committer time, and an origin-only branch (or another clone)
     has no reflog, so each term covers a case the other misses. Both miss an origin-only branch whose author
     dates were reset by a rewrite (`rebase --ignore-date`, `commit --amend --reset-author`, a `reset --soft`
-    squash): its bound is then the rewrite time (docs/maintainers/cost-ledger.md, known limits). It is never the merge base: a
+    squash): its bound is then the rewrite time (docs/maintainers/cost-ledger-internals.md, known limits). It is never the merge base: a
     branch that merged the default branch to refresh a stale base has a merge base newer than its own
     implementer's work. The branch name is untrusted (the forge's): it becomes a
     `refs/...` argument, never an option."""

@@ -103,7 +103,7 @@ function changeAnnouncement(change: WebhookChangedPayload, subs: readonly Webhoo
 function countChanged(prev: readonly WebhookSubscription[] | null, next: readonly WebhookSubscription[]): number {
   if (!prev) return 0;
   // Failing or not, not how many failures: the live event announces only the
-  // first failure (docs/api/websockets.md), so a webhook that keeps failing
+  // first failure (docs/api/websocket-events-access.md), so a webhook that keeps failing
   // must not count as changed on every reconnect (#2403).
   const sig = (s: WebhookSubscription) => `${s.enabled}|${s.consecutive_failures > 0}|${s.disabled_reason}|${s.url_display}|${s.event_types.join(",")}|${s.secret_rotated_at}`;
   const before = new Map(prev.map((s) => [s.id, sig(s)]));

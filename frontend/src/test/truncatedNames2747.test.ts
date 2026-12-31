@@ -181,7 +181,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/AttentionStrip.tsx': 3, // the item's title and reason, both in full in the button's own `title` and in the list; the phone button is app copy (#1358)
   'components/Board/BoardCell.tsx': 1, // aria-hidden hint
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
-  'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
+  'components/Board/ChildrenModeView.tsx': 1, // drag overlay, transient
   'components/Board/ColumnHeader.tsx': 5, // per-pointer header clips with the focus tooltip, and app copy
   'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
   'components/Board/ColumnFilterChip.tsx': 1, // the column header shows the full column name

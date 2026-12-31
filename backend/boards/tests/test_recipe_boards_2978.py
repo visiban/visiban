@@ -77,6 +77,7 @@ class RecipeSpecTests(SimpleTestCase):
         specs = {b["gallery"]["id"]: b["gallery"].get("recipe") for b in BOARDS}
         self.assertEqual({s["id"]: s["recipe"] for s in sample_boards.list_samples()}, specs)
 
+    @pytest.mark.repo_files
     def test_every_recipe_has_a_section_in_the_docs(self):
         page = sample_export.DOCS_PAGE.read_text(encoding="utf-8")
         recipes = page[page.index("## Recipes"):]

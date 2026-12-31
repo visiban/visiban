@@ -236,7 +236,7 @@ EXPORTED = {
 # than as the file's value.
 EXPORT_ONLY = {
     ("CardActivity", "assigned_by"): (
-        "history is not attributed to an account on the file's word (#2594, docs/api/boards.md)"
+        "history is not attributed to an account on the file's word (#2594, docs/api/board-export-json.md)"
     ),
     ("CardMovement", "entry_unmet"): "its uids name the source board's requirements (#2655)",
 }

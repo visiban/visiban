@@ -156,7 +156,7 @@ class AuthSchemaContractTests(TestCase):
 
         Default SiteSetting.registration_mode is "open" (no invite_token
         needed) and default EMAIL_VERIFICATION is "optional" — the branch
-        documented in docs/api/authentication.md's "Open mode" section.
+        documented in docs/api/auth-registration.md's "Open mode" section.
         """
         resp = self.client.post(
             "/api/v1/auth/registration/",

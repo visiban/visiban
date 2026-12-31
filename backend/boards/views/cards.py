@@ -556,7 +556,7 @@ class CardFilter(django_filters.FilterSet):
     """django-filters FilterSet for cards; supports priority, assignee, column, swimlane, and due-date filters."""
 
     # help_text is the parameter description drf-spectacular publishes (#1887);
-    # keep it in step with the query parameter table in docs/api/cards.md.
+    # keep it in step with the query parameter table in docs/api/card-crud.md.
     priority = django_filters.CharFilter(
         field_name="priority", lookup_expr="exact",
         help_text="Filter by priority (`low`, `medium`, `high`, `urgent`).",

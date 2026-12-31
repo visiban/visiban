@@ -50,7 +50,7 @@ front of the Ingress, or set `ingress.tls.enabled=true` with a certificate Secre
 `backend.settings.allowedHosts` must list your real hostnames only: a catch-all
 or loopback entry (`*`, `localhost`, `127.0.0.1`, `[::1]`, ...) fails the render
 unless you set `backend.settings.allowUnsafeHosts=true`. See the upgrade guide
-(`docs/administration/upgrade/1.2.md`) for why.
+(`docs/administration/upgrade/1.2-deployment.md`) for why.
 
 The chart is Cosign-signed by the release tag pipeline. Verify it before installing.
 `<chart-version>` is the chart's `version:`, not the Visiban release version:

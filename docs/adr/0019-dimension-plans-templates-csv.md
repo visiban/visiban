@@ -47,6 +47,6 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 - 2026-12-16: owner accepted the recommended option (A for both questions); #2715 closed.
 
-The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/boards.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/boards.md` under Templates); none of them says "proposed" any more. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/boards.md`, formula sanitizing of the next action, and import behavior.
+The docs already state both answers (`docs/features/dimension-fields.md`, `docs/api/board-export-json.md` under the JSON export's `dimension_plans`, `docs/features/export-import.md`, `docs/api/board-templates.md`); none of them says "proposed" any more. To reverse either answer, build it as its own issue: question 1 needs the per-field default plan first; question 2 needs the column contract in `docs/api/board-export.md`, formula sanitizing of the next action, and import behavior.
 
 > **Note (2026-12-22, #3405):** the finished "If the owner approves" checklist was removed from this record. Git history has it.

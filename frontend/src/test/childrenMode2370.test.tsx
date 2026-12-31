@@ -17,6 +17,8 @@ import type { ChildrenView, ChildrenViewChild, ChildrenViewLane, ChildrenViewRow
 const getChildrenView = vi.fn()
 const moveCard = vi.fn()
 vi.mock('../api/cards', () => ({ getChildrenView: (...a: unknown[]) => getChildrenView(...a), moveCard: (...a: unknown[]) => moveCard(...a) }))
+// #3556: a Move picker or a drag start reads the child board for its class limits; it never answers here.
+vi.mock('../api/boards', () => ({ getBoardFull: vi.fn(() => new Promise(() => {})) }))
 
 const lane = (o: Partial<ChildrenViewLane> = {}): ChildrenViewLane => ({
   id: 3, name: 'Acme Corp', position: 0, parents: 2, child_boards: 1, total: 16, in_progress: 12, done: 4, doing: 3,

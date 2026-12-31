@@ -1,6 +1,6 @@
 """Board-channel frames when a board moves group, a group is re-parented or deleted (#2625).
 
-Pins today's documented behavior (``docs/api/websockets.md`` § Member events,
+Pins today's documented behavior (``docs/api/websocket-events-access.md`` § Member events,
 decision record ``group-membership-board-frames`` in
 ``docs/adr/0025-group-membership-board-frames.md``): each of these three writes changes the
 effective roster that ``GET /api/v1/boards/{id}/full/`` returns for an open

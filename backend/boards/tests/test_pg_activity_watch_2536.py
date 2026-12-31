@@ -6,8 +6,11 @@ from pathlib import Path
 from unittest import skipUnless
 from urllib.parse import quote
 
+import pytest
 from django.db import connection
 from django.test import SimpleTestCase, TransactionTestCase
+
+pytestmark = pytest.mark.repo_files
 
 _PATH = Path(__file__).resolve().parents[3] / "scripts" / "pg-activity-watch.py"
 _spec = importlib.util.spec_from_file_location("pg_activity_watch", _PATH)

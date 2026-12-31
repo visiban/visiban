@@ -227,7 +227,7 @@ Rules:
 ### The cost lines (#2128)
 
 The cost ledger records what the branch cost, so `/kaizen` can ask "findings per dollar"
-by gate and change class. [`docs/maintainers/cost-ledger.md`](../../../docs/maintainers/cost-ledger.md)
+by gate and change class. [`docs/maintainers/cost-ledger-reporting.md`](../../../docs/maintainers/cost-ledger-reporting.md)
 is the contract; this is what the description carries.
 
 - **Ask the setting first:** `python3 scripts/cost-ledger enabled`. Exit 0: write the cost

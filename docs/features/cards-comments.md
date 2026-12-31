@@ -22,6 +22,7 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 **Links and images in the description <span class="vb-version" title="Added in 1.3">1.3+</span>:** while you edit a description, the toolbar has **Insert link** and **Insert image** (hidden on the public demo; **Insert image** also when uploads are off). A link is `http`, `https` or `mailto`; a typed address stays text.
 
 - A pasted or dropped image uploads at once, appears under **Links and files** as "In description", and the toast's **Undo** removes the file and takes the image out of the draft. Other pasted or dropped files go to **Links and files**.
+- An image in the description follows the same rules as one in a comment: it shows only on its own card, and an imported board shows **File not included** where the import brought no file.
 - Deleting an image from the description asks "Also remove the file from Links and files?"; **Keep file** is the default (Escape keeps it). **Remove file** takes effect on **Save**: the file leaves the list, "Removed image" shows wherever else it is referenced, and the toast's **Undo** restores the file (not the image in the description).
 - **Cancel**, or a save that fails, keeps both the saved description and the file. Deleting a comment never removes its files.
 - Under an inline image the caption reads "&lt;name&gt; · also in Links and files · Rename" when you may edit the file; **Rename** changes the file's title.

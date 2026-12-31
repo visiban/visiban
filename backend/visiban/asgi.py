@@ -93,7 +93,7 @@ metrics_listener.start_listener()
 # Freeze the startup heap out of the collector's reach (#3008). Last, so the
 # application and everything it imported are frozen. Off under the test runner
 # (many tests import this module) and switchable with GC_FREEZE_AFTER_STARTUP;
-# see visiban/gc_policy.py for why and docs/development/nightly-load-test.md for
+# see visiban/gc_policy.py for why and docs/development/nightly-load-test-card-search-history.md for
 # the measurements.
 from visiban.gc_policy import freeze_startup_heap  # noqa: E402
 

@@ -35,9 +35,9 @@ paths = [
   '''\.env\.example$''',
   # API reference docs — every page under docs/api/ shows example curl
   # requests with `Authorization: Bearer <token>` headers and example
-  # raw_token/share_token response fields (docs/api/authentication.md,
-  # docs/api/admin.md, docs/api/boards.md, docs/api/cards.md,
-  # docs/api/websockets.md). Documentation, not credentials.
+  # raw_token/share_token response fields (for example
+  # docs/api/admin-invites.md, docs/api/board-members.md,
+  # docs/api/group-invites.md). Documentation, not credentials.
   '''(^|/)docs/api/.*\.md$''',
   # The same pages as ported into docs-site/ (#2019): the live tree under
   # docs-site/src/content/docs/ (api/*.md|mdx, including the archived v1.1/v1.2

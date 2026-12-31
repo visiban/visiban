@@ -169,7 +169,7 @@ Limits and exceptions:
 
 - **`skipped`:**
     - For a plain JSON import, it counts every listed file.
-    - Their inline places in comments show "File not included".
+    - Their inline places in comments and card descriptions show "File not included".
 - **`unsupported`:**
     - The accepted extensions are those of an [upload](card-content.md#post-apiv1boardsboard_idcardsidattachments), ignoring case. A name with no extension is not accepted.
     - They are left out and shown like `skipped`.

@@ -22,6 +22,7 @@ import io
 import json
 from unittest.mock import patch
 
+import pytest
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection
 from django.test import TestCase
@@ -2528,6 +2529,7 @@ class CustomFieldChoiceColorTests(CustomFieldTestBase):
         self.assertEqual(rows[1][rows[0].index("Custom: Severity")], "High")
 
 
+@pytest.mark.repo_files
 class ChoiceColorKeyParityTests(TestCase):
     """The backend allowlist and the frontend palette must name the same keys,
     in the same order (#1391). A key the server accepts but the frontend cannot
@@ -2644,7 +2646,7 @@ class CustomFieldThresholdTests(CustomFieldTestBase):
                 r = self._create(threshold_direction="above", threshold_warn=bad)
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
                 self.assertIn("threshold_warn", r.data)
-        # docs/api/boards.md names this message: DRF's FloatField refuses
+        # docs/api/board-custom-fields.md names this message: DRF's FloatField refuses
         # NaN/infinity before validate_thresholds' own finite check runs.
         for bad in ("nan", "inf", "-Infinity"):
             with self.subTest(message_for=bad):

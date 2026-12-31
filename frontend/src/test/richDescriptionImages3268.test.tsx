@@ -43,6 +43,20 @@ describe("description view, inline images", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  // #3299: the acceptance cases. An imported description carries `attachment:missing`; an id is
+  // looked up only among this card's own files, so another card's id shows nothing of that file.
+  it("shows the not-included notice for a missing file, and never another card's image", () => {
+    const { unmount } = renderView("![x](attachment:missing)", [SHOT]);
+    expect(screen.getByText(NOT_INCLUDED_COPY)).toBeInTheDocument();
+    unmount();
+    // 43 belongs to some other card: it is not in this card's attachment list.
+    renderView("![y](attachment:43) [z](attachment:42)", [SHOT]);
+    expect(screen.getByText(REMOVED_IMAGE_COPY)).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+    // `attachment:` is an image source only, never a link.
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("shows the placeholder for a Links and files upload, even on the same card", () => {
     // Only description and comment uploads had their metadata removed (#3268).
     for (const source of ["upload", "paste", undefined] as const) {

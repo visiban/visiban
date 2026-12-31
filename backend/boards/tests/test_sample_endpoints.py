@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -594,6 +595,7 @@ class ShiftBoardDatesUnitTests(SimpleTestCase):
         shift_board_dates({"cards": ["x", None], "swimlanes": [1], "custom_fields": "bad"}, 10)
 
 
+@pytest.mark.repo_files
 class SampleFetchCompressionTests(SimpleTestCase):
     """Each sample is 0.1-2 MB raw, ~10-140 KB gzipped at nginx's default level, so the proxy in front of
     /api/ must compress application/json. Pin it in every shipped nginx config
@@ -617,6 +619,7 @@ class SampleFetchCompressionTests(SimpleTestCase):
                 self.assertRegex(text, r"gzip_types[^;]*application/json")
 
 
+@pytest.mark.repo_files
 class NginxConnectSrcPolicyTests(SimpleTestCase):
     """The Compose nginx templates scope CSP connect-src to the app origin (#1879).
 
@@ -647,6 +650,7 @@ class NginxConnectSrcPolicyTests(SimpleTestCase):
                 )
 
 
+@pytest.mark.repo_files
 class FrontendImageHeaderParityTests(SimpleTestCase):
     """The frontend image's default nginx config matches the bundled templates (#1994).
 
@@ -727,6 +731,7 @@ class FrontendImageHeaderParityTests(SimpleTestCase):
                 )
 
 
+@pytest.mark.repo_files
 class SampleTypeContractTests(SimpleTestCase):
     """The TS ``SampleBoardInclude`` union must list exactly the values the API can send (#1452)."""
 

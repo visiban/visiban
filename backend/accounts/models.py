@@ -1413,11 +1413,11 @@ class AdminActionLog(models.Model):
 
     This is a deliberate divergence from how the rest of the codebase treats a
     departed user: invite links and group ownership report ``null`` for an
-    anonymized creator (see ``docs/api/groups.md``), and that is correct for a
+    anonymized creator (see ``docs/api/group-invites.md``), and that is correct for a
     convenience attribution field. It is not correct for a security audit
     record of a privileged instance-wide action — a retrospective that cannot
     name the actor has no value. The retention consequence is real and is
-    documented for operators in ``docs/api/admin.md``; do not "fix" this to
+    documented for operators in ``docs/api/admin-action-log.md``; do not "fix" this to
     match the anonymization pattern without replacing it with something that
     still answers the question.
 

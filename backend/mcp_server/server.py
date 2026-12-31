@@ -126,7 +126,7 @@ def _require_write_scope():
     not grant write, and `mcp:write` alone does not even satisfy the
     transport's `mcp:read` gate — see `test_mcp_write_alone_does_not_satisfy_
     mcp_read`, which pins that a write-capable agent PAT must carry BOTH
-    scopes). `docs/api/authentication.md` has documented `mcp:write` as
+    scopes). `docs/api/auth-tokens.md` has documented `mcp:write` as
     "Reserved for MCP write tools" since #511; this is the first tool wave
     that exists to reserve it for, so enforcing it now — not deferring to a
     follow-up — is what closes that reservation rather than leaving a written

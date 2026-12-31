@@ -7099,7 +7099,7 @@ class BoardImportExportMixin:
     # (Content-Disposition: attachment): CSV by default (also ?format=csv),
     # the JSON export with ?format=json. Without this the schema showed the viewset's Board serializer as a JSON body.
     # The JSON variant is described by its top-level keys; the nested entries
-    # are documented in docs/api/boards.md and keyed by name, not id.
+    # are documented in docs/api/board-export-json.md and keyed by name, not id.
     @extend_schema(
         parameters=[
             OpenApiParameter(

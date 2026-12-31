@@ -3568,7 +3568,7 @@ def _time_ws_fanout(session, writer, base_url, board_id, card_id, iterations, wa
 # ratio-to-baseline budgets above (decision on #2559: no stored placements; the 1.5x ratio is
 # replaced by absolute bars). The bars live here, never in the baseline JSON, and use no
 # pending_budget. Run it against daphne with DEBUG=False (see the "Exit run" section of
-# docs/development/nightly-load-test.md): DEBUG=True keeps a query log in memory and inflates RSS.
+# docs/development/nightly-load-test-exit-run.md): DEBUG=True keeps a query log in memory and inflates RSS.
 
 # The container memory limit the exit run measures against (MB): the memory limit of the
 # production backend container. One named constant, so the bar is changed in one place.

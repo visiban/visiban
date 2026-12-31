@@ -202,7 +202,7 @@ NO_BROADCAST_BY_DESIGN: dict[str, str] = {
         "invite link's payload carries admin-only fields — the raw token among "
         "them, which this response returns to its creator alone. "
         "invite_link.revoked can broadcast because its payload is the link id "
-        "and nothing else (see docs/api/websockets.md). The asymmetry is the "
+        "and nothing else (see docs/api/websocket-events-access.md). The asymmetry is the "
         "leak boundary, not an oversight."
     ),
     "backend/boards/views/boards.py::BoardViewSet::@action lane_view [delete,put]": (

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD, COLUMN_TODO, COLUMN_DONE } from './fixtures/board'
+import { BOARD_FULL, CARD, COLUMN_TODO, COLUMN_DONE, childBoardFull } from './fixtures/board'
 
 // Planned children (#2549, #2551 rollup half, #2552), at 390px and a wide window, light and dark:
 // - the parent's child footer draws planned children as dashed segments and shows the row-2 warning in warning
@@ -129,6 +129,8 @@ async function setupAdd(page: Page, state: { parentColumn: number; children: Ret
   await routeBoard(page, BOARD as typeof BOARD_FULL)
   const full = () => ({ ...BOARD_FULL, cards_can_have_children: true, current_user_role: 'admin', columns: COLS, cards: [{ ...CARD, title: 'Hooli: pilot rollout', column: state.parentColumn }] })
   await page.route(`**/api/v1/boards/${BOARD.id}/full/`, (r) => r.fulfill(json(full())))
+  // The Move picker reads the child board for its class limits (#3556).
+  await page.route('**/api/v1/boards/7/full/', (r) => r.fulfill(json(childBoardFull(CHILD_COLS))))
   await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (r) => r.fulfill(json([])))
   await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/timeline\//, (r) => r.fulfill(json({ count: 0, next: null, results: [] })))
   await page.route(`**/api/v1/boards/${BOARD.id}/cards/${CARD.id}/child-board-options/`, (r) =>

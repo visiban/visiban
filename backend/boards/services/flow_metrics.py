@@ -1545,7 +1545,7 @@ def load_recent_dwell(
 
     Measured on the nightly fixture (PostgreSQL 17.11, ``EXPLAIN (ANALYZE,
     BUFFERS)``, every statement that reads movements; figures in
-    ``docs/development/nightly-load-test.md``): on the load-test board the
+    ``docs/development/nightly-load-test-history.md``): on the load-test board the
     subquery drives from its 479 such cards (476 live done, 3 archived)
     instead of reading every
     board's movements in the range from ``card_movements_moved_at``, 90,043
@@ -1562,7 +1562,7 @@ def load_recent_dwell(
     instead of every board's movements in ``card_movements_moved_at`` (aged
     board, cards load: 30,706 -> 2,246 buffers at 30 days). The term is redundant
     with ``card__board``, so the kept set is unchanged. Figures are in
-    ``docs/development/nightly-load-test.md``.
+    ``docs/development/nightly-load-test-history.md``.
     """
     done_ids = {c.id for c in columns if c.is_done}
     skipped = Q(card__archived_at__lt=flow_range.start)

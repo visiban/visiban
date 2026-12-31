@@ -69,7 +69,7 @@ POLICIES = {
     # seven principals (board delete, group delete).
     "content_admin": frozenset(_CONTENT),
     # Only the owner, whom no principal is; not even all-content access
-    # (group ownership transfer, docs/api/groups.md).
+    # (group ownership transfer, docs/api/group-members.md).
     "owner_only": frozenset(),
 }
 

@@ -266,7 +266,7 @@ Every switch (`Toggle`, `Page/parts` `Switch`, the Child cards row, the filter b
 
 ## User preference persistence
 
-**Instance-level flags** never go on the TS `User` / `CurrentUserSerializer` (frozen, #1664) — add them to `SiteConfig` (`/auth/site-config/`); see `docs/api/authentication.md#frozen-instance-flags-on-authuser`.
+**Instance-level flags** never go on the TS `User` / `CurrentUserSerializer` (frozen, #1664) — add them to `SiteConfig` (`/auth/site-config/`); see `docs/api/auth-profile.md#frozen-instance-flags-on-authuser`.
 
 **User-scoped UI preferences** (toggles reflecting a reading habit or display style not tied to a specific board) use a single flat localStorage key in the format `user:prefs:{preference-name}`. Do not embed a board ID. Do not extend `useViewPrefs`. Create a dedicated hook following the try/catch + fallback pattern in `useViewPrefs.ts`. Never store UI-only preferences in the backend `UserSerializer` unless cross-device sync is an explicit requirement.
 
@@ -440,7 +440,7 @@ Established by the Trello import wizard (`components/Board/TrelloImportModal.tsx
 
 ## Site admin on the Settings layout (#2476)
 
-- `SettingsSection` takes `group` (a nav heading shared by a run of sections: Instance, People) and `count` (right of the nav label; omit until loaded). `SaveBar` takes `saveLabel` and `saveRef`; `FilterPill` may omit `count` only when the server cannot supply one (never show a count the page did not load); `PageHeading` takes `headingRef` to make the `h2` focusable for a focus-return after a row is removed.
+- `SettingsSection` takes `group` (a nav heading shared by a run of sections: Instance, People) and `count` (right of the nav label; omit until loaded). `SaveBar` takes `saveLabel` and `saveRef`; `FilterPill` may omit `count` only when the server cannot supply one (never show a count the page did not load); `PageHeading` takes `headingRef` to make the `h2` focusable for a focus-return after a row is removed. A heading with two or more labeled action buttons and a long description passes `stackActionsWhenNarrow`, so the actions drop below the text on phones instead of squeezing it (#3482).
 - Site admin row confirmations are `InlineConfirm` under the row, never a modal (the group page's typed-name confirmations, Delete group and Transfer ownership, are the exception: they need an input). Dismissing one returns focus to the control that opened it (a menu item's kebab, or the inline button). A confirm whose action only opens a dialog (Transfer boards…) uses the same box.
 - Admin lists use `ListWell` rows (Users, Invite links); a read-only table that needs columns sits inside `ListWell`, which scrolls it sideways, so nothing else on the page does. A table whose rows carry an action follows the next rule instead.
 - **A nav count that only flags work to do is hidden at zero (#3071).** Admin → Legacy tokens passes `count: undefined` when none remain; counts that size a list (Users, Invite links, Board invites) still show 0.

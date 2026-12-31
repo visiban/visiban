@@ -8,9 +8,12 @@ of a running nginx.
 import re
 from pathlib import Path
 
+import pytest
 from django.test import SimpleTestCase
 
 from boards.tests.test_request_log import HTTP_PATHS, PLANTED, planted_routes
+
+pytestmark = pytest.mark.repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIGS = (

@@ -12,7 +12,7 @@
 # Additive for API clients: the value is new and no existing value changes
 # meaning. Values stay in the existing text column, as a canonical JSON array
 # string; clients that do not know the type render the value as plain text
-# (docs/api/boards.md#multi-select-fields).
+# (docs/api/board-custom-fields.md#multi-select-fields).
 
 from django.db import migrations, models
 

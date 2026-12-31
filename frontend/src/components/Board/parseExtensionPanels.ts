@@ -4,7 +4,7 @@
  * The array is produced by enterprise `ANALYTICS_EXTENSIONS` callables, so it
  * is untrusted: entries may be null, non-objects, missing fields or duplicated.
  * The parser returns normalized primitives only and skips (never truncates) any
- * panel that violates the contract in docs/api/boards.md "Extension panel
+ * panel that violates the contract in docs/api/board-analytics.md "Extension panel
  * payload". Unknown fields are ignored at every level so optional fields can be
  * added later. A `null` optional field (description, hint, align) is treated as
  * absent, because Python producers often send None.

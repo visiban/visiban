@@ -24,7 +24,8 @@ vi.mock('../api/cards', () => ({
   addChild: vi.fn(),
   getChildrenView: vi.fn(),
 }))
-vi.mock('../api/boards', () => ({ patchBoard: vi.fn() }))
+// #3556: the Move picker reads the child board for its class limits; it never answers here.
+vi.mock('../api/boards', () => ({ patchBoard: vi.fn(), getBoardFull: vi.fn(() => new Promise(() => {})) }))
 
 const parentBoard = { id: 1, name: 'Pipeline', cards_can_have_children: true, current_user_role: 'member' as const }
 

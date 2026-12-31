@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 from django.test import SimpleTestCase
 
 from boards.serializers import (
@@ -84,6 +85,8 @@ from accounts.serializers import (
     UserSerializer,
 )
 
+
+pytestmark = pytest.mark.repo_files
 
 _FRONTEND_TYPES = (
     Path(__file__).resolve().parents[3] / "frontend" / "src" / "types" / "index.ts"

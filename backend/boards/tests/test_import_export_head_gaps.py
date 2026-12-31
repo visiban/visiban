@@ -6,7 +6,7 @@ above 90% mutation kill rate; the head (module helpers, ``import_board``,
 missing assertions on helper return values, option parsing and OpenAPI text.
 Each test here pins a value a caller or a client can observe. Survivors that
 cannot be observed are classified as equivalent in
-``docs/development/mutation-testing.md`` instead of being tested.
+``docs/development/mutation-testing-baseline.md`` instead of being tested.
 """
 
 import json

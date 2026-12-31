@@ -2074,7 +2074,7 @@ def validate_thresholds(attrs, instance, field_type):
 
     Boundaries are inclusive (above means value >= threshold) and date
     offsets are evaluated in the viewer's timezone; both are client-side
-    rendering rules, documented in docs/api/boards.md. Mutates *attrs*: on
+    rendering rules, documented in docs/api/board-custom-fields.md. Mutates *attrs*: on
     return it holds all five keys with their effective values.
     """
     for key in THRESHOLD_NUMBER_KEYS:
@@ -7403,7 +7403,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # `as_serializer_error()` does not coerce the values into single-item
         # lists: `code` is a plain string, the 1.1 shape a caller compares
         # with `body.code === "unknown_template"` (#1660). `template` is a
-        # public, documented request field (docs/api/boards.md) and an
+        # public, documented request field (docs/api/board-crud.md) and an
         # unknown slug is a distinct, machine-checkable failure mode a
         # caller needs to branch on (e.g. a stale client's saved slug vs.
         # any other 400) — not a message it should have to string-match
@@ -8313,7 +8313,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         """Return feature flags for enterprise-registered extension points.
 
         The keys are a public, additive-only contract (documented in
-        ``docs/api/boards.md``): a key is never removed or renamed, and the
+        ``docs/api/board-crud.md``): a key is never removed or renamed, and the
         client treats an absent key as ``False``. Currently ``movement_export``
         only. Each value is a bool derived from whether the matching
         ``boards.hooks`` list is non-empty, so OSS returns ``False`` for every

@@ -37,7 +37,7 @@ Usage:
 
 Cost (#2128). Beside yield, the report reads the cost ledger lines `/mr` and `/wave` write in
 `## Gates` (`subagent-tokens:`, `orchestrator-tokens:`, `est-cost-usd:`, or the one marker
-`cost-ledger: off`; docs/maintainers/cost-ledger.md) through scripts/cost_ledger_lines.py, the
+`cost-ledger: off`; docs/maintainers/cost-ledger-reporting.md) through scripts/cost_ledger_lines.py, the
 same reader scripts/cost-table.py renders from. Per-MR est. cost does NOT come from `est-cost-usd:` (#2154):
 that line is a go-ahead snapshot whose orchestrator share every MR of a wave repeats. It comes from the
 sum of the MR's `## Cost of this MR` comment records that state `Window: S to U` (non-overlapping), read
