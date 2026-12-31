@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
-import CardChildrenTab from '../components/Card/CardChildrenTab'
+import CardChildrenTab, { ChildMovePopover } from '../components/Card/CardChildrenTab'
 import { childClassLimit, moveTargetState, useChildClassBoard } from '../components/Card/cardChildren'
 import { useChildrenDrag } from '../components/Board/useChildrenDrag'
 import { childDropForecast, resolveChildDrop, type ChildDragSource } from '../utils/childDrag'
@@ -161,6 +161,39 @@ describe('Children tab Move picker with a class limit', () => {
     await userEvent.click(within(group).getByRole('radio', { name: /Doing/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
     expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 101, position: 9999 }, true)
+  })
+})
+
+describe('the Move picker while the child board is read', () => {
+  const move = vi.fn()
+  const picker = (loadedBoard?: BoardFull) => render(<ChildMovePopover child={{ ...child, due_date: null }} boardName="Delivery" columns={columns} board={{ id: 7, ...flags(true, false) }} currentUserId={1} error={null} onMove={move} onClose={vi.fn()} loadedBoard={loadedBoard} />)
+
+  it('disables Move when the limits arrive and refuse the column already chosen', async () => {
+    let answer: (b: BoardFull) => void = () => {}
+    vi.mocked(getBoardFull).mockReturnValue(new Promise((r) => { answer = r }))
+    picker()
+    expect(screen.getByText('Checking class limits…')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /Doing/ }))
+    expect(screen.getByRole('button', { name: 'Move' })).toBeEnabled()
+    await act(async () => answer(classBoard()))
+    expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled()
+    expect(screen.queryByText('Checking class limits…')).toBeNull()
+    expect(screen.getByTestId('child-move-class-read')).toBeEmptyDOMElement()
+  })
+
+  it('says so when the read fails, and still lets the server decide', async () => {
+    vi.mocked(getBoardFull).mockRejectedValue(new Error('500'))
+    picker()
+    expect(await screen.findByText("Class limits couldn't be checked.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /Doing/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    expect(move).toHaveBeenCalled()
+  })
+
+  it('adds nothing for a board already loaded', () => {
+    picker(classBoard())
+    expect(screen.queryByTestId('child-move-class-read')).toBeNull()
+    expect(getBoardFull).not.toHaveBeenCalled()
   })
 })
 

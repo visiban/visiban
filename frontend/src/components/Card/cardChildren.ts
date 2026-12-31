@@ -134,12 +134,16 @@ export type ClassBoardData = Pick<BoardFull, "id" | "columns" | "cards" | "class
 
 /**
  * The child board, read for its class of service limits (#3556): the children reads carry only each column's card
- * count. Read when a Move picker opens or a drag starts, never on load. null until it answers, and after a failed
- * read: the forecast then names no class limit (nothing is guessed) and the server still refuses the move.
+ * count. Read when a Move picker opens or a drag starts, never on load. `board` is null until it answers, and after a
+ * failed read: the forecast then names no class limit (nothing is guessed) and the server still refuses the move.
+ * `status` says which of the two it is; "none" is no board asked for, or one the page already holds.
  * `loaded` is a board the page already holds: when it is the child board it is used as is, and nothing is read.
  */
-export function useChildClassBoard(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): ClassBoardData | null {
-  const [board, setBoard] = useState<BoardFull | null>(null);
+export function useChildClassRead(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): {
+  board: ClassBoardData | null;
+  status: "none" | "loading" | "failed" | "read";
+} {
+  const [read, setRead] = useState<{ id: number; board: BoardFull | null } | null>(null);
   const held = boardId != null && loaded?.id === boardId && loaded.columns && loaded.cards ? (loaded as ClassBoardData) : null;
   const wanted = held ? null : boardId;
   useEffect(() => {
@@ -147,11 +151,19 @@ export function useChildClassBoard(boardId: number | null | undefined, loaded?: 
     let live = true;
     Promise.resolve()
       .then(() => getBoardFull(wanted))
-      .then((b) => { if (live) setBoard(b); })
-      .catch(() => undefined);
-    return () => { live = false; setBoard(null); };
+      .then((board) => { if (live) setRead({ id: wanted, board }); })
+      .catch(() => { if (live) setRead({ id: wanted, board: null }); });
+    return () => { live = false; setRead(null); };
   }, [wanted]);
-  return held ?? (board && board.id === boardId ? board : null);
+  if (held) return { board: held, status: "none" };
+  if (wanted == null) return { board: null, status: "none" };
+  if (!read || read.id !== wanted) return { board: null, status: "loading" };
+  return read.board?.id === wanted ? { board: read.board, status: "read" } : { board: null, status: "failed" };
+}
+
+/** `useChildClassRead`'s board alone. */
+export function useChildClassBoard(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): ClassBoardData | null {
+  return useChildClassRead(boardId, loaded).board;
 }
 
 /**

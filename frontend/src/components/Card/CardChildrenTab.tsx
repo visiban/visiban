@@ -32,7 +32,7 @@ import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { activeWipLimit } from "../../utils/wipLimit";
-import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, childClassLimit, moveTargetState, useChildClassBoard, type ChildrenState, type ClassBoardData } from "./cardChildren";
+import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, childClassLimit, moveTargetState, useChildClassRead, type ChildrenState, type ClassBoardData } from "./cardChildren";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 import SingleKeyHint from "../Common/SingleKeyHint";
 import { useMountedRef } from "../../hooks/useMountedRef";
@@ -998,7 +998,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   useEscapeStack(() => { onClose(); return true; }, CHILD_MOVE_ESCAPE_PRIORITY);
   useEffect(() => { firstRef.current?.focus(); }, []);
   const target = columns.find((c) => c.id === choice);
-  const classBoard = useChildClassBoard(board.id, loadedBoard);
+  const { board: classBoard, status: classRead } = useChildClassRead(board.id, loadedBoard);
   const classOf = (c: CardChildrenColumn) => childClassLimit(classBoard, c.id, child.id);
   const stateOf = (c: CardChildrenColumn) => c.id === child.column_id
     ? { disabled: false, reason: "", force: false, needsReason: false }
@@ -1060,6 +1060,12 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
       </div>
       {/* The read sends the child board's columns in board order (position, then id), so the first is To do. */}
       <PlannedMoveWarning text={plannedMoveWarningText(child, choice === child.column_id ? null : target, columns[0]?.id, todayInTimezone(userTimezone))} />
+      {/* #3556: only for a board that had to be read; the line keeps its space once the read answers. */}
+      {classRead !== "none" && (
+        <p aria-live="polite" data-testid="child-move-class-read" className="min-h-4 text-xs text-fg-tertiary">
+          {classRead === "loading" ? "Checking class limits…" : classRead === "failed" ? "Class limits couldn't be checked." : ""}
+        </p>
+      )}
       <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error ?? ""}</p>
       {needsReason && reasonOpen ? (
         <OverrideReasonForm busy={busy} onSubmit={(reason) => void submitReason(reason)} onCancel={closeReason} escapePriority={CHILD_MOVE_ESCAPE_PRIORITY + 0.5} />
@@ -1069,7 +1075,8 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
           <button
             ref={overrideRef}
             type="button"
-            disabled={!target || choice === child.column_id}
+            // The class limits can arrive after a column was chosen and refuse it (#3556).
+            disabled={!target || choice === child.column_id || stateOf(target).disabled}
             onClick={() => { if (!target) return; if (needsReason) setReasonOpen(true); else void onMove(target, undefined, classOf(target)); }}
             className={`${tgt} px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40`}
           >
