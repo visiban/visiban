@@ -802,6 +802,8 @@ for (const width of WIDTHS) {
     const drawer = page.getByRole('dialog', { name: 'Main navigation' })
     await drawer.getByRole('button', { name: new RegExp(`downstream board of ${LONG}`) }).first().click()
     await expect(drawer.getByText(named(7)).first()).toBeVisible()
+    // The starred and grouped rows and the group row are all on screen too.
+    for (const name of [LONG, named(5)]) await expect(drawer.getByText(name, { exact: true }).first()).toBeVisible()
     await fits(drawer)
   })
 
@@ -822,6 +824,7 @@ for (const width of WIDTHS) {
     await page.goto('/settings?tab=access-tokens')
     await fits(page.getByTestId('token-row-1'))
     await page.getByRole('button', { name: `Revoke ${LONG}` }).click()
+    await expect(page.getByTestId('confirm-revoke-1')).toBeVisible()
     await fits(page.locator('#main-content'))
   })
 }

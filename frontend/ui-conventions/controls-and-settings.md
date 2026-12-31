@@ -359,7 +359,7 @@ Site admin → General → Maintenance → Schedule (`MaintenanceSchedule.tsx`).
 ## Blocked rows in pickers (#1692)
 
 - A picker row the caller may not choose (e.g. a group they cannot place boards in) stays visible and focusable, whether or not it has selectable descendants: the user sees why a group they know about is unavailable, and in a tree picker the row is also the path to its children. This is the named exception to the *Permission-gated and context-gated* hiding rule above. Block it with `aria-disabled="true"` (never native `disabled`), no `onClick`, `cursor-not-allowed`, and the label in `text-fg-muted`.
-- The reason is always visible inline as `text-xs text-fg-tertiary` and tied to the row with `aria-describedby`; do not duplicate it in `title` (put `title` on the truncated label instead).
+- The reason is always visible inline as `text-xs text-fg-tertiary` and tied to the row with `aria-describedby`; do not duplicate it in `title`. The row label wraps (#2747).
 - A row that would be blocked but is the current value keeps its selected styling and says "Current ..." instead of the block reason. It stays selectable, because choosing it again means "leave it where it is" and sends no request.
 - Ancestors of selectable or selected rows start expanded.
 - Every tree-toggle chevron carries an `aria-label` (`Expand|Collapse <name>`), `aria-expanded` and the standard focus ring. Leaf rows render a non-focusable spacer (`<span className="w-5 shrink-0" />`), never an invisible button.
