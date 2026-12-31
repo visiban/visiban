@@ -36,7 +36,7 @@ def remove_stale_email_addresses(apps, schema_editor):
     its user-row locks, because the previous release may still be serving. The
     migration is not atomic, and each batch is its own transaction, so a batch's
     locks are released when it commits and a login or email change on an account
-    in a later batch never waits for the whole run.
+    in an earlier batch never waits for the whole run.
 
     Data only and idempotent; the reverse is a no-op because deleted rows
     cannot be restored.

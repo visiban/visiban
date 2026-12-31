@@ -1,1 +1,1 @@
-The stale email address cleanup that runs during the upgrade now commits one batch of accounts at a time, so a sign-in or email change on a not-yet-processed account no longer waits for the whole run.
+Two data cleanups that run during the upgrade, for stale email addresses and for stored date and number custom-field values, now commit as they go. A sign-in, email change or field edit on something already processed no longer waits for the whole run to finish.

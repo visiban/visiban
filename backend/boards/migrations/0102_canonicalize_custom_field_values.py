@@ -3,6 +3,10 @@
 # operation, so it is safe under a rolling deploy: every value it writes is
 # one the previous release already accepted and reads, and the previous
 # release keeps working against the rewritten rows.
+#
+# Not atomic: each row's UPDATE commits by itself, so the previous release,
+# still serving, never waits on a rewritten row until the whole run ends. An
+# interrupted run is safe to repeat.
 
 import decimal
 
@@ -74,6 +78,8 @@ def canonicalize_values(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+
+    atomic = False
 
     dependencies = [
         ("boards", "0101_custom_field_thresholds"),
