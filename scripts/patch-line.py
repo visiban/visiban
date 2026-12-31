@@ -2,10 +2,12 @@
 """Facts about a release line, for `/patch` and `scripts/release.sh --line` (#3640).
 
 Read-only against the forge: every GitLab call is a `glab api` GET. The only
-command that writes is `port`, and it edits two files in the working tree.
+command that writes is `port`, and it edits three files in the working tree.
 
     patch-line.py next <X.Y>                 previous tag and next version, tab-separated
-    patch-line.py candidates <X.Y> [--json]  what a patch could contain
+    patch-line.py candidates <X.Y> [--all] [--json]
+                                             what a patch could contain, without what an earlier one
+                                             had or passed over; --all lists that too
     patch-line.py release-branch <X.Y> <prev-tag>
                                              check the branch and tag; print the branch tip
     patch-line.py public-refs                refuse confidential issue numbers in stdin
@@ -16,7 +18,10 @@ command that writes is `port`, and it edits two files in the working tree.
     patch-line.py status <X.Y>               which stage of the patch comes next; writes nothing
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
-    patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
+    patch-line.py judged <X.Y> <tag> <sha>   the full, checked main commit that a patch was judged
+                                             against; an empty <sha> means the one /patch recorded
+    patch-line.py port <X.Y> <tag> <sha>     docs-versions.mjs, CHANGELOG.md and the record of <sha>,
+                                             on a main branch
     patch-line.py --self-test
 
 Fail closed: a git or tracker error, an answer of the wrong shape, or a local
@@ -28,6 +33,7 @@ read from it with `git ls-remote`, because a clone does not know what it lacks.
 """
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import json
 import os
@@ -75,6 +81,15 @@ def run(cmd: list[str], *, stdin: str | None = None, ok: tuple = (0,)) -> str:
 
 def git(*args: str, **kw) -> str:
     return run(["git", *args], **kw)
+
+
+def when(value: object) -> datetime.datetime:
+    """A time as git or GitLab writes it. Anything else stops the run."""
+    try:
+        at = datetime.datetime.fromisoformat(re.sub(r"Z$", "+00:00", value))
+    except (TypeError, ValueError):
+        raise Stop(f"{value!r} is not a time") from None
+    return at if at.tzinfo else at.replace(tzinfo=datetime.timezone.utc)
 
 
 def api(path: str) -> object:
@@ -305,16 +320,36 @@ def base_images(line_rev: str, main_rev: str) -> list[dict]:
             for (f, i), t in sorted(seen.items())]
 
 
-def security_entries(changelog: str) -> list[str]:
-    out, inside = [], False
+def entries(changelog: str, heading: str | None = None) -> list[str]:
+    """The entries under every heading, or under one, each on one line."""
+    out, inside = [], heading is None
     for row in changelog.splitlines():
         if row.startswith("#"):
-            inside = row.strip() == "### Security"
+            inside = heading in (None, row.strip())
         elif inside and row.startswith("- "):
             out.append(row[2:].strip())
-        elif inside and row.strip() and out:
+        elif inside and row.strip() not in ("", "---") and out:
             out[-1] += " " + row.strip()
     return out
+
+
+def security_entries(changelog: str) -> list[str]:
+    return entries(changelog, "### Security")
+
+
+def fragment_entries(text: str) -> list[str]:
+    """The entries of a changelog fragment, whose first line may lack its dash, as the notes have them."""
+    return entries(text if text.startswith("- ") else f"- {text}")
+
+
+def plain(entry: str) -> str:
+    """An entry without its issue numbers, which a line's notes may leave out."""
+    return " ".join(re.sub(r"\s*\((?:#\d+(?:,\s*)?)+\)", "", entry).split()).rstrip(".")
+
+
+def opening(entry: str) -> str:
+    """What two versions of an entry are compared by. The end is often reworded for the line."""
+    return plain(entry)[:100]
 
 
 def issue_facts(numbers) -> dict[int, dict]:
@@ -330,10 +365,14 @@ def issue_facts(numbers) -> dict[int, dict]:
 
 
 def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, dict],
-                  ids: dict[str, str], line_ids: dict[str, str]) -> tuple[str, str]:
-    """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`."""
+                  ids: dict[str, str], line_ids: dict[str, str], noted: str = "") -> tuple[str, str]:
+    """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`.
+
+    `noted` says which released notes of the line have it. That is proof too, because a backport
+    made by hand leaves no other, but not against a trailer or a revert that says otherwise.
+    """
     if not found:
-        return CANNOT_TELL, "no commit on main names it"
+        return (ON_LINE, noted) if noted else (CANNOT_TELL, "no commit on main names it")
     trailers = [(p, whole, on) for on, c in line.items() for p, whole in picked_from(c["body"]).items()]
     reverts = {r.lower() for c in line.values() for r in _REVERTS.findall(c["body"])}
     titles = {t for c in line.values() for t in re.findall(r'^Revert "(.*)"$', c["subject"])}
@@ -357,12 +396,134 @@ def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, di
         return ON_LINE, ", ".join(sorted(set(proof.values())))
     if part:
         return CANNOT_TELL, "a cherry-pick trailer names it with a restriction, so only a part of it may be on the line"
+    subjects = {c["subject"] for c in found.values()}
+    named = {on: c for on, c in line.items() if c["subject"] in subjects or (number and number in refs_in(c["body"]))}
+    if noted:
+        if any(undone(on, c) for on, c in named.items()):
+            return CANNOT_TELL, "a commit on the line reverts it, so look whether it is still there"
+        return ON_LINE, noted
     if proof:
         return CANNOT_TELL, f"{len(proof)} of {len(found)} commits are on the line"
-    subjects = {c["subject"] for c in found.values()}
-    if any(c["subject"] in subjects or (number and number in refs_in(c["body"])) for c in line.values()):
+    if named:
         return CANNOT_TELL, "a commit on the line names it, with no cherry-pick trailer or equal patch"
     return NOT_ON_LINE, "no trace of it on the line"
+
+
+# ─── What earlier patches had and passed over ────────────────────────────────
+
+# On main: line -> its last patch, and the main commit that /patch judged for it. The repository
+# is public, so nothing else may be in it: what a supported release lacks is not to be published.
+RECORDS = "scripts/patch-records.json"
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def parse_records(text: str) -> dict[str, dict[str, str]]:
+    def once(pairs: list) -> dict:
+        if len(dict(pairs)) != len(pairs):
+            raise Stop(f"{RECORDS} has the same key twice")
+        return dict(pairs)
+
+    def good(line: str, record: object) -> bool:
+        if not (isinstance(record, dict) and record.keys() == {"patch", "main"} and all(isinstance(v, str) for v in record.values())):
+            return False
+        m = _STABLE.fullmatch("v" + record["patch"])
+        return bool(m and f"{m[1]}.{m[2]}" == line and m[3] != "0" and _SHA.fullmatch(record["main"]))
+
+    try:
+        records = json.loads(text, object_pairs_hook=once)
+    except ValueError:
+        raise Stop(f"{RECORDS} is not JSON") from None
+    if not isinstance(records, dict) or not all(good(*item) for item in records.items()):
+        raise Stop(f'{RECORDS} is malformed. Each entry is "X.Y": {{"patch": "X.Y.Z", "main": "<full SHA>"}} and nothing else')
+    return records
+
+
+def commit_time(rev: str) -> datetime.datetime:
+    return when(git("log", "-1", "--format=%cI", rev).strip())
+
+
+def check_judged(sha: str, tag: str, main: str) -> None:
+    """Stop unless `sha` can be what the patch `tag` was judged against: it would hide fixes otherwise."""
+    if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True).returncode or not is_ancestor(sha, main):
+        raise Stop(f"{sha}, which {tag} is said to have been judged against, is not on main")
+    if commit_time(sha) > commit_time(f"refs/tags/{tag}"):
+        raise Stop(f"{sha[:9]} on main is newer than {tag}, so {tag} cannot have been judged against it")
+
+
+def record_of(line: str, prev: str, main: str) -> dict[str, str] | None:
+    """The record of the line as main has it. Only a line that has none gives None."""
+    if not git("ls-tree", "--full-tree", "--name-only", main, "--", RECORDS).strip():
+        return None
+    record = parse_records(git("show", f"{main}:{RECORDS}")).get(line)
+    if record is None:
+        return None
+    if int(record["patch"].rsplit(".", 1)[1]) > int(prev.rsplit(".", 1)[1]):
+        raise Stop(f"{RECORDS} names {record['patch']}, and the last stable tag of {line} is {prev}")
+    check_judged(record["main"], f"v{record['patch']}", main)
+    return record
+
+
+def assembled(start: str, end: str) -> set[str]:
+    """The changelog fragments that a release turned into its notes.
+
+    Their names tie an entry to an issue when the entry itself has no number. A fragment that was
+    withdrawn goes in a commit that leaves CHANGELOG.md alone.
+    """
+    out = set()
+    log = git("log", "--no-merges", "--no-renames", "--name-status", "--format=%x1e", f"{start}..{end}", "--", "changelog.d/", "CHANGELOG.md")
+    for chunk in log.split("\x1e"):
+        rows = [row.split("\t") for row in chunk.splitlines() if "\t" in row]
+        if any(r[-1] == "CHANGELOG.md" for r in rows):
+            out |= {r[-1] for r in rows if r[0] == "D"}
+    return out
+
+
+def released_notes(line: str, prev: str, main: str, record: dict[str, str] | None) -> list[dict]:
+    """What the notes of each patch of the line name, newest first, and the commits on main since it was cut.
+
+    The cut is main as it was when the tagged commit was made, or the judged commit when that is
+    recorded. Reachability from there decides, so a branch that was merged later counts as later.
+    """
+    out, changelog = [], git("show", f"{prev}:CHANGELOG.md")
+    for patch in range(int(prev.rsplit(".", 1)[1]), 0, -1):
+        version = f"{line}.{patch}"
+        found = entries(section(changelog, version))
+        if not found:
+            continue
+        cut = record["main"] if record and record["patch"] == version else git(
+            "rev-list", "-1", "--first-parent", f"--before={commit_time(f'refs/tags/v{version}').isoformat()}", main).strip()
+        if not cut:
+            raise Stop(f"main has no commit from before v{version}")
+        fragments = assembled(f"v{line}.{patch - 1}", f"v{version}")
+        out.append({"version": version, "numbers": set().union(*map(refs_in, [*found, *fragments])),
+                    "names": fragments | {a.upper() for e in found for a in _ADVISORY.findall(e)},
+                    "texts": set(map(opening, found)), "later": set(git("rev-list", main, f"^{cut}").split())})
+    return out
+
+
+def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], shas) -> tuple[str, str]:
+    """Which released notes have a candidate, or, when main has a later commit for it, that they are not enough."""
+    for n in notes:
+        if (number and number in n["numbers"]) or key in n["names"] or (texts and n["texts"].issuperset(map(opening, texts))):
+            if n["later"].isdisjoint(shas):
+                return f"the {n['version']} release notes have it", ""
+            return "", f". The {n['version']} release notes have it, but a commit came to main later"
+    return "", ""
+
+
+def labeled_since(kind: str, item: dict, time: datetime.datetime) -> bool:
+    """Whether a security label was put on after `time`. Triage can come long after the fix."""
+    if item.get("updated_at") and when(item["updated_at"]) < time:
+        return False
+    return any(e.get("action") == "add" and (e.get("label") or {}).get("name") in SECURITY_LABELS and when(e.get("created_at")) >= time
+               for e in api_list(f"projects/:id/{kind}/{item['iid']}/resource_label_events?per_page=100"))
+
+
+def likely_fix(commit: dict) -> bool:
+    """Whether a commit looks like the fix, and not like one that only mentions the issue. For display only."""
+    return not all(_NOT_SHIPPED.match(f) for f in commit["files"]) and bool(
+        commit["fragments"] or commit["fixed"] or _ADVISORY.search(commit["body"])
+        or re.match(r"(?:fix|security|revert)\b", commit["subject"], re.I))
 
 
 def collect(line: str) -> dict:
@@ -382,11 +543,18 @@ def collect(line: str) -> dict:
     since = git("log", "-1", "--format=%cI", base).strip()
     on_main = commits(main, "--not", *tips)
     on_branch = commits(*tips, "--not", main)
+    record = record_of(line, prev, main)
+    notes = released_notes(line, prev, main, record)
+    # By reachability: a commit written before the recorded one and merged after it is new.
+    unseen = set(git("rev-list", main, f"^{record['main']}").split()) if record else set()
+    # Earlier than any judging of that commit, so a doubt about a date ends in listing.
+    judged_at = commit_time(record["main"]) if record else None
 
     found: dict[str, dict] = {}
 
     def add(key: str, signal: str, number: int | None = None, shas=(), text: str = "") -> None:
-        c = found.setdefault(key, {"number": number, "signals": [], "commits": set(), "text": text})
+        c = found.setdefault(key, {"number": number, "signals": [], "commits": set(), "text": text,
+                                   "new": False, "labels": [], "entries": [], "undated": False})
         if signal not in c["signals"]:
             c["signals"].append(signal)
         c["commits"].update(shas)
@@ -402,6 +570,10 @@ def collect(line: str) -> dict:
         for issue in api_list(f"projects/:id/issues?scope=all&state=all&labels={label}&updated_after={cut}&per_page=100"):
             if issue.get("state") == "closed" and (issue.get("closed_at") or "9") >= since[:10]:
                 add_numbers([issue["iid"]], f"label {label} on a closed issue")
+                c = found[f"#{issue['iid']}"]
+                c["labels"].append(("issues", issue))
+                c["undated"] = True
+                c["new"] |= bool(record) and (not issue.get("closed_at") or when(issue["closed_at"]) >= judged_at)
         for issue in api_list(f"projects/:id/issues?scope=all&state=opened&labels={label}&per_page=100"):
             open_issues.append(issue["iid"])
             add_numbers([issue["iid"]], f"label {label} on an open issue")
@@ -419,8 +591,17 @@ def collect(line: str) -> dict:
             add_numbers(closes, "label security on a merge request", shas)
         else:
             add(f"!{mr['iid']}", "label security on a merge request", None, shas)
+        for key in [f"#{n}" for n in closes] or [f"!{mr['iid']}"]:
+            found[key]["labels"].append(("merge_requests", mr))
+            found[key]["new"] |= merge in unseen
 
     # 2. Security fragments added on main, and 3. `### Security` entries the line does not have.
+    seen_entries = set()
+    if record:
+        names = git("ls-tree", "-r", "--full-tree", "--name-only", record["main"], "--", "changelog.d/").splitlines()
+        old = [git("show", f"{record['main']}:{n}").strip() for n in names if n.endswith(".security.md")]
+        seen_entries = {plain(e) for text in old for e in fragment_entries(text)}
+        seen_entries |= set(map(plain, security_entries(git("show", f"{record['main']}:CHANGELOG.md"))))
     fragment_text = []
     for sha, c in on_main.items():
         for path in c["fragments"]:
@@ -431,6 +612,8 @@ def collect(line: str) -> dict:
                 add_numbers(numbers, "security changelog fragment", [sha])
             else:
                 add(path, "security changelog fragment", None, [sha])
+            for key in [f"#{n}" for n in numbers] or [path]:
+                found[key]["entries"] += fragment_entries(text)
         # 4. An advisory named in the commit message.
         for advisory in _ADVISORY.findall(c["body"]):
             numbers = refs_in(c["body"])
@@ -444,9 +627,15 @@ def collect(line: str) -> dict:
             continue
         numbers = sorted(refs_in(entry))
         if numbers:
+            key = f"#{numbers[0]}"
             add_numbers(numbers[:1], "Security entry in CHANGELOG.md")
         elif entry[:60] not in fragment_text:
-            add(f"entry: {entry[:60]}", "Security entry in CHANGELOG.md", None, (), entry)
+            key = f"entry: {entry[:60]}"
+            add(key, "Security entry in CHANGELOG.md", None, (), entry)
+        else:
+            continue
+        found[key]["entries"].append(entry)
+        found[key]["new"] |= bool(record) and plain(entry) not in seen_entries
 
     # 5. Ordinary bug fixes: not a security signal, so they are listed apart from the rest.
     security = set(found)
@@ -458,6 +647,8 @@ def collect(line: str) -> dict:
                 add(path, "bug fix changelog fragment", None, [sha], text.split("\n")[0][:100])
             for n in numbers:
                 add(f"#{n}", "bug fix changelog fragment", n, [sha])
+            for key in [f"#{n}" for n in numbers] or [path]:
+                found[key]["entries"] += fragment_entries(text)
 
     # Every commit on main that names a candidate issue belongs to it.
     for sha, c in on_main.items():
@@ -473,14 +664,22 @@ def collect(line: str) -> dict:
     rows = []
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
-        state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids)
+        noted, later = in_notes(notes, key, c["number"], c["entries"], shas)
+        state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids, noted)
+        why += later
         dismiss = group(shas)
-        if dismiss == NO_SHIPPED_FILE and any(s.startswith("label security") for s in c["signals"]):
+        if dismiss == NO_SHIPPED_FILE and not (noted and state == ON_LINE) and any(s.startswith("label security") for s in c["signals"]):
             # The commit that fixes it may name no issue, so its test must not stand in for it.
             dismiss, state = None, CANNOT_TELL
             why = "it has a security label and no commit that names it changes a shipped file, so the fix may name no issue"
+        is_open = c["number"] in open_issues
+        # An open issue is listed whatever this says, so only a commit or an entry makes it new.
+        new = not record or c["new"] or not unseen.isdisjoint(shas) or (not is_open and state != ON_LINE and (
+            (c["undated"] and not shas) or any(labeled_since(kind, item, judged_at) for kind, item in c["labels"])))
+        listed = is_open or (new and state != ON_LINE)
         row = {"id": key, "kind": "security" if key in security else "bug fix", "state": state, "why": why,
-               "open": c["number"] in open_issues, "group": dismiss, "signals": sorted(c["signals"])}
+               "open": is_open, "new": new, "listed": listed, "passed_over": not listed and state != ON_LINE,
+               "group": dismiss, "signals": sorted(c["signals"])}
         issue = facts.get(c["number"]) if c["number"] else None
         if c["number"] and (issue is None or issue["confidential"]):
             # Number only: no title, and no commit subject that would stand in for one.
@@ -493,11 +692,14 @@ def collect(line: str) -> dict:
             # A commit that also names an issue that is not known to be public shows no subject.
             row["commits"] = [{"sha": s, "subject": v["subject"]} if named[s] <= public else {"sha": s}
                               for s, v in shas.items()]
+        for commit in row["commits"]:
+            commit |= {"likely_fix": likely_fix(on_main[commit["sha"]]), "since_record": commit["sha"] in unseen}
+        row["commits"].sort(key=lambda commit: (not commit["likely_fix"], not commit["since_record"]))
         rows.append(row)
     order = {NOT_ON_LINE: 0, CANNOT_TELL: 1, ON_LINE: 2}
     rows.sort(key=lambda r: (order[r["state"]], r["id"]))
     return {
-        "line": line, "previous_tag": prev, "main": main, "since": base,
+        "line": line, "previous_tag": prev, "main": main, "since": base, "record": record,
         "release_branch": refs.get(branch_ref), "candidates": rows, "base_images": base_images(tips[-1], main),
     }
 
@@ -516,24 +718,48 @@ def merged_before(merge: str, base: str) -> bool:
     return r.returncode == 0
 
 
-def cmd_candidates(line: str, as_json: bool) -> str:
+def record_note(data: dict) -> str:
+    """Which record the list goes by, and how many candidates it leaves out."""
+    record, line, prev = data["record"], data["line"], data["previous_tag"]
+    count = lambda kind: sum(r["passed_over"] and r["kind"] == kind for r in data["candidates"])  # noqa: E731
+    if record:
+        out = (f"{record['patch']} was judged against main at {record['main'][:9]}. Nothing is new since then for "
+               f"{count('security')} security candidate(s) and {count('bug fix')} bug fix(es), which earlier patches passed over.")
+        if prev != f"v{record['patch']}":
+            out += f" There is no record of {prev} yet, so what only that one passed over counts as new."
+    else:
+        out = f"There is no record of what an earlier patch of {line} was judged against, so what it passed over counts as new."
+    done = sum(r["state"] == ON_LINE and not r["open"] for r in data["candidates"])
+    return f"{out} {done} more are on the line already, by its release notes, a cherry-pick trailer or an equal patch."
+
+
+def cmd_candidates(line: str, *flags: str) -> str:
     data = collect(line)
-    if as_json:
+    if "--json" in flags:
         return json.dumps(data, indent=2)
-    rows = data["candidates"]
+    everything = "--all" in flags
+    rows = [r for r in data["candidates"] if everything or r["listed"]]
     unfixed = [r for r in rows if r["open"] and not r["commits"]]
     bugs = [r for r in rows if r["kind"] == "bug fix"]
     fixes = [r for r in rows if r["kind"] == "security" and r not in unfixed]
-    out = [f"Line {line}: last stable tag {data['previous_tag']}, main at {data['main'][:9]}, "
+    out = [f"Line {line}: last stable tag {data['previous_tag']}, main at {data['main']}, "
            f"release/{line} {'at ' + data['release_branch'][:9] if data['release_branch'] else 'does not exist yet'}",
-           f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision."]
+           f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision"
+           + (", but not those marked as passed over or on the line." if everything else "."),
+           record_note(data) + (" --all lists those too." if not everything and len(rows) < len(data["candidates"]) else "")]
 
     def label(r: dict) -> str:
         text = r["title"] or ("" if r["visibility"] == "public" else f"({r['visibility']})")
-        return f"- {r['id']} {text}".rstrip()
+        return f"- {r['id']} {text}".rstrip() + (" (passed over)" if r["passed_over"] else "")
+
+    def shown(r: dict) -> list[dict]:
+        """The commits that look like the fix or brought the row back. All of them when none does."""
+        return (not everything and [c for c in r["commits"] if c["likely_fix"] or c["since_record"]]) or r["commits"]
 
     def short(r: dict) -> str:
-        return f"{label(r)}  [{r['state']}] {' '.join(c['sha'][:9] for c in r['commits'][:4])}".rstrip()
+        shas = [c["sha"][:9] for c in shown(r)[:4]]
+        more = [f"+{len(r['commits']) - len(shas)}"] if len(r["commits"]) > len(shas) else []
+        return f"{label(r)}  [{r['state']}] {' '.join(shas + more)}".rstrip()
 
     for state in (NOT_ON_LINE, CANNOT_TELL, ON_LINE):
         here = [r for r in fixes if r["state"] == state]
@@ -541,7 +767,9 @@ def cmd_candidates(line: str, as_json: bool) -> str:
         for r in (r for r in here if not r["group"]):
             out.append(label(r))
             out.append(f"    found by: {'; '.join(r['signals'])}. {r['why']}")
-            out += [f"    {c['sha'][:9]} {c.get('subject', '')}".rstrip() for c in r["commits"]]
+            out += [f"    {c['sha'][:9]} {c.get('subject', '')}".rstrip() for c in shown(r)]
+            if len(shown(r)) < len(r["commits"]):
+                out.append(f"    and {len(r['commits']) - len(shown(r))} more commit(s) that only mention it")
         out += in_groups(here, short)
     out += ["", f"## open security issues with no commit on main since the release ({len(unfixed)})",
             "Each one needs a decision too: its fix may already be on main, under another number."]
@@ -803,6 +1031,32 @@ def tag_pipeline(tag: str, commit: str) -> tuple[int, str, list] | None:
     return run_id, state, [j.get("status") for j in jobs if j.get("name") == _GUARD]
 
 
+PIPELINE_LIMIT = datetime.timedelta(minutes=15)
+
+
+def no_pipeline(tag: str) -> tuple[str, str]:
+    """GitLab makes the pipeline a moment after the tag. Whether it is late or never came is told by the tag's age.
+
+    A lightweight tag has no time of its own and its commit is older, so the time of the GitLab
+    Release counts too, which --tag creates right after the push.
+    """
+    what = f"GitLab lists no tag pipeline for {tag}"
+    made = [api_object(f"projects/:id/repository/tags/{urllib.parse.quote(tag, safe='')}").get("created_at")]
+    made += [r.get("created_at") for r in api_list("projects/:id/releases?per_page=100") if r.get("tag_name") == tag]
+    times = [when(t) for t in made if t]
+    age = datetime.datetime.now(datetime.timezone.utc) - max(times) if times else None
+    # A clock that is a little off is fine. A time further ahead says nothing about the age.
+    if age is None or age < -PIPELINE_LIMIT:
+        raise Stop(f"{what}, and no usable time for the tag, so it cannot be told whether the pipeline is late or never came, nor "
+                   f"whether {tag} was published. Look under Build > Pipelines, and run this again once it is there")
+    if age <= PIPELINE_LIMIT:
+        return "tag-pipeline", f"{what} yet, and the tag is new. Wait a minute and ask again"
+    raise Stop(f"{what}, {int(age.total_seconds() // 60)} minutes after it was made, so it cannot be told whether it was published. "
+               "Likely causes: the .gitlab-ci.yml of the tagged commit is not valid, its message has [skip ci], more than "
+               "three tags were pushed at once, or GitLab has an incident. See docs/maintainers/known-ci-failures.md, "
+               '"A release tag has no pipeline"')
+
+
 def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     """What the newest tag of the line still lacks, or None when it is finished.
 
@@ -811,7 +1065,7 @@ def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     commit = git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}").strip()
     found = tag_pipeline(tag, commit)
     if not found:
-        raise Stop(f"GitLab lists no tag pipeline for {tag}, so it cannot be told whether it was published")
+        return no_pipeline(tag)
     run_id, state, guard = found
     failed = state in ("failed", "canceled")
     if guard and (guard[0] in ("failed", "canceled") or (failed and guard[0] != "success")):
@@ -891,11 +1145,15 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
         if there:
             raise Stop(f"{branch} is on {remote()} and not in this clone; run: git fetch {remote()} {branch}:{branch}")
         merged_without_branch(line, prev, version)
-        rows = [r for r in collect(line)["candidates"] if r["state"] != ON_LINE]
+        data = collect(line)
+        # An open issue needs no patch until something on main can fix it. Without a record, nothing says when that came.
+        rows = [r for r in data["candidates"] if r["new"] and r["state"] != ON_LINE]
+        note = f"\n{record_note(data)}\n{sum(r['open'] for r in data['candidates'])} security issue(s) are open."
         if not rows:
-            return "done", (f"{prev} is finished and main has no fix that the line lacks. Image and lock file scans "
-                            "are not part of this; /patch runs them")
-        return "patch", f"there is no {branch}; {len(rows)} candidate(s) are not on the line, which /patch lists"
+            return "done", (f"{prev} is finished and main has no {'new ' if data['record'] else ''}fix that the line lacks. Image and "
+                            f"lock file scans are not part of this; /patch runs them{note}")
+        return "patch", (f"there is no {branch}; {len(rows)} {'new ' if data['record'] else ''}candidate(s) are not on the line, "
+                         f"which /patch lists{note}")
     tip = cmd_release_branch(line, prev)
     if not is_ancestor(prev, head):
         raise Stop(f"{branch} is not built on {prev}")
@@ -1091,11 +1349,32 @@ def section(changelog: str, version: str) -> str:
     return m[0] if m else ""
 
 
-def cmd_port(line: str, tag: str, root: Path = Path(".")) -> str:
-    """Point the docs version at the patch tag and copy its dated changelog section to main."""
+def cmd_judged(line: str, tag: str, given: str) -> str:
+    """The commit on main that a patch was judged against, as given or as /patch recorded it. Never a guess."""
     m = _STABLE.fullmatch(tag)
     if not m or f"{m[1]}.{m[2]}" != check_line(line) or int(m[3]) < 1:
         raise Stop(f"{tag} is not a patch of {line}")
+    judged = given or git("config", "--get", f"branch.chore/release-{tag[1:]}.visibanPatchMain", ok=(0, 1)).strip()
+    if not judged:
+        raise Stop(f"it is not known which commit of main {tag} was judged against: this clone has no visibanPatchMain for "
+                   f"chore/release-{tag[1:]}. Give the one that `patch-line.py candidates` named: --docs --judged <SHA>")
+    sha = git("rev-parse", "--verify", "--quiet", f"{judged}^{{commit}}", ok=(0, 1)).strip() if re.fullmatch(r"[0-9a-f]{7,40}", judged) else ""
+    if not sha.startswith(judged):
+        raise Stop(f"{judged!r}, given as the commit of main that {tag} was judged against, is not a commit in this clone")
+    main = remote_refs("refs/heads/main").get("refs/heads/main")
+    if not main:
+        raise Stop(f"no main branch on {remote()}")
+    check_judged(sha, tag, main)
+    return sha
+
+
+def cmd_port(line: str, tag: str, judged: str, root: Path = Path(".")) -> str:
+    """Bring a patch to main: the docs version, the dated changelog section, and what it was judged against."""
+    sha = cmd_judged(line, tag, judged)
+    m = _STABLE.fullmatch(tag)
+    record = root / RECORDS
+    records = parse_records(record.read_text()) if record.exists() else {}
+    records[line] = {"patch": tag[1:], "main": sha}
     versions, changelog = root / "docs-site/docs-versions.mjs", root / "CHANGELOG.md"
     old = versions.read_text()
     new, n = re.subn(rf"(\{{ slug: 'v{re.escape(line)}',[^}}\n]*tag: ')v[^']*(')", rf"\g<1>{tag}\g<2>", old)
@@ -1110,7 +1389,9 @@ def cmd_port(line: str, tag: str, root: Path = Path(".")) -> str:
             raise Stop(f"cannot place the {version} section: {'no ' + before + ' heading on main' if ported else 'the tag has none'}")
         changelog.write_text(text[:at.start()] + ported.rstrip() + "\n\n" + text[at.start():])
     versions.write_text(new)
-    out = f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section."
+    record.write_text(json.dumps(dict(sorted(records.items(), key=lambda r: [int(n) for n in r[0].split(".")])), indent=2) + "\n")
+    out = (f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section. {RECORDS}: {version} was judged "
+           f"against {sha}.")
     broken = broken_links(section(changelog.read_text(), version), root)
     if broken:
         out += "\nLinks in that section that do not resolve here. Retarget them before `npm run check`:"
@@ -1308,21 +1589,53 @@ def _self_test() -> int:
         check("a link to a missing page or anchor is named, with where the anchor went", broken_links(
             "[x](docs/a.md#log-format) [y](docs/b.md#log-format) [z](docs/c.md) [w](https://x.invalid/docs/a.md#n)", Path(tmp))
             == ["docs/a.md#log-format: no such anchor; the anchor is in docs/b.md", "docs/c.md: no such page"])
+    check("released entries are compared without their numbers, dash or line breaks", [plain(e) for e in fragment_entries(
+        "Closes a\n  hole (#5, #6).\n- Two (see #7)\n")] == ["Closes a hole", "Two (see #7)"])
+    noted = lambda line, found=fix: on_line_state(found, 5, line, {}, {}, "in the notes")  # noqa: E731
+    hand, d = {"subject": "fix: z", "body": "fix: z (#5)"}, "d" * 40
+    check("released notes prove it, with a hand-made backport, no trace or no commit on main",
+          [noted({b: hand}), noted({}), noted({}, {})] == [(ON_LINE, "in the notes")] * 3)
+    check("but not against a restricted trailer or a revert on the line", [noted(line)[0] for line in (
+        {b: {"subject": "s", "body": f"(cherry picked from commit {a}, one part)"}},
+        {b: hand, d: {"subject": "s", "body": f"This reverts commit {b}."}},
+        {b: pick, d: {"subject": 'Revert "fix: x"', "body": ""}})] == [CANNOT_TELL] * 3)
+    old = {"version": "9.8.1", "numbers": {5}, "names": {"changelog.d/x.fixed.md"}, "texts": {"One", "Two"}, "later": {b}}
+    hit = lambda *args: in_notes([old], *args)[0] != ""  # noqa: E731
+    check("a candidate is in the notes by number, fragment name or all of its text", [
+        hit("#5", 5, [], [a]), hit("changelog.d/x.fixed.md", None, [], []), hit("#6", 6, ["One (#6)", "Two."], [a]),
+        hit("#6", 6, ["One", "Three"], [a]), hit("#6", 6, [], [a]), hit("#5", 5, [], [a, b])] == [True] * 3 + [False] * 3)
+
+    def refused(text: str) -> bool:
+        try:
+            parse_records(text)
+        except Stop:
+            return True
+        return False
+
+    entry = lambda line="9.8", patch="9.8.2", main=a, more="": f'"{line}": {{"patch": "{patch}", "main": "{main}"{more}}}'  # noqa: E731
+    check("a record is a line, its patch and a full SHA", parse_records("{" + entry() + "}") == {"9.8": {"patch": "9.8.2", "main": a}}
+          and parse_records("{}") == {})
+    check("anything else in the file is refused", all(map(refused, (
+        "", "[]", "null", "{" + entry() + ", " + entry() + "}", '{"9.8": null}', '{"9.8": {"patch": "9.8.2"}}', *("{" + e + "}" for e in (
+            entry(line="9"), entry(patch="9.9.2"), entry(patch="9.8.0"), entry(patch="9.8.2-rc.1"), entry(main=a[:12]),
+            entry(main="main"), entry(more=', "note": "x"')))))))
+    if (Path(__file__).parent / "patch-records.json").exists():
+        check("the record file next to this script is well-formed", not refused((Path(__file__).parent / "patch-records.json").read_text()))
     print("patch-line: self-test " + ("FAILED" if failures else "passed."))
     return 1 if failures else 0
 
 
 def main(argv: list[str]) -> int:
     commands = {"next": (cmd_next, 1), "status": (cmd_status, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
-                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2), "docs-deploy-check": (cmd_docs_deploy_check, 0),
+                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 3), "judged": (cmd_judged, 3), "docs-deploy-check": (cmd_docs_deploy_check, 0),
                 "tag-jobs": (cmd_tag_jobs, 0), "lock-changes": (cmd_lock_changes, 1)}
     try:
         if argv == ["--self-test"]:
             return _self_test()
         if argv == ["public-refs"]:
             out = cmd_public_refs(sys.stdin.buffer.read().decode(errors="replace"))
-        elif argv[:1] == ["candidates"] and len(argv) in (2, 3) and argv[2:] in ([], ["--json"]):
-            out = cmd_candidates(argv[1], bool(argv[2:]))
+        elif argv[:1] == ["candidates"] and len(argv) > 1 and set(argv[2:]) <= {"--all", "--json"}:
+            out = cmd_candidates(*argv[1:])
         elif argv and argv[0] in commands and len(argv) == commands[argv[0]][1] + 1:
             out = commands[argv[0]][0](*argv[1:])
         else:

@@ -54,7 +54,9 @@ The version-string half of a release is enforced by a gate rather than by memory
 
 - `scripts/release.sh --line X.Y` cuts a patch of a release line from its last tag instead of from
   `main`, in separate stages that stop before the push, the merge and the tag. `/patch <X.Y>` decides
-  the contents first (`scripts/patch-line.py candidates` lists what `main` has and the line lacks), and
+  the contents first (`scripts/patch-line.py candidates` lists what `main` has and the line lacks, without what
+  the last patch passed over; see
+  [What a patch was judged against](known-ci-failures.md#what-a-patch-was-judged-against)), and
   `/release <X.Y> patch` runs the stages. See
   [A patch on an older line](docs-site.md#after-a-patch-on-an-older-line) for the docs step.
 - `helm/visiban/Chart.yaml`: `release.sh` rewrites and stages `appVersion` (bare version, e.g.

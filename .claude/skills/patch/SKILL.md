@@ -55,7 +55,28 @@ If the user passed `--security`, add it to every `release.sh --line` command fro
 python3 scripts/patch-line.py candidates <X.Y>
 ```
 
-It needs a full clone and refuses a shallow one. The list has four parts. **Every row needs a decision:**
+It needs a full clone and refuses a shallow one. It lists what is **new** since the last patch and says how
+many candidates it leaves out, and why:
+
+- **Passed over by an earlier patch.** `scripts/patch-records.json` on `main` names the line's last patch and the
+  commit of `main` that it was judged against. A candidate with nothing new since then is not listed. A commit
+  that reached `main` later and names the issue brings it back, and so does a security issue that was closed or
+  labeled since, or a security issue that no commit names. A record that is malformed or names a commit that is
+  not on `main` stops the run.
+- **On the line already**, by a cherry-pick trailer, an equal patch or **the line's own release notes**. The
+  dated sections of its patches count as evidence, by issue number, advisory id, name of the changelog fragment
+  or opening text. A commit that came to `main` after that release and names the issue brings it back. A
+  trailer that says that only a part came, or a revert on the line, outweighs the notes. The notes say that an
+  issue was fixed, not that every commit under it came along.
+
+Open security issues are always listed. `--all` lists the rest too, with the reason, and `--json` has it for
+each row. **Tell the user the counts.** Without a record for the line, everything that is not on it is listed, and
+the output says that there is no record. To add one for a patch that has none, open a normal merge request into
+`main` that adds `"X.Y": {"patch": "X.Y.Z", "main": "<full SHA>"}` to that file. **That is the user's decision**: it says
+that everything on `main` up to that commit was judged. Never add it yourself, and put nothing else in the file:
+it is public, and what a supported release lacks is not to be published.
+
+The list has four parts. **Every row needs a decision:**
 
 1. **Security candidates.** Four signals find them, and each row shows which ones did: the `security` and
    `security::deferred` labels on issues and on merged merge requests, security changelog fragments,
@@ -76,7 +97,9 @@ Each candidate has one of three states:
 | `cannot tell` | No commit names it, only some of its commits are there, a trailer says that only a part came, or a commit on the line names it without proof. **Look at the code on the line.** Never read this as "already there" |
 | `on the line` | Every commit is there, by cherry-pick trailer or equal patch |
 
-The commits under an issue are all those that mention it, so check which ones are the fix. Candidates that
+A row shows the commits that look like the fix, and those that brought it back, and counts the others that
+mention the issue. That is a guess from the subject, the files and the fragments, so check which ones are the fix
+(`--all` shows every commit). Candidates that
 changed only CI, tests, docs or tooling, and Sonar fixes, are under headings of their own. Read each of those
 groups once, take out what matters to the patch (Step 4 needs some CI changes), and leave out the rest as a
 group with one reason. A security-labeled issue is never in the first of those groups: when no commit
@@ -284,11 +307,13 @@ its worktree, and check what it holds against the chosen list.
 
 When the branch is complete and its tests have run, record that, so that `release.sh --line --status`
 knows. A commit added later makes the record stale, on purpose. Record also the `main` that the choice
-was made against (the one that `candidates` named), so that `--status` can say when `main` has moved on.
+was made against (the full SHA that `candidates` named), so that `--status` can say when `main` has moved on.
+After the release, `--docs` writes that commit to the record on `main`, and the next patch does not list again
+what this one left out. So record it only when every candidate up to that commit was judged.
 
 ```bash
 git config branch.chore/release-<X.Y.Z>.visibanPatchReady "$(git rev-parse chore/release-<X.Y.Z>)"
-git config branch.chore/release-<X.Y.Z>.visibanPatchMain <the main SHA that candidates named>
+git config branch.chore/release-<X.Y.Z>.visibanPatchMain <the full main SHA that candidates named>
 ```
 
 Report:
