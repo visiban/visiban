@@ -526,4 +526,4 @@ class RegistrationSchemaTests(TestCase):
                     set(schema["components"]["schemas"][part["$ref"].rsplit("/", 1)[1]]["properties"])
                     for part in parts
                 ]
-                self.assertCountEqual(properties, [{"key"}, {"detail"}])
+                self.assertCountEqual(properties, [{"key"}, {"detail", "code"}])

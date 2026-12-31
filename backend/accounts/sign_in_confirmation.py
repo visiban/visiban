@@ -47,8 +47,8 @@ def send_sign_in_confirmation(request, user) -> None:
 
     Call it only once the credentials are known to be right: the link has an
     allowance per address of its own (``confirmation_mail.claim_sign_in_link``),
-    which only accepted credentials spend. An account email that has no ``EmailAddress`` row yet gets an
-    unverified one. A blank account email is sent nothing: allauth would pick
+    which only accepted credentials spend. An account email that has no
+    ``EmailAddress`` row yet gets an unverified one. A blank account email is sent nothing: allauth would pick
     another address of the account, and confirming that one does not answer the
     question this module asks.
 

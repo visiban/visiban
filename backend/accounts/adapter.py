@@ -363,8 +363,7 @@ def _send_after_commit(message, template_prefix):
             # would retry and be told the username is taken). The user can ask
             # for the confirmation again through
             # POST /api/v1/auth/registration/resend-email/ (ResendEmailThrottle,
-            # 10/hour per IP). Known
-            # limitation: under EMAIL_VERIFICATION=mandatory the 201 body has
+            # 10/hour per IP). Known limitation: under EMAIL_VERIFICATION=mandatory the 201 body has
             # already said "Verification e-mail sent." and is left as is (it is
             # dj-rest-auth's response contract). Only the exception class is logged:
             # some MTAs echo protocol lines (which can carry credentials) in

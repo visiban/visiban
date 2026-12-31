@@ -170,3 +170,21 @@ class AuthSchemaContractTests(TestCase):
         body = resp.json()
         self.assertEqual(set(body), {"key"})
         self._assert_valid(body, "/api/v1/auth/registration/", status_code="201")
+
+    def test_unconfirmed_address_answers_match_documented_schema(self):
+        """The login 400 and the registration 201 that ask for a confirmation (#3647)."""
+        password = "Sup3rS3cr3t!xyz"
+        with self.settings(ACCOUNT_EMAIL_VERIFICATION="mandatory"):
+            registered = self.client.post(
+                "/api/v1/auth/registration/",
+                {"email": "waiting3647@example.com", "password1": password, "password2": password},
+            )
+            login = self.client.post(
+                "/api/v1/auth/login/", {"email": "waiting3647@example.com", "password": password}
+            )
+        self.assertEqual(registered.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(registered.json()["code"], "email_unverified")
+        self._assert_valid(registered.json(), "/api/v1/auth/registration/", status_code="201")
+        self.assertEqual(login.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(login.json()["code"], "email_unverified")
+        self._assert_valid(login.json(), "/api/v1/auth/login/", status_code="400")
