@@ -4,10 +4,12 @@ Covers: invite_utils (shared validation), SocialRegistrationAdapter,
 OAuthInviteTokenMiddleware, and the refactored InviteRegisterView.
 """
 import hashlib
+import re
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase, RequestFactory, override_settings
+from django.contrib.sessions.models import Session
+from django.test import Client, TestCase, RequestFactory, override_settings
 from django.utils import timezone
 
 from accounts.adapter import (
@@ -173,17 +175,21 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
         self.get_response = MagicMock(return_value=MagicMock(status_code=200))
         self.middleware = OAuthInviteTokenMiddleware(self.get_response)
 
-    def _make_request(self, path, query=""):
-        request = self.factory.get(path + ("?" + query if query else ""))
-        request.session = {}
+    def _make_request(self, path, query="", method="post", pending=None):
+        request = getattr(self.factory, method)(path + ("?" + query if query else ""))
+        request.session = {} if pending is None else {PENDING_INVITE_SESSION_KEY: pending}
         return request
+
+    def _process(self, request):
+        """The hook Django runs once the URL has resolved; it never answers."""
+        self.assertIsNone(self.middleware.process_view(request, None, (), {}))
 
     def test_stashes_token_on_oauth_login_path(self):
         request = self._make_request(
             "/accounts/google/login/",
             "process=login&invite_token=vbnl_abc123",
         )
-        self.middleware(request)
+        self._process(request)
         self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbnl_abc123")
 
     def test_ignores_unknown_prefix_tokens(self):
@@ -191,7 +197,7 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
             "/accounts/google/login/",
             "process=login&invite_token=not_a_valid_prefix",
         )
-        self.middleware(request)
+        self._process(request)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
 
     def test_ignores_non_oauth_paths(self):
@@ -199,7 +205,7 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
             "/api/v1/auth/login/",
             "invite_token=vbnl_abc123",
         )
-        self.middleware(request)
+        self._process(request)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
 
     def test_ignores_callback_path(self):
@@ -207,7 +213,7 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
             "/accounts/google/login/callback/",
             "invite_token=vbnl_abc123",
         )
-        self.middleware(request)
+        self._process(request)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
 
     def test_works_for_all_providers(self):
@@ -216,7 +222,7 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
                 f"/accounts/{provider}/login/",
                 "invite_token=vbnl_test123",
             )
-            self.middleware(request)
+            self._process(request)
             self.assertEqual(
                 request.session.get(PENDING_INVITE_SESSION_KEY),
                 "vbnl_test123",
@@ -226,18 +232,97 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
     def test_works_for_generic_oidc_nested_path(self):
         """allauth serves OIDC apps at /accounts/oidc/<provider_id>/login/ (#1314)."""
         request = self._make_request("/accounts/oidc/oidc/login/", "invite_token=vbnl_oidc1")
-        self.middleware(request)
+        self._process(request)
         self.assertEqual(request.session.get(PENDING_INVITE_SESSION_KEY), "vbnl_oidc1")
 
     def test_ignores_generic_oidc_callback_path(self):
         request = self._make_request("/accounts/oidc/oidc/login/callback/", "invite_token=vbnl_oidc1")
-        self.middleware(request)
+        self._process(request)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
 
-    def test_no_token_param_is_noop(self):
+    def test_no_token_param_leaves_no_invite_pending(self):
         request = self._make_request("/accounts/google/login/", "process=login")
-        self.middleware(request)
+        self._process(request)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
+
+    def test_the_pending_invite_is_the_one_this_sign_in_came_with(self):
+        for query, expected in (
+            ("invite_token=vbng_query", "vbng_query"),
+            ("invite_token=not_a_valid_prefix", None),
+            ("invite_token=", None),
+            ("process=login", None),
+        ):
+            with self.subTest(query=query):
+                request = self._make_request("/accounts/google/login/", query, pending="vbnl_pending")
+                self._process(request)
+                self.assertEqual(request.session.get(PENDING_INVITE_SESSION_KEY), expected)
+
+    def test_only_a_post_starts_a_sign_in(self):
+        for method in ("get", "head"):
+            with self.subTest(method=method):
+                request = self._make_request(
+                    "/accounts/google/login/", "invite_token=vbnl_query", method=method, pending="vbnl_pending"
+                )
+                self._process(request)
+                self.assertEqual(request.session, {PENDING_INVITE_SESSION_KEY: "vbnl_pending"})
+
+    def test_the_callback_keeps_the_pending_invite(self):
+        request = self._make_request("/accounts/google/login/callback/", pending="vbnl_pending")
+        self._process(request)
+        self.assertEqual(request.session, {PENDING_INVITE_SESSION_KEY: "vbnl_pending"})
+
+    def test_the_request_is_passed_through(self):
+        request = self._make_request("/accounts/google/login/", "invite_token=vbnl_abc123")
+        self.assertIs(self.middleware(request), self.get_response.return_value)
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS={"google": {"APP": {"client_id": "g-id", "secret": "g-secret"}}})
+class ContinuePageInviteTests(TestCase):
+    """The pending invite follows a sign-in started from allauth's Continue page."""
+
+    URL = "/accounts/google/login/"
+    INVITE_URL = f"{URL}?process=login&invite_token=vbnl_abc123"
+
+    def setUp(self):
+        SiteSetting.get()  # creates the singleton, so a first read is not counted as a write
+        self.client = Client(enforce_csrf_checks=True)
+
+    def _submit_the_page(self, url):
+        """GET the page, then submit its form as a browser does."""
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        html = page.content.decode()
+        forms = re.findall(r"<form[^>]*>", html)
+        self.assertEqual(len(forms), 1)
+        # No action: the form posts back to the page's address, query string included.
+        self.assertNotIn("action=", forms[0])
+        token = re.search(r'name="csrfmiddlewaretoken" value="(\w+)"', html)[1]
+        return self.client.post(url, {"csrfmiddlewaretoken": token})
+
+    def test_the_invite_link_keeps_its_invite_through_the_page_and_its_form(self):
+        response = self._submit_the_page(self.INVITE_URL)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("https://accounts.google.com/"))
+        self.assertEqual(self.client.session[PENDING_INVITE_SESSION_KEY], "vbnl_abc123")
+
+    def test_a_sign_in_without_an_invite_leaves_none_pending(self):
+        self._submit_the_page(self.INVITE_URL)
+        self.assertEqual(self._submit_the_page(f"{self.URL}?process=login").status_code, 302)
+        self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
+
+    def test_only_the_submitted_form_makes_the_invite_pending(self):
+        for method in ("GET", "HEAD"):
+            with self.subTest(method=method):
+                response = self.client.generic(method, self.INVITE_URL)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("sessionid", response.cookies)
+                self.assertEqual(Session.objects.count(), 0)
+
+    def test_a_refused_form_does_not_make_the_invite_pending(self):
+        response = self.client.post(self.INVITE_URL)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("sessionid", response.cookies)
+        self.assertEqual(Session.objects.count(), 0)
 
 
 # ---------------------------------------------------------------------------
