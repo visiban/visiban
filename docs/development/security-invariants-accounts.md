@@ -114,7 +114,7 @@ write the same data over MCP, a socket, an invite link or an import.
 
 **OAuth signup and connect:**
 
-- Signup creates the account in the same flow only when the provider verified the address (`is_auto_signup_allowed`; for any provider, `email_verified` as `true`, the boolean or the text). Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
+- Signup creates the account in the same flow only when the provider verified the address (`is_auto_signup_allowed`; for any provider, `email_verified` as `true`, the boolean or the text). allauth's GitLab provider reads no such claim, so for a new GitLab identity in the `login` process `_read_gitlab_email_verification` reads `/oauth/userinfo` first and marks the address verified only when `sub` and `email` match the sign-in; any failure leaves it unverified (#3646, `accounts/tests/test_gitlab_email_verified_3646.py`). Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
 - Any other signup, invited or not, waits on the Welcome step (#1318). `SocialSignupView` (`/api/v1/auth/social-signup/`) is public and acts only on the attempt stashed in the caller's session:
     - no `authentication_classes`, so `POST` and `DELETE` call `SessionAuthentication().enforce_csrf` themselves
     - the provider and its account id come from the session, never from the request, and the submitted address is always saved unverified

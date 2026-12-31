@@ -15,7 +15,7 @@ In context:
 
 **Watch out:** The callback URLs below use `http://localhost:8000` for local development. In production, replace it with your public domain in every callback URL.
 
-**Changed in 1.3:** the first time someone signs in, a provider that doesn't confirm their email address sends them to a **Welcome** page to check their name, username and email. GitLab always does; the others only sometimes. See [First sign-in with a provider](../administration/authentication.md#first-sign-in-with-a-provider).
+**Changed in 1.3:** the first time someone signs in, a provider that doesn't confirm their email address sends them to a **Welcome** page to check their name, username and email. Google, GitHub and GitLab do so only when the address isn't confirmed. See [First sign-in with a provider](../administration/authentication.md#first-sign-in-with-a-provider).
 
 ## Google
 

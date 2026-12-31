@@ -49,9 +49,13 @@ CLIENT_IMPORT = re.compile(
     r"^\s*(?:from|import)\s+(?:requests|httpx|aiohttp|urllib3|smtplib|imaplib|poplib|ftplib|"
     r"http\.client|urllib\.request)\b"
 )
+EXCEPTION_CLASSES_ONLY = {
+    "git_lens/views.py": "catches provider fetch errors",
+    "accounts/adapter.py": "catches GitLab userinfo errors; sends through get_requests_session() (#3646)",
+}
 IMPORT_ALLOWED = {
     **{rel: "wired" for rel in WIRED},
-    "git_lens/views.py": "requests exception classes only, no calls",
+    **EXCEPTION_CLASSES_ONLY,
 }
 
 SKIP_PARTS = {"tests", "migrations", ".venv", "node_modules", "__pycache__"}
@@ -107,10 +111,16 @@ class OutboundTlsCoverageTests(SimpleTestCase):
             "A new network client import must be wired to visiban.tls_trust (#3001) and added to WIRED.",
         )
 
-    def test_views_import_is_exception_classes_only(self):
-        source = (BACKEND / "git_lens/views.py").read_text()
-        uses = set(re.findall(r"\brequests\.(\w+)", source))
-        self.assertTrue(uses <= {"RequestException", "ConnectionError", "Timeout", "HTTPError"}, uses)
+    def test_allowlisted_imports_are_exception_classes_only(self):
+        for rel in EXCEPTION_CLASSES_ONLY:
+            with self.subTest(file=rel):
+                source = (BACKEND / rel).read_text()
+                # The allowlist skips the whole file, so pin the one import it is for: another
+                # client module, an alias or a `from requests import` would hide a call.
+                imports = [line.strip() for line in source.splitlines() if CLIENT_IMPORT.search(line)]
+                self.assertEqual(imports, ["import requests"])
+                uses = set(re.findall(r"\brequests\.(\w+)", source))
+                self.assertTrue(uses <= {"RequestException", "ConnectionError", "Timeout", "HTTPError"}, uses)
 
     def test_wired_files_still_call_tls_trust(self):
         for rel, needle in [*WIRED.items(), ALLAUTH_ADAPTER]:

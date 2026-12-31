@@ -9,6 +9,7 @@ import json
 
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.internal.flows.login import complete_login
+from allauth.socialaccount.models import SocialToken
 from django.urls import path
 
 from accounts.models import InviteLink, SiteSetting, User
@@ -36,6 +37,8 @@ def callback_view(request):
     provider = get_adapter().get_provider(request, provider_id)
     sociallogin = provider.sociallogin_from_response(request, json.loads(request.GET["payload"]))
     sociallogin.state = {"process": "login"}
+    if "token" in request.GET:
+        sociallogin.token = SocialToken(token=request.GET["token"])
     if "next" in request.GET:
         sociallogin.state["next"] = request.GET["next"]
     return complete_login(request, sociallogin)
@@ -49,7 +52,11 @@ def callback(client, provider, payload, **params):
 
 
 def gitlab_payload(uid=7, username="maya", email="maya@example.com", name="Maya Reyes"):
-    """GitLab never reports a verified address, so this always reaches Welcome."""
+    """GitLab's ``/api/v4/user`` carries no verified claim.
+
+    Without an access token ``/oauth/userinfo`` is not read, so a callback
+    built from this reaches Welcome. Pass ``token=`` to ``callback`` to read it.
+    """
     return {"id": uid, "username": username, "email": email, "name": name}
 
 
