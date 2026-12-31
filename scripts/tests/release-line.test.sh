@@ -500,6 +500,18 @@ tool candidates 9.8; ok "a cherry-pick is on the line" says "cherry-pick trailer
 new; patch; tool tag-jobs
 ok "tag-jobs names a job that differs from main" says "differ from main (1): github-release"
 ok "and a safeguard that the line lacks" says "missing here: github-release: --verify-tag"
+new; patch; mkdir -p "$R/backend"
+echo 'a==1.0' > "$R/backend/requirements.lock"; echo a > "$R/backend/requirements.txt"
+pins() { echo "{\"packages\":{\"node_modules/s\":{\"version\":\"$1\"},\"node_modules/@playwright/test\":{\"version\":\"1.2.3\",\"dev\":true}}}"; }
+pins 1.0.0 > "$R/frontend/package-lock.json"; echo '  image: mcr.microsoft.com/playwright:v1.2.3-noble' >> "$R/.gitlab-ci.yml"
+g add -A; g commit -qm locks; g tag locks; pins 1.1.0 > "$R/frontend/package-lock.json"
+tool lock-changes locks
+ok "lock-changes reports both lock files" says "compatible (0)"
+ok "with the frontend's shipped packages" says "  s 1.0.0 -> 1.1.0"
+sed 's/playwright:v1.2.3/playwright:v1.2.4/' "$R/.gitlab-ci.yml" > "$TMP/ci-pw"; cp "$TMP/ci-pw" "$R/.gitlab-ci.yml"
+tool lock-changes locks
+ok "lock-changes refuses a Playwright that does not match the CI image" failed
+ok "and prints no report" silent "frontend, shipped"
 new; echo "$labeled" > "$ST/issues_security.json"
 g checkout -q -b hand origin/release/9.8; echo other > "$R/x"; g add -A; g commit -qm "fix: by hand (#101)"; g push -q origin hand:release/9.8
 tool candidates 9.8; ok "a hand-made backport cannot be judged; it is not called done" says "with no cherry-pick trailer or equal patch"

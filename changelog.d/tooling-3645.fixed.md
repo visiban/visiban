@@ -1,0 +1,1 @@
+Release tooling: the dependency step of a release patch now updates only the frontend packages that ship, lists what moved in both lock files, and stops when the Playwright package and the CI image differ (#3645).
