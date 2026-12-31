@@ -1069,6 +1069,45 @@ describe('CardDetail', () => {
       expect(raise()).toBeInTheDocument()
     })
 
+    // A live region stays silent when its text does not change, so the message must leave while the retry runs.
+    function holdNextSave() {
+      let fail!: () => void
+      mockUpdateCard.mockImplementationOnce(() => new Promise<never>((_, reject) => { fail = () => reject(new Error('offline')) }))
+      return () => fail()
+    }
+
+    it('admin: the same failure a second time is announced again', async () => {
+      const { user } = await refuse()
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      expect(await screen.findByText(/^Couldn't raise the weight/)).toBeInTheDocument()
+      const fail = holdNextSave()
+      await user.click(raise()!)
+      expect(screen.queryByText(/^Couldn't raise the weight/)).not.toBeInTheDocument()
+      fail()
+      expect(await screen.findByText(/^Couldn't raise the weight/)).toBeInTheDocument()
+    })
+
+    it('admin, from the Set weight hint: the same failure a second time is announced again', async () => {
+      mockUpdateCard.mockRejectedValueOnce(refusal)
+      const base = makeBoard({ enforce_weight_limits: true, cards: [makeCard({ id: 2, weight: 2 })] })
+      const board = { ...base, columns: [{ ...base.columns[0], weight_limit: 4 }] }
+      render(<CardDetail {...defaultProps()} board={board} card={makeCard({ created_by: me })} currentUser={me as never} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Set weight' }))
+      await user.click(screen.getByRole('button', { name: 'Suggested 2, use it' }))
+      const alert = screen.getByTestId('card-weight-prompt').querySelector('[role="alert"]')!
+      await waitFor(() => expect(alert).toHaveTextContent('Weight limit reached'))
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      await waitFor(() => expect(alert).toHaveTextContent("Couldn't raise the weight"))
+      const fail = holdNextSave()
+      await user.click(raise()!)
+      expect(alert).not.toHaveTextContent("Couldn't raise the weight")
+      fail()
+      await waitFor(() => expect(alert).toHaveTextContent("Couldn't raise the weight"))
+    })
+
     it('member: no override, and who to ask', async () => {
       await refuse({ current_user_role: 'member' })
       expect(screen.getByText('A board admin can raise the weight anyway.')).toBeInTheDocument()
