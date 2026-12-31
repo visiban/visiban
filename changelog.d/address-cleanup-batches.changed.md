@@ -1,0 +1,1 @@
+Two data cleanups that run during the upgrade, for stale email addresses and for stored date and number custom-field values, now commit as they go. A sign-in, email change or field edit on something already processed no longer waits for the whole run to finish.

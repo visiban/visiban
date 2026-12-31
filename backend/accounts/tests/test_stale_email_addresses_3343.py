@@ -1,5 +1,7 @@
 """An address an account no longer uses keeps no ``EmailAddress`` row (#3343)."""
 import importlib
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
@@ -353,8 +355,37 @@ class StaleAddressMigrationTests(TestCase):
             )
         return user
 
+    def test_each_batch_commits_on_its_own(self):
+        # The previous release may still be serving, so row locks must not be
+        # held until the whole run ends: the migration is non-atomic and each
+        # batch opens its own transaction. A failure in the second batch
+        # therefore leaves the first one done, and a re-run finishes the rest.
+        self.assertIs(_migration.Migration.atomic, False)
+        first = self._user("batch1_3343", NEW, (OLD, True, True))
+        second = self._user("batch2_3343", "b@example.com", ("a@example.com", True, True))
+        deletes = 0
+
+        def fail_second_delete(execute, sql, params, many, context):
+            nonlocal deletes
+            if sql.startswith("DELETE") and "account_emailaddress" in sql:
+                deletes += 1
+                if deletes == 2:
+                    raise RuntimeError("second batch")
+            return execute(sql, params, many, context)
+
+        with mock.patch.object(_migration, "BATCH", 1):
+            with connection.execute_wrapper(fail_second_delete):
+                with self.assertRaisesMessage(RuntimeError, "second batch"):
+                    self._run()
+            self.assertEqual(_addresses(first), {(NEW, True, False)})
+            self.assertEqual(_addresses(second), {("a@example.com", True, True)})
+            self._run()
+        self.assertEqual(_addresses(second), {("b@example.com", True, False)})
+
     def _run(self):
-        _migration.remove_stale_email_addresses(_historical_apps(), None)
+        _migration.remove_stale_email_addresses(
+            _historical_apps(), SimpleNamespace(connection=connection)
+        )
 
     def test_out_of_date_primary_and_unconfirmed_rows_removed(self):
         user = self._user(
