@@ -38,6 +38,7 @@ from accounts.models import InviteLink, PersonalAccessToken, SiteSetting, User
 from accounts.sign_in_confirmation import account_email_is_confirmed
 from accounts.tests.social_signup_helpers import API as WELCOME_API
 from accounts.tests.social_signup_helpers import FRONTEND, PROVIDERS, WELCOME, callback, make_admin
+from accounts.tests.test_provider_sign_in_start_3655 import OIDC_DISCOVERY
 from boards.models import Board, BoardInviteLink, BoardMembership
 from boards.tests.invite_fixtures import generate_invite
 from groups.models import Group, GroupInviteLink, GroupMembership
@@ -158,13 +159,24 @@ class SignUpPathTestCase(TestCase):
         self.assertEqual(response.status_code, 302, response.content[:300])
         return Attempt(client, response, email, self.password_sign_in(email))
 
-    def hold_invite(self, client, raw):
-        """What starting a provider sign-in from an invite page leaves in the session."""
-        if raw:
-            session = client.session
-            session[PENDING_INVITE_SESSION_KEY] = raw
-            session.save()
-            client.cookies["sessionid"] = session.session_key
+    def hold_invite(self, client, provider, raw):
+        """Start the sign-in as the web app does (#3655), carrying *raw* when there is one."""
+        discovery = mock.Mock(status_code=200)
+        discovery.json.return_value = OIDC_DISCOVERY
+        # The test URLconf has no route for the OIDC callback, so its URL is given.
+        with mock.patch("requests.Session.get", return_value=discovery), mock.patch(
+            "allauth.socialaccount.providers.openid_connect.views."
+            "OpenIDConnectOAuth2Adapter.get_callback_url",
+            return_value="https://app.example.com/accounts/oidc/oidc/login/callback/",
+        ):
+            response = self.post_json(
+                client,
+                f"/api/v1/auth/providers/{provider}/login/",
+                {"invite_token": raw} if raw else {},
+            )
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        self.assertIn("authorization_url", response.json())
+        self.assertEqual(client.session.get(PENDING_INVITE_SESSION_KEY), raw)
 
     def provider_sign_in(self, provider, payload):
         def sign_in(client):
@@ -177,7 +189,7 @@ class SignUpPathTestCase(TestCase):
         client = Client()
         email, uid = self.new_person()
         self.gitlab_verified = True
-        self.hold_invite(client, raw)
+        self.hold_invite(client, provider, raw)
         sign_in = self.provider_sign_in(provider, provider_payload(provider, email, uid, verified=True))
         response = sign_in(client)
         self.assertEqual(response["Location"], f"{FRONTEND}/?signed_up=1")
@@ -188,7 +200,7 @@ class SignUpPathTestCase(TestCase):
         client = Client()
         email, uid = self.new_person()
         self.gitlab_verified = False
-        self.hold_invite(client, raw)
+        self.hold_invite(client, provider, raw)
         payload = provider_payload(provider, email, uid, verified=False, extra_verified=extra_verified)
         sign_in = self.provider_sign_in(provider, payload)
         self.assertEqual(sign_in(client)["Location"], WELCOME)

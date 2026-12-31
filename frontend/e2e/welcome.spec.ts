@@ -95,6 +95,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 568]] as const) {
       await page.getByRole('button', { name: 'Create account' }).click()
       await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused()
       await expect(page.getByText(LONG_EMAIL)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Send a new link' })).toBeVisible()
       await expectNoOverflow(page)
     })
   })

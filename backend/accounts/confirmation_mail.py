@@ -11,9 +11,7 @@ Two kinds of request lead to a link, and each has its own allowance per address:
 
 Together an address gets at most ``2 * LINKS_PER_HOUR`` of these an hour. Half
 of that is only for sign-ins, so a person who just typed the right password gets
-a link whatever has been asked for elsewhere. The mail for a new account and for
-an email change keeps allauth's own ``confirm_email`` limit, which nothing here
-spends.
+a link whatever has been asked for elsewhere.
 
 allauth hashes the address before it becomes a cache key, and nothing in this
 module logs one.

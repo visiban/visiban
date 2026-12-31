@@ -432,7 +432,7 @@ class RegistrationAdapter(DefaultAccountAdapter):
         message = super().render_mail(template_prefix, email, context, headers=headers)
         timeout = _mail_timeout.get()
         # With confirmation required, a registration's mail is sent outside the
-        # request (#3647), so both registration answers behave alike.
+        # request (#3647), so the answer doesn't wait for the mail server.
         outside_request = template_prefix in _REGISTRATION_MAIL and email_confirmation_required()
         if outside_request and timeout is None:
             timeout = getattr(django_settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { dropPendingSocialSignup, getAuthProviders, getCurrentUser, getPendingSocialSignup, submitSocialSignup } from "../api/auth";
 import { BrandTile, Button, CenteredHeader, CenteredLayout, Field, StatusCard } from "../components/Page";
 import { providerLabel } from "../components/Common/ProviderIcons";
+import ResendConfirmation from "../components/Auth/ResendConfirmation";
 import { useToast } from "../contexts/useToast";
 import type { PendingSocialSignup, User } from "../types";
 import { RETURN_TO_KEY } from "../utils/signInReturn";
@@ -239,12 +240,17 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
           title="Check your email"
           tone="success"
           headingRef={headingRef}
-          actions={<Button variant="primary" size="lg" fullWidth onClick={backToSignIn}>Back to sign in</Button>}
+          actions={
+            <>
+              <ResendConfirmation email={view.sent?.email ?? null} justSent />
+              <Button variant="primary" size="lg" fullWidth onClick={backToSignIn}>Back to sign in</Button>
+            </>
+          }
         >
           {/* "If": the same words whether or not the address already has an account (#1877). */}
           <p className="[overflow-wrap:anywhere]">
             If {view.sent ? view.sent.email : "the address you entered"} can be used for a new account, we&apos;ve sent a
-            link to it. Open the link, then sign in {view.sent ? `with ${label(view.sent.provider)}` : "the same way"}. If nothing arrives, ask your admin.
+            link to it. Open the link, then sign in {view.sent ? `with ${label(view.sent.provider)}` : "the same way"}.
           </p>
         </StatusCard>
       )}

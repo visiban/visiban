@@ -233,7 +233,7 @@ canonical wording.
 - `redeem_group_registration_token` re-takes it and refuses a group deleted since validation. The conditional `used_at` update is checked by row count.
 - An emailed invite's recipient binding (`visiban/invite_recipient.py` `require_recipient`, #1678) is checked on the locked row before the stamp, so a mismatch consumes nothing.
 - A stored role outside the group membership roles is refused.
-- Under `EMAIL_VERIFICATION=mandatory` with the invited address not yet verified (`grant_awaits_verification`, #1704), the stamp is replaced by a conditional reservation (`reserved_for` set where `used_at` and `reserved_for` are NULL and the link is active, checked by row count): no membership, no `used_at`, and a second sign-up that would wait is refused.
+- With email confirmation required with the invited address not yet verified (`grant_awaits_verification`, #1704), the stamp is replaced by a conditional reservation (`reserved_for` set where `used_at` and `reserved_for` are NULL and the link is active, checked by row count): no membership, no `used_at`, and a second sign-up that would wait is refused.
 - A sign-up that doesn't wait claims the invite with one conditional update on `used_at IS NULL` that also clears any other account's `reserved_for`, checked by row count, so consume-once holds across a takeover.
 
 **Board invite (join):**
@@ -252,7 +252,7 @@ canonical wording.
 
 - `select_for_update()` on validation, after the board row lock (`lock_invite_board`, #1631).
 - The claim is a conditional update on `used_at IS NULL, revoked_at IS NULL` checked by row count. The recipient binding (`require_recipient`, #1678) is checked before the claim.
-- Under `EMAIL_VERIFICATION=mandatory` with the invited address not yet verified (#1704), the claim sets `reserved_for` instead (also conditional on `reserved_for IS NULL`, checked by row count), granting nothing.
+- With email confirmation required with the invited address not yet verified (#1704), the claim sets `reserved_for` instead (also conditional on `reserved_for IS NULL`, checked by row count), granting nothing.
 - A sign-up that doesn't wait claims the invite in the same conditional update that clears another account's `reserved_for`, checked by row count.
 
 **Group and board invite (grant at email confirmation):** the redeem functions and locks.
@@ -281,14 +281,14 @@ canonical wording.
 
 - It runs in `transaction.atomic`, and validates and redeems through `registration_token_kind`.
 - A submitted address that doesn't match an emailed site, group or board invite's binding (`InviteRegisterView.perform_create` through `signup_address_admits`, #1678, #1703) is refused with `400` after the form validates and before the account is created. Redemption re-checks it on the created account.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
+- With email confirmation required, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
 - In OPEN and INVITE_ONLY mode the signup mail is sent only after the transaction commits, never under the address lock (#3555) or the invite row locks (#1639) registration holds.
-- A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). Under `EMAIL_VERIFICATION=mandatory` the `201` body still reads "Verification e-mail sent.".
+- A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). With email confirmation required the `201` body still reads "Verification e-mail sent.".
 
 **OAuth signup:**
 
 - A recipient-binding mismatch at redemption (#1678, #1703; site invites through `consume_invite_token`) rolls the account back and redirects with `auth_error=invite_recipient_mismatch`.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite is granted at sign-up only when the provider reported the invited address as verified. Otherwise it's reserved and granted at confirmation (#1704).
+- With email confirmation required, a group or board invite is granted at sign-up only when the provider reported the invited address as verified. Otherwise it's reserved and granted at confirmation (#1704).
 
 **Welcome submit:**
 
@@ -467,7 +467,7 @@ anonymous `POST` route and compares the origin rule with Django's own.
 
 ## Rule 33: Every sign-in route asks for the account's own email to be confirmed
 
-*Since 1.3 (#3649).* With `EMAIL_VERIFICATION=mandatory`, a sign-in succeeds only
+*Since 1.3 (#3649).* With email confirmation required, a sign-in succeeds only
 when the account's own email (`User.email`) is a confirmed address of that
 account, ignoring case. The refusal emails the confirmation link to that address.
 
