@@ -43,8 +43,9 @@ def send_sign_in_confirmation(request, user) -> None:
     own send for a sign-in, so the link shares its cooldown per address
     (``ACCOUNT_EMAIL_CONFIRMATION_COOLDOWN``) with every other confirmation
     mail. An account email that has no ``EmailAddress`` row yet gets an
-    unverified one. With a blank account email allauth picks the address, and
-    sends nothing when that one is already confirmed.
+    unverified one. A blank account email is sent nothing: allauth would pick
+    another address of the account, and confirming that one does not answer the
+    question this module asks.
 
     A mail failure is logged and never raised: the sign-in is refused either
     way, with the same answer.
@@ -54,9 +55,11 @@ def send_sign_in_confirmation(request, user) -> None:
 
     # Lowercase, as allauth stores and looks up every address: a row created
     # here has to be found again by its email.
-    login = Login(user=user, email=(user.email or "").strip().lower() or None)
+    email = (user.email or "").strip().lower()
+    if not email:
+        return
     try:
-        send_verification_email_at_login(request, login)
+        send_verification_email_at_login(request, Login(user=user, email=email))
     except Exception as exc:  # noqa: BLE001 - see docstring
         # Only the class: some mail servers echo protocol lines in the error
         # text, and the address is personal data.

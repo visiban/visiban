@@ -102,6 +102,8 @@ class SignInTestCase(TestCase):
         if is_api:
             self.assertEqual(response.status_code, 400, response.content)
             self.assertEqual(response.json(), {"non_field_errors": ["E-mail is not verified."]})
+            # Nothing but the body says anything: no queued message, no session.
+            self.assertEqual(list(response.cookies), [])
         else:
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response["Location"], REFUSED)
@@ -196,7 +198,8 @@ class MandatoryTests(SignInTestCase):
         # Absent input fails closed (#1075). There is no account email to write to.
         for blank in ("", "  "):
             User.objects.filter(pk=self.user.pk).update(email=blank)
-            self.each_route(self.assertRefusedWithoutMail, other=True)
+            for other in (True, False):
+                self.each_route(self.assertRefusedWithoutMail, other=other)
 
     def test_a_blank_account_email_with_no_address_at_all_is_refused_without_mail(self):
         User.objects.filter(pk=self.user.pk).update(email="")

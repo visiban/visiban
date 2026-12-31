@@ -106,7 +106,7 @@ No role or existing credential is needed. A body with no `password` returns `400
 **Yes, but:**
 
 - **Wrong username/email or password:** the response is identical whether the identifier is unknown, ambiguous, or the password is wrong.
-- **Email address not confirmed:** sent only when the password is right. *Changed in 1.3:* it also emails a confirmation link to the account's email address, at most one every 3 minutes per address. See [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
+- **Email address not confirmed:** sent only when the password is right. *Changed in 1.3:* it also emails a confirmation link to the account's email address, at most one every 3 minutes per address. An account with no email gets no link. See [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
 - **Locked out:**
     - Either of two rates tripped:
         - the per-account rate (5 failed attempts / 5 min; failures by username and by email count together, and a lockout tripped through one identifier blocks the other)

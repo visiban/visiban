@@ -467,9 +467,10 @@ address the person has to have confirmed. The rule lives in one helper,
 | Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
 | MCP, WebSocket, personal access tokens, DRF token | `mcp_server/auth.py`, `accounts/ws_auth.py`, `accounts/authentication.py` | Accept credentials an earlier sign-in created; the address is not checked again |
 
-**Absent input:** an account with a blank email is refused. The link is sent only
-after the credentials were accepted, under allauth's limit per address, and a
-mail failure doesn't change the answer.
+**Absent input:** an account with a blank email is refused and no link is sent,
+whatever other addresses it has. Otherwise the link is sent only after the
+credentials were accepted, under allauth's limit per address, and a mail failure
+doesn't change the answer.
 
 A new route that signs someone in goes through allauth's login flow, or calls the
 helper itself.
