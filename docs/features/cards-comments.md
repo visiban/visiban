@@ -11,6 +11,7 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 
 - Type `@` to mention someone, use **Insert link** (`http`, `https` or `mailto` only; a typed address stays text), and use **Insert image**, a paste or a drop onto the box for an image.
+- A comment that holds Markdown the editor can't keep, such as a table you paste, is written in a plain Markdown field instead ([details](card-descriptions.md#tables-and-other-markdown-the-toolbar-cant-edit)).
 - An image uploads at once and also appears under **Links and files**; the toast's **Undo** (one per image) removes the file and takes it out of the comment you are writing or editing. Other pasted or dropped files are added to **Links and files**.
 - While an image uploads, the box says "Uploading image…"; the image goes where you dropped it, and **Post** and **Save** wait until it finishes.
 - If an image's file is removed some other way while you edit, saving says "Images can only show a file attached to this card."; delete the image and save again.

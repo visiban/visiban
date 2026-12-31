@@ -1,0 +1,209 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { useState } from "react";
+import type { Editor } from "@tiptap/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import RichTextEditor from "../components/Card/RichTextEditor";
+import RichCommentEditor from "../components/Card/RichCommentEditor";
+import { editorWouldLose } from "../components/Card/markdownFidelity";
+import type { CardAttachment } from "../types";
+
+// #3661: Markdown the rich editor cannot hold is edited as plain Markdown, never rewritten. These run
+// the real editor: what it keeps and drops is the thing under test.
+const TABLE = "| Env | Owner |\n| --- | :-: |\n| prod | ana |";
+const NOTE = "markdown-source-note";
+const SHOT: CardAttachment = {
+  id: 77, filename: "a[1].png", size: 10, url: "/media/attachments/a.png", uploaded_by: null, uploaded_at: "2026-12-01T00:00:00Z", source: "description",
+};
+
+type EditorRoot = HTMLElement & { editor: Editor };
+const richBox = () => document.querySelector<EditorRoot>(".tiptap");
+const sourceBox = (name = "Description, as Markdown") => screen.getByRole<HTMLTextAreaElement>("combobox", { name });
+const clipboard = (data: Record<string, string>, files: File[] = []) => ({
+  clipboardData: { files, getData: (t: string) => data[t] ?? "", types: Object.keys(data) },
+});
+
+async function openDescription(value: string, props: Partial<React.ComponentProps<typeof RichTextEditor>> = {}) {
+  const user = userEvent.setup();
+  const onSave = vi.fn<(md: string) => void>();
+  const view = render(<RichTextEditor value={value} onSave={onSave} showActions {...props} />);
+  await user.click(screen.getByTitle("Edit description"));
+  return { user, onSave, ...view };
+}
+
+afterEach(() => sessionStorage.clear());
+
+describe("what the rich editor can keep", () => {
+  const KEPT: Record<string, string> = {
+    "plain text with characters it escapes": "a snake_case and 2 * 3 * 4 [draft] <3 & co",
+    "a hard-wrapped paragraph": "line one\nline two\n\nnext",
+    "other bullet markers": "* a\n* b\n  * c",
+    "a loose list": "- a\n\n- b",
+    "an ordered list with a start": "3. a\n4. b",
+    "bold and italic, nested": "__a__ and *b* ***c*** **d *e* f**",
+    "headings, setext included": "# A\n\nSetext\n===\n\n#### four",
+    "a rule and a quote": "a\n\n***\n\n> b\n>\n> - c",
+    "code": "`a|b`\n\n```python\nx = 1\n\n  y\n```\n\n~~~\nz\n~~~",
+    "hard breaks, one as HTML": "a  \nb\\\nc<br>d",
+    "links": "[a](https://x.example \"T\") <https://x.example/?a=1&b=2> ~~x~~",
+    "a text color": '<span style="color:#ff0000">r **b**</span> z',
+    "an attached image": "![s](attachment:42)",
+    "HTML for a mark it has": "<b>x</b> <i>y</i>",
+    "nothing": "  \n",
+  };
+  const LOST: Record<string, string> = {
+    "a table": TABLE,
+    "a table after text": `x\n\n${TABLE}\n\ny`,
+    "a task list": "- [ ] a\n- [x] b",
+    "a footnote": "a[^1]\n\n[^1]: a longer note",
+    "a footnote read as a link definition": "a[^1]\n\n[^1]: note",
+    "a link definition nothing uses": "a\n\n[1]: https://x.example",
+    "a callout": "> [!NOTE]\n> x",
+    "HTML blocks": "<details><summary>s</summary>\n\nx\n\n</details>",
+    "inline HTML": "press <kbd>x</kbd>",
+    "text in angle brackets": "Use <name> here",
+    "an HTML comment": "a\n\n<!-- hidden -->\n\nb",
+    "a web image": "![s](https://x.example/a.png)",
+    "a relative link": "[a](/boards/1)",
+    "a linked code span": "[`b`](https://x.example)",
+    "the words after a code language": "```js title=\"a\"\nx\n```",
+    "a fence inside a fence": "````\n```\nx\n```\n````",
+  };
+
+  it("keeps harmless rewriting in the rich editor, and finds everything it would lose", async () => {
+    await openDescription("start");
+    const { editor } = richBox()!;
+    expect(Object.keys(KEPT).filter((k) => editorWouldLose(editor, KEPT[k]))).toEqual([]);
+    expect(Object.keys(LOST).filter((k) => !editorWouldLose(editor, LOST[k]))).toEqual([]);
+  });
+});
+
+describe("a description the editor cannot keep (#3661)", () => {
+  it("is edited as Markdown, says so, and saves the rest byte for byte", async () => {
+    const stored = `* intro\n\n${TABLE}\n\n__end__`;
+    const { user, onSave } = await openDescription(stored);
+    const box = sourceBox();
+    expect(richBox()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bold (Ctrl+B)" })).toBeNull();
+    expect(screen.getByTestId(NOTE)).toHaveTextContent("such as a table");
+    expect(box).toHaveAccessibleDescription(/you're editing its Markdown/);
+    expect(box).toHaveFocus();
+    await user.keyboard("{Enter}edited");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(`${stored}\nedited`);
+  });
+
+  it("asks before Escape drops a change, returns to the text, and Cancel restores it", async () => {
+    const { user, onSave } = await openDescription(TABLE);
+    await user.keyboard("x{Escape}");
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(sourceBox()).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("restores a kept draft that holds a table", async () => {
+    sessionStorage.setItem("visiban:description-draft:k", JSON.stringify({ v: 2, draft: `${TABLE}\n\nmine`, base: "old" }));
+    render(<RichTextEditor value="old" onSave={vi.fn()} showActions draftKey="k" />);
+    expect(sourceBox()).toHaveValue(`${TABLE}\n\nmine`);
+    expect(sourceBox()).not.toHaveFocus();
+    expect(screen.getByTestId("description-draft-restored")).toBeInTheDocument();
+  });
+
+  it("follows a table saved elsewhere while the draft is untouched", async () => {
+    const { rerender, onSave } = await openDescription("text");
+    rerender(<RichTextEditor value={TABLE} onSave={onSave} showActions />);
+    expect(sourceBox()).toHaveValue(TABLE);
+    rerender(<RichTextEditor value="text again" onSave={onSave} showActions />);
+    await waitFor(() => expect(richBox()).toHaveTextContent("text again"));
+  });
+
+  it("puts an uploaded image at the cursor, and its Undo takes the image out", async () => {
+    const onUploadImage = vi.fn().mockResolvedValue(SHOT);
+    const { rerender, onSave } = await openDescription(TABLE, { onUploadImage });
+    fireEvent.paste(sourceBox(), clipboard({}, [new File(["x"], "a.png", { type: "image/png" })]));
+    const withImage = `${TABLE}![a\\[1\\].png](attachment:77)`;
+    await waitFor(() => expect(sourceBox()).toHaveValue(withImage));
+    rerender(<RichTextEditor value={TABLE} onSave={onSave} showActions onUploadImage={onUploadImage} removedIds={new Set([77])} />);
+    expect(sourceBox()).toHaveValue(TABLE);
+  });
+});
+
+describe("pasting Markdown the editor cannot keep (#3661)", () => {
+  it("keeps a table pasted into an empty description", async () => {
+    const { user, onSave } = await openDescription("");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE.replaceAll("\n", "\r\n") }));
+    expect(sourceBox()).toHaveValue(TABLE);
+    expect(sourceBox()).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(TABLE);
+  });
+
+  it("puts it at the cursor, as its own block, between the text around it", async () => {
+    await openDescription("**before** after");
+    act(() => { richBox()!.editor.commands.setTextSelection(8); });
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE }));
+    expect(sourceBox()).toHaveValue(`**before**\n\n${TABLE}\n\nafter`);
+    expect(sourceBox().selectionStart).toBe(`**before**\n\n${TABLE}`.length);
+  });
+
+  it("keeps an inline paste inside its sentence", async () => {
+    await openDescription("press ");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "<kbd>x</kbd>" }));
+    expect(sourceBox().value).toMatch(/^press ?<kbd>x<\/kbd>$/);
+  });
+
+  it("keeps a table a code editor also copied as HTML", async () => {
+    await openDescription("");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE, "text/html": "<div><div>| Env | Owner |</div></div>" }));
+    expect(sourceBox()).toHaveValue(TABLE);
+  });
+
+  it("leaves everything else to the rich editor: plain Markdown, a web page's words, a code block", async () => {
+    await openDescription("");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "- a **b**" }));
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "Use <name>", "text/html": "<p>Use &lt;name&gt;</p>" }));
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+    act(() => { richBox()!.editor.chain().clearContent().toggleCodeBlock().run(); });
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE }));
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+    expect(richBox()!.querySelector("pre")).toHaveTextContent("| prod | ana |");
+  });
+});
+
+describe("the comment editor shares the rule (#3661)", () => {
+  function Host({ initial, onSubmit, autoFocus }: { initial: string; onSubmit?: () => void; autoFocus?: boolean }) {
+    const [value, setValue] = useState(initial);
+    return (
+      <>
+        <RichCommentEditor value={value} onChange={setValue} onSubmit={onSubmit} ariaLabel="Edit comment" autoFocus={autoFocus} />
+        <output data-testid="draft">{value}</output>
+        <button type="button" onClick={() => setValue("")}>post</button>
+      </>
+    );
+  }
+
+  it("edits a comment with a table as Markdown and never writes it back flattened", async () => {
+    const user = userEvent.setup();
+    render(<Host initial={TABLE} autoFocus />);
+    const box = sourceBox("Edit comment");
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Insert link" })).toBeNull();
+    await user.keyboard("!");
+    expect(screen.getByTestId("draft").textContent).toBe(`${TABLE}!`);
+  });
+
+  it("keeps a pasted table, submits with Enter, and returns to the rich editor once posted", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Host initial="" onSubmit={onSubmit} />);
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE }));
+    expect(screen.getByTestId("draft").textContent).toBe(TABLE);
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "post" }));
+    expect(richBox()).not.toBeNull();
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+  });
+});

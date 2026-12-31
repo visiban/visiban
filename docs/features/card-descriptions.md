@@ -16,9 +16,18 @@ Click anywhere on the description area. A toolbar appears and the cursor lands a
 
 - **Empty description:** view mode shows the placeholder "Add a description…". Click it to start writing.
 - **Pencil icon (✎):** appears at the top right on hover. Clicking it also enters edit mode.
-- **Save:** select **Save**. The editor closes and shows the formatted result immediately.
+- **Save:** select **Save**. The editor closes and shows the formatted result once the server has confirmed the save. If the save fails, see [When a save fails](#when-a-save-fails).
 - **Cancel:** select **Cancel** to discard your changes and restore the saved text. It does not ask.
 - **Escape:** with no changes, Escape leaves edit mode. With unsaved changes it asks **Discard unsaved changes?** **Discard** restores the saved text; **Keep editing**, or Escape again, keeps you editing.
+
+### When a save fails
+
+*(1.3+)* The editor closes only after the server confirms the save. Your text is never dropped because a save did not go through.
+
+- **The save is refused or the connection drops:** the editor stays open with your text, says why, and **Save** becomes **Try again**.
+- **Your session ends:** the draft is kept for this browser tab. Sign in again with the same account, open the card, and the description opens with your draft and the note **Unsaved changes restored**.
+- **You close the card while it is saving:** the save carries on. If it fails, a notice says so, and your draft is there the next time you open the card in this tab.
+- **Your role changes while you are editing:** when you can no longer edit the card, typing stops and your text stays on screen, read-only. Select **Copy text** to take it with you. **Discard text** closes the editor. Nothing is sent to the server.
 
 ### Leaving the card with unsaved changes *(1.3+)*
 
@@ -45,7 +54,7 @@ Every exit that can ask asks first; the few that cannot are listed at the end of
 - **Tabs:** **Discard** switches tabs.
 - **Activity drawer, Archived view or Open full history:** this row means opening the Activity drawer (**Ctrl+\\** or **⌘\\**), the **View in Archived** action on the "Card archived" notice, the Archived shortcut, or the command palette's **Open full history**. **Discard** closes the card and then does what you asked. **Keep editing** keeps the card open and does nothing else.
 - **Another card:** this row means **Previous** / **Next**, Alt+↑ / Alt+↓, clicking a card on the board, a card opened from Analytics, the **Parent** link in the card's details, a related card, the command palette (including open, why stale, block and unblock on a search result), or a link to another card on this board, such as a notification opened with the keyboard. **Discard** opens the other card.
-- **Leaving without a chance to ask:** this row means the browser's Back and Forward buttons, a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard), **Archive** and **Delete** from the card (each has its own confirmation, which does not mention the draft), and the card closing because it was deleted or archived elsewhere.
+- **Leaving without a chance to ask:** this row means the browser's Back and Forward buttons, a link that goes straight to another board (such as a notification for a card on another board, opened with the keyboard), **Archive** and **Delete** from the card (each has its own confirmation, which does not mention the draft), the card closing because it was deleted or archived elsewhere, and your session ending.
 - **The kept draft:** the next time you open the card, its description opens in edit mode with your draft and the note **Unsaved changes restored**. **Save** keeps it; **Cancel** drops it.
 
     If someone changed the description after your draft began, the note adds **This description changed elsewhere since; Save replaces that change.** Your draft stays in the editor until you choose.
@@ -108,6 +117,17 @@ Type markdown directly; no toolbar needed. Pasted markdown is parsed automatical
 | `1. item` | Numbered list item |
 | `> quote` | Blockquote |
 | ` ```code block``` ` | Code block |
+
+### Tables and other Markdown the toolbar can't edit
+
+*(1.3+)* The toolbar editor has no way to hold some Markdown, such as tables, task lists (`- [ ]`), footnotes, HTML tags, HTML comments, reference-style links and links to a relative address. It never rewrites that content:
+
+- **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there.
+- **Pasting it:** a table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor. Copying a table from a web page or a spreadsheet does not put Markdown on the clipboard, so only its text is pasted.
+
+The description goes back to the toolbar editor the next time you open it once that content is gone. The comment editor works the same way.
+
+The saved description keeps this Markdown exactly, but view mode does not draw tables, task lists or footnotes: they show as text.
 
 ## @mentions
 

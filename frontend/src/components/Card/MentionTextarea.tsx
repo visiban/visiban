@@ -15,6 +15,9 @@ interface Props {
   className?: string;
   /** Accessible name; falls back to the placeholder, which is not a reliable name on its own. */
   ariaLabel?: string;
+  /** Id of text that explains the field, read after its name. */
+  describedBy?: string;
+  readOnly?: boolean;
 }
 
 interface MentionState {
@@ -40,7 +43,7 @@ function isRectVisible(r: DOMRect, el: HTMLElement): boolean {
   return r.bottom > top && r.top < bottom;
 }
 
-export default function MentionTextarea({ value, onChange, onSubmit, members, placeholder, rows = 2, className, ariaLabel }: Props) {
+export default function MentionTextarea({ value, onChange, onSubmit, members, placeholder, rows = 2, className, ariaLabel, describedBy, readOnly }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Stable per-instance ids so several MentionTextareas on one page never collide (#2137).
   const baseId = useId();
@@ -224,10 +227,11 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
   }, 43);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter without Shift submits the comment (when mention dropdown is not active)
-    if (e.key === "Enter" && !isImeComposing(e) && !e.shiftKey && (!mention.active || suggestions.length === 0)) {
+    // Enter without Shift submits the comment (when mention dropdown is not active); with nothing to
+    // submit, Enter is a new line (#3661).
+    if (onSubmit && e.key === "Enter" && !isImeComposing(e) && !e.shiftKey && (!mention.active || suggestions.length === 0)) {
       e.preventDefault();
-      onSubmit?.();
+      onSubmit();
       return;
     }
 
@@ -259,6 +263,8 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
         // ARIA 1.2 combobox: focus stays here while arrow keys move the active option (#2137).
         role="combobox"
         aria-label={ariaLabel ?? placeholder}
+        aria-describedby={describedBy}
+        readOnly={readOnly}
         aria-autocomplete="list"
         aria-haspopup="listbox"
         aria-expanded={open}

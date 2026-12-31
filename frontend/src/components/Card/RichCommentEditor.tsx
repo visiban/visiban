@@ -8,6 +8,8 @@ import { buildMentionExtension, mentionSuggestionKey } from "./RichTextEditor";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { ATTACHMENT_SRC } from "../../utils/richComment";
 import { isImeComposing } from "../../utils/imeComposition";
+import MarkdownSourceField, { type MarkdownSourceHandle } from "./MarkdownSourceField";
+import { editorWouldLose, pasteAsMarkdown } from "./markdownFidelity";
 
 /**
  * The rich comment editor (#2896, #3268): the composer and the edit form. Markdown out, with
@@ -95,6 +97,8 @@ export function useInlineMedia(
   onUploadingChange?: (count: number) => void,
 ) {
   const editorRef = useRef<Editor | null>(null);
+  // Set while the plain Markdown field stands in for the editor (#3661): images go into its text.
+  const sourceRef = useRef<MarkdownSourceHandle>(null);
   // Uploaded in this editor but maybe not in `attachments` yet (the list refetches after).
   const knownRef = useRef(new Map<number, CardAttachment>());
   const uploadRef = useRef({ onUploadImage, onUploadFiles });
@@ -140,6 +144,11 @@ export function useInlineMedia(
         if (!att || !live || !editor || editor.isDestroyed) return;
         knownRef.current.set(att.id, att);
         setUploadedNote("Image added");
+        if (sourceRef.current) {
+          const alt = (att.title || att.filename).replace(/[\\[\]]/g, "\\$&");
+          sourceRef.current.insert(`![${alt}](attachment:${att.id})`);
+          return;
+        }
         const pos = Math.min(slot.pos, editor.state.doc.content.size);
         editor.chain().insertContentAt(pos, { type: "image", attrs: { src: `attachment:${att.id}`, alt: att.title || att.filename } }).run();
       }).finally(() => setUploadingCount((n) => n - 1));
@@ -150,6 +159,7 @@ export function useInlineMedia(
   insertFilesRef.current = insertFiles;
   return {
     editorRef,
+    sourceRef,
     knownRef,
     pendingRef,
     uploadingCount,
@@ -299,7 +309,7 @@ export default function RichCommentEditor({
   const membersRef = useRef(members);
   membersRef.current = members;
   const mentionJustClosedRef = useRef(false);
-  const { editorRef, knownRef, pendingRef, uploadingCount, uploadedNote, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles, onUploadingChange);
+  const { editorRef, sourceRef, knownRef, pendingRef, uploadingCount, uploadedNote, insertFiles, handlePaste, handleDrop } = useInlineMedia(onUploadImage, onUploadFiles, onUploadingChange);
   const resolveRef = useRef<ResolveAttachment>(() => undefined);
   resolveRef.current = (src) => {
     const m = ATTACHMENT_SRC.exec(src);
@@ -321,6 +331,19 @@ export default function RichCommentEditor({
   // The last Markdown this editor emitted: an outside `value` that differs (the other composer
   // instance typed, or a post cleared the draft) replaces the content.
   const emittedRef = useRef(value);
+  // #3661: the text holds something the editor would lose (a table), so its Markdown is edited as it
+  // is. Set with the cursor to open at; it stays until the text is replaced from outside (a post).
+  const [source, setSource] = useState<{ caret: number | null } | null>(null);
+  const inSourceRef = useRef(false);
+  const openSource = (next: { caret: number | null } | null) => { inSourceRef.current = next !== null; setSource(next); };
+  const emit = (md: string) => { emittedRef.current = md; onChange(md); };
+  const takePaste = (data: DataTransfer | null, at?: number): boolean => {
+    const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
+    if (!pasted) return false;
+    openSource({ caret: pasted.caret });
+    emit(pasted.markdown);
+    return true;
+  };
   const [linkOpen, setLinkOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -364,50 +387,76 @@ export default function RichCommentEditor({
         "aria-multiline": "true",
         class: "prose prose-sm max-w-none min-h-[2.25rem] px-3 py-1.5 text-sm text-fg-secondary focus:outline-none break-words",
       },
-      handlePaste: (_view, event) => handlePaste(event),
+      handlePaste: (_view, event) => handlePaste(event) || takePaste(event.clipboardData),
       // #3297: the image goes where it was dropped, not at the cursor.
       handleDrop: (view, event) => {
         const drag = event as DragEvent;
-        return handleDrop(drag, view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos);
+        const at = view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos;
+        return handleDrop(drag, at) || (!view.dragging && takePaste(drag.dataTransfer, at));
       },
       handleKeyDown: (_view, event) => isImeComposing(event),
     },
     onUpdate: ({ editor: ed }) => {
-      const md: string = ed.storage.markdown?.getMarkdown() ?? "";
-      emittedRef.current = md;
-      onChange(md);
+      // The editor behind the Markdown field holds a lossy copy: it never writes the draft (#3661).
+      if (!inSourceRef.current) emit(ed.storage.markdown?.getMarkdown() ?? "");
     },
     autofocus: autoFocus ? "end" : false,
   });
 
   editorRef.current = editor;
 
+  const checkedRef = useRef<Editor | null>(null);
   useEffect(() => {
-    if (!editor || editor.isDestroyed || value === emittedRef.current) return;
+    if (!editor || editor.isDestroyed) return;
+    const opening = checkedRef.current !== editor;
+    checkedRef.current = editor;
+    if (!opening && value === emittedRef.current) return;
+    if (opening || value !== emittedRef.current) openSource(editorWouldLose(editor, value) ? { caret: opening && autoFocus ? value.length : null } : null);
+    if (value === emittedRef.current) return;
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
     pendingRef.current = [];
-  }, [editor, value, pendingRef]);
+  }, [editor, value, pendingRef, autoFocus]);
 
   useRemovedImageSync(editor, removedIds, knownRef);
 
   return (
     <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${compact ? "flex flex-wrap items-center" : ""} ${className}`} data-rich-comment-editor="">
       <div className={compact ? "min-w-0 flex-1 basis-32" : undefined}>
-        <EditorContent editor={editor} />
+        {source ? (
+          <MarkdownSourceField
+            ref={sourceRef}
+            value={value}
+            onChange={emit}
+            onSubmit={onSubmit}
+            members={members}
+            ariaLabel={ariaLabel}
+            removedIds={removedIds}
+            insertFiles={insertFiles}
+            caret={source.caret}
+            rows={compact ? 4 : 6}
+            noteClassName="px-3 pt-1.5"
+            className="bg-surface px-3 py-1.5 focus:outline-none"
+          />
+        ) : (
+          <EditorContent editor={editor} />
+        )}
       </div>
       {!demoMode && (
         <div className={compact ? "contents" : "flex items-center gap-1 border-t border-line px-1 py-0.5"}>
-          <button type="button" aria-label="Insert link" title="Insert link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
-            <LinkIcon />
-          </button>
+          {/* The link form works on the editor; in the Markdown field a link is typed (#3661). */}
+          {!source && (
+            <button type="button" aria-label="Insert link" title="Insert link" className={BUTTON} onClick={() => setLinkOpen((o) => !o)} aria-expanded={linkOpen}>
+              <LinkIcon />
+            </button>
+          )}
           {onUploadImage && (
             <button type="button" aria-label="Insert image" title="Insert image" className={BUTTON} onClick={() => fileInputRef.current?.click()}>
               <ImageIcon />
             </button>
           )}
           <ImageFileInput inputRef={fileInputRef} insertFiles={insertFiles} />
-          {linkOpen && (
+          {linkOpen && !source && (
             <LinkAddressForm
               editor={editor}
               onClose={() => { setLinkOpen(false); editor?.commands.focus(); }}

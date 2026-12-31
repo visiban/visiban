@@ -56,7 +56,7 @@ export default function CardCommentComposer({ value, onChange, onSubmit, members
   // "Keep editing" (button or Escape) returns focus to the editor, as in CommentEditForm.
   useEffect(() => {
     if (wasConfirming.current && !confirming) {
-      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"], textarea')?.focus();
     }
     wasConfirming.current = confirming;
   }, [confirming]);
