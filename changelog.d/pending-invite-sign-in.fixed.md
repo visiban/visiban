@@ -1,0 +1,1 @@
+- **A provider sign-in started from an invite link uses that invite.**

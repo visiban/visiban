@@ -29,6 +29,7 @@ from .models import (
     get_registration_mode,
     invalidate_registration_mode_cache,  # re-exported so tests can import it from here
 )
+from .registration_tokens import STASHABLE_PREFIXES
 
 logger = logging.getLogger(__name__)
 
@@ -192,10 +193,9 @@ def clear_login_lockout(request, user) -> None:
             )
 
 # Session key used to pass an invite token through the OAuth redirect flow.
-# The frontend appends ?invite_token=vbnl_xxx (or an emailed group invite's
-# vbng_xxx, #1445, or board invite's vbnb_xxx, #1444) to the OAuth login URL; middleware
-# stashes it here before redirecting to the IdP. The SocialRegistrationAdapter
-# reads it on the callback to decide whether signup is permitted.
+# Whatever starts a provider sign-in sets it through ``set_pending_invite``.
+# The SocialRegistrationAdapter reads it on the callback to decide whether
+# signup is permitted.
 PENDING_INVITE_SESSION_KEY = "pending_invite_token"
 
 
@@ -260,6 +260,24 @@ def _validate_signup_token(raw_token: str):
     from .registration_tokens import registration_token_kind
 
     return registration_token_kind(raw_token).validate(raw_token)
+
+
+def set_pending_invite(request, raw_token) -> None:
+    """Make the pending invite the one the sign-in being started came with.
+
+    The pending invite follows the sign-in that is starting: a token of a known
+    kind (site, an emailed group invite #1445, an emailed board invite #1444)
+    is stored, and anything else, no token included, leaves none pending. Call
+    it once the start is accepted.
+
+    Only the prefix is checked and nothing is reported back: whether the invite
+    is good is decided at the callback, and an answer here would tell a
+    signed-out caller which tokens exist. The token is never logged.
+    """
+    if isinstance(raw_token, str) and raw_token.startswith(STASHABLE_PREFIXES):
+        request.session[PENDING_INVITE_SESSION_KEY] = raw_token
+    else:
+        request.session.pop(PENDING_INVITE_SESSION_KEY, None)
 
 
 # Set only while an account signup runs (#1639, #3555); see

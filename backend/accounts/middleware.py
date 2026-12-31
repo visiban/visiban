@@ -1,40 +1,33 @@
 """Middleware for the accounts app."""
 
-from .adapter import PENDING_INVITE_SESSION_KEY
-from .registration_tokens import STASHABLE_PREFIXES
-
-# Site invites, plus emailed single-use group (#1445) and board (#1444)
-# invites, which also authorize OAuth signup on an invite-only site. The
-# adapter decides which invites qualify; this is only the prefix gate, drawn
-# from the same table the registration paths dispatch on.
-_STASHABLE_PREFIXES = STASHABLE_PREFIXES
+from .adapter import set_pending_invite
 
 
 class OAuthInviteTokenMiddleware:
-    """Stash an invite token in the Django session before an OAuth redirect.
+    """Carry an invite token into a provider sign-in started at allauth's own URL.
 
-    When the frontend appends ?invite_token=vbnl_xxx (or vbng_xxx / vbnb_xxx) to an OAuth login URL
-    (e.g. /accounts/google/login/?process=login&invite_token=vbnl_abc123),
-    this middleware captures the token and stores it in the session so that
-    it survives the round-trip through the IdP. The SocialRegistrationAdapter
-    reads it from the session on the callback to decide whether signup is
-    permitted in invite-only mode.
+    ``POST /accounts/<provider>/login/?invite_token=vbnl_xxx`` (or vbng_xxx /
+    vbnb_xxx) starts the sign-in, and the pending invite follows it
+    (``set_pending_invite``): it survives the round trip through the IdP, and
+    the SocialRegistrationAdapter reads it on the callback to decide whether
+    signup is permitted in invite-only mode.
 
-    Only runs on /accounts/*/login/ paths. The token is validated later by
-    the adapter — this middleware only performs a format check (prefix).
+    A ``process_view`` hook, on POST only, because that request is the start:
+    it runs once the URL has resolved and the middleware listed before this
+    one has accepted the request. A GET shows allauth's Continue page, whose
+    form posts back to the same address with the query string intact.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        # The methods the sign-in URLs accept; HEAD arrives here as GET.
-        if request.method in ("GET", "POST") and self._is_oauth_login_path(request.path):
-            raw_token = request.GET.get("invite_token", "")
-            if raw_token and raw_token.startswith(_STASHABLE_PREFIXES):
-                request.session[PENDING_INVITE_SESSION_KEY] = raw_token
-
         return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.method == "POST" and self._is_oauth_login_path(request.path):
+            set_pending_invite(request, request.GET.get("invite_token"))
+        return None
 
     @staticmethod
     def _is_oauth_login_path(path: str) -> bool:
