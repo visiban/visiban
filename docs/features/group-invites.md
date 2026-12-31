@@ -82,7 +82,7 @@ Visiban creates a **single-use** link for that person and emails it from the ins
 - If the mail server rejects the message, the link is revoked automatically.
 
 !!! note
-    Following an emailed link does **not** verify the address. A new account follows the instance's normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, it joins the group when the invited address is verified, not at sign-up; see [Site Admins](../administration/site-admins.md).
+    Following an emailed link does **not** verify the address. A new account follows the instance's normal email-verification setting. With [email confirmation required](../administration/authentication.md#require-email-confirmation), it joins the group when the invited address is verified, not at sign-up; see [Site Admins](../administration/site-admins.md).
 
 **API:** `POST /api/v1/groups/{id}/invite-links/send/` answers `202` (`{"detail": "Invite sent", "sent_to": ...}`), `502` with a sanitized error `code` if the mail server rejects the message, and `403` with `code: "invite_email_disabled"` when the feature is off. `GET /api/v1/groups/{id}/invite-links/` lists them with `delivery: "email"`. See [Send an emailed invite](../api/group-invites.md#post-apiv1groupsidinvite-linkssend).
 
@@ -94,7 +94,7 @@ When registration is **Invite-only**, only an invite **emailed by a site admin**
 
 - Registering uses up the invite, so it creates one account.
 - The sign-up address, or the one the OAuth provider reports, must be the invited one. Another address is refused and the invite stays unused.
-- With `EMAIL_VERIFICATION=mandatory` and an unconfirmed address, the invite is held, and the account joins when the address is confirmed.
+- With email confirmation required and an unconfirmed address, the invite is held, and the account joins when the address is confirmed.
 
 **Watch out:** for OAuth sign-up the one-account rule is best-effort, as for site invites: two simultaneous sign-ups with one link could both create an account, but only one joins the group.
 

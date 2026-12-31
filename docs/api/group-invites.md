@@ -257,7 +257,7 @@ Join the group with the role configured on the invite link. Requires authenticat
 
 An emailed link (`delivery: "email"`) works only for an account with the address it was sent to. Otherwise the response is `403 {"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`, nothing is written, and the link is not consumed.
 
-- The same address rules apply as for [board invites](boards.md#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless `EMAIL_VERIFICATION=mandatory`, ignoring case.
+- The same address rules apply as for [board invites](boards.md#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless [email confirmation is required](../administration/authentication.md#require-email-confirmation), ignoring case.
 - Shareable links and emailed links sent before upgrading to 1.2 are not checked.
 - Only a keyed fingerprint of the address is stored, and it is never returned.
 

@@ -342,7 +342,7 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 
 **Yes, but:**
 
-- **`403 Forbidden`, which addresses count:** under `EMAIL_VERIFICATION=mandatory` only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
+- **`403 Forbidden`, which addresses count:** with [email confirmation required](../administration/authentication.md#require-email-confirmation) only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
 - **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 

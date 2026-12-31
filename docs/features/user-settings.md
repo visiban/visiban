@@ -38,7 +38,7 @@ Neither notice includes the other addresses.
 
 ### When the instance requires verified email
 
-On an instance with `EMAIL_VERIFICATION=mandatory`, a new address doesn't take effect when you save it.
+On an instance with [email confirmation required](../administration/authentication.md#require-email-confirmation), a new address doesn't take effect when you save it.
 
 - Visiban sends a confirmation link to the new address and shows *Waiting for confirmation* under the field.
 - Your current address stays in use for sign-in, password resets, and notification email until you open the link.

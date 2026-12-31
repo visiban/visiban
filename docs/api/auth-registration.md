@@ -129,7 +129,7 @@ When `registration_mode` is `"open"`, no invite token is required.
 
 The returned `key` is an API token that can be used immediately in the `Authorization: Token <key>` header.
 
-With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`; the account can log in once its address is confirmed. The `code` is *1.3+*.
+With [email confirmation required](../administration/authentication.md#require-email-confirmation) the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`; the account can log in once its address is confirmed. The `code` is *1.3+*.
 
 The confirmation email is sent after the account is saved. If it can't be sent, the account still exists and the response is the same `201 Created`; ask for the email again with [`POST /api/v1/auth/registration/resend-email/`](#post-apiv1authregistrationresend-email).
 
@@ -137,7 +137,7 @@ The confirmation email is sent after the account is saved. If it can't be sent, 
 
 > **Changed in 1.2**
 
-What a registration for an address that another account already uses gets depends on `EMAIL_VERIFICATION`:
+What a registration for an address that another account already uses gets depends on the [email confirmation mode](../administration/authentication.md#require-email-confirmation):
 
 - **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
@@ -170,7 +170,7 @@ Refusals:
 On success:
 
 - The new account is added to that group with the invite's role, and the invite is consumed, in the same transaction as the account creation.
-- With `EMAIL_VERIFICATION=mandatory` and the invited address not yet verified, the invite is held for the account in that transaction instead. The membership is granted and the invite consumed when the address is confirmed.
+- With email confirmation required and the invited address not yet verified, the invite is held for the account in that transaction instead. The membership is granted and the invite consumed when the address is confirmed.
 - A failed registration leaves the invite unused, and two registrations racing on one invite create one account.
 
 Any other group link (`delivery: "link"`, single-use or not), and an emailed invite from a sender who is not a site admin, is refused. In `"open"` mode the field is ignored; in `"closed"` mode no token creates an account.
@@ -183,7 +183,7 @@ An **emailed board invite** (a `vbnb_` token from `POST /api/v1/boards/{id}/invi
 
 What happens:
 
-- The new account becomes a board member with the invite's role, in the same transaction. With `EMAIL_VERIFICATION=mandatory` and the invited address not yet verified, that happens when the address is confirmed instead.
+- The new account becomes a board member with the invite's role, in the same transaction. With email confirmation required and the invited address not yet verified, that happens when the address is confirmed instead.
 - A board admin who is not a site admin can invite only people who already have an account (`invite_not_for_registration`).
 - A **shareable board invite link** (`delivery: "link"`, from `POST /api/v1/boards/{id}/invite-links/`) never creates an account in `"invite_only"` mode, whoever created it (`invite_not_for_registration`).
 
@@ -200,7 +200,7 @@ What happens:
 - Matching ignores case and surrounding spaces.
 - For OAuth sign-up, the provider's address must match; otherwise the account is rolled back and the browser is redirected with `auth_error=invite_recipient_mismatch`.
     - *(1.3+)* when the provider did not verify the address, the person can correct it first (see [Finish a provider sign-up](#finish-a-provider-sign-up)).
-- The new account still follows the normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
+- The new account still follows the normal email-verification setting. With email confirmation required, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
 - Shareable invite links and emailed invites sent before upgrading to 1.2 are not bound to an address.
 
 **Request body**
@@ -221,7 +221,7 @@ What happens:
 }
 ```
 
-**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent.", "code": "email_unverified"}` with `EMAIL_VERIFICATION=mandatory`, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
+**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent.", "code": "email_unverified"}` with email confirmation required, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
 
 **Errors**
 

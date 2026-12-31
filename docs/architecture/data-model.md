@@ -399,7 +399,7 @@ Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `Boar
 **Grants:**
 
 - An invite can grant only `member`, `collaborator` or `viewer` (`BoardInviteLink.GRANTABLE_ROLES`, enforced by `generate()` and again at redemption). Never `admin`, the moderator flag, or group membership.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite used to register with a not-yet-verified address records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting. The membership is granted, and the invite consumed, when that account confirms the invited address.
+- With [email confirmation required](../administration/authentication.md#require-email-confirmation), a group or board invite used to register with a not-yet-verified address records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting. The membership is granted, and the invite consumed, when that account confirms the invited address.
 
 **Redemption:**
 

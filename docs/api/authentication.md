@@ -57,7 +57,7 @@ Log in to get your API token. The token is permanent until you log out or it is 
 
         - Only a *change* is checked, so an account that already collides from before 1.2 can still save the rest of its profile.
         - Social/SSO signup whose IdP username collides gets a generated username instead of an error.
-        - With `EMAIL_VERIFICATION=mandatory`, a profile email change is checked when it's confirmed rather than when it's requested, so the request itself doesn't reveal whether an address is in use. A colliding confirmation answers `409` (`email_in_use`) and the email isn't changed.
+        - With [email confirmation required](../administration/authentication.md#require-email-confirmation), a profile email change is checked when it's confirmed rather than when it's requested, so the request itself doesn't reveal whether an address is in use. A colliding confirmation answers `409` (`email_in_use`) and the email isn't changed.
         - Rows that still collide, from before 1.2 or created outside the API, keep the rules above: the username wins, and a shared email logs into none of them.
 
 === "curl"
@@ -99,7 +99,7 @@ No role or existing credential is needed. A body with no `password` returns `400
 |---|---|
 | `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. |
 | `400 Bad Request` | Locked out — `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. |
-| `400 Bad Request` | The account's email address is not confirmed, with `EMAIL_VERIFICATION=mandatory` — `{"non_field_errors": ["E-mail is not verified."], "code": "email_unverified"}`. The `code` is *1.3+*. |
+| `400 Bad Request` | The account's email address is not confirmed, with email confirmation required — `{"non_field_errors": ["E-mail is not verified."], "code": "email_unverified"}`. The `code` is *1.3+*. |
 | `403 Forbidden` *(1.3+)* | `{"detail": "...", "code": "untrusted_origin"}`: a web page on an origin this instance does not trust sent the request. |
 | `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour) |
 
