@@ -4,11 +4,11 @@ import { login as apiLogin, register as apiRegister, getCurrentUser, getAuthProv
 import type { User } from "../../types";
 import { formatClockTime } from "../../utils/date";
 import { DEMO_RESET_NOTICE_KEY } from "../../utils/demoReset";
-import { providerLoginUrl } from "../../utils/oauth";
-import { PROVIDER_META, ProviderIcon, isProviderId, providerLabel } from "../Common/ProviderIcons";
+import { isProviderId, providerLabel } from "../Common/ProviderIcons";
 import { Button, CenteredHeader, CenteredLayout, Field, OrDivider, buttonClasses } from "../Page";
 import ProviderButtons from "./ProviderButtons";
-import { enabledProviders, type AuthProviders } from "./providers";
+import { enabledProviders, type AuthProviders, type ProviderId } from "./providers";
+import { useProviderStart } from "./useProviderStart";
 
 /**
  * User-facing error messages keyed by backend auth_error codes.
@@ -30,21 +30,6 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   email_unverified: "Confirm your email address first. We sent a link to the address on your account.",
 };
 
-/**
- * Build an OAuth redirect URL, optionally appending the invite token.
- * In register mode with a valid invite token, the token is passed as a query
- * param so the backend middleware can stash it in the Django session before
- * redirecting to the IdP.
- */
-function oauthUrl(provider: string, mode: "login" | "register", hasToken: boolean): string {
-  const base = providerLoginUrl(provider);
-  if (mode === "register" && hasToken) {
-    const token = sessionStorage.getItem("invite_token");
-    if (token) return `${base}&invite_token=${encodeURIComponent(token)}`;
-  }
-  return base;
-}
-
 interface Props {
   onLogin: (user: User) => void;
 }
@@ -58,8 +43,8 @@ interface Props {
  * AUTH_ERROR_MESSAGES map and the bottom-of-form slot.
  */
 type LoginBanner =
-  | { kind: "account_exists"; provider: string }
-  | { kind: "account_exists_provider"; via: string; provider: string };
+  | { kind: "account_exists"; provider: ProviderId }
+  | { kind: "account_exists_provider"; via: ProviderId; provider: ProviderId };
 
 /** First human-readable message from an auth error response, or a generic fallback. */
 function loginErrorMessage(err: unknown): string {
@@ -82,8 +67,8 @@ export default function LoginPage({ onLogin }: Props) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // An OAuth callback failure (?auth_error=) shows as an alert above the form (#2479); a
-  // submit failure stays in the form, next to the button that caused it.
+  // An OAuth callback failure (?auth_error=) shows as an alert above the form (#2479), and so
+  // does a provider sign-in that didn't start (#3655); a submit failure stays in the form, next to the button that caused it.
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [providers, setProviders] = useState<AuthProviders | null>(null);
@@ -111,6 +96,7 @@ export default function LoginPage({ onLogin }: Props) {
   });
   const [hasInviteToken, setHasInviteToken] = useState(() => !!sessionStorage.getItem("invite_token"));
   const [banner, setBanner] = useState<LoginBanner | null>(null);
+  const providerStart = useProviderStart(providers?.oidc_name);
 
   useEffect(() => {
     try {
@@ -182,12 +168,18 @@ export default function LoginPage({ onLogin }: Props) {
 
   const labelFor = (id: string) => providerLabel(id, providers?.oidc_name);
 
-  const startOAuth = (provider: string) => {
-    window.location.href = oauthUrl(provider, "login", false);
+  // The invite goes along only when creating an account; signing in to an existing one never reads it.
+  const startOAuth = (provider: ProviderId) => {
+    setError(null);
+    setOauthError(null);
+    setDemoError(null);
+    const inviteToken = mode === "register" && hasInviteToken ? sessionStorage.getItem("invite_token") : null;
+    providerStart.start(provider, inviteToken ?? undefined);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    providerStart.cancel();
     setError(null);
     setOauthError(null);
 
@@ -241,6 +233,7 @@ export default function LoginPage({ onLogin }: Props) {
 
   const handleExploreDemo = async () => {
     if (!demoLogin || submittingDemo) return;
+    providerStart.cancel();
     setDemoError(null);
     setSubmittingDemo(true);
     try {
@@ -267,7 +260,8 @@ export default function LoginPage({ onLogin }: Props) {
   const completingInvite = mode === "register" && !registrationOpen && hasInviteToken;
   const title = mode === "login" ? "Sign in to Visiban" : completingInvite ? "Complete your registration" : "Create your account";
   const hasProviders = enabledProviders(providers).length > 0;
-  const switchMode = () => { setMode(mode === "login" ? "register" : "login"); setError(null); };
+  const authAlert = oauthError ?? providerStart.error;
+  const switchMode = () => { providerStart.cancel(); setMode(mode === "login" ? "register" : "login"); setError(null); };
   const linkClass = "text-info hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
 
   return (
@@ -343,24 +337,19 @@ export default function LoginPage({ onLogin }: Props) {
         ) : null}
       </div>
 
-      <div role="alert" data-testid={oauthError ? "auth-error" : undefined} className={oauthError ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint" : "sr-only"}>
-        {oauthError}
+      <div role="alert" data-testid={authAlert ? "auth-error" : undefined} className={authAlert ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]" : "sr-only"}>
+        {authAlert}
       </div>
 
       {banner?.kind === "account_exists_provider" ? (
         <div className="flex flex-col gap-3">
-          {/* The via provider's own brand colors: this starts a real
-              redirect to that provider and must read as its button. */}
-          <button
-            type="button"
-            onClick={() => startOAuth(banner.via)}
-            className={`flex w-full items-center justify-center gap-3 h-9 max-sm:h-12 px-4 rounded text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              isProviderId(banner.via) ? PROVIDER_META[banner.via].buttonClassName : PROVIDER_META.oidc.buttonClassName
-            }`}
-          >
-            <ProviderIcon id={banner.via} className="w-5 h-5" />
-            Continue with {labelFor(banner.via)}
-          </button>
+          {/* The via provider's own brand button: this starts a real sign-in with it. */}
+          <ProviderButtons
+            providers={providers}
+            only={banner.via}
+            pendingId={providerStart.pendingId}
+            onSelect={startOAuth}
+          />
           <Button variant="quiet" size="lg" fullWidth onClick={handleForgotPassword}>
             Can&apos;t access {labelFor(banner.via)}? Reset your password instead
           </Button>
@@ -370,7 +359,7 @@ export default function LoginPage({ onLogin }: Props) {
           {/* Providers first (#2479), only those this instance turned on; OIDC leads. */}
           {hasProviders && (
             <div className="mb-4 flex flex-col gap-4">
-              <ProviderButtons providers={providers} hrefFor={(id) => oauthUrl(id, mode, hasInviteToken)} />
+              <ProviderButtons providers={providers} pendingId={providerStart.pendingId} onSelect={startOAuth} />
               <OrDivider />
             </div>
           )}

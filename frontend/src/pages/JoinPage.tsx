@@ -6,9 +6,9 @@ import type { BoardInviteRole } from "../api/boards";
 import { BOARD_INVITE, GROUP_INVITE, inviteKindOf, joinInvite } from "../api/inviteKinds";
 import { getAuthProviders, logout } from "../api/auth";
 import type { User } from "../types";
-import { providerLoginUrl } from "../utils/oauth";
 import ProviderButtons from "../components/Auth/ProviderButtons";
-import { enabledProviders, type AuthProviders } from "../components/Auth/providers";
+import { enabledProviders, type AuthProviders, type ProviderId } from "../components/Auth/providers";
+import { useProviderStart } from "../components/Auth/useProviderStart";
 import { Button, CenteredHeader, CenteredLayout, OrDivider, RedirectCountdown, StatusCard, buttonClasses } from "../components/Page";
 
 interface Props {
@@ -71,6 +71,7 @@ export default function JoinPage({ user }: Props) {
   // original layout.
   const [canRegister, setCanRegister] = useState<boolean | undefined>();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
+  const providerStart = useProviderStart(providers?.oidc_name);
   // The join failed because the invite names another address (#1678): offer to switch account (#2479).
   const [mismatch, setMismatch] = useState(false);
   // Prevent double-firing auto-join in React StrictMode.
@@ -214,15 +215,15 @@ export default function JoinPage({ user }: Props) {
     void navigate("/", { state: { authMode: mode } });
   };
 
-  const handleOAuthRedirect = (provider: string) => {
+  const handleOAuthRedirect = (provider: ProviderId) => {
     // Store token for both paths: password login consumes returnTo via handleLogin
     // and navigates to JoinPage; OAuth returns to the root where App.tsx consumes
     // pendingJoinToken directly (handleLogin is never called for OAuth).
     sessionStorage.setItem("pendingJoinToken", token!);
     sessionStorage.setItem("returnTo", `/join/${token}`);
-    // The backend stashes the token for an OAuth sign-up on an invite-only
+    // The backend keeps the token for an OAuth sign-up on an invite-only
     // site (#1445); an existing account signing in never reads it.
-    window.location.href = `${providerLoginUrl(provider)}&invite_token=${encodeURIComponent(token!)}`;
+    providerStart.start(provider, token);
   };
 
   // Signs out and reloads this invite signed out, so the visitor can sign in with the invited
@@ -356,7 +357,11 @@ export default function JoinPage({ user }: Props) {
           {hasOAuth && (
             <>
               <OrDivider label="or continue with" />
-              <ProviderButtons providers={providers} onSelect={handleOAuthRedirect} />
+              {/* Always mounted, so it exists before a failed start fills it (#3655). */}
+              <div role="alert" data-testid={providerStart.error ? "auth-error" : undefined} className={providerStart.error ? "rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]" : "sr-only"}>
+                {providerStart.error}
+              </div>
+              <ProviderButtons providers={providers} pendingId={providerStart.pendingId} onSelect={handleOAuthRedirect} />
             </>
           )}
         </div>

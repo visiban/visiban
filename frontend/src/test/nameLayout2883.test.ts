@@ -29,7 +29,6 @@ const ALLOWED: Record<string, [count: number, reason: string]> = {
   'components/Board/SwimlaneValues.tsx': [1, 'the desktop band keeps each value on one line and wraps between values; a label holds 24 characters at most (`LABEL_MAX_LENGTH`). On a phone and in the shared board lane panel the value wraps inside itself (the same site: the class is a condition)'],
   'components/Card/CardItem.tsx': [7, 'a choice on the card face (2): ChoiceBadge cuts it with the field in full in Card detail; a number; a due date; day counts (2); the lead line, on one line only in Dense, which clips it'],
   'components/Common/SingleSelectDropdown.tsx': [1, 'a caller that passes `labelClassName` truncates; opening lists the options'],
-  'components/Auth/ProviderButtons.tsx': [2, 'the sign-in provider name, set in the server configuration'],
   'pages/SettingsPage.tsx': [1, 'a sign-in provider name; the prompt is capped from `sm` up and fills the column below it'],
   // App copy, numbers and dates.
   'components/Admin/UserActionsSheet.tsx': [1, 'action'],

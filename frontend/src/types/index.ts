@@ -364,8 +364,9 @@ export interface ConnectedAccount {
   connected_at: string | null;
 }
 
-/** `POST /auth/me/connected-accounts/<provider>/connect/` (#2233): the
- *  provider URL the browser navigates to next. */
+/** `POST /auth/me/connected-accounts/<provider>/connect/` (#2233) and
+ *  `POST /auth/providers/<provider>/login/` (#3655): the provider URL the
+ *  browser navigates to next. */
 export interface ConnectedAccountStart {
   authorization_url: string;
 }

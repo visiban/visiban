@@ -566,6 +566,16 @@ function ConnectedAccountsSection({
     return () => { cancelled = true; };
   }, [reloadKey]);
 
+  useEffect(() => {
+    // Back from the provider through the browser cache: the page is as it was
+    // left, so the "Connecting…" row has to be re-armed (#3655).
+    const restore = (e: PageTransitionEvent) => {
+      if (e.persisted) setConnectingId(null);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+
   const providersLoading = configured === null || accounts === null;
   if (!providersLoading && configured.length === 0) return null;
 

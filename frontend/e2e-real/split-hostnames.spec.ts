@@ -12,7 +12,7 @@
  * oldest first.
  */
 import { expect, test } from '@playwright/test'
-import { cardFace, cell, connectProvider, seed, signIn } from './journeys'
+import { cardFace, cell, connectProvider, seed, signIn, startProviderSignIn } from './journeys'
 
 const DOMAIN = process.env.E2E_SPLIT_DOMAIN || 'e2e.localhost'
 const API_HOST = `api.${DOMAIN}`
@@ -56,4 +56,8 @@ test('two hostnames: connect a provider and create a card', async ({ page, conte
   expect(domains).toContain(`csrftoken_shared .${DOMAIN}`)
   expect(domains).toContain(`sessionid ${API_HOST}`)
   expect(domains).not.toContain(`sessionid .${DOMAIN}`)
+})
+
+test('two hostnames: sign in with a provider', async ({ page, baseURL }) => {
+  await startProviderSignIn(page, API, baseURL!)
 })
