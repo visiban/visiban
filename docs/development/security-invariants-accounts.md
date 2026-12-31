@@ -130,11 +130,14 @@ write the same data over MCP, a socket, an invite link or an import.
     - reactivating an account applies the rule to the names it signs in with (`validators.reactivation_conflict`): refused while another active account has this email as its email or username, or this username as its email. An inactive holder never blocks, and only an inactive-to-active change is checked, so an account that already shares an address can still be edited
         - `PATCH /api/v1/admin/users/{id}/` (`AdminUserDetailView.patch`, `409` with `email_in_use`), which the web app also sends once per account for the bulk action
         - the Django admin user form: `VisibanUserChangeForm.clean` as a form error, and again in `VisibanUserAdmin.save_model`
-        - registration (REST and HTML) and `POST /api/v1/admin/users/` lock the submitted username along with the address, so a username that is an address waits too
-        - both lock the email and the username before the user row and refuse when the locked row has other names than the ones locked. A new route that sets `is_active` does the same
+        - the `PATCH` and the Django admin form lock the email and the username before the user row, and refuse when the locked row has other names than the ones locked. A new route that sets `is_active` does the same
         - `manage.py find_shared_email_accounts` lists active accounts that share an address
+    - a username may be an address, so these routes lock it too, in the same `lock_signup_email` call as the address, and compare it with active accounts' emails under the lock (`validators.username_collides_with_email`):
+        - registration (REST and HTML) and `POST /api/v1/admin/users/` lock the submitted username
+        - a provider sign-up locks it in `SocialRegistrationAdapter.create_account`. The Welcome step answers `400` on `username` and keeps the pending sign-up; the callback drops the provider's username and allauth generates one
+        - a rename: `ChooseUsernameView`, `UserSerializer.update` and the Django admin user form (`VisibanUserChangeForm.clean_username` as a form error, and again in `VisibanUserAdmin.save_model`). A change of case is not compared, and an unchanged username takes no lock on the first two
     - the operator commands (`createsuperuser`, `ensure_site_admin`) are exempt on purpose: they need shell access and are the recovery route, so an existing row must not refuse them
-    - lock order: the address, then the invite row or the user row. A new path that creates an account or changes its address takes the address lock first
+    - lock order: the address and the username, then the invite row or the user row. A new path that creates an account or changes its address or username takes this lock first
     - a second callback for a provider identity that was just linked, or one whose generated username was just taken, redirects with `oauth_failed`; signing in again works
     - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_admin_user_email_in_use_3638.py`, `accounts/tests/test_reactivation_address_check.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.

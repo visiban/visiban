@@ -1441,11 +1441,24 @@ class ChooseUsernameView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        from .signup_lock import lock_signup_email
+
         # The DB functional index (unique_username_ci) is the ultimate guard
         # against concurrent races — catch IntegrityError so a TOCTOU
         # collision returns a clean 400 instead of an unhandled 500.
         try:
             with transaction.atomic():
+                if username != request.user.username:
+                    # Before the user row: see ``signup_lock`` for the order.
+                    lock_signup_email(username)
+                    current = credentials.lock_user_row(request.user).username or ""
+                    if username.lower() != current.lower() and username_collides_with_email(
+                        username, exclude_pk=request.user.pk
+                    ):
+                        return Response(
+                            {"detail": USERNAME_TAKEN_MESSAGE},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                 request.user.username = username
                 request.user.must_change_username = False
                 request.user.save(update_fields=["username", "must_change_username"])
@@ -2243,7 +2256,12 @@ class SocialSignupView(APIView):
 
         from visiban.invite_recipient import MISMATCH_CODE, REGISTRATION_MISMATCH_DETAIL, signup_address_admits
 
-        from .adapter import SignupAddressInUse, SignupRefused, account_mail_deferred_to_commit
+        from .adapter import (
+            SignupAddressInUse,
+            SignupRefused,
+            SignupUsernameTaken,
+            account_mail_deferred_to_commit,
+        )
         from .social_signup import clear_pending_social_signup, load_pending_social_signup
 
         self._enforce_csrf(request)
@@ -2287,6 +2305,8 @@ class SocialSignupView(APIView):
         def check_address():
             if registration_email_in_use(email):
                 raise SignupAddressInUse
+            if username_collides_with_email(username):
+                raise SignupUsernameTaken
 
         try:
             social_adapter.create_account(request._request, sociallogin, check_address=check_address)
@@ -2298,9 +2318,10 @@ class SocialSignupView(APIView):
             return self._address_in_use(request, pending, email)
         except SignupRefused as exc:
             return self._refuse_signup(request, pending, exc)
-        except IntegrityError:
-            # Lost a race on a unique row: this identity (answered 410 by
-            # _refuse) or the username.
+        except (SignupUsernameTaken, IntegrityError):
+            # The username is another account's email by now, or a unique row
+            # was taken: this identity (answered 410 by _refuse) or the
+            # username. The pending signup stays, so another name can be sent.
             return self._invalid(request, pending, {"username": [USERNAME_TAKEN_MESSAGE]})
 
         clear_pending_social_signup(request)

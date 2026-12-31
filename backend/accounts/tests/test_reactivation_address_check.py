@@ -4,12 +4,16 @@ The admin API and the Django admin user form refuse to make an account active
 while another active account signs in with its email or username. The check
 runs under the signup address lock; the PostgreSQL tests hold that lock and
 prove that the requests wait for it before they lock the user row.
+
+A username may be an address, so provider sign-ups and renames lock the username
+as well and compare it with active accounts' emails under the lock.
 """
 import json
 import threading
 from io import StringIO
 from unittest import mock
 
+from allauth.socialaccount.models import SocialAccount
 from django.contrib.admin.sites import site as admin_site
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
@@ -25,14 +29,42 @@ from accounts.admin import ReactivationRefused, STALE_SAVE_MESSAGE, VisibanUserA
 from accounts.admin_views import REACTIVATION_RETRY_MESSAGE
 from accounts.models import AdminActionLog, SiteSetting, User
 from accounts.signup_lock import lock_signup_email
-from accounts.tests.social_signup_helpers import set_mode
+from accounts.tests.email_change_helpers import PasswordConfirmingAPIClient
+from accounts.tests.social_signup_helpers import API, callback, gitlab_payload, set_mode
 from accounts.tests.test_admin_user_form_concurrent_edits import PW, _PLAIN_STATIC, _form_data
 from accounts.tests.test_social_signup_welcome import PASSWORD, welcome_settings
-from accounts.validators import reactivation_conflict, reactivation_conflict_message
+from accounts.validators import (
+    USERNAME_TAKEN_MESSAGE,
+    reactivation_conflict,
+    reactivation_conflict_message,
+)
 from boards.tests.lock_wait import assert_blocked_on_lock
 
 ADDRESS = "maya@example.com"
+FREE = "free@example.com"
+ME = "/api/v1/auth/me/"
+CHOOSE_USERNAME = "/api/v1/auth/choose-username/"
 WAIT = 20
+
+
+def _post_json(client, url, body):
+    return client.post(url, json.dumps(body), content_type="application/json")
+
+
+def _patch_json(client, url, body):
+    return client.patch(url, json.dumps(body), content_type="application/json")
+
+
+def _welcome_body(client, **names):
+    """Reach the Welcome step with *client* and return a submit body."""
+    callback(client, "gitlab", gitlab_payload(email=FREE))
+    return {"signup_id": client.get(API).json()["signup_id"], "name": "Maya", "email": FREE, **names}
+
+
+def _provider_callback(client, login):
+    """A callback that signs up without the Welcome step, with *login* as the provider's username."""
+    emails = [{"email": FREE, "primary": True, "verified": True}]
+    return callback(client, "github", {"id": 1, "login": login, "name": "Maya", "email": FREE, "emails": emails})
 
 
 class _Fixtures:
@@ -263,6 +295,144 @@ class DjangoAdminTests(_Fixtures, TestCase):
         self.assertFalse(self.is_active())
 
 
+    def test_a_rename_to_an_active_accounts_address_is_refused(self):
+        self.holder()
+        response = self.admin_post(is_active="", username=ADDRESS.upper())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["adminform"].form.errors.get("username"), [USERNAME_TAKEN_MESSAGE]
+        )
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.username, "former")
+
+    def test_a_rename_is_checked_again_under_the_lock(self):
+        response = self._post_while(
+            lambda: self.holder(email=FREE), is_active="", username=FREE
+        )
+        self._assert_sent_back(response, USERNAME_TAKEN_MESSAGE)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.username, "former")
+
+    def test_only_a_change_of_a_name_or_of_active_takes_the_lock(self):
+        with mock.patch("accounts.admin.lock_signup_email") as lock:
+            self.assertEqual(self.admin_post(is_active="", first_name="Ada").status_code, 302)
+            lock.assert_not_called()
+            self.assertEqual(self.admin_post(is_active="", username=FREE).status_code, 302)
+            lock.assert_called_once_with(ADDRESS, FREE)
+
+    def test_an_unchanged_username_that_is_an_address_in_use_still_saves(self):
+        User.objects.filter(pk=self.target.pk).update(username=FREE)
+        self.target.refresh_from_db()
+        self.holder(email=FREE)
+        self.assertEqual(self.admin_post(is_active="", first_name="Ada").status_code, 302)
+        self.assertEqual(self.admin_post(is_active="", username=FREE.upper()).status_code, 302)
+
+
+@welcome_settings
+class UsernameUnderTheLockTests(_Fixtures, TestCase):
+    """The account with ADDRESS becomes active where the request takes the lock."""
+
+    def setUp(self):
+        self.make_fixtures()
+        set_mode(SiteSetting.RegistrationMode.OPEN)
+        self.locked = []
+
+    def _while_reactivated(self, request):
+        def lock(*names):
+            self.locked.append(names)
+            User.objects.filter(pk=self.target.pk).update(is_active=True)
+
+        with mock.patch("accounts.signup_lock.lock_signup_email", lock):
+            return request()
+
+    def _member(self, username="lee"):
+        user = self.holder(username=username, email="lee@example.com")
+        client = PasswordConfirmingAPIClient(password=PW)
+        client.force_login(user)
+        return user, client
+
+    def test_the_welcome_step_refuses_the_username_and_can_be_sent_again(self):
+        body = _welcome_body(self.client, username=ADDRESS)
+        before = User.objects.count()
+        response = self._while_reactivated(lambda: _post_json(self.client, API, body))
+        self.assertEqual(
+            (response.status_code, response.json()), (400, {"username": [USERNAME_TAKEN_MESSAGE]})
+        )
+        self.assertEqual(len(self.locked), 1)
+        self.assertIn(ADDRESS, self.locked[0])
+        self.assertEqual(User.objects.count(), before)
+        self.assertFalse(SocialAccount.objects.exists())
+        response = _post_json(self.client, API, {**body, "username": "maya"})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(SocialAccount.objects.get().user.username, "maya")
+
+    def test_the_provider_callback_generates_another_username(self):
+        response = self._while_reactivated(lambda: _provider_callback(self.client, ADDRESS))
+        self.assertIn("signed_up=1", response["Location"])
+        user = SocialAccount.objects.get().user
+        self.assertEqual(user.email, FREE)
+        self.assertTrue(user.username)
+        self.assertNotIn("@", user.username)
+        self.assertEqual(len(self.locked), 1)
+        self.assertIn(ADDRESS, self.locked[0])
+
+    def test_the_provider_callback_keeps_a_free_username(self):
+        _provider_callback(self.client, "maya")
+        self.assertEqual(SocialAccount.objects.get().user.username, "maya")
+
+    def test_choose_username(self):
+        user, client = self._member()
+        User.objects.filter(pk=user.pk).update(must_change_username=True)
+        response = self._while_reactivated(
+            lambda: client.post(CHOOSE_USERNAME, {"username": ADDRESS}, format="json")
+        )
+        self.assertEqual(
+            (response.status_code, response.json()), (400, {"detail": USERNAME_TAKEN_MESSAGE})
+        )
+        self.assertEqual(self.locked, [(ADDRESS,)])
+        user.refresh_from_db()
+        self.assertEqual((user.username, user.must_change_username), ("lee", True))
+
+    def test_profile(self):
+        user, client = self._member()
+        for extra, email in (({}, None), ({"email": FREE}, FREE)):
+            with self.subTest(extra=extra):
+                self.locked.clear()
+                User.objects.filter(pk=self.target.pk).update(is_active=False)
+                response = self._while_reactivated(lambda extra=extra: client.patch(
+                    ME, {"username": ADDRESS, "display_name": "Lee Two", **extra}, format="json"
+                ))
+                self.assertEqual(
+                    (response.status_code, response.json()),
+                    (400, {"username": [USERNAME_TAKEN_MESSAGE]}),
+                )
+                # Both names go in one call.
+                self.assertEqual(self.locked, [(email, ADDRESS)])
+                user.refresh_from_db()
+                self.assertEqual((user.username, user.email), ("lee", "lee@example.com"))
+                self.assertNotEqual(user.display_name, "Lee Two")
+
+    def test_an_unchanged_username_takes_no_lock(self):
+        _user, client = self._member()
+        for request in (
+            lambda: client.post(CHOOSE_USERNAME, {"username": "lee"}, format="json"),
+            lambda: client.patch(ME, {"username": "lee", "display_name": "Lee Two"}, format="json"),
+        ):
+            self.assertEqual(self._while_reactivated(request).status_code, 200)
+        self.assertEqual(self.locked, [])
+
+    def test_a_change_of_case_is_not_compared(self):
+        user, client = self._member(username=ADDRESS)
+        for request in (
+            lambda: client.post(CHOOSE_USERNAME, {"username": ADDRESS.upper()}, format="json"),
+            lambda: client.patch(ME, {"username": ADDRESS.title()}, format="json"),
+        ):
+            response = self._while_reactivated(request)
+            self.assertEqual(response.status_code, 200, response.content)
+        user.refresh_from_db()
+        self.assertEqual(user.username, ADDRESS.title())
+
+
 @welcome_settings
 @_PLAIN_STATIC
 class AddressLockTests(_Fixtures, TransactionTestCase):
@@ -341,6 +511,61 @@ class AddressLockTests(_Fixtures, TransactionTestCase):
             lambda: self.patch(client=client),
         )
         self.assertIn(codes, ([201, 409], [400, 200]))
+
+    def test_a_welcome_step_and_a_reactivation_give_one_success(self):
+        admin, client = self._client(), Client()
+        body = _welcome_body(client, username=ADDRESS)
+        codes = self._race(
+            lambda: _post_json(client, API, body), lambda: self.patch(client=admin)
+        )
+        self.assertIn(codes, ([201, 409], [400, 200]))
+
+    def test_a_rename_and_a_reactivation_give_one_success(self):
+        for number, (send, url) in enumerate(((_post_json, CHOOSE_USERNAME), (_patch_json, ME))):
+            with self.subTest(url=url):
+                User.objects.filter(pk=self.target.pk).update(is_active=False)
+                User.objects.filter(username__iexact=ADDRESS).delete()
+                user = self.holder(username=f"lee{number}", email=f"lee{number}@example.com")
+                client, admin = self._client(user), self._client()
+                codes = self._race(
+                    lambda: send(client, url, {"username": ADDRESS}),
+                    lambda: self.patch(client=admin),
+                )
+                self.assertIn(codes, ([200, 409], [400, 200]))
+
+    def _run_while_reactivated(self, request, row=None):
+        """Make the target active while *request* waits; *row* is a user it may not have locked."""
+        with transaction.atomic():
+            lock_signup_email(ADDRESS.upper())
+            thread, result = self._start(request)
+            assert_blocked_on_lock(self, thread, "the request did not wait for the username")
+            if row is not None:
+                User.objects.select_for_update(nowait=True).get(pk=row.pk)
+            User.objects.filter(pk=self.target.pk).update(is_active=True)
+        self._join(thread)
+        self.assertFalse(User.objects.filter(username__iexact=ADDRESS).exists())
+        return result["response"]
+
+    def test_a_rename_waits_before_it_locks_the_user_row(self):
+        user = self.holder(username="lee", email="lee@example.com")
+        admin = self._client()
+        admin_url = reverse("admin:accounts_user_change", args=[user.pk])
+        admin_body = _form_data(user, username=ADDRESS)
+        for name, request, code in (
+            ("choose", lambda c: _post_json(c, CHOOSE_USERNAME, {"username": ADDRESS}), 400),
+            ("profile", lambda c: _patch_json(c, ME, {"username": ADDRESS}), 400),
+            ("admin", lambda c: admin.post(admin_url, admin_body), 302),
+        ):
+            with self.subTest(name=name):
+                User.objects.filter(pk=self.target.pk).update(is_active=False)
+                client = self._client(user)
+                response = self._run_while_reactivated(lambda: request(client), row=user)
+                self.assertEqual(response.status_code, code, response.content)
+
+    def test_a_provider_callback_waits_for_its_username(self):
+        response = self._run_while_reactivated(lambda: _provider_callback(Client(), ADDRESS))
+        self.assertIn("signed_up=1", response["Location"])
+        self.assertEqual(SocialAccount.objects.get().user.email, FREE)
 
     def test_two_reactivations_for_one_address_give_one_success(self):
         second = self.holder(username="former_two", is_active=False)

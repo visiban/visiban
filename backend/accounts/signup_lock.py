@@ -12,6 +12,12 @@ allauth's manage-email page (``VisibanEmailView``).
 A change of address on the Django admin user form does both as well
 (``VisibanUserAdmin.save_model``, #3638). The add-user page has no address
 field.
+A username is locked and checked in the same way, because it may be an address
+and emails and usernames are one namespace at sign-in: at sign-up with the
+address (a provider sign-up too, ``SocialRegistrationAdapter.create_account``),
+and on a rename (``ChooseUsernameView``, ``UserSerializer.update`` and
+``VisibanUserAdmin.save_model``). A path that writes both names locks them in
+one call.
 Reactivating an account does as well, in ``AdminUserDetailView.patch`` and
 ``VisibanUserAdmin.save_model``: both lock the account's email and username and
 then run ``validators.reactivation_conflict``.
@@ -23,7 +29,7 @@ refuse them.
 Lock order: take the email lock before any row lock. Invite registration locks
 the email and then the invite row on every path (``InviteRegisterView.create``,
 ``SocialRegistrationAdapter.create_account``), so two of them cannot wait on
-each other. An email change locks the email and then the user row: invite
+each other. An email change or a rename locks the name and then the user row: invite
 redemption inserts rows that reference the invite creator's user row while it
 holds the email lock, so the other order could deadlock with it. Run the check
 after the lock, in the same transaction. An address that is only known from a

@@ -45,9 +45,11 @@ from .credentials import (
 from .signup_lock import lock_signup_email
 from .validators import (
     EMAIL_TAKEN_MESSAGE,
+    USERNAME_TAKEN_MESSAGE,
     reactivation_conflict,
     reactivation_conflict_message,
     registration_email_in_use,
+    username_collides_with_email,
 )
 
 
@@ -70,18 +72,22 @@ STALE_SAVE_MESSAGE = (
 )
 
 
-def _is_new_address(email, current):
-    """Whether writing *email* over *current* gives the account another address.
+def _is_new_name(name, current):
+    """Whether writing *name* over *current* gives the account another sign-in name.
 
-    A change of case or outer spaces is the same address, as on the profile
-    API, and a blank address is not one that can be in use.
+    For an email address or a username. A change of case or outer spaces is the
+    same name, as on the profile API, and a blank one can't be in use.
     """
-    email = (email or "").strip()
-    return bool(email) and email.lower() != (current or "").strip().lower()
+    name = (name or "").strip()
+    return bool(name) and name.lower() != (current or "").strip().lower()
 
 
 class EmailAddressTaken(Exception):
     """The new address was found in use once the address lock was held (#3638)."""
+
+
+class UsernameTaken(Exception):
+    """The new username was another account's email once its lock was held."""
 
 
 class ReactivationRefused(Exception):
@@ -144,11 +150,25 @@ class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
         address lock.
         """
         email = self.cleaned_data.get("email")
-        if _is_new_address(email, self.instance.email) and registration_email_in_use(
+        if _is_new_name(email, self.instance.email) and registration_email_in_use(
             email, exclude_pk=self.instance.pk
         ):
             raise ValidationError(EMAIL_TAKEN_MESSAGE, code="email_in_use")
         return email
+
+    def clean_username(self):
+        """A new username must not be another active account's email, as on the profile API.
+
+        Only a change is checked, and ``VisibanUserAdmin.save_model`` checks
+        again under the lock. Another account's username is refused by the
+        model's own uniqueness check.
+        """
+        username = self.cleaned_data.get("username")
+        if _is_new_name(username, self.instance.username) and username_collides_with_email(
+            username, exclude_pk=self.instance.pk
+        ):
+            raise ValidationError(USERNAME_TAKEN_MESSAGE, code="username_taken")
+        return username
 
     def clean(self):
         # RowVersionFormMixin.clean refuses a stale row_version first (#1622).
@@ -372,7 +392,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
     stale_save_message = STALE_SAVE_MESSAGE
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
-        """Answer an address taken under the lock with the form's message (#3638).
+        """Answer a name taken under the lock with the form's message (#3638).
 
         Like ``StaleSubmission``, the exception leaves Django's transaction
         around the change view first, so nothing of the save is kept.
@@ -381,6 +401,9 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             return super().changeform_view(request, object_id, form_url, extra_context)
         except EmailAddressTaken:
             self.message_user(request, EMAIL_TAKEN_MESSAGE, messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+        except UsernameTaken:
+            self.message_user(request, USERNAME_TAKEN_MESSAGE, messages.ERROR)
             return HttpResponseRedirect(request.get_full_path())
         except ReactivationRefused as exc:
             self.message_user(request, str(exc), messages.ERROR)
@@ -555,10 +578,12 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
         with transaction.atomic():
             # The address lock comes before any user row lock (see
             # ``signup_lock``). Without a bound form there is no telling
-            # whether the address changed, so the lock is taken then too. A
-            # reactivation locks both names it is judged by.
+            # whether a name changed, so the lock is taken then too. Both
+            # names are locked for any of the three changes.
             locked_names = (obj.email, obj.username)
-            if not getattr(form, "is_bound", False) or {"email", "is_active"} & set(form.changed_data):
+            if not getattr(form, "is_bound", False) or {
+                "email", "username", "is_active"
+            } & set(form.changed_data):
                 lock_signup_email(*locked_names)
             # One pk-ordered lock covers the target and every row the guards
             # count (active site admins and active superusers). A single
@@ -602,12 +627,16 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # submitted value. An unbound form (no submission) has no
                 # ``changed_data`` to go by, so only the first rule applies.
                 self.keep_unchanged_fields(obj, form, stored)
-            # The form checked the address before the lock; check what this
+            # The form checked both names before the lock; check what this
             # save will write against the locked row (#3638).
-            if _is_new_address(
+            if _is_new_name(
                 obj.email, stored.email if stored is not None else ""
             ) and registration_email_in_use(obj.email, exclude_pk=obj.pk):
                 raise EmailAddressTaken
+            if _is_new_name(
+                obj.username, stored.username if stored is not None else ""
+            ) and username_collides_with_email(obj.username, exclude_pk=obj.pk):
+                raise UsernameTaken
             if stored is not None and not request.user.pk == stored.pk:
                 # Protection is judged again on the locked target and the
                 # actor's current row: the target may have become a staff,
