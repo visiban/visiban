@@ -146,7 +146,7 @@ class _RestRegistrationTests:
         r = self._register(INVITED, raw)
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
         # The response is the ordinary verify-email answer.
-        self.assertEqual(set(r.json()), {"detail"})
+        self.assertEqual(set(r.json()), {"detail", "code"})
         user = self._registered()
         self.assertFalse(self.is_member(user))
         link.refresh_from_db()
