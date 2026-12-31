@@ -485,8 +485,9 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
-    # Stash invite tokens in the Django session before OAuth redirects so that
-    # the SocialRegistrationAdapter can validate them on the callback.
+    # Carry an invite token into a provider sign-in started at allauth's own
+    # login URL, so the SocialRegistrationAdapter can validate it on the
+    # callback. After CsrfViewMiddleware: a refused request starts nothing.
     "accounts.middleware.OAuthInviteTokenMiddleware",
     # Deprecation and Link headers on responses to a pre-1.2 (unscoped) personal
     # access token (#1571). Only reads a flag PATAuthentication sets.
@@ -498,7 +499,9 @@ ROOT_URLCONF = "visiban.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # Visiban's own allauth pages and 429.html (#3656). DIRS rather than an
+        # app's templates/ because allauth is listed before the project's apps.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -1050,6 +1053,10 @@ REST_FRAMEWORK = {
         # 20/hour matches the verify_email pattern and prevents an attacker from
         # rotating across many usernames within the global anon throttle (#924).
         "login": "9999/hour" if DEBUG else "20/hour",
+        # Starting a provider sign-in (#3655): each start can fetch the OIDC
+        # discovery document. Open during a cache outage, unlike the other
+        # named scopes (accounts.views.ProviderSignInThrottle).
+        "provider_sign_in": "9999/hour" if DEBUG else "20/min",
         # Email-confirm SPA redirect: no token validation happens at this endpoint,
         # so the ceiling is generous — the limit exists to prevent log flooding and
         # cache-layer exhaustion, not token enumeration (#754).
@@ -1276,6 +1283,10 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 
 # django-allauth
+# Django messages (the admin's, and allauth's /accounts/email/ page) are kept
+# in the session.
+MESSAGE_STORAGE = "visiban.message_storage.MessageStorage"
+
 ACCOUNT_ADAPTER = "accounts.adapter.RegistrationAdapter"
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # HTML signup form (/accounts/signup/) with the #1221/#1312 email collision

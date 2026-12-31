@@ -44,6 +44,13 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
   - **After it:** the page calls `updateUser`, not `handleLogin`. `App`'s OAuth-return effect then opens the remembered link or redeems the invite, as for a sign-up without this page. A `401` on `/welcome` keeps both (`useAuth`); the expired card drops them, because the next sign-in may be someone else's.
   - **Toast:** both sign-up paths raise the same `success` toast (key `signup-welcome`, 8 s) from `utils/signupWelcome.tsx`. It names the username, because Visiban may have picked it; that line is `details`, which a phone never clamps, with the full sentence in `announceText`. The silent path returns with `?signed_up=1`, which `App` reads on its first render and `SignupWelcomeToast` removes.
 
+## Server-rendered account pages
+
+The pages under `/accounts/` (`backend/templates/`) copy the Centered layout and cannot read the SPA's CSS. Their palette is literal hex in `backend/templates/allauth/visiban/style.html`.
+
+- A change to a color token in `src/index.css`, to `CenteredLayout`, `CenteredHeader`, `StatusCard` or the auth controls updates that file in the same MR, for both themes.
+- They follow `prefers-color-scheme` only, use no script, no external stylesheet and no `/static/` asset, and use `:focus`, never `:focus-visible`.
+
 ## Home status page (#2474)
 
 Home (`pages/Dashboard.tsx`) is the reference Overview page. Pure copy and ordering rules live in `components/Dashboard/homeModel.ts` (unit-tested), not in the JSX.

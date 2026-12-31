@@ -1,26 +1,24 @@
 /**
- * Browser round trips to the backend's allauth provider views (#1314).
+ * Browser round trips to a sign-in provider (#1314).
  *
- * These are real navigations, not API calls: the provider has to be visited.
+ * The backend starts each one and answers the provider's URL; the browser then
+ * goes there with a real navigation, because the provider has to be visited.
  */
-import { startConnectedAccount, startProviderReauthentication } from "../api/auth";
-
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+import { startConnectedAccount, startProviderReauthentication, startProviderSignIn } from "../api/auth";
 
 /**
- * allauth's login path for a provider. Generic OIDC apps live under
- * allauth's `oidc/` URL prefix *and* their own `provider_id` (Visiban's is
- * `oidc`), so the path is `/accounts/oidc/oidc/login/` — the same one the
- * callback URL in docs/getting-started/oauth.md is built on.
+ * Start signing in with `provider`, signed out (#3655). `inviteToken` goes
+ * along so that a new account can be created on an invite-only site. Rejects
+ * like `startProviderConnect`; `stillWanted` works as in `startProviderReauth`.
  */
-export function providerLoginPath(provider: string): string {
-  if (provider === "oidc") return "/accounts/oidc/oidc/login/";
-  return `/accounts/${encodeURIComponent(provider)}/login/`;
-}
-
-/** Absolute URL that starts a sign-in with `provider`. */
-export function providerLoginUrl(provider: string): string {
-  return `${API}${providerLoginPath(provider)}?process=login`;
+export async function startProviderLogin(
+  provider: string,
+  inviteToken: string | undefined,
+  stillWanted: () => boolean,
+): Promise<void> {
+  const { authorization_url: authorizationUrl } = await startProviderSignIn(provider, inviteToken);
+  if (!stillWanted()) return;
+  navigateToProvider(authorizationUrl);
 }
 
 /**
@@ -39,7 +37,7 @@ export function providerLoginUrl(provider: string): string {
  * For an account with a password, the backend first sends the browser to
  * allauth's password confirmation page, then its Continue page, and the user
  * goes through the provider a second time (no second Connect click). Those
- * pages are served by the backend and are unbranded.
+ * pages are served by the backend, from `backend/templates/`.
  *
  * Rejects when the start fails (the caller shows the error) or when the
  * answer is not an http(s) URL, so a `javascript:` value is never navigated.

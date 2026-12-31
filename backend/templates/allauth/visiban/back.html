@@ -1,0 +1,1 @@
+{% load visiban_pages %}{% if user.is_authenticated %}<a class="btn {{ kind|default:'btn-quiet' }}" href="{% app_url '/settings?tab=security' %}">Back to settings</a>{% else %}<a class="btn {{ kind|default:'btn-quiet' }}" href="{% app_url '/' %}">Back to sign in</a>{% endif %}

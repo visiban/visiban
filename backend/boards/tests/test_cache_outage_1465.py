@@ -97,6 +97,16 @@ class RestTrafficDuringCacheOutageTests(TestCase):
         response = client.post("/api/v1/boards/", {"name": "x"}, format="json")
         self.assertEqual(response.status_code, 503)
 
+    def test_starting_a_provider_sign_in_is_not_refused(self):
+        # The one named scope that opens (#3655): the start grants nothing, and
+        # an admin who only signs in with a provider has no other way in.
+        from accounts.views import ProviderSignInThrottle
+
+        request = Request(RequestFactory().post("/", REMOTE_ADDR="203.0.113.9"))
+        with self.assertLogs("visiban.cache_outage", level="WARNING") as logs:
+            self.assertTrue(ProviderSignInThrottle().allow_request(request, view=None))
+        self.assertIn("'provider_sign_in' throttle", logs.output[0])
+
     def test_named_security_throttles_still_fail_closed(self):
         # The login/user-search/... throttles subclass DRF's classes directly,
         # not the fail-open ones, so an outage must still raise rather than
@@ -145,8 +155,8 @@ class FailOpenThrottleUnitTests(TestCase):
     def test_warning_is_rate_limited_and_omits_the_error_message(self):
         exc = redis.exceptions.ConnectionError("Error 111 connecting to valkey.internal:6379")
         with self.assertLogs("visiban.cache_outage", level="WARNING") as logs:
-            cache_outage.log_cache_outage("the global 'anon' throttle", exc)
-            cache_outage.log_cache_outage("the global 'anon' throttle", exc)
+            cache_outage.log_cache_outage("the 'anon' throttle", exc)
+            cache_outage.log_cache_outage("the 'anon' throttle", exc)
             cache_outage.log_cache_outage("the SiteSetting cache", exc)
         self.assertEqual(len(logs.records), 2)
         joined = "\n".join(logs.output)

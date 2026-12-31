@@ -175,3 +175,7 @@ This page used to hold every architecture decision in one running log. Since #13
 ## Personal swimlane order
 
 [ADR 0040](../adr/0040-my-view-own-record.md)
+
+## Starting a provider sign-in
+
+[ADR 0041](../adr/0041-provider-sign-in-via-api.md)

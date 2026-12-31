@@ -12,6 +12,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from accounts.permissions import TokenHasScope
 from accounts.views import (
     AdminPasswordChangeRedirectView,
+    ConnectionsRedirectView,
     EmailConfirmRedirectView,
     InviteRegisterView,
     PasswordResetKeyRedirectView,
@@ -134,9 +135,8 @@ urlpatterns = [
     path("admin/password_change/done/", AdminPasswordChangeRedirectView.as_view()),
     path("admin/", admin.site.urls),
     # Safety-net: allauth's built-in confirm-email view at accounts/confirm-email/<key>/
-    # raises ImproperlyConfigured (TemplateResponseMixin has no template) because Visiban
-    # ships no allauth templates — it is a headless SPA. Registering this re_path BEFORE
-    # the allauth include ensures the redirect view wins and the SPA handles confirmation.
+    # is not a page Visiban serves: the SPA handles confirmation. Registering this
+    # re_path BEFORE the allauth include ensures the redirect view wins.
     # Same character class and length bound as the api/v1/auth/registration/ override above.
     re_path(
         r"^accounts/confirm-email/(?P<key>[\w:\-]{1,200})/$",
@@ -148,12 +148,10 @@ urlpatterns = [
     # EmailView has no hook for (#1312) — see accounts.views.VisibanEmailView.
     path("accounts/email/", VisibanEmailView.as_view(), name="account_email"),
     # Safety-net: allauth's socialaccount_signup view (accounts/3rdparty/signup/)
-    # renders allauth's own stock signup.html — Visiban ships no allauth
-    # templates, but APP_DIRS=True means allauth's bundled templates still
-    # resolve, unlike the confirm-email case above (#1321). Registered BEFORE
-    # the allauth include, same technique, so this redirect wins the match
-    # instead of the stock, unstyled form with an editable pre-filled email
-    # (a duplicate-account risk — see SocialSignupRedirectView's docstring).
+    # renders allauth's own signup.html, a form with an editable pre-filled
+    # email (#1321; a duplicate-account risk — see SocialSignupRedirectView's
+    # docstring). Registered BEFORE the allauth include, same technique, so this
+    # redirect wins the match.
     re_path(
         r"^accounts/3rdparty/signup/$",
         SocialSignupRedirectView.as_view(),
@@ -194,6 +192,9 @@ urlpatterns = [
         PasswordResetMalformedKeyRedirectView.as_view(),
         name="account_reset_password_from_key",
     ),
+    # Connected sign-in providers are managed on the Settings page (#3656). The
+    # name is allauth's: its legacy social/ redirect and reverse() use it.
+    path("accounts/3rdparty/", ConnectionsRedirectView.as_view(), name="socialaccount_connections"),
     path("accounts/", include("allauth.urls")),
     # All versioned API endpoints live under /api/v1/.
     # The v1 prefix is a literal path segment — not a captured kwarg — so view

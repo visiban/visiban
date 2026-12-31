@@ -3,7 +3,7 @@ from .views import (
     AuthProvidersView, ChangePasswordView, ChooseUsernameView,
     ConnectedAccountDetailView, ConnectedAccountStartView, ConnectedAccountsView, CurrentUserView,
     NoticeDismissView,
-    ProviderReauthStartView,
+    ProviderReauthStartView, ProviderSignInStartView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
     SiteConfigView, SocialSignupView, UserSearchView, WSTicketView,
@@ -21,6 +21,11 @@ from .admin_views import (
 
 urlpatterns = [
     path("auth/providers/", AuthProvidersView.as_view()),
+    # #3655: start signing in with a provider; the SPA navigates to the answer.
+    re_path(
+        r"^auth/providers/(?P<provider>[a-z0-9_-]{1,64})/login/$",
+        ProviderSignInStartView.as_view(),
+    ),
     path("auth/site-config/", SiteConfigView.as_view()),
     path("auth/change-password/", ChangePasswordView.as_view()),
     path("auth/choose-username/", ChooseUsernameView.as_view()),

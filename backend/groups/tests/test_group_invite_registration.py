@@ -335,9 +335,9 @@ class GroupInviteOAuthSignupTests(_GroupInviteFixture, TestCase):
         return request
 
     def test_middleware_stashes_group_token(self):
-        request = self.factory.get("/accounts/google/login/?process=login&invite_token=vbng_abc123")
+        request = self.factory.post("/accounts/google/login/?process=login&invite_token=vbng_abc123")
         request.session = {}
-        OAuthInviteTokenMiddleware(mock.MagicMock())(request)
+        OAuthInviteTokenMiddleware(mock.MagicMock()).process_view(request, None, (), {})
         self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbng_abc123")
 
     def test_emailed_invite_opens_signup(self):

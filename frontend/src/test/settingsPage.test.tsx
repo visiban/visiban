@@ -1083,6 +1083,17 @@ describe('SecurityTab — connected accounts', () => {
     expect(screen.getByTestId('connect-github')).toHaveAttribute('aria-busy', 'true')
   })
 
+  it('Connect is ready again when Back restores the page from the browser cache (#3655)', async () => {
+    const ue = await open()
+    await ue.click(screen.getByTestId('connect-github'))
+    const restore = (persisted: boolean) =>
+      act(() => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted })) })
+    restore(false)
+    expect(screen.getByTestId('connect-github')).toHaveTextContent('Connecting…')
+    restore(true)
+    expect(screen.getByTestId('connect-github')).not.toHaveTextContent('Connecting…')
+  })
+
   it('a failed connect start shows the server detail and re-enables Connect (#2233)', async () => {
     mockStartProviderConnect.mockRejectedValueOnce({ response: { data: { detail: "That sign-in provider isn't available." } } })
     const ue = await open()

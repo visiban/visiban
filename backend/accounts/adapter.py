@@ -13,6 +13,7 @@ from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
+from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
 
 from visiban import tls_trust
@@ -28,6 +29,7 @@ from .models import (
     get_registration_mode,
     invalidate_registration_mode_cache,  # re-exported so tests can import it from here
 )
+from .registration_tokens import STASHABLE_PREFIXES
 
 logger = logging.getLogger(__name__)
 
@@ -191,10 +193,9 @@ def clear_login_lockout(request, user) -> None:
             )
 
 # Session key used to pass an invite token through the OAuth redirect flow.
-# The frontend appends ?invite_token=vbnl_xxx (or an emailed group invite's
-# vbng_xxx, #1445, or board invite's vbnb_xxx, #1444) to the OAuth login URL; middleware
-# stashes it here before redirecting to the IdP. The SocialRegistrationAdapter
-# reads it on the callback to decide whether signup is permitted.
+# Whatever starts a provider sign-in sets it through ``set_pending_invite``.
+# The SocialRegistrationAdapter reads it on the callback to decide whether
+# signup is permitted.
 PENDING_INVITE_SESSION_KEY = "pending_invite_token"
 
 
@@ -259,6 +260,24 @@ def _validate_signup_token(raw_token: str):
     from .registration_tokens import registration_token_kind
 
     return registration_token_kind(raw_token).validate(raw_token)
+
+
+def set_pending_invite(request, raw_token) -> None:
+    """Make the pending invite the one the sign-in being started came with.
+
+    The pending invite follows the sign-in that is starting: a token of a known
+    kind (site, an emailed group invite #1445, an emailed board invite #1444)
+    is stored, and anything else, no token included, leaves none pending. Call
+    it once the start is accepted.
+
+    Only the prefix is checked and nothing is reported back: whether the invite
+    is good is decided at the callback, and an answer here would tell a
+    signed-out caller which tokens exist. The token is never logged.
+    """
+    if isinstance(raw_token, str) and raw_token.startswith(STASHABLE_PREFIXES):
+        request.session[PENDING_INVITE_SESSION_KEY] = raw_token
+    else:
+        request.session.pop(PENDING_INVITE_SESSION_KEY, None)
 
 
 # Set only while an account signup runs (#1639, #3555); see
@@ -341,6 +360,26 @@ def _send_after_commit(message, template_prefix):
 
 class RegistrationAdapter(DefaultAccountAdapter):
     """Allauth account adapter that honours the site-wide registration_mode setting."""
+
+    def add_message(self, request, level, message_template=None, message_context=None, extra_tags="", message=None):
+        """Queue a message only where a server-rendered page will show it.
+
+        The app's own UI never reads Django messages, so the one allauth page
+        that needs them is ``/accounts/email/``, used while signed in. A request
+        resumed after password confirmation carries that page's path too. A
+        request without a user gets no message.
+        """
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated or request.path != reverse("account_email"):
+            return
+        super().add_message(
+            request,
+            level,
+            message_template=message_template,
+            message_context=message_context,
+            extra_tags=extra_tags,
+            message=message,
+        )
 
     def render_mail(self, template_prefix, email, context, headers=None):
         """allauth's rendering, with the send deferred to commit when asked (#1639).
@@ -943,9 +982,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         Either ``account_exists*`` outcome stashes the attempted provider so
         the SPA can offer to connect it once the user has proven they own the
         account (``social_connect.stash_pending_connect``). The pending invite
-        token (``PENDING_INVITE_SESSION_KEY``) is deliberately left in the
-        session, and the SPA keeps its own invite/join state, so an
-        in-flight invite survives the detour through the login page.
+        token (``PENDING_INVITE_SESSION_KEY``) is left in the session here.
+        The next provider start replaces it with the one that start carries
+        (``set_pending_invite``): a provider or Create account button on an invite
+        page keeps the invite in the tab, and the login page sends it again, so
+        it survives that detour.
         """
         from .social_connect import find_accounts_for_email, stash_pending_connect
 

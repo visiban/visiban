@@ -261,11 +261,13 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
 
   it('an expired sign-up does not leave its invite or link to the next person', async () => {
     sessionStorage.setItem('pendingJoinToken', 'vbng_tok')
+    sessionStorage.setItem('invite_token', 'vbng_tok')
     sessionStorage.setItem('returnTo', '/boards/5')
     get.mockRejectedValue(httpError(410))
     renderPage()
     await screen.findByRole('heading', { name: 'This sign-up has expired' })
     expect(sessionStorage.getItem('pendingJoinToken')).toBeNull()
+    expect(sessionStorage.getItem('invite_token')).toBeNull()
     expect(sessionStorage.getItem('returnTo')).toBeNull()
   })
 

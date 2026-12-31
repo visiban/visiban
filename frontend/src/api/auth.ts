@@ -172,6 +172,24 @@ export const startConnectedAccount = async (provider: string) => {
   return r.data;
 };
 
+/** Longer than the 5 seconds the backend waits for the provider, so its answer arrives first. */
+const PROVIDER_START_TIMEOUT_MS = 20_000;
+
+/**
+ * Start signing in with `provider`, signed out (#3655). Needs the CSRF cookie
+ * that `getAuthProviders` leaves. `inviteToken` is the raw token of an invite
+ * link; the answer never says whether it is still good.
+ */
+export const startProviderSignIn = async (provider: string, inviteToken?: string) => {
+  assertProviderId(provider);
+  const r = await client.post<ConnectedAccountStart>(
+    `/api/v1/auth/providers/${encodeURIComponent(provider)}/login/`,
+    inviteToken ? { invite_token: inviteToken } : {},
+    { timeout: PROVIDER_START_TIMEOUT_MS },
+  );
+  return r.data;
+};
+
 /**
  * Start re-authenticating with an already connected `provider` (#2065). The
  * backend returns the browser to `returnTo`, a relative path on this app.

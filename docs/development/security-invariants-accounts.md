@@ -28,6 +28,7 @@ write the same data over MCP, a socket, an invite link or an import.
 | Notification producers | Signals, daily commands, comment mentions, assignment and board invite (listed below) | Membership per producer; active status centrally in `boards/services/notifications.py` `create_notifications` |
 | JSON, CSV and Trello import | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Served by `BoardViewSet`, so its explicit permission list |
 | OAuth signup and connect | `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login`, `is_auto_signup_allowed`, `create_account`; `accounts/views.py` `SocialSignupView` (the Welcome step, #1318) | `visiban.authorization.principal_is_active` and `account_state_denial` |
+| Provider sign-in start | `accounts/views.py` `ProviderSignInStartView` (#3655) | No gate: the caller is signed out, and starting grants nothing. The account's state is checked at the callback, in the row above |
 | allauth session views | `/accounts/` (`visiban/urls.py`, allauth's urlconf and the project's overrides) | `visiban/middleware.py` `PendingAccountActionMiddleware` |
 | Django admin | `/admin/` (`django.contrib.admin.site`); `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardMembershipAdmin` | Django's `AdminSite` active-staff check and `PendingAccountActionMiddleware` |
 | Django admin (email, login identity and API token models) | `accounts/admin.py` `SuperuserOnlyAdminMixin`; admins for allauth `EmailAddress`, `SocialAccount`, `SocialToken`, `SocialApp` and DRF `TokenProxy` | Each stock admin is re-registered with the mixin, so view, add, change, delete and the module entry are limited to active superusers regardless of the model permissions a staff account holds (`accounts/tests/test_admin_third_party_restrictions.py`) |
@@ -131,6 +132,10 @@ write the same data over MCP, a socket, an invite link or an import.
     - a second callback for a provider identity that was just linked, or one whose generated username was just taken, redirects with `oauth_failed`; signing in again works
     - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_admin_user_email_in_use_3638.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
+- The SPA starts a sign-in with `accounts/views.py` `ProviderSignInStartView` (`POST /api/v1/auth/providers/<provider>/login/`, #3655, [ADR 0041](../adr/0041-provider-sign-in-via-api.md)):
+    - public, with no `authentication_classes`, so `initial` calls `SessionAuthentication().enforce_csrf` itself
+    - configured providers only, and nothing is read from the query string
+    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` does the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
     - refused for a forced change pending by the default permission classes
@@ -432,6 +437,7 @@ endpoints and read the API token from the response.
 | REST login | `accounts/views.py` `ThrottledLoginView` | `accounts/session_origin.py` `SessionStartOriginMixin` |
 | REST registration, invites included | `accounts/views.py` `InviteRegisterView` | `SessionStartOriginMixin` |
 | Welcome step of a provider sign-up | `accounts/views.py` `SocialSignupView` | The CSRF token on every write (`_enforce_csrf`) |
+| Provider sign-in start (#3655) | `accounts/views.py` `ProviderSignInStartView` | The CSRF token, checked in `initial` before the throttle and the session; signs nobody in (`accounts/tests/test_provider_sign_in_start_3655.py`) |
 | allauth's pages and the Django admin's sign-in | `/accounts/`, `/admin/login/` | Django's `CsrfViewMiddleware` |
 | Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
 | Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field |

@@ -1,4 +1,3 @@
-import copy
 from datetime import timedelta, timezone as dt_timezone
 from urllib.parse import urlsplit
 
@@ -8,7 +7,6 @@ from dj_rest_auth.serializers import PasswordChangeSerializer as DjRestAuthPassw
 from dj_rest_auth.serializers import PasswordResetConfirmSerializer as DjRestAuthPasswordResetConfirmSerializer
 from dj_rest_auth.serializers import PasswordResetSerializer
 from django.contrib.auth import get_user_model
-from django.contrib.messages.storage import default_storage as default_message_storage
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import EmailValidator
 from django.db import transaction
@@ -279,6 +277,32 @@ class SocialSignupRefusalSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class InviteTokenField(serializers.CharField):
+    """An invite token: text only.
+
+    ``CharField`` turns a JSON number into text, which would read as a token of
+    no known kind instead of as the malformed request it is.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class ProviderSignInStartSerializer(serializers.Serializer):
+    """What starting a provider sign-in accepts (#3655)."""
+
+    # Shape only. Whether the invite is good is decided at the callback; an
+    # answer here would tell a signed-out caller which tokens exist.
+    invite_token = InviteTokenField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="The raw token from an invite link, to use if this sign-in creates an account.",
+    )
+
+
 class LoginSerializer(DjRestAuthLoginSerializer):
     """Authenticate through allauth's adapter instead of bare Django auth (#1199).
 
@@ -349,14 +373,9 @@ class LoginSerializer(DjRestAuthLoginSerializer):
 
         if not sign_in_needs_confirmation(user):
             return
-        # allauth expects Django's request, not DRF's wrapper around it. It also
-        # queues a "confirmation sent" message naming the address, which would
-        # travel in a cookie on this response. An API client never reads it, so
-        # the message goes to a copy of the request whose storage is not saved.
+        # allauth expects Django's request, not DRF's wrapper around it.
         request = self.context["request"]
-        quiet_request = copy.copy(getattr(request, "_request", request))
-        quiet_request._messages = default_message_storage(quiet_request)
-        send_sign_in_confirmation(quiet_request, user)
+        send_sign_in_confirmation(getattr(request, "_request", request), user)
         # dj-rest-auth's message, so a client matching on it keeps working.
         raise serializers.ValidationError("E-mail is not verified.")
 

@@ -187,7 +187,7 @@ What happens:
 - A board admin who is not a site admin can invite only people who already have an account (`invite_not_for_registration`).
 - A **shareable board invite link** (`delivery: "link"`, from `POST /api/v1/boards/{id}/invite-links/`) never creates an account in `"invite_only"` mode, whoever created it (`invite_not_for_registration`).
 
-**OAuth sign-up** accepts `vbnb_` the same way (`?invite_token=` on the provider login URL).
+**OAuth sign-up** accepts `vbnb_` the same way: `invite_token` in the body of [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) (1.3+), or `?invite_token=` on the provider login URL.
 
 - The account is created and the invite redeemed in one transaction, so when several sign-ups race on one single-use invite (site, group or board) exactly one account is created; the others are redirected with an `auth_error` such as `invite_invalid` and leave no account behind.
 - A sign-up refused at invite redemption clears the pending invite from the session, so the person needs a fresh invite link to try again.

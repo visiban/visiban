@@ -46,6 +46,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0038](0038-attention-queue-ranking.md) | The attention queue uses the server's order and asks rarely | Proposed | 2026-12-27 |
 | [0039](0039-classes-of-service.md) | Classes of service are a dropdown custom field with per-column limits | Accepted | 2026-12-26 |
 | [0040](0040-my-view-own-record.md) | My view is its own small record, not a preset | Accepted | 2026-12-26 |
+| [0041](0041-provider-sign-in-via-api.md) | Provider sign-in starts through the API | Accepted | 2026-12-31 |
 
 "Date" is the date in the record's status line. For records that carried none, it was filled in from git on 2026-12-22 (#3405): the day the record's heading entered the former single log, which can be later than the decision itself. "Proposed" means the owner has not ruled; read the record for what holds until then.
 

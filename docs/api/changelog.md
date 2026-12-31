@@ -26,6 +26,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Groups:** paged `members/`, `boards/`, `subgroups/`, `labels/` and `invite-links/` lists, each under a `paged/` path.
 - **Admin:** last sign-in and a `status` filter on the user list, a token lifetime policy, and revoking another user's legacy token.
 - **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
+- **Provider sign-in:** [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) returns the provider's URL, and `GET /api/v1/auth/providers/` now sets the CSRF cookie it needs.
 - **Health and presets:** `health_status`, `effective_health_status` and `health_status_source` on boards and groups, and `default_preset` on [boards](board-crud.md).
 - **Lists:** optional `limit` and `offset` on card `activities/`, `comments/`, `attachments/` and `movements/`.
 

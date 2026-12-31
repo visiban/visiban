@@ -32,6 +32,51 @@ Returns the configured OAuth providers. No authentication required. The login pa
 - `oidc` — `true` if a generic OIDC provider is configured.
 - `oidc_name` — display name for the SSO button (e.g. `"Okta"`), or `null` when `oidc` is `false`.
 
+*(1.3+)* The response also sets the CSRF cookie that starting a sign-in needs, and is never cached.
+
+### `POST /api/v1/auth/providers/{provider}/login/`
+
+> **Added in 1.3**
+
+Starts a sign-in with a provider and returns the provider's URL. Navigate the browser there; the provider sends it back to the backend's callback, which signs the person in. No authentication required.
+
+**Why it matters:** the browser goes straight to the provider, without the **Continue** page at `/accounts/<provider>/login/`.
+
+**CSRF:** the `X-CSRFToken` header is required, although the caller is signed out. `GET /api/v1/auth/providers/` sets the `csrftoken` cookie (`csrftoken_shared` when [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) is set). An API token doesn't replace it.
+
+`{provider}` is `google`, `github`, `gitlab` or `oidc`.
+
+**Request body** (optional)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `invite_token` | string | No | The raw token from an invite link (up to 255 characters), used if this sign-in creates an account. |
+
+```json
+{ "invite_token": "vbnl_kT2vNa8f3b1c9e2d7f4a0b5c6d8e1f2a" }
+```
+
+**Response** `200 OK`
+```json
+{ "authorization_url": "https://github.com/login/oauth/authorize?client_id=...&state=..." }
+```
+
+| Status | Meaning |
+|---|---|
+| `400 Bad Request` | `invite_token` is not a string or is too long (the error is keyed `invite_token`), or the body is not a JSON object (`detail`) |
+| `403 Forbidden` | The CSRF token is missing or wrong, the origin isn't trusted, or the site is a read-only demo (`code: "demo_read_only"`) |
+| `404 Not Found` | The provider is unknown, or isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
+| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope) |
+| `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC discovery document couldn't be fetched or is missing an endpoint: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
+
+**Yes, but:**
+
+- **The invite isn't checked here.** An unknown, used or expired token still answers `200`. The callback decides, and redirects with an [`auth_error`](#auth-error-redirects).
+- **The pending invite follows the sign-in that is starting.** A start without `invite_token` leaves no invite pending. A start that is refused or fails leaves the pending invite as it was.
+- **Only the same browser can finish.** The sign-in state is kept in its session, so send the request with credentials (cookies).
+- **During maintenance mode** this endpoint keeps working, so an admin who only signs in with a provider can get back in.
+- `/accounts/<provider>/login/` stays available, and the callback URLs registered with your providers don't change.
+
 ### Auth error redirects
 
 A failed OAuth (or invite-gated registration) flow redirects the browser to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page shows a message, then strips the parameter from the URL.
