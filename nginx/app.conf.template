@@ -274,6 +274,14 @@ server {
         proxy_hide_header      Strict-Transport-Security;
     }
 
+    # The app's Site admin page, /admin without a slash (#3668). Without this exact
+    # match nginx redirects it to /admin/, the Django admin below. Serves the SPA
+    # like `location /` does: try_files makes $uri /index.html, so it gets the
+    # no-cache and security headers. No add_header here.
+    location = /admin {
+        try_files /index.html =404;
+    }
+
     # Django admin — restricted to loopback only at the Nginx layer.
     # The Django AdminIPRestrictionMiddleware provides a second layer of defence,
     # but blocking at Nginx is preferable because it avoids hitting Django at all.
