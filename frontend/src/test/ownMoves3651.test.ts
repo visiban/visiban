@@ -68,6 +68,16 @@ describe('isOwnMoveBack', () => {
     await moveCard(1, 7, { column_id: DONE, position: 0 })
     expect(isOwnMoveBack(card(), FULL, LANE)).toBe(true)
   })
+
+  it('is dropped when the server refuses the move, not when the request fails', async () => {
+    leave()
+    const post = vi.spyOn(client, 'post').mockRejectedValueOnce(new Error('offline'))
+    await expect(moveCard(1, 7, { column_id: FULL, position: 0 })).rejects.toThrow('offline')
+    expect(isOwnMoveBack(card(), FULL, LANE)).toBe(true)
+    post.mockRejectedValueOnce({ response: { status: 409 } })
+    await expect(moveCard(1, 7, { column_id: FULL, position: 0 })).rejects.toMatchObject({ response: { status: 409 } })
+    expect(isOwnMoveBack(card(), FULL, LANE)).toBe(false)
+  })
 })
 
 describe('the surfaces that forecast a refusal', () => {

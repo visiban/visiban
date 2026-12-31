@@ -5010,8 +5010,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const entryWarnSentenceFor = useCallback(
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
-      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)
-        || isOwnMoveBack(card, column.id, swimlane.id, board.class_of_service_field)) return "";
+      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)) return "";
       const unmet = unmetRequirements(card, column, swimlane, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets });
       return entryWarnSentence(column.name, unmet.length);
     },

@@ -1961,9 +1961,10 @@ def move_card(
     own last move of the card, which ``_is_move_back`` reads from the card's
     history. The card was in that cell a moment ago, so no WIP, weight,
     swimlane or class limit and no entry requirement refuses its return, in
-    hard mode too. It is not an override (no ``CardOverride`` is written, with
-    ``force`` or without), and it changes nothing else: role, assignment,
-    version, locks and gates apply as on any move.
+    hard mode too. It is not an override (no ``CardOverride`` is written), and
+    it changes nothing else: role, assignment, version, locks and gates apply
+    as on any move. It answers a refusal only: a ``force`` the actor may use
+    is still recorded with its reason, and a Warn still flags the card.
 
     ``expected_version`` is taken raw and coerced here, not by the caller — see
     the note in the module docstring about why its 400 cannot move earlier.
@@ -2790,14 +2791,6 @@ def _move_card_attempt(
         outcome = None  # pragma: no mutate -- equivalent: "" and None both fail _warn_record/record_overrides isinstance checks (#3276)
         is_move_back = False
         if column_changed or swimlane_changed:
-            def takes_back():
-                # Read under the card row lock, which every service path that
-                # writes a CardMovement for this card holds, so "latest"
-                # cannot change before COMMIT (#3651).
-                return _is_move_back(
-                    board=board, card=card, actor=actor,
-                    target_column=target_column, target_swimlane=target_swimlane,
-                )
             try:
                 # ``card`` is the row _lock_move_cells locked, so the assignee
                 # override reads assignee/assigned_by a concurrent PATCH cannot
@@ -2812,16 +2805,16 @@ def _move_card_attempt(
                     check_entry=moves_forward,
                 )
             except _LIMIT_REFUSALS:
-                # Asked only once a limit has answered, so a move that trips
-                # none pays no query for it (#3651).
-                is_move_back = takes_back()
+                # Asked only once a limit has refused, so a move that is let in
+                # pays no query for it (#3651). Read under the card row lock,
+                # which every service path that writes a CardMovement for this
+                # card holds, so "latest" cannot change before COMMIT.
+                is_move_back = _is_move_back(
+                    board=board, card=card, actor=actor,
+                    target_column=target_column, target_swimlane=target_swimlane,
+                )
                 if not is_move_back:
                     raise
-            else:
-                # Let in by ``force`` or on a Warn: a move back needed neither,
-                # so it records neither.
-                if _forced_or_flagged(outcome) and takes_back():
-                    is_move_back, outcome = True, None
 
         movement = None
         if column_changed or swimlane_changed:
@@ -3006,11 +2999,6 @@ _LIMIT_REFUSALS = (
 )
 
 
-def _forced_or_flagged(outcome):
-    """Whether a limit tripped but let the card in: ``force``, or a Warn (#3651)."""
-    return isinstance(outcome, PlacementOutcome) and bool(outcome.forced or outcome.warn_unmet)
-
-
 def _counts_for_more_since(moment, *, board, card):
     """Whether ``card`` got heavier, or got another class, after ``moment`` (#3651).
 
@@ -3023,8 +3011,13 @@ def _counts_for_more_since(moment, *, board, card):
             card_id=card.pk, event_type=CardActivity.EventType.WEIGHT_CHANGE, created_at__gt=moment,
         ).order_by("pk").values_list("from_value", flat=True).first()
     )
-    if weight_before is not None and card.weight > int(weight_before):
-        return True
+    if weight_before is not None:
+        try:
+            if card.weight > int(weight_before):
+                return True
+        except ValueError:
+            # A text column a board import also writes: unreadable is no proof.
+            return True
     return board.class_of_service_field_id is not None and CustomFieldValue.objects.filter(
         card_id=card.pk, field_definition_id=board.class_of_service_field_id, value_changed_at__gt=moment,
     ).exists()

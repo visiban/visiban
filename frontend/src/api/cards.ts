@@ -1,6 +1,6 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage, CardExtensionSection, CardExtensionSectionList, CardExtensionUpdate, CardExtensionUpdateResult } from "../types";
-import { recordOwnMove } from "../utils/ownMoves";
+import { forgetOwnMoves, recordOwnMove } from "../utils/ownMoves";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 import { cardOrder, patchInOrder, saveInOrder, storedOrder } from "./saveOrder";
 
@@ -107,6 +107,10 @@ export const moveCard = (boardId: number, cardId: number, data: {
 ).then((r) => {
   recordOwnMove(cardId, r.data);
   return r.data;
+}, (err: unknown) => {
+  // #3651: a refusal is the server's own answer to "is this a move back", so the forecast and the override return.
+  if ((err as { response?: { status?: number } } | null)?.response?.status === 409) forgetOwnMoves(cardId);
+  throw err;
 });
 
 /** The card's stays per stage and its blocked spans, oldest first (#1388). */

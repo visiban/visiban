@@ -107,8 +107,8 @@ A column can require conditions on a card's custom fields before the card
 enters it ([configured per column](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)).
 They are checked on a **forward** move into another column (target position
 greater than the source), on create and on restore, never on a backward move,
-a swimlane-only move, a sub-column move or a weight update. They are also not
-checked when you [take back your own move](#taking-back-a-move). The column's
+a swimlane-only move, a sub-column move or a weight update. They also do not
+refuse a move that [takes back your own last one](#taking-back-a-move). The column's
 `entry_enforcement` decides what happens:
 
 - `warn`: the write succeeds, and the `200`/`201` body gains an additive
@@ -153,11 +153,11 @@ or `hard`.
 
 > **Added in 1.3**
 
-A card you just moved out of a full column can go straight back. Send an ordinary move to the column and swimlane it came from; there is no field to set. When it takes back your own last move of the card, no WIP, weight, swimlane or class limit and no entry requirement refuses it, also in hard mode. It needs no `force` and records no override.
+A card you just moved out of a full column can go straight back. Send an ordinary move to the column and swimlane it came from; there is no field to set. When it takes back your own last move of the card, no WIP, weight, swimlane or class limit and no entry requirement refuses it, also in hard mode. It needs no `force` and records no override; an admin or eligible assignee who sends `force=true` anyway gets the usual recorded override.
 
 The server decides from the card's history. All of these must hold:
 
-- you made the card's latest movement, within the last 5 minutes;
+- you made the card's latest movement, within the last 5 minutes, and it was a move (not an archive or restore);
 - the card is still in the column, swimlane and sub-column that movement put it in;
 - the move returns it to exactly the column and swimlane it came from (any position, any sub-column);
 - the card's weight has not gone up, and its class of service has not changed, since that movement;
@@ -166,9 +166,11 @@ The server decides from the card's history. All of these must hold:
 **Yes, but:**
 
 - **When one of them fails,** the move is an ordinary one: every limit applies, with the usual `409`.
+- **Only a move:** create, restore from archive and `PATCH` are checked as usual.
 - **Everything else is unchanged:** the role and ownership gates, `version`, `gates_passed`, the history entry and the `card.moved` event.
-- **`notes`** on the movement is `"Moved back"` only when a limit or entry requirement would otherwise have stopped or flagged the move. With room in the column it is an ordinary move.
-- **MCP:** `move_card` follows the same rule.
+- **`notes`** on the movement is `"Moved back"` only when a limit or entry requirement would otherwise have refused the move. With room in the column it is an ordinary move.
+- **A `warn` column** never refuses, so a return to one is still flagged with `entry_unmet`.
+- **MCP:** `move_card` follows the same rule. Its `movement` object carries no `notes`.
 
 #### WIP / weight limit enforcement
 
@@ -235,7 +237,7 @@ The bodies add `swimlane_name`; `column_name` names the target cell's column, an
 
 > **Added in 1.3**
 
-A column can also limit how many cards of a [class of service](board-columns.md#class-limits-since-13) it holds. The limit is checked as well as the column's own WIP limit, and follows the same board settings: with `enforce_wip_limits`, a board admin, or the card's assignee [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13), can override it with `?force=true`; with `enforce_wip_hard`, nobody can; with both off it is not enforced. It is checked:
+A column can also limit how many cards of a [class of service](board-columns.md#class-limits-since-13) it holds. The limit is checked as well as the column's own WIP limit, and follows the same board settings: with `enforce_wip_limits`, a board admin, or the card's assignee [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13), can override it with `?force=true`; with `enforce_wip_hard`, nobody can; with both off it is not enforced. It is checked, except when you [take back your own move](#taking-back-a-move):
 
 - on a move into the column, a create and a restore, when the card has a limited class;
 - on a `PATCH` whose `custom_field_values` moves the card into a limited class while it is already in the column. Clearing the class, or moving the card out of a class that is over its limit, is never refused.

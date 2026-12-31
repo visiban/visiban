@@ -243,9 +243,10 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 
 **Returns:** `{"card": <card>, "movement": <movement-or-null>}`, plus `gate_transitions` (*added in 1.3*) when the move crosses a sub-column gate.
 
-`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username}`.
+`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username, entry_unmet}`. It carries no `notes`.
 
 - The four `*_uid` keys (*added in 1.3*) are the column and swimlane UIDs captured when the movement was written, `null` where the matching name is `null` (no "from" cell on a creation row) or where an old row predates UID capture.
+- `entry_unmet` (*added in 1.3*) lists the [entry requirements](card-moves.md#entry-requirements-since-13-1923) a Warn column let the card in without, `null` otherwise.
 - `imported_from_username` is `null` except on a row created by a board import with history (since 1.2), where it holds the username the import file named and `moved_by` is the user who imported it.
 
 **Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does ([taking back your own last move](card-moves.md#taking-back-a-move) included), with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card, or `class_wip_limit_exceeded`/`class_wip_hard_blocked` when the column is at its [class limit](board-columns.md#class-limits-since-13) for the card (since 1.3). A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).

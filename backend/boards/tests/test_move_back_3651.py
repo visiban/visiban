@@ -14,7 +14,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from boards.models import (
-    BoardMembership, Card, CardMovement, CardOverride, Column, ColumnEntryRequirement,
+    BoardMembership, Card, CardActivity, CardMovement, CardOverride, Column, ColumnEntryRequirement,
     CustomFieldDefinition, CustomFieldValue, SubColumn, Swimlane,
 )
 from boards.services.cards import MOVE_BACK_NOTE, MOVE_BACK_WINDOW, _is_move_back
@@ -142,24 +142,25 @@ class LimitsOnTheWayBackTests(_MoveBackBoard):
                 resp = self.assert_only_the_move_back_passes("entry_requirements_unmet", self.leave(self.left))
                 self.assertIsNone(CardMovement.objects.get(pk=resp.data["movement"]["id"]).entry_unmet)
 
-    def test_an_admins_force_on_a_move_back_records_no_override(self):
+    def test_force_on_a_move_back(self):
+        # Needless: a member's is not refused, and nothing was overridden.
         self.full()
-        for user in (self.admin, self.member):  # a member's force is needless here, not refused
-            with self.subTest(user=user.username):
-                self.leave(user=user)
-                resp = self.move(self.origin, user=user, query="?force=true")
-                self.assertEqual(resp.status_code, 200)
-                self.assertNotIn("override", resp.data)
-                self.assertFalse(CardOverride.objects.exists())
+        self.leave()
+        resp = self.move(self.origin, query="?force=true")
+        self.assertEqual((resp.status_code, resp.data["movement"]["notes"]), (200, MOVE_BACK_NOTE))
+        self.assertFalse(CardOverride.objects.exists())
+        # An admin who forces it says so on purpose: recorded with the reason, as on any move.
+        self.leave(user=self.admin)
+        resp = self.move(self.origin, user=self.admin, query="?force=true", override_reason="Second try")
+        self.assertEqual((resp.status_code, resp.data["movement"]["notes"]), (200, ""))
+        self.assertEqual(CardOverride.objects.get().reason, "Second try")
 
-    def test_a_warn_column_flags_an_ordinary_return_but_not_a_move_back(self):
+    def test_a_warn_column_still_flags_the_card(self):
         field = CustomFieldDefinition.objects.create(board=self.board, name="Amount", field_type="text")
         ColumnEntryRequirement.objects.create(column=self.origin, field_definition=field, operator="filled")
         Column.objects.filter(pk=self.origin.pk).update(entry_enforcement="warn")
         self.leave(self.left)
-        self.assertNotIn("entry_unmet", self.move(self.origin).data)
-        self.leave(self.left)
-        self.assertIn("entry_unmet", self.move(self.origin, user=self.admin).data)
+        self.assertIn("entry_unmet", self.move(self.origin).data)
 
     def test_a_return_no_limit_refuses_is_an_ordinary_move_with_no_extra_query(self):
         Column.objects.filter(pk=self.origin.pk).update(wip_limit=9)
@@ -296,6 +297,24 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.assert_ordinary()
         self.edit(weight=2)  # lighter than when it left
         self.assertEqual(self.move(self.origin).status_code, 200)
+
+    def test_a_weight_change_that_cannot_be_read_counts_as_heavier(self):
+        # An imported history row is free text, and may carry a later date.
+        row = CardActivity.objects.create(
+            card=self.card, event_type=CardActivity.EventType.WEIGHT_CHANGE, from_value="", to_value="3",
+        )
+        self.assert_ordinary()
+        CardActivity.objects.filter(pk=row.pk).update(from_value="heavy")
+        self.assert_ordinary()
+
+    def test_force_on_an_ordinary_move_answers_as_before(self):
+        type(self.board).objects.filter(pk=self.board.pk).update(enforce_wip_hard=False)
+        resp = self.move(self.origin, user=self.other, query="?force=true")
+        self.assertEqual(resp.status_code, 403)
+        type(self.board).objects.filter(pk=self.board.pk).update(allow_assignee_override=True)
+        Card.objects.filter(pk=self.card.pk).update(assignee=self.other, assigned_by=self.admin)
+        resp = self.move(self.origin, user=self.other, query="?force=true")
+        self.assert_refused(resp, "override_reason_required", 400)
 
     def test_a_card_that_changed_class_since(self):
         class_field, other = (

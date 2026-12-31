@@ -47,7 +47,8 @@ export function isOwnMoveBack(card: ReturningCard, columnId: number, laneId: num
     && (card.custom_field_values === undefined || cardClass(card, classField) === cardClass(then, classField));
 }
 
-/** Test seam: the store outlives a component, so a test file that records moves empties it. */
-export function forgetOwnMoves(): void {
-  ownMoves.clear();
+/** After a refused move of the card, or with no id (a test's reset: the store outlives a component), all of them. */
+export function forgetOwnMoves(cardId?: number): void {
+  if (cardId === undefined) ownMoves.clear();
+  else ownMoves.delete(cardId);
 }
