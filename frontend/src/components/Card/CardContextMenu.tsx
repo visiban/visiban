@@ -413,7 +413,8 @@ export default function CardContextMenu({ anchor, label, header, entries, column
                 item.italic ? "italic text-fg-tertiary hover:text-fg-secondary" : "text-fg-secondary"
               } ${MENU_ITEM_FOCUS_RING}`}
             >
-              {item.dot && <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />}
+              {/* With lines under it, the dot stays beside the name's first line, not the middle of the row (#3665). */}
+              {item.dot && <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0${ruleText(item) ? " self-start mt-1.5" : ""}`} style={{ backgroundColor: item.dot }} />}
               {/* Name, rules, then the warning, each on its own wrapped lines (#3665): beside the name, a long warning
                   squeezed the name to nothing. */}
               <span className="min-w-0">

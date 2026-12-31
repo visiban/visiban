@@ -73,18 +73,21 @@ for (const width of [320, 390, 768, 1440]) {
         const label = Array.from(el.querySelectorAll('span')).find((s) => s.childElementCount === 0 && s.textContent === name)!
         return {
           height: el.getBoundingClientRect().height,
+          dot: el.querySelector('span.rounded-full')!.getBoundingClientRect().bottom,
           name: line(label),
           rules: line(el.querySelector('[data-testid="move-rules"]')!),
           warning: line(el.querySelector('[data-testid="move-refusal"]')!),
         }
       }, column.name)
-      const { name, rules, warning, height } = measured
+      const { name, rules, warning, height, dot } = measured
       for (const part of [name, rules, warning]) {
         expect(part, column.name).toMatchObject({ inside: true, clipped: false })
         // Wrapped by words, not a letter a line: about 20 characters or more to a line.
         expect(part.lines, `${column.name}: ${part.text}`).toBeLessThanOrEqual(Math.ceil(part.text!.length / 20) + 1)
       }
       expect(name.width).toBeGreaterThan(80)
+      // The color dot belongs to the name, so it sits beside its first line.
+      expect(dot).toBeLessThan(name.top + 20)
       expect(rules.top).toBeGreaterThanOrEqual(name.bottom - 1)
       expect(warning.top).toBeGreaterThanOrEqual(rules.bottom - 1)
       // It was 496px for a one-word name and one rule.
