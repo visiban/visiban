@@ -107,7 +107,7 @@ When the password or the provider is right but the address isn't confirmed, Visi
 - **Existing sessions and tokens** keep working. The check runs when someone signs in.
 - **An account with no email address** can't sign in, because there is no address to confirm. Set one in the Django admin.
 - **Without working email** no link arrives. A superuser can confirm the address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**.
-- If another account has already confirmed the same address, it can't be confirmed here. Set a different **Email address** on one of the accounts.
+- If another account has already confirmed the same address, it can't be confirmed here. Set a different **Email address** on this account, or remove the address from the other account under **Email addresses**. If it is the other account's own **Email address**, change it there too, or that account can't confirm it again.
 - **With `optional` or `none`** no route asks.
 
 ## OAuth (Google, GitHub, GitLab)

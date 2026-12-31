@@ -291,6 +291,26 @@ class ConfirmedOnAnotherAccountTests(SignInTestCase):
         self.assertEqual(self._follow_link().status_code, 200)
         self.assertEqual(self._sign_in().status_code, 200)
 
+    def test_the_address_can_be_confirmed_once_removed_from_the_other_account(self):
+        other = User.objects.create_user(username="lee3649", email="lee3649@example.com", password=PASSWORD)
+        row = EmailAddress.objects.create(user=other, email=ACCOUNT_EMAIL, verified=True)
+        self.addresses()
+        self.assertEqual(self._sign_in().status_code, 400)
+        self.assertEqual(self._follow_link().status_code, 409)
+
+        root = User.objects.create_superuser("root3649", "root3649@example.com", PASSWORD)
+        admin = Client()
+        admin.force_login(root)
+        url = reverse("admin:account_emailaddress_delete", args=[row.pk])
+        self.assertEqual(admin.post(url, {"post": "yes"}).status_code, 302)
+        self.assertFalse(EmailAddress.objects.filter(pk=row.pk).exists())
+
+        cache.clear()
+        mail.outbox.clear()
+        self.assertEqual(self._sign_in().status_code, 400)
+        self.assertEqual(self._follow_link().status_code, 200)
+        self.assertEqual(self._sign_in().status_code, 200)
+
 
 class OtherModeTests(SignInTestCase):
     def test_optional_and_none_do_not_ask(self):

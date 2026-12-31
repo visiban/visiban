@@ -79,7 +79,7 @@ from .invite_utils import effective_site_invite_status, live_site_invite_count, 
 from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
 from .validators import (
     UsernameFormatValidator,
-    email_collides_with_identifier,
+    registration_email_in_use,
     username_collides_with_email,
 )
 from visiban.permissions import (
@@ -809,7 +809,9 @@ class AdminCreateUserSerializer(drf_serializers.Serializer):
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
             raise drf_serializers.ValidationError("A user with that email already exists.")
-        if email_collides_with_identifier(value):
+        # The registration rule, which also counts an address another account
+        # has confirmed. The view holds the address lock while this runs.
+        if registration_email_in_use(value):
             raise drf_serializers.ValidationError(
                 "That email address is already another user's username or email."
             )
