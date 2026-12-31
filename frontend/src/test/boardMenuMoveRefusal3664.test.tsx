@@ -118,7 +118,12 @@ vi.setConfig({ testTimeout: 30_000 })
 
 describe('a one-card move from the card menu answers as a drag does (#3664)', () => {
   // App loads the board lazily; load it here so no test waits for the first transform.
-  beforeAll(async () => { await import('../components/Board/BoardView') }, 120_000)
+  // BoardView lazy-loads the card sheet; a cold transform of it took ~5s here and went past the 10s wait on a loaded CI
+  // runner (the "card sheet Move popover" case), so warm both chunks up front rather than inside a test's own wait.
+  beforeAll(async () => {
+    await import('../components/Board/BoardView')
+    await import('../components/Card/CardDetail')
+  }, 120_000)
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
