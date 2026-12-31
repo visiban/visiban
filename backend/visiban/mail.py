@@ -30,6 +30,8 @@ that exactly:
 Without that split, a development install running the console backend could
 silently start sending real mail.
 """
+import contextlib
+import contextvars
 import functools
 import logging
 import smtplib
@@ -39,7 +41,7 @@ import ssl
 from django.conf import settings
 from django.utils.functional import cached_property
 from django.views.decorators.debug import sensitive_variables
-from django.db import OperationalError, ProgrammingError
+from django.db import OperationalError, ProgrammingError, connections
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.backends.console import EmailBackend as ConsoleEmailBackend
 from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
@@ -504,6 +506,24 @@ def classify_smtp_error(exc: BaseException) -> str:
     return ERROR_UNKNOWN
 
 
+_release_database: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "visiban_release_database_while_sending", default=False
+)
+
+
+@contextlib.contextmanager
+def database_released_while_sending():
+    """Hold no database connection while mail sent in this block talks to the server (#3647).
+
+    For sends outside a request. A connection inside a transaction is kept.
+    """
+    token = _release_database.set(True)
+    try:
+        yield
+    finally:
+        _release_database.reset(token)
+
+
 class DatabaseAwareEmailBackend(BaseEmailBackend):
     """Default ``EMAIL_BACKEND`` — delegates to whichever source is in effect.
 
@@ -555,5 +575,11 @@ class DatabaseAwareEmailBackend(BaseEmailBackend):
             for message in email_messages:
                 if not message.from_email or message.from_email == settings.DEFAULT_FROM_EMAIL:
                     message.from_email = config.from_email
+
+        if _release_database.get():
+            # After the configuration was read. Django reconnects on the next query.
+            for connection in connections.all(initialized_only=True):
+                if not connection.in_atomic_block:
+                    connection.close()
 
         return backend.send_messages(email_messages)

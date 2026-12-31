@@ -1321,6 +1321,7 @@ class AdminEmailConfirmationLinkView(APIView):
                 LINK_COOLDOWN, status.HTTP_429_TOO_MANY_REQUESTS, headers={"Retry-After": str(wait)}
             )
         # Before the mail goes out, so a link opened at once finds the request.
+        previous = email_confirmation_setting.recorded_link_request()
         turns_on = email_confirmation_setting.record_link_request(user)
         try:
             with account_mail_timeout(getattr(settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)):
@@ -1330,6 +1331,8 @@ class AdminEmailConfirmationLinkView(APIView):
             logger.warning(
                 "email_confirmation.link_failed user_id=%s exc=%s", user.pk, type(exc).__name__
             )
+            if turns_on:
+                email_confirmation_setting.withdraw_link_request(user, previous)
             return _confirmation_link_refusal(LINK_SEND_FAILED, status.HTTP_502_BAD_GATEWAY)
         return Response({
             "detail": "We sent a confirmation link to your email address.",

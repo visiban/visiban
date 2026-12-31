@@ -19,10 +19,13 @@ allauth hashes the address before it becomes a cache key, and nothing in this
 module logs one.
 """
 
+import functools
 import logging
 import threading
 
 from django.conf import settings
+
+from visiban.mail import database_released_while_sending
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +36,8 @@ LINKS_PER_HOUR = 5
 # dropped with a log line; the person can ask again.
 MAX_RESENDS_IN_FLIGHT = 8
 _resend_slots = threading.BoundedSemaphore(MAX_RESENDS_IN_FLIGHT)
+# Registration mail has its own slots, so resend requests don't use them up.
+_registration_slots = threading.BoundedSemaphore(MAX_RESENDS_IN_FLIGHT)
 
 _APP = "visiban.confirmation_mail"
 
@@ -172,43 +177,65 @@ def resend_link(email) -> None:
         if address is None or not claim_resend(address.email):
             return
         with account_mail_timeout(getattr(settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)):
-            send_link(None, address)
+            with database_released_while_sending():
+                send_link(None, address)
     except Exception as exc:  # noqa: BLE001 - the request has been answered
         # Only the class: some mail servers echo protocol lines in the error
         # text, and the address is personal data.
         logger.warning("confirmation_mail.resend_failed exc=%s", type(exc).__name__)
 
 
-def _resend_in_thread(email) -> None:
+def _run_in_thread(task, slots) -> None:
     from django.db import connections
 
     try:
-        resend_link(email)
+        task()
     finally:
         try:
             connections.close_all()
         finally:
-            _resend_slots.release()
+            slots.release()
 
 
-def queue_resend(email) -> None:
-    """Handle a resend request outside the response, as notification email is sent.
+def _run_outside_request(task, slots, dropped_event) -> None:
+    """Run *task* on a short-lived daemon thread, as notification email is sent.
 
-    The lookup, the limits per address and the mail all happen on a short-lived
-    daemon thread, so the caller is not kept waiting on the mail server and every
-    request gets one answer. Best effort: a worker that stops can lose it. With
-    ``NOTIFICATION_EMAIL_ASYNC`` off it runs inline (tests).
+    *task* handles its own errors. Best effort: it is dropped with a log line
+    when every slot is taken or no thread can start, and a worker that stops can
+    lose it. With ``NOTIFICATION_EMAIL_ASYNC`` off it runs inline (tests).
     """
     if not getattr(settings, "NOTIFICATION_EMAIL_ASYNC", True):
-        resend_link(email)
+        task()
         return
-    if not _resend_slots.acquire(blocking=False):
-        logger.warning("confirmation_mail.resend_dropped reason=busy")
+    if not slots.acquire(blocking=False):
+        logger.warning("%s reason=busy", dropped_event)
         return
     try:
         threading.Thread(
-            target=_resend_in_thread, args=(email,), name="visiban-confirmation-mail", daemon=True
+            target=_run_in_thread, args=(task, slots), name="visiban-confirmation-mail", daemon=True
         ).start()
     except Exception as exc:  # noqa: BLE001 - no thread available; same answer as a lost mail
-        _resend_slots.release()
-        logger.warning("confirmation_mail.resend_dropped reason=%s", type(exc).__name__)
+        slots.release()
+        logger.warning("%s reason=%s", dropped_event, type(exc).__name__)
+
+
+def queue_resend(email) -> None:
+    """Handle a resend request outside the response.
+
+    The lookup, the limits per address and the mail all happen there, so the
+    caller is not kept waiting on the mail server and every request gets one
+    answer.
+    """
+    _run_outside_request(
+        functools.partial(resend_link, email), _resend_slots, "confirmation_mail.resend_dropped"
+    )
+
+
+def queue_registration_mail(deliver) -> None:
+    """Send a registration's mail outside the request. *deliver* is already rendered."""
+
+    def task():
+        with database_released_while_sending():
+            deliver()
+
+    _run_outside_request(task, _registration_slots, "confirmation_mail.registration_mail_dropped")

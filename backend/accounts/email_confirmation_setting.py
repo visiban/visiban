@@ -156,6 +156,26 @@ def record_link_request(actor) -> bool:
     )
 
 
+def recorded_link_request():
+    """The id of the user whose link request is recorded, or None."""
+    return (
+        SiteSetting.objects.filter(pk=1)
+        .values_list("email_confirmation_requested_by", flat=True)
+        .first()
+    )
+
+
+def withdraw_link_request(actor, previous) -> None:
+    """Undo ``record_link_request`` for a link that was never sent.
+
+    *previous* is what was recorded before it, so an earlier request stays. A
+    conditional UPDATE: a request recorded since by someone else is left alone.
+    """
+    SiteSetting.objects.filter(pk=1, email_confirmation_requested_by=actor.pk).update(
+        email_confirmation_requested_by=previous
+    )
+
+
 def forget_link_request(user_id) -> None:
     """Drop the user's request, because their account email is now a different address.
 

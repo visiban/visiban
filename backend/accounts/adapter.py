@@ -24,6 +24,7 @@ from visiban.authorization import (
     principal_is_active,
 )
 
+from .email_confirmation import email_confirmation_required
 from .invite_utils import InviteTokenError
 from .models import (
     SiteSetting,
@@ -352,8 +353,18 @@ def account_mail_timeout(seconds):
         _mail_timeout.reset(token)
 
 
-def _send_after_commit(message, template_prefix):
-    """``message.send`` replacement that queues the real send for after commit (#1639)."""
+# The mail a registration sends: to a new account, or to an address in use.
+_REGISTRATION_MAIL = (
+    "account/email/email_confirmation_signup",
+    "account/email/account_already_exists",
+)
+
+
+def _send_after_commit(message, template_prefix, *, outside_request=False):
+    """``message.send`` replacement that queues the real send for after commit (#1639).
+
+    With *outside_request* the send also leaves the request thread (#3647).
+    """
     send_now = message.send
 
     def send(fail_silently=False):
@@ -377,7 +388,12 @@ def _send_after_commit(message, template_prefix):
                     type(exc).__name__,
                 )
 
-        transaction.on_commit(_deliver)
+        if outside_request:
+            from .confirmation_mail import queue_registration_mail
+
+            transaction.on_commit(functools.partial(queue_registration_mail, _deliver))
+        else:
+            transaction.on_commit(_deliver)
         return 0
 
     return send
@@ -415,10 +431,17 @@ class RegistrationAdapter(DefaultAccountAdapter):
         """
         message = super().render_mail(template_prefix, email, context, headers=headers)
         timeout = _mail_timeout.get()
+        # With confirmation required, a registration's mail is sent outside the
+        # request (#3647), so both registration answers behave alike.
+        outside_request = template_prefix in _REGISTRATION_MAIL and email_confirmation_required()
+        if outside_request and timeout is None:
+            timeout = getattr(django_settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)
         if timeout is not None:
             message.connection = get_connection(timeout=timeout)
-        if _mail_deferred_to_commit.get():
-            message.send = _send_after_commit(message, template_prefix)
+        if outside_request or _mail_deferred_to_commit.get():
+            message.send = _send_after_commit(
+                message, template_prefix, outside_request=outside_request
+            )
         return message
 
     def send_account_already_exists_mail(self, email: str) -> None:

@@ -1279,7 +1279,7 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
                 refusal = change_refusal(
                     request.user, obj.require_email_confirmation, previous or SiteSetting()
                 )
-                if refusal and "require_email_confirmation" in getattr(form, "changed_data", ()):
+                if refusal and "require_email_confirmation" in form.changed_data:
                     raise StaleSubmission(refusal)
             # On the add path there is no stored row yet (obj.pk is None, and
             # `pk__exact=None` matches nothing). Diff against the model defaults
