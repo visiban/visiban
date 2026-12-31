@@ -74,7 +74,7 @@ Open the group, choose **Export group** in the **Group actions ⋮** menu, check
 
 If cards in the file have parent/child links to boards that won't be in it, the dialog says how many links will be left out. That covers a board in another group, in a subgroup or in no group, and one left out by its export restriction. Links to boards you can't open are left out too, but are not counted. The file itself never says that anything was left out.
 
-To import, click **Import** on Home or on a group page and choose the file. Visiban recognizes a group export and creates a new top-level group.
+To import, click **Import** on Home, on the [Groups page](groups.md#the-groups-page) or on a group page and choose the file. Visiban recognizes a group export and creates a new top-level group.
 
 Name it, or leave the name blank for "Imported: " plus the name in the file. Keep the page open until the import finishes; the new group then opens with a notice of what was restored.
 
@@ -182,7 +182,7 @@ A [group export](#export-a-group-of-boards) has its own `bundle_version` (1). Ea
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. A [group export](#export-a-group-of-boards) opens from the same button and creates a new group.
+Click **Import** on Home or the [Groups page](groups.md#the-groups-page) to create a new board from a previously exported Visiban JSON or CSV file, or (1.3+) a `.zip` export with files. A [group export](#export-a-group-of-boards) opens from the same button and creates a new group.
 
 The import atomically creates a new board with its structure (columns, swimlanes, labels) and cards. CSV headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools need no hand editing.
 

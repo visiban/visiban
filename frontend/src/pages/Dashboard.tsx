@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, importBoard, starBoard, unstarBoard } from "../api/boards";
+import { getBoardAttentionCounts, listAllBoards, createBoard, deleteBoard, starBoard, unstarBoard } from "../api/boards";
 import { updateDefaultBoard } from "../api/auth";
 import { listAllGroups } from "../api/groups";
 import Navbar from "../components/Layout/Navbar";
@@ -8,10 +8,9 @@ import OverflowMenu from "../components/Layout/OverflowMenu";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
 import MoveBoardModal from "../components/Board/MoveBoardModal";
 import CreateBoardModal from "../components/Board/CreateBoardModal";
-import ImportBoardModal, { type ImportMeta } from "../components/Board/ImportBoardModal";
+import ImportDialogs from "../components/Board/ImportDialogs";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
-import TrelloImportModal from "../components/Board/TrelloImportModal";
 import OnboardingEmptyState from "../components/Dashboard/OnboardingEmptyState";
 import ModalWrapper from "../components/shared/ModalWrapper";
 import { StarGlyph } from "../components/Group/Browser/GroupTree";
@@ -19,13 +18,11 @@ import { MAX_RECENT_GROUPS, useRecentGroupsPref } from "../hooks/useRecentGroups
 import { Button, CardHeading, FilterPill, ListRow, ListWell, OverviewLayout, PageHeading, SectionLabel, StatusPill } from "../components/Page";
 import type { StatusTone } from "../components/Page";
 import { HEALTH_STATUS_LABELS } from "../constants/healthStatus";
-import type { Board, Group, ImportOptions, User } from "../types";
-import { forSampleImport, hasImportSkips } from "../utils/importSummary";
+import type { Board, Group, User } from "../types";
 import { DEMO_IMPORT_REASON, DEMO_NEW_BOARD_REASON, DEMO_NEW_GROUP_REASON, DEMO_STAR_REASON } from "../constants/demoCopy";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
-import { useGroupImport } from "../hooks/useGroupImport";
 import { healthReviewCue } from "../utils/healthStatus";
 import { formatRelativeTime } from "../utils/date";
 import { isImeComposing } from "../utils/imeComposition";
@@ -173,7 +170,6 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
   const [movingBoard, setMovingBoard] = useState<Board | null>(null);
   const [importingBoard, setImportingBoard] = useState(false);
-  const [trelloImporting, setTrelloImporting] = useState(false);
   const [joiningGroup, setJoiningGroup] = useState(false);
   const [joinToken, setJoinToken] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -399,24 +395,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
     setTimeout(() => { if (document.activeElement === document.body) allBoardsRef.current?.focus(); }, 0);
   };
 
-  const handleImportBoard = async (file: File, name?: string, options?: ImportOptions, meta?: ImportMeta) => {
-    const board = options ? await importBoard(file, name, undefined, options) : await importBoard(file, name);
-    shellAddBoard(board);
-    setImportingBoard(false);
-    // void: navigate() can return a Promise in React Router v7; fire-and-forget,
-    // the board was already imported and there is nothing to roll back.
-    // A selective import that left something out hands its summary to the
-    // board page, which shows the skipped counts (#119) and any CSV import
-    // warnings (#1526).
-    const importSummary = meta?.sample ? forSampleImport(board.import_summary) : board.import_summary;
-    if (hasImportSkips(importSummary)) {
-      void navigate(`/boards/${board.id}`, { state: { importSummary } });
-    } else {
-      void navigate(`/boards/${board.id}`);
-    }
-  };
-
-  const handleImportGroup = useGroupImport(useCallback(() => setImportingBoard(false), []));
+  const closeImport = useCallback(() => setImportingBoard(false), []);
 
   const isLoaded = !loadingBoards && !loadingGroups;
   const isEmpty = isLoaded && !loadFailed && boards.length === 0 && groups.length === 0;
@@ -455,7 +434,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
 
   // #3024: the same three actions in ⌘K. While a Home dialog is open they are listed disabled
   // with the reason, so the palette never stacks a second one on it.
-  const modalOpen = creatingBoard || importingBoard || trelloImporting || showCreateGroup
+  const modalOpen = creatingBoard || importingBoard || showCreateGroup
     || joiningGroup || movingBoard !== null || confirmDeleteId !== null;
   useEffect(() => {
     const action = (id: string, label: string, reason: string, open: (value: boolean) => void) => ({
@@ -883,31 +862,7 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
         />
       )}
 
-      {importingBoard && (
-        <ImportBoardModal
-          onImport={handleImportBoard}
-          onImportGroup={handleImportGroup}
-          onCancel={() => setImportingBoard(false)}
-          dateFormat={user.date_format}
-          onSwitchToTrello={() => {
-            setImportingBoard(false);
-            setTrelloImporting(true);
-          }}
-        />
-      )}
-
-      {trelloImporting && (
-        <TrelloImportModal
-          onCancel={() => setTrelloImporting(false)}
-          onImported={(b) => {
-            setTrelloImporting(false);
-            shellAddBoard(b);
-            // void: navigate() can return a Promise in React Router v7; fire-and-forget,
-            // the board was already imported and there is nothing to roll back.
-            void navigate(`/boards/${b.id}`);
-          }}
-        />
-      )}
+      {importingBoard && <ImportDialogs dateFormat={user.date_format} onClose={closeImport} />}
 
       {movingBoard && (
         <MoveBoardModal

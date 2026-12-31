@@ -16,6 +16,10 @@ import NonAdminBanner from "../components/Group/Browser/NonAdminBanner";
 import { GroupTreeSkeleton, GroupsEmptyState, GroupsLoadError, GroupsNoResults } from "../components/Group/Browser/GroupsBrowserStatus";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
 import CreateGroupModal from "../components/Group/CreateGroupModal";
+import ImportDialogs from "../components/Board/ImportDialogs";
+import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
+import { DEMO_IMPORT_REASON } from "../constants/demoCopy";
+import { publishPageActions } from "../utils/pageActions";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import { useGroupTreeCollapse } from "../hooks/useGroupTreeCollapse";
@@ -64,6 +68,10 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
   const [creating, setCreating] = useState<{ parent?: Group } | null>(null);
   const [moving, setMovingState] = useState<{ group: Group; target?: number | null } | null>(null);
   const setMoving = useCallback((group: Group) => setMovingState({ group }), []);
+  // Import (#3441): Home's dialog and Home's rule. Any signed-in user, except in demo mode.
+  const demoMode = useInstanceFlags().demo_mode;
+  const [importing, setImporting] = useState(false);
+  const closeImport = useCallback(() => setImporting(false), []);
   // Organize mode (#3031, artboard 3): grips and drag and drop, for people who can move some group.
   const [organize, setOrganize] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -202,6 +210,15 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     return () => document.removeEventListener("keydown", onKey);
   }, [selected, inlineAdd, startSubgroup, phone, phoneRootCreate, mayMove, setMoving]);
 
+  // The same ⌘K command as Home (#3024); disabled with the reason while one of the page's dialogs is open.
+  const modalOpen = importing || creating !== null || moving !== null;
+  useEffect(() => publishPageActions([{
+    id: "import-board",
+    label: "Import board",
+    disabledReason: demoMode ? DEMO_IMPORT_REASON : modalOpen ? "Close the open dialog first" : undefined,
+    run: () => { if (!demoMode && !modalOpen) setImporting(true); },
+  }]), [demoMode, modalOpen]);
+
   useEscapeStack(() => {
     if (document.activeElement !== searchRef.current || query === "") return false;
     setQuery("");
@@ -214,6 +231,25 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     searchRef.current?.focus();
   };
 
+  const importButton = (
+    <Button
+      variant="secondary"
+      className={`[@media(pointer:coarse)]:min-h-11 ${demoMode ? "opacity-40 cursor-not-allowed" : ""}`}
+      onClick={() => { if (!demoMode) setImporting(true); }}
+      {...(demoMode ? { "aria-disabled": true, "aria-label": `Import. ${DEMO_IMPORT_REASON}`, title: DEMO_IMPORT_REASON } : {})}
+    >
+      Import
+    </Button>
+  );
+  // The empty state carries its own Import, so it is not offered twice.
+  const noGroups = !loading && !loadFailed && groups.length === 0;
+  const headingActions = loading || noGroups ? undefined : (
+    <div className="flex items-center gap-2">
+      {importButton}
+      {!phone && !loadFailed && <Button variant="primary" onClick={() => setCreating({ parent: userSelected ? selected ?? undefined : undefined })}>New group</Button>}
+    </div>
+  );
+
   return (
     <div className="h-full bg-page flex flex-col">
       <Navbar user={user} onLogout={onLogout} onUserUpdated={onUserUpdated} breadcrumb={[{ label: "Groups" }]} />
@@ -221,7 +257,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
         {phoneDrill ? <h1 className="sr-only">Groups</h1> : <PageHeading
           title="Groups"
           description={loading || loadFailed ? undefined : groups.length === 0 ? "You aren’t in any groups yet" : readOnly ? `${countOf(groups.length, "group")} you can see` : `${countOf(groups.length, "group")} you can see · ${manageable} you can manage`}
-          actions={!phone && !loadFailed && groups.length > 0 ? <Button variant="primary" onClick={() => setCreating({ parent: userSelected ? selected ?? undefined : undefined })}>New group</Button> : undefined}
+          actions={headingActions}
         />}
         {readOnly && <NonAdminBanner askGroupId={selected?.id ?? selectedId ?? groups[0]?.id ?? null} />}
         {loadFailed && !loading ? (
@@ -230,10 +266,10 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           </section>
         ) : !loading && groups.length === 0 ? (
           <section aria-label="Group tree" className="flex-1 min-h-0 flex flex-col justify-center bg-surface border border-line rounded-lg">
-            <GroupsEmptyState onCreate={() => setCreating({})} />
+            <GroupsEmptyState onCreate={() => setCreating({})} importAction={importButton} />
           </section>
         ) : phoneDrill ? (
-          <GroupsPhoneDrillDown user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} mayMove={mayMove} onMove={setMoving} />
+          <GroupsPhoneDrillDown importAction={loading ? undefined : importButton} user={user} groups={groups} loading={loading} canCreateTop={canCreate} onStar={onStar} onCreate={(parent) => setCreating({ parent })} mayMove={mayMove} onMove={setMoving} />
         ) : (
           <>
           <div className="flex flex-wrap items-center gap-2">
@@ -371,6 +407,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
           }}
         />
       )}
+      {importing && <ImportDialogs dateFormat={user.date_format} onClose={closeImport} />}
       {creating && (
         <CreateGroupModal
           parentGroup={creating.parent}

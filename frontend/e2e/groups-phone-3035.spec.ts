@@ -275,3 +275,26 @@ test.describe('touch 320, long group name', () => {
     expect(label.x + label.width, 'label right').toBeLessThanOrEqual(box.x + box.width + 0.5)
   })
 })
+
+// #3441: the Groups page's Import entry, with groups and on the empty state.
+for (const width of [320, 390, 768]) {
+  test.describe(`Import ${width}`, () => {
+    test.use({ hasTouch: true, isMobile: false })
+    for (const [state, groups] of [['list', GROUPS], ['empty', []]] as const) {
+      test(`Import opens the dialog, ${state} at ${width}`, async ({ page }) => {
+        listed = [...groups]
+        await page.setViewportSize({ width, height: 844 })
+        await page.goto('/groups')
+        const button = page.getByRole('button', { name: 'Import', exact: true })
+        await expect(button).toHaveCount(1)
+        const box = (await button.boundingBox())!
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        await page.screenshot({ path: `test-results/3441-shots/${state}-${width}.png` })
+        await button.click()
+        await expect(page.getByRole('dialog', { name: /Import/ })).toBeVisible()
+      })
+    }
+  })
+}
