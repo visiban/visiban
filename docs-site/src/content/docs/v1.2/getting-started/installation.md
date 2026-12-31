@@ -15,7 +15,7 @@ Get Visiban running locally with Docker Compose, or follow the production steps 
 
 The production stack at idle consumes ~350 MB for PostgreSQL, ~350 MB for daphne workers, and ~160 MB combined for Valkey, Nginx, and Docker overhead — leaving no safe margin on a 1 GB host. 4 GB is the minimum that provides headroom for startup, migrations, and WebSocket bursts without risking OOM.
 
-**Disk:** Docker image pulls and build cache alone account for ~3–4 GB. The main unbounded variable is file attachments (cards support up to 10 MB each). The figures above assume light-to-moderate attachment use. Teams with heavy attachment activity should plan for additional storage or configure object storage (S3-compatible).
+**Disk:** Docker image pulls and build cache alone account for ~3–4 GB. The main unbounded variable is file attachments (cards support up to 10 MB each). The figures above assume light-to-moderate attachment use. Teams with heavy attachment activity should plan for additional storage.
 
 ## Prerequisites
 
@@ -160,6 +160,7 @@ BACKEND_PORT=8001
 FRONTEND_PORT=5174
 KEYCLOAK_PORT=8081                         # only matters when running docker-compose.oidc.yml
 # REDIS_PORT=6380                          # rarely needed — only for host-side redis-cli/GUI
+# DEV_BIND_ADDRESS=127.0.0.1               # where the database, Valkey and Keycloak ports listen
 
 # Must move with FRONTEND_PORT — the backend rejects requests from any other origin
 CORS_ALLOWED_ORIGINS=http://localhost:5174
@@ -174,6 +175,14 @@ VITE_API_URL=http://localhost:8001
 ```
 
 Containers always listen on the canonical ports (`5432` / `8000` / `5173` / `8080`) on the internal Compose network — only the host-side mapping changes. Vite's HMR client port is wired to `FRONTEND_PORT` automatically so hot reload keeps working when the host port shifts.
+
+<a id="dev-bind-address"></a>
+
+**Which addresses the development ports listen on (1.2.1+):** PostgreSQL, Valkey and the test Keycloak use built-in development credentials, so `docker-compose.yml` and `docker-compose.oidc.yml` publish their ports on `127.0.0.1` only.
+
+- **To reach them from another machine,** set `DEV_BIND_ADDRESS` in `.env` to one of the host's addresses, or to `0.0.0.0` for all of them, and set a strong `POSTGRES_PASSWORD` first, with the same password in `DATABASE_URL`. PostgreSQL applies `POSTGRES_PASSWORD` only when it creates the volume; for an existing one, change it in the database first with `docker compose exec db psql -U visiban -c '\password visiban'`. Valkey has no password and Keycloak keeps `admin` / `admin`, so do this on a trusted network only.
+- **The backend and frontend ports aren't affected,** so you can still open the app from a phone on the same network.
+- **To apply it to a running stack,** run `docker compose up -d`, which recreates the containers and keeps the volumes.
 
 :::note[Why aren't the URL vars interpolated from the port vars?]
 `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `SITE_DOMAIN`, and `VITE_API_URL` are kept as separate explicit values rather than `${FRONTEND_PORT}`-style interpolation because Compose's `env_file:` directive does **not** expand variables — interpolated values would arrive at the Django container as literal `${FRONTEND_PORT}` strings and silently break allauth redirects, OAuth callbacks, and CORS. Four vars, four explicit updates: it's a bit more typing but it works in every dev path (Compose, native Python, Helm).
@@ -249,7 +258,8 @@ A template with comments is at `frontend/.env.local.example`.
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
 | `OIDC_PROVIDER_NAME` | No | Display name shown on the OIDC login button (default: `SSO`). |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](#tls-modes). |
-| `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`. Default: `false`. |
+| `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`, unless `UPSTREAM_TLS_PROXY=true`. Default: `false`. |
+| `UPSTREAM_TLS_PROXY` | No | *(1.2.1+)* Production Docker stack with `TLS_MODE=none` only. Set `true` when a proxy in front of the host terminates TLS and sets `X-Forwarded-Proto`: nginx then passes `https` on to Django, and cookies stay `Secure`. Only that proxy may be able to reach port 80. Read by `init-prod.sh`; re-run it after a change. Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum file size for card attachment uploads in bytes (default: `10485760` — 10 MB). Increase for teams with large attachment needs; decrease to limit storage use. |
 | `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](/v1.2/api/events/) event stays readable, in days (default: `30`). Nothing expires on its own — schedule `manage.py prune_board_events` (see [Scheduled Jobs](/v1.2/administration/scheduled-jobs/)) or the `board_events` table grows without bound. Set this longer than the longest outage a feed consumer is expected to survive. |
 | `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled — see [Scheduled Jobs](/v1.2/administration/scheduled-jobs/). Unscheduled, notifications are kept forever. |
@@ -292,7 +302,7 @@ The production stack supports three TLS modes, controlled by the `TLS_MODE` envi
 :::caution[Security warnings for non-default modes]
 **`selfsigned`** — Browsers will show a certificate warning on every visit. HSTS is disabled by default to prevent browsers from permanently rejecting the self-signed cert — set `SECURE_HSTS_SECONDS` explicitly in `.env` if you want it anyway (e.g. a staging host with a long-lived trusted cert). Intended for internal or staging use only.
 
-**`none`** — All traffic including session cookies and API calls is unencrypted. The init script automatically sets `FORCE_INSECURE_COOKIES=true` so Django does not require HTTPS for cookies. **Do not use this for deployments reachable from the public internet.**
+**`none`** — All traffic including session cookies and API calls is unencrypted. The init script automatically sets `FORCE_INSECURE_COOKIES=true` so Django does not require HTTPS for cookies. With `UPSTREAM_TLS_PROXY=true` (1.2.1+), for a proxy in front that terminates TLS, cookies stay `Secure`. **Without such a proxy, do not use this for deployments reachable from the public internet.**
 :::
 
 :::note[HSTS is rendered by nginx, once]
@@ -355,7 +365,7 @@ The production stack (`docker-compose.prod.yml`) replaces the Vite dev server wi
 
 ```bash
 git clone https://gitlab.com/visiban/visiban.git && cd visiban
-git checkout v1.2.0        # the release you are installing; same tag as APP_VERSION
+git checkout v1.2.1        # the release you are installing; same tag as APP_VERSION
 cp .env.example .env
 ```
 
@@ -417,13 +427,18 @@ CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alert
 
 # App version — pin to a release tag of the form vX.Y.Z (see CHANGELOG.md);
 # the bare X.Y.Z form is not published on GHCR and the pull will fail.
-APP_VERSION=v1.2.0
+APP_VERSION=v1.2.1
 ```
 
 :::tip[Using `TLS_MODE=none` behind an external load balancer]
-If TLS is terminated by an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) that sets the `X-Forwarded-Proto: https` header, you do **not** need `FORCE_INSECURE_COOKIES=true`. Django reads the header and treats the request as secure. Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual.
+If an upstream proxy (AWS ALB, Cloudflare, Traefik, etc.) terminates TLS and sets `X-Forwarded-Proto: https`, also set `UPSTREAM_TLS_PROXY=true` in `.env` (since 1.2.1). `init-prod.sh` then:
 
-Only set `FORCE_INSECURE_COOKIES=true` (done automatically by `init-prod.sh` for `TLS_MODE=none`) when there is genuinely no TLS anywhere in the request path.
+- has nginx pass that header on, so Django treats the request as secure, builds `https://` links and OAuth callbacks, and sends HSTS for `SECURE_HSTS_SECONDS`
+- leaves `FORCE_INSECURE_COOKIES` unset, so cookies keep their `Secure` flag
+
+Set `CORS_ALLOWED_ORIGINS` and `FRONTEND_URL` to `https://...` as usual, and make sure only that proxy can reach port 80 of this host.
+
+Without `UPSTREAM_TLS_PROXY=true`, nginx reports plain HTTP to Django whatever the proxy sends, and `init-prod.sh` sets `FORCE_INSECURE_COOKIES=true` for you with `TLS_MODE=none`. That is right only when there is genuinely no TLS anywhere in the request path; the backend refuses to start with it if `CORS_ALLOWED_ORIGINS` lists an `https://` origin.
 :::
 
 :::caution[CORS_ALLOWED_ORIGINS must not contain localhost in production]
@@ -453,23 +468,13 @@ chmod +x init-prod.sh
 ./init-prod.sh
 ```
 
-:::caution[First boot stops with `PermissionError`]
-On a fresh install, `./init-prod.sh` stops with `service "backend-init" didn't complete successfully: exit 1`, and `docker compose -f docker-compose.prod.yml logs backend-init` shows `PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'`. Run this once, then run `./init-prod.sh` again:
-
-```bash
-docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
-```
-
-See [Troubleshooting](#first-boot-permission-error) for the cause.
-:::
-
 The script performs these steps automatically based on `TLS_MODE`:
 
 | TLS_MODE | What the script does |
 |---|---|
 | `letsencrypt` | Runs certbot standalone to obtain the certificate, then starts the full stack including the certbot renewal service |
 | `selfsigned` | Generates a self-signed certificate with `openssl` (valid 365 days), then starts the stack without certbot |
-| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env`, selects the HTTP-only nginx config, starts the stack without certbot |
+| `none` | Sets `FORCE_INSECURE_COOKIES=true` in `.env` (unless `UPSTREAM_TLS_PROXY=true`), selects the HTTP-only nginx config, starts the stack without certbot |
 
 When it finishes you will see:
 
@@ -604,14 +609,6 @@ docker compose -f docker-compose.prod.yml cp backend:/tmp/media.tar.gz ./media_b
 <a id="troubleshooting_1"></a>
 
 ### Troubleshooting
-
-<a id="first-boot-permission-error"></a>
-
-**`PermissionError: [Errno 13] Permission denied: '/app/staticfiles/admin'` on first boot**
-The command that starts the stack stops with `service "backend-init" didn't complete successfully: exit 1`, and `docker compose -f docker-compose.prod.yml logs backend-init` shows this error. This happens on a fresh install and on the first start after an upgrade from 1.0 or 1.1. An upgrade may fail at the migrate step or at `up -d`. The backend image doesn't create `/app/staticfiles` or `/app/media`, so Docker creates both volumes owned by `root`, and `backend-init` (uid 1001) can't write to them. Give both volumes to uid 1001 once, then repeat the command that failed:
-```bash
-docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init 1001:1001 /app/staticfiles /app/media
-```
 
 **`certbot: error: Could not bind to port 80`**
 Something else is already using port 80. Stop it before running the init script:

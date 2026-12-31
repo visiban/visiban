@@ -3,7 +3,7 @@ title: "Secret Rotation"
 lastUpdated: false
 ---
 
-Rotate Visiban's three most critical secrets — `DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS` — without downtime beyond a backend restart.
+Rotate Visiban's most critical settings — `DJANGO_SECRET_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`, and `CORS_ALLOWED_ORIGINS` — without downtime beyond a backend restart.
 
 ---
 
@@ -71,6 +71,7 @@ first store an SMTP password. See
    **Admin → Settings → Email**. If the stored password can no longer be decrypted the
    page says so explicitly and outbound mail is blocked until you re-enter it. Type the
    password again and save, then use **Send test email** to confirm delivery.
+   Saving needs a superuser (1.2.1+).
 
     Instances configured via the `EMAIL_*` environment variables are unaffected — skip
     this step.
@@ -102,7 +103,8 @@ invalidating stored secrets.
    backend refuses to start if the value is not 32 bytes of URL-safe base64.
 
 3. Re-enter any stored SMTP password in **Admin → Settings → Email** — existing secrets
-   were encrypted under the old key and are not migrated automatically.
+   were encrypted under the old key and are not migrated automatically. Saving needs a
+   superuser (1.2.1+).
 
 :::note[Set it before storing secrets, not after]
 
@@ -149,6 +151,23 @@ The database password is used by the Django backend to connect to PostgreSQL. Ro
     ```
 
     Look for the `daphne` startup line — a connection error means the password was not updated correctly in one of the two places.
+
+---
+
+## REDIS_PASSWORD
+
+The password of the Valkey service in `docker-compose.prod.yml`. Since 1.2.1 `init-prod.sh` warns when this or `DB_PASSWORD` is still the placeholder from `.env.example` (a first install is refused instead). The placeholder is public, so replace it.
+
+1. Generate a new password with `openssl rand -hex 32`.
+2. Update `REDIS_PASSWORD` in your `.env` file.
+3. Run `./init-prod.sh` again. Compose recreates Valkey and the backend, and boards reconnect on their own.
+4. If you run the opt-in `scheduler` service, recreate it too:
+
+    ```bash
+    docker compose -f docker-compose.prod.yml --profile scheduler up -d scheduler
+    ```
+
+For the Helm chart, see [Valkey password](/v1.2/getting-started/kubernetes/#valkey-password).
 
 ---
 
