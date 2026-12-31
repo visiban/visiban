@@ -136,7 +136,7 @@ Only site admins see the card. It does not show when the last backup ran, becaus
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address are recorded with the admin who made them and when.
+Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address and to [whether email confirmation is required](authentication.md#require-email-confirmation) are recorded with the admin who made them and when.
 
 **Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log). See [Who turned it on?](maintenance-mode.md#who-turned-it-on-the-action-log) for the incident-retro walkthrough.
 

@@ -36,6 +36,8 @@ from boards.models import Board, Card, Column
 from boards.admin_mixins import ContainerChangedAdminMixin
 from boards.services.cards import lock_cards_for_cascade
 
+from .email_confirmation import configured_email_verification
+from .email_confirmation_setting import change_refusal
 from .credentials import (
     FORCED_CHANGE_SAME_PASSWORD_MESSAGE,
     finalize_password_change,
@@ -1100,6 +1102,19 @@ def _stored_password_hash(pk, *, lock=False):
     return qs.values_list("password", flat=True).first()
 
 
+class RequireEmailConfirmationField(forms.NullBooleanField):
+    """Yes, No, or not decided yet (#3647).
+
+    A decision cannot be taken back, so an empty value is never a change: saving
+    some other setting on this page must not decide this one, and a submission
+    without the field must not clear it.
+    """
+
+    def has_changed(self, initial, data):
+        value = self.to_python(data)
+        return value is not None and not self.disabled and value is not initial
+
+
 class SiteSettingAdminForm(RowVersionFormMixin, forms.ModelForm):
     """The site settings form with the rendered-state check.
 
@@ -1116,10 +1131,9 @@ class SiteSettingAdminForm(RowVersionFormMixin, forms.ModelForm):
     class Meta:
         model = SiteSetting
         fields = "__all__"
-        # Not editable here (#3647). A form checkbox has no "never decided", so
-        # any save would turn a null into a decision; keep_unchanged_fields
-        # carries the stored values through instead.
-        exclude = ["require_email_confirmation", "email_confirmation_requested_by"]
+        # Written by the server only (#3647); shown read-only by the admin class.
+        exclude = ["email_confirmation_requested_by"]
+        field_classes = {"require_email_confirmation": RequireEmailConfirmationField}
         help_texts = {
             "maintenance_mode": (
                 "Turned on by hand: non-admin writes are rejected with 503 and everyone sees the "
@@ -1128,6 +1142,41 @@ class SiteSettingAdminForm(RowVersionFormMixin, forms.ModelForm):
                 "cancels a scheduled window."
             ),
         }
+
+    # The administrator saving the form; SiteSettingAdmin.get_form sets it. Without
+    # one, turning email confirmation on is refused.
+    actor = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields.get("require_email_confirmation")
+        if field is None:
+            return
+        stored = self.instance.require_email_confirmation
+        choices = [("true", "Yes"), ("false", "No")]
+        if stored is None:
+            choices.insert(0, ("unknown", "Not decided (works as No)"))
+        field.widget.choices = choices
+        field.help_text = (
+            "Whether people must confirm their email address before they sign in. Yes needs a "
+            "confirmed address on your own account and working email."
+        )
+        mode = configured_email_verification()
+        if mode is not None:
+            field.disabled = True
+            field.help_text = (
+                f"The EMAIL_VERIFICATION environment variable sets this to {mode} on the server. "
+                "The value stored here is not used while it is set."
+            )
+
+    def clean_require_email_confirmation(self):
+        value = self.cleaned_data.get("require_email_confirmation")
+        if "require_email_confirmation" not in self.changed_data:
+            return self.instance.require_email_confirmation
+        message = change_refusal(self.actor, value, self.instance)
+        if message:
+            raise ValidationError(message)
+        return value
 
     def turns_maintenance_off(self):
         """Whether the administrator unticked the maintenance mode box."""
@@ -1176,10 +1225,16 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
     """
 
     form = SiteSettingAdminForm
+    readonly_fields = ["email_confirmation_requested_by"]
     stale_save_message = (
         "The site settings were changed after this page was opened, so nothing "
         "was saved. The page now shows the current settings; make your changes again."
     )
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.actor = request.user  # A class made for this request.
+        return form
 
     def has_add_permission(self, request):
         # Prevent creating additional rows; there is always exactly one.
@@ -1218,6 +1273,14 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
             if change:
                 self.check_row_version(form, previous)
                 self.keep_unchanged_fields(obj, form, previous)
+            # The form asked this before the lock. Asked again of the locked row,
+            # as AdminSettingsView.patch does (#3647).
+            if obj.require_email_confirmation is not None:
+                refusal = change_refusal(
+                    request.user, obj.require_email_confirmation, previous or SiteSetting()
+                )
+                if refusal and "require_email_confirmation" in getattr(form, "changed_data", ()):
+                    raise StaleSubmission(refusal)
             # On the add path there is no stored row yet (obj.pk is None, and
             # `pk__exact=None` matches nothing). Diff against the model defaults
             # rather than skipping the audit: that form is reachable on a

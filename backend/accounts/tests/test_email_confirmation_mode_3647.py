@@ -417,12 +417,10 @@ class OtherWritesKeepTheValueTests(TestCase):
             with self.subTest(value=value):
                 self._store(value)
                 form = self.client.get(url).context["adminform"].form
-                self.assertNotIn("require_email_confirmation", form.fields)
                 self.assertNotIn("email_confirmation_requested_by", form.fields)
                 response = self.client.post(url, {
                     "registration_mode": "open",
-                    # A crafted post cannot write them either.
-                    "require_email_confirmation": "false" if value else "true",
+                    # A crafted post cannot write it either.
                     "email_confirmation_requested_by": "1",
                 })
                 self.assertEqual(response.status_code, 302, response.content[:300])
@@ -438,7 +436,6 @@ class OtherWritesKeepTheValueTests(TestCase):
                     "/api/v1/admin/settings/", {"uploads_enabled": False}, format="json"
                 )
                 self.assertEqual(response.status_code, 200, response.content[:300])
-                self.assertNotIn("require_email_confirmation", response.json())
                 self.assertNotIn("email_confirmation_requested_by", response.json())
                 self._assert_kept(value)
 

@@ -50,7 +50,7 @@ and an audit log an admin can edit is not evidence of anything.
 | `action` | string | What happened, as `<subject>.<verb>` — see the table below |
 | `actor_id` | integer / null | User who performed the action; `null` when the action has no recorded actor. |
 | `actor_username` | string | Username captured at the time of the action; `""` when the action has no recorded actor |
-| `source` | `"admin_api"` / `"django_admin"` / `"cli"` | Which operator path was used |
+| `source` | `"admin_api"` / `"django_admin"` / `"cli"` / `"email_link"` | Which path was used. `email_link` *(1.3+)*: a site admin opened the confirmation link they had asked for |
 | `metadata` | object | Action-specific detail. Keys are additive-only |
 | `created_at` | string | ISO 8601 timestamp |
 
@@ -82,6 +82,8 @@ Limits and exceptions:
 | `pat_max_lifetime.changed` | `{"from": null, "to": 90}` *(1.3+)* |
 | `pat_default_lifetime.changed` | `{"from": 30, "to": null}` *(1.3+)* |
 | `docs_base_url.changed` | `{"from": null, "to": "https://docs.example.internal/visiban"}` *(1.3+)* |
+| `require_email_confirmation.enabled` | `{"from": null, "to": true}` *(1.3+)* |
+| `require_email_confirmation.disabled` | `{"from": true, "to": false}` *(1.3+)* |
 | `email_settings.source_changed` | `{"from": "env", "to": "database"}` |
 | `email_settings.server_changed` | `{"from": "old.example.org:587 (starttls)", "to": "smtp.example.org:465 (ssl)"}` |
 | `email_settings.from_email_changed` | `{"from": "...", "to": "..."}` |
@@ -107,6 +109,7 @@ Limits and exceptions:
 - New action types may be added in any minor release; treat an unrecognized `action` as an opaque string rather than failing on it.
 - **`pat_max_lifetime.changed` and `pat_default_lifetime.changed`:** values are in days, and `null` means unset.
 - **`docs_base_url.changed`:** `null` means unset.
+- **`require_email_confirmation.*`:** `from` is `null` when nobody had decided. Turning it off in that state is recorded too, since it ends the [automatic turn-on](../administration/authentication.md#new-installs-turn-it-on-with-a-confirmation-link).
 - **`user.password_set`:**
     - This covers a password set on an existing account, or a user added with a password, in the Django admin.
     - Also written with `source` `cli` and no actor by `createsuperuser`, `ensure_site_admin`, `provision_fuzz_token --set-random-password` and `changepassword`.

@@ -11,6 +11,7 @@ from .views import (
 from .admin_views import (
     AdminActionLogView, AdminLegacyTokenListView, AdminLegacyTokenRevokeView, AdminSettingsView, AdminUsersView, AdminUserDetailView,
     AdminEmailSettingsView, AdminEmailTestView,
+    AdminEmailConfirmationLinkView, AdminEmailConfirmationView,
     AdminInviteLinkListCreateView,
     AdminInviteLinkSendView,
     AdminInviteLinkRevokeView,
@@ -62,6 +63,10 @@ urlpatterns = [
     path("users/", UserSearchView.as_view()),
     # Admin API — all gated by IsSiteAdmin
     path("admin/settings/", AdminSettingsView.as_view()),
+    # #3647: what turning "Require email confirmation" on would do, and the
+    # link that confirms the caller's own address.
+    path("admin/settings/email-confirmation/", AdminEmailConfirmationView.as_view()),
+    path("admin/settings/email-confirmation/send-link/", AdminEmailConfirmationLinkView.as_view()),
     path("admin/email-settings/", AdminEmailSettingsView.as_view()),
     path("admin/email-settings/test/", AdminEmailTestView.as_view()),
     path("admin/action-log/", AdminActionLogView.as_view()),

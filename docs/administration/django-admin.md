@@ -23,7 +23,9 @@ u.save()
 
 **Watch out:** an account with a forced password or username change pending (`must_change_password` or `must_change_username`) cannot use the Django admin until it completes the change in the web app. `/admin/` redirects it to the app and refuses form submissions. Only **Log out** stays available.
 
-**Email confirmation doesn't apply here.** With `EMAIL_VERIFICATION=mandatory`, the sign-in page at `/admin/login/` lets staff in without a confirmed email address, so an admin can still fix accounts when mail is not working. Every other sign-in route asks for it (see [which address must be confirmed](authentication.md#which-address-must-be-confirmed)).
+**Email confirmation doesn't apply here.** With [email confirmation required](authentication.md#require-email-confirmation), the sign-in page at `/admin/login/` lets staff in without a confirmed email address, so an admin can still fix accounts when mail is not working. Every other sign-in route asks for it (see [which address must be confirmed](authentication.md#which-address-must-be-confirmed)).
+
+*(1.3+)* **Require email confirmation** is on the **Site settings** page. It follows the same rules as the API: turning it on needs a confirmed address on your own account and working email, and it is read-only while `EMAIL_VERIFICATION` is set. **Not decided** is what a new install shows. Once you choose **Yes** or **No**, it can't go back to that.
 
 The account created by `ensure_site_admin` starts with `must_change_password` set, so it changes its password in the web app before it can use the Django admin.
 

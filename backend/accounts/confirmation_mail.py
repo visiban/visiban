@@ -4,7 +4,8 @@ Two kinds of request lead to a link, and each has its own allowance per address:
 
 - **a sign-in**: the password was right, or a linked provider vouched for the
   person, and the account email still has to be confirmed
-  (``accounts.sign_in_confirmation``);
+  (``accounts.sign_in_confirmation``). A signed-in site admin who asks for a link
+  to their own address counts here too (``claim_admin_link``);
 - **a request from anyone**: ``POST /auth/registration/resend-email/``, and
   another registration for an address that is in use.
 
@@ -63,6 +64,19 @@ def claim_sign_in_link(email) -> bool:
     return _claim_cooldown("sign_in", email) and _claim("sign_in_hour", email, f"{LINKS_PER_HOUR}/h/key")
 
 
+def claim_admin_link(email) -> int:
+    """Claim a link a signed-in site admin asked for: 0 when it may be sent, else seconds to wait.
+
+    It spends the sign-in allowance, since the person has already signed in. The
+    wait is an upper bound: it is the length of the limit that refused.
+    """
+    if not _claim_cooldown("sign_in", email):
+        return cooldown_seconds()
+    if not _claim("sign_in_hour", email, f"{LINKS_PER_HOUR}/h/key"):
+        return 3600
+    return 0
+
+
 def claim_public_mail(email) -> bool:
     """Whether a request from anyone may still mail *email* this hour."""
     return _claim("public_hour", email, f"{LINKS_PER_HOUR}/h/key")
@@ -94,9 +108,6 @@ def address_to_confirm(email):
     """
     from allauth.account.models import EmailAddress
     from django.contrib.auth import get_user_model
-    from django.db import transaction
-
-    from .credentials import lock_user_row
 
     User = get_user_model()
     email = (email or "").strip().lower()
@@ -108,18 +119,48 @@ def address_to_confirm(email):
     owner = User.objects.filter(email__iexact=email, is_active=True).order_by("pk").first()
     if owner is None:
         return rows.filter(user__is_active=True).order_by("-primary", "pk").first()
+    return account_address(owner)
+
+
+def account_address(user):
+    """The ``EmailAddress`` row of *user*'s own account email, added when it is missing.
+
+    None when the account is gone, inactive, or its email is blank or no longer
+    the one on *user*.
+    """
+    from allauth.account.models import EmailAddress
+    from django.db import transaction
+
+    from .credentials import lock_user_row
+
+    email = (user.email or "").strip().lower()
+    if not email:
+        return None
     with transaction.atomic():
         # Re-read under the lock an email change takes, so that a row is never
         # added for an address the account has just left.
         try:
-            locked = lock_user_row(owner)
-        except User.DoesNotExist:
+            locked = lock_user_row(user)
+        except type(user).DoesNotExist:
             return None
         if not locked.is_active or (locked.email or "").strip().lower() != email:
             return None
-        return rows.filter(user=locked).order_by("pk").first() or EmailAddress.objects.create(
+        return EmailAddress.objects.filter(user=locked, email__iexact=email).order_by(
+            "pk"
+        ).first() or EmailAddress.objects.create(
             user=locked, email=email, primary=False, verified=False
         )
+
+
+def confirmed_elsewhere(address) -> bool:
+    """Whether another account has confirmed *address*, so that a link for it could not be used."""
+    from allauth.account.models import EmailAddress
+
+    return (
+        EmailAddress.objects.filter(email__iexact=address.email, verified=True)
+        .exclude(user_id=address.user_id)
+        .exists()
+    )
 
 
 def resend_link(email) -> None:

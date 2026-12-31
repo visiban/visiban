@@ -122,8 +122,15 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
   value: {{ $ctx.Values.backend.email.useSsl | quote }}
 - name: DEFAULT_FROM_EMAIL
   value: {{ $ctx.Values.backend.email.fromAddress | quote }}
+{{- /*
+  EMAIL_VERIFICATION is emitted ONLY when set, as EMAIL_BACKEND is above (#3647).
+  Setting it fixes the mode and makes the site admin switch "Require email
+  confirmation" read-only. Empty leaves the choice to that switch, which starts off.
+*/}}
+{{- if $ctx.Values.backend.settings.emailVerification }}
 - name: EMAIL_VERIFICATION
   value: {{ $ctx.Values.backend.settings.emailVerification | quote }}
+{{- end }}
 - name: MAX_UPLOAD_SIZE_BYTES
   {{- /*
   int64 before quote is load-bearing: sprig's `quote` coerces through float64,

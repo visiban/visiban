@@ -1385,6 +1385,7 @@ AUDITED_SITE_SETTING_FIELDS = (
     "pat_max_lifetime_days",
     "pat_default_lifetime_days",
     "docs_base_url",
+    "require_email_confirmation",
 )
 
 
@@ -1506,6 +1507,16 @@ class AdminActionLog(models.Model):
         # Runtime docs base URL for the in-app help links (#2604). Metadata is
         # {"from": url|null, "to": url|null}; null means unset.
         DOCS_BASE_URL_CHANGED = "docs_base_url.changed", "Docs address changed"
+        # The "Require email confirmation" setting (#3647). Metadata is
+        # {"from": bool|null, "to": bool|null}; null means nobody had decided.
+        EMAIL_CONFIRMATION_ENABLED = (
+            "require_email_confirmation.enabled",
+            "Email confirmation required",
+        )
+        EMAIL_CONFIRMATION_DISABLED = (
+            "require_email_confirmation.disabled",
+            "Email confirmation not required",
+        )
         # Outbound email configuration (#306). Host, port and the TLS flags are
         # not secrets and carry from/to so a retrospective can read the actual
         # transition. The username and password deliberately do NOT: SMTP
@@ -1570,6 +1581,9 @@ class AdminActionLog(models.Model):
         ADMIN_API = "admin_api", "Admin REST API"
         DJANGO_ADMIN = "django_admin", "Django admin site"
         CLI = "cli", "Management command"
+        # Not a request to change anything: an administrator opened the
+        # confirmation link they had asked for (#3647).
+        EMAIL_LINK = "email_link", "Confirmation link opened by an administrator"
 
     action = models.CharField(
         max_length=64,
@@ -1926,6 +1940,18 @@ def record_site_setting_changes(*, before: dict, after, actor, source, now=None)
         pending.append((
             Action.DOCS_BASE_URL_CHANGED,
             {"from": docs_before, "to": docs_after},
+        ))
+
+    # Three states, all safe to persist. Null to False is recorded although sign-in
+    # does not change: it is the decision that ends the automatic turn-on (#3647).
+    confirm_before = before["require_email_confirmation"]
+    confirm_after = after.require_email_confirmation
+    if confirm_before is not confirm_after:
+        pending.append((
+            Action.EMAIL_CONFIRMATION_ENABLED
+            if confirm_after
+            else Action.EMAIL_CONFIRMATION_DISABLED,
+            {"from": confirm_before, "to": confirm_after},
         ))
 
     return [

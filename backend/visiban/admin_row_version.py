@@ -51,7 +51,11 @@ STALE_SAVE_MESSAGE = (
 
 
 class StaleSubmission(Exception):
-    """The submitted ``row_version`` does not match the row read under the lock."""
+    """The submission does not hold against the row read under the lock.
+
+    Usually its ``row_version`` does not match. A message given to the exception
+    is shown instead of the admin's ``stale_save_message``.
+    """
 
 
 def default_row_version_salt(model):
@@ -189,8 +193,8 @@ class RowVersionAdminMixin:
         """
         try:
             return super().changeform_view(request, object_id, form_url, extra_context)
-        except StaleSubmission:
-            self.message_user(request, self.stale_save_message, messages.ERROR)
+        except StaleSubmission as exc:
+            self.message_user(request, str(exc) or self.stale_save_message, messages.ERROR)
             return HttpResponseRedirect(request.get_full_path())
 
     def get_fieldsets(self, request, obj=None):

@@ -486,6 +486,14 @@ Whether confirmation is required has one source too, `accounts/email_confirmatio
 - allauth and dj-rest-auth follow through `ALLAUTH_SETTING_GETTER`. A request reads the
   stored value once and keeps it, so a change cannot split one sign-up in two.
 - A mistyped `EMAIL_VERIFICATION` stops startup.
+- The stored value changes only through `accounts/email_confirmation_setting.py`:
+  `change_refusal` for the admin API and the Django admin form (asked before the row
+  lock and again on the locked row), and `turn_on_after_link`. A new writer calls one
+  of them. Turning it on needs an administrator whose own address is confirmed, mail
+  that can be delivered (`visiban.mail.account_mail_available`) and no demo mode.
+- `turn_on_after_link` is called from `RegistrationAdapter.confirm_email` only, never
+  from the `email_confirmed` signal, which provider and operator confirmations send
+  too. It replaces a null and nothing else, for the site admin who asked for the link.
 - `accounts/tests/test_email_confirmation_mode_3647.py` fails on any new raw read.
 
 | Surface | Entry point | Enforced via |
@@ -506,7 +514,8 @@ credentials were accepted, and a mail failure doesn't change the answer.
 
 - `accounts/confirmation_mail.py` holds the limits per address. A sign-in link has
   an allowance only accepted credentials spend. What anyone can ask for (the resend
-  endpoint, a registration for an address in use) shares another. Don't send a
+  endpoint, a registration for an address in use) shares another. A signed-in site
+  admin asking for a link to their own address (`claim_admin_link`) counts as a sign-in. Don't send a
   link for one under the other's claim.
 - `ResendConfirmationView` answers before it looks the address up, so every valid
   address gets one answer.
@@ -521,5 +530,7 @@ helper itself.
 
 Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`,
 `accounts/tests/test_confirmation_resend_3647.py`,
-`accounts/tests/test_confirm_account_email_3647.py`, and the
+`accounts/tests/test_confirm_account_email_3647.py`,
+`accounts/tests/test_require_email_confirmation_setting_3647.py`,
+`accounts/tests/test_email_confirmation_turn_on_3647.py`, and the
 call sites pinned in `accounts/tests/test_auth_entry_points.py`.

@@ -54,6 +54,8 @@ PINNED_ACTIONS = {
     # #3647: an operator vouches for one account's address on the command line,
     # the same kind of account action as user.password_set.
     "user.email_confirmed",
+    "require_email_confirmation.enabled",
+    "require_email_confirmation.disabled",
 }
 
 

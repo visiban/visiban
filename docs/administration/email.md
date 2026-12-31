@@ -104,13 +104,13 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 ## Email verification
 
 !!! note
-    The default value of `EMAIL_VERIFICATION` is `optional`, which sends a verification email on signup but allows login without verifying. SMTP should be configured so that verification emails are delivered.
+    By default Visiban sends a verification email on signup but allows login without verifying. *(1.3+)* A site admin can [require email confirmation](authentication.md#require-email-confirmation) without a restart, unless `EMAIL_VERIFICATION` is set on the server. SMTP should be configured so that verification emails are delivered.
 
     Set `EMAIL_VERIFICATION=none` to disable verification emails entirely (no SMTP needed). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1: only `EMAIL_VERIFICATION` is read.
 
-    *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
+    *(Changed in 1.2)* With confirmation required, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. Otherwise it is refused with an error, because a new registration is then signed in straight away. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
 
-    *(Changed in 1.3)* With `EMAIL_VERIFICATION=mandatory`, every sign-in route asks for the account's own email address to be confirmed, and a refused sign-in emails the link. See [which address must be confirmed](authentication.md#which-address-must-be-confirmed).
+    *(Changed in 1.3)* With confirmation required, every sign-in route asks for the account's own email address to be confirmed, and a refused sign-in emails the link. See [which address must be confirmed](authentication.md#which-address-must-be-confirmed).
 
 ## Configuring SMTP from the admin UI
 

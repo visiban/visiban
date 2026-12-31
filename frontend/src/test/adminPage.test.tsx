@@ -136,6 +136,9 @@ const fakeSettings: SiteSettings = {
   pat_max_lifetime_days: null,
   pat_default_lifetime_days: null,
   docs_base_url: null,
+  require_email_confirmation: false,
+  email_confirmation_mode: 'optional',
+  email_confirmation_source: 'stored',
 }
 
 const fakeEmailSettings: SiteEmailSettings = {

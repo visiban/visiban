@@ -2911,6 +2911,12 @@ export interface SiteSettings {
   pat_default_lifetime_days: number | null;
   /** 1.3+ (#2604). Docs base URL for the in-app help links, http(s) only; null = unset. */
   docs_base_url: string | null;
+  /** 1.3+ (#3647). Whether people must confirm their email address before signing in; the value in effect. */
+  require_email_confirmation: boolean;
+  /** 1.3+ (#3647). Read-only. The confirmation mode in effect. */
+  email_confirmation_mode: "none" | "optional" | "mandatory";
+  /** 1.3+ (#3647). Read-only. `environment` = fixed by EMAIL_VERIFICATION; `default` = nobody has decided. */
+  email_confirmation_source: "environment" | "stored" | "default";
 }
 
 /** Which source configures outbound mail. Never a field-level merge of the two. */

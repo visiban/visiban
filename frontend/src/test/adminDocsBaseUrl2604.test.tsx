@@ -39,6 +39,7 @@ const base: SiteSettings = {
   maintenance_scheduled_start_at: null,
   maintenance_expected_end_at: null,
   pat_max_lifetime_days: null, pat_default_lifetime_days: null, docs_base_url: null,
+  require_email_confirmation: false, email_confirmation_mode: 'optional', email_confirmation_source: 'stored',
 }
 
 async function renderGeneral(settings: Partial<SiteSettings> = {}) {
