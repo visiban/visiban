@@ -1,0 +1,9 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Too many attempts{% endblock head_title %}
+{% block mark %}<span class="mark mark-danger" aria-hidden="true">!</span>{% endblock mark %}
+{% block content %}
+<h1>Too many attempts</h1>
+<p class="intro">Wait a few minutes, then try again.</p>
+{% endblock content %}
+{% block back %}{% include "allauth/visiban/back.html" with kind="btn-primary" %}{% endblock back %}

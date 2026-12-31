@@ -255,6 +255,10 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
         "accounts/password/change/",
         "accounts/password/set/",
     ),
+    "accounts.views.ConnectionsRedirectView": _allow(
+        "Redirect to the SPA Settings page for every method, reads nothing (#3656).",
+        "accounts/3rdparty/",
+    ),
     "allauth.account.views._account.AccountInactiveView": _allow(_ALLAUTH_SESSION, "accounts/inactive/"),
     "allauth.account.views._email_verification.ConfirmEmailView": _allow(_ALLAUTH_SESSION, r"accounts/^confirm-email/(?P<key>[-:\w]+)/$"),
     "allauth.account.views._login.ConfirmLoginCodeView": _allow(_ALLAUTH_SESSION, "accounts/login/code/confirm/"),
@@ -283,6 +287,7 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
     ),
     "allauth.account.views._signup.SignupView": _allow(_ALLAUTH_SESSION, "accounts/signup/"),
     "allauth.account.views._email_verification.email_verification_sent": _allow(_ALLAUTH_SESSION, "accounts/confirm-email/"),
+    # Shadowed by the project's redirect to Settings (#3656).
     "allauth.socialaccount.views.ConnectionsView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/"),
     "allauth.socialaccount.views.LoginCancelledView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/cancelled/"),
     "allauth.socialaccount.views.LoginErrorView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/error/"),

@@ -1,0 +1,14 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}{% if user.is_authenticated %}Canceled{% else %}Sign-in canceled{% endif %}{% endblock head_title %}
+{% block mark %}<span class="mark" aria-hidden="true">i</span>{% endblock mark %}
+{% block content %}
+{% if user.is_authenticated %}
+  <h1>Canceled</h1>
+  <p class="intro">You left before finishing. You're still signed in, and nothing changed. You can try again from Settings.</p>
+{% else %}
+  <h1>Sign-in canceled</h1>
+  <p class="intro">You left before finishing, so you're not signed in. Go back to try again or choose another way to sign in.</p>
+{% endif %}
+{% endblock content %}
+{% block back %}{% include "allauth/visiban/back.html" with kind="btn-primary" %}{% endblock back %}

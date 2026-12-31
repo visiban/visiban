@@ -1,0 +1,28 @@
+{% comment %}
+One labeled input. Expects `field`; optional `label` and `first_invalid`
+(the name of the field that takes focus). A password is never sent back.
+{% endcomment %}
+{% with type=field.field.widget.input_type attrs=field.field.widget.attrs %}
+<div class="field{% if type == 'checkbox' %} check{% endif %}">
+  {% if type == "checkbox" %}
+    <label for="{{ field.id_for_label }}"><input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}"{% if field.value %} checked{% endif %}>{{ field.label }}</label>
+  {% elif type %}
+    <label for="{{ field.id_for_label }}">{% if field.name == "login" %}Username or email{% else %}{% firstof label field.label %}{% endif %}</label>
+    <input type="{{ type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+           {% if field.name == "login" %}autocomplete="username"{% elif attrs.autocomplete %}autocomplete="{{ attrs.autocomplete }}"{% endif %}
+           {% if attrs.maxlength %}maxlength="{{ attrs.maxlength }}"{% endif %}
+           {% if type != "password" and field.value is not None %}value="{{ field.value }}"{% endif %}
+           {% if field.field.required %}required{% endif %}
+           {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.id_for_label }}_error"{% elif field.help_text %}aria-describedby="{{ field.id_for_label }}_help"{% endif %}
+           {% if field.name == first_invalid %}autofocus{% endif %}>
+  {% else %}
+    <label for="{{ field.id_for_label }}">{% firstof label field.label %}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.errors %}
+    <p class="field-error" id="{{ field.id_for_label }}_error">{% for error in field.errors %}{{ error }} {% endfor %}</p>
+  {% elif field.help_text %}
+    <div class="help" id="{{ field.id_for_label }}_help">{{ field.help_text }}</div>
+  {% endif %}
+</div>
+{% endwith %}

@@ -2389,6 +2389,18 @@ class AdminPasswordChangeRedirectView(View):
         return HttpResponseRedirect(f"{settings.FRONTEND_URL.rstrip('/')}/settings")
 
 
+class ConnectionsRedirectView(View):
+    """Send allauth's connected-accounts page to the SPA's Settings page (#3656).
+
+    Mounted over ``/accounts/3rdparty/`` ahead of the allauth include
+    (``visiban/urls.py``). The Security tab does the same job. Every method
+    redirects and nothing is read from the request, so a POST changes nothing.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        return HttpResponseRedirect(f"{settings.FRONTEND_URL.rstrip('/')}/settings?tab=security")
+
+
 @method_decorator(never_cache, name="dispatch")
 class PasswordResetRedirectView(View):
     """Send allauth's server-rendered password-reset pages to the SPA (#1554).
@@ -2444,7 +2456,7 @@ class VisibanSignupView(AllauthSignupView):
 
     ``RegistrationAdapter.is_open_for_signup`` returns ``False`` in CLOSED and
     INVITE_ONLY modes, and allauth's ``CloseableSignupMixin.dispatch`` (GET and
-    POST alike) then renders its stock, unstyled ``account/signup_closed.html``
+    POST alike) then renders its stock ``account/signup_closed.html``
     in-process: a dead-end in a SPA-only product. Same class as #1321/#1323,
     which the OAuth adapter fixes by raising from ``is_open_for_signup``.
 
@@ -2495,7 +2507,7 @@ class SocialSignupRedirectView(APIView):
     is NOT a crash: allauth 65.23.4 ships its own
     ``socialaccount/signup.html`` and Visiban's ``TEMPLATES`` has
     ``APP_DIRS=True``, so ``GET /accounts/3rdparty/signup/`` renders
-    allauth's stock, unstyled signup form instead of raising
+    allauth's stock signup form instead of raising
     ImproperlyConfigured. That form pre-fills the OAuth-provided email in a
     plain, editable ``forms.EmailField`` (``allauth.socialaccount.forms.
     SignupForm`` / ``allauth.account.forms.BaseSignupForm``) —

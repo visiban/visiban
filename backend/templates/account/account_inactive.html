@@ -1,0 +1,9 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Account deactivated{% endblock head_title %}
+{% block mark %}<span class="mark mark-danger" aria-hidden="true">!</span>{% endblock mark %}
+{% block content %}
+<h1>Account deactivated</h1>
+<p class="intro">You can't sign in with this account. If you think this is a mistake, ask a site admin.</p>
+{% endblock content %}
+{% block back %}<a class="btn btn-primary" href="{% app_url '/' %}">Back to sign in</a>{% endblock back %}

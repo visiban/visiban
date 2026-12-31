@@ -71,6 +71,31 @@ Users with a password-based account can reset their own password from the login 
 
 Nothing changes for SSO sign-in or the reset email sent from the app.
 
+### Pages the server renders under /accounts/
+
+*Changed in 1.3.* The pages under `/accounts/` that are not redirected to the app now look like its sign-in screen: one centered card with no menu and a link back to the app (built from `FRONTEND_URL`). They follow the device's light or dark setting, not the theme chosen inside Visiban, use no JavaScript and need no collected static files.
+
+| URL under `/accounts/` | What it does | Way back |
+|---|---|---|
+| `reauthenticate/` | Page: confirm your password | Settings (Security) |
+| `<provider>/login/`, `oidc/<provider_id>/login/` | Page: **Continue** to the provider | Settings if signed in, else the app |
+| `3rdparty/login/cancelled/` | Page: sign-in canceled | Settings if signed in, else sign-in |
+| `3rdparty/login/error/`, and in place at `<provider>/login/callback/` and `google/login/token/` | Page: sign-in failed (`401`) | Settings if signed in, else sign-in |
+| `email/` | Page: manage email addresses (signed in) | Settings (Profile) |
+| `login/` | Page: sign in | The app |
+| `signup/` | Page while registration is open; otherwise redirects to the app | The app |
+| `logout/` | Page: confirm sign-out (signed in) | The app |
+| `inactive/` | Page: account deactivated | Sign-in |
+| `confirm-email/` | Page: check your email | Sign-in |
+| Too many attempts on any of these | Page (`429`) | Settings if signed in, else sign-in |
+| `3rdparty/` | Redirects to **Settings → Security** for every method | |
+| `social/*` | Redirects to the `3rdparty/` address | |
+| `3rdparty/signup/`, `confirm-email/<key>/`, `password/change/`, `password/set/`, `password/reset/...` | Redirects to the app | |
+| `reauthenticate/code/`, `reauthenticate/code/confirm/` | `403` when signed in (the method is off) | |
+| `login/code/confirm/` | Redirects to `login/` | |
+
+The templates are in `backend/templates/`. They are **not a stable extension point**: their names, blocks and markup can change in any release. That directory is searched before any app's templates, so an enterprise or custom override must add its own directory to `TEMPLATES[0]["DIRS"]` ahead of it (prepend the entry); a template in an app's `templates/` folder is no longer picked up for a page listed here.
+
 **Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
 There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
@@ -169,7 +194,7 @@ Users manage providers in **Settings → Security → Connected accounts**: conn
 
 A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once.
 
-In the app this takes three steps on unbranded pages served by the backend:
+In the app this takes three steps on pages served by the backend:
 
 1. Confirm the password.
 2. Click **Continue** on the next page.

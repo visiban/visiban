@@ -1,0 +1,18 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Confirm your password{% endblock head_title %}
+{% block content %}
+<h1>Confirm your password</h1>
+<p class="intro">To protect your account, enter your password again before you continue.</p>
+<form method="post" action="{% url 'account_reauthenticate' %}">
+  {% csrf_token %}
+  <input type="text" autocomplete="username" value="{{ user.get_username }}" readonly hidden>
+  {% include "allauth/visiban/fields.html" %}
+  {{ redirect_field }}
+  <button class="btn btn-primary" type="submit">Confirm</button>
+</form>
+{% for alternative in reauthentication_alternatives %}
+  <a class="btn btn-secondary" href="{{ alternative.url }}">{{ alternative.description }}</a>
+{% endfor %}
+{% endblock content %}
+{% block back %}<a class="btn btn-quiet" href="{% app_url '/settings?tab=security' %}">Cancel</a>{% endblock back %}

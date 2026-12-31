@@ -1,0 +1,13 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Create your account{% endblock head_title %}
+{% block content %}
+<h1>Create your account</h1>
+<form method="post" action="{% url 'account_signup' %}">
+  {% csrf_token %}
+  {% include "allauth/visiban/fields.html" %}
+  {{ redirect_field }}
+  <button class="btn btn-primary" type="submit">Create account</button>
+</form>
+{% endblock content %}
+{% block back %}<a class="btn btn-quiet" href="{% app_url '/' %}">Back to sign in</a>{% endblock back %}

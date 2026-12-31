@@ -139,9 +139,10 @@ class MessageScopeTests(MessagePageTestCase):
         self.assertNoMessagesOnLoginPage()
 
         self.password_sign_in()
+        reauthenticate(self.client, PASSWORD)
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post("/accounts/3rdparty/", {"account": account.pk})
-        self.assertEqual(response.status_code, 302)
+            response = self.client.delete("/api/v1/auth/me/connected-accounts/gitlab/")
+        self.assertEqual(response.status_code, 204, response.content)
         self.assertFalse(SocialAccount.objects.filter(pk=account.pk).exists())
         self.sign_out()
         self.assertNoMessagesOnLoginPage()

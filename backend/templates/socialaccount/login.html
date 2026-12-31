@@ -1,0 +1,18 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}{% if process == "connect" %}Connect{% else %}Continue with{% endif %} {{ provider.name }}{% endblock head_title %}
+{% block content %}
+{% if process == "connect" %}
+  <h1>Connect {{ provider.name }}</h1>
+  <p class="intro">You'll go to {{ provider.name }} to sign in. After that, you can use {{ provider.name }} to sign in to Visiban.</p>
+{% else %}
+  <h1>Continue with {{ provider.name }}</h1>
+  <p class="intro">You'll go to {{ provider.name }} to sign in, then come back to Visiban.</p>
+{% endif %}
+{% comment %}No action: the form posts to this page's address, which keeps process, next and invite_token.{% endcomment %}
+<form method="post">
+  {% csrf_token %}
+  <button class="btn btn-primary" type="submit">Continue to {{ provider.name }}</button>
+</form>
+{% endblock content %}
+{% block back %}{% if process == "connect" %}{% if user.is_authenticated %}<a class="btn btn-quiet" href="{% app_url '/settings?tab=security' %}">Cancel</a>{% else %}<a class="btn btn-quiet" href="{% app_url '/' %}">Cancel</a>{% endif %}{% else %}{% include "allauth/visiban/back.html" %}{% endif %}{% endblock back %}

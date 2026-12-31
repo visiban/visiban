@@ -515,11 +515,11 @@ _MAINTENANCE_EXEMPT_PREFIXES = (
 # blanket "/accounts/" prefix would be the exact mistake the enumerated list
 # above exists to avoid: it silently exempts POST /accounts/signup/ (creates a
 # user, bypassing InviteRegisterView), POST /accounts/email/ (adds or removes
-# an email address), POST /accounts/password/reset/key/... (sets a password)
-# and the /accounts/3rdparty/ connect and disconnect endpoints. Those are real
-# writes into the very tables an operator is most likely to be migrating.
-# (/accounts/password/change/ and /set/ redirect to the SPA for every method
-# and write nothing, #1561; they are not exempt all the same.)
+# an email address) and POST /accounts/password/reset/key/... (sets a
+# password). Those are real writes into the very tables an operator is most
+# likely to be migrating. (/accounts/password/change/, /set/ and
+# /accounts/3rdparty/ redirect to the SPA for every method and write nothing,
+# #1561, #3656; they are not exempt all the same.)
 #
 # What genuinely must stay reachable is only the SSO login round trip — an
 # SSO-only admin who is signed out has no other way back in to reach the off

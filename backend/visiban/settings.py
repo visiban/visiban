@@ -499,7 +499,9 @@ ROOT_URLCONF = "visiban.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # Visiban's own allauth pages and 429.html (#3656). DIRS rather than an
+        # app's templates/ because allauth is listed before the project's apps.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
