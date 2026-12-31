@@ -6,6 +6,7 @@ import CardChildrenTab, { ChildMovePopover } from '../components/Card/CardChildr
 import { childClassLimit, moveTargetState, useChildClassBoard } from '../components/Card/cardChildren'
 import { useChildrenDrag } from '../components/Board/useChildrenDrag'
 import { childDropForecast, resolveChildDrop, type ChildDragSource } from '../utils/childDrag'
+import { forgetOwnMoves, recordOwnMove } from '../utils/ownMoves'
 import { moveCard } from '../api/cards'
 import { getBoardFull } from '../api/boards'
 import type { BoardFull, CardChildrenColumn, CardChildrenRead, ChildrenViewBoard } from '../types'
@@ -37,6 +38,7 @@ const limit = () => childClassLimit(classBoard(), 101, 10)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  forgetOwnMoves()
   vi.mocked(getBoardFull).mockResolvedValue(classBoard())
   vi.mocked(moveCard).mockResolvedValue({ card: {} } as never)
 })
@@ -90,6 +92,17 @@ const target = { rowId: 40, boardId: 7, columnId: 101 }
 const viewBoard = (hard = false, role = 'member'): ChildrenViewBoard => ({ id: 7, name: 'Delivery', ...flags(true, hard, role), role: role as never, columns })
 
 describe('Children mode drag with a class limit', () => {
+  it('lets a move back past the class limit, with no override (#3651)', () => {
+    recordOwnMove(10, {
+      card: { id: 10, column: 100, swimlane: 12 } as never,
+      movement: { from_column: 101, from_swimlane: 12, to_column: 100, to_swimlane: 12, notes: '' } as never,
+    })
+    expect(moveTargetState(columns[1], flags(true, true), { userId: 1, child }, limit()))
+      .toEqual({ disabled: false, reason: '', force: false })
+    expect(resolveChildDrop(source, target, viewBoard(true), { userId: 1 }, classBoard())).toMatchObject({ kind: 'move', force: false })
+    expect(childDropForecast(source, viewBoard(true), { userId: 1 }, classBoard()).size).toBe(0)
+  })
+
   it('forecasts and refuses the column, naming the class', () => {
     expect(childDropForecast(source, viewBoard(), { userId: 1 }, classBoard()).get(101)).toBe('Expedite 1/1')
     expect(resolveChildDrop(source, target, viewBoard(), { userId: 1 }, classBoard()))
