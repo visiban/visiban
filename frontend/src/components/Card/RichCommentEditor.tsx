@@ -340,6 +340,7 @@ export default function RichCommentEditor({
   const takePaste = (data: DataTransfer | null, at?: number): boolean => {
     const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
     if (!pasted) return false;
+    setLinkOpen(false);
     openSource({ caret: pasted.caret });
     emit(pasted.markdown);
     return true;
@@ -406,12 +407,22 @@ export default function RichCommentEditor({
   editorRef.current = editor;
 
   const checkedRef = useRef<Editor | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // A post empties the draft and brings the editor back: focus in the Markdown field goes to it.
+  const refocusRef = useRef(false);
+  useEffect(() => {
+    if (source || !refocusRef.current) return;
+    refocusRef.current = false;
+    editor?.commands.focus("end");
+  }, [source, editor]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const opening = checkedRef.current !== editor;
     checkedRef.current = editor;
     if (!opening && value === emittedRef.current) return;
-    if (opening || value !== emittedRef.current) openSource(editorWouldLose(editor, value) ? { caret: opening && autoFocus ? value.length : null } : null);
+    const lossy = editorWouldLose(editor, value);
+    if (!lossy) refocusRef.current = document.activeElement instanceof HTMLTextAreaElement && !!rootRef.current?.contains(document.activeElement);
+    openSource(lossy ? { caret: opening && autoFocus ? value.length : null } : null);
     if (value === emittedRef.current) return;
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
@@ -421,7 +432,7 @@ export default function RichCommentEditor({
   useRemovedImageSync(editor, removedIds, knownRef);
 
   return (
-    <div className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${compact ? "flex flex-wrap items-center" : ""} ${className}`} data-rich-comment-editor="">
+    <div ref={rootRef} className={`rounded border border-line bg-surface focus-within:ring-2 focus-within:ring-primary-emphasis ${compact ? "flex flex-wrap items-center" : ""} ${className}`} data-rich-comment-editor="">
       <div className={compact ? "min-w-0 flex-1 basis-32" : undefined}>
         {source ? (
           <MarkdownSourceField
@@ -434,7 +445,7 @@ export default function RichCommentEditor({
             removedIds={removedIds}
             insertFiles={insertFiles}
             caret={source.caret}
-            rows={compact ? 4 : 6}
+            compact={compact}
             noteClassName="px-3 pt-1.5"
             className="bg-surface px-3 py-1.5 focus:outline-none"
           />

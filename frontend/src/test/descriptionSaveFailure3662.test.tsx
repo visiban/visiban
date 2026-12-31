@@ -46,8 +46,10 @@ describe("a description save that fails (#3662)", () => {
   ])("keeps the editor open with the text after %s, and Try again saves it", async (_name, error, reason) => {
     const onSave = vi.fn<(md: string) => Promise<void>>().mockRejectedValueOnce(error).mockResolvedValueOnce();
     const { user } = await typed({ onSave });
+    const alert = screen.getByTestId("description-save-error");
+    expect(alert).toBeEmptyDOMElement();
     await press(user, "Save");
-    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(alert).not.toBeEmptyDOMElement());
     expect(alert).toHaveTextContent(`Couldn't save the description. ${reason}`);
     expect(alert).toHaveTextContent("Your text is kept here.");
     expect(box()).toHaveTextContent("old new");
@@ -58,12 +60,13 @@ describe("a description save that fails (#3662)", () => {
     expect(kept()).toBeNull();
   });
 
-  it("shows Saving until the answer, sends one request, and keeps text typed meanwhile", async () => {
+  it("holds Save until the answer, sends one request, and keeps text typed meanwhile", async () => {
     const { onSave, settle } = pendingSaves();
     const { user, rerender } = await typed({ onSave });
     await press(user, "Save");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    await press(user, "Saving…");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    await press(user, "Save");
     expect(onSave).toHaveBeenCalledOnce();
     await user.click(box()!);
     await user.keyboard("er");
@@ -87,6 +90,31 @@ describe("a description save that fails (#3662)", () => {
     expect(onRemoveFiles).not.toHaveBeenCalled();
     await press(user, "Try again");
     await waitFor(() => expect(onRemoveFiles).toHaveBeenCalledWith([shot]));
+  });
+
+  it("keeps the Remove file answer with the draft when the card closes mid-save (#3309)", async () => {
+    const shot: CardAttachment = { id: 42, filename: "s.png", size: 1, url: "/s.png", uploaded_by: null, uploaded_at: "2026-12-01T00:00:00Z", source: "description" };
+    const { onSave } = pendingSaves();
+    const { user, unmount } = await typed({ onSave, onRemoveFiles: vi.fn(), value: "a ![s](attachment:42)", attachments: [shot] }, "{Backspace}");
+    await press(user, "Remove file");
+    await press(user, "Save");
+    const removal = () => (JSON.parse(sessionStorage.getItem(KEY)!) as { remove?: number[] }).remove;
+    expect(removal()).toEqual([42]);
+    unmount();
+    expect(removal()).toEqual([42]);
+  });
+
+  it("a save that fails after its draft was discarded leaves the next edit alone", async () => {
+    const { onSave, settle } = pendingSaves();
+    const { user } = await typed({ onSave });
+    await press(user, "Save");
+    await user.click(box()!);
+    await user.keyboard("er{Escape}");
+    await press(user, "Discard");
+    await user.click(screen.getByTitle("Edit description"));
+    await act(async () => settle[0].reject(refused(500)));
+    expect(screen.getByTestId("description-save-error")).toBeEmptyDOMElement();
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("Cancel after a failure drops the draft and tells the card", async () => {
@@ -148,6 +176,7 @@ describe("a role change while a description is edited (#3662)", () => {
     expect(screen.getByTestId("description-locked")).toHaveTextContent("You can no longer edit this description.");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Bold (Ctrl+B)" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy text" })).toHaveFocus();
     await press(user, "Copy text");
     expect(writeText).toHaveBeenCalledWith("old new");
     expect(await screen.findByText("Copied")).toBeInTheDocument();
@@ -156,6 +185,7 @@ describe("a role change while a description is edited (#3662)", () => {
     // Leaving still asks, and never saves.
     act(() => { expect(descriptionDraftBlocks(vi.fn())).toBe(true); });
     await press(user, "Keep text");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Copy text" })).toHaveFocus());
     await user.click(document.body);
     await press(user, "Discard text");
     expect(box()).toBeNull();
@@ -189,5 +219,7 @@ describe("a role change while a description is edited (#3662)", () => {
     const field = screen.getByRole("combobox", { name: "Description, as Markdown" });
     expect(field).toHaveAttribute("readonly");
     expect(field).toHaveValue(`${table}x`);
+    expect(field).toHaveFocus();
+    expect(screen.queryByTestId("markdown-source-note")).toBeNull();
   });
 });

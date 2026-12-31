@@ -15,7 +15,7 @@ const IMAGE = /!\[(?:\\.|[^\]\\])*\]\(attachment:([1-9]\d{0,18})\)/g;
  * it changes. @mentions, pasted images and an upload's Undo work as in the rich editor.
  */
 export default function MarkdownSourceField({
-  value, onChange, onSubmit, members = [], ariaLabel, removedIds, insertFiles, readOnly = false, caret, rows = 8, className = "", noteClassName = "", ref,
+  value, onChange, onSubmit, members = [], ariaLabel, removedIds, insertFiles, readOnly = false, caret, compact = false, className = "", noteClassName = "", ref,
 }: {
   value: string;
   onChange: (markdown: string) => void;
@@ -29,7 +29,8 @@ export default function MarkdownSourceField({
   readOnly?: boolean;
   /** Takes focus on mount with the cursor here; null leaves focus where it is. */
   caret: number | null;
-  rows?: number;
+  /** The Card tab's pinned composer: a short note and a low box, so it does not cover the card. */
+  compact?: boolean;
   className?: string;
   noteClassName?: string;
   ref?: Ref<MarkdownSourceHandle>;
@@ -69,19 +70,23 @@ export default function MarkdownSourceField({
   };
   return (
     <div ref={rootRef} role="presentation" onPaste={(e) => takeFiles(e, e.clipboardData)} onDrop={(e) => takeFiles(e, e.dataTransfer)}>
-      <p id={noteId} data-testid="markdown-source-note" className={`text-xs text-fg-secondary ${noteClassName}`}>
-        The toolbar editor can't keep some of this text, such as a table, so you're editing its Markdown. Only what you type changes.
-      </p>
+      {/* Read-only, the host says why; "you're editing" would contradict it. */}
+      {!readOnly && (
+        <p id={noteId} data-testid="markdown-source-note" className={`text-xs text-fg-secondary ${noteClassName}`}>
+          {compact ? "Editing as Markdown, to keep a table or similar." : "The toolbar editor can't keep some of this text, such as a table, so you're editing its Markdown. Only what you type changes."}
+          {onSubmit && " Shift+Enter adds a line."}
+        </p>
+      )}
       <MentionTextarea
         value={value}
         onChange={onChange}
         onSubmit={onSubmit}
         members={members}
         ariaLabel={ariaLabel}
-        describedBy={noteId}
+        describedBy={readOnly ? undefined : noteId}
         readOnly={readOnly}
-        rows={rows}
-        className={`block w-full resize-y font-mono text-sm text-fg-secondary ${className}`}
+        rows={compact ? 2 : 8}
+        className={`block w-full resize-y font-mono text-sm text-fg-secondary ${compact ? "max-h-[30vh]" : ""} ${className}`}
       />
     </div>
   );

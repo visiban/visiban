@@ -237,6 +237,9 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
 
     if (!mention.active || suggestions.length === 0) return;
 
+    // The list's own Escape, closed by the useEscapeStack registration above (#2036). Marked used, so a form
+    // around the field (a comment edit) does not cancel on it as well (#3661).
+    if (e.key === "Escape" && !isImeComposing(e)) { e.preventDefault(); return; }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIndex((i) => Math.min(i + 1, suggestions.length - 1));
@@ -247,7 +250,6 @@ export default function MentionTextarea({ value, onChange, onSubmit, members, pl
       e.preventDefault();
       insertMention(suggestions[selectedIndex].username);
     }
-    // Escape is handled by the useEscapeStack registration above (#2036).
   };
 
   return (

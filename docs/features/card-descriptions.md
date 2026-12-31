@@ -122,7 +122,7 @@ Type markdown directly; no toolbar needed. Pasted markdown is parsed automatical
 
 *(1.3+)* The toolbar editor has no way to hold some Markdown, such as tables, task lists (`- [ ]`), footnotes, HTML tags, HTML comments, reference-style links and links to a relative address. It never rewrites that content:
 
-- **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there.
+- **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there. Deleting an image there leaves its file under **Links and files**.
 - **Pasting it:** a table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor. Copying a table from a web page or a spreadsheet does not put Markdown on the clipboard, so only its text is pasted.
 
 The description goes back to the toolbar editor the next time you open it once that content is gone. The comment editor works the same way.

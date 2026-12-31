@@ -718,6 +718,9 @@ export default function RichTextEditor({
   // #3662: the text of a save on its way, and the reason the last one failed. The editor stays open for both.
   const [saving, setSaving] = useState(false);
   const savingTextRef = useRef<string | null>(null);
+  const savingMarkedRef = useRef<number[]>([]); // the "Remove file" answers that save carries
+  // One edit, from entering to leaving: a save that settles after its draft was discarded must not touch the next.
+  const sessionRef = useRef(0);
   const [saveError, setSaveError] = useState<string | null>(null);
   const mountedRef = useMountedRef();
   const readOnlyRef = useRef(readOnly);
@@ -916,6 +919,7 @@ export default function RichTextEditor({
     setConfirmingDiscard(false);
     setAskRemove([]);
     markedRef.current.clear();
+    savingMarkedRef.current = [];
     setLinkOpen(false);
     imageIdsRef.current = new Set(
       [...value.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])),
@@ -933,6 +937,9 @@ export default function RichTextEditor({
   // first; the pencil cannot take it because its onFocus re-enters edit mode.
   const exitEdit = useCallback((moveFocus = true) => {
     exitingRef.current = true;
+    sessionRef.current += 1;
+    savingTextRef.current = null;
+    setSaving(false);
     setConfirmingDiscard(false);
     setRestoredDraft(false);
     setRestoredOverChange(false);
@@ -950,22 +957,27 @@ export default function RichTextEditor({
   function submit(moveFocus = true) {
     if (readOnlyRef.current || savingTextRef.current !== null) return;
     const md = currentMarkdown();
+    const marked = [...markedRef.current];
     const saved = commitSave(md);
     if (!saved) {
       exitEdit(moveFocus);
       return;
     }
+    const session = sessionRef.current;
     savingTextRef.current = md;
+    savingMarkedRef.current = marked;
     setSaving(true);
     setSaveError(null);
-    if (draftKey) writeKeptDraft(draftKey, md, draftBaseRef.current, [...markedRef.current]);
+    if (draftKey) writeKeptDraft(draftKey, md, draftBaseRef.current, marked);
     saved.then(() => {
-      savingTextRef.current = null;
       if (!mountedRef.current) {
         // Kept when the card closed mid-save; it is stored now. A newer draft stays.
         if (draftKey && readKeptDraft(draftKey)?.draft === md) forgetKeptDraft(draftKey);
         return;
       }
+      if (sessionRef.current !== session) return;
+      savingTextRef.current = null;
+      savingMarkedRef.current = [];
       setSaving(false);
       if (currentMarkdown() === md) {
         exitEdit(moveFocus);
@@ -979,8 +991,9 @@ export default function RichTextEditor({
       setRestoredDraft(false);
       setChangedElsewhere(false);
     }, (err: unknown) => {
+      if (!mountedRef.current || sessionRef.current !== session) return;
       savingTextRef.current = null;
-      if (!mountedRef.current) return;
+      savingMarkedRef.current = [];
       setSaving(false);
       setSaveError(describeSaveError?.(err) ?? "Couldn't save.");
     });
@@ -993,6 +1006,7 @@ export default function RichTextEditor({
     onDraftDropped?.();
   }, [editor, exitEdit, onDraftDropped]);
 
+  const copyRef = useRef<HTMLButtonElement>(null);
   const focusDraft = useCallback(() => {
     if (sourceTextRef.current !== null) containerRef.current?.querySelector("textarea")?.focus();
     else editor?.commands.focus();
@@ -1001,7 +1015,9 @@ export default function RichTextEditor({
   // Focus goes back to the editor before the prompt (and its focused button) unmounts.
   const keepEditing = useCallback(() => {
     pendingExitRef.current = null;
-    focusDraft();
+    // Locked, the editor takes no focus: Copy text does, once it is back in the prompt's place.
+    if (readOnlyRef.current) setTimeout(() => copyRef.current?.focus(), 0);
+    else focusDraft();
     setConfirmingDiscard(false);
   }, [focusDraft]);
 
@@ -1067,7 +1083,7 @@ export default function RichTextEditor({
       const draft = latestDraftRef.current;
       if (!isEditingRef.current || exitingRef.current || draft === null) return;
       if (draft === baselineRef.current) forgetKeptDraft(draftKey);
-      else writeKeptDraft(draftKey, draft, draftBaseRef.current, [...markedRef.current]);
+      else writeKeptDraft(draftKey, draft, draftBaseRef.current, [...new Set([...markedRef.current, ...savingMarkedRef.current])]);
     };
   }, [draftKey]);
 
@@ -1165,8 +1181,13 @@ export default function RichTextEditor({
     if (isDirty() || restoredDraft) { setChangedElsewhere(true); return; }
     imageIdsRef.current = new Set([...value.matchAll(/attachment:([1-9]\d{0,18})/g)].map((m) => Number(m[1])));
     const asSource = editorWouldLose(editor, value);
+    // The two fields swap here: focus follows only if it was in this one, never out of another control.
+    const swapped = asSource !== (sourceTextRef.current !== null);
+    const hadFocus = !!containerRef.current?.contains(document.activeElement);
+    sourceCaretRef.current = hadFocus ? value.length : null;
     setSource(asSource ? value : null);
     if (!asSource) editor.commands.setContent(value, { emitUpdate: false });
+    if (!asSource && swapped && hadFocus) setTimeout(() => editor.commands.focus("end"), 0);
     baselineRef.current = asSource ? value : editor.storage.markdown?.getMarkdown() ?? value;
     draftBaseRef.current = value;
     latestDraftRef.current = null; // or an unmount keeps the superseded text as "unsaved changes"
@@ -1185,10 +1206,19 @@ export default function RichTextEditor({
     }
     lockedRef.current = readOnly;
     editor.setEditable(!readOnly, false);
+    // The toolbar and Save are gone, and the editor no longer takes focus.
+    const active = document.activeElement;
+    if (readOnly && !(active instanceof HTMLTextAreaElement) && (!active || active === document.body || containerRef.current?.contains(active))) copyRef.current?.focus();
   }, [readOnly, editor, isEditing, isDirty, exitEdit]);
   const locked = readOnly && isEditing;
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
+  useEffect(() => {
+    if (copied !== "done") return;
+    const timer = setTimeout(() => setCopied(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const copyDraft = async () => {
+    setCopied(null);
     try {
       await navigator.clipboard.writeText(currentMarkdown());
       setCopied("done");
@@ -1407,7 +1437,7 @@ export default function RichTextEditor({
             readOnly={locked}
             caret={sourceCaretRef.current}
             noteClassName="pb-1"
-            className={`${minHeight} bg-sunken border border-info rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+            className={`${minHeight} bg-sunken border ${locked ? "border-line" : "border-info"} rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
           />
         </div>
       ) : (
@@ -1415,7 +1445,8 @@ export default function RichTextEditor({
         editor={editor}
         onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
         className={[
-          "w-full text-sm bg-sunken border border-info rounded-b-lg px-3 py-2",
+          "w-full text-sm bg-sunken border px-3 py-2",
+          locked ? "border-line rounded-lg" : "border-info rounded-b-lg",
           "outline-none",
           minHeight,
           "relative overflow-y-auto resize-y",
@@ -1478,11 +1509,10 @@ export default function RichTextEditor({
         </div>
       )}
 
-      {saveError && !locked && (
-        <p role="alert" data-testid="description-save-error" className="pt-1 text-xs text-danger break-words">
-          {saveError} Your text is kept here.
-        </p>
-      )}
+      {/* Always mounted, so a failure is announced (#3453). */}
+      <p role="alert" data-testid="description-save-error" className={saveError && !locked ? "pt-1 text-xs text-danger break-words" : "sr-only"}>
+        {saveError && !locked ? `${saveError} Your text is kept here.` : null}
+      </p>
 
       {locked && !confirmingDiscard && (
         <div className="flex flex-wrap justify-end items-center gap-3 pt-1">
@@ -1491,7 +1521,7 @@ export default function RichTextEditor({
             {copied === "done" ? "Copied" : copied === "failed" ? "Couldn't copy. Select the text and copy it instead." : null}
           </span>
           <button type="button" onClick={handleCancel} className={SECONDARY_BUTTON}>Discard text</button>
-          <button type="button" onClick={() => void copyDraft()} className={`${PRIMARY_BUTTON} hover:bg-button-primary-hover`}>Copy text</button>
+          <button ref={copyRef} type="button" onClick={() => void copyDraft()} className={`${PRIMARY_BUTTON} hover:bg-button-primary-hover`}>Copy text</button>
         </div>
       )}
 
@@ -1520,7 +1550,7 @@ export default function RichTextEditor({
             aria-disabled={saving || undefined}
             className={`${PRIMARY_BUTTON} ${saving ? "opacity-40 cursor-not-allowed" : "hover:bg-button-primary-hover"}`}
           >
-            {saving ? "Saving…" : saveError ? "Try again" : "Save"}
+            {saveError ? "Try again" : "Save"}
           </button>
         </div>
       )}

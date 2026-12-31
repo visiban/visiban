@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event";
 import RichTextEditor from "../components/Card/RichTextEditor";
 import RichCommentEditor from "../components/Card/RichCommentEditor";
 import { editorWouldLose } from "../components/Card/markdownFidelity";
-import type { CardAttachment } from "../types";
+import CommentEditForm from "../components/Card/CommentEditForm";
+import type { CardAttachment, EffectiveBoardMember } from "../types";
 
 // #3661: Markdown the rich editor cannot hold is edited as plain Markdown, never rewritten. These run
 // the real editor: what it keeps and drops is the thing under test.
@@ -117,6 +118,19 @@ describe("a description the editor cannot keep (#3661)", () => {
     expect(sourceBox()).toHaveValue(TABLE);
     rerender(<RichTextEditor value="text again" onSave={onSave} showActions />);
     await waitFor(() => expect(richBox()).toHaveTextContent("text again"));
+    // Focus was in the editor, so it follows the swap both ways.
+    await waitFor(() => expect(richBox()).toHaveFocus());
+  });
+
+  it("does not take focus from another field when a table arrives from elsewhere", async () => {
+    const { rerender, onSave, user } = await openDescription("text");
+    const other = document.body.appendChild(document.createElement("input"));
+    await waitFor(() => expect(richBox()).toHaveFocus());
+    await user.click(other);
+    rerender(<RichTextEditor value={TABLE} onSave={onSave} showActions />);
+    expect(sourceBox()).toHaveValue(TABLE);
+    expect(other).toHaveFocus();
+    other.remove();
   });
 
   it("puts an uploaded image at the cursor, and its Undo takes the image out", async () => {
@@ -194,16 +208,35 @@ describe("the comment editor shares the rule (#3661)", () => {
     expect(screen.getByTestId("draft").textContent).toBe(`${TABLE}!`);
   });
 
+  it("Escape on the open mention list closes the list, not the comment edit around it", async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    const member = { id: 1, role: "member", user: { id: 9, username: "joan", first_name: "", last_name: "" } } as unknown as EffectiveBoardMember;
+    render(<CommentEditForm initialBody={TABLE} onSave={vi.fn()} onCancel={onCancel} members={[member]} />);
+    await user.keyboard(" @jo");
+    // jsdom has no layout, so the list never leaves its unplaced, hidden state.
+    expect(screen.getByRole("listbox", { hidden: true })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox", { hidden: true })).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it("keeps a pasted table, submits with Enter, and returns to the rich editor once posted", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(<Host initial="" onSubmit={onSubmit} />);
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
     fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE }));
     expect(screen.getByTestId("draft").textContent).toBe(TABLE);
     await user.keyboard("{Enter}");
     expect(onSubmit).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "post" }));
-    expect(richBox()).not.toBeNull();
+    expect(screen.getByTestId(NOTE)).toHaveTextContent("Shift+Enter adds a line.");
+    // A click without a press leaves focus in the field, as posting with Enter does.
+    fireEvent.click(screen.getByRole("button", { name: "post" }));
+    await waitFor(() => expect(richBox()).toHaveFocus());
+    expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();
     expect(screen.queryByTestId(NOTE)).toBeNull();
   });
 });
