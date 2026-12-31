@@ -23,5 +23,10 @@ def with_credentials(providers) -> list:
 
 @register.filter
 def first_invalid_field(form) -> str:
-    """Name of the first visible field with an error, or "" when there is none."""
+    """Name of the first visible field with an error, or "" when there is none.
+
+    Also "" when the form has a form-level error: that box takes focus instead.
+    """
+    if form.non_field_errors():
+        return ""
     return next((field.name for field in form.visible_fields() if field.errors), "")

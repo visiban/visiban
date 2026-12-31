@@ -348,6 +348,13 @@ class ProviderSignInThrottle(FailOpenOnCacheOutageMixin, SimpleRateThrottle):
 
     scope = "provider_sign_in"
 
+    def allow_request(self, request, view):
+        # Only a start (POST) spends the allowance. DRF runs throttles before it
+        # answers 405, so other methods would otherwise count against it.
+        if request.method != "POST":
+            return True
+        return super().allow_request(request, view)
+
     def get_cache_key(self, request, view):
         return self.cache_format % {
             "scope": self.scope,

@@ -169,7 +169,7 @@ class PageContentTests(PageTestCase):
         self.assertIn("<title>Error: Confirm your password - Visiban</title>", " ".join(body.split()))
         self.assertIn('aria-invalid="true" aria-describedby="id_password_error"', " ".join(body.split()))
         self.assertIn('id="id_password_error"', body)
-        self.assertIn("autofocus", body)
+        self.assertEqual(body.count("autofocus"), 1)
         self.assertNotIn("wrong-guess-1", body)
 
     def test_continue_page_signed_out(self):
@@ -213,6 +213,7 @@ class PageContentTests(PageTestCase):
     def test_sign_in(self):
         body = self.page(self.client.get("/accounts/login/?next=/accounts/email/"), heading="Sign in to Visiban")
         self.assertIn("Username or email", body)
+        self.assertIn(">Remember me</label>", body)
         self.assertIn('autocomplete="username"', body)
         self.assertIn('name="next" value="/accounts/email/"', body)
         links = self.links(body)
@@ -231,11 +232,14 @@ class PageContentTests(PageTestCase):
         body = self.page(self.client.post("/accounts/login/", {"login": "kimcard", "password": "wrong-guess-1"}))
         self.assertIn("Error: Sign in to Visiban", " ".join(body.split()))
         self.assertIn('value="kimcard"', body)
+        self.assertIn('<div class="alert alert-error" tabindex="-1" autofocus>', body)
+        self.assertEqual(body.count("autofocus"), 1)
         self.assertNotIn("wrong-guess-1", body)
 
     def test_sign_up_with_mismatched_passwords(self):
         body = self.page(self.client.get("/accounts/signup/"), heading="Create your account")
         self.assertEqual(self.links(body), {"Back to sign in": f"{APP}/"})
+        self.assertIn('<label for="id_email">Email address</label>', body)
         response = self.client.post(
             "/accounts/signup/", {"email": "new.card@example.com", "password1": PASSWORD, "password2": "x" + PASSWORD}
         )

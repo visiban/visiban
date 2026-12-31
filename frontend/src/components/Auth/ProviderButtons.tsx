@@ -25,13 +25,17 @@ export default function ProviderButtons({ providers, only, pendingId, onSelect }
       {ids.map((id) => {
         const pending = pendingId === id;
         const state = pending ? "cursor-progress" : pendingId ? "opacity-40 cursor-not-allowed" : "";
+        // No hover fill while a start is pending: the buttons don't act.
+        const brand = pendingId
+          ? PROVIDER_META[id].buttonClassName.split(" ").filter((c) => !c.includes("hover:bg-")).join(" ")
+          : PROVIDER_META[id].buttonClassName;
         return (
           <button
             key={id}
             type="button"
             aria-disabled={pendingId ? true : undefined}
             onClick={() => onSelect(id)}
-            className={`${CLASSES} ${PROVIDER_META[id].buttonClassName} ${state}`}
+            className={`${CLASSES} ${brand} ${state}`}
           >
             {id === "oidc" && !only ? null : <ProviderIcon id={id} className="w-5 h-5 shrink-0" />}
             <span className="min-w-0">{pending ? `Opening ${nameOf(id)}…` : `Continue with ${nameOf(id)}`}</span>

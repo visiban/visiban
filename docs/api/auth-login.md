@@ -63,16 +63,16 @@ Starts a sign-in with a provider and returns the provider's URL. Navigate the br
 
 | Status | Meaning |
 |---|---|
-| `400 Bad Request` | `invite_token` is not a string or is too long, or the body is not a JSON object |
+| `400 Bad Request` | `invite_token` is not a string or is too long (the error is keyed `invite_token`), or the body is not a JSON object (`detail`) |
 | `403 Forbidden` | The CSRF token is missing or wrong, the origin isn't trusted, or the site is a read-only demo (`code: "demo_read_only"`) |
-| `404 Not Found` | The provider is unknown, or isn't configured on this instance |
+| `404 Not Found` | The provider is unknown, or isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
 | `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope) |
-| `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC provider can't be reached |
+| `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC discovery document couldn't be fetched or is missing an endpoint: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
 **Yes, but:**
 
 - **The invite isn't checked here.** An unknown, used or expired token still answers `200`. The callback decides, and redirects with an [`auth_error`](#auth-error-redirects).
-- **The pending invite follows the sign-in that is starting.** A start without `invite_token` leaves no invite pending.
+- **The pending invite follows the sign-in that is starting.** A start without `invite_token` leaves no invite pending. A start that is refused or fails leaves the pending invite as it was.
 - **Only the same browser can finish.** The sign-in state is kept in its session, so send the request with credentials (cookies).
 - **During maintenance mode** this endpoint keeps working, so an admin who only signs in with a provider can get back in.
 - `/accounts/<provider>/login/` stays available, and the callback URLs registered with your providers don't change.

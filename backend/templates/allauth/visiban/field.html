@@ -5,9 +5,9 @@ One labeled input. Expects `field`; optional `label` and `first_invalid`
 {% with type=field.field.widget.input_type attrs=field.field.widget.attrs %}
 <div class="field{% if type == 'checkbox' %} check{% endif %}">
   {% if type == "checkbox" %}
-    <label for="{{ field.id_for_label }}"><input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}"{% if field.value %} checked{% endif %}>{{ field.label }}</label>
+    <label for="{{ field.id_for_label }}"><input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}"{% if field.value %} checked{% endif %}>{% if field.name == "remember" %}Remember me{% else %}{{ field.label }}{% endif %}</label>
   {% elif type %}
-    <label for="{{ field.id_for_label }}">{% if field.name == "login" %}Username or email{% else %}{% firstof label field.label %}{% endif %}</label>
+    <label for="{{ field.id_for_label }}">{% if field.name == "login" %}Username or email{% elif field.name == "email" %}Email address{% else %}{% firstof label field.label %}{% endif %}</label>
     <input type="{{ type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
            {% if field.name == "login" %}autocomplete="username"{% elif attrs.autocomplete %}autocomplete="{{ attrs.autocomplete }}"{% endif %}
            {% if attrs.maxlength %}maxlength="{{ attrs.maxlength }}"{% endif %}

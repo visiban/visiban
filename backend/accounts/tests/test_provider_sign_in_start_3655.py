@@ -196,6 +196,13 @@ class ProviderSignInThrottleTests(StartTestCase):
             self.assertEqual(self.start().status_code, 429)
             self.assertEqual(self.start(REMOTE_ADDR="203.0.113.9").status_code, 200)
 
+    def test_only_a_post_spends_the_allowance(self):
+        with mock.patch.dict(ProviderSignInThrottle.THROTTLE_RATES, {"provider_sign_in": "20/min"}):
+            for _ in range(21):
+                self.assertEqual(self.client.get(start_url("github")).status_code, 405)
+            self.assertEqual([self.start().status_code for _ in range(20)], [200] * 20)
+            self.assertEqual(self.start().status_code, 429)
+
 
 @override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, CSRF_TRUSTED_ORIGINS=[SPA_ORIGIN])
 class ProviderSignInCsrfTests(StartTestCase):

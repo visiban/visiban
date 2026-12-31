@@ -90,7 +90,9 @@ describe.each([
     const start = deferredStart()
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Continue with GitHub' }))
+    const github = await screen.findByRole('button', { name: 'Continue with GitHub' })
+    expect(github.className).toContain('hover:bg-')
+    await user.click(github)
 
     const pressed = button('Opening GitHub…')
     expect(pressed).toHaveFocus()
@@ -103,6 +105,9 @@ describe.each([
       expect(button(other)).toHaveAttribute('aria-disabled', 'true')
       expect(button(other)).not.toBeDisabled()
       expect(button(other)).toHaveClass('opacity-40', 'cursor-not-allowed')
+    }
+    for (const any of ['Opening GitHub…', 'Continue with Okta', 'Continue with Google']) {
+      expect(button(any).className).not.toContain('hover:bg-')
     }
     expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Opening GitHub…')
 

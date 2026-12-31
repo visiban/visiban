@@ -37,7 +37,7 @@ export async function startProviderLogin(
  * For an account with a password, the backend first sends the browser to
  * allauth's password confirmation page, then its Continue page, and the user
  * goes through the provider a second time (no second Connect click). Those
- * pages are served by the backend and are unbranded.
+ * pages are served by the backend, from `backend/templates/`.
  *
  * Rejects when the start fails (the caller shows the error) or when the
  * answer is not an http(s) URL, so a `javascript:` value is never navigated.

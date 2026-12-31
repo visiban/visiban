@@ -175,10 +175,11 @@ A focusable child inside a clipping parent (`truncate`, `overflow-hidden`) needs
 
 Top chrome, the board toolbar, the app drawer, Home, search, the command palette and shortcuts.
 
-- **In-app help links (#2589)** — Docs links render only through `HelpLink` keyed by a `help/topics.ts` topic; never a hand-written docs URL. → `frontend/ui-conventions/shell-and-navigation.md`
+- **In-app help links (#2589)** — Docs links only via `HelpLink` + a `help/topics.ts` topic. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Shared page layouts and parts (#2475)** — Import layouts, parts and button classes from `components/Page`; never restate them. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Home status page (#2474)** — Home (`Dashboard.tsx`) is the reference Overview page; stale and blocked counts are live for every board, with one freshness line (#3186). → `frontend/ui-conventions/shell-and-navigation.md`
-- **Groups browser: tree rows and list-plus-panel (#3029)** — Row controls: tab-skipped pointer shortcuts with keyboard twins and inset rings; context rows `opacity-75`; panel stacks full width below `lg`. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Server-rendered account pages** — `backend/templates/` copies in hex. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Home status page (#2474)** — Home (`Dashboard.tsx`) is the reference Overview page; stale/blocked counts are live, one freshness line (#3186). → `frontend/ui-conventions/shell-and-navigation.md`
+- **Groups browser: tree rows and list-plus-panel (#3029)** — Tab-skipped row shortcuts with keyboard twins, inset rings; context rows `opacity-75`; panel stacks below `lg`. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Sidebar and tab navigation** — Page sidebar section buttons carry the focus ring and `aria-current` on the active item. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Top chrome — two-row composition** — Keep the two-row chrome skeleton and its landmarks on every route; features land inside the rows. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Board navigation bar** — the header row (Live, Activity, Board actions) and the measured toolbar row (give-way, tabs fold): controls, menus and order. → `frontend/ui-conventions/shell-and-navigation.md`
