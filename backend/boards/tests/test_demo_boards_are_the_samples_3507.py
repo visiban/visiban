@@ -1151,6 +1151,7 @@ class SampleIsTheBoardLessItsLinksTests(SimpleTestCase):
             (connected.OVERLAY, "Grid telemetry observability", "Deal value"),
         })
 
+    @pytest.mark.repo_files
     def test_only_the_generic_cast_appears(self):
         for name in SPECS:
             sample_id = ID_BY_NAME[name]

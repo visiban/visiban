@@ -20,11 +20,14 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
 from django.test import SimpleTestCase
 from django.urls import resolve
 
 from boards.services.analytics_admission import ANALYTICS_PROCESS_ACTIONS, ANALYTICS_PROCESS_PATH_REGEX
 from boards.views import BoardViewSet
+
+pytestmark = pytest.mark.repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_TEMPLATES = (REPO_ROOT / "nginx" / "app.conf.template", REPO_ROOT / "nginx" / "app-http.conf.template")

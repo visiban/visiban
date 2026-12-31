@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
@@ -30,6 +31,7 @@ def _columns(board):
     return Command()._create_columns(board)
 
 
+@pytest.mark.repo_files
 @override_settings(REST_FRAMEWORK_THROTTLE_ENABLED=False)
 class GroupAndFlowReadFixtureTests(APITestCase):
     @classmethod

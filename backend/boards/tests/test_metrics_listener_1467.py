@@ -12,6 +12,7 @@ import threading
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
@@ -287,6 +288,7 @@ class ServerProcessTests(SimpleTestCase):
                 self.assertNotIn("sentinel-short", result.stderr)
 
 
+@pytest.mark.repo_files
 class PublicProxyTests(SimpleTestCase):
     """No shipped nginx configuration sends /metrics, or the port, to the backend."""
 

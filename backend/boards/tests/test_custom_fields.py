@@ -22,6 +22,7 @@ import io
 import json
 from unittest.mock import patch
 
+import pytest
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection
 from django.test import TestCase
@@ -2528,6 +2529,7 @@ class CustomFieldChoiceColorTests(CustomFieldTestBase):
         self.assertEqual(rows[1][rows[0].index("Custom: Severity")], "High")
 
 
+@pytest.mark.repo_files
 class ChoiceColorKeyParityTests(TestCase):
     """The backend allowlist and the frontend palette must name the same keys,
     in the same order (#1391). A key the server accepts but the frontend cannot

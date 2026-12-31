@@ -7,6 +7,7 @@ from io import StringIO
 from pathlib import Path
 from unittest import skipUnless
 
+import pytest
 from django.core.management import call_command
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
@@ -51,6 +52,7 @@ class _World:
         return (client or self.client).post(_url(board or self.board), body, format="json")
 
 
+@pytest.mark.repo_files
 class SharedCaseTableTests(TestCase):
     """The Python twin answers every row of the table the TS rule also reads."""
 

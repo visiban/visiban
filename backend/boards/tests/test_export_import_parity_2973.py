@@ -19,6 +19,7 @@ import os
 import re
 from pathlib import Path
 
+import pytest
 from django.apps import apps
 from django.core.cache import cache
 from django.test import TestCase
@@ -521,6 +522,7 @@ class RegistryCoverageTests(TestCase):
         trimmed = {k: v for k, v in reg.EXEMPT_FOREIGN_MODELS.items() if k != "webhooks.WebhookSubscription"}
         self.assertEqual(_unclassified_foreign(_foreign_models(), trimmed), {"webhooks.WebhookSubscription"})
 
+    @pytest.mark.repo_files
     def test_suppression_script_scans_the_registry(self):
         script = (Path(__file__).resolve().parents[3] / "scripts" / "check-suppression-issues.sh").read_text()
         scan = re.search(r'^SCAN_PATHS="([^"]*)"', script, re.M)
