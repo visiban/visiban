@@ -300,6 +300,25 @@ class ProviderSignInInviteCallbackTests(InviteFixture, StartTestCase):
                 self.link.refresh_from_db()
                 self.assertIsNotNone(self.link.used_at)
 
+    def test_a_second_try_with_the_same_invite_is_accepted(self):
+        """The first try was left at the provider; the login page sends the invite again."""
+        raw = self.make_invite("site")
+        for _ in range(2):
+            self.assertEqual(self.start("google", body={"invite_token": raw}).status_code, 200)
+        payload = {"sub": "g-2", "email": "retry@example.com", "email_verified": True, "name": "New Person"}
+        self.assertNotIn("auth_error", callback(self.client, "google", payload)["Location"])
+        self.assertTrue(User.objects.filter(email="retry@example.com").exists())
+
+    def test_an_existing_account_signs_in_and_leaves_the_invite_unused(self):
+        user = User.objects.create_user(username="maya", password="p", email="maya@example.com")
+        SocialAccount.objects.create(user=user, provider="google", uid="g-maya")
+        self.start("google", body={"invite_token": self.make_invite("site")})
+        payload = {"sub": "g-maya", "email": user.email, "email_verified": True, "name": "Maya"}
+        self.assertNotIn("auth_error", callback(self.client, "google", payload)["Location"])
+        self.assertEqual(self.client.session.get("_auth_user_id"), str(user.pk))
+        self.link.refresh_from_db()
+        self.assertEqual((self.link.used_at, self.link.use_count), (None, 0))
+
     def test_without_an_invite_the_callback_refuses(self):
         self.start("google", body={"invite_token": self.make_invite("site")})
         self.start("google")

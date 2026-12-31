@@ -168,13 +168,15 @@ export default function LoginPage({ onLogin }: Props) {
 
   const labelFor = (id: string) => providerLabel(id, providers?.oidc_name);
 
-  // The invite goes along only when creating an account; signing in to an existing one never reads it.
+  // Whatever invite this tab holds goes along, on either form: a canceled or failed first try comes
+  // back to Sign in, and a start without it would leave none pending. An existing account never uses it.
   const startOAuth = (provider: ProviderId) => {
     setError(null);
     setOauthError(null);
     setDemoError(null);
-    const inviteToken = mode === "register" && hasInviteToken ? sessionStorage.getItem("invite_token") : null;
-    providerStart.start(provider, inviteToken ?? undefined);
+    // JoinPage's provider buttons keep a group or board invite as pendingJoinToken only.
+    const inviteToken = sessionStorage.getItem("invite_token") || sessionStorage.getItem("pendingJoinToken");
+    providerStart.start(provider, inviteToken || undefined);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

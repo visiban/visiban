@@ -252,7 +252,7 @@ describe('login page', () => {
     expect(screen.queryByTestId('auth-error')).not.toBeInTheDocument()
   })
 
-  it('the single button of "You already have an account" starts the same way, without an invite', async () => {
+  it('the single button of "You already have an account" starts the same way, invite included', async () => {
     sessionStorage.setItem('invite_token', 'vbnl_abc')
     mockStart.mockRejectedValueOnce(http(502)).mockResolvedValueOnce(URL_OK)
     const user = userEvent.setup()
@@ -261,8 +261,43 @@ describe('login page', () => {
     expect(await screen.findByTestId('auth-error')).toHaveTextContent("Couldn't reach GitHub.")
     await user.click(button('Continue with GitHub'))
     await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_OK.authorization_url))
-    expect(mockStart).toHaveBeenLastCalledWith('github', undefined)
+    expect(mockStart).toHaveBeenLastCalledWith('github', 'vbnl_abc')
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  })
+})
+
+describe('trying again after the provider is canceled or fails', () => {
+  const press = async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+  }
+
+  it('sends the invite from the invite link again, from Sign in', async () => {
+    mockStart.mockResolvedValue(URL_OK)
+    const invitePage = renderJoin('vbng_emailed')
+    await press()
+    invitePage.unmount()
+    renderLogin('/?auth_error=oauth_failed')
+    await press()
+    expect(screen.getByLabelText('Username or email')).toBeInTheDocument()
+    expect(mockStart.mock.calls).toEqual([['google', 'vbng_emailed'], ['google', 'vbng_emailed']])
+  })
+
+  it('sends none when the tab holds no invite', async () => {
+    deferredStart()
+    renderLogin('/?auth_error=oauth_failed')
+    await press()
+    expect(mockStart).toHaveBeenCalledExactlyOnceWith('google', undefined)
+  })
+
+  it('sends none after the invite was refused', async () => {
+    sessionStorage.setItem('invite_token', 'vbnl_abc')
+    deferredStart()
+    renderLogin('/?auth_error=invite_used')
+    await screen.findByTestId('auth-error')
+    await press()
+    expect(mockStart).toHaveBeenCalledExactlyOnceWith('google', undefined)
+    expect(sessionStorage.getItem('invite_token')).toBeNull()
   })
 })
 

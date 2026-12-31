@@ -322,7 +322,7 @@ describe('LoginPage', () => {
 
     it.each([
       ['sends the invite in register mode', { authMode: 'register' }, 'vbnl_test_token_123', 'vbnl_test_token_123'],
-      ['sends none in login mode', undefined, 'vbnl_test_token_123', undefined],
+      ['sends the invite in login mode too', undefined, 'vbnl_test_token_123', 'vbnl_test_token_123'],
       ['sends none when there is no invite', { authMode: 'register' }, null, undefined],
     ])('%s', async (_name, state, stored, sent) => {
       mockGetAuthProviders.mockResolvedValue(google)

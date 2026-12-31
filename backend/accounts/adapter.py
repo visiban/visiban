@@ -982,9 +982,10 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         Either ``account_exists*`` outcome stashes the attempted provider so
         the SPA can offer to connect it once the user has proven they own the
         account (``social_connect.stash_pending_connect``). The pending invite
-        token (``PENDING_INVITE_SESSION_KEY``) is deliberately left in the
-        session, and the SPA keeps its own invite/join state, so an
-        in-flight invite survives the detour through the login page.
+        token (``PENDING_INVITE_SESSION_KEY``) is left in the session here.
+        The next provider start replaces it with the one that start carries
+        (``set_pending_invite``): the SPA keeps the invite in the tab and sends
+        it again from the login page, so it survives that detour.
         """
         from .social_connect import find_accounts_for_email, stash_pending_connect
 
