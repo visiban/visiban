@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
+from accounts.email_confirmation import parse_email_verification as _parse_email_verification
 from visiban import metrics_listener as _metrics_listener
 from visiban.cookie_domain import DEFAULT_CSRF_COOKIE_NAME as _DEFAULT_CSRF_COOKIE_NAME
 from visiban.cookie_domain import SHARED_CSRF_COOKIE_NAME as _SHARED_CSRF_COOKIE_NAME
@@ -1040,7 +1041,8 @@ REST_FRAMEWORK = {
         # operator-level observability and consistency with the rest of the auth surface.
         "verify_email": "9999/hour" if DEBUG else "20/hour",
         # Resend verification email (#1552): each call can send a message, so
-        # the ceiling sits between password_reset and verify_email.
+        # the ceiling sits between password_reset and verify_email. The limits
+        # per address are in accounts/confirmation_mail.py (#3647).
         "resend_email": "9999/hour" if DEBUG else "10/hour",
         # Login: defense-in-depth ceiling applied alongside the allauth
         # ACCOUNT_RATE_LIMITS gate below — itself two rates: 10 failed
@@ -1330,7 +1332,13 @@ ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "accounts.tokens.VisibanPasswordResetTo
 # Warn operators still setting the pre-1.1 ACCOUNT_EMAIL_VERIFICATION alias —
 # it is no longer read, so it silently has no effect (#894, #1047).
 _warn_deprecated_env_alias("ACCOUNT_EMAIL_VERIFICATION", "EMAIL_VERIFICATION", removed=True)
-ACCOUNT_EMAIL_VERIFICATION = env("EMAIL_VERIFICATION", default="optional")
+# None (unset or blank) means the "Require email confirmation" site setting
+# decides (#3647). Read the mode with accounts.email_confirmation, never from
+# here; allauth and dj-rest-auth go through the getter below.
+ACCOUNT_EMAIL_VERIFICATION = _parse_email_verification(
+    env("EMAIL_VERIFICATION", default=""), name="EMAIL_VERIFICATION"
+)
+ALLAUTH_SETTING_GETTER = "accounts.email_confirmation.allauth_setting"
 ACCOUNT_LOGIN_METHODS = {"username", "email"}
 # Password login accepts a username or an email address (#1206) — the SPA form
 # has always said "Username or email". ModelBackend stays first and stays listed:
@@ -1867,6 +1875,10 @@ try:
 except ModuleNotFoundError as exc:
     if not enterprise_module_missing(exc, "enterprise.settings"):
         raise
+
+# Checked again after the enterprise import, which may set it: a mistyped value
+# stops startup whoever set it.
+ACCOUNT_EMAIL_VERIFICATION = _parse_email_verification(ACCOUNT_EMAIL_VERIFICATION)
 
 # After the enterprise import, so a replaced LOGGING still gets the operator's
 # chosen format. With LOG_FORMAT=text this returns LOGGING itself.

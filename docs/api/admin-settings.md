@@ -24,7 +24,10 @@ Return the current instance-wide settings.
   "maintenance_expected_end_at": null,
   "pat_max_lifetime_days": null,
   "pat_default_lifetime_days": null,
-  "docs_base_url": null
+  "docs_base_url": null,
+  "require_email_confirmation": false,
+  "email_confirmation_mode": "optional",
+  "email_confirmation_source": "default"
 }
 ```
 
@@ -39,6 +42,9 @@ Return the current instance-wide settings.
 | `pat_max_lifetime_days` | integer\|null | *(1.3+)* Maximum lifetime of a new personal access token, in days (1-365). |
 | `pat_default_lifetime_days` | integer\|null | *(1.3+)* Expiry the token form pre-fills, in days from today (1-365). |
 | `docs_base_url` | string\|null | *(1.3+)* Base address the in-app help links open, at most 500 characters. |
+| `require_email_confirmation` | boolean | *(1.3+)* Whether people must [confirm their email address](../administration/authentication.md#require-email-confirmation) before signing in. Always the value in effect. |
+| `email_confirmation_mode` | `"none"` / `"optional"` / `"mandatory"` | *(1.3+)* Read-only. The confirmation mode in effect. |
+| `email_confirmation_source` | `"environment"` / `"stored"` / `"default"` | *(1.3+)* Read-only. Where the mode comes from: the `EMAIL_VERIFICATION` variable, this setting, or neither because nobody has decided. |
 
 **Yes, but:**
 
@@ -76,8 +82,63 @@ A `PATCH` that sends `null` for `pat_max_lifetime_days`, `pat_default_lifetime_d
 Out-of-range values (below 1, above 365) return `400` keyed by the field.
 
 Every change to `registration_mode`, `uploads_enabled`, `maintenance_mode`,
-`maintenance_message`, `maintenance_scheduled_start_at`, `maintenance_expected_end_at`, `pat_max_lifetime_days`, `pat_default_lifetime_days` and `docs_base_url` is recorded in the [action log](admin-action-log.md#action-log). Submitting a field with
+`maintenance_message`, `maintenance_scheduled_start_at`, `maintenance_expected_end_at`, `pat_max_lifetime_days`, `pat_default_lifetime_days`, `docs_base_url` and `require_email_confirmation` is recorded in the [action log](admin-action-log.md#action-log). Submitting a field with
 the value it already holds is not a change and records nothing.
+
+**`require_email_confirmation`** *(1.3+)*: a refused value returns `400` with `{"require_email_confirmation": ["..."]}`.
+
+- **Turning it on** is refused while the caller's own email address isn't confirmed or email isn't set up. Sending `true` when the setting is already on changes nothing and is accepted.
+- **With `EMAIL_VERIFICATION` set on the server,** only the value in effect is accepted, and it isn't stored. The other value, `true` or `false`, is refused.
+- **Without the variable,** `false` is always accepted. Sending it while the source is `default` counts as a decision: the source becomes `stored`.
+- **`null`** returns `400`.
+
+### Email confirmation
+
+> **Added in 1.3**
+
+#### `GET /api/v1/admin/settings/email-confirmation/`
+What turning `require_email_confirmation` on would do. Site admin only.
+
+**Response**
+```json
+{
+  "own_email_confirmed": false,
+  "mail_available": true,
+  "link_requested": false,
+  "unconfirmed_active_users": 12,
+  "unconfirmed_site_admins": 1,
+  "active_users_without_email": 2,
+  "blocked_reason": "own_email_unconfirmed"
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `own_email_confirmed` | boolean | Whether the caller's own account email is confirmed |
+| `mail_available` | boolean | Whether email is set up. The mail server isn't contacted |
+| `link_requested` | boolean | Whether opening the link the caller asked for will turn the setting on |
+| `unconfirmed_active_users` | integer | Active accounts with an address that isn't confirmed |
+| `unconfirmed_site_admins` | integer | The site admins among them |
+| `active_users_without_email` | integer | Active accounts with no address. Not part of the two counts above |
+| `blocked_reason` | string / null | Why the caller can't turn the setting on now: `pinned` (`EMAIL_VERIFICATION` is set), `demo_mode`, `mail_unavailable` or `own_email_unconfirmed`. The first that applies, in that order. `null` when nothing is in the way. New values may be added |
+
+#### `POST /api/v1/admin/settings/email-confirmation/send-link/`
+Email the caller a link that confirms their own account email. No request body: the address is never taken from the request.
+
+**Permission:** site admin, signed in with a session. A token gets `403 Forbidden`.
+
+**Response** `200 OK`
+```json
+{ "detail": "We sent a confirmation link to your email address.", "turns_on_setting": true }
+```
+
+`turns_on_setting` is `true` when nobody has decided the setting yet. Opening the link then [turns it on](../administration/authentication.md#new-installs-turn-it-on-with-a-confirmation-link). Otherwise the link only confirms the address.
+
+| Error | When |
+|---|---|
+| `409 Conflict` | `{"code": "...", "detail": "..."}` with `already_confirmed`, `no_email`, `mail_unavailable`, or `email_in_use` (another account has confirmed the address) |
+| `429 Too Many Requests` | `code` `cooldown`: a link was sent less than 3 minutes ago, or 5 in the last hour. `Retry-After` holds the longest wait in seconds |
+| `502 Bad Gateway` | `code` `send_failed`: the mail server didn't accept the message |
 
 ---
 

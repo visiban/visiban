@@ -361,9 +361,12 @@ check_secret_rotation_reaches_migrate() {
 # The backward list is deliberately short and explicit rather than derived from
 # settings.py: most env vars settings.py reads are legitimately not chart-
 # exposed, so a derived list would be all false positives and would be silenced.
+#
+# EMAIL_VERIFICATION is not listed: the chart leaves it out unless the value is
+# set, and section 17c checks both that and the wiring (#3647).
 REQUIRED_ENV=(
   DJANGO_SECRET_KEY DATABASE_URL ALLOWED_HOSTS REDIS_URL REDIS_CACHE_URL
-  EMAIL_BACKEND DEFAULT_FROM_EMAIL EMAIL_VERIFICATION
+  EMAIL_BACKEND DEFAULT_FROM_EMAIL
   FRONTEND_URL SITE_DOMAIN
 )
 
@@ -2511,6 +2514,31 @@ check_pat_refuse_legacy_tokens() {
   [ "$bad" -eq 0 ] && pass "PAT_REFUSE_LEGACY_TOKENS is absent when backend.settings.patRefuseLegacyTokens is null, and renders true or false in the backend container when set"
 }
 
+# 17c. An EMAIL_VERIFICATION variable makes the site admin switch "Require email
+# confirmation" read-only, so the default render must not have one (#3647). The
+# shipped production, development and demo values set the mode on purpose.
+check_email_verification() {
+  section "17c. EMAIL_VERIFICATION is absent by default and renders when set (#3647)"
+  local got bad=0 value
+  got="$(backend_env_value EMAIL_VERIFICATION)"
+  if [ -n "$got" ]; then
+    fail "EMAIL_VERIFICATION renders by default, which makes the site admin switch read-only: $got"; bad=1
+  fi
+  for value in optional mandatory none; do
+    got="$(backend_env_value EMAIL_VERIFICATION --set "backend.settings.emailVerification=$value")"
+    if ! grep -qE "^deployment/backend=$value\$" <<< "$got"; then
+      fail "backend.settings.emailVerification=$value: the backend container does not get EMAIL_VERIFICATION=$value: ${got:-<none>}"; bad=1
+    fi
+  done
+  for value in prod:mandatory dev:none demo:none; do
+    got="$(yq '.backend.settings.emailVerification' "$CHART_UNDER_TEST/values-${value%%:*}.yaml")"
+    if [ "$got" != "${value#*:}" ]; then
+      fail "values-${value%%:*}.yaml sets emailVerification to '$got', expected '${value#*:}'"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "EMAIL_VERIFICATION is absent by default, renders when backend.settings.emailVerification is set, and the shipped values files set it"
+}
+
 # ---------------------------------------------------------------------------
 # 17d. CSRF_COOKIE_DOMAIN passes through only when set (#3579).
 # ---------------------------------------------------------------------------
@@ -2780,6 +2808,7 @@ run_all_checks() {
   check_num_proxies_default
   check_feature_flags
   check_pat_refuse_legacy_tokens
+  check_email_verification
   check_csrf_cookie_domain
   check_secure_hsts_seconds
   check_db_pool

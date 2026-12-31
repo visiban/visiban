@@ -188,8 +188,11 @@ backend:
     # e.g. "accounts.W002". Empty (default) silences nothing. With --set,
     # escape commas (a\,b) or use a values file: Helm splits --set on commas.
     silencedSystemChecks: ""
-    # Email verification mode — "optional", "mandatory", or "none".
-    emailVerification: "optional"
+    # Email confirmation mode: "optional", "mandatory" or "none". Setting one fixes
+    # it for the install and makes the site admin switch "Require email
+    # confirmation" read-only. Empty (default) leaves the choice to that switch,
+    # which starts off and then works like "optional" (#3647).
+    emailVerification: ""
     # Maximum accepted upload size, in bytes (attachments; a native board import
     # accepts the larger of this and importMaxSizeBytes, #3166).
     # Wired to MAX_UPLOAD_SIZE_BYTES. The frontend nginx client_max_body_size

@@ -237,7 +237,7 @@ This is accepted under the endpoint's token-as-capability model: a token holder 
 
 - **`404 Not Found`:** invalid or revoked token.
 - **`404 Not Found`, *(1.2+)*:** the link's creator is no longer an active admin of the group (deactivated, removed, demoted or deleted). It is the same response, with no reason given.
-- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed).
+- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed). A member of the group gets neither for a single-use link that is already used: it still opens the group for them, past its expiry too.
 - **`429 Too Many Requests`:** `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, is spent).
 
 A link with a gone creator is `404` whatever its other state, even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder.
@@ -257,7 +257,7 @@ Join the group with the role configured on the invite link. Requires authenticat
 
 An emailed link (`delivery: "email"`) works only for an account with the address it was sent to. Otherwise the response is `403 {"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`, nothing is written, and the link is not consumed.
 
-- The same address rules apply as for [board invites](boards.md#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless `EMAIL_VERIFICATION=mandatory`, ignoring case.
+- The same address rules apply as for [board invites](boards.md#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless [email confirmation is required](../administration/authentication.md#require-email-confirmation), ignoring case.
 - Shareable links and emailed links sent before upgrading to 1.2 are not checked.
 - Only a keyed fingerprint of the address is stored, and it is never returned.
 
@@ -298,7 +298,7 @@ Nothing is written and the invite is left unconsumed, so a single-use link stays
 - **`401 Unauthorized`:** not authenticated.
 - **`404 Not Found`:** invalid or revoked token.
 - **`404 Not Found`:** the link's creator is no longer an active admin of the group (deactivated, removed, demoted or deleted). It is the same response, with no reason given.
-- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member).
+- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member). A member of the group gets neither for a single-use link that is already used, even past its expiry.
 - **`429 Too Many Requests`:** `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, shared with the preview above and the board join endpoints, is spent).
 
 A link with a gone creator is `404` whatever its other state, even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder.

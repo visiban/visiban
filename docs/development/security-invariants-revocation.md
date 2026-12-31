@@ -485,15 +485,15 @@ access described in Rule 2.
 
 **Account email change:** interactive session.
 
-- Changing the stored address, or requesting a change confirmed from the new mailbox under `EMAIL_VERIFICATION=mandatory`, requires an interactive session.
-- `accounts/credentials.py` `email_change_requires_session` refuses any request that wasn't authenticated by a session (`request_is_interactive_session`, the same positive check as the first-password rule above) with 403 before anything is written, in every `EMAIL_VERIFICATION` mode.
+- Changing the stored address, or requesting a change confirmed from the new mailbox with email confirmation required, requires an interactive session.
+- `accounts/credentials.py` `email_change_requires_session` refuses any request that wasn't authenticated by a session (`request_is_interactive_session`, the same positive check as the first-password rule above) with 403 before anything is written, whether email confirmation is required or not.
 - Omitting `email` or sending the stored value unchanged isn't a change, so token profile edits of other fields still apply (`accounts/tests/test_email_change_session_required.py`).
 
 **Account email change:** account with a usable password.
 
 - On a session, a change also needs the correct `current_password` in the same request (`accounts/credentials.py` `email_change_requires_current_password`).
 - It is checked in `UserSerializer.to_internal_value` before any other email validation, so no "address taken" answer reaches a caller who hasn't given it.
-- A missing or wrong value is a 400 `current_password` error with nothing written, in every `EMAIL_VERIFICATION` mode.
+- A missing or wrong value is a 400 `current_password` error with nothing written, whether email confirmation is required or not.
 - A wrong value draws on the account's allauth `login_failed` budget through `accounts/password_attempts.py`, as at the password-change routes.
 - The accepted password is verified against the stored account: `UserSerializer.update` re-reads the row under `accounts/credentials.py` `lock_user_row`, in the transaction that writes the change.
 - It refuses with the same 400 `current_password` error when the stored password hash is no longer the one that was checked, as Personal Access Token creation does (`accounts/tests/test_email_change_locked_password.py`).
@@ -504,7 +504,7 @@ access described in Rule 2.
 - Instead, on a session, a change needs a recent provider sign-in to the account recorded in that session (`accounts/credentials.py` `email_change_requires_recent_login`, via `session_recently_signed_in_by_provider`).
 - That is the check the first-password rule in the Password change sources row uses, with the same window and the same fail-closed reading (#1932).
 - Without one the change is refused with 403 `{"detail": ..., "code": "recent_login_required"}` (the first-password rule's `code`, which the SPA's Settings page turns into a "sign in again" message).
-- The refusal is in `UserSerializer.to_internal_value`, before any other email validation and with nothing written, in every `EMAIL_VERIFICATION` mode, including the pending-change request under `mandatory`.
+- The refusal is in `UserSerializer.to_internal_value`, before any other email validation and with nothing written, whether email confirmation is required or not, including the pending-change request under `mandatory`.
 - The stored value sent back unchanged isn't a change (`accounts/tests/test_email_change_recent_login.py`).
 - Like the first-password rule it raises the bar for a copied session cookie and isn't a bound on a session holder who first connects a provider identity of their own (see the provider-connect row).
 

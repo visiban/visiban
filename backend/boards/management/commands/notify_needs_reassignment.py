@@ -28,11 +28,11 @@ Usage:
 
 import logging
 
-from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from accounts.email_confirmation import email_confirmation_required
 from accounts.models import User
 from boards.models import Board, Card, Notification
 from boards.notifications_email import (
@@ -168,7 +168,7 @@ class Command(BaseCommand):
             and active[uid].email_notif_card_assigned
             and _address_is_sendable(active[uid].email)
         }
-        if getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") == "mandatory" and recipients:
+        if recipients and email_confirmation_required():
             from allauth.account.models import EmailAddress
 
             # A set of (user id, lowercased address): one membership test per recipient.

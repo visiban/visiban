@@ -1,0 +1,2 @@
+- **Asking for a confirmation link again** (`POST /api/v1/auth/registration/resend-email/`) ignores letter case and also works for accounts an administrator created. An address is sent at most one link every 3 minutes and 5 an hour, and links sent after a correct password are counted separately. (#3647)
+- With email confirmation required, signing in with a linked provider that reports the account's own address as verified now confirms that address, so no link is needed. (#3647)

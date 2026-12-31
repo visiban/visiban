@@ -2911,6 +2911,40 @@ export interface SiteSettings {
   pat_default_lifetime_days: number | null;
   /** 1.3+ (#2604). Docs base URL for the in-app help links, http(s) only; null = unset. */
   docs_base_url: string | null;
+  /** 1.3+ (#3647). Whether people must confirm their email address before signing in; the value in effect. */
+  require_email_confirmation: boolean;
+  /** 1.3+ (#3647). Read-only. The confirmation mode in effect. */
+  email_confirmation_mode: "none" | "optional" | "mandatory";
+  /** 1.3+ (#3647). Read-only. `environment` = fixed by EMAIL_VERIFICATION; `default` = nobody has decided. */
+  email_confirmation_source: "environment" | "stored" | "default";
+}
+
+/** Why "Require email confirmation" can't be turned on now; the first that applies. */
+export type EmailConfirmationBlockedReason = "pinned" | "demo_mode" | "mail_unavailable" | "own_email_unconfirmed";
+
+/** 1.3+ (#3647). GET /admin/settings/email-confirmation/. */
+export interface EmailConfirmationStatus {
+  own_email_confirmed: boolean;
+  mail_available: boolean;
+  /** Opening the link the caller asked for will turn the setting on. */
+  link_requested: boolean;
+  unconfirmed_active_users: number;
+  unconfirmed_site_admins: number;
+  active_users_without_email: number;
+  /** Computed even while the setting is on. */
+  blocked_reason: EmailConfirmationBlockedReason | null;
+}
+
+/** 1.3+ (#3647). POST /admin/settings/email-confirmation/send-link/. */
+export interface ConfirmationLinkSent {
+  detail: string;
+  turns_on_setting: boolean;
+}
+
+/** 1.3+ (#3647). POST /auth/registration/. */
+export interface RegistrationResult {
+  detail?: string;
+  code?: "email_unverified";
 }
 
 /** Which source configures outbound mail. Never a field-level merge of the two. */

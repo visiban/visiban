@@ -194,10 +194,10 @@ Site admins can see and revoke every board's invites, emailed and shareable, und
 **Emailed group and board invites work only for the address they were sent to.** Visiban stores a keyed fingerprint of the address (an HMAC keyed from `DJANGO_SECRET_KEY`), never the address itself, and checks it every time the invite is used:
 
 - **Joining with an existing account:** the account must have the invited address. Capitalization and surrounding spaces don't matter; `+tags` and dots do.
-    - Under `EMAIL_VERIFICATION=mandatory` that means a verified address (a pending, unconfirmed change does not count).
+    - With [email confirmation required](authentication.md#require-email-confirmation) that means a verified address (a pending, unconfirmed change does not count).
     - Under `optional` or `none`, the account's email address also counts; those modes never ask anyone to prove an address, so the check is only as strong as the verification setting.
 - **Creating an account from the invite** (invite-only instances, see above): the sign-up address, or the address the OAuth provider reports, must be the invited one. The new account still goes through the normal email-verification setting.
-- **When the membership starts, with `EMAIL_VERIFICATION=mandatory`:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
+- **When the membership starts, with email confirmation required:** an account created from an emailed group or board invite joins the group or board when the invited address is verified, not at sign-up.
     - Only invites bound to an address that is not yet verified are held. Emailed invites sent before upgrading to 1.2, and sign-ups whose OAuth provider reports the invited address as verified, still join at sign-up.
     - Until then the invite is held for that account: it is not used up and it lists as pending.
     - The person sees the usual "verify your email" step; confirming the invited address adds them with the invite's role and uses up the invite.

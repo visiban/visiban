@@ -239,12 +239,9 @@ def answers_in_use_address_as_new() -> bool:
     existing 400 is kept. This matches allauth's own signup form, which
     only takes this path under mandatory verification as well.
     """
-    from allauth.account import app_settings as allauth_account_settings
+    from .email_confirmation import email_confirmation_required
 
-    return (
-        allauth_account_settings.EMAIL_VERIFICATION
-        == allauth_account_settings.EmailVerificationMethod.MANDATORY
-    )
+    return email_confirmation_required()
 
 
 class UsernameFormatValidator:

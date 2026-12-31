@@ -230,10 +230,15 @@ export function SettingsCard({ title, description, children, id, headingAs, help
  * A 44×26 switch. Saves on change: the caller persists in `onChange`, there is no Save button.
  * On phones the hit area grows to 44×44 around the same track (§ Phone touch targets).
  */
-export function Switch({ checked, onChange, disabled, busy, id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy }: {
+export function Switch({ checked, onChange, disabled, ariaDisabled, busy, id, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  /**
+   * Blocked, but still focusable, so a keyboard or screen reader user reaches the reason in
+   * `aria-describedby` (as `Toggle`'s, #1179). Clicks and keys do nothing.
+   */
+  ariaDisabled?: boolean;
   /** In-flight save: sets `aria-busy` but keeps the switch enabled, so focus is not dropped. */
   busy?: boolean;
   id?: string;
@@ -251,9 +256,10 @@ export function Switch({ checked, onChange, disabled, busy, id, "aria-label": ar
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       disabled={disabled}
+      aria-disabled={ariaDisabled ? true : undefined}
       aria-busy={busy || undefined}
-      onClick={() => onChange(!checked)}
-      className="group/switch relative inline-flex h-[26px] w-11 max-sm:h-11 shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      onClick={() => { if (!ariaDisabled) onChange(!checked); }}
+      className={`group/switch relative inline-flex h-[26px] w-11 max-sm:h-11 shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40${ariaDisabled ? " opacity-40 focus:opacity-100 cursor-not-allowed" : ""}`}
     >
       <span
         className={`relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full border transition-colors group-focus/switch:ring-2 group-focus/switch:ring-primary-emphasis group-focus/switch:ring-offset-1 ring-offset-surface ${
@@ -376,7 +382,7 @@ export function SaveBar({ thing, saveLabel, dirty, saving = false, onDiscard, on
  * the action, both 36px. Danger by default, for a change that removes something; `tone="warning"`
  * for a consequential one that removes nothing.
  */
-export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger" }: {
+export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", onConfirm, onCancel, busy = false, busyLabel, actionTestId, tone = "danger", describedBy }: {
   message: ReactNode;
   actionLabel: string;
   /** The safe escape's label, which takes focus on open ("Keep editing" in a discard prompt, #3115). */
@@ -389,6 +395,8 @@ export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", on
   busy?: boolean;
   /** "warning": the action is consequential but reversible and removes nothing (#2571). */
   tone?: "danger" | "warning";
+  /** Id of the part of `message` that describes the group, when the caller announces the rest itself. */
+  describedBy?: string;
 }) {
   // Non-modal, so no focus trap and no alertdialog role: a labeled group that takes focus on its
   // safe escape (Cancel) when it opens. The caller returns focus to its trigger on cancel.
@@ -397,7 +405,7 @@ export function InlineConfirm({ message, actionLabel, cancelLabel = "Cancel", on
   // The sentence describes the group (#2649), so focus landing on Cancel reads the consequence too.
   const messageId = useId();
   return (
-    <div role="group" aria-label={actionLabel} aria-describedby={messageId} className={`rounded-[10px] border p-3 ${tone === "warning" ? "border-warning/40 bg-warning/10" : "border-danger/40 bg-danger/10"}`}>
+    <div role="group" aria-label={actionLabel} aria-describedby={describedBy ?? messageId} className={`rounded-[10px] border p-3 ${tone === "warning" ? "border-warning/40 bg-warning/10" : "border-danger/40 bg-danger/10"}`}>
       <p id={messageId} className="text-sm text-fg break-words">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}

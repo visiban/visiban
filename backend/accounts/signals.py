@@ -185,9 +185,15 @@ def _connect_user_signals():
             reconcile_addresses_after_email_write,
             send_previous_address_notice,
         )
+        from .email_confirmation_setting import forget_link_request
 
         reconcile_addresses_after_email_write(instance, prior)
+        user_id = instance.pk
+        # The request was for a link to the previous address (#3647). After the
+        # commit, because a settings change locks the settings row first and the
+        # administrator's row second (the log entry's foreign key); robust, because
+        # the address is already changed and must not answer 500.
+        transaction.on_commit(lambda: forget_link_request(user_id), robust=True)
         if not prior:
             return
-        user_id = instance.pk
         transaction.on_commit(lambda: send_previous_address_notice(user_id, prior))

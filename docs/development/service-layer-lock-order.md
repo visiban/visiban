@@ -191,8 +191,8 @@ Concurrent moves queue instead of deadlocking only because every caller takes th
 - The invite-send view sends after its `atomic` block.
 - Registration (`InviteRegisterView.create`) holds the signup address lock and, in invite-only mode, the invite's row locks across account creation, so in both modes allauth's signup confirmation mail is rendered there but sent from `transaction.on_commit` (`accounts/adapter.py` `account_mail_deferred_to_commit`, #1639). A registration that rolls back sends no mail.
 - An email change sends its confirmation and notice mail from `transaction.on_commit`. "Make Primary" defers allauth's own mail with `account_mail_deferred_to_commit`.
-- If the deferred send fails at registration, the account stands (`201`) and the user can ask for the mail again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`, 10 per hour per IP; the SPA has no control for it).
-- **Watch out:** under `EMAIL_VERIFICATION=mandatory` that `201` body still reads "Verification e-mail sent." when the send later fails.
+- If the deferred send fails at registration, the account stands (`201`) and the user can ask for the mail again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`, 10 per hour per IP).
+- **Watch out:** with email confirmation required that `201` body still reads "Verification e-mail sent." when the send later fails.
 
 **Board invites:** no path may lock a board row after it holds a board invite row in the same transaction. The board delete holds the board row and reaches the invite at its collector `DELETE`, so that order would deadlock against it. Invite revokes hold only the invite row and take no board lock (`BoardEvent.board_id` is a plain integer, not a foreign key).
 

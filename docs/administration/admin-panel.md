@@ -29,6 +29,20 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 
 **Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.
 
+### Email confirmation
+
+> **Added in 1.3**
+
+**Require email confirmation** makes people confirm their email address before they can sign in. It is off on a new install.
+
+- **Turning it on** asks first, and shows how many active people haven't confirmed yet, how many of them are site admins, and how many have no email address.
+- **If the switch can't be used,** the note under it says why and what to do next.
+- **On a new install,** select **Send me a confirmation link**. Opening the link confirms your address and turns the setting on. **Keep it off** ends that.
+- **If `EMAIL_VERIFICATION` is set on the server,** the page shows **On** or **Off** and no switch.
+- **Turning it off** is always possible and asks nothing.
+
+See [Require email confirmation](authentication.md#require-email-confirmation) for who is affected and what they have to do.
+
 ### Features
 
 | Toggle | Default | Effect |
@@ -136,7 +150,7 @@ Only site admins see the card. It does not show when the last backup ran, becaus
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address are recorded with the admin who made them and when.
+Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address and to [whether email confirmation is required](authentication.md#require-email-confirmation) are recorded with the admin who made them and when.
 
 **Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log). See [Who turned it on?](maintenance-mode.md#who-turned-it-on-the-action-log) for the incident-retro walkthrough.
 
@@ -452,6 +466,9 @@ python manage.py ensure_site_admin
 
 # List active accounts that share an email address (read-only, 1.3+)
 python manage.py find_shared_email_accounts
+
+# Confirm an account's email address without a link (1.3+)
+python manage.py confirm_account_email <username>
 ```
 
 For Docker:

@@ -271,7 +271,7 @@ export default function App() {
       {/* Public — accessible regardless of auth */}
       <Route path="/join/:token" element={<Titled title="Join"><JoinPage user={user} onLogin={handleLogin} /></Titled>} />
       <Route path="/share/:token" element={<ShareBoardPage />} />
-      <Route path="/confirm-email/:key" element={<Titled title="Confirm email"><ConfirmEmailPage isAuthenticated={!!user} /></Titled>} />
+      <Route path="/confirm-email/:key" element={<Titled title="Confirm email"><ConfirmEmailPage isAuthenticated={!!user} isSiteAdmin={!!user?.is_site_admin} /></Titled>} />
       {/* updateUser, not handleLogin: the OAuth-return effect above then takes the person to the link or
           invite they started from, overriding this redirect home (#1318). */}
       <Route path={WELCOME_PATH} element={user ? <Navigate to="/" replace /> : <Titled title="Welcome"><WelcomePage onLogin={updateUser} /></Titled>} />

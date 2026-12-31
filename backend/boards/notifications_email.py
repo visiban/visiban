@@ -312,11 +312,14 @@ def _unverified_recipient_ids(candidates, *, always=False):
     refusing them unconditionally would make the feature look broken on most
     installs — and the same install already sends password-reset mail to those
     addresses. The install's own policy decides: the gate applies only when the
-    operator set ``EMAIL_VERIFICATION=mandatory``.
+    install requires confirmation (``accounts.email_confirmation``).
     """
-    if not always and getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") != "mandatory":
-        return set()
+    from accounts.email_confirmation import email_confirmation_required
+
+    # Candidates first: reading the policy can cost a query.
     if not candidates:
+        return set()
+    if not always and not email_confirmation_required():
         return set()
     from allauth.account.models import EmailAddress
 

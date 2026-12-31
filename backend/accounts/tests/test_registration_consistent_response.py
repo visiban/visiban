@@ -1,7 +1,7 @@
 """Registration answers an address in use the same way as a new one (#1877).
 
 Under ``EMAIL_VERIFICATION=mandatory`` a new registration is answered
-``201 {"detail": "Verification e-mail sent."}`` and is not signed in. A
+``201 {"detail": "Verification e-mail sent.", "code": "email_unverified"}`` and is not signed in. A
 registration for an address another account already uses now gets that same
 answer: no account is created or changed, and the address is mailed allauth's
 "account already exists" notice in place of a confirmation. This lines REST
@@ -31,7 +31,7 @@ REGISTER_URL = "/api/v1/auth/registration/"
 CURRENT_USER_URL = "/api/v1/auth/user/"
 PASSWORD = "Sup3rS3cr3t!xyz"
 OWNER_PASSWORD = "Own3rS3cr3t!xyz"
-ACCEPTED = {"detail": "Verification e-mail sent."}
+ACCEPTED = {"detail": "Verification e-mail sent.", "code": "email_unverified"}
 
 
 def _set_mode(mode):

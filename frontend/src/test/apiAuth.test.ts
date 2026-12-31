@@ -12,6 +12,7 @@ vi.mock('../api/client', () => ({
 import client from '../api/client'
 import { getCurrentUser, getVersion, updateCurrentUser, logout, login, register, getAuthProviders, changePassword, getSiteConfig, resetSiteConfigShare, listTokens, createToken, revokeToken, getAdminInviteLinks, getAdminInviteLinksPage, createAdminInviteLink, revokeAdminInviteLink, getAdminBoardInviteLinks, revokeAdminBoardInviteLink, deactivateAdminUser, clearAdminUserLockout, getAdminUsers, verifyEmail, cancelPendingEmailChange, resendPendingEmailConfirmation, listConnectedAccounts, disconnectAccount, startConnectedAccount, startProviderSignIn, dismissPendingConnect, completeTour, resetTour, updateDefaultBoard, searchUsers, dismissNotice, updateQuietDefaultsPrefs,
   requestPasswordReset, confirmPasswordReset, chooseUsername, getAdminSettings, patchAdminSettings, getAdminEmailSettings, patchAdminEmailSettings, sendAdminTestEmail, createAdminUser, patchAdminUser, sendAdminInviteEmail,
+  resendRegistrationEmail, getEmailConfirmationStatus, sendOwnConfirmationLink,
 } from '../api/auth'
 
 const mockGet = client.get as ReturnType<typeof vi.fn>
@@ -61,6 +62,23 @@ describe('auth API', () => {
     mockPost.mockResolvedValue({ data: {} })
     await register('a@b.com', 'pass1', 'pass1')
     expect(mockPost).toHaveBeenCalledWith('/api/v1/auth/registration/', { email: 'a@b.com', password1: 'pass1', password2: 'pass1' })
+  })
+
+  it('register returns the answer, so the page can see that no session was made (#3647)', async () => {
+    mockPost.mockResolvedValue({ data: { detail: 'sent', code: 'email_unverified' } })
+    expect(await register('a@b.com', 'pass1', 'pass1')).toEqual({ detail: 'sent', code: 'email_unverified' })
+  })
+
+  it('email confirmation calls use their own endpoints (#3647)', async () => {
+    mockPost.mockResolvedValue({ data: { detail: 'ok', turns_on_setting: true } })
+    // The public answer is dropped: nothing on the page may depend on it.
+    expect(await resendRegistrationEmail('a@b.com')).toBeUndefined()
+    expect(mockPost).toHaveBeenLastCalledWith('/api/v1/auth/registration/resend-email/', { email: 'a@b.com' })
+    expect(await sendOwnConfirmationLink()).toEqual({ detail: 'ok', turns_on_setting: true })
+    expect(mockPost).toHaveBeenLastCalledWith('/api/v1/admin/settings/email-confirmation/send-link/')
+    mockGet.mockResolvedValue({ data: { blocked_reason: null } })
+    expect(await getEmailConfirmationStatus()).toEqual({ blocked_reason: null })
+    expect(mockGet).toHaveBeenLastCalledWith('/api/v1/admin/settings/email-confirmation/')
   })
 
   it('getAuthProviders calls GET /api/auth/providers/', async () => {

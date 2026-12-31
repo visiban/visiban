@@ -3435,7 +3435,10 @@ class JoinGroupView(APIView):
                 {"detail": "This invite link has already been used."},
                 status=status.HTTP_410_GONE,
             )
-        if link.is_expired:
+        # Expiry limits who may still join. A member whose registration or
+        # confirmation used the link up has joined, so it still opens the group
+        # for them, as a board invite does (#3647).
+        if link.is_expired and not (link.single_use and is_member_of_used):
             logger.info(
                 "Invite token lookup failed: expired. token=%s ip=%s",
                 link.prefix,
@@ -3575,7 +3578,8 @@ class JoinGroupView(APIView):
                 )
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
-            if link.is_expired:
+            # As in the preview: nothing is granted to a member who used it up.
+            if link.is_expired and not (link.single_use and link.used_at is not None and already_member):
                 logger.info(
                     "Invite token redemption failed: expired. token=%s user_id=%s ip=%s outcome=failure",
                     link.prefix,

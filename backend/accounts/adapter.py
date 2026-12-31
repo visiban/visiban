@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.mail import get_connection
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
@@ -23,6 +24,7 @@ from visiban.authorization import (
     principal_is_active,
 )
 
+from .email_confirmation import email_confirmation_required
 from .invite_utils import InviteTokenError
 from .models import (
     SiteSetting,
@@ -330,8 +332,39 @@ def account_mail_deferred_to_commit():
         _mail_deferred_to_commit.reset(token)
 
 
-def _send_after_commit(message, template_prefix):
-    """``message.send`` replacement that queues the real send for after commit (#1639)."""
+# Seconds one socket operation may take for account mail sent in
+# ``account_mail_timeout``; None leaves the mail settings' own value.
+_mail_timeout: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "visiban_account_mail_timeout", default=None
+)
+
+
+@contextlib.contextmanager
+def account_mail_timeout(seconds):
+    """Give the allauth mail sent in this block a socket timeout (#3647).
+
+    ``EMAIL_TIMEOUT`` is unset by default, so a mail server that stops answering
+    would hold a background send, and its slot, for good.
+    """
+    token = _mail_timeout.set(seconds)
+    try:
+        yield
+    finally:
+        _mail_timeout.reset(token)
+
+
+# The mail a registration sends: to a new account, or to an address in use.
+_REGISTRATION_MAIL = (
+    "account/email/email_confirmation_signup",
+    "account/email/account_already_exists",
+)
+
+
+def _send_after_commit(message, template_prefix, *, outside_request=False):
+    """``message.send`` replacement that queues the real send for after commit (#1639).
+
+    With *outside_request* the send also leaves the request thread (#3647).
+    """
     send_now = message.send
 
     def send(fail_silently=False):
@@ -341,8 +374,7 @@ def _send_after_commit(message, template_prefix):
             # would retry and be told the username is taken). The user can ask
             # for the confirmation again through
             # POST /api/v1/auth/registration/resend-email/ (ResendEmailThrottle,
-            # 10/hour per IP; API only, the SPA has no control for it). Known
-            # limitation: under EMAIL_VERIFICATION=mandatory the 201 body has
+            # 10/hour per IP). Known limitation: under EMAIL_VERIFICATION=mandatory the 201 body has
             # already said "Verification e-mail sent." and is left as is (it is
             # dj-rest-auth's response contract). Only the exception class is logged:
             # some MTAs echo protocol lines (which can carry credentials) in
@@ -356,7 +388,12 @@ def _send_after_commit(message, template_prefix):
                     type(exc).__name__,
                 )
 
-        transaction.on_commit(_deliver)
+        if outside_request:
+            from .confirmation_mail import queue_registration_mail
+
+            transaction.on_commit(functools.partial(queue_registration_mail, _deliver))
+        else:
+            transaction.on_commit(_deliver)
         return 0
 
     return send
@@ -393,9 +430,30 @@ class RegistrationAdapter(DefaultAccountAdapter):
         allauth's own context building. See ``account_mail_deferred_to_commit``.
         """
         message = super().render_mail(template_prefix, email, context, headers=headers)
-        if _mail_deferred_to_commit.get():
-            message.send = _send_after_commit(message, template_prefix)
+        timeout = _mail_timeout.get()
+        # With confirmation required, a registration's mail is sent outside the
+        # request (#3647), so the answer doesn't wait for the mail server.
+        outside_request = template_prefix in _REGISTRATION_MAIL and email_confirmation_required()
+        if outside_request and timeout is None:
+            timeout = getattr(django_settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)
+        if timeout is not None:
+            message.connection = get_connection(timeout=timeout)
+        if outside_request or _mail_deferred_to_commit.get():
+            message.send = _send_after_commit(
+                message, template_prefix, outside_request=outside_request
+            )
         return message
+
+    def send_account_already_exists_mail(self, email: str) -> None:
+        """allauth's mail for a registration with an address in use, within the hourly allowance.
+
+        Anyone can cause it, so it counts with the links anyone can ask for
+        (``confirmation_mail``). The registration's answer does not change.
+        """
+        from .confirmation_mail import claim_public_mail
+
+        if claim_public_mail(email):
+            super().send_account_already_exists_mail(email)
 
     def is_open_for_signup(self, request):
         mode = get_registration_mode()
@@ -565,8 +623,14 @@ class RegistrationAdapter(DefaultAccountAdapter):
         with no lock held. An address with no account is refused: there is
         nothing to confirm it for. An address in use is refused with allauth's
         own failure message, and nothing is written.
+
+        This is also the only place that turns "Require email confirmation" on
+        by itself (#3647): a person opened a link this install mailed, which
+        shows that mail arrives. The ``email_confirmed`` signal would not do,
+        because confirmations without a link send it too.
         """
         from .email_change import settle_confirmed_address
+        from .email_confirmation_setting import turn_on_after_link
 
         if email_address.user_id is None:
             return False
@@ -578,7 +642,10 @@ class RegistrationAdapter(DefaultAccountAdapter):
                 {"email": email_address.email},
             )
             return False
-        return super().confirm_email(request, email_address)
+        confirmed = super().confirm_email(request, email_address)
+        if confirmed:
+            turn_on_after_link(email_address)
+        return confirmed
 
     def can_delete_email(self, email_address) -> bool:
         """The account email's address stays while the account has others."""
@@ -625,7 +692,9 @@ class RegistrationAdapter(DefaultAccountAdapter):
         with no page behind it. A provider user who comes back before
         confirming would be stranded there.
         """
-        return HttpResponseRedirect(auth_error_url("email_unverified"))
+        from .sign_in_confirmation import EMAIL_UNVERIFIED_CODE
+
+        return HttpResponseRedirect(auth_error_url(EMAIL_UNVERIFIED_CODE))
 
     def get_email_confirmation_url(self, request, emailconfirmation):
         """Build the email-confirmation link pointing at the frontend SPA.
@@ -782,6 +851,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
           invisible Django message and redirect.
         - ``login`` for an identity no account has yet, whose IdP email already
           belongs to one: see ``_handle_email_collision``.
+
+        A ``login`` with an identity an account already has can confirm that
+        account's email (``_confirm_account_email``).
         """
         from allauth.socialaccount.providers.base import AuthProcess
 
@@ -849,6 +921,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             return
 
         if sociallogin.is_existing:
+            if process == AuthProcess.LOGIN:
+                self._confirm_account_email(request, sociallogin)
             return
 
         # Before the collision check, which reads the verified flag.
@@ -857,15 +931,50 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
 
         self._handle_email_collision(request, sociallogin)
 
+    def _confirm_account_email(self, request, sociallogin):
+        """Confirm the account email of a returning person whose provider verified it (#3647).
+
+        Only when the sign-in would otherwise be refused until the address is
+        confirmed, and only for an address the provider reports as verified
+        (``idp_email_is_verified``) that is the account's own email, ignoring
+        case. A new account gets the same through allauth, which stores the
+        provider's flag. Anything else is left to ``pre_login``, which sends the
+        link.
+
+        Judged on the stored ``SocialAccount`` row, not on
+        ``sociallogin.is_existing``, which an email match can also set.
+        """
+        from .sign_in_confirmation import confirm_account_email, sign_in_needs_confirmation
+
+        user, account = sociallogin.user, sociallogin.account
+        if user is None or user.pk is None or account.pk is None or account.user_id != user.pk:
+            return
+        email = (user.email or "").strip().lower()
+        if not email or not principal_is_active(user) or not sign_in_needs_confirmation(user):
+            return
+        matching = [
+            address for address in sociallogin.email_addresses or []
+            if (address.email or "").strip().lower() == email
+        ]
+        if not matching:
+            return
+        self._read_gitlab_email_verification(request, sociallogin)
+        if any(idp_email_is_verified(address) for address in matching):
+            confirm_account_email(user, request=request)
+
     def _read_gitlab_email_verification(self, request, sociallogin):
-        """Mark a new GitLab identity's address verified if GitLab says so (#3646).
+        """Mark a GitLab identity's address verified if GitLab says so (#3646).
+
+        Read for a new identity, and for a linked one whose account email still
+        has to be confirmed (``_confirm_account_email``).
 
         allauth's GitLab provider reads only ``/api/v4/user``, which carries no
         verified claim. ``/oauth/userinfo`` does, under the ``openid email``
         scopes the sign-in already asks for. The claim counts only when it is
         about this account (``sub``) and this address (``email``). Anything
-        else leaves the address unverified, so the person gets the Welcome
-        step; nothing here fails the sign-in.
+        else leaves the address unverified, so a new person gets the Welcome
+        step and a returning one a confirmation link; nothing here fails the
+        sign-in.
 
         The access token goes in a header, never a URL, redirects are not
         followed, and only a status or exception class is logged: exception

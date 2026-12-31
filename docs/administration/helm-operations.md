@@ -620,6 +620,16 @@ The bundled PostgreSQL does not upgrade major versions in place. To move from Po
    ```
    The upgrade does not resume CronJobs suspended in step 1; resume each one with `kubectl -n "$NS" patch cronjob <name> -p '{"spec":{"suspend":false}}'`.
 
+## Email confirmation
+
+> **Changed in 1.3**
+
+`backend.settings.emailVerification` is empty by default, and the chart then sets no `EMAIL_VERIFICATION`. A site admin decides with [**Require email confirmation**](authentication.md#require-email-confirmation), without a rollout.
+
+Set the value to `optional`, `mandatory` or `none` to fix the mode for the release. The setting is then read-only. The shipped `values-prod.yaml` sets `mandatory`.
+
+**Watch out:** `helm upgrade --reuse-values` from a release before 1.3 keeps its default, `optional`. Add `--set backend.settings.emailVerification=""` to hand the choice to the setting.
+
 ## Django admin access
 
 The Django admin panel (`/admin/`) is restricted to loopback at both the nginx and Django layers. There are two ways in.

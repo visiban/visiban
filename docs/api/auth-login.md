@@ -113,7 +113,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
     - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
-- **`email_unverified`:** only with `EMAIL_VERIFICATION=mandatory`, when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
+- **`email_unverified`:** only with [email confirmation required](../administration/authentication.md#require-email-confirmation), when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. Not sent when the provider itself reports the account's own address as verified: that sign-in confirms it. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
 
 #### A first sign-in with a provider
 
@@ -185,7 +185,7 @@ Set a new password using the token from the reset email. **No authentication req
 
 When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
-With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+With email confirmation required, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
 
 *(1.3+)* While a password change is required (`must_change_password`), the new password must differ from the one in use. The same password answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes: the flag, the tokens and the reset link stay as they were.
 

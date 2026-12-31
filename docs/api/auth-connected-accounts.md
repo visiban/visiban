@@ -179,5 +179,5 @@ Disconnect a provider from the caller's account. Added in 1.2.
 
 **Yes, but:**
 
-- **No way to sign in:** that means no password and no other provider, or — under `EMAIL_VERIFICATION=mandatory` — no verified email.
+- **No way to sign in:** that means no password and no other provider, or — with [email confirmation required](../administration/authentication.md#require-email-confirmation) — no verified email.
 - **Token caller:** checked before the provider is looked up, so the answer is the same whether or not it is connected.

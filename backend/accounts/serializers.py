@@ -369,15 +369,20 @@ class LoginSerializer(DjRestAuthLoginSerializer):
         own check, which compared addresses case-sensitively. The refusal
         sends the confirmation link, as the other routes do.
         """
-        from .sign_in_confirmation import send_sign_in_confirmation, sign_in_needs_confirmation
+        from .sign_in_confirmation import (
+            EMAIL_UNVERIFIED_CODE,
+            send_sign_in_confirmation,
+            sign_in_needs_confirmation,
+        )
 
         if not sign_in_needs_confirmation(user):
             return
         # allauth expects Django's request, not DRF's wrapper around it.
         request = self.context["request"]
         send_sign_in_confirmation(getattr(request, "_request", request), user)
-        # dj-rest-auth's message, so a client matching on it keeps working.
-        raise serializers.ValidationError("E-mail is not verified.")
+        # dj-rest-auth's message, so a client matching on it keeps working. The
+        # code reaches the body through ``ThrottledLoginView.post``.
+        raise serializers.ValidationError("E-mail is not verified.", code=EMAIL_UNVERIFIED_CODE)
 
     @staticmethod
     def _is_demo_account(credentials, request=None):

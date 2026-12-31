@@ -98,7 +98,7 @@ The templates are in `backend/templates/`. They are **not a stable extension poi
 
 **Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
-There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
+There is one exception. With [email confirmation required](#require-email-confirmation), setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 
@@ -114,28 +114,92 @@ This revokes the account's personal access tokens and API auth token, so credent
 
 For API details, see [Authentication API — Forgot password](../api/auth-login.md#forgot-password).
 
+## Require email confirmation
+
+> **Added in 1.3**
+
+A site admin decides whether people must confirm their email address before they sign in. The setting is `require_email_confirmation` on [`PATCH /api/v1/admin/settings/`](../api/admin-settings.md#patch-apiv1adminsettings), and **Require email confirmation** under **Site admin → General**. The [Django admin](django-admin.md) has it too. It starts off, and a change applies to the next request without a restart.
+
+| `EMAIL_VERIFICATION` | Who decides |
+|---|---|
+| Not set or blank | The site admin setting. On works like `mandatory`, off works like `optional` |
+| `mandatory`, `optional` or `none` | The environment variable. The setting is read-only |
+
+**Before you turn it on:**
+
+- Your own address must be confirmed, or you could not sign in again.
+- [Email](email.md) must be set up, or nobody could get a link. A console, dummy or file backend doesn't count, and neither does the `example.com` sender address. Visiban checks the settings only, so [send a test email](email.md) too.
+- Check who is affected. [`GET /api/v1/admin/settings/email-confirmation/`](../api/admin-settings.md#email-confirmation) counts the active accounts whose address isn't confirmed, and those with no address.
+
+Visiban refuses to turn it on while either of the first two is missing, and in demo mode. Turning it off is always allowed.
+
+**What changes when it is on:**
+
+- Existing sessions, API tokens and personal access tokens keep working. Visiban asks at the next sign-in. See [which address must be confirmed](#which-address-must-be-confirmed).
+- Someone whose address isn't confirmed gets a link when they try to sign in.
+- Setting a password for an account that has never signed in and has no confirmed address also disconnects its sign-in providers. See [Forgot password](#forgot-password-self-service-password-reset).
+- Staff can still sign in at `/admin/login/` without a confirmed address. That page accepts only the addresses in `DJANGO_ADMIN_ALLOWED_IPS`, and only the server itself by default. On Kubernetes, use `kubectl port-forward` (see [Django admin access](helm-operations.md#django-admin-access)).
+
+### New installs: turn it on with a confirmation link
+
+The first site admin is created on the server and is never mailed a link. They can ask for one with **Send me a confirmation link** under **Site admin → General → Email confirmation**, or with [`POST /api/v1/admin/settings/email-confirmation/send-link/`](../api/admin-settings.md#email-confirmation).
+
+On a new install where nobody has decided yet, opening that link confirms the address **and turns the setting on**, because it proves that email arrives. This happens only when all of these are true:
+
+- The site admin asked for the link that way. A link from a sign-up or an email change of someone who never asked does nothing here. If they change their account's address after asking, they have to ask again.
+- Nobody has turned the setting on or off. Turning it off, even before it was ever on, ends the automatic turn-on for good.
+- The person is still an active site admin, and the confirmed address is still their account's address.
+- `EMAIL_VERIFICATION` is not set, email is set up, and the install isn't in demo mode.
+
+A site admin whose address was confirmed by Google, GitHub, GitLab or OIDC uses the setting itself. That sign-in says nothing about whether Visiban can send email.
+
+An install that was already in use when it was upgraded to 1.3 counts as decided: off.
+
+Each change is recorded in the [action log](../api/admin-action-log.md#action-log) as `require_email_confirmation.enabled` or `require_email_confirmation.disabled`. For an automatic turn-on, the `source` is `email_link`.
+
 ## Which address must be confirmed
 
 > **Changed in 1.3**
 
-With `EMAIL_VERIFICATION=mandatory`, every sign-in route asks the same question: is the account's own email address confirmed? That is the address in **Settings → Profile**, and **Email address** on the user in the Django admin. Another confirmed address on the account doesn't count. Capital letters make no difference.
+With email confirmation required (the [site admin setting](#require-email-confirmation), or `EMAIL_VERIFICATION=mandatory`), every sign-in route asks the same question: is the account's own email address confirmed? That is the address in **Settings → Profile**, and **Email address** on the user in the Django admin. Another confirmed address on the account doesn't count. Capital letters make no difference.
 
 | Sign-in route | Asks for a confirmed account email |
 |---|---|
 | Sign-in page and `POST /api/v1/auth/login/` | Yes |
 | `/accounts/login/` | Yes |
-| Google, GitHub, GitLab and generic OIDC | Yes |
+| Google, GitHub, GitLab and generic OIDC | Yes, unless the provider reports that address as verified |
 | Django admin (`/admin/login/`) | No. Staff can still sign in there |
 
-When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. It sends at most one link per address every 3 minutes. The person opens the link and signs in again.
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+
+The page then has **Send a new link**, which can be used again after 3 minutes. The page of an expired link has it too, as does **Check your email** after finishing a provider sign-up (after a reload of that page, it asks for the address). The answer is the same for every address, so it never tells whether an account exists.
+
+When someone signs in with a provider already linked to the account, and the provider reports the account's own email address as verified, that confirms the address. No link is needed.
 
 **Yes, but:**
 
 - **Existing sessions and tokens** keep working. The check runs when someone signs in.
 - **An account with no email address** can't sign in, because there is no address to confirm. Set one in the Django admin.
-- **Without working email** no link arrives. A superuser can confirm the address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**.
+- **Without working email** no link arrives. [Confirm the address without a link](#confirm-an-address-without-a-link).
 - If another account has already confirmed the same address, it can't be confirmed here. Set a different **Email address** on this account, or remove the address from the other account under **Email addresses**. If it is the other account's own **Email address**, change it there too, or that account can't confirm it again.
-- **With `optional` or `none`** no route asks.
+- **When confirmation isn't required**, no route asks.
+
+### Confirm an address without a link
+
+> **Added in 1.3**
+
+When a link can't reach someone, an operator can confirm the account's email address. Do this only when you know the address belongs to that person.
+
+```bash
+python manage.py confirm_account_email <username>
+```
+
+- It confirms the address in **Settings → Profile** and no other address of the account.
+- Group and board invites waiting for that address are granted, as they are when a link is opened.
+- Each use is recorded in the [action log](../api/admin-action-log.md#action-log) as `user.email_confirmed`.
+- It is refused when the account has no email address, or when another account has confirmed the same one.
+
+A superuser can do the same in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. An address without a row there needs the command.
 
 ## OAuth (Google, GitHub, GitLab)
 
@@ -161,7 +225,7 @@ For GitLab, Visiban reads `email_verified` from the instance's `/oauth/userinfo`
 
 To let your OIDC users skip the page, have the provider send `email_verified: true`. The text `"true"` counts too; a missing claim or any other value does not.
 
-An address entered on the Welcome page is saved as unverified. What follows is set by `EMAIL_VERIFICATION`:
+An address entered on the Welcome page is saved as unverified. What follows depends on the [email confirmation mode](#require-email-confirmation):
 
 - **`none`:** the person is signed in, and no email is sent.
 - **`optional`** (default): the person is signed in and receives a confirmation link.

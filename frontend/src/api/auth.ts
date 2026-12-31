@@ -1,6 +1,6 @@
 import client from "./client";
 import { patchSettings } from "./saveOrder";
-import type { User, NoticeKey, SiteConfig, SiteSettings, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart, PendingSocialSignup, SocialSignupResult } from "../types";
+import type { User, NoticeKey, SiteConfig, SiteSettings, EmailConfirmationStatus, ConfirmationLinkSent, RegistrationResult, SiteEmailSettings, SiteEmailSettingsPatch, EmailTestResult, AdminUser, AdminUserList, AdminUserOrdering, AdminUserStatus, AdminInviteLink, CreatedAdminInviteLink, AdminBoardInviteLink, AdminBoardInviteStatusFilter, AdminLegacyToken, InviteEmailSent, PersonalAccessToken, PersonalAccessTokenPolicy, PersonalAccessTokenScope, CreatedPersonalAccessToken, ConnectedAccount, ConnectedAccountStart, PendingSocialSignup, SocialSignupResult } from "../types";
 
 export const getCurrentUser = () =>
   client.get<User>("/api/v1/auth/user/").then((r) => r.data);
@@ -17,8 +17,16 @@ export const logout = () => client.post("/api/v1/auth/logout/");
 export const login = (username: string, password: string) =>
   client.post("/api/v1/auth/login/", { username, password });
 
+/**
+ * `code: "email_unverified"` in the answer means the address has to be confirmed first and nobody
+ * is signed in yet (#3647). Otherwise the new account has a session.
+ */
 export const register = (email: string, password1: string, password2: string, invite_token?: string) =>
-  client.post("/api/v1/auth/registration/", { email, password1, password2, ...(invite_token ? { invite_token } : {}) });
+  client.post<RegistrationResult | undefined>("/api/v1/auth/registration/", { email, password1, password2, ...(invite_token ? { invite_token } : {}) }).then((r) => r.data);
+
+/** Ask for another confirmation link. The answer is the same for every valid address (#3647). */
+export const resendRegistrationEmail = (email: string): Promise<void> =>
+  client.post("/api/v1/auth/registration/resend-email/", { email }).then(() => undefined);
 
 export const getAuthProviders = () =>
   client.get<{ google: boolean; github: boolean; gitlab: boolean; oidc: boolean; oidc_name: string | null }>("/api/v1/auth/providers/").then((r) => r.data);
@@ -220,6 +228,14 @@ export const getAdminSettings = () =>
 
 export const patchAdminSettings = (data: Partial<SiteSettings>) =>
   client.patch<SiteSettings>("/api/v1/admin/settings/", data).then((r) => r.data);
+
+/** What turning "Require email confirmation" on would do, and what blocks it (#3647). */
+export const getEmailConfirmationStatus = () =>
+  client.get<EmailConfirmationStatus>("/api/v1/admin/settings/email-confirmation/").then((r) => r.data);
+
+/** Mail the signed-in admin a link that confirms their own address (#3647). */
+export const sendOwnConfirmationLink = () =>
+  client.post<ConfirmationLinkSent>("/api/v1/admin/settings/email-confirmation/send-link/").then((r) => r.data);
 
 // Email (SMTP) settings — deliberately separate endpoints rather than folded
 // into SiteSettings, so the existing 1.0 SiteSettings contract is untouched.

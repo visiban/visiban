@@ -189,6 +189,19 @@ describe("switches", () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
+  it("Switch: ariaDisabled keeps it focusable and ignores activation (#3647)", async () => {
+    const onChange = vi.fn();
+    render(<Switch checked={false} onChange={onChange} ariaDisabled aria-label="Blocked" />);
+    const sw = screen.getByRole("switch", { name: "Blocked" });
+    expect(sw).toHaveAttribute("aria-disabled", "true");
+    expect(sw).not.toBeDisabled();
+    expect(sw).toHaveClass("opacity-40", "cursor-not-allowed");
+    sw.focus();
+    expect(sw).toHaveFocus();
+    fireEvent.click(sw);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("SettingSwitchRow names the switch by its label and describes it", () => {
     const onChange = vi.fn();
     render(<SettingSwitchRow label="Allow sign-up" description="Anyone can create an account." checked onChange={onChange} />);
