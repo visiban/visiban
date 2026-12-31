@@ -86,9 +86,15 @@ covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone. The notice says so, and adds that
 only a board admin can change the column's requirements.
 
-When you create, restore or add a child card into a column that refuses it, or
-move one with a child card's **Move**, the message lists what it needs and says
-that only a board admin can change the column's requirements.
+When you create or add a child card into a column that refuses it, or move one
+with a child card's **Move**, the message lists what it needs and says that only
+a board admin can change the column's requirements. A board admin is told to
+change them in **Column settings**.
+
+When you restore an archived card into a column that refuses it, the message in
+the **Archived** tab lists what it needs. On a **Block** column, whoever can
+move a card anyway gets **Unarchive anyway**, which asks for a reason. See
+[When a restore is refused](card-archiving.md#when-a-restore-is-refused).
 
 The card's own **Move** control and the card preview's **Move** behave the same
 way: when the move is refused they list what is still needed, **Fill in** opens

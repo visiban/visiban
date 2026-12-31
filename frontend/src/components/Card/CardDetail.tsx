@@ -32,6 +32,7 @@ import LinksAndFiles from "./LinksAndFiles";
 import { InlineRenameContext, type InlineRename } from "./RichInline";
 import CardPinnedStrip from "./CardPinnedStrip";
 import CardWeightPrompt from "./CardWeightPrompt";
+import InlineOverride from "../Board/InlineOverride";
 import type { LinkItem } from "./linksAndFilesItems";
 import type { LinksCommand } from "./LinksAndFiles";
 import { useCardUploads } from "./useCardUploads";
@@ -47,7 +48,7 @@ import { useMountedRef } from "../../hooks/useMountedRef";
 import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
-import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
+import type { AttachmentUploadDetails, CardOverrideRequest, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, currentStopIndex, isGatedStage, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
@@ -110,7 +111,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
-import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import { canOverride, inlineOverrideHint, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds, entryMode, entryNeedLabel } from "../../utils/entryRequirements";
 import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
@@ -1277,13 +1278,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // field whose save is still in flight (#3491).
   const toast = useToast();
   const mountedRef = useMountedRef();
-  const save = async (patch: CardPatch) => {
+  const save = async (patch: CardPatch, override?: CardOverrideRequest) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
     ownSavesRef.current.push(patch);
     const forgetSent = noteSent(patch);
     try {
-      const updated = await updateCard(board.id, localCard.id, patch);
+      const updated = await (override ? updateCard(board.id, localCard.id, patch, override) : updateCard(board.id, localCard.id, patch));
       adoptSaved(updated, patch);
       onUpdated(updated);
     } catch (err) {
@@ -1435,19 +1436,57 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // The sentences of a failed description and weight save, for the header when the Card tab is not open (#3528).
   const [descFailure, setDescFailure] = useState<string | null>(null);
   const [weightFailure, setWeightFailure] = useState<string | null>(null);
-  const saveWeight = async (weight: number) => {
+  // #3663: the weight a soft limit refused, which who may can raise to anyway.
+  const [weightOverrideTo, setWeightOverrideTo] = useState<number | null>(null);
+  const [weightForcing, setWeightForcing] = useState(false);
+  const [weightReasonOpen, setWeightReasonOpen] = useState(false);
+  const clearWeightRefusal = () => { setWeightLimitReason(null); setWeightOverrideTo(null); };
+  // A refusal names the limit of the place the card was in; past a move, forcing would pass one never shown.
+  useEffect(() => {
+    setWeightLimitReason(null);
+    setWeightOverrideTo(null);
+    setWeightPromptError(null);
+  }, [localCard.column, localCard.swimlane]);
+  const saveWeight = async (weight: number, override?: CardOverrideRequest) => {
     setWeightLimitRefused(false);
+    // Kept while an override runs: its reason box must survive a failure.
+    if (!override) setWeightOverrideTo(null);
     try {
-      await save({ weight });
-      setWeightLimitReason(null);
+      await save({ weight }, override);
+      clearWeightRefusal();
     } catch (err) {
       // save() has already rolled the weight back. Only a limit refusal gets
       // a reason; any other failure keeps the indicator's "Couldn't save".
-      const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
+      const refusal = limitRefusal(err);
+      const reason = limitBlockedMessage(err, board.custom_field_definitions, false)
+        ?? (override ? `Couldn't raise the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}` : null);
+      if (refusal) setWeightOverrideTo(isHardLimit(refusal.code) ? null : weight);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
       setWeightFailure(`Couldn't save the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
       throw err;
+    }
+  };
+
+  const increaseWeightRef = useRef<HTMLButtonElement>(null);
+  const forceWeight = async (weight: number, reason?: string) => {
+    setWeightForcing(true);
+    // Emptied, so that the same answer again is announced again. "" keeps the hint's override in place.
+    setWeightLimitReason(null);
+    setWeightPromptError((shown) => (shown === null ? null : ""));
+    setLocalCard((c) => ({ ...c, weight }));
+    const saved = saveWeight(weight, { reason });
+    void weightRunSave(saved);
+    try {
+      await saved;
+      // The control leaves with the refusal: focus goes to a named one, never <body>.
+      const hadFocus = document.activeElement?.closest("[data-inline-override]") != null;
+      if (weightPromptOpen) { setWeightPromptOpen(false); setWeightPromptError(null); if (hadFocus) focusFact("weight"); }
+      else if (hadFocus) increaseWeightRef.current?.focus();
+    } catch (err) {
+      if (weightPromptOpen) setWeightPromptError(limitBlockedMessage(err, board.custom_field_definitions, false) ?? `Couldn't raise the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
+    } finally {
+      setWeightForcing(false);
     }
   };
 
@@ -2139,6 +2178,20 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const firstUnmetFieldId = moveEntryRefusal && canEdit
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
+  // #3663: raising a weight past a soft limit. Gone once the card has that weight from elsewhere.
+  const weightOverridable = weightOverrideTo !== null && (weightForcing || weightOverrideTo > localCard.weight);
+  const weightOverrideHint = weightOverridable ? inlineOverrideHint(eligibility, "weight") : null;
+  const weightOverride = (describedBy: string, escapePriority: number) => weightOverridable && canEditContent && (
+    <InlineOverride
+      action={{ kind: "weight", to: weightOverrideTo }}
+      eligibility={eligibility}
+      busy={weightForcing}
+      onForce={(reason) => void forceWeight(weightOverrideTo, reason)}
+      describedBy={describedBy}
+      escapePriority={escapePriority}
+      onReasonOpenChange={setWeightReasonOpen}
+    />
+  );
   const canManageLabels = role === "site_admin" || role === "admin";
   const canComment = roleCanComment(role);
   // Hosted demo (#1179): the server fence refuses comments and uploads, so
@@ -3453,7 +3506,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   stageName={weightPromptStage?.name ?? null}
                   usage={weightPromptUsage}
                   suggested={suggestedWeight(board.cards)}
-                  error={weightPromptError}
+                  reasonOpen={weightReasonOpen}
+                  error={weightPromptError && [weightPromptError, weightOverrideHint].filter(Boolean).join(" ")}
+                  override={weightPromptError !== null ? weightOverride("card-weight-prompt-error", 41.6) : null}
                   onAccept={(w) => {
                     setLocalCard((c) => ({ ...c, weight: w }));
                     setWeightPromptError(null);
@@ -3980,7 +4035,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     onClick={() => {
                       const w = Math.max(1, localCard.weight - 1);
                       setLocalCard((c) => ({ ...c, weight: w }));
-                      setWeightLimitReason(null);
+                      clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);
                       weightSaveTimer.current = setTimeout(() => { weightSaveTimer.current = null; void weightRunSave(saveWeight(w)); }, 600);
                     }}
@@ -3990,10 +4045,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   >−</button>
                   <span className="text-sm font-semibold text-fg w-6 text-center">{localCard.weight}</span>
                   <button type="button"
+                    ref={increaseWeightRef}
                     onClick={() => {
                       const w = localCard.weight + 1;
                       setLocalCard((c) => ({ ...c, weight: w }));
-                      setWeightLimitReason(null);
+                      clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);
                       weightSaveTimer.current = setTimeout(() => { weightSaveTimer.current = null; void weightRunSave(saveWeight(w)); }, 600);
                     }}
@@ -4006,9 +4062,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   status={weightLimitRefused ? "idle" : weightStatus}
                   fadingOut={weightFadingOut}
                 />
-                <p className="text-xs min-h-4" role="status" aria-live="polite" aria-atomic="true">
+                <p id={`card-weight-refusal-${card.id}`} className="text-xs min-h-4" role="status" aria-live="polite" aria-atomic="true">
                   <span className="text-danger">{weightLimitReason}</span>
+                  {weightLimitReason && weightOverrideHint && <span className="text-fg-tertiary"> {weightOverrideHint}</span>}
                 </p>
+                {/* The Set weight hint shows the same refusal with its own override. */}
+                {!(weightPromptOpen && weightPromptError !== null) && weightOverride(`card-weight-refusal-${card.id}`, 30.6)}
               </div>
               )}
 

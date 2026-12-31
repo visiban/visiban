@@ -209,7 +209,7 @@ describe('ArchivedCardsPanel — Escape and restore refusals', () => {
     await userEvent.click(screen.getByText('Unarchive'))
 
     expect(
-      await screen.findByText('Old feature: WIP limit reached: "Backlog" is at its limit of 3 cards (3 active). Move a card out of "Backlog" first, or raise the limit in Column settings.'),
+      await screen.findByText('WIP limit reached: "Backlog" is at its limit of 3 cards (3 active). Move a card out of "Backlog" first, or raise the limit in Column settings.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('WIP limit reached')
     expect(screen.getByText('Old feature')).toBeInTheDocument()
@@ -225,7 +225,7 @@ describe('ArchivedCardsPanel — Escape and restore refusals', () => {
     render(<ArchivedCardsPanel board={{ ...fakeBoard, current_user_role: 'member' }} onClose={vi.fn()} onUnarchived={vi.fn()} currentUser={archivedCard.created_by as never} />)
     await waitFor(() => screen.getByText('Old feature'))
     await userEvent.click(screen.getByText('Unarchive'))
-    expect(await screen.findByText(/ask a board admin to raise the limit\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/ask a board admin to raise the limit\. A board admin can unarchive it anyway\.$/)).toBeInTheDocument()
   })
 
   it('shows the weight-limit reason when restore is refused on weight', async () => {
@@ -244,7 +244,7 @@ describe('ArchivedCardsPanel — Escape and restore refusals', () => {
     await userEvent.click(screen.getByText('Unarchive'))
     expect(
       await screen.findByText(
-        'Old feature: Weight limit reached: "Backlog" has 4 weight — adding this card (+2) would reach 6 of 5. Move a card out of "Backlog" first, or raise the limit in Column settings.',
+        'Weight limit reached: "Backlog" has 4 weight — adding this card (+2) would reach 6 of 5. Move a card out of "Backlog" first, or raise the limit in Column settings.',
       ),
     ).toBeInTheDocument()
   })

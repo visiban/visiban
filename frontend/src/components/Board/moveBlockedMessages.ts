@@ -5,7 +5,7 @@
  */
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { EntryUnmetItem } from "../../types";
-import type { OverrideEligibility } from "../../utils/forceOverride";
+import { inlineOverrideHint, type OverrideEligibility } from "../../utils/forceOverride";
 import { formatComparisonOperand, type OperandField } from "../../utils/entryRequirementsEditor";
 import { formatGroupedExact } from "../../utils/exactNumber";
 
@@ -146,12 +146,17 @@ export const NEXT_STEP_HARD_INLINE_ADMIN = (name: string, swimlane = false) => `
 
 export const ENTRY_NEXT_STEP_BLOCK = "A board admin can move it anyway.";
 export const ENTRY_NEXT_STEP_HARD = "No one can override this column's requirements. Only a board admin can change them.";
-/** Create, restore and the child-card picker have no override for an entry refusal, so Block and Hard read the same. */
+/** Create and the child-card picker have no override for an entry refusal, so Block and Hard read the same. */
 export const ENTRY_NEXT_STEP_INLINE = "Only a board admin can change this column's requirements.";
+/** The same for a board admin, who is that person (#3663). */
+export const ENTRY_NEXT_STEP_INLINE_ADMIN = "Change this column's requirements in Column settings.";
+/** An archived card can't be edited, so in Hard mode only changed requirements let it back in (#3663). */
+export const RESTORE_NEXT_STEP_HARD = "No one can override this column's requirements. To let the card back in, ask a board admin to change them.";
+export const RESTORE_NEXT_STEP_HARD_ADMIN = "No one can override this column's requirements. To let the card back in, change them in Column settings.";
 
 /** Who can clear an entry refusal (#3626). Null when the viewer has Move anyway, or `overrideHint` already names who to ask. */
-export function entryNextStep(mode: "block" | "hard", eligibility?: OverrideEligibility): string | null {
-  if (!eligibility) return ENTRY_NEXT_STEP_INLINE;
+export function entryNextStep(mode: "block" | "hard", eligibility?: OverrideEligibility, isAdmin = false): string | null {
+  if (!eligibility) return isAdmin ? ENTRY_NEXT_STEP_INLINE_ADMIN : ENTRY_NEXT_STEP_INLINE;
   if (mode === "hard") return ENTRY_NEXT_STEP_HARD;
   return eligibility.kind === "none" ? ENTRY_NEXT_STEP_BLOCK : null;
 }
@@ -245,19 +250,51 @@ export function toastTitle(error: MoveBlockedError): string {
 /**
  * One-line reason for a WIP/weight-limit 409 on a non-move path (#1428).
  *
- * Card create and restore return the move endpoint's limit bodies verbatim,
- * so they reuse this toast's own title and body copy rather than inventing a
+ * Card create returns the move endpoint's limit bodies verbatim, so it
+ * reuses this toast's own title and body copy rather than inventing a
  * second wording. Returns null for anything that is not one of the eight
  * limit codes, so callers keep their existing generic message for every other
  * failure. No override is offered: the inline surfaces have no force action.
  */
 export function limitBlockedMessage(err: unknown, fields?: UnmetFields, withNextStep = true, isAdmin = false): string | null {
   const entry = entryRefusal(err);
-  if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}${withNextStep ? ` ${ENTRY_NEXT_STEP_INLINE}` : ""}`;
+  if (entry) return `${toastTitle(entry)}: ${toastBody(entry, fields)}${withNextStep ? ` ${entryNextStep(entry.mode, undefined, isAdmin)}` : ""}`;
   const data = limitRefusal(err);
   if (data === null) return null;
   const next = withNextStep ? limitNextStep(data, undefined, isAdmin) : null;
   return `${toastTitle(data)}: ${toastBody(data)}${next ? ` ${next}` : ""}`;
+}
+
+/**
+ * A refused restore from the archive (#3663): what stops the card, every other limit it trips, and the next step for
+ * this viewer. `overridable` when the server would take an override from someone who may give one; `needsReason` when
+ * that override needs a reason whoever gives it. Null for anything but a limit or entry refusal.
+ */
+export function restoreRefusal(
+  err: unknown, eligibility: OverrideEligibility, fields?: UnmetFields,
+): { message: string; overridable: boolean; needsReason: boolean } | null {
+  const entry = entryRefusal(err);
+  const limit = limitRefusal(err);
+  const refusal = entry ?? limit;
+  if (!refusal) return null;
+  const isAdmin = eligibility.kind === "admin";
+  const hard = entry ? entry.mode === "hard" : isHardLimit(refusal.code);
+  const also = alsoSentences((refusal as { also?: unknown }).also);
+  let next: string | null = null;
+  // An assignee who may override has the button, and is not sent to a board admin.
+  if (limit) next = !hard && eligibility.kind === "assignee" ? null : limitNextStep(limit, undefined, isAdmin);
+  else if (hard) next = isAdmin ? RESTORE_NEXT_STEP_HARD_ADMIN : RESTORE_NEXT_STEP_HARD;
+  else if (isAdmin) next = ENTRY_NEXT_STEP_INLINE_ADMIN;
+  return {
+    message: [
+      `${entry ? `Can't return to ${entry.column_name}` : toastTitle(refusal)}: ${toastBody(refusal, fields)}`,
+      also.length > 0 ? `Also: ${also.join(" ")}` : null,
+      next,
+      hard ? null : inlineOverrideHint(eligibility, "unarchive"),
+    ].filter(Boolean).join(" "),
+    overridable: !hard,
+    needsReason: entry !== null,
+  };
 }
 
 /** The typed 409 body of an entry-requirements refusal (#1923), or null for anything else. */

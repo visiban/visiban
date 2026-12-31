@@ -28,6 +28,20 @@ Archived cards vanish from the board grid and drag-and-drop but still count in a
 
 **Permission:** member role or higher, for both archiving and unarchiving. Viewers and collaborators cannot.
 
+<a id="when-a-restore-is-refused"></a>
+
+### When a restore is refused
+
+A restored card counts toward its column's limits again and must meet the column's entry requirements, so **Unarchive** can be refused. The reason appears under the card in the list. *(1.3+)*
+
+| What refused it | Board admin | Member |
+|---|---|---|
+| A WIP or weight limit, or a Block entry requirement | **Unarchive anyway**. Past entry requirements it asks for a reason | Ask a board admin. A card's assignee gets **Unarchive anyway**, with a reason, when the board [lets assignees override](board-column-limits.md#letting-a-cards-assignee-move-it-anyway-since-13) |
+| A WIP limit in Hard mode | Move a card out of the column, or raise the limit | Move a card out, or ask an admin to raise the limit |
+| Entry requirements in Hard mode | Change the requirements in **Column settings** | Ask a board admin to change them |
+
+A card always returns to the column it was archived from; you cannot pick another one while restoring it.
+
 **An archived card takes no new content.** You cannot add comments, attachments, checklist items, relations or links (the Links and files section) to an archived card, edit its comments, attachments, checklist or links, link it to a parent or change its Needed; restore it first.
 
 You can still remove them: delete a comment, an attachment, a checklist item, a relation or a link, or unlink its parent or a child, with the same permissions as on an active card. *Changed in 1.3.* The web app never offers these actions on an archived card, so only direct API clients notice.
