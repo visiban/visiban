@@ -533,7 +533,7 @@ ok "and is not in a group that may be left out" silent "- #110 title of 110  ["
 # Dates far ahead, so that v9.8.2 is newer than the fixture's main and older than what follows it.
 dated() { local d="$1"; shift; GIT_AUTHOR_DATE="2000-01-01T00:00:00Z" GIT_COMMITTER_DATE="${d}T00:00:00Z" g "$@"; }
 released() { # <entry...>  — v9.8.2 with these release notes, on what is checked out
-  local e; { echo '## [9.8.2] — 2099-01-01'; echo; echo '### Fixed'; for e; do echo "- $e"; done; echo; } > "$W/notes"
+  local e; { echo '## [9.8.2] — 2099-01-01'; echo; echo "### ${HEADING:-Security}"; for e; do echo "- $e"; done; echo; } > "$W/notes"
   awk -v f="$W/notes" '/^## \[9.8.1\]/{while ((getline l < f) > 0) print l} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"
   g add -A; dated 2099-01-01 commit -qm "chore: release v9.8.2"; g tag v9.8.2; g push -q origin v9.8.2 "HEAD:refs/heads/release/9.8"; g checkout -q main
 }
@@ -543,7 +543,7 @@ later() { # <message> [file]  — on main after v9.8.2
   dated 2099-02-01 commit -qm "$1"; g push -q origin later:main; g checkout -q main
 }
 merged_later() { # <message>  — written before v9.8.2 was cut, merged after it
-  g checkout -q -B side origin/main; echo x > "$R/side"; g add -A; dated 2098-01-01 commit -qm "$1"
+  g checkout -q -B side origin/main; echo x > "$R/side"; g add -A; dated 2001-01-01 commit -qm "$1"
   g checkout -q -B later origin/main; dated 2099-02-01 merge -q --no-ff -m "merge" side; g push -q origin later:main; g checkout -q main
 }
 raw_record() { g checkout -q -B record origin/main; echo "$1" > "$R/scripts/patch-records.json"; g add -A; dated 2099-01-02 commit -qm "record"
@@ -588,6 +588,19 @@ g rm -q changelog.d/107.fixed.md; g commit -qm "withdraw it"; g rm -q changelog.
 ok "notes: the fragment they were made from names the issue" no_row "#101"
 ok "notes: a fragment that was withdrawn does not" row "#107"
 
+new; on_line; released "Something else, and the rest is tracked in #107"; tool candidates 9.8
+ok "notes: an issue that they only mention is listed" row "#107"
+new; on_line; HEADING=Fixed released "An error is gone (#101)" "Drags again (#107)"; tool candidates 9.8
+ok "notes: a security fix that they name only as an ordinary one is listed" row "#101"
+ok "notes: with the reason" says "but not as a security fix, which it is on main"
+ok "notes: an ordinary fix is not" no_row "#107"
+
+new; JUDGED="$(g rev-parse origin/main)"; g checkout -q -B later origin/main; dated 2050-01-01 commit -q --allow-empty -m "fix: more of it (#107)"
+g push -q origin later:main; on_line; released "Drags again (#107)"; tool candidates 9.8
+ok "notes: without a record, what came to main before the release counts as in it" no_row "#107"
+record 9.8.2 "$JUDGED"; tool candidates 9.8
+ok "notes: with one, a commit that came after the judging brings the issue back" row "#107"
+
 # With a record, on a line whose notes name none of the candidates.
 recorded() { new; on_line; released "Something else"; g fetch -q origin; JUDGED="$(g rev-parse origin/main)"; record 9.8.2 "$JUDGED"; }
 recorded; echo '[{"iid":109,"state":"opened"}]' > "$ST/issues_open.json"; tool candidates 9.8
@@ -615,6 +628,9 @@ echo '[{"action":"add","created_at":"2999-01-01","label":{"name":"security"}}]' 
 tool candidates 9.8; ok "record: a security label put on since then does" row "#101"
 closed 101 "$TODAY" ',"updated_at":"2000-01-01"'; : > "$ST/calls"; tool candidates 9.8
 ok "record: an issue not touched since then is not asked about" [ "$(grep -c resource_label_events "$ST/calls")" -eq 0 ]
+echo '[{"iid":107,"state":"opened"},{"iid":109,"state":"opened"}]' > "$ST/issues_open.json"; tool candidates 9.8 --json
+ok "record: a fix passed over is new once its open issue gets the label" field "#107" new true
+ok "record: an open issue without a commit is not" field "#109" new false; rm "$ST/issues_open.json"
 echo "[{\"iid\":9,\"merge_commit_sha\":\"$JUDGED\",\"description\":\"\"}]" > "$ST/mrs_labeled.json"; tool candidates 9.8
 ok "record: a labeled merge request is judged by the label too" row "!9"
 rm "$ST/mrs_labeled.json" "$ST/issues_security.json"
@@ -781,8 +797,9 @@ unported() { ok "the port refuses $1" failed; ok "and says why ($1)" says "$2"; 
 line --docs; unported "an unknown judged commit" "it is not known which commit of main v9.8.2 was judged against"
 ok "and names the argument" says "--docs --judged <SHA>"
 line --docs --judged origin/main; unported "a judged commit that is not a SHA" "is not a commit in this clone"
-line --docs --judged "$(g rev-parse 'v9.8.2^{commit}')"; unported "a judged commit that is not on main" "is not on main"
+line --docs --judged="$(g rev-parse 'v9.8.2^{commit}')"; unported "a judged commit that is not on main" "is not on main"
 line --push --judged "$JUDGED"; ok "--judged is for --docs alone" [ "$RC" -eq 2 ]
+line --docs --judged=; ok "and needs a value" [ "$RC" -eq 2 ]
 g config branch.chore/release-9.8.2.visibanPatchMain "${JUDGED:0:12}"
 touch "$ST/stale"; line --docs; rm "$ST/stale"
 ok "a snapshot that still pins the old release is refused" says "does not say 'APP_VERSION=v9.8.2'"

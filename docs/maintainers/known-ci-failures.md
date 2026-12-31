@@ -564,7 +564,8 @@ remote and leave out what has nothing new since that commit, and print how much 
 
 - Reachability from the recorded commit decides what is new, not a commit's date.
 - Open security issues, and anything whose date is in doubt, are always listed.
-- What the line's own release notes name counts as on the line, with or without a record.
+- What the line's own release notes name counts as on the line, with or without a record. A later commit on
+  `main`, a trailer for a part of a fix, or a security fix that the notes have only as an ordinary one brings it back.
 - The file is public. It holds no issue numbers, titles or reasons.
 
 A line without a record gets the full list. To add one by hand, open a normal merge request with the entry. It

@@ -52,6 +52,7 @@ line_parse_args() {
       --tag) LINE_STAGE=tag; stages=$((stages + 1)) ;;
       --docs) LINE_STAGE=docs; stages=$((stages + 1)) ;;
       --judged) [[ -n "${2:-}" ]] || { line_usage; return 2; }; LINE_JUDGED="$2"; shift ;;
+      --judged=?*) LINE_JUDGED="${1#--judged=}" ;;
       --security) LINE_SECURITY=true ;;
       --go-ahead) LINE_GO_AHEAD=true ;;
       -y|--yes) LINE_ARGS+=("$1") ;;

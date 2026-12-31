@@ -342,9 +342,17 @@ def fragment_entries(text: str) -> list[str]:
     return entries(text if text.startswith("- ") else f"- {text}")
 
 
+# The issues that an entry is about, as in "(#12, #13)". One that it only mentions, "the rest is in #14", is not.
+_ABOUT = re.compile(r"\s*\((?:#\d+(?:,?\s+)?)+\)")
+
+
+def about(entry: str) -> set[int]:
+    return refs_in(" ".join(_ABOUT.findall(entry)))
+
+
 def plain(entry: str) -> str:
     """An entry without its issue numbers, which a line's notes may leave out."""
-    return " ".join(re.sub(r"\s*\((?:#\d+(?:,\s*)?)+\)", "", entry).split()).rstrip(".")
+    return " ".join(_ABOUT.sub("", entry).split()).rstrip(".")
 
 
 def opening(entry: str) -> str:
@@ -487,7 +495,8 @@ def released_notes(line: str, prev: str, main: str, record: dict[str, str] | Non
     out, changelog = [], git("show", f"{prev}:CHANGELOG.md")
     for patch in range(int(prev.rsplit(".", 1)[1]), 0, -1):
         version = f"{line}.{patch}"
-        found = entries(section(changelog, version))
+        text = section(changelog, version)
+        found = entries(text)
         if not found:
             continue
         cut = record["main"] if record and record["patch"] == version else git(
@@ -495,19 +504,27 @@ def released_notes(line: str, prev: str, main: str, record: dict[str, str] | Non
         if not cut:
             raise Stop(f"main has no commit from before v{version}")
         fragments = assembled(f"v{line}.{patch - 1}", f"v{version}")
-        out.append({"version": version, "numbers": set().union(*map(refs_in, [*found, *fragments])),
+        out.append({"version": version, "numbers": set().union(*map(about, found), *map(refs_in, fragments)),
+                    "security": set().union(*map(about, security_entries(text)),
+                                            *(refs_in(f) for f in fragments if f.endswith(".security.md"))),
                     "names": fragments | {a.upper() for e in found for a in _ADVISORY.findall(e)},
                     "texts": set(map(opening, found)), "later": set(git("rev-list", main, f"^{cut}").split())})
     return out
 
 
-def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], shas) -> tuple[str, str]:
-    """Which released notes have a candidate, or, when main has a later commit for it, that they are not enough."""
+def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], shas, security: bool) -> tuple[str, str]:
+    """Which released notes have a candidate, or why the ones that have it are not enough.
+
+    `security` says that main's changelog has it as a security fix. Notes that name the number only
+    under another heading can then be about another part of the issue.
+    """
     for n in notes:
-        if (number and number in n["numbers"]) or key in n["names"] or (texts and n["texts"].issuperset(map(opening, texts))):
-            if n["later"].isdisjoint(shas):
-                return f"the {n['version']} release notes have it", ""
-            return "", f". The {n['version']} release notes have it, but a commit came to main later"
+        text = key in n["names"] or (bool(texts) and n["texts"].issuperset(map(opening, texts)))
+        if text or number in n["numbers"]:
+            but = "a commit came to main later" if not n["later"].isdisjoint(shas) else (
+                "not as a security fix, which it is on main" if security and not text and number not in n["security"] else "")
+            what = f"the {n['version']} release notes have it"
+            return ("", f". T{what[1:]}, but {but}") if but else (what, "")
     return "", ""
 
 
@@ -577,6 +594,7 @@ def collect(line: str) -> dict:
         for issue in api_list(f"projects/:id/issues?scope=all&state=opened&labels={label}&per_page=100"):
             open_issues.append(issue["iid"])
             add_numbers([issue["iid"]], f"label {label} on an open issue")
+            found[f"#{issue['iid']}"]["labels"].append(("issues", issue))
     for mr in api_list("projects/:id/merge_requests?scope=all&state=merged&target_branch=main&labels=security"
                        f"&updated_after={cut}&per_page=100"):
         merge = mr.get("merge_commit_sha") or mr.get("squash_commit_sha") or mr.get("sha")
@@ -664,7 +682,8 @@ def collect(line: str) -> dict:
     rows = []
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
-        noted, later = in_notes(notes, key, c["number"], c["entries"], shas)
+        noted, later = in_notes(notes, key, c["number"], c["entries"], shas,
+                                bool({"security changelog fragment", "Security entry in CHANGELOG.md"}.intersection(c["signals"])))
         state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids, noted)
         why += later
         dismiss = group(shas)
@@ -673,8 +692,8 @@ def collect(line: str) -> dict:
             dismiss, state = None, CANNOT_TELL
             why = "it has a security label and no commit that names it changes a shipped file, so the fix may name no issue"
         is_open = c["number"] in open_issues
-        # An open issue is listed whatever this says, so only a commit or an entry makes it new.
-        new = not record or c["new"] or not unseen.isdisjoint(shas) or (not is_open and state != ON_LINE and (
+        # An open issue is listed whatever this says. With no commit on main there is nothing to patch, so it is not new.
+        new = not record or c["new"] or not unseen.isdisjoint(shas) or (state != ON_LINE and bool(shas or not is_open) and (
             (c["undated"] and not shas) or any(labeled_since(kind, item, judged_at) for kind, item in c["labels"])))
         listed = is_open or (new and state != ON_LINE)
         row = {"id": key, "kind": "security" if key in security else "bug fix", "state": state, "why": why,
@@ -1599,11 +1618,15 @@ def _self_test() -> int:
         {b: {"subject": "s", "body": f"(cherry picked from commit {a}, one part)"}},
         {b: hand, d: {"subject": "s", "body": f"This reverts commit {b}."}},
         {b: pick, d: {"subject": 'Revert "fix: x"', "body": ""}})] == [CANNOT_TELL] * 3)
-    old = {"version": "9.8.1", "numbers": {5}, "names": {"changelog.d/x.fixed.md"}, "texts": {"One", "Two"}, "later": {b}}
-    hit = lambda *args: in_notes([old], *args)[0] != ""  # noqa: E731
+    check("an entry is about the numbers in parentheses, not those that it mentions", about(
+        "Drags (#5, #6). More (#7 #8) in #9, (see #10)") == {5, 6, 7, 8})
+    old = {"version": "9.8.1", "numbers": {5, 7}, "security": {7}, "names": {"changelog.d/x.fixed.md"}, "texts": {"One", "Two"}, "later": {b}}
+    hit = lambda *args, security=False: in_notes([old], *args, security)[0] != ""  # noqa: E731
     check("a candidate is in the notes by number, fragment name or all of its text", [
         hit("#5", 5, [], [a]), hit("changelog.d/x.fixed.md", None, [], []), hit("#6", 6, ["One (#6)", "Two."], [a]),
         hit("#6", 6, ["One", "Three"], [a]), hit("#6", 6, [], [a]), hit("#5", 5, [], [a, b])] == [True] * 3 + [False] * 3)
+    check("a security fix needs notes that have it as one, or its text", [hit(*args, [a], security=True) for args in (
+        ("#7", 7, []), ("#5", 5, ["One"]), ("#5", 5, []), ("#5", 5, ["Three"]))] == [True, True, False, False])
 
     def refused(text: str) -> bool:
         try:

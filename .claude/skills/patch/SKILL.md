@@ -64,10 +64,12 @@ many candidates it leaves out, and why:
   labeled since, or a security issue that no commit names. A record that is malformed or names a commit that is
   not on `main` stops the run.
 - **On the line already**, by a cherry-pick trailer, an equal patch or **the line's own release notes**. The
-  dated sections of its patches count as evidence, by issue number, advisory id, name of the changelog fragment
-  or opening text. A commit that came to `main` after that release and names the issue brings it back. A
-  trailer that says that only a part came, or a revert on the line, outweighs the notes. The notes say that an
-  issue was fixed, not that every commit under it came along.
+  dated sections of its patches count as evidence, by the issue number in parentheses, advisory id, name of the changelog
+  fragment or opening text. A commit that came to `main` after that release and names the issue brings it back. A
+  trailer that says that only a part came, or a revert on the line, outweighs the notes, and so does a
+  security fragment on `main` for an issue that the notes have only as an ordinary fix. The notes say that an
+  issue was fixed, not that every commit under it came along: without a record, a commit that came to `main`
+  before the release commit was made counts as part of it.
 
 Open security issues are always listed. `--all` lists the rest too, with the reason, and `--json` has it for
 each row. **Tell the user the counts.** Without a record for the line, everything that is not on it is listed, and
