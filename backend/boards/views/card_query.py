@@ -279,7 +279,7 @@ class CardQueryFilter(django_filters.FilterSet):
     # ._helpers: an out-of-64-bit-range id value (e.g. ?column=1.03e34)
     # crashes with an uncaught OverflowError otherwise.
     # help_text is the parameter description drf-spectacular publishes (#1887);
-    # keep it in step with the query parameter table in docs/api/cards.md.
+    # keep it in step with the query parameter table in docs/api/card-query.md.
     board = BoundedIdFilter(field_name="board_id", help_text="Restrict to one board (board ID).")
     swimlane = BoundedIdFilter(field_name="swimlane_id", help_text="Filter by swimlane ID.")
     column = BoundedIdFilter(field_name="column_id", help_text="Filter by column ID.")
@@ -472,7 +472,7 @@ class CardQueryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         the cursor fields. Whichever plan it gets, it joins nothing and
         computes nothing per match (5-6.5ms locally), and the full read below touches only
         the page's cards by primary key. See "The card_search plan flip" in
-        docs/development/nightly-load-test.md for the measurements.
+        docs/development/nightly-load-test-card-search-history.md for the measurements.
 
         DRF builds the cursor links from the lean rows (``self.paginator.page``),
         so ``only()`` must keep every field ``get_ordering()`` can return.

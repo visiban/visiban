@@ -373,7 +373,7 @@ class AnalyticsProcessDocsFreshness2881Tests(SimpleTestCase):
     def test_upgrade_note_refreshes_the_compose_nginx_config_with_init_prod(self):
         # A plain copy of nginx/app.conf.template leaves __HSTS_HEADER_PLACEHOLDER__
         # as a bare directive and nginx refuses to start; init-prod.sh renders it.
-        # The note must therefore give both commands, as upgrade/1.2.md does.
+        # The note must therefore give both commands, as upgrade/1.2-deployment.md does.
         self.assertIn("__HSTS_HEADER_PLACEHOLDER__", COMPOSE_TEMPLATES[0].read_text())
         self.assertEqual(compose_bullet_missing_commands(_UPGRADE_13.read_text()), [])
 

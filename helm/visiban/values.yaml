@@ -600,7 +600,7 @@ externalDatabase:
 # Service keeps the subchart's name (<release>-valkey-primary), so REDIS_URL
 # does not change on upgrade. Other bitnami-only keys are no longer read — see
 # "Bundled Valkey is no longer the Bitnami subchart" in
-# docs/administration/upgrade/1.2.md.
+# docs/administration/upgrade/1.2-deployment.md.
 valkey:
   enabled: true
   # Only "standalone" is supported. The backend only ever talked to the primary,

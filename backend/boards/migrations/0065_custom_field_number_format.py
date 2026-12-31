@@ -24,7 +24,7 @@
 # Additive for API clients: three new optional fields on both definition
 # serializers, defaulting to "", "" and null — the exact pre-#1391 rendering.
 # Stored values are untouched; the options are display-only
-# (docs/api/boards.md#number-formatting).
+# (docs/api/board-custom-fields.md#number-formatting).
 
 from django.db import migrations, models
 

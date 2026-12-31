@@ -23,7 +23,7 @@ time: every full (generation 2) collection on every later request walks them.
 That made every later full collection slower and contributed to the tail the
 nightly load test saw on ``card_search`` and the other light scenarios measured
 after ``board_full``; it was only part of each pause (#3007, see
-``docs/development/nightly-load-test.md``).
+``docs/development/nightly-load-test-card-search-history.md``).
 
 The fix
 -------

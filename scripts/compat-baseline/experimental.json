@@ -18,12 +18,12 @@
   {
    "path_pattern": "/api/v1/boards/{id}/preview/",
    "issue": "#3202",
-   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/boards.md)"
+   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/board-export.md)"
   },
   {
    "path_pattern": "/api/v1/boards/{id}/preview-history/",
    "issue": "#3202",
-   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/boards.md)"
+   "reason": "Preview as… a member descriptor and its board preview history; experimental in 1.3 (docs/features/preview-as-a-member.md, docs/api/board-export.md)"
   },
   {
    "path_pattern": "/api/v1/boards/{board_pk}/cards/{id}/extensions/",

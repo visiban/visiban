@@ -2670,7 +2670,7 @@ backend-schema-fuzz-git-lens:
 # Schedule-only (MUTATION_TEST=true on the Weekly mutation testing schedule,
 # 4485984, Sundays 01:45 America/New_York); it cannot
 # run on an MR or a main push, its only rule is the schedule rule. Targets: every
-# module with a manual baseline in docs/development/mutation-testing.md:
+# module with a manual baseline in docs/development/mutation-testing-baseline.md:
 # boards/permissions.py, boards/services/cards.py, the CardMovement class of
 # boards/models.py, and boards/views/import_export.py (whole module). The list,
 # each target's test files and its shard count live in ONE place,
@@ -7459,7 +7459,7 @@ nightly-load-test:
     # defaults and is unchanged. Set LOAD_TEST_EXIT_RUN=true (with LOAD_TEST_AGED_GENERATIONS=12
     # and LOAD_TEST_SCALE=100 for the 3-year, 12k-card stress fixture) to serve with daphne
     # and DEBUG=False and run the absolute-bar checks instead of the budget run. See "Exit run"
-    # in docs/development/nightly-load-test.md.
+    # in docs/development/nightly-load-test-exit-run.md.
     LOAD_TEST_EXIT_RUN: "false"
     # Exit-run only. "daphne" is accepted only with LOAD_TEST_EXIT_RUN=true (which serves with
     # daphne anyway); on its own the job fails at once, because the budget run is not supported

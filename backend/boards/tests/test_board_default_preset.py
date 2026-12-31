@@ -117,7 +117,7 @@ class BoardDefaultPresetTests(TestCase):
         self.assertEqual(ok.status_code, 201, ok.content)
         good = Board.objects.get(name="Good")
         self.assertEqual(good.default_preset, "classic")
-        # docs/api/groups.md lists both as accepted on this route.
+        # docs/api/group-boards.md lists both as accepted on this route.
         self.assertEqual(good.health_status, "at_risk")
 
     def test_create_without_it_is_null(self):

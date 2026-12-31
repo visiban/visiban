@@ -23,7 +23,7 @@ generation the collector never scans. Full collections then walk only what was
 created since, so a pause drops to a few milliseconds. They also run more often
 (the 25% threshold is now measured against a small heap), which costs a few
 milliseconds of median; the trade is measured in
-``docs/development/nightly-load-test.md``.
+``docs/development/nightly-load-test-card-search-history.md``.
 
 Where it runs, and where it must not
 ------------------------------------

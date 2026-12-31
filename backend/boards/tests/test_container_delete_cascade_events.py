@@ -1,7 +1,7 @@
 """A container delete announces the container, not each card (#1615).
 
 Deleting a column, swimlane or board cascades to every card in it, archived
-cards included. The contract (docs/api/websockets.md, "Deleting a container
+cards included. The contract (docs/api/websocket-events-cards.md, "Deleting a container
 deletes its cards") is that the delete publishes exactly one
 ``column.deleted`` / ``swimlane.deleted`` / ``board.deleted`` frame, after
 commit and to that board's group only, and records exactly one change-feed

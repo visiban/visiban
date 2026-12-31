@@ -115,7 +115,7 @@ def check_session_engine_supports_ws_revocation(app_configs, **kwargs):
                 "To accept this deliberately, add \"accounts.W001\" to "
                 "SILENCED_SYSTEM_CHECKS (set the SILENCED_SYSTEM_CHECKS "
                 "environment variable; Helm: backend.settings.silencedSystemChecks). "
-                "See docs/api/websockets.md."
+                "See docs/api/websocket-delivery.md."
             ),
             id="accounts.W001",
         )
@@ -449,7 +449,7 @@ def check_wildcard_allowed_hosts(app_configs, **kwargs):
                 "hostnames in ALLOWED_HOSTS. If intended, silence with the "
                 "SILENCED_SYSTEM_CHECKS=accounts.W002 environment variable "
                 "(Helm: backend.settings.silencedSystemChecks). "
-                "See docs/api/websockets.md."
+                "See docs/api/websocket-connecting.md."
             ),
             id="accounts.W002",
         )

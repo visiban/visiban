@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """scripts/cost_ledger_lines.py - read and check the cost lines in an MR's `## Gates` section.
 
-The cost ledger (#2128, docs/maintainers/cost-ledger.md) is the set of lines `/mr` and `/wave`
+The cost ledger (#2128, docs/maintainers/cost-ledger-reporting.md) is the set of lines `/mr` and `/wave`
 write under the `gate:` lines of `## Gates`:
 
   subagent-tokens: <N>                        measured (scripts/subagent-tokens.py)

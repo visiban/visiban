@@ -57,7 +57,7 @@ MOVEMENT_EXPORT_BACKENDS: list = []
 # Callable signature: (board: Board, request: Request) -> dict
 # Each callable returns a dict {"id": str, "title": str, "type": "stats" | "table" | "series",
 # "description": str (optional), "data": {...}}. The payload shape per type is a public,
-# additive-only contract: see docs/api/boards.md "Extension panel payload". A panel with
+# additive-only contract: see docs/api/board-analytics.md "Extension panel payload". A panel with
 # no "type" (or an unknown one) is returned by the API but not rendered by the web UI.
 #
 # Minimum role (#1826, 1.2): declare who may see a panel with a ``min_role``

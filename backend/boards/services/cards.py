@@ -47,7 +47,7 @@ response. Three consequences worth knowing before you call it:
    stays serializer-agnostic, but ``render``'s return value *is* the
    ``card.*`` WebSocket frame and change-feed row, whose shape is a public
    contract (a ``CardSerializer`` card; ``{card[, movement]}`` for a move —
-   see ``docs/api/websockets.md``). An adapter that needs a different return
+   see ``docs/api/websocket-events-cards.md``). An adapter that needs a different return
    shape must render that contract and keep its own shape on the side, as the
    MCP tools do with ``_BroadcastRender.tool_card`` (#1926).
 

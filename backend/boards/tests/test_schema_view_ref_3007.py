@@ -6,7 +6,7 @@ decorated action pinned its last view, request and response for the life of the
 process. On ``/boards/{id}/full/`` that was ~107,000 objects that every later
 full garbage collection walked, which made each pause longer and contributed to the nightly
 load test's tail. See
-``visiban/schema_view_ref.py`` and ``docs/development/nightly-load-test.md``.
+``visiban/schema_view_ref.py`` and ``docs/development/nightly-load-test-card-search-history.md``.
 """
 
 import gc

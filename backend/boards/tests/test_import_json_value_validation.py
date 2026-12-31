@@ -601,7 +601,7 @@ class JsonImportValueValidationTests(TestCase):
         self.assert_201(data, options={"shift_dates_from": "2026-03-15"})
 
     def test_documented_ceiling_values(self):
-        # docs/api/boards.md lists these numbers; keep them in step.
+        # docs/api/board-import.md lists these numbers; keep them in step.
         self.assertEqual(import_export._IMPORT_MAX_ROWS, 50_000)
         self.assertEqual(import_export._IMPORT_MAX_LABELS, 1000)
         self.assertEqual(import_export._IMPORT_MAX_USERNAMES, 1000)

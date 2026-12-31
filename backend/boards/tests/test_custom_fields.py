@@ -2646,7 +2646,7 @@ class CustomFieldThresholdTests(CustomFieldTestBase):
                 r = self._create(threshold_direction="above", threshold_warn=bad)
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
                 self.assertIn("threshold_warn", r.data)
-        # docs/api/boards.md names this message: DRF's FloatField refuses
+        # docs/api/board-custom-fields.md names this message: DRF's FloatField refuses
         # NaN/infinity before validate_thresholds' own finite check runs.
         for bad in ("nan", "inf", "-Infinity"):
             with self.subTest(message_for=bad):

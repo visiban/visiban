@@ -415,7 +415,7 @@ interface FetchTouches {
  *
  * The rest of the board (#2130) is handled differently: every non-card write
  * applied during the fetch is replayed, in order, over the snapshot. This is
- * the rule docs/api/websockets.md gives API clients (apply the frames that
+ * the rule docs/api/websocket-delivery.md gives API clients (apply the frames that
  * arrived meanwhile on top of the snapshot, idempotently). Replay rather than
  * a per-id comparison like the cards above, because:
  * - Columns, swimlanes, labels, members, custom field definitions and board

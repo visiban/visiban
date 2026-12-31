@@ -319,7 +319,7 @@ export function movementGateNote(m: { from_gates_open?: number | null; to_gates_
 
 /**
  * The activity drawer row for a `card.moved` frame. A move inside a split
- * stage and a reorder carry no `movement` (docs/api/websockets.md), so the
+ * stage and a reorder carry no `movement` (docs/api/websocket-events-cards.md), so the
  * sub-column comes from `gate_transitions` (the last one is where the card
  * landed; `actor` is a username). Never a blank detail.
  */

@@ -374,7 +374,7 @@ _EVICTION_CHUNK_SIZE = 50
 # row and one channel-layer publish per board, so a subtree with thousands of
 # boards would hold the request for thousands of writes. Past the cap the
 # remaining boards (by id) are not told: the removed user's sockets on them
-# close at the consumer's periodic access re-check (docs/api/websockets.md,
+# close at the consumer's periodic access re-check (docs/api/websocket-delivery.md,
 # "Access re-check and eviction"), and other viewers' rosters converge on
 # their next refetch. The skip is logged so an operator can see it.
 BOARD_EVICTION_FANOUT_MAX = 500
@@ -2603,7 +2603,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         board between pages mid-walk, duplicating or skipping it, while boards
         created in the subtree append at the end of an ascending ``id`` order.
         Moves into or out of the subtree and access changes still shift the
-        window, as with any offset pagination (docs/api/groups.md).
+        window, as with any offset pagination (docs/api/group-boards.md).
         """
         from boards.serializers import BoardSerializer
 

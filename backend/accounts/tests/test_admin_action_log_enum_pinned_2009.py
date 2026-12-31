@@ -10,7 +10,7 @@ If this test fails because you added an action: run the ``enterprise-check``
 agent on the addition first. A new control-plane toggle of the same kind as the
 ones below is OSS; board lifecycle, membership, or other "audit everything"
 events are not. Then add the value here and to the action list in
-``docs/api/admin.md``. Never remove or rename a value: stored rows keep it
+``docs/api/admin-action-log.md``. Never remove or rename a value: stored rows keep it
 verbatim, and ``GET /api/v1/admin/action-log/`` returns it.
 """
 from django.test import SimpleTestCase
