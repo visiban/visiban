@@ -12,6 +12,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup, ChildRequirementField } from "../../types";
 import { childColumnRulesLine } from "../../utils/columnRulesLine";
+import type { ClassLimitRow } from "../../utils/classLimits";
 import ChildBoardPreview from "./ChildBoardPreview";
 import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewState";
 import { formatBlockedDuration } from "../../utils/blockedState";
@@ -31,7 +32,7 @@ import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { activeWipLimit } from "../../utils/wipLimit";
-import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
+import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, childClassLimit, moveTargetState, useChildClassBoard, type ChildrenState } from "./cardChildren";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 import SingleKeyHint from "../Common/SingleKeyHint";
 import { useMountedRef } from "../../hooks/useMountedRef";
@@ -372,12 +373,12 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     if (!active || active === document.body || active.closest('[data-testid="unlink-child-toast"]')) focusSurvivor(rootRef.current);
   };
 
-  const move = async (child: CardChildRow, col: CardChildrenColumn, reason?: string) => {
+  const move = async (child: CardChildRow, col: CardChildrenColumn, reason?: string, classLimit?: ClassLimitRow | null) => {
     if (!childBoard) return;
     setMoveError(null);
     beginWrite();
     try {
-      const target = moveTargetState(col, childBoard, { userId: currentUserId, child });
+      const target = moveTargetState(col, childBoard, { userId: currentUserId, child }, classLimit);
       // No `swimlane_id`: the server keeps the child's current lane; the one read here can be stale (#2370 audit).
       // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).
       await moveCard(childBoard.id, child.id, { column_id: col.id, position: 9999, ...(reason ? { override_reason: reason } : {}) }, target.force);
@@ -904,7 +905,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           error={moveError}
           userTimezone={userTimezone}
           currentUserId={currentUserId}
-          onMove={(col, reason) => move(moving, col, reason)}
+          onMove={(col, reason, classLimit) => move(moving, col, reason, classLimit)}
           onClose={() => { const id = moving.id; setMoving(null); setMoveError(null); focusCard(id); }}
         />
       )}
@@ -962,6 +963,8 @@ interface MoveProps {
   boardName: string;
   columns: CardChildrenColumn[];
   board: {
+    /** The child board, read for its class limits (#3556); without it none is forecast. */
+    id?: number;
     role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean;
     /** #3218: the fields the columns' entry requirements name, for each row's rules line. */
     entry_requirement_fields?: readonly ChildRequirementField[];
@@ -970,7 +973,7 @@ interface MoveProps {
   error: string | null;
   /** #2550: the viewer's time zone, for the planned-date warning's "today". */
   userTimezone?: string;
-  onMove: (col: CardChildrenColumn, reason?: string) => void | Promise<void>;
+  onMove: (col: CardChildrenColumn, reason?: string, classLimit?: ClassLimitRow | null) => void | Promise<void>;
   onClose: () => void;
   /** Opened from a Children-mode drop that needs the assignee override's reason (#2960): that column starts chosen. */
   initialColumnId?: number;
@@ -992,9 +995,11 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   useEscapeStack(() => { onClose(); return true; }, CHILD_MOVE_ESCAPE_PRIORITY);
   useEffect(() => { firstRef.current?.focus(); }, []);
   const target = columns.find((c) => c.id === choice);
+  const classBoard = useChildClassBoard(board.id);
+  const classOf = (c: CardChildrenColumn) => childClassLimit(classBoard, c.id, child.id);
   const stateOf = (c: CardChildrenColumn) => c.id === child.column_id
     ? { disabled: false, reason: "", force: false, needsReason: false }
-    : moveTargetState(c, board, { userId: currentUserId, child });
+    : moveTargetState(c, board, { userId: currentUserId, child }, classOf(c));
   const needsReason = target !== undefined && stateOf(target).needsReason === true;
   // The assignee's reason box (#1923): closed again on every target change.
   const [reasonOpen, setReasonOpen] = useState(false);
@@ -1008,7 +1013,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
     if (!target) return;
     setBusy(true);
     // A failed move keeps the box, and the typed reason, open.
-    await onMove(target, reason);
+    await onMove(target, reason, classOf(target));
     setBusy(false);
   };
   return (
@@ -1062,7 +1067,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
             ref={overrideRef}
             type="button"
             disabled={!target || choice === child.column_id}
-            onClick={() => { if (!target) return; if (needsReason) setReasonOpen(true); else void onMove(target); }}
+            onClick={() => { if (!target) return; if (needsReason) setReasonOpen(true); else void onMove(target, undefined, classOf(target)); }}
             className={`${tgt} px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40`}
           >
             {needsReason ? "Move anyway (assignee override)" : "Move"}

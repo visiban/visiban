@@ -1,5 +1,7 @@
-import { WRITE_ROLES, moveTargetState } from "../components/Card/cardChildren";
-import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild } from "../types";
+import { WRITE_ROLES, childClassLimit, moveTargetState } from "../components/Card/cardChildren";
+import type { ClassLimitRow } from "./classLimits";
+import { activeWipLimit } from "./wipLimit";
+import type { BoardFull, CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild } from "../types";
 
 /**
  * Drag and drop in Children mode (#2960, reversing the #2370 item 9 "no drag" rule): the pure rules, kept out of the
@@ -7,7 +9,8 @@ import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild } from ".
  * change only, in the card's own row, on the child board's endpoint with that board's role and limits. The verdict
  * is `moveTargetState`, the picker's own rule: the children view carries only the child board's column counts and
  * limit flags, not its cards, lanes or entry rules, so `placementVerdict` cannot be fed here and entry requirements
- * are the server's to refuse.
+ * are the server's to refuse. Class limits (#3556) come from the child board's own read, made when a drag starts;
+ * until it answers they are not forecast.
  */
 
 /** The child board's role lets this viewer move its cards: the Move gate. Anyone else gets no drag at all. */
@@ -40,8 +43,9 @@ export type ChildDrop =
   | { kind: "none" }
   /** Another parent's row or another lane: re-parenting or a lane change, never a drop (#2960). */
   | { kind: "other-row" }
-  /** The picker would disable this column (a hard or enforced limit with no override). */
-  | { kind: "refused"; column: CardChildrenColumn; reason: string }
+  /** The picker would disable this column (a hard or enforced limit with no override). `classLimit` is set when the
+   *  child's class limit, not the column's own, is what refuses. */
+  | { kind: "refused"; column: CardChildrenColumn; reason: string; classLimit: ClassLimitRow | null }
   /** The assignee override: the server needs a reason, which only the Move picker asks for. */
   | { kind: "needs-reason"; column: CardChildrenColumn }
   | { kind: "move"; column: CardChildrenColumn; force: boolean };
@@ -52,14 +56,16 @@ export function resolveChildDrop(
   target: ChildDropTarget | null | undefined,
   board: ChildrenViewBoard | null | undefined,
   mover: ChildMover,
+  classBoard?: BoardFull | null,
 ): ChildDrop {
   if (!source || !target || !board || !canDragChild(board)) return { kind: "none" };
   if (target.rowId !== source.rowId || target.boardId !== source.boardId) return { kind: "other-row" };
   if (target.columnId === source.child.column_id) return { kind: "none" };
   const column = board.columns.find((c) => c.id === target.columnId);
   if (!column) return { kind: "none" };
-  const state = moveTargetState(column, board, { userId: mover.userId, child: source.child });
-  if (state.disabled) return { kind: "refused", column, reason: state.reason };
+  const classLimit = childClassLimit(classBoard, column.id, source.child.id);
+  const state = moveTargetState(column, board, { userId: mover.userId, child: source.child }, classLimit);
+  if (state.disabled) return { kind: "refused", column, reason: state.reason, classLimit: isFull(column) ? null : classLimit };
   if (state.needsReason) return { kind: "needs-reason", column };
   return { kind: "move", column, force: state.force };
 }
@@ -68,20 +74,28 @@ export function resolveChildDrop(
  * The drop forecast (#2930) for one picked-up child: column id → the chip each refusing column shows while
  * the drag lasts. Only the card's own row is marked; other rows refuse every column, said on hover instead.
  */
-export function childDropForecast(source: ChildDragSource | null, board: ChildrenViewBoard | null | undefined, mover: ChildMover): ReadonlyMap<number, string> {
+export function childDropForecast(source: ChildDragSource | null, board: ChildrenViewBoard | null | undefined, mover: ChildMover, classBoard?: BoardFull | null): ReadonlyMap<number, string> {
   const out = new Map<number, string>();
   if (!source || !board || !canDragChild(board)) return out;
   for (const column of board.columns) {
     if (column.id === source.child.column_id) continue;
-    const state = moveTargetState(column, board, { userId: mover.userId, child: source.child });
-    if (state.disabled) out.set(column.id, forecastChip(column));
+    const classLimit = childClassLimit(classBoard, column.id, source.child.id);
+    const state = moveTargetState(column, board, { userId: mover.userId, child: source.child }, classLimit);
+    if (state.disabled) out.set(column.id, forecastChip(column, isFull(column) ? null : classLimit));
   }
   return out;
 }
 
-/** The #2930 chip on a refusing column: its WIP count; the caller draws the mark (blocked when `enforce_wip_hard`, else warning). */
-export const forecastChip = (column: Pick<CardChildrenColumn, "card_count" | "wip_limit">) =>
-  `WIP ${column.card_count}/${column.wip_limit ?? 0}`;
+/** Whether the column's own WIP limit is full: it is then the one named, over a class limit. */
+const isFull = (column: Pick<CardChildrenColumn, "card_count" | "wip_limit">) => {
+  const limit = activeWipLimit(column.wip_limit);
+  return limit !== null && column.card_count >= limit;
+};
+
+/** The #2930 chip on a refusing column: its WIP count, or the class and its count (#3556); the caller draws the mark
+ *  (blocked when `enforce_wip_hard`, else warning). */
+export const forecastChip = (column: Pick<CardChildrenColumn, "card_count" | "wip_limit">, classLimit?: ClassLimitRow | null) =>
+  classLimit ? `${classLimit.name} ${classLimit.count}/${classLimit.limit}` : `WIP ${column.card_count}/${column.wip_limit ?? 0}`;
 
 /** The hover chip on a cell in another row. */
 export const OTHER_ROW_CHIP = "Same row only";

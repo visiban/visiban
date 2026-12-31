@@ -14,6 +14,7 @@ import {
 import { columnTintStyle } from "../../utils/colorContrast";
 import { ChildMovePopover } from "../Card/CardChildrenTab";
 import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
+import type { ClassLimitRow } from "../../utils/classLimits";
 import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import MoveBlockedToast from "./MoveBlockedToast";
 import { limitBlockedMessage } from "./moveBlockedMessages";
@@ -533,12 +534,12 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     if (id != null) focusChildCard(id);
   };
   // Column change only, through the child board's move endpoint with that board's role, limits and reasons (item 11).
-  const doMove = async (col: CardChildrenColumn, reason?: string) => {
+  const doMove = async (col: CardChildrenColumn, reason?: string, classLimit?: ClassLimitRow | null) => {
     if (!moving) return;
     const { child, rowId, board } = moving;
     setMoveError(null);
     try {
-      const target = moveTargetState(col, board, { userId: currentUserId, child });
+      const target = moveTargetState(col, board, { userId: currentUserId, child }, classLimit);
       // No `swimlane_id`: the server keeps the child's current lane. The lane this view read can be stale (a lane
       // change on the child board sends this board nothing), and sending it would undo that change (#2370 audit).
       // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).

@@ -5,6 +5,7 @@ import { useDragSensors } from "../../hooks/useDragSensors";
 import { useCardSettle } from "../../hooks/useMotion";
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild, ChildrenViewRow } from "../../types";
+import { useChildClassBoard } from "../Card/cardChildren";
 import { childDropForecast, otherRowMessage, resolveChildDrop, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import { NO_OVERRIDE, overrideEligibility, type OverrideEligibility } from "../../utils/forceOverride";
 import { moveBlockedFromError } from "../../utils/moveFailure";
@@ -56,6 +57,8 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const [pending, setPending] = useState<ReadonlyMap<number, Pending>>(new Map());
   const [blocked, setBlocked] = useState<ChildDragBlocked | null>(null);
   const reads = useRef(0);
+  // The dragged card's board, for its class limits (#3556).
+  const classBoard = useChildClassBoard(active?.boardId);
   const cb = useRef({ onMoved, onNeedsReason, onOverlayChange });
   cb.current = { onMoved, onNeedsReason, onOverlayChange };
   // Read at drop time: disabling the sensors does not cancel a drag already in progress (#2325).
@@ -129,7 +132,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
     // A drag that started before moves were paused must not land (#2325); its announcement says so.
     if (!enabledRef.current) return;
     const board = boards.get(source.boardId);
-    const drop = resolveChildDrop(source, target, board, { userId: currentUserId });
+    const drop = resolveChildDrop(source, target, board, { userId: currentUserId }, classBoard);
     if (drop.kind === "none") return;
     if (drop.kind === "other-row") {
       setBlocked({ error: { code: "move_failed", detail: otherRowMessage(source.child.title) }, eligibility: NO_OVERRIDE, childId: source.child.id });
@@ -137,14 +140,17 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
     }
     if (drop.kind === "refused") {
       // The picker's own refusal, before anything is sent: the toast's limit copy, with no override offered.
-      const { column } = drop;
-      const code = board?.enforce_wip_hard ? "wip_hard_blocked" : "wip_limit_exceeded";
-      setBlocked({ error: { code, column_name: column.name, current_count: column.card_count, wip_limit: column.wip_limit ?? 0 }, eligibility: NO_OVERRIDE, childId: source.child.id });
+      const { column, classLimit } = drop;
+      const hard = board?.enforce_wip_hard;
+      const error: MoveBlockedError = classLimit
+        ? { code: hard ? "class_wip_hard_blocked" : "class_wip_limit_exceeded", column_name: column.name, class_name: classLimit.name, current_count: classLimit.count, wip_limit: classLimit.limit }
+        : { code: hard ? "wip_hard_blocked" : "wip_limit_exceeded", column_name: column.name, current_count: column.card_count, wip_limit: column.wip_limit ?? 0 };
+      setBlocked({ error, eligibility: NO_OVERRIDE, childId: source.child.id });
       return;
     }
     if (drop.kind === "needs-reason") { cb.current.onNeedsReason(source, drop.column); return; }
     void send(source, drop.column, drop.force);
-  }, [boards, currentUserId, send]);
+  }, [boards, classBoard, currentUserId, send]);
 
   /** Rows with the optimistic columns applied; the same array when nothing is pending. */
   const applyPending = useCallback((rows: ChildrenViewRow[]) => {
@@ -154,7 +160,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
       : r));
   }, [pending]);
 
-  const forecast = useMemo(() => childDropForecast(active, active ? boards.get(active.boardId) : null, { userId: currentUserId }), [active, boards, currentUserId]);
+  const forecast = useMemo(() => childDropForecast(active, active ? boards.get(active.boardId) : null, { userId: currentUserId }, classBoard), [active, boards, classBoard, currentUserId]);
 
   const columnName = useCallback((t: ChildDropTarget | null) => (t ? boards.get(t.boardId)?.columns.find((c) => c.id === t.columnId)?.name : undefined), [boards]);
   // dnd-kit's defaults read "draggable item child:12"; these name the card and the column.
