@@ -135,6 +135,7 @@ write the same data over MCP, a socket, an invite link or an import.
     - a username may be an address, so these routes lock it too, in the same `lock_signup_email` call as the address, and compare it with active accounts' emails under the lock (`validators.username_collides_with_email`):
         - registration (REST and HTML) and `POST /api/v1/admin/users/` lock the submitted username
         - a provider sign-up locks it in `SocialRegistrationAdapter.create_account`. The Welcome step answers `400` on `username` and keeps the pending sign-up; the callback drops the provider's username and allauth generates one
+        - the Django admin add-user page: `VisibanUserCreationForm.clean_username` as a form error, and again in `VisibanUserAdmin.save_model`
         - a rename: `ChooseUsernameView`, `UserSerializer.update` and the Django admin user form (`VisibanUserChangeForm.clean_username` as a form error, and again in `VisibanUserAdmin.save_model`). A change of case is not compared, and an unchanged username takes no lock on the first two
     - the operator commands (`createsuperuser`, `ensure_site_admin`) are exempt on purpose: they need shell access and are the recovery route, so an existing row must not refuse them
     - lock order: the address and the username, then the invite row or the user row. A new path that creates an account or changes its address or username takes this lock first

@@ -11,7 +11,7 @@ account email or sets the first one
 allauth's manage-email page (``VisibanEmailView``).
 A change of address on the Django admin user form does both as well
 (``VisibanUserAdmin.save_model``, #3638). The add-user page has no address
-field.
+field; it locks and checks the username, in the same method.
 A username is locked and checked in the same way, because it may be an address
 and emails and usernames are one namespace at sign-in: at sign-up with the
 address (a provider sign-up too, ``SocialRegistrationAdapter.create_account``),

@@ -325,7 +325,52 @@ class DjangoAdminTests(_Fixtures, TestCase):
         self.target.refresh_from_db()
         self.holder(email=FREE)
         self.assertEqual(self.admin_post(is_active="", first_name="Ada").status_code, 302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.first_name, "Ada")
         self.assertEqual(self.admin_post(is_active="", username=FREE.upper()).status_code, 302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.username, FREE.upper())
+
+    def add_post(self, username):
+        # PW is shorter than the length the password validators ask of a new one.
+        password = "Str0ng-new-pass-for-add!"
+        data = {
+            "username": username, "usable_password": "true",
+            "password1": password, "password2": password,
+        }
+        return self._client().post(reverse("admin:accounts_user_add"), data)
+
+    def test_adding_a_username_that_is_an_active_accounts_address_is_refused(self):
+        self.holder()
+        before = User.objects.count()
+        response = self.add_post(ADDRESS.upper())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["adminform"].form.errors.get("username"), [USERNAME_TAKEN_MESSAGE]
+        )
+        self.assertEqual(User.objects.count(), before)
+
+    def test_an_added_username_is_checked_again_under_the_lock(self):
+        locked = []
+
+        def take(*names):
+            locked.append(names)
+            self.holder(email=FREE.upper())
+
+        with mock.patch("accounts.admin.lock_signup_email", take):
+            response = self.add_post(FREE)
+        self.assertEqual(locked, [(FREE,)])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("admin:accounts_user_add"))
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)], [USERNAME_TAKEN_MESSAGE]
+        )
+        self.assertFalse(User.objects.filter(username=FREE).exists())
+        self.assertFalse(AdminActionLog.objects.exists())
+
+    def test_a_free_username_can_be_added(self):
+        self.assertEqual(self.add_post(FREE).status_code, 302)
+        self.assertTrue(User.objects.filter(username=FREE).exists())
 
 
 @welcome_settings

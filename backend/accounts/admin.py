@@ -6,7 +6,7 @@ from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.hashers import is_password_usable
-from django.contrib.auth.forms import UserChangeForm
+from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.contrib.auth.models import Group as AuthGroup
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -106,6 +106,22 @@ def _reactivation_refusal(user, actor):
     return reactivation_conflict_message(
         conflict, name_account=actor.is_superuser or not conflict.is_superuser
     )
+
+
+class VisibanUserCreationForm(AdminUserCreationForm):
+    """The add-user form, with the username rule of the change form."""
+
+    def clean_username(self):
+        """A username must not be an active account's email.
+
+        ``VisibanUserAdmin.save_model`` checks again under the lock. Django's
+        own check for a taken username runs first and returns nothing when it
+        refuses.
+        """
+        username = super().clean_username()
+        if username and username_collides_with_email(username):
+            raise ValidationError(USERNAME_TAKEN_MESSAGE, code="username_taken")
+        return username
 
 
 class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
@@ -389,6 +405,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
     """
 
     form = VisibanUserChangeForm
+    add_form = VisibanUserCreationForm
     stale_save_message = STALE_SAVE_MESSAGE
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
@@ -551,6 +568,11 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             # administrator chose this account's first password. No entry when
             # sign-in by password is disabled, because no password was set.
             with transaction.atomic():
+                # Before any row lock or insert (see ``signup_lock``). The form
+                # checked the username before the lock.
+                lock_signup_email(obj.username)
+                if username_collides_with_email(obj.username):
+                    raise UsernameTaken
                 super().save_model(request, obj, form, change)
                 if obj.has_usable_password():
                     AdminActionLog.record(
