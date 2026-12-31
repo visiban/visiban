@@ -5390,17 +5390,32 @@ describe('BoardView card actions (#2059)', () => {
   })
 
   it('Move to… runs the move and announces it', async () => {
-    vi.mocked(moveCard).mockResolvedValue({ card: { ...card2, column: 11 } } as never)
-    const updateCardSpy = vi.fn()
-    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), updateCard: updateCardSpy })
+    const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveSpy })
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     fireEvent.click(screen.getByTestId('open-menu-2'))
     fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Done' }))
-    await waitFor(() => expect(moveCard).toHaveBeenCalledWith(1, 2, { column_id: 11, swimlane_id: 20, position: 9999 }))
-    expect(updateCardSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 2, column: 11 }))
+    // One card goes through useBoard's moveCard, as a drop does (#3664), never the bulk move.
+    await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(2, 11, 20, 9999))
+    expect(moveCard).not.toHaveBeenCalled()
     expect(await screen.findByTestId('card-action-status')).toHaveTextContent('Moved “Second card” to Done.')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('a refused Move to… of one card adds nothing to the refusal toast (#3664)', async () => {
+    const moveSpy = vi.fn().mockResolvedValue({ ok: false, error: new Error('x') })
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card1, card2] }), moveCard: moveSpy })
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('select-card-1-20'))
+    fireEvent.click(screen.getByTestId('open-menu-1'))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Done' })) })
+    expect(moveSpy).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('card-action-toast')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-action-status')).toHaveTextContent('')
+    // The selection stays, so the move can be tried again.
+    expect(screen.getByTestId('bulk-toolbar')).toBeInTheDocument()
   })
 
   it('Move to… offers the in-cell steps, and Move earlier reorders the card from the keyboard (#2327)', async () => {
@@ -6835,7 +6850,6 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     })
 
     it('moves back after a card menu Move to…', async () => {
-      vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 } } as never)
       const moveSpy = vi.fn().mockResolvedValue({ ok: true })
       const build = (column: number) => defaultContext({
         board: makeBoard({ columns, cards: [{ ...reviewCard(1, 0), column }] as never }), moveCard: moveSpy,
@@ -6904,18 +6918,16 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
   })
 
   it('card menu Move to…: another column warns, a sub-column of the stage does not', async () => {
-    vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 1) } } as never)
-    setupBoard()
+    const moveSpy = setupBoard()
     fireEvent.click(screen.getByTestId('open-menu-1'))
     fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Review: Ready' }))
-    await waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 9999, 1))
     expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument()
-    vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 } } as never)
     fireEvent.click(screen.getByTestId('open-menu-1'))
     fireEvent.click(screen.getByRole('menuitem', { name: /Move to/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Done' }))
-    await waitFor(() => expect(moveCard).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(moveSpy).toHaveBeenLastCalledWith(1, 12, 20, 9999))
     expect(await screen.findByTestId('gates-open-warning')).toHaveTextContent(WARNING)
   })
 

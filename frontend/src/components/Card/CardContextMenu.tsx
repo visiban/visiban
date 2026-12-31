@@ -414,22 +414,24 @@ export default function CardContextMenu({ anchor, label, header, entries, column
               } ${MENU_ITEM_FOCUS_RING}`}
             >
               {item.dot && <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }} />}
+              {/* Name, rules, then the warning, each on its own wrapped lines (#3665): beside the name, a long warning
+                  squeezed the name to nothing. */}
               <span className="min-w-0">
-                <span className="block truncate">{item.label}</span>
+                <span className="block break-words">{item.label}</span>
                 {/* aria-hidden here, read once as the item's description (aria-describedby may point at a hidden node). */}
                 {ruleText(item) && <span id={`card-menu-rules-${item.key}`} aria-hidden="true" data-testid="move-rules" className="block break-words text-xs text-fg-tertiary group-hover:text-fg-secondary">{ruleText(item)}</span>}
+                {(() => {
+                  // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.
+                  const refused = submenu.id === "move" && typeof item.value !== "undefined" ? moveRefusals?.get(parseMoveChoice(item.value)?.columnId ?? -1) : undefined;
+                  if (!refused) return null;
+                  return (
+                    <>
+                      <span aria-hidden="true" data-testid="move-refusal" className="block break-words text-xs font-medium text-warning-on-tint"><LimitMark hard={refused.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(refused, moveCanOverride)}</span>
+                      <span className="sr-only">{forecastFullLabel(refused, moveCanOverride)}</span>
+                    </>
+                  );
+                })()}
               </span>
-              {(() => {
-                // #2946: the same short reason as the drag chip (forecastChipLabel), in warning text, never danger.
-                const refused = submenu.id === "move" && typeof item.value !== "undefined" ? moveRefusals?.get(parseMoveChoice(item.value)?.columnId ?? -1) : undefined;
-                if (!refused) return null;
-                return (
-                  <>
-                    <span aria-hidden="true" data-testid="move-refusal" className="ml-auto shrink-0 text-xs font-medium text-warning-on-tint"><LimitMark hard={refused.mode === "hard"} size={12} className="mr-1" />{forecastChipLabel(refused, moveCanOverride)}</span>
-                    <span className="sr-only">{forecastFullLabel(refused, moveCanOverride)}</span>
-                  </>
-                );
-              })()}
             </button>
           )).flatMap((el, i) => (
             // One divider between the in-cell steps and the columns.
