@@ -600,8 +600,14 @@ class RegistrationAdapter(DefaultAccountAdapter):
         with no lock held. An address with no account is refused: there is
         nothing to confirm it for. An address in use is refused with allauth's
         own failure message, and nothing is written.
+
+        This is also the only place that turns "Require email confirmation" on
+        by itself (#3647): a person opened a link this install mailed, which
+        shows that mail arrives. The ``email_confirmed`` signal would not do,
+        because confirmations without a link send it too.
         """
         from .email_change import settle_confirmed_address
+        from .email_confirmation_setting import turn_on_after_link
 
         if email_address.user_id is None:
             return False
@@ -613,7 +619,10 @@ class RegistrationAdapter(DefaultAccountAdapter):
                 {"email": email_address.email},
             )
             return False
-        return super().confirm_email(request, email_address)
+        confirmed = super().confirm_email(request, email_address)
+        if confirmed:
+            turn_on_after_link(email_address)
+        return confirmed
 
     def can_delete_email(self, email_address) -> bool:
         """The account email's address stays while the account has others."""
