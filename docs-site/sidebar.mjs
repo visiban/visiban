@@ -437,6 +437,7 @@ export const sidebar = [
           ['0038-attention-queue-ranking', '0038 Attention queue ranking'],
           ['0039-classes-of-service', '0039 Classes of service'],
           ['0040-my-view-own-record', '0040 My view is its own small record'],
+          ['0041-provider-sign-in-via-api', '0041 Provider sign-in starts through the API'],
         ]),
       },
     ],

@@ -277,6 +277,32 @@ class SocialSignupRefusalSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class InviteTokenField(serializers.CharField):
+    """An invite token: text only.
+
+    ``CharField`` turns a JSON number into text, which would read as a token of
+    no known kind instead of as the malformed request it is.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class ProviderSignInStartSerializer(serializers.Serializer):
+    """What starting a provider sign-in accepts (#3655)."""
+
+    # Shape only. Whether the invite is good is decided at the callback; an
+    # answer here would tell a signed-out caller which tokens exist.
+    invite_token = InviteTokenField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="The raw token from an invite link, to use if this sign-in creates an account.",
+    )
+
+
 class LoginSerializer(DjRestAuthLoginSerializer):
     """Authenticate through allauth's adapter instead of bare Django auth (#1199).
 

@@ -38,6 +38,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from visiban.authorization import principal_is_active
+from visiban.cache_outage import FailOpenOnCacheOutageMixin
 from visiban.demo import demo_reset_schedule
 from visiban.import_limits import native_import_max_bytes
 from visiban.permissions import (
@@ -84,6 +85,7 @@ from .serializers import (
     PersonalAccessTokenCreateSerializer,
     PersonalAccessTokenPolicySerializer,
     PersonalAccessTokenSerializer,
+    ProviderSignInStartSerializer,
     pat_expiry_policy_error,
     PublicUserSerializer,
     SocialSignupRefusalSerializer,
@@ -331,6 +333,28 @@ class SocialSignupRedirectThrottle(AnonRateThrottle):
     scope = "socialaccount_signup_redirect"
 
 
+class ProviderSignInThrottle(FailOpenOnCacheOutageMixin, SimpleRateThrottle):
+    """Per-IP limit on starting a provider sign-in (#3655).
+
+    Each start can fetch the OIDC discovery document and writes a session, so
+    it is bounded; 20 a minute fits an office behind one address. Keyed on the
+    IP for everyone, like ``LoginRateThrottle``.
+
+    Unlike the other named scopes it lets the request through when the cache
+    can't be reached. A start proves nothing, so there is no guessing to stop,
+    and refusing it would lock out an admin who can only sign in with a
+    provider in the middle of an outage.
+    """
+
+    scope = "provider_sign_in"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
+
+
 class UserSearchView(APIView):
     """Search active users by display name or username; requires at least 2 characters."""
 
@@ -394,9 +418,18 @@ class AuthProvidersView(APIView):
     Used by the frontend to conditionally render login buttons. OIDC is
     reported separately from the pre-configured providers so the frontend
     can display a generic "SSO" button with the configured provider name.
+
+    The sign-in and invite pages load this before they show a provider button,
+    so it also gives the browser the CSRF cookie that starting a sign-in needs
+    (``ProviderSignInStartView``). ``never_cache`` keeps a shared cache from
+    storing one visitor's cookie.
     """
 
     permission_classes = [AllowAny]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
 
     # Declared (#1793): the body is built by hand, so drf-spectacular had
     # published a bodiless 200. Every key is always present; ``oidc_name`` is
@@ -416,6 +449,7 @@ class AuthProvidersView(APIView):
         },
     )
     def get(self, request):
+        get_token(request._request)
         providers = settings.SOCIALACCOUNT_PROVIDERS
         oidc_apps = providers.get("openid_connect", {}).get("APPS", [])
         oidc_app = oidc_apps[0] if oidc_apps else {}
@@ -810,11 +844,9 @@ class ConnectedAccountStartView(APIView):
         },
     )
     def post(self, request, provider):
-        from allauth.core.exceptions import ImmediateHttpResponse
-        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.providers.base.constants import AuthProcess
 
-        from .social_connect import configured_provider_ids
+        from .social_connect import configured_provider_ids, start_provider_redirect
 
         if not credentials.request_is_interactive_session(request):
             return Response(
@@ -830,23 +862,12 @@ class ConnectedAccountStartView(APIView):
             )
         # allauth wants the underlying HttpRequest (its session holds the
         # state); DRF's authentication has already set its .user.
-        django_request = request._request
-        try:
-            prov = get_social_adapter().get_provider(django_request, provider)
-            response = prov.redirect(django_request, process=AuthProcess.CONNECT)
-        except (ImmediateHttpResponse, OSError):
-            # An unreachable OIDC discovery document (allauth fetches it while
-            # building the URL) is a requests.RequestException, a subclass of
-            # OSError: a 502, not a 500. Caught as OSError so this module does
-            # not import a network client (the outbound TLS guard, #3001).
-            response = None
-        # allauth answers an error page instead of a redirect when it can't
-        # build the authorization URL (an OAuth2Error, for example).
-        if not isinstance(response, HttpResponseRedirect):
+        authorization_url = start_provider_redirect(request._request, provider, AuthProcess.CONNECT)
+        if authorization_url is None:
             return Response(
                 {"detail": CONNECT_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
             )
-        return Response({"authorization_url": response["Location"]})
+        return Response({"authorization_url": authorization_url})
 
 
 REAUTH_PROVIDER_NOT_AVAILABLE_MESSAGE = "That sign-in provider isn't connected to your account."
@@ -892,12 +913,15 @@ class ProviderReauthStartView(APIView):
         },
     )
     def post(self, request, provider):
-        from allauth.core.exceptions import ImmediateHttpResponse
-        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.models import SocialAccount
         from allauth.socialaccount.providers.base.constants import AuthProcess
 
-        from .social_connect import REAUTH_STATE_KEY, configured_provider_ids, safe_return_path
+        from .social_connect import (
+            REAUTH_STATE_KEY,
+            configured_provider_ids,
+            safe_return_path,
+            start_provider_redirect,
+        )
 
         if not credentials.request_is_interactive_session(request):
             return Response(
@@ -918,24 +942,92 @@ class ProviderReauthStartView(APIView):
             return Response(
                 {"return_to": [REAUTH_RETURN_TO_MESSAGE]}, status=status.HTTP_400_BAD_REQUEST
             )
-        django_request = request._request
-        try:
-            prov = get_social_adapter().get_provider(django_request, provider)
-            response = prov.redirect(
-                django_request,
-                process=AuthProcess.REDIRECT,
-                next_url=settings.FRONTEND_URL.rstrip("/") + return_to,
-                data={REAUTH_STATE_KEY: True},
-            )
-        except (ImmediateHttpResponse, OSError):
-            # As in ConnectedAccountStartView: an unreachable discovery
-            # document is a 502, not a 500.
-            response = None
-        if not isinstance(response, HttpResponseRedirect):
+        authorization_url = start_provider_redirect(
+            request._request,
+            provider,
+            AuthProcess.REDIRECT,
+            next_url=settings.FRONTEND_URL.rstrip("/") + return_to,
+            data={REAUTH_STATE_KEY: True},
+        )
+        if authorization_url is None:
             return Response(
                 {"detail": REAUTH_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
             )
-        return Response({"authorization_url": response["Location"]})
+        return Response({"authorization_url": authorization_url})
+
+
+class ProviderSignInStartView(APIView):
+    """Start signing in with a provider, for a signed-out browser (#3655, ADR 0041).
+
+    ``POST /auth/providers/<provider>/login/`` with an optional
+    ``{"invite_token": "vbnl_..."}``. Answers ``{"authorization_url": ...}``;
+    the SPA navigates there with a top-level GET. It takes the place of
+    allauth's Continue page at ``/accounts/<provider>/login/``, which stays
+    mounted, and the callback is the same.
+
+    Public, because nobody is signed in yet. ``authentication_classes`` is
+    empty, so DRF would skip its CSRF check: ``initial`` makes it, before the
+    throttle and before anything touches the session, so a refused request
+    counts against nobody and leaves no trace. The token is required of every
+    caller. A script has no use for this endpoint, since only the browser whose
+    session holds the state can finish the round trip.
+
+    Starting proves nothing and grants nothing. The registration mode, the
+    invite and the account's state are all checked at the callback, so an
+    invite that no longer works is not reported here.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ProviderSignInThrottle]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def initial(self, request, *args, **kwargs):
+        # POST only, so any other method keeps its 405.
+        if request.method == "POST":
+            SessionAuthentication().enforce_csrf(request)
+        super().initial(request, *args, **kwargs)
+
+    @extend_schema(
+        auth=[],
+        request=ProviderSignInStartSerializer,
+        responses={
+            200: inline_serializer(
+                name="ProviderSignInStart",
+                fields={"authorization_url": drf_serializers.URLField()},
+            ),
+            400: OpenApiResponse(description="`invite_token` is not a string, or is too long."),
+            403: OpenApiResponse(description="The CSRF token is missing or wrong, or the site is a read-only demo."),
+            404: OpenApiResponse(description="No such provider is configured on this instance."),
+            429: OpenApiResponse(description="Too many starts from this address."),
+            502: OpenApiResponse(description="The provider round trip couldn't be started."),
+        },
+    )
+    def post(self, request, provider):
+        from allauth.socialaccount.providers.base.constants import AuthProcess
+
+        from .adapter import set_pending_invite
+        from .social_connect import configured_provider_ids, start_provider_redirect
+
+        # The same list the sign-in page renders, so an unknown and an
+        # unconfigured provider look the same.
+        if provider not in configured_provider_ids():
+            return Response(
+                {"detail": CONNECT_PROVIDER_NOT_AVAILABLE_MESSAGE}, status=status.HTTP_404_NOT_FOUND
+            )
+        body = ProviderSignInStartSerializer(data=require_json_object(request))
+        body.is_valid(raise_exception=True)
+        authorization_url = start_provider_redirect(request._request, provider, AuthProcess.LOGIN)
+        if authorization_url is None:
+            return Response(
+                {"detail": REAUTH_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
+            )
+        # After the start, so one that failed leaves the pending invite alone.
+        set_pending_invite(request._request, body.validated_data.get("invite_token"))
+        return Response({"authorization_url": authorization_url})
 
 
 EMAIL_IN_USE_MESSAGE = (

@@ -248,6 +248,7 @@ While it is active:
 
     - `/api/v1/admin/`, `/api/v1/auth/login/`, `/api/v1/auth/logout/`
     - the password reset and forced-change endpoints, and `/api/v1/auth/ws-ticket/`
+    - `/api/v1/auth/providers/<provider>/login/`, which starts a sign-in with a provider (1.3+)
     - `/admin/` and `/api/health/`
 
     The **only** exempt paths under `/accounts/` are the SSO login round trip — `/accounts/<provider>/login/` and `/accounts/<provider>/login/callback/` — so a signed-out SSO-only admin can still sign back in. Every other `/accounts/` write (signup, email management, password change, 3rd-party connect/disconnect) is **not** exempt.

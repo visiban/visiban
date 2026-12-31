@@ -528,6 +528,9 @@ _MAINTENANCE_EXEMPT_PREFIXES = (
 # rotting as providers are added; they are matched by suffix instead.
 _SSO_LOGIN_PREFIX = "/accounts/"
 _SSO_LOGIN_SUFFIXES = ("/login/", "/login/callback/")
+# The API start of the same round trip (#3655). Anchored to the whole route, so
+# nothing else under auth/providers/ is exempt.
+_SSO_START_ROUTE = re.compile(r"/api/v1/auth/providers/[a-z0-9_-]{1,64}/login/")
 
 
 def _is_exempt_path(path: str) -> bool:
@@ -543,6 +546,8 @@ def _is_exempt_path(path: str) -> bool:
         and not path.endswith("/")
         and (path + "/").startswith(_MAINTENANCE_EXEMPT_PREFIXES)
     ):
+        return True
+    if _SSO_START_ROUTE.fullmatch(path):
         return True
     return path.startswith(_SSO_LOGIN_PREFIX) and path.endswith(_SSO_LOGIN_SUFFIXES)
 

@@ -152,6 +152,11 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
     "accounts.views.AuthProvidersView": _allow(
         "Public: login page lists configured providers.", "api/v1/auth/providers/"
     ),
+    "accounts.views.ProviderSignInStartView": _allow(
+        "Public: starts a provider sign-in for a signed-out browser. It grants nothing; the account's state is "
+        "checked at the provider callback. CSRF is enforced explicitly.",
+        r"api/v1/^auth/providers/(?P<provider>[a-z0-9_-]{1,64})/login/$",
+    ),
     "accounts.views.SiteConfigView": _allow("Public: pre-login site configuration.", "api/v1/auth/site-config/"),
     "accounts.views.ThrottledLoginView": _allow(
         "Public: login. Inactive accounts are refused by the auth backends.", "^api/v1/auth/login/?$"
