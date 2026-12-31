@@ -185,7 +185,7 @@ These two events and their payloads are part of the frozen 1.x WebSocket contrac
 **Yes, but:**
 
 - **`lens_connection.removed`, when:** It is sent only when a connection existed: a `DELETE` with nothing to remove still answers `204` but emits nothing.
-- **`lens_connection.removed`, ids:** `board_uid` is sent since 1.3 and matches the other terminal events, such as `board.deleted`; key on it. `board_id` is **deprecated** since 1.3 and stays in the payload until a major release.
+- **`lens_connection.removed`, ids:** since 1.3, `board_uid` is sent, matching the other terminal events such as `board.deleted`, and `board_id` is **deprecated**. Key on `board_uid`; `board_id` stays in the payload until a major release.
 
 ### Webhook events (since 1.3)
 

@@ -71,7 +71,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 
 **Yes, but:**
 
-- **`movements`:** same shape as [`move_card`](mcp-card-tools.md#move_card)'s `movement` (the `*_uid` keys since 1.3). Since 1.3, at most the 200 newest, newest first.
+- **`movements`:** same shape as [`move_card`](mcp-card-tools.md#move_card)'s `movement`. Since 1.3 it carries the `*_uid` keys and holds at most the 200 newest, newest first.
 - **`movements_truncated`:** page through all of them with REST `GET /api/v1/boards/{board_id}/cards/{id}/movements/?limit=&offset=`.
 - **`activities`:** `imported_from_username` works as on `movements`. Since 1.3, at most the 200 newest.
 - **`activities`, `item_text`:** (since 1.3) the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, and the custom field's name on `custom_field_changed` entries.

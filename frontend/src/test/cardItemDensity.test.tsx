@@ -6,6 +6,7 @@ import CardItem from '../components/Card/CardItem'
 import { NeedsReassignmentContext } from '../components/Board/needsReassignment'
 import { Profiler } from 'react'
 import { resetSharedResizeObserverForTests } from '../hooks/useSharedResizeObserver'
+import { visibleTextPx } from '../hooks/useRowDropPlan'
 import * as textWidth from '../utils/textWidth'
 import { publishActivePreset } from '../boardPresets/activePresetStore'
 import type { Card } from '../types'
@@ -489,6 +490,40 @@ describe('CardItem — card_density (#961)', () => {
         render(<CardItem card={card()} customFieldDefinitions={[def]} density="dense" />)
         expect(screen.getByTestId('card-dense-field')).toBeInTheDocument()
         expect(screen.queryByTestId('card-dense-field-more')).toBeNull()
+      })
+
+      // #3641: the `+1` caps a text lead, so a sum that read the capped box said the value fits, drew it, lost the cap,
+      // and read the full box again: "Maximum update depth exceeded" took the whole board grid down.
+      it.each([
+        ['planned', { planned: true, parent: { hidden: false, column_name: 'In Delivery' }, needed_at_column: 5, needed_at_column_name: 'In Delivery' } as unknown as Partial<Card>, undefined, 'card-status-line', 'Planned · In Delivery'],
+        ['entry requirements', {}, 2, 'card-entry-unmet', '2 unmet'],
+      ])('a text lead (%s) that the +1 shortens settles on the +1 (#3641)', (_name, more, entryUnmet, leadId, visible) => {
+        // Widths traced on the board that failed: a 161 px row, whose 60% is 96.6 px. The lead gets the 50 px its line has, or 30 beside the `+1`. The field not drawn is still boxed by the last, larger sum.
+        const leadPx = 50
+        const plusOneDrawn = (el: HTMLElement) => !!el.parentElement!.querySelector('[data-testid="card-dense-field-more"]')
+        const px = (el: HTMLElement) => {
+          if (el.dataset.testid === 'card-metadata-row') return leadPx
+          if (el.dataset.dropText !== undefined) return plusOneDrawn(el) ? leadPx - 20 : leadPx
+          if (el.dataset.testid === 'card-unassigned') return 31 // the owner and the weight
+          return el.dataset.dropId === 'v1' ? (plusOneDrawn(el) ? 7.6 : 27.6) : el.dataset.dropId === 'more' ? 13 : 0
+        }
+        vi.spyOn(textWidth, 'measureTextPx').mockReturnValue(7)
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(161)
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return px(this) })
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) { return { width: px(this) || 161 } as DOMRect })
+        const rangeRect = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect')
+        // 6 px a character, spoken-only words included when the range holds them, as a browser measures them.
+        Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value(this: Range) { return { width: this.toString().length * 6 } } })
+        try {
+          render(<CardItem card={makeCard({ assignee: null, custom_field_values: [{ field_definition: 2, value: '1' }], ...more })} customFieldDefinitions={[def]} density="dense" entryUnmet={entryUnmet} />)
+          expect(screen.getByTestId(leadId)).toHaveAttribute('data-drop-text')
+          expect(screen.getByTestId('card-dense-field-more')).toBeInTheDocument()
+          expect(screen.queryByTestId('card-dense-field')).toBeNull()
+          expect(visibleTextPx(screen.getByTestId(leadId))).toBe(visible.length * 6)
+        } finally {
+          if (rangeRect) Object.defineProperty(Range.prototype, 'getBoundingClientRect', rangeRect)
+          else delete (Range.prototype as Partial<Range>).getBoundingClientRect
+        }
       })
 
       it('one commit per card when a resize flips whether the value fits (#3329)', () => {

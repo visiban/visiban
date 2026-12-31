@@ -101,7 +101,7 @@ Returns the authenticated user's profile.
 - **`advanced_filters_open`:**
     - Stored on the account, so it follows you across devices. `null` means the user has not chosen (new accounts, and the initial state).
     - The web client seeds it to `true` once, while it is `null`, when a saved filter or Recent filter uses an Advanced field, so seeding happens once per account rather than once per browser.
-    - Writable. Added in 1.3; nullable since 1.3 as an additive change.
+    - Writable. Added in 1.3.
 - **`dismissed_notices`:**
     - Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`, `tip_dimensions`, `tip_child_cards_use`; new values may be added in a minor release, so ignore ones you don't know.
     - Lists the notices you dismissed with [`POST /api/v1/auth/me/notices/{key}/dismiss/`](#post-apiv1authmenoticeskeydismiss), plus `upgrade_line`, `upgrade_line_admin`, `moved_board_actions` and `moved_view` whenever you are not eligible for them.
@@ -137,7 +137,7 @@ Update the authenticated user's profile. All fields are optional.
 
 **Permission:** Requires authentication.
 
-**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `show_column_rules` (1.3+), `advanced_filters_open` (1.3+). The write-only `current_password` field (below) is accepted alongside them and is never returned.
+**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme` and, since 1.3, `show_column_rules` and `advanced_filters_open`. The write-only `current_password` field (below) is accepted alongside them and is never returned.
 
 **Request body fields**
 

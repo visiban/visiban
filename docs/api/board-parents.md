@@ -8,7 +8,7 @@ Read parent boards, flows, attention counts and the children view, and check the
 
 ### `GET /api/v1/boards/{id}/parent-boards/`
 
-Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may change before
+Follows the 1.0+ compatibility rules from 1.3 GA (it may change before
 GA). The boards whose cards this board's cards can take as a parent:
 boards whose cards can have children and on which you are `member` or `admin`,
 ordered by name, uncapped.
@@ -27,7 +27,7 @@ Cards on `GET .../full/` carry a `parent` key; see
 
 ### `GET /api/v1/boards/flows/`
 
-> **Added in 1.3**; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+> Follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
 
 The upstream to downstream board pairs, for the nav drawer and board switcher. A board's downstream boards are the boards its cards' children live on.
 
@@ -67,7 +67,7 @@ The upstream to downstream board pairs, for the nav drawer and board switcher. A
 
 ### `GET /api/v1/boards/attention-counts/`
 
-> **Added in 1.3**; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+> Follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
 
 Live stale and blocked card counts for several boards in one call, for Home's board rows. **Minimum role:** any authenticated user, with the same access gate as other board reads: a board you cannot open, or that does not exist, is left out of `results` with no error. Not paginated: the response is one object with a `results` array.
 
@@ -126,7 +126,7 @@ Limits and exceptions:
 
 ### `GET /api/v1/boards/{id}/children-view/`
 
-Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may
+Follows the 1.0+ compatibility rules from 1.3 GA (it may
 change before GA). All work in progress on a board whose cards can have
 children, by lane and parent, computed for you. It backs the Board tab's
 Children view.
@@ -232,11 +232,11 @@ The example lists one of row 40's four not-done children, for brevity.
 Limits and exceptions:
 
 - **`lanes[]`, identity and rows:** `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open).
-- **`lanes[]`, counts:** `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `waiting` (since 1.3: how many of `blocked` [wait until a date](cards.md#waiting-until-since-13)); `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress).
+- **`lanes[]`, counts:** `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `waiting` (how many of `blocked` [wait until a date](cards.md#waiting-until-since-13)); `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress).
 - **`lanes[]`, planned:** `planned` (children planned for a later parent column) is a bucket of its own, so `total` is `done + doing + todo + blocked + planned` and `planned` is never in `in_progress`. `planned_only` counts, of `folded`, parents with nothing in progress and at least one planned child.
 - **`lanes[]`, `last_moved_at`:** the most recent move of any child you can open under the lane, `null` when none; a hidden child's move never changes it.
 - **`rows[].children[]`, fields:** `id`, `title`, `column_id`, `swimlane_id`, `position`, `state` (`todo`, `doing`, `blocked` or `done`), `assignee` (or `null`), `blocked`.
-- **`rows[].children[]`, block fields:** `blocked_at` (the manual block's start, else `null`), `blocked_reason` (since 1.3: the manual block's reason; `null` without a manual block, or when it has no reason; a block by relation has none), `blocked_until` (since 1.3: the manual block's waiting date, else `null`).
+- **`rows[].children[]`, block fields:** `blocked_at` (the manual block's start, else `null`), `blocked_reason` (the manual block's reason; `null` without a manual block, or when it has no reason; a block by relation has none), `blocked_until` (the manual block's waiting date, else `null`).
 - **`rows[].children[]`, `planned`:** planned for a later parent column; never `true` for a done or blocked child, which beat planned. `state` is still the column state, `todo` or `doing`.
 - **`rows[]`:**
     - Fields: `id`, `title`, `swimlane_id`, `column_id`, `column_name` (the parent's own), `assignee` (or `null`), `rollup` (the card's `children_rollup` shape), `child_board_id` and `children[]`.
@@ -303,7 +303,7 @@ Limits and exceptions:
 
 - `child_cards`: cards on this board that are children of cards on another board. Turning the setting **on** is refused while this is above 0.
 - `parent_cards`: cards on this board that have children (archived children count).
-    - Since 1.3 turning the setting **off** is not refused while this is above 0: these cards become leftover parents. Each keeps its children, its `children_rollup` and the right to get more children (Add child, Link existing), while no other card on the board can get children.
+    - Turning the setting **off** is not refused while this is above 0: these cards become leftover parents. Each keeps its children, its `children_rollup` and the right to get more children (Add child, Link existing), while no other card on the board can get children.
 
         A leftover parent stops being one when its last child link is removed. The web app asks first with a confirm that quotes this count.
 
@@ -331,7 +331,7 @@ The child boards are the boards this lane's parent cards already have children o
 
 Only boards where you are admin, whose cards cannot have children, that have a swimlane, and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse.
 
-- **Cap:** at most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3); `boards_total` counts every qualifying board.
+- **Cap:** at most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`); `boards_total` counts every qualifying board.
 - **`unavailable`**: lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100.
 - **`reason`:** `no_column` (no columns), `no_swimlane` (no swimlanes) or `first_column_closed` (its first column does not allow card creation).
 - **`unavailable_total`**: counts every such board; when it is greater than the length of `unavailable` the list was cut.

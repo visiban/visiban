@@ -55,7 +55,7 @@ import { buildAttention, leadLineText, secondaryLabel, staleCallout } from "../.
 import { chipValueFits, CHIP_CHROME_PX, DENSE_FIELD_SHARE, fitChips, FACE_BUDGET, pinnedNameLegible, type ChipKind } from "../../utils/cardFaceBudget";
 import { measureTextPx } from "../../utils/textWidth";
 import { contentWidth, useContentWidth } from "../../hooks/useContentWidth";
-import { textPx, useRowDropPlan } from "../../hooks/useRowDropPlan";
+import { textPx, useRowDropPlan, visibleTextPx } from "../../hooks/useRowDropPlan";
 import { DENSE_ORDER, type RowDropId } from "./rowDrop";
 import { LONG_PRESS_SLOP_PX } from "../../utils/longPress";
 import { BlockedFilledIcon, CheckIcon } from "../Common/StatusIcons";
@@ -667,9 +667,9 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const hasPinnedValue = !compact && customFieldDefinitions.some((d) => d.show_on_card && card.custom_field_values.some((v) => v.field_definition === d.id && v.value !== ""));
   const fitWidth = useContentWidth(bodyRef, hasPinnedValue, denseRow ? '[data-testid="card-dense-row"]' : null);
   // #2910: at Dense the field slot gets what the lead, glyphs, weight and owner leave of the right-hand
-  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. The glyphs, weight and owner never shrink; the planned
-  // and entry spans are `min-w-0 truncate` and give way first. Their measured width (plus the flex gaps) is the same
-  // whether or not the slot is drawn; 0 = unknown (jsdom, first paint).
+  // wrapper (`max-w-[60%]` of the row), not a fixed 30%. The glyphs, weight and owner never shrink. The sum
+  // (plus the flex gaps) must be the same whether or not the slot is drawn, or the two states undo each other
+  // forever (#3641); 0 = unknown (jsdom, first paint).
   const [denseOthersPx, setDenseOthersPx] = useState(0);
   const denseOthersRef = useRef(0);
   const denseRowRef = useRef<HTMLDivElement>(null);
@@ -692,7 +692,10 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
     const wordPx = word && lead
       ? up(lead.getBoundingClientRect().width + (parseFloat(getComputedStyle(lead).columnGap) || 0) + textPx(word)) - width(lead)
       : 0;
-    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + width(el), 0);
+    // #3641: a planned or entry lead is capped only while the `+1` is drawn (DENSE_TEXT_LEAD_CAP), so its box is narrower
+    // in that state. It counts at its visible text's own width, which no drawn state changes.
+    const itemPx = (el: HTMLElement) => (el.dataset.dropText !== undefined && Math.ceil(visibleTextPx(el))) || width(el);
+    const sum = (els: HTMLElement[]) => els.reduce((n, el) => n + itemPx(el), 0);
     // gap-1 (4 px) between the row's items (the slot included) and between the wrapper's items.
     const next = wordPx + sum(inRow) + inRow.length * 4 + sum(inWrap) + inWrap.length * 4;
     // Compared against a ref: a setter called with the current value right after an update still costs a commit (#3329).

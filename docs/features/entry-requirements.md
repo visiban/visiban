@@ -158,7 +158,7 @@ you save.
 
 ## On the board
 
-*Added in 1.3*. The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
+The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
 
 - **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. The dense layout shows "2 unmet".
     - A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead.
@@ -168,7 +168,7 @@ you save.
 - **Column header.** The header stays one stats line, with a marker when cards do not meet the rules.
     - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market") and "3 cards don't meet them". No swimlane names show when a rule covers every swimlane, and "· 3 lanes" shows beyond two. Screen readers hear the same detail.
     - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on. Without the glyph, its stale-card count can take the slot.
-    - For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
+    - For everyone else the tooltip and screen-reader detail follow the same rule.
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.
     - Screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column).

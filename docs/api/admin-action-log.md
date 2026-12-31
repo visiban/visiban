@@ -112,7 +112,7 @@ Limits and exceptions:
     - Written with `source` `admin_api` and the acting admin when an account is created through `POST /api/v1/admin/users/`.
 - **`card_history.purged`:**
     - Written with `source` `cli` by the `purge_card_history` command, with the superuser named by its `--actor` option as the actor, unlike the commands above.
-    - `deleted_count` counts movement records, `deleted_block_count` (added in 1.3) block records, and `redacted_event_count` (added in 1.3) the change-feed events redacted. The two newer keys are absent from entries written by 1.2.
+    - `deleted_count` counts movement records, `deleted_block_count` block records, and `redacted_event_count` the change-feed events redacted. The last two were added in 1.3 and are absent from entries written by 1.2.
     - Selector keys not given are `null`; purged titles and notes are never recorded.
 - **`user.site_admin_revoked`:**
     - `site_invite_links_revoked` is the count of the account's pending site invite links revoked with the demotion.

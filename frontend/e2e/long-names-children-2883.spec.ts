@@ -120,7 +120,8 @@ for (const { width, height, wide } of [
       const add = tab.getByRole('button', { name: addName, exact: true })
       await expect(target).toBeVisible()
       await expect(add).toBeVisible()
-      for (const box of [target, add]) expect.soft(await past(box, tab)).toBeLessThanOrEqual(0)
+      // Polled: the two boxes are read one after the other, so a sheet still sliding in reads a pixel apart.
+      for (const box of [target, add]) await expect.poll(() => past(box, tab)).toBeLessThanOrEqual(0)
       await expect(tab.getByTestId('children-limit-line').first()).toContainText(BOARD_NAME)
       await expect(tab.getByTestId('all-children-in-lane')).toContainText(LANE_NAME)
       await expect(tab.getByText(`Enter open on ${BOARD_NAME}`).first()).toBeVisible()
@@ -142,7 +143,8 @@ for (const { width, height, wide } of [
       const add = tab.getByRole('button', { name: addName, exact: true })
       await expect(line).toBeVisible()
       await expect(add).toBeVisible()
-      for (const box of [line, add]) expect.soft(await past(box, tab)).toBeLessThanOrEqual(0)
+      // Polled: the two boxes are read one after the other, so a sheet still sliding in reads a pixel apart.
+      for (const box of [line, add]) await expect.poll(() => past(box, tab)).toBeLessThanOrEqual(0)
       expect.soft(await textPastEdge(tab)).toEqual([])
       expect.soft(await sidewaysScroll(tab)).toBeLessThanOrEqual(0)
     })

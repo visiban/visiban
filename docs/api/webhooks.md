@@ -16,7 +16,7 @@ Your integration gets each change pushed to it, signed, in order, without pollin
 Setup, scheduling the dispatcher and the private-network setting are in [Features — Webhooks](../features/webhooks.md).
 
 !!! info "Since 1.3"
-    Webhooks are new in Visiban 1.3, and off unless the operator sets `WEBHOOKS_ENABLED=true`.
+    Webhooks are off unless the operator sets `WEBHOOKS_ENABLED=true`.
 
 ---
 

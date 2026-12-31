@@ -30,7 +30,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 - **`board.created`, imported dates:** `import_options` also has `shift_dates_from` (a `YYYY-MM-DD` string; added in 1.2) when the import sent it or applied the file's `date_anchor` in its place, `shift_dates` when the import sent it, and `shift_dates_to` when it was sent and dates moved.
 - **`board.created`, `import_options` scope:** The same payload goes to the group channel when the import sets `group_id`. `import_options` is absent on ordinary board creation, Trello imports, and group-move events.
 - **`board.created`, `stage_counts`:** *(1.3+)* It includes [`stage_counts`](boards.md#get-apiv1boardsid) as of when the frame was sent. Card writes send no `board.updated`, so do not keep `stage_counts` current from these frames.
-- **`board.updated`, owner and group:** *(1.3+)* The owner changes by a [deactivation transfer](admin.md#post-apiv1adminusersiddeactivate). *(1.3+)* A board whose group was [deleted](groups.md#delete-apiv1groupsid) becomes a personal board.
+- **`board.updated`, owner and group:** *(1.3+)* The owner changes by a [deactivation transfer](admin.md#post-apiv1adminusersiddeactivate). A board whose group was [deleted](groups.md#delete-apiv1groupsid) becomes a personal board.
 - **`board.updated`, `is_starred`:** It is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2). A client merging the payload keeps its own value. Use `board.star_changed` for per-user star state.
 - **`board.updated`, no `is_starred`:** A share link's enable, rotate, revoke or server-side clear has no acting user, so `is_starred` is omitted for every subscriber (see [Share link events](websocket-events-access.md#share-link-events-since-13)).
 - **`board.updated`, Django admin:** On a board changed in the Django admin there is no request, so the value that user receives is a constant `false`.
@@ -55,7 +55,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 
 - **`column.updated`, extra fields:** Since 1.3 it also carries `sub_columns` and `tracks`.
 - **`column.updated`, `remapped`:** A stage save ([stage PUT](cards.md#put-apiv1boardsboard_idcolumnscolumn_idstage) or [configuration save](cards.md#put-apiv1boardsboard_idcolumnscolumn_idconfiguration)) that changed cards' `gates_passed` adds `remapped`, a list of `{ "id", "gates_passed", "version", "archived", "moved" }` for each such card, additive.
-- **`column.updated`, `archived` and `moved`:** `archived` *(since 1.3)* is `true` for an archived card. `moved` *(since 1.3)* is `true` only when the card's own sub-column was removed, `false` for a card that was only re-indexed.
+- **`column.updated`, `archived` and `moved`:** `archived` *(since 1.3)* is `true` for an archived card. `moved` is `true` only when the card's own sub-column was removed, `false` for a card that was only re-indexed.
 - **`column.deleted`:** No `card.deleted` frames are sent for those cards; see [Deleting a container deletes its cards](websocket-events-cards.md#deleting-a-container-deletes-its-cards).
 
 ### Swimlane events

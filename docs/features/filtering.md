@@ -43,7 +43,7 @@ Top to bottom the panel has:
 
 - There are no group headings. An active field is listed under **Active** and leaves its place; rows re-sort only when the panel opens. At 20 or more fields the box reads "Find among 41 fields or values".
 - A row shows its current value, or **Any**. Click it to expand its choices; only one row is open at a time.
-- A number field's row also has an operator menu (**equals**, **between**, **at least**, **at most**, **is empty**, **has a value**; 1.3+): see [Number filter operators](custom-fields.md#number-filter-operators). Date, text, URL, dropdown and multi-select rows have one too (1.3+): see [Filter operators](custom-fields.md#filter-operators).
+- A number field's row also has an operator menu (**equals**, **between**, **at least**, **at most**, **is empty**, **has a value**; 1.3+): see [Number filter operators](custom-fields.md#number-filter-operators). Date, text, URL, dropdown and multi-select rows have one too: see [Filter operators](custom-fields.md#filter-operators).
 - **Edit rules** (1.3+) beside **Lane filters** (in Advanced) opens the Lane filters popover over the panel; focus stays in it, and **Done** or Escape returns focus to **Edit rules** with the panel still open. Selecting the row itself closes the panel and opens the popover from the filter bar.
 
 **Footer:** key hints and, while a filter is active, **Clear all** and **Save filter** (asks for a name).

@@ -534,6 +534,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // #3175: the chip row shows only when the Card tab's content is taller than
   // the body. Measured with the body shadows below, on the same observer.
   const [chipsNeeded, setChipsNeeded] = useState(false);
+  // #3536: once the About disclosure has been used it stays for this card, so it
+  // never vanishes from under the focus or the finger (reopening it, say).
+  const [aboutHeadingUsed, setAboutHeadingUsed] = useState(false);
+  // The row the About heading takes (its height and the gap under it), read while shown.
+  const aboutHeadingRowPx = useRef(0);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
@@ -885,6 +890,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const cs = getComputedStyle(bar);
       const gap = bar.parentElement ? parseFloat(getComputedStyle(bar.parentElement).rowGap) || 0 : 0;
       added = bar.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) + gap;
+    }
+    // #3536: the About heading is hidden while the row shows. Count it as shown
+    // either way, or hiding it could make the card fit and flip the row back.
+    const about = sectionRefs.current.about;
+    const aboutHeading = about?.querySelector<HTMLElement>(":scope > h3");
+    if (aboutHeading) {
+      if (aboutHeading.classList.contains("sr-only")) added -= aboutHeadingRowPx.current;
+      else aboutHeadingRowPx.current = aboutHeading.offsetHeight + (parseFloat(getComputedStyle(about!).rowGap) || 0);
     }
     const content = el.scrollHeight - added;
     // Never remove the row while a chip holds focus (rule #2575): focus would
@@ -2468,6 +2481,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       ? [{ key: "connected" as const, label: "Connected", count: connectedCount === null ? undefined : String(connectedCount) }]
       : []),
   ];
+  const showSectionChips = chipsNeeded && !keyboardUp;
+  // #3536: the chip says "About" already. A collapsed About keeps its heading (the only way to
+  // reopen it), and so does a failed extension read, whose Retry hands focus to that button.
+  const aboutHeadingHidden = showSectionChips && isSectionOpen("about") && !aboutHeadingUsed && !extensionsFailed;
   const jumpToSection = (key: CardTabSectionKey) => {
     setActiveSection(key);
     // The scroll this starts must not hand aria-current back to the section
@@ -3685,7 +3702,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
               {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
                   Only when the content is taller than the body (#3175): a short card needs no navigation. */}
-              {chipsNeeded && !keyboardUp && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
+              {showSectionChips && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
 
               <section
                 ref={(el) => { sectionRefs.current.about = el; }}
@@ -3693,7 +3710,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 aria-labelledby={`card-section-about-${card.id}`}
                 className="flex flex-col gap-6 pt-3"
               >
-                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} held={forcedOpenSection("about")} onToggle={() => toggleSection("about")} />
+                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} held={forcedOpenSection("about")} onToggle={() => toggleSection("about")} screenReaderOnly={aboutHeadingHidden} onUse={() => setAboutHeadingUsed(true)} />
               {/* #3175: the body stays mounted while collapsed (`hidden`), so its fetches, counts and drafts keep running.
                   The `hidden` class goes with the attribute: a `flex` class would otherwise override it and show the body. */}
               <div id={`card-section-about-body-${card.id}`} data-card-section-body="about" hidden={!isSectionOpen("about")} className={`${isSectionOpen("about") ? "flex" : "hidden"} flex-col gap-6`}>
