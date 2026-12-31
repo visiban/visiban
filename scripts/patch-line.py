@@ -279,6 +279,22 @@ def group(found: dict[str, dict]) -> str | None:
 _IMAGE_FILE = re.compile(r"(?:.*/)?Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|helm/visiban/values[^/]*\.yaml")
 
 
+def repository_tags(text: str) -> set[str]:
+    """`repository:tag` for each chart image: `tag:` is the next key, at the same indent.
+
+    Line by line, not one regex: the optional blank and comment lines between the two backtracked exponentially.
+    """
+    out, pending = set(), None
+    for line in text.split("\n"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key = re.match(r"( *)(repository|tag):\s*[\"']?([^\s\"'#]*)", line)
+        if key and key[2] == "tag" and pending and pending[0] == key[1]:
+            out.add(f"{pending[1]}:{key[3]}")
+        pending = (key[1], key[3]) if key and key[2] == "repository" and key[3] else None
+    return out
+
+
 def image_refs(name: str, text: str) -> set[str]:
     """The images that a Dockerfile, compose file or values file uses, without this project's own."""
     out, stages = set(), {"scratch"}
@@ -290,9 +306,7 @@ def image_refs(name: str, text: str) -> set[str]:
         out |= {ref for ref in re.findall(r"^COPY\s.*?--from=(\S+)", text, re.M | re.I) if ":" in ref}
     else:
         out |= set(re.findall(r"^ *(?:- )?image: *[\"']?([^\s\"'#]+)", text, re.M))
-        pairs = re.findall(r"^( *)repository:\s*[\"']?([^\s\"'#]+).*\n(?:\1(?: *#.*)?\n|\1 *#.*\n|\s*\n)*\1tag:\s*[\"']?([^\s\"'#]*)",
-                           text, re.M)
-        out |= {f"{repository}:{tag}" for _, repository, tag in pairs}
+        out |= repository_tags(text)
     # ${BASE_REGISTRY}/ is the same registry on both sides.
     out = {re.sub(r"^\$\{?\w+\}?/", "", ref) for ref in out}
     return {ref for ref in out if "visiban/visiban/" not in ref}
@@ -1724,6 +1738,11 @@ def _self_test() -> int:
     check("and from compose and chart values", image_refs("values.yaml",
           'image: "db:1"\nx:\n  image:\n    repository: ghcr.io/visiban/visiban/backend\n    tag: "v1"\n  y:\n    repository: a/b\n'
           '    # why\n    tag: "2"\n') == {"db:1", "a/b:2"})
+    check("blank and comment lines between a repository and its tag do not part them", image_refs("values.yaml",
+          '  repository: a\n\n   \n# at the margin\n      # deeper\n  tag: "1"\n  repository: b\n  tag:\n') == {"a:1", "b:"})
+    check("another indent or a key in between parts them, without backtracking", not any(image_refs("values.yaml", t) for t in (
+        "  repository: a\n    tag: 1\n", "  repository: a\n  pullPolicy: x\n  tag: 1\n",
+        '  repository: ""\n  tag: 1\n', "  repository: a\n" + "  \n" * 2000 + "  zzz\n")))
     check("an image tag is not a registry port", [split_image(i) for i in ("r:5000/a/b:1", "r:5000/a", "n:1@sha256:0")]
           == [("r:5000/a/b", "1"), ("r:5000/a", "(no tag)"), ("n", "1@sha256:0")])
     tag, main_only = "    - if: '$CI_COMMIT_TAG =~ /^v/'\n", "    - if: '$CI_COMMIT_BRANCH == \"main\"'\n"
