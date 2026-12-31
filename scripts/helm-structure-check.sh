@@ -625,7 +625,17 @@ check_spa_cache_policy() {
     fail "'location /' no longer falls back to /index.html — SPA deep links like /boards/1 would 404"
     bad=1
   fi
-  [ "$bad" -eq 0 ] && pass "nginx: /assets/ 404s, index.html is no-cache, hashed assets are immutable"
+  # The app's /admin page. Without an exact match nginx redirects it to the
+  # Django admin at /admin/ (#3668).
+  if ! awk '/location[[:space:]]*=[[:space:]]*\/admin[[:space:]]*\{/{f=1}
+            f&&/try_files[[:space:]]+\/index\.html[[:space:]]+=404;/{ok=1}
+            f&&/proxy_pass|return|rewrite/{no=1}
+            f&&/\}/{f=0}
+            END{exit !(ok && !no)}' <<< "$(sed 's/#.*//' <<< "$conf")"; then
+    fail "nginx has no 'location = /admin' serving /index.html — reloading Site admin redirects to the Django admin (#3668)"
+    bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "nginx: /assets/ 404s, index.html is no-cache, hashed assets are immutable, /admin is the SPA"
 }
 
 # Known limits: this is a conservative line scan, not an nginx parser. It can
@@ -3376,6 +3386,8 @@ selftest_define_fixtures() {
     "spa_cache_policy|SPA theme-init.js not no-cache|templates/frontend-configmap.yaml|s/theme-init/theme-removed/"
     # 4c (#1633): the cache header stops being emitted.
     "spa_cache_policy|SPA cache header not applied|templates/frontend-configmap.yaml|s/add_header Cache-Control \$visiban_cache_control;/add_header X-Cache-Policy-Removed 1;/"
+    # #3668: without the exact match, /admin redirects to the Django admin.
+    "spa_cache_policy|bare /admin left to the Django redirect|templates/frontend-configmap.yaml|s#location = /admin {#location = /admin-removed {#"
     # 4f (#1952): the chart's frontend stops sending the CSP / reverts to SAMEORIGIN.
     "frontend_security_headers|frontend CSP header removed|templates/frontend-configmap.yaml|s/add_header Content-Security-Policy /add_header X-Policy-Removed /"
     "frontend_security_headers|frontend Referrer-Policy removed|templates/frontend-configmap.yaml|s/add_header Referrer-Policy /add_header X-Policy-Removed-RP /"

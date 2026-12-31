@@ -16,6 +16,7 @@
 # Asserts for each config:
 #   /            -> 200, Cache-Control: no-cache
 #   /boards/1    -> 200 (index.html), Cache-Control: no-cache   (SPA deep link)
+#   /admin       -> 200 (index.html), Cache-Control: no-cache   (not the /admin/ redirect)
 #   /theme-init.js, /favicon.ico, /brand/x.png -> no-cache
 #   /assets/app-abc.js     -> 200, public, max-age=31536000, immutable
 #   /assets/missing.js     -> 404 (nginx's own error page), no Cache-Control
@@ -79,6 +80,7 @@ run_config() {
   local b="$scheme://127.0.0.1:$port"
   expect "/"                "$b/"                   200 'no-cache'
   expect "/boards/1"        "$b/boards/1"           200 'no-cache'
+  expect "/admin"           "$b/admin"              200 'no-cache'
   expect "/theme-init.js"   "$b/theme-init.js"      200 'no-cache'
   expect "/favicon.ico"     "$b/favicon.ico"        200 'no-cache'
   expect "/brand/x.png"     "$b/brand/x.png"        200 'no-cache'
