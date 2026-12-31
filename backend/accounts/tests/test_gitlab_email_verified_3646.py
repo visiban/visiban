@@ -251,3 +251,12 @@ class CollisionTests(GitLabTestCase):
         self.assertIn("auth_error=account_exists", response["Location"])
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertFalse(SocialAccount.objects.exists())
+
+    def test_confirmed_address_names_the_other_provider(self):
+        # The provider is named only for a verified address, so GitLab's
+        # claim has to be read before the collision check.
+        holder = User.objects.create_user(username="holder", email=EMAIL)
+        SocialAccount.objects.create(user=holder, provider="github", uid="99")
+        location = self.sign_in()["Location"]
+        self.assertIn("auth_error=account_exists_provider", location)
+        self.assertIn("via=github", location)
