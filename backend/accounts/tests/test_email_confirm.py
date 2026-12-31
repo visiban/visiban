@@ -352,7 +352,7 @@ class AllauthConfirmEmailOverrideTests(TestCase):
     must be overridden by EmailConfirmRedirectView before the allauth include.
 
     Without the override, hitting that URL raises ImproperlyConfigured because
-    Visiban ships no allauth templates (it is a headless SPA). The re_path
+    Visiban serves no page there (the SPA handles confirmation). The re_path
     registered before path("accounts/", include("allauth.urls")) ensures the
     redirect view intercepts the request and sends the browser to the SPA (#755).
     """
