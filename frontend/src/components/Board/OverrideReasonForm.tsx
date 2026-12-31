@@ -10,14 +10,17 @@ interface Props {
   /** Set when the form is nested in another surface (36.5 in the Move popover and
    *  the peek sheet). Omitted inside a ModalWrapper, which owns Escape. */
   escapePriority?: number;
+  /** The submit button's text for an override that is not a move (#3663). */
+  submitLabel?: string;
+  busyLabel?: string;
 }
 
 /**
- * The required reason for an assignee's "Move anyway" (#1923). The server
+ * The required reason for an assignee's "Move anyway" (#1923), or another override (#3663). The server
  * refuses an assignee override without one, so every surface that offers it
  * collects it here.
  */
-export default function OverrideReasonForm({ busy = false, onSubmit, onCancel, escapePriority }: Props) {
+export default function OverrideReasonForm({ busy = false, onSubmit, onCancel, escapePriority, submitLabel = "Move anyway", busyLabel = "Moving anyway…" }: Props) {
   const [reason, setReason] = useState("");
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -70,7 +73,7 @@ export default function OverrideReasonForm({ busy = false, onSubmit, onCancel, e
           aria-disabled={blocked}
           aria-describedby={helpId}
           className="max-sm:min-h-11 text-sm font-medium bg-warning-bg hover:bg-warning-bg-hover text-on-warning px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-warning aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-        >{busy ? "Moving anyway…" : "Move anyway"}</button>
+        >{busy ? busyLabel : submitLabel}</button>
       </div>
     </div>
   );

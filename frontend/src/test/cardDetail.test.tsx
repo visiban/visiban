@@ -1037,6 +1037,65 @@ describe('CardDetail', () => {
     expect(screen.queryByText("Couldn't save")).not.toBeInTheDocument()
   })
 
+  describe('a refused weight raise offers its override (#3663)', () => {
+    const refusal = { response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'To Do', current_weight: 3, weight_limit: 4, card_weight: 2 } } }
+    const me = { id: 7, username: 'sam', display_name: 'Sam', avatar_url: '' }
+    const raise = () => screen.queryByRole('button', { name: /^Raise to 2 anyway/ })
+    async function refuse(board: Partial<BoardFull> = {}, card: Partial<Card> = {}) {
+      mockUpdateCard.mockRejectedValueOnce(refusal)
+      const props = { ...defaultProps(), board: { ...makeBoard(), ...board } as BoardFull, card: makeCard({ created_by: me, ...card }), currentUser: me as never }
+      const view = render(<CardDetail {...props} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Increase weight' }))
+      await screen.findByText(/^Weight limit reached/)
+      return { user, props, ...view }
+    }
+
+    it('admin: raises it anyway, and focus stays on the weight', async () => {
+      const { user } = await refuse()
+      expect(screen.queryByText(/board admin/)).not.toBeInTheDocument()
+      await user.click(raise()!)
+      expect(mockUpdateCard).toHaveBeenLastCalledWith(1, 1, { weight: 2 }, { reason: undefined })
+      await waitFor(() => expect(raise()).toBeNull())
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Increase weight' })).toHaveFocus()
+    })
+
+    it('admin: a failed override says so and can be tried again', async () => {
+      const { user } = await refuse()
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      expect(await screen.findByText(/^Couldn't raise the weight\. Check your connection/)).toBeInTheDocument()
+      expect(raise()).toBeInTheDocument()
+    })
+
+    it('member: no override, and who to ask', async () => {
+      await refuse({ current_user_role: 'member' })
+      expect(screen.getByText('A board admin can raise the weight anyway.')).toBeInTheDocument()
+      expect(raise()).toBeNull()
+    })
+
+    it('eligible assignee: gives a reason first; Escape closes only the box', async () => {
+      const { user, props } = await refuse({ current_user_role: 'member', allow_assignee_override: true }, { assignee: me as never, assigned_by: 3 })
+      await user.click(screen.getByRole('button', { name: 'Raise to 2 anyway (assignee override)' }))
+      await user.keyboard('{Escape}')
+      expect(props.onClose).not.toHaveBeenCalled()
+      expect(raise()).toHaveFocus()
+      await user.click(raise()!)
+      await user.type(screen.getByRole('textbox', { name: 'Reason (required)' }), 'Bigger than thought')
+      await user.click(screen.getByRole('button', { name: 'Raise to 2 anyway' }))
+      expect(mockUpdateCard).toHaveBeenLastCalledWith(1, 1, { weight: 2 }, { reason: 'Bigger than thought' })
+    })
+
+    it('goes when the weight is stepped again, or has been raised elsewhere', async () => {
+      const { user, props, rerender } = await refuse()
+      rerender(<CardDetail {...props} card={makeCard({ created_by: me, weight: 5, version: 9 })} />)
+      await waitFor(() => expect(raise()).toBeNull())
+      await user.click(screen.getByRole('button', { name: 'Decrease weight' }))
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+    })
+  })
+
   it('keeps the generic indicator and shows no reason for other weight failures', async () => {
     mockUpdateCard.mockRejectedValueOnce(new Error('Network error'))
     render(<CardDetail {...defaultProps()} />)

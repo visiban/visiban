@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { BoardFull, Card, User } from "../../types";
 import type { BoardEvent } from "../../hooks/useBoardSocket";
 import { getArchivedCards } from "../../api/cards";
 import { unarchiveCard } from "../../api/cards";
 import { formatDate } from "../../utils/date";
-import { limitBlockedMessage } from "./moveBlockedMessages";
+import { overrideEligibility } from "../../utils/forceOverride";
+import { fieldSaveFailureReason } from "../../utils/fieldSaveFailure";
+import InlineOverride from "./InlineOverride";
+import { restoreRefusal } from "./moveBlockedMessages";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
+
+/** Above the Activity drawer's 19, which hosts the reason box. */
+const REASON_ESCAPE_PRIORITY = 19.4;
+
+/** One card's restore: the request on its way, or why the last one failed and how to go past it (#3663). */
+interface RestoreAttempt {
+  busy: "plain" | "forced" | null;
+  message: string | null;
+  override: { needsReason: boolean } | null;
+}
 
 interface Props {
   board: BoardFull;
@@ -22,9 +35,11 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [unarchivingId, setUnarchivingId] = useState<number | null>(null);
+  const [attempts, setAttempts] = useState<Record<number, RestoreAttempt>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const messageId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  const refocusList = useRef(false);
 
   // Hosted by the Activity drawer's Archived tab (#2274): non-modal, so no focus
   // trap. Escape is owned by BoardActivityDrawer (priority 19), for both tabs.
@@ -261,12 +276,30 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
       .finally(() => setLoadingMore(false));
   };
 
-  const handleUnarchive = async (card: Card) => {
-    setUnarchivingId(card.id);
-    setRestoreError(null);
+  // The restored card's row leaves with the button or reason box that had focus: the list takes it, never <body>.
+  useLayoutEffect(() => {
+    if (!refocusList.current) return;
+    refocusList.current = false;
+    if (document.activeElement === document.body) listRef.current?.focus();
+  });
+
+  const eligibilityFor = (card: Card) => overrideEligibility({
+    role, userId: currentUser?.id, allowAssigneeOverride: board.allow_assignee_override, card,
+  });
+
+  /** `override`: past the limit or entry requirements that refused the card before (#3663). */
+  const handleUnarchive = async (card: Card, override?: { reason?: string }) => {
+    if (attempts[card.id]?.busy) return;
+    const settle = (next: (was: RestoreAttempt | undefined) => RestoreAttempt | null) => setAttempts((prev) => {
+      const { [card.id]: was, ...rest } = prev;
+      const now = next(was);
+      return now ? { ...rest, [card.id]: now } : rest;
+    });
+    // The override and its typed reason stay up while it runs, and after it fails.
+    settle((was) => ({ busy: override ? "forced" : "plain", message: null, override: override ? was?.override ?? null : null }));
     totalSeq.current += 1;
     try {
-      const unarchived = await unarchiveCard(board.id, card.id);
+      const unarchived = await (override ? unarchiveCard(board.id, card.id, override) : unarchiveCard(board.id, card.id));
       // Bump again: a count read begun while the request was in flight may have
       // been taken before the server applied it.
       totalSeq.current += 1;
@@ -274,16 +307,24 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
       // and without the offset step the next page would skip a card (#1637).
       // A no-op if the socket echo already removed it (#2062).
       removeLoaded((c) => c.id === card.id);
+      refocusList.current = true;
+      settle(() => null);
       onUnarchived(unarchived);
     } catch (err) {
       // Restoring into a full column is refused with the move path's limit
       // body (#1428). The card stays in the panel and the reason is shown.
-      const reason = limitBlockedMessage(err, board.custom_field_definitions, true, role === "admin" || role === "site_admin");
-      setRestoreError(
-        reason ? `${card.title}: ${reason}` : `Could not unarchive "${card.title}". Please try again.`,
-      );
-    } finally {
-      setUnarchivingId(null);
+      const eligibility = eligibilityFor(card);
+      const refusal = restoreRefusal(err, eligibility, board.custom_field_definitions);
+      const response = (err as { response?: { data?: { code?: unknown } } } | null)?.response;
+      // Entry requirements were added since: the same override now needs a reason.
+      const reasonNow = response?.data?.code === "override_reason_required";
+      settle((was) => ({
+        busy: null,
+        message: refusal?.message
+          ?? `Could not unarchive "${card.title}". ${response ? fieldSaveFailureReason(err, "card", eligibility.kind === "admin") : "Please try again."}`,
+        override: refusal ? (refusal.overridable ? { needsReason: refusal.needsReason } : null)
+          : was?.override ? { needsReason: was.override.needsReason || reasonNow } : null,
+      }));
     }
   };
 
@@ -332,13 +373,10 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
       )}
       {!loading && cards.length > 0 && (
         <>
-          {/* Reserved restore-result slot — always rendered so the list
-              never shifts when a message appears. */}
-          <p className="text-xs min-h-4 mb-2" role="status" aria-live="polite" aria-atomic="true">
-            <span className="text-danger">{restoreError}</span>
-          </p>
           <ul className="space-y-2">
-            {cards.map((card) => (
+            {cards.map((card) => {
+              const attempt = attempts[card.id];
+              return (
               <li
                 key={card.id}
                 className="bg-sunken border border-line rounded-lg p-3 flex flex-col gap-1.5"
@@ -356,15 +394,33 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
                   {canUnarchive(card) && (
                     <button
                       onClick={() => handleUnarchive(card)}
-                      disabled={unarchivingId === card.id}
-                      className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                      aria-disabled={!!attempt?.busy}
+                      className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded transition aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                     >
-                      {unarchivingId === card.id ? "Unarchiving…" : "Unarchive"}
+                      {attempt?.busy === "plain" ? "Unarchiving…" : "Unarchive"}
                     </button>
                   )}
                 </div>
+                {/* Mounted by the click, before the answer, so the answer is announced (#3663). */}
+                {attempt && (
+                  <p id={`${messageId}-${card.id}`} role="status" aria-live="polite" aria-atomic="true" className="text-xs text-danger break-words">
+                    {attempt.message}
+                  </p>
+                )}
+                {attempt?.override && canUnarchive(card) && (
+                  <InlineOverride
+                    action={{ kind: "unarchive" }}
+                    eligibility={eligibilityFor(card)}
+                    needsReason={attempt.override.needsReason}
+                    busy={attempt.busy === "forced"}
+                    onForce={(reason) => void handleUnarchive(card, { reason })}
+                    describedBy={`${messageId}-${card.id}`}
+                    escapePriority={REASON_ESCAPE_PRIORITY}
+                  />
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
           {hasMore && (
             <button
@@ -386,7 +442,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
   );
 
   return (
-      <div data-testid="archived-list">
+      <div data-testid="archived-list" ref={listRef} tabIndex={-1} className="focus:outline-none">
         <p className="px-4 pt-3 text-xs text-fg-tertiary">
           Archived cards{shownTotal > 0 && <span className="ml-1">({shownTotal})</span>}
         </p>
