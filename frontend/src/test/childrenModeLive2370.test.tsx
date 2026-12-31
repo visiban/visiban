@@ -12,6 +12,8 @@ vi.mock('../api/cards', () => ({
   getChildrenView: (...a: unknown[]) => getChildrenView(...a),
   moveCard: (...a: unknown[]) => moveCard(...a),
 }))
+// #3556: a Move picker or a drag start reads the child board for its class limits; it never answers here.
+vi.mock('../api/boards', () => ({ getBoardFull: vi.fn(() => new Promise(() => {})) }))
 
 const kid = (id: number, title: string, column_id: number) => ({
   id, title, column_id, swimlane_id: 12, position: 0, state: 'todo' as const, assignee: null, blocked: false, blocked_at: null, blocked_reason: null, planned: false,
