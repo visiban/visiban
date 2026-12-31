@@ -146,7 +146,7 @@ The first site admin is created on the server and is never mailed a link. They c
 
 On a new install where nobody has decided yet, opening that link confirms the address **and turns the setting on**, because it proves that email arrives. This happens only when all of these are true:
 
-- The site admin asked for the link that way. A link from a sign-up or an email change of someone who never asked does nothing here.
+- The site admin asked for the link that way. A link from a sign-up or an email change of someone who never asked does nothing here. If they change their account's address after asking, they have to ask again.
 - Nobody has turned the setting on or off. Turning it off, even before it was ever on, ends the automatic turn-on for good.
 - The person is still an active site admin, and the confirmed address is still their account's address.
 - `EMAIL_VERIFICATION` is not set, email is set up, and the install isn't in demo mode.

@@ -494,6 +494,8 @@ Whether confirmation is required has one source too, `accounts/email_confirmatio
 - `turn_on_after_link` is called from `RegistrationAdapter.confirm_email` only, never
   from the `email_confirmed` signal, which provider and operator confirmations send
   too. It replaces a null and nothing else, for the site admin who asked for the link.
+- A change of that admin's account email drops their request (`forget_link_request`, from the
+  `User` save receiver after the commit), so a link to the new address confirms it and no more.
 - `accounts/tests/test_email_confirmation_mode_3647.py` fails on any new raw read.
 
 | Surface | Entry point | Enforced via |

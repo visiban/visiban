@@ -162,6 +162,33 @@ class _RestRegistrationTests:
         self.assertIsNone(link.reserved_for_id)
 
     @MANDATORY
+    def test_the_invite_link_still_opens_after_confirmation(self):
+        """The person signs in after confirming and lands on /join/<token> (#3647).
+
+        The confirmation has consumed the invite by then, and it may have passed
+        its expiry as well. Both must open the board or group for its new member
+        and stay closed for everybody else.
+        """
+        link, raw = self.make_invite()
+        self._register(INVITED, raw)
+        user = self._registered()
+        _confirm(self._invited_address(user))
+        member, stranger = APIClient(), APIClient()
+        member.force_login(user)
+        stranger.force_login(User.objects.create_user("stranger3647", "stranger@acme.test", PASSWORD))
+        for expired in (False, True):
+            if expired:
+                self.model.objects.filter(pk=link.pk).update(expires_at=timezone.now() - timedelta(days=1))
+            with self.subTest(expired=expired):
+                self.assertEqual(member.get(self.join_url(raw)).status_code, status.HTTP_200_OK)
+                self.assertEqual(member.post(self.join_url(raw)).status_code, status.HTTP_200_OK)
+                self.assertEqual(self.member_count(), 1)
+                for client in (stranger, APIClient()):
+                    self.assertEqual(client.get(self.join_url(raw)).status_code, status.HTTP_410_GONE)
+                self.assertEqual(stranger.post(self.join_url(raw)).status_code, status.HTTP_410_GONE)
+                self.assertEqual(self.member_count(), 1)
+
+    @MANDATORY
     def test_repeat_confirmation_grants_once(self):
         link, raw = self.make_invite()
         self._register(INVITED, raw)

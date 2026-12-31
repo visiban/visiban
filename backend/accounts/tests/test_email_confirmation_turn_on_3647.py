@@ -170,6 +170,45 @@ class TurnOnTests(Base, TestCase):
         self.assert_confirmed_but(None)
 
 
+@site_setting_decides
+class ChangedAddressTests(Base, TransactionTestCase):
+    """Real commits: the request is dropped once the change of address has committed."""
+
+    def test_a_changed_account_email_drops_the_request(self):
+        self.request_link()
+        self.admin.email = "elsewhere3647@example.com"
+        self.admin.save(update_fields=["email"])
+        self.assertIsNone(self.row().email_confirmation_requested_by)
+        status = self.client.get(f"{SETTINGS}email-confirmation/").json()
+        self.assertFalse(status["link_requested"])
+        address, _ = EmailAddress.objects.get_or_create(user=self.admin, email=self.admin.email)
+        self.open(EmailConfirmationHMAC(address).key)
+        self.assert_confirmed_but(None)
+
+    def test_a_confirmed_email_change_drops_the_request(self):
+        """The link that completes a change of address is not the link that was asked for."""
+        SiteSetting.objects.get_or_create(pk=1)
+        SiteSetting.objects.filter(pk=1).update(email_confirmation_requested_by=self.admin.pk)
+        new = EmailAddress.objects.create(user=self.admin, email="new3647@example.com", verified=False)
+        User.objects.filter(pk=self.admin.pk).update(pending_email_address=new)
+        self.open(EmailConfirmationHMAC(new).key)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.email, "new3647@example.com")
+        self.assertIsNone(self.row().email_confirmation_requested_by)
+        self.assert_confirmed_but(None)
+
+    def test_the_request_survives_other_changes(self):
+        """A new spelling of the same address, another field, or another user's change."""
+        self.request_link()
+        self.admin.email = "ROOT3647@example.com"
+        self.admin.display_name = "Root"
+        self.admin.save()
+        other = User.objects.create_user("other3647", "other3647@example.com", PASSWORD)
+        other.email = "other3647b@example.com"
+        other.save()
+        self.assertEqual(self.row().email_confirmation_requested_by, self.admin.pk)
+
+
 @skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")
 @site_setting_decides
 class TurnOnRaceTests(Base, TransactionTestCase):

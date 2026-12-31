@@ -156,6 +156,20 @@ def record_link_request(actor) -> bool:
     )
 
 
+def forget_link_request(user_id) -> None:
+    """Drop the user's request, because their account email is now a different address.
+
+    They asked for a link to the previous one. Confirming the new address later
+    is about that address, not about the setting, so it must not turn it on.
+    Called by the ``User`` save receiver, which every route that writes the
+    address goes through, once the change has committed. A conditional UPDATE:
+    it touches the row only when this user is the one who asked.
+    """
+    SiteSetting.objects.filter(pk=1, email_confirmation_requested_by=user_id).update(
+        email_confirmation_requested_by=None
+    )
+
+
 def turn_on_after_link(email_address) -> bool:
     """Turn the setting on when the confirmed link is the one an administrator asked for.
 
