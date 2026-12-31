@@ -9,8 +9,13 @@ A user's own email change does the same: the profile API
 account email or sets the first one
 (``accounts.email_change.settle_confirmed_address``), and "Make Primary" on
 allauth's manage-email page (``VisibanEmailView``).
-The operator commands (``createsuperuser``, ``ensure_site_admin``) and the
-Django admin do not check the address and do not take the lock.
+A change of address on the Django admin user form does both as well
+(``VisibanUserAdmin.save_model``, #3638). The add-user page has no address
+field.
+The operator commands (``createsuperuser``, ``ensure_site_admin``) do not check
+the address and do not take the lock, on purpose: they are run by someone with
+shell access and are the recovery route, so an existing row must not be able to
+refuse them.
 
 Lock order: take the email lock before any row lock. Invite registration locks
 the email and then the invite row on every path (``InviteRegisterView.create``,
