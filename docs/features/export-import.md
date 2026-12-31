@@ -159,7 +159,7 @@ A JSON export backs up one board's configuration and cards. Since 1.3 a test che
 - ids and UIDs (an import mints new ones), and records of this server's own activity: the change feed, export log, notifications, saved filters, health and setting-change history, and the entry-requirement override log (who used an override, attributed to this server's users);
 - whether a swimlane is collapsed: view state, so an imported board opens expanded.
 
-**Carried since 1.3:** each card's references (URL, title, description, pin) and its file details (name, title, description, pin, source, size, checksum). The files themselves are only in an [export with files](#export-with-files); a JSON import of a file that lists them shows "File not included" in their place in comments.
+**Carried since 1.3:** each card's references (URL, title, description, pin) and its file details (name, title, description, pin, source, size, checksum). The files themselves are only in an [export with files](#export-with-files); a JSON import of a file that lists them shows "File not included" in their place in comments and descriptions.
 
 **Only in a [group export](#export-a-group-of-boards)** (1.3+)**:** parent/child links, planned children and the board set in **Where new child cards go**, which name cards and boards on another board. A single-board file never carries them (decided; see [Technology Decisions](../adr/0020-parent-links-export-import.md#parent-links-export-import)). The record of removed links is in neither.
 
@@ -212,17 +212,17 @@ The import atomically creates a new board with its structure (columns, swimlanes
 
 - Each file gets a new name on this server, and is recorded under your name with the original uploader kept as text ("imported, originally alice"), like comments. Inline images in descriptions and comments point at the new files.
 - A file that the archive marks as added to a description or comment gets the same type check and metadata handling as an upload there, so photo location and camera details are removed.
-- If such a file cannot be an inline image (not a PNG, JPEG, WebP or GIF, unreadable, over 40 megapixels, or past the [limit on inline images per import](../administration/limits-import.md#import-with-files)), it is imported as an ordinary attachment with its bytes unchanged, an image of it in a comment shows "File not included", and the import summary's warnings give the count. The rest of the import is not affected.
-- A file the archive lists but does not carry is skipped, and an inline image of it in a comment shows "File not included" (a description shows every image as its text label, so nothing changes there).
+- If such a file cannot be an inline image (not a PNG, JPEG, WebP or GIF, unreadable, over 40 megapixels, or past the [limit on inline images per import](../administration/limits-import.md#import-with-files)), it is imported as an ordinary attachment with its bytes unchanged, an image of it in a comment or a description shows "File not included", and the import summary's warnings give the count. The rest of the import is not affected.
+- A file the archive lists but does not carry is skipped, and an inline image of it in a comment or a description shows "File not included".
 - A file whose name does not map to a type the site accepts (no extension, or an unknown one) is left out the same way.
 
 The notice after the import counts each kind in its own sentence: "3 files were not in this export; their places show “File not included”." and "1 file had a type that cannot be imported; its place shows “File not included”."
 
-A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment (a description shows every image as its text label). A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits-import.md#import-with-files).
+A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment or a description. A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits-import.md#import-with-files).
 
 A CSV export puts an apostrophe in front of text that a spreadsheet would run as a formula, such as `-5 degrees` or `@bob please`, and CSV import takes it off again, so the text comes back whole <span class="vb-version" title="Changed in 1.3">1.3+</span>. In a file you write by hand, the apostrophe is removed only when it is the first character of the cell, with no space in front of it. See [formula escaping](../api/board-export.md#csv-formula-escaping).
 
-**CSV import** creates cards with their current field values only. Movement history and activity log are not restored. A CSV carries no files; an inline image in a description shows as its text label, as it always does in a description.
+**CSV import** creates cards with their current field values only. Movement history and activity log are not restored. A CSV carries no files; an inline image in a description shows "File not included".
 
 Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields.
 

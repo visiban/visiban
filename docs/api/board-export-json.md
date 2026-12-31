@@ -386,7 +386,7 @@ Limits and exceptions:
 - **`attachments[].id`:** it exists so inline `attachment:<id>` images in descriptions and comments can be rewritten on import.
 - **`attachments[].source`:** see [Import with files](board-import.md#import-with-files-since-13) for how an import treats `description` and `comment`.
 
-The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
+The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment or a card description as "File not included". Use the zip below to carry the bytes.
 
 ## `GET /api/v1/boards/{id}/export/?format=zip`
 <span class="vb-version" title="Added in 1.3">1.3+</span>
