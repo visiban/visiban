@@ -4247,18 +4247,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!column) return;
     const laneOrder = new Map(renderedLanes.map((l, i) => [l.id, i]));
     const matches = board.cards
-      .filter((c) => filteredCardIds.has(c.id) && laneOrder.has(c.swimlane))
+      .filter((c) => filteredCardIds.has(c.id) && laneOrder.has(c.swimlane) && (focusedSwimlaneId === null || c.swimlane === focusedSwimlaneId))
       .sort((a, b) => laneOrder.get(a.swimlane)! - laneOrder.get(b.swimlane)! || cardSubColumnIndex(a, column) - cardSubColumnIndex(b, column) || a.position - b.position);
     const first = matches.find((c) => !collapsedSwimlaneIds.has(c.swimlane)) ?? matches[0];
     if (!first) return;
     if (collapsedSwimlaneIds.has(first.swimlane)) toggleCollapsedSwimlane(first.swimlane);
     setReveal({ cardId: first.id });
-  }, [activeColumnFilter, filteredCardIds, board.columns, board.cards, renderedLanes, collapsedSwimlaneIds, toggleCollapsedSwimlane]);
+  }, [activeColumnFilter, filteredCardIds, board.columns, board.cards, renderedLanes, collapsedSwimlaneIds, toggleCollapsedSwimlane, focusedSwimlaneId]);
   useEffect(() => {
     if (!reveal) return;
     const at = `[data-card-id="${reveal.cardId}"]`;
     // jsdom has no scrollIntoView.
-    document.querySelector<HTMLElement>(`[data-board-cell] ${at}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const inGrid = document.querySelector<HTMLElement>(`[data-board-cell] ${at}`);
+    inGrid?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // An open lane details panel is sticky too, and scroll padding does not cover it.
+    const scroller = inGrid?.closest<HTMLElement>(".board-scroll");
+    if (inGrid && scroller) revealUnderStickyLayers(inGrid, scroller);
     // The phone's column tabs are sticky over the top of the list, so its card is centered instead.
     document.querySelector<HTMLElement>(`[data-testid="phone-board"] ${at}`)?.scrollIntoView?.({ block: "center", inline: "nearest" });
   }, [reveal]);
@@ -6858,6 +6862,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               staleCounts={staleCounts}
               onShowColumnStale={showColumnStale}
               onShowColumnUnmet={showColumnUnmet}
+              unmetFilterColumnId={activeColumnFilter?.kind === "entry" ? activeColumnFilter.columnId : null}
               reveal={reveal}
               showColumnRules={columnRules.show}
               onToggleSwimlane={toggleCollapsedSwimlane}
@@ -6989,6 +6994,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     staleCount={staleCounts.get(col.id)}
                     onShowColumnStale={() => showColumnStale(col.id)}
                     onShowColumnUnmet={() => showColumnUnmet(col.id)}
+                    unmetFilterOn={activeColumnFilter?.kind === "entry" && activeColumnFilter.columnId === col.id}
                     showColumnRules={columnRules.show}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}

@@ -416,6 +416,7 @@ describe('BoardView — column unmet-entry quick filter (#3652)', () => {
     await user.click(marker())
     expect(shownSet()).toBe('1,3')
     expect(screen.getByTestId('column-entry-chip')).toHaveTextContent('Unmet entry in Col 10')
+    expect(marker()).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('your-view-reasons')).toHaveTextContent('Unmet entry in Col 10')
     await user.click(screen.getByRole('button', { name: 'Clear filter: unmet entry in Col 10' }))
     expect(shownSet()).toBe('')

@@ -111,6 +111,8 @@ interface Props {
   onShowColumnStale?: () => void;
   /** #3652: selecting the unmet marker shows this column's unmet cards; again, clears it. */
   onShowColumnUnmet?: () => void;
+  /** #3652: this column's unmet-entry filter is on (the marker's pressed state). */
+  unmetFilterOn?: boolean;
   /** #3174: `resolveColumnRules` for a non-admin (View › Show column rules, or the board lock). Admins ignore it. */
   showColumnRules?: boolean;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
@@ -121,7 +123,7 @@ interface Props {
   tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, wipEnforced = false, classOfServiceField, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, onShowColumnUnmet, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, wipEnforced = false, classOfServiceField, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, onShowColumnUnmet, unmetFilterOn = false, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -795,9 +797,10 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                   data-focus-key={`column-entry-${column.id}`}
                   data-focus-group={`column-${column.id}`}
                   aria-label={entryUnmetShowLabel(column.name, entryUnmet)}
+                  aria-pressed={unmetFilterOn}
                   onClick={(e) => { e.stopPropagation(); onShowColumnUnmet(); }}
                   onDoubleClick={(e) => e.stopPropagation()}
-                  className={`${cls} cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-4 [@media(pointer:coarse)]:before:content-['']`}
+                  className={`${cls} cursor-pointer hover:ring-2 hover:ring-warning-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-4 [@media(pointer:coarse)]:before:content-['']`}
                 >
                   {mark}
                 </button>
@@ -857,7 +860,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 triggerAriaLabel={`Add card to ${column.name}`}
                 triggerTitle="Add card"
                 triggerTestId="column-add-card"
-                triggerClassName="shrink-0 w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                triggerClassName="shrink-0 w-6 h-6 [@media(pointer:coarse)]:relative [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 triggerIcon={ADD_ICON}
                 items={laneItems}
               />
@@ -870,7 +873,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-add-card"
               onClick={(e) => { e.stopPropagation(); onAddCard(addCardLanes?.[0]?.id); }}
               onDoubleClick={(e) => e.stopPropagation()}
-              className="shrink-0 w-6 h-6 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="shrink-0 w-6 h-6 [@media(pointer:coarse)]:relative [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:focus:ring-inset flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {ADD_ICON}
             </button>

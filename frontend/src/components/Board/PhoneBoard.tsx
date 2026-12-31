@@ -79,6 +79,8 @@ interface Props {
   onShowColumnStale?: (columnId: number) => void;
   /** #3652: "1 unmet" shows the column's unmet cards; again, clears it. */
   onShowColumnUnmet?: (columnId: number) => void;
+  /** #3652: the column whose unmet-entry filter is on. */
+  unmetFilterColumnId?: number | null;
   /** #3652: the first match of a column quick filter just turned on: its sub-column is switched to. */
   reveal?: { cardId: number } | null;
   showColumnRules?: boolean;
@@ -321,7 +323,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, staleCounts, onShowColumnStale, onShowColumnUnmet, reveal = null, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
+  staleness_threshold_days, staleCounts, onShowColumnStale, onShowColumnUnmet, unmetFilterColumnId = null, reveal = null, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -653,6 +655,7 @@ export default function PhoneBoard({
               data-testid="phone-column-unmet"
               data-focus-group={`column-${column.id}`}
               aria-label={entryUnmetShowLabel(column.name, unmetCount)}
+              aria-pressed={unmetFilterColumnId === column.id}
               onClick={() => onShowColumnUnmet(column.id)}
               className="shrink-0 inline-flex items-center rounded min-h-11 min-w-11 px-2 text-xs font-medium tabular-nums text-warning-on-tint hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
