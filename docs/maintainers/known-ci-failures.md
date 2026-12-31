@@ -550,6 +550,50 @@ time. It checks these conditions before it pushes and again before it tags. The 
 from the previous release tag, not from the tip of `release/X.Y`: the tip is a merge commit, and
 the guard does not accept it as a base.
 
+#### What a patch was judged against
+
+`scripts/patch-records.json` holds, for each release line, the last patch and the full SHA of the `main` commit
+that `/patch` judged for it:
+
+```json
+{"X.Y": {"patch": "X.Y.Z", "main": "<full SHA>"}}
+```
+
+`release.sh --line X.Y --docs` writes it. `patch-line.py candidates X.Y` and `--status` read it from `main` on the
+remote and leave out what has nothing new since that commit, and print how much that is. The rules:
+
+- Reachability from the recorded commit decides what is new, not a commit's date.
+- Open security issues, and anything whose date is in doubt, are always listed.
+- What the line's own release notes name counts as on the line, with or without a record. A later commit on
+  `main`, a trailer for a part of a fix, or a security fix that the notes have only as an ordinary one brings it back.
+- A dependency fix counts as on the line when the lock files at its last stable tag have the same versions, newer ones of the same minor version, or the ones `main` has now.
+- The line that starts with `Check these against the code on the line` names what counts as on it but may not be there in
+  full: the security text on `main` differs from the notes, or the issue was closed after the release.
+- The file is public. It holds no issue numbers, titles or reasons.
+
+A line without a record gets the full list. To add one by hand, open a normal merge request with the entry. It
+says that everything on `main` up to that commit was judged for that patch, so a maintainer decides that. The commit
+must be on `main` and not newer than the patch's tag. A record that breaks a rule stops `candidates` and `--status`
+until it is corrected on `main`.
+
+#### A release tag has no pipeline
+
+**Signature:** `release.sh --line X.Y --status` fails with `GitLab lists no tag pipeline for vX.Y.Z`.
+
+For the first 15 minutes it answers `stage: tag-pipeline` instead, because GitLab makes the pipeline a moment
+after the tag. It takes the time from the GitLab Release, or from an annotated tag. A lightweight tag without a
+Release has no time that can be read, so it fails at once. Nothing is published without that pipeline. Look under
+**Build > Pipelines**, and check these causes:
+
+- **The `.gitlab-ci.yml` of the tagged commit is not valid.** **Build > Pipeline editor** shows the error.
+- **The commit message has `[skip ci]`**, or the tag was pushed with `-o ci.skip`.
+- **More than three tags were pushed at once.** GitLab makes no tag pipelines then.
+- **GitLab has an incident.** Its status page says so.
+
+Once the cause is gone, **Build > Pipelines > New pipeline** with the tag as its ref starts one.
+
+#### Red `main` during a patch
+
 `main-red-guard` runs in that merge request too, so a red `main` fails it. Fix `main` and retry the job, or
 add the `main-fix` label.
 

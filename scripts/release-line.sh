@@ -14,7 +14,8 @@
 #   release.sh --line X.Y             commit the version bumps and notes locally
 #   release.sh --line X.Y --push      push the branch, open the merge request
 #   release.sh --line X.Y --tag       after the merge: tag the MR's head, create the release
-#   release.sh --line X.Y --docs      on a branch from main: the docs and changelog port
+#   release.sh --line X.Y --docs      on a branch from main: the docs and changelog port, and
+#                                     the record of what the patch was judged against
 #
 # It never merges. The rules it holds a patch to are the ones the tag pipeline's
 # release-main-pipeline-guard applies afterwards (scripts/wait-for-main-pipeline.py).
@@ -28,10 +29,11 @@ LINE_STAGE=prepare
 LINE_SECURITY=false
 LINE_GO_AHEAD=false
 LINE_PREV_TAG=""
+LINE_JUDGED=""
 LINE_ARGS=()
 
 line_usage() {
-  echo "Usage: release.sh --line X.Y [--status | --dry-run | --push | --tag | --docs] [--security] [--go-ahead] [-y|--yes] [--summary-file <path>]" >&2
+  echo "Usage: release.sh --line X.Y [--status | --dry-run | --push | --tag | --docs [--judged <SHA>]] [--security] [--go-ahead] [-y|--yes] [--summary-file <path>]" >&2
 }
 
 line_py() { python3 "$(dirname "${BASH_SOURCE[0]}")/patch-line.py" "$@"; }
@@ -49,6 +51,8 @@ line_parse_args() {
       --push) LINE_STAGE=push; stages=$((stages + 1)) ;;
       --tag) LINE_STAGE=tag; stages=$((stages + 1)) ;;
       --docs) LINE_STAGE=docs; stages=$((stages + 1)) ;;
+      --judged) [[ -n "${2:-}" ]] || { line_usage; return 2; }; LINE_JUDGED="$2"; shift ;;
+      --judged=?*) LINE_JUDGED="${1#--judged=}" ;;
       --security) LINE_SECURITY=true ;;
       --go-ahead) LINE_GO_AHEAD=true ;;
       -y|--yes) LINE_ARGS+=("$1") ;;
@@ -59,7 +63,7 @@ line_parse_args() {
     esac
     shift
   done
-  if [[ $stages -gt 1 || -z "$LINE" ]]; then line_usage; return 2; fi
+  if [[ $stages -gt 1 || -z "$LINE" || ( -n "$LINE_JUDGED" && "$LINE_STAGE" != docs ) ]]; then line_usage; return 2; fi
   # The working directory's repository is the one that is rewritten and tagged.
   if [[ -n "$(git rev-parse --show-prefix)" ]]; then
     echo "Error: run this from the top of the working tree" >&2
@@ -374,7 +378,7 @@ line_dropped_lines() {
 # rebuilt from the patch tag: that carries the banner, the install pins and the pages together.
 # Leaves the result uncommitted, because it drops hand edits made to the snapshot since.
 line_docs() {
-  local tag="$LINE_PREV_TAG" slug="v${LINE}" remote="${RELEASE_REMOTE:-origin}" main here dir f stale
+  local tag="$LINE_PREV_TAG" slug="v${LINE}" remote="${RELEASE_REMOTE:-origin}" main here dir f stale judged
   dir="docs-site/src/content/docs/${slug}"
   if [[ "$tag" == *.0 ]]; then
     echo "Error: ${tag} is the line's newest release and is not a patch; there is nothing to port" >&2
@@ -394,11 +398,13 @@ line_docs() {
     return 1
   fi
   if [[ ! -d "$dir" ]]; then echo "Error: ${dir} does not exist" >&2; return 1; fi
+  # Before the rebuild, so that a refusal leaves nothing to restore.
+  judged="$(line_py judged "$LINE" "$tag" "$LINE_JUDGED")" || return 1
   echo "Commits that changed ${dir}. The rebuild drops any edit made to the pages by hand; carry over what still applies:"
   git log --format='  %h %s' -- "$dir"
   (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/snapshot-from-tag.mjs "$tag" "$slug" --replace) \
-    && line_dropped_lines "$dir" && line_py port "$LINE" "$tag" || {
-      echo "Error: the port stopped partway. See git status; restore docs-site and CHANGELOG.md before running it again." >&2; return 1; }
+    && line_dropped_lines "$dir" && line_py port "$LINE" "$tag" "$judged" || {
+      echo "Error: the port stopped partway. See git status; restore docs-site, CHANGELOG.md and scripts/patch-records.json before running it again." >&2; return 1; }
   # What the site root would show. A page that is missing counts as wrong.
   for f in "index:**${tag#v}** is the current stable release" "index:/releases/${tag}" "getting-started/installation:APP_VERSION=${tag}"; do
     if ! cat "$dir/${f%%:*}".md* 2>/dev/null | grep -F -- "${f#*:}" >/dev/null; then

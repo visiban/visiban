@@ -412,10 +412,10 @@ anything about the next patch. If it fails, report what it says and stop.
 | `stage:` | What to do |
 |---|---|
 | `refused` | The tag was not published. Follow what it prints. For a patch that is "Recovering a refused patch release" in `docs/maintainers/known-ci-failures.md`, which reuses the number; never start the next one. An `X.Y.0` can be fixed forward, and that recipe is not for it |
-| `tag-pipeline` | Wait, then run `--status` again |
+| `tag-pipeline` | Wait, then run `--status` again. Right after `--tag` this also means that GitLab has not made the pipeline yet; after 15 minutes without one, `--status` fails and names the likely causes |
 | `tag-failed` | Show the failed jobs and fix or retry them, asking the user first |
 | `release` | Ask with AskUserQuestion, then create the GitLab Release it names |
-| `patch` | Invoke the `patch` skill with the Skill tool, with `X.Y` (and `--security`). It decides the contents and leaves `chore/release-X.Y.Z` in a worktree. Then run `--status` again. Do not ask the user to type `/patch`. If nothing was chosen, say that there is nothing to patch and stop |
+| `patch` | Invoke the `patch` skill with the Skill tool, with `X.Y` (and `--security`). It decides the contents and leaves `chore/release-X.Y.Z` in a worktree. Then run `--status` again. Do not ask the user to type `/patch`. If nothing was chosen, say that there is nothing to patch and stop. With a record of the last patch it counts only what is new since; without one it says so and counts everything |
 | `prepare` | Stage 2. Keep a `main has N commits since` line, if printed, for the push question |
 | `push` | Ask with AskUserQuestion, then stage 3. If `--status` prints that `main` has moved since `/patch` judged it, or that this is not recorded, put that line in the question |
 | `pipeline` | Wait for the merge request's pipeline, then run `--status` again |
@@ -423,7 +423,7 @@ anything about the next patch. If it fails, report what it says and stop.
 | `merge` | Ask the user with AskUserQuestion to merge it, without squash and without rebase. Never merge it yourself. Run `--status` again once they say they have |
 | `tag` | Ask with AskUserQuestion, then stage 5 |
 | `docs` | If a merge request for the port is already open, say so and stop. Otherwise stage 6 |
-| `done` | Say that there is nothing new to patch, and stop. Image and lock file scans are not part of this: run the `patch` skill only if the user asks |
+| `done` | Nothing that could be patched is new since the last patch. Say so **with the counts it prints**: how many candidates earlier patches passed over, and how many security issues are open. Neither means that nothing is missing. Then stop. Image and lock file scans are not part of this: run the `patch` skill only if the user asks |
 
 With no `release/X.Y` yet, `--status` fails once a patch branch exists, and `--dry-run` says so before
 that: create it as described below.
@@ -445,7 +445,7 @@ is missing or not protected that way, and so does the tag pipeline's guard.
 | 3 | `--push` | Pushes the branch and opens **one** merge request into `release/X.Y` |
 | 4 | the user merges | See below. The script never merges |
 | 5 | `--tag` | Checks the merged request and its pipeline, tags its **head commit**, pushes the tag, creates the GitLab Release |
-| 6 | `--docs` | On a new branch from `main`: ports the docs version and the changelog section |
+| 6 | `--docs` | On a new branch from `main`: ports the docs version and the changelog section, and records which commit of `main` the patch was judged against |
 
 Get the user's go-ahead with AskUserQuestion before stage 3 and again before stage 5. Each stage reads the remote again and
 stops if it is not as expected. Every stage except `--docs` also refuses a line whose CI deploys docs on a
@@ -466,6 +466,11 @@ version tag.
   section. It leaves all of that uncommitted: the rebuild drops edits made to the pages by hand, and it
   lists the commits to check. Port upgrade notes to `docs/` yourself, run the docs-site checks
   (`docs/maintainers/docs-site.md`), and open a normal merge request.
+- **The port also records what the patch was judged against**, in `scripts/patch-records.json`: the version and
+  the full SHA of `main`, and nothing else. The next `/patch` lists only what is new since. The SHA comes from
+  `visibanPatchMain`, which `/patch` sets and which goes away with the patch branch. When it is missing, `--docs`
+  stops: ask the user, and pass the commit that `candidates` named as `--docs --judged <SHA>`. Never guess it: a
+  commit that is too new hides fixes from the next patch.
 - **Remind the user** that www.visiban.com has its own version pins, in its own repository.
 
 ### Security patches
