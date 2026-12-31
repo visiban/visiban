@@ -36,7 +36,7 @@ def callback_view(request):
     provider_id = request.GET["provider"]
     provider = get_adapter().get_provider(request, provider_id)
     sociallogin = provider.sociallogin_from_response(request, json.loads(request.GET["payload"]))
-    sociallogin.state = {"process": "login"}
+    sociallogin.state = {"process": request.GET.get("process", "login")}
     if "token" in request.GET:
         sociallogin.token = SocialToken(token=request.GET["token"])
     if "next" in request.GET:
