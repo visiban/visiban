@@ -56,6 +56,7 @@ exact HTTP status and body the endpoint returned before the extraction.
 """
 
 import logging
+from datetime import timedelta
 from functools import partial
 from dataclasses import dataclass
 
@@ -67,7 +68,8 @@ from .. import broadcast as _broadcast
 from .. import hooks
 from ..models import (
     Board, BoardMembership, Card, CardActivity, CardBlock, CardDimensionPlan, CardGateTransition,
-    CardMovement, CardOverride, CustomFieldDefinition, CardRelation, Column, Notification, SubColumn, Swimlane,
+    CardMovement, CardOverride, CustomFieldDefinition, CustomFieldValue, CardRelation, Column, Notification, SubColumn,
+    Swimlane,
 )
 from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 from ..serializers import _card_labels
@@ -1955,6 +1957,15 @@ def move_card(
     Hard WIP mode is evaluated before ``force`` is consulted at all, so no role
     can override it.
 
+    One move is not held to the limits (#3651): the actor taking back their
+    own last move of the card, which ``_is_move_back`` reads from the card's
+    history. The card was in that cell a moment ago, so no WIP, weight,
+    swimlane or class limit and no entry requirement refuses its return, in
+    hard mode too. It is not an override (no ``CardOverride`` is written), and
+    it changes nothing else: role, assignment, version, locks and gates apply
+    as on any move. It answers a refusal only: a ``force`` the actor may use
+    is still recorded with its reason, and a Warn still flags the card.
+
     ``expected_version`` is taken raw and coerced here, not by the caller — see
     the note in the module docstring about why its 400 cannot move earlier.
 
@@ -2778,19 +2789,40 @@ def _move_card_attempt(
             > card.column.position  # pragma: no mutate -- equivalent: column positions are unique per board (UNIQUE board_id, position), so > and >= differ only at equal positions, which cannot occur (#3276)
         )
         outcome = None  # pragma: no mutate -- equivalent: "" and None both fail _warn_record/record_overrides isinstance checks (#3276)
+        is_move_back = False
         if column_changed or swimlane_changed:
-            # ``card`` is the row _lock_move_cells locked, so the assignee
-            # override reads assignee/assigned_by a concurrent PATCH cannot
-            # change before COMMIT (#1923).
-            outcome = enforce_column_limits(
-                board=board, column=target_column, card=card, role=role, force=force,
-                lock=False, swimlane=target_swimlane,
-                source=(card.column, card.swimlane_id), check_column=column_changed,
-                actor=actor, override_reason=override_reason,
-                # Forward entry only (#1923): a backward move, a lane-only
-                # move and a sub-column move inside the stage are exempt.
-                check_entry=moves_forward,
-            )
+            try:
+                # ``card`` is the row _lock_move_cells locked, so the assignee
+                # override reads assignee/assigned_by a concurrent PATCH cannot
+                # change before COMMIT (#1923).
+                outcome = enforce_column_limits(
+                    board=board, column=target_column, card=card, role=role, force=force,
+                    lock=False, swimlane=target_swimlane,
+                    source=(card.column, card.swimlane_id), check_column=column_changed,
+                    actor=actor, override_reason=override_reason,
+                    # Forward entry only (#1923): a backward move, a lane-only
+                    # move and a sub-column move inside the stage are exempt.
+                    check_entry=moves_forward,
+                )
+            except _LIMIT_REFUSALS:
+                # Asked only once a limit has refused, so a move that is let in
+                # pays no query for it (#3651). Read under the card row lock,
+                # which every service path that writes a CardMovement for this
+                # card holds, so "latest" cannot change before COMMIT.
+                is_move_back = _is_move_back(
+                    board=board, card=card, actor=actor,
+                    target_column=target_column, target_swimlane=target_swimlane,
+                )
+                if not is_move_back:
+                    raise
+                # The refusal cut the evaluation short, so a Warn column's flag
+                # is read again here: a move back passes limits, and Warn never
+                # refused anything, so the history still records it.
+                if moves_forward and _entry_mode(target_column) == _WARN:
+                    unmet = EntryRequirementsConstraint(
+                        mode=_WARN, column=target_column, swimlane_id=target_swimlane.pk,
+                    ).evaluate(card)
+                    outcome = PlacementOutcome(warn_unmet=tuple(unmet or ()))
 
         movement = None
         if column_changed or swimlane_changed:
@@ -2819,6 +2851,7 @@ def _move_card_attempt(
                 ),
                 to_gates_passed=to_gates if target_subs else None,
                 entry_unmet=_warn_record(outcome),
+                notes=MOVE_BACK_NOTE if is_move_back else "",
             )
 
             # Compact the gap the moved card leaves in its (already locked)
@@ -2947,6 +2980,88 @@ def _coerce_gates_passed(value):
     if value < 0:
         raise InvalidGatesPassed()
     return value
+
+
+# How long after a move its own actor may take it back past the limits (#3651).
+# Long enough to notice a wrong move and drag the card back; short because other
+# people plan around the room the card left. The web app stops offering Move
+# back a little earlier (``MOVE_BACK_OFFER_MS`` in frontend/src/utils/ownMoves.ts):
+# the leave warning's toast pauses while hovered, focused or in a hidden tab, so
+# its own 12 s are no bound. Change the two together.
+MOVE_BACK_WINDOW = timedelta(minutes=5)
+
+# ``CardMovement.notes`` of a move that used the exemption. It is what stops
+# such a move being taken back under the exemption in turn. No API writes
+# ``notes``; a board import can, which only ever withholds the exemption.
+MOVE_BACK_NOTE = "Moved back"
+
+# What ``enforce_column_limits`` raises when a limit or an entry requirement
+# stops a placement, the two answers to a ``force`` that does not cover it
+# included. Listed one by one so an error of another kind (a swimlane deleted
+# meanwhile) is never read as a limit a move back may pass.
+_LIMIT_REFUSALS = (
+    WipLimitExceeded, WipHardBlocked, WeightLimitExceeded,
+    SwimlaneWipLimitExceeded, SwimlaneWipHardBlocked, SwimlaneWeightLimitExceeded,
+    ClassWipLimitExceeded, ClassWipHardBlocked, EntryRequirementsUnmet,
+    ForceNotPermitted, OverrideReasonRequired,
+)
+
+
+def _counts_for_more_since(moment, *, board, card):
+    """Whether ``card`` got heavier, or got another class, after ``moment`` (#3651).
+
+    An edit is checked against the column the card is in, so without this a
+    card could leave a limited column, grow where there is no limit, and come
+    back past a limit it was never held against at that size.
+    """
+    weight_before = (
+        CardActivity.objects.filter(
+            card_id=card.pk, event_type=CardActivity.EventType.WEIGHT_CHANGE, created_at__gt=moment,
+        ).order_by("pk").values_list("from_value", flat=True).first()
+    )
+    if weight_before is not None:
+        try:
+            if card.weight > int(weight_before):
+                return True
+        except ValueError:
+            # A text column a board import also writes: unreadable is no proof.
+            return True
+    return board.class_of_service_field_id is not None and CustomFieldValue.objects.filter(
+        card_id=card.pk, field_definition_id=board.class_of_service_field_id, value_changed_at__gt=moment,
+    ).exists()
+
+
+def _is_move_back(*, board, card, actor, target_column, target_swimlane):
+    """Whether this move takes back the actor's own latest move of ``card`` (#3651).
+
+    The exemption in ``move_card`` rests on this alone. The client says nothing
+    about it: every condition is read from the card's latest movement, and
+    anything missing (no movement, a deleted mover, column or lane) answers
+    False, which leaves every limit in force. The sub-column the card lands in
+    does not matter, because no limit is per sub-column. Call with the card row
+    locked.
+    """
+    # By pk, not ``moved_at``: rows are inserted under the card row lock, while
+    # ``moved_at`` comes from each app server's own clock.
+    latest = CardMovement.objects.filter(card_id=card.pk).order_by("-pk").first()
+    if latest is None:
+        return False
+    if latest.movement_type != CardMovement.MovementType.MOVE or latest.notes == MOVE_BACK_NOTE:
+        return False
+    # An imported row names the importer as mover, who did not make that move.
+    if latest.imported_from_username is not None:
+        return False
+    if latest.moved_by_id is None or latest.moved_by_id != actor.id:
+        return False
+    if latest.moved_at < timezone.now() - MOVE_BACK_WINDOW:
+        return False
+    still_there = (
+        (latest.to_column_id, latest.to_swimlane_id) == (card.column_id, card.swimlane_id)
+        # A sub-column step since then writes no CardMovement (#1102).
+        and (latest.to_gates_passed or 0) == card.gates_passed
+    )
+    going_back = (latest.from_column_id, latest.from_swimlane_id) == (target_column.pk, target_swimlane.pk)
+    return still_there and going_back and not _counts_for_more_since(latest.moved_at, board=board, card=card)
 
 
 def _sub_columns_by_column(column_ids):

@@ -59,6 +59,11 @@ export interface ToastInput {
   /** Overrides the variant duration; `null` persists until dismissed. */
   durationMs?: number | null;
   /**
+   * A hard end, counted from `notify` and never paused (#3651): for an action the server stops accepting, so hover,
+   * focus or a hidden tab cannot keep it on offer past that. The Undo guard does not hold it either.
+   */
+  maxAgeMs?: number;
+  /**
    * `false` when the surface that raised it already reported the outcome in
    * its own live region (a toast raised inside an `aria-modal` surface):
    * one live announcement per action.

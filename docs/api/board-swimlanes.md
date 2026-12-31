@@ -65,7 +65,7 @@ Swimlane response objects include the following fields:
 **Yes, but:**
 
 - **`limit_enforcement`, `"block"`:** refused with `409`; board admins (or the card's assignee, when enabled) can override with `?force=true`.
-- **`limit_enforcement`, `"hard"`:** the WIP limit admits no override for any role; the weight limit stays a block.
+- **`limit_enforcement`, `"hard"`:** the WIP limit admits no override for any role; the weight limit stays a block. Neither is checked when you [take back your own move](card-moves.md#taking-back-a-move).
 - **`limit_enforcement`, `null`:** inherits the board's `enforce_wip_limits`, `enforce_wip_hard` and `enforce_weight_limits`, exactly as a column does. A write of `""` is accepted and stored as `null`, so it is never returned.
 - **`limit_enforcement`, own value:** a swimlane with its own `limit_enforcement` enforces its `weight_limit` even when `enforce_weight_limits` is off, unless the board's `weight_limits_suspended` is `true` and `enforce_weight_limits` is `false` (*since 1.3*): then its weight limit is not enforced (its WIP limit still is).
 - **`health_status`, inheritance:** `null` means no status; it never inherits the board's value.

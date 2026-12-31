@@ -69,6 +69,7 @@ import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "..
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import type { CellDrag } from "./BoardCell";
 import { cardPickupSentence, moveRefusalsFor, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
+import { isOwnMoveBack } from "../../utils/ownMoves";
 import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -4993,7 +4994,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const getDropVerdict = useCallback(
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
-      if (!card) return [];
+      // #3651: taking back your own last move trips nothing, as in the drop forecast.
+      if (!card || isOwnMoveBack(card, column.id, swimlane.id, board.class_of_service_field)) return [];
       return placementVerdict({
         flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane,
         // #2656: a predicted Block or Hard entry refusal is a verdict too.

@@ -45,6 +45,8 @@ describe('leave warning (#1102): one helper for every Move surface', () => {
     const toast = notify.mock.calls[0][0]
     expect(toast.action).toMatchObject({ label: 'Move back', undo: true })
     expect(toast).not.toHaveProperty('durationMs')
+    // #3651: gone before the server's 5 minutes are up, however long the toast is hovered or hidden.
+    expect(toast.maxAgeMs).toBeLessThan(5 * 60_000)
     void toast.action!.onAction()
     expect(moveBack).toHaveBeenCalledWith(early, 3)
     notifyLeaveWarning(notify, [card(1, 2, 0), card(2, 2, 2)], [plain, stage, done], 3, moveBack)

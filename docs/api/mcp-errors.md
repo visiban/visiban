@@ -72,6 +72,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`validation_error`, legacy transport:** a surrogate escape written directly in the request body is refused earlier by the MCP SDK, as a JSON-RPC parse error (`-32700`, HTTP 400).
 - **`validation_error`, `assignee`:** every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned).
 - **`wip_limit_exceeded`**, **`wip_hard_blocked`:** returned by `move_card` and, since 1.2, `create_card`. Neither tool overrides either code; there is no `force` option over MCP.
+- **Limit and entry requirement codes, taking back a move:** a `move_card` that [takes back your own last move](card-moves.md#taking-back-a-move) returns none of them. *Added in 1.3.*
 - **`entry_requirements_unmet`:** carries `column_name`, `mode`, `unmet` and `also`, as on REST. *Added in 1.3.*
 - **`entry_requirements_unmet`, override:** there is no `force` option over MCP, so Block acts as Hard here: a board admin overrides it in the web app.
 - **`entry_requirements_unmet`, Warn mode:** the move or create succeeds and the unmet list is recorded on the movement. The result's `movement`, and each movement in the `card://` resource, carries it as `entry_unmet` (`null` when nothing was unmet).

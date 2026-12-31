@@ -279,7 +279,7 @@ not just this parent's children. A parent with no children has no `board`.
 
 *Also:* each row carries the child board's card face: `priority`, `due_date` (or `null`) and `labels` (`[{id, name, color}]`).
 
-`board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable exactly the moves the move endpoint would refuse you. It also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
+`board` carries that board's WIP mode, `enforce_wip_limits` and `enforce_wip_hard`, so a client can disable the moves the move endpoint would refuse you ([taking back your own move](card-moves.md#taking-back-a-move) is still accepted). It also carries `allow_assignee_override`, with each row's `assigned_by`, the user id that assigned it or `null`. None of this is sent when `visible` is `false`.
 
 Each row also carries `planned` (boolean): `true` while
 the child is planned for a later parent column and not yet released, so its

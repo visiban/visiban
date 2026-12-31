@@ -217,7 +217,7 @@ Get board summary. Response includes:
     - Marked `deprecated: true` in the OpenAPI schema. It is still accepted on write and returned unchanged, but not enforced: card create and update accept any priority regardless of this list (scaffold, see [Field Enforcement](../architecture/field-enforcement.md)).
     - It will be removed only in a future major release. Duplicate entries are silently de-duplicated (order of first occurrence is kept), and a submitted list longer than 100 entries is rejected with `400 Bad Request`.
 - **`enforce_wip_limits`:** board admins (or the card's assignee, when enabled) can override with `?force=true`. Board import is not checked (by design). Create and restore are checked since 1.2.
-- **`enforce_wip_hard`:** when `true`, all users are blocked. It is active regardless of `enforce_wip_limits`.
+- **`enforce_wip_hard`:** when `true`, all users are blocked. It is active regardless of `enforce_wip_limits`. The one exception is [taking back your own move](card-moves.md#taking-back-a-move) (since 1.3).
 
     Board import is not checked (by design). Create and restore are checked since 1.2.
 

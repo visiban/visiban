@@ -49,7 +49,8 @@ For the Overdue, Stale and Due soon Show chips and the Blocked only button, see 
 By default, WIP limit enforcement is "soft": board admins can bypass a full column by appending `?force=true` to the request. The **Hard mode (no admin override)** board setting removes this override entirely. When enabled:
 
 - Moving a card into a column at or over its WIP limit, creating a card in it, and restoring an archived card into it are blocked for **all roles**, including board admins and site admins.
-- `?force=true` is ignored. There is no bypass.
+- `?force=true` is ignored for every role.
+- The one exception is [putting back a card you just moved](#putting-a-card-back).
 - The API returns a `409` error with `code: "wip_hard_blocked"`.
 - The toast indicator uses a blocked icon instead of a warning icon to distinguish hard blocks from soft blocks.
 
@@ -60,7 +61,11 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
 
 **Where limits are checked:** WIP and weight limits, soft or hard, are checked whenever a card is moved into a column, created in it, or restored into it from the archive, and weight limits also when a card's weight is raised. The same paths also check a swimlane's own limits; see [Swimlane limits](swimlanes.md#swimlane-limits).
 
-- [Board import](export-import.md#import) is the one exception: it restores a board as it was exported, so an imported column can start out over its limit.
+- [Board import](export-import.md#import) is an exception: it restores a board as it was exported, so an imported column can start out over its limit.
+- <a id="putting-a-card-back"></a>**Putting a card back** is the other (1.3+): for 5 minutes you can return a card to the column and swimlane you just moved it from, even when that place is full, in Hard mode too.
+    - It works however you move it: a drag, the card menu, **Move**, or **Move back** on the [leave warning](sub-columns.md#sub-columns-and-tracks). The column is not marked as refusing the card.
+    - After you reload the page, the board can mark the column again; the card still goes back. A [child card](child-cards.md) moved from its parent is the exception: its full column is then unavailable there, so move it on its own board.
+    - It holds for your own last move of that card. Once someone else moves the card, or it changes sub-column, becomes heavier or changes class, the usual limits apply. So they do if you reverse a return that went past a limit.
 - When a bulk action is refused by a limit, the message names the column or swimlane that is full and gives the next step, but only when every refusal is the same kind of limit. With several full swimlanes it names the first in board order and says how many others.
 - When a new card or a restore is refused, the add-card field or the **Archived** tab of the Activity drawer says which limit was reached, and the card stays where it was.
 - A refused move, add or restore ends with a next step, wherever it shows (toast, card **Move** popover, card preview **Move** form, add-card field, **Archived** tab, **Add child**, a bulk move's message or **Fill in and move**):

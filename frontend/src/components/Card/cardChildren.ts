@@ -1,4 +1,5 @@
 import { overrideEligibility } from "../../utils/forceOverride";
+import { isOwnMoveBack } from "../../utils/ownMoves";
 import { activeWipLimit } from "../../utils/wipLimit";
 import { useCallback, useEffect, useState } from "react";
 import { getCardChildren } from "../../api/cards";
@@ -143,16 +144,20 @@ export interface MoveTargetState {
  * here (#3556), so an enabled row can still be refused by one. For the WIP limit:
  * advisory limits (neither flag) never block; enforced limits block every role but a board admin (and, with
  * the board's switch on, the card's assignee, who gives a reason; #1923), who move with `?force=true`;
- * a hard limit blocks every role. A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.
+ * a hard limit blocks every role. None of it holds for taking back your own last move of the card (#3651). A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.
  * The server still re-checks; its refusal is shown as the picker's error line.
  */
 export function moveTargetState(
   col: CardChildrenColumn,
   board: { role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean },
-  mover?: { userId: number | null | undefined; child: Pick<CardChildRow, "assignee" | "assigned_by"> },
+  mover?: { userId: number | null | undefined; child: Pick<CardChildRow, "assignee" | "assigned_by"> & Partial<Pick<CardChildRow, "id" | "column_id" | "swimlane_id">> },
 ): MoveTargetState {
   const limit = activeWipLimit(col.wip_limit);
   if (limit === null || col.card_count < limit) return { disabled: false, reason: "", force: false };
+  // #3651: back where this person just moved it from, in the same lane, is let in past the limit without an override.
+  const c = mover?.child;
+  if (c?.id !== undefined && c.column_id !== undefined && c.swimlane_id !== undefined
+    && isOwnMoveBack({ id: c.id, column: c.column_id, swimlane: c.swimlane_id }, col.id, c.swimlane_id)) return { disabled: false, reason: "", force: false };
   if (board.enforce_wip_hard) return { disabled: true, reason: `At its limit of ${limit}`, force: false };
   if (board.enforce_wip_limits) {
     // Fails closed: no mover is no assignee override.
