@@ -314,6 +314,21 @@ describe('AdminPage — General section', () => {
     })
   })
 
+  it('has the Email confirmation card right after Registration, and keeps other settings on its save (#3647)', async () => {
+    mockGetAdminSettings.mockResolvedValue({ ...fakeSettings, require_email_confirmation: true, email_confirmation_mode: 'mandatory' })
+    // An answer that is behind on another setting: only the card's own fields are taken from it.
+    mockPatchAdminSettings.mockResolvedValue({ ...fakeSettings, registration_mode: 'closed' })
+    await renderAdminPageSettled(adminUser, 'general')
+    const confirmation = await screen.findByRole('region', { name: 'Email confirmation' })
+    expect(confirmation.previousElementSibling).toBe(screen.getByRole('region', { name: 'Registration' }))
+    const toggle = within(confirmation).getByRole('switch', { name: 'Require email confirmation' })
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
+    expect(mockPatchAdminSettings).toHaveBeenCalledWith({ require_email_confirmation: false })
+    expect(screen.getByRole('radio', { name: /Closed/ })).not.toBeChecked()
+  })
+
   it('shows error when settings fail to load', async () => {
     mockGetAdminSettings.mockRejectedValue(new Error('Network error'))
     renderAdminPage()
