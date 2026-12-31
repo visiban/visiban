@@ -281,7 +281,8 @@ export function restoreRefusal(
   const hard = entry ? entry.mode === "hard" : isHardLimit(refusal.code);
   const also = alsoSentences((refusal as { also?: unknown }).also);
   let next: string | null = null;
-  if (limit) next = limitNextStep(limit, undefined, isAdmin);
+  // An assignee who may override has the button, and is not sent to a board admin.
+  if (limit) next = !hard && eligibility.kind === "assignee" ? null : limitNextStep(limit, undefined, isAdmin);
   else if (hard) next = isAdmin ? RESTORE_NEXT_STEP_HARD_ADMIN : RESTORE_NEXT_STEP_HARD;
   else if (isAdmin) next = ENTRY_NEXT_STEP_INLINE_ADMIN;
   return {

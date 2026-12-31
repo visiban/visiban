@@ -1087,6 +1087,14 @@ describe('CardDetail', () => {
       expect(mockUpdateCard).toHaveBeenLastCalledWith(1, 1, { weight: 2 }, { reason: 'Bigger than thought' })
     })
 
+    it('goes when the card moves: the refusal was about another column', async () => {
+      const { props, rerender } = await refuse()
+      expect(raise()).toBeInTheDocument()
+      rerender(<CardDetail {...props} card={makeCard({ created_by: me, column: 11, version: 9 })} />)
+      await waitFor(() => expect(raise()).toBeNull())
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+    })
+
     it('goes when the weight is stepped again, or has been raised elsewhere', async () => {
       const { user, props, rerender } = await refuse()
       rerender(<CardDetail {...props} card={makeCard({ created_by: me, weight: 5, version: 9 })} />)

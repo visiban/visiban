@@ -1018,6 +1018,22 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
     })
 
+    it('an assignee gives a reason in the hint, whose own buttons step aside meanwhile (#3663)', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce({ response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'Review', current_weight: 18, weight_limit: 20, card_weight: 3 } } })
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 })]
+      const mine = makeCard({ created_by: alex, assignee: alex, assigned_by: 3 })
+      render(<CardDetail {...props(mine, limited({ cards: other, current_user_role: 'member', allow_assignee_override: true }))} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      const prompt = within(screen.getByTestId('card-weight-prompt'))
+      await userEvent.click(prompt.getByRole('button', { name: /Suggested 3/ }))
+      await userEvent.click(await prompt.findByRole('button', { name: 'Raise to 3 anyway (assignee override)' }))
+      expect(prompt.getByRole('textbox', { name: 'Reason (required)' })).toHaveFocus()
+      expect(prompt.queryByRole('button', { name: /Suggested|Choose weight|Close/ })).toBeNull()
+      // Escape closes the box, not the hint around it.
+      await userEvent.keyboard('{Escape}')
+      expect(prompt.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    })
+
     it('Escape closes only the weight hint, not the sheet', async () => {
       const p = props(makeCard(), limited())
       render(<CardDetail {...p} />)

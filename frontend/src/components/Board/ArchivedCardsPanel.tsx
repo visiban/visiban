@@ -37,6 +37,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempts, setAttempts] = useState<Record<number, RestoreAttempt>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reasonOpen, setReasonOpen] = useState<Record<number, boolean>>({});
   const messageId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const refocusList = useRef(false);
@@ -236,6 +237,8 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
     if (event.event === "card.unarchived") {
       // Full Card payload. Not loaded here means it sat beyond the loaded
       // pages (or this panel's own unarchive already removed it).
+      // An old refusal must not come back with the card if it is archived again.
+      setAttempts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => Number(id) !== d.id)));
       if (typeof d.id === "number" && !removeLoaded((c) => c.id === d.id)) resyncTotal();
     } else if (event.event === "card.deleted") {
       const uid = d.card_uid;
@@ -391,7 +394,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
                       ? `Archived ${formatDate(card.archived_at, currentUser)}`
                       : ""}
                   </span>
-                  {canUnarchive(card) && (
+                  {canUnarchive(card) && !reasonOpen[card.id] && (
                     <button
                       onClick={() => handleUnarchive(card)}
                       aria-disabled={!!attempt?.busy}
@@ -403,7 +406,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
                 </div>
                 {/* Mounted by the click, before the answer, so the answer is announced (#3663). */}
                 {attempt && (
-                  <p id={`${messageId}-${card.id}`} role="status" aria-live="polite" aria-atomic="true" className="text-xs text-danger break-words">
+                  <p id={`${messageId}-${card.id}`} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4 text-danger break-words">
                     {attempt.message}
                   </p>
                 )}
@@ -416,6 +419,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
                     onForce={(reason) => void handleUnarchive(card, { reason })}
                     describedBy={`${messageId}-${card.id}`}
                     escapePriority={REASON_ESCAPE_PRIORITY}
+                    onReasonOpenChange={(open) => setReasonOpen((prev) => ({ ...prev, [card.id]: open }))}
                   />
                 )}
               </li>
@@ -442,7 +446,7 @@ export default function ArchivedCardsPanel({ board, onUnarchived, currentUser, s
   );
 
   return (
-      <div data-testid="archived-list" ref={listRef} tabIndex={-1} className="focus:outline-none">
+      <div data-testid="archived-list" ref={listRef} tabIndex={-1} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-emphasis">
         <p className="px-4 pt-3 text-xs text-fg-tertiary">
           Archived cards{shownTotal > 0 && <span className="ml-1">({shownTotal})</span>}
         </p>

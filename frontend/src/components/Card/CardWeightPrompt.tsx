@@ -14,6 +14,8 @@ interface Props {
   error?: string | null;
   /** #3663: "Raise to n anyway" for a viewer who may go past the limit that refused it. */
   override?: ReactNode;
+  /** Its reason box is open: the hint's own buttons step aside, since each would drop the typed text. */
+  reasonOpen?: boolean;
   onChoose: () => void;
   onClose: () => void;
 }
@@ -22,7 +24,7 @@ interface Props {
  * The hint under "Set weight" (#2905): what weight means, how much of the stage's limit is used, and a
  * "Suggested n" chip that saves only when pressed. "Choose weight" opens the Weight field instead.
  */
-export default function CardWeightPrompt({ stageName, usage, suggested, onAccept, error = null, override = null, onChoose, onClose }: Props) {
+export default function CardWeightPrompt({ stageName, usage, suggested, onAccept, error = null, override = null, reasonOpen = false, onChoose, onClose }: Props) {
   // Escape closes only the hint, never the whole sheet behind it.
   useEscapeStack(() => { onClose(); return true; }, WEIGHT_PROMPT_ESCAPE_PRIORITY);
   const btn =
@@ -36,13 +38,13 @@ export default function CardWeightPrompt({ stageName, usage, suggested, onAccept
       </p>
       <p id="card-weight-prompt-error" role="alert" data-testid={error ? "card-weight-prompt-error" : undefined} className={error ? "basis-full text-danger" : "sr-only"}>{error}</p>
       {override}
-      {suggested !== null && (
+      {!reasonOpen && suggested !== null && (
         <button type="button" className={btn} onClick={() => onAccept(suggested)} aria-label={`Suggested ${suggested}, use it`}>
           Suggested {suggested}
         </button>
       )}
-      <button type="button" className={btn} onClick={onChoose}>Choose weight</button>
-      <button type="button" className={btn} onClick={onClose}>Close</button>
+      {!reasonOpen && <button type="button" className={btn} onClick={onChoose}>Choose weight</button>}
+      {!reasonOpen && <button type="button" className={btn} onClick={onClose}>Close</button>}
     </div>
   );
 }

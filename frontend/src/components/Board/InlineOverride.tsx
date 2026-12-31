@@ -14,13 +14,15 @@ interface Props {
   describedBy: string;
   /** The Escape level of the reason box, above the surface it sits in. */
   escapePriority: number;
+  /** The host hides its own competing buttons while the reason box is open: they would drop the typed text. */
+  onReasonOpenChange?: (open: boolean) => void;
 }
 
 /**
  * "Unarchive anyway" and "Raise to 5 anyway" (#3663): the override of a refusal that is shown in place and is not a
  * move. Same rights, link and reason box as "Move anyway". The host unmounts it when the refusal is gone.
  */
-export default function InlineOverride({ action, eligibility, needsReason = false, busy, onForce, describedBy, escapePriority }: Props) {
+export default function InlineOverride({ action, eligibility, needsReason = false, busy, onForce, describedBy, escapePriority, onReasonOpenChange }: Props) {
   const [reasonOpen, setReasonOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const refocusTrigger = useRef(false);
@@ -29,6 +31,15 @@ export default function InlineOverride({ action, eligibility, needsReason = fals
     refocusTrigger.current = false;
     triggerRef.current?.focus();
   }, [reasonOpen]);
+  const onOpenChangeRef = useRef(onReasonOpenChange);
+  onOpenChangeRef.current = onReasonOpenChange;
+  // The right can go while the box is open (a role change, a reassignment): then nothing is drawn.
+  const allowed = canOverride(eligibility);
+  useEffect(() => {
+    if (!reasonOpen || !allowed) return;
+    onOpenChangeRef.current?.(true);
+    return () => onOpenChangeRef.current?.(false);
+  }, [reasonOpen, allowed]);
   if (!canOverride(eligibility)) return null;
   const copy = inlineOverrideCopy(action);
   const reasonFirst = needsReason || eligibility.kind === "assignee";

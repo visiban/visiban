@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import ArchivedCardsPanel from '../components/Board/ArchivedCardsPanel'
 import type { BoardFull, Card, User } from '../types'
+import type { BoardEvent } from '../hooks/useBoardSocket'
 
 vi.mock('../api/cards', () => ({ getArchivedCards: vi.fn(), unarchiveCard: vi.fn() }))
 import { getArchivedCards, unarchiveCard } from '../api/cards'
@@ -37,11 +38,17 @@ async function refuse(role: string, body: object, opts: { cards?: Card[]; board?
   const props: ComponentProps<typeof ArchivedCardsPanel> = {
     board: board(role, opts.board), onClose: vi.fn(), onUnarchived: opts.onUnarchived ?? vi.fn(), currentUser: me,
   }
-  render(<ArchivedCardsPanel {...props} />)
+  let listener: (event: BoardEvent) => void = () => {}
+  const subscribeCardEvents = (l: typeof listener) => { listener = l; return () => {} }
+  const { rerender } = render(<ArchivedCardsPanel {...props} subscribeCardEvents={subscribeCardEvents} />)
   const user = userEvent.setup()
   await user.click((await screen.findAllByRole('button', { name: 'Unarchive' }))[0])
   await waitFor(() => expect(screen.getByRole('status')).not.toBeEmptyDOMElement())
-  return { user, message: screen.getByRole('status') }
+  return {
+    user, message: screen.getByRole('status'),
+    emit: (event: string, data: object) => act(async () => { listener({ event, data } as unknown as BoardEvent) }),
+    withBoard: (next: BoardFull) => rerender(<ArchivedCardsPanel {...props} board={next} subscribeCardEvents={subscribeCardEvents} />),
+  }
 }
 const anyway = () => screen.queryByRole('button', { name: /^Unarchive anyway/ })
 
@@ -125,9 +132,33 @@ describe('Archived tab: a refused restore (#3663)', () => {
 
   it('an eligible assignee gets the override, with a reason', async () => {
     const mine = { ...card, assignee: me, assigned_by: 3 } as unknown as Card
-    const { user } = await refuse('member', wip, { cards: [mine], board: { allow_assignee_override: true } })
+    const { user, message } = await refuse('member', wip, { cards: [mine], board: { allow_assignee_override: true } })
+    expect(message).not.toHaveTextContent(/board admin/)
     await user.click(screen.getByRole('button', { name: 'Unarchive anyway (assignee override)' }))
     expect(screen.getByRole('textbox', { name: 'Reason (required)' })).toBeInTheDocument()
+    // The plain Unarchive would drop the typed reason, so it waits until the box closes.
+    expect(screen.queryByRole('button', { name: 'Unarchive' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument()
+  })
+
+  it('gives Unarchive back when the right to override goes while the reason box is open', async () => {
+    const mine = { ...card, assignee: me, assigned_by: 3 } as unknown as Card
+    const { user, withBoard } = await refuse('member', wip, { cards: [mine], board: { allow_assignee_override: true } })
+    await user.click(anyway()!)
+    withBoard(board('member', { allow_assignee_override: false }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument()
+  })
+
+  it('forgets the refusal of a card someone else restored, should it be archived again', async () => {
+    const { emit } = await refuse('admin', wip)
+    await emit('card.unarchived', { ...card, archived_at: null })
+    expect(screen.queryByText('Old feature')).toBeNull()
+    await emit('card.archived', { card_uid: card.uid })
+    expect(await screen.findByText('Old feature')).toBeInTheDocument()
+    expect(screen.queryByText(/WIP limit reached/)).toBeNull()
+    expect(anyway()).toBeNull()
   })
 
   it('a self-assigned card says why its assignee has no override', async () => {

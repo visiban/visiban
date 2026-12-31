@@ -1439,7 +1439,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // #3663: the weight a soft limit refused, which who may can raise to anyway.
   const [weightOverrideTo, setWeightOverrideTo] = useState<number | null>(null);
   const [weightForcing, setWeightForcing] = useState(false);
+  const [weightReasonOpen, setWeightReasonOpen] = useState(false);
   const clearWeightRefusal = () => { setWeightLimitReason(null); setWeightOverrideTo(null); };
+  // A refusal names the limit of the place the card was in; past a move, forcing would pass one never shown.
+  useEffect(() => {
+    setWeightLimitReason(null);
+    setWeightOverrideTo(null);
+    setWeightPromptError(null);
+  }, [localCard.column, localCard.swimlane]);
   const saveWeight = async (weight: number, override?: CardOverrideRequest) => {
     setWeightLimitRefused(false);
     // Kept while an override runs: its reason box must survive a failure.
@@ -1464,6 +1471,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const increaseWeightRef = useRef<HTMLButtonElement>(null);
   const forceWeight = async (weight: number, reason?: string) => {
     setWeightForcing(true);
+    // Emptied, so that the same answer again is announced again. "" keeps the hint's override in place.
+    setWeightLimitReason(null);
+    setWeightPromptError((shown) => (shown === null ? null : ""));
     setLocalCard((c) => ({ ...c, weight }));
     const saved = saveWeight(weight, { reason });
     void weightRunSave(saved);
@@ -2179,6 +2189,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       onForce={(reason) => void forceWeight(weightOverrideTo, reason)}
       describedBy={describedBy}
       escapePriority={escapePriority}
+      onReasonOpenChange={setWeightReasonOpen}
     />
   );
   const canManageLabels = role === "site_admin" || role === "admin";
@@ -3495,8 +3506,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   stageName={weightPromptStage?.name ?? null}
                   usage={weightPromptUsage}
                   suggested={suggestedWeight(board.cards)}
+                  reasonOpen={weightReasonOpen}
                   error={weightPromptError && [weightPromptError, weightOverrideHint].filter(Boolean).join(" ")}
-                  override={weightPromptError ? weightOverride("card-weight-prompt-error", 41.6) : null}
+                  override={weightPromptError !== null ? weightOverride("card-weight-prompt-error", 41.6) : null}
                   onAccept={(w) => {
                     setLocalCard((c) => ({ ...c, weight: w }));
                     setWeightPromptError(null);
@@ -4055,7 +4067,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   {weightLimitReason && weightOverrideHint && <span className="text-fg-tertiary"> {weightOverrideHint}</span>}
                 </p>
                 {/* The Set weight hint shows the same refusal with its own override. */}
-                {!(weightPromptOpen && weightPromptError) && weightOverride(`card-weight-refusal-${card.id}`, 30.6)}
+                {!(weightPromptOpen && weightPromptError !== null) && weightOverride(`card-weight-refusal-${card.id}`, 30.6)}
               </div>
               )}
 
