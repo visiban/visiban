@@ -3,7 +3,7 @@
  * Move anyway, or the Warn notice. Real App, BoardProvider and BoardView, with only the API mocked, by each way
  * in: right-click, V on the focused card, and the phone's ⋯ button. Several cards keep the bulk summary.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -13,6 +13,7 @@ import { useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
 import { DEFAULT_INSTANCE_FLAGS } from '../contexts/InstanceFlagsContext'
 import { getBoardFull } from '../api/boards'
 import { moveCard } from '../api/cards'
+import client from '../api/client'
 
 vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../hooks/useInstanceFlagsState', () => ({ useInstanceFlagsState: vi.fn() }))
@@ -27,7 +28,7 @@ vi.mock('../api/client', async (orig) => {
   return real
 })
 vi.mock('../api/boards', async (orig) => ({ ...(await orig<object>()), getBoardFull: vi.fn() }))
-vi.mock('../api/cards', async (orig) => ({ ...(await orig<object>()), moveCard: vi.fn() }))
+vi.mock('../api/cards', async (orig) => ({ ...(await orig<object>()), moveCard: vi.fn(), getCardStageHistory: vi.fn(() => new Promise(() => {})) }))
 
 const ME = { id: 1, username: 'me', display_name: 'Me', avatar_url: '' }
 const ADA = { id: 5, username: 'ada', display_name: 'Ada', avatar_url: '' }
@@ -213,6 +214,34 @@ describe('a one-card move from the card menu answers as a drag does (#3664)', ()
     expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
     // Desktop: the toast is the only report, so it is announced.
     if (way === 'right-click') await waitFor(() => expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent('Blocked'))
+  })
+
+  // The palette restores focus to what opened it, which is inside the form that this move closes.
+  it.each([
+    ['peek Move form', 'summary', 'Move to…', /^Move to…$/, () => screen.getByTestId('card-summary-move-form')],
+    ['card sheet Move popover', 'open', /^Move card: in /, /^Move card: in /, () => document.querySelector<HTMLElement>('[data-move-popover]')!],
+  ] as const)('⌘K from the %s hands focus to the Move button', async (_name, how, opener, moveButton, form) => {
+    // The card sheet reads some endpoints as pages; the module's bare empty list would crash it.
+    const adapter = client.defaults.adapter
+    client.defaults.adapter = (config) => Promise.resolve({ data: Object.assign([], { results: [], boards: [], count: 0, next: null }), status: 200, statusText: 'OK', headers: {}, config })
+    onTestFinished(() => { client.defaults.adapter = adapter })
+    await open('member', 'right-click')
+    act(() => {
+      window.dispatchEvent(how === 'summary'
+        ? new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'summary' } })
+        : new CustomEvent('visiban:open-card', { detail: { cardId: 1 } }))
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: opener }, { timeout: 10_000 }))[0])
+    const picker = within(form()).getAllByRole('combobox')[0]
+    act(() => picker.focus())
+    fireEvent.keyDown(picker, { key: 'k', metaKey: true })
+    const palette = await screen.findByRole('dialog', { name: /command palette/i })
+    await waitFor(() => expect(palette).toContainElement(document.activeElement as HTMLElement))
+    fireEvent.click(within(palette).getByText('Move card to…'))
+    fireEvent.click(within(palette).getByText('Blocked'))
+    await refusal('right-click', 'Blocked')
+    expect(document.querySelector('[data-testid="card-summary-move-form"]')).toBeNull()
+    await waitFor(() => expect(screen.getAllByRole('button', { name: moveButton })[0]).toHaveFocus())
   })
 
   it('several cards keep the bulk summary: no reason toast, no override', async () => {

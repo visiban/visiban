@@ -772,11 +772,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     moveOpenerRef.current = null;
   };
   // A move from the palette or a menu closes the popover, so its refusal is reported by the board (#3664).
+  // Focus inside the popover goes back to its opener. The command palette holds focus during its own move and
+  // restores it to the removed picker afterwards: the focus marks on the popover and the Move button send that
+  // restore to the button (useFocusTrap).
   useEffect(() => {
-    const close = () => {
-      setShowMovePopover(false);
-      moveOpenerRef.current = null;
-    };
+    const close = () => closeMovePopover(movePopoverRef.current?.contains(document.activeElement) === true);
     window.addEventListener(OUTSIDE_MOVE_EVENT, close);
     return () => window.removeEventListener(OUTSIDE_MOVE_EVENT, close);
   }, []);
@@ -2651,6 +2651,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
+      data-focus-fallback={`card-detail-move-${card.id}`}
       type="button"
       data-testid="card-move-button"
       // Pressing opens the existing Move list; the list is not a dialog of its own, so aria-haspopup stays generic.
@@ -4709,6 +4710,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             // Owns the inline role="alert" for a refused move, so the shared
             // toast mirrors it silently (MoveBlockedToast, frontend/CLAUDE.md § Toasts).
             data-move-popover=""
+            data-focus-group={`card-detail-move-${card.id}`}
             className="fixed w-64 overflow-y-auto bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
             style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left, maxHeight: visibleMaxHeight(movePopoverAnchor.top + POPOVER_VIEWPORT_MARGIN) }}
           >
