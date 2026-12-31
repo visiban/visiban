@@ -192,7 +192,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/Lens/LensIssueCard.tsx': 1, // external issue title, not a name to act on by its tail
   'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
   'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
-  'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
+  'components/Card/CardContextMenu.tsx': 1, // menu entries, app copy
   'components/Card/CardDetail.tsx': 6, // the title input in landscape (#3561: an input, so it scrolls to the rest and is whole when focused), back-to-parent title (#3219: two lines, whole on keyboard focus; the Card tab's Parent row wraps it in full), move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
   'components/Card/CardItem.tsx': 4, // card face (#2906, #2910)
   'components/Card/CardKeyFacts.tsx': 1, // key-fact chip text, app copy

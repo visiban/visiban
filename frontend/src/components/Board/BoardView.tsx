@@ -1,4 +1,5 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
@@ -702,8 +703,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => () => dismissToast(LEAVE_WARNING_KEY), [boardId, dismissToast]);
   // These two are also the one place a single-card move raises the leave
   // warning (#1102): drag, entry checklist, peek, phone, card detail and the
-  // forced move all end here. The card menu and bulk toolbar move through
-  // moveCardsToColumn and call the same notifyLeaveWarning.
+  // forced move all end here, and so does one card from the card menu or the palette
+  // (#3664). A move of several cards and the bulk toolbar go through moveCardsToColumn
+  // and call the same notifyLeaveWarning.
   // #3201 — set once useFirstMeetMessage has run (below): a move between a stage's steps is using sub-columns.
   const retireNoticeRef = useRef<(key: NoticeKey) => void>(() => {});
   const onMoveCard = useCallback<typeof onMoveCardRaw>(async (...args) => {
@@ -3015,15 +3017,35 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const target = parseMoveChoice(value as number | string | null);
         const column = target ? current.columns.find((c) => c.id === target.columnId) : undefined;
         if (!target || !column) return;
-        // The menu hands focus back to the card before the move runs (closeCardMenu). The move
-        // remounts the card in its new cell and the old element takes focus with it, so a keyboard
-        // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
-        const followFocus = cards.length === 1 && !!document.activeElement?.closest?.(`[data-card-id="${cards[0].id}"]`);
+        // One card goes the way a drop does (#3664): onMoveCard raises the refusal with its reason, Fill in and
+        // Move anyway, the Warn notice and the leave warning. Only a move of several cards is a bulk move.
+        if (cards.length === 1) {
+          const [card] = cards;
+          // The menu hands focus back to the card before the move runs (closeCardMenu). The move
+          // remounts the card in its new cell and the old element takes focus with it, so a keyboard
+          // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
+          const onCard = () => !!document.activeElement?.closest?.(`[data-card-id="${card.id}"]`);
+          const followFocus = onCard();
+          // An open Move form did not send this move and will not report its refusal, so it closes first.
+          window.dispatchEvent(new Event(OUTSIDE_MOVE_EVENT));
+          // The fifth argument only when a sub-column was chosen, so plain moves keep their call shape.
+          const sent = target.gatesPassed === undefined
+            ? onMoveCard(card.id, column.id, card.swimlane, 9999)
+            : onMoveCard(card.id, column.id, card.swimlane, 9999, target.gatesPassed);
+          if (followFocus) focusCardSoon(card.id);
+          const outcome = await sent;
+          // A refusal puts the card back in its old cell, which remounts it again. Never take focus back from
+          // where the person moved it meanwhile, or from the phone's refusal sheet.
+          if (followFocus && (onCard() || !document.activeElement || document.activeElement === document.body)) focusCardSoon(card.id);
+          // The refusal's own toast or sheet is announced and carries the cause; say nothing twice (#2060).
+          if (outcome && outcome.ok === false) return;
+          finish(null, successMessage("move", cards, column.name));
+          return;
+        }
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         if (movedBetweenSteps(cards, r.done, column, target.gatesPassed)) retireNoticeRef.current("tip_sub_columns");
         if (movedIntoEntryColumn(cards, r.done, column)) retireNoticeRef.current("tip_entry_requirements");
         r.done.forEach((c) => onOwnCardUpdated(c));
-        if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
         notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, (c, to) => moveBack(c, to, c.swimlane, target.gatesPassed));

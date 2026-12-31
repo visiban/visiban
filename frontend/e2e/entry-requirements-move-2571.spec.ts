@@ -128,6 +128,72 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
     await expect(moverIn(page, RESIDENT.title)).toHaveCount(1)
   })
 
+  // #3664: the card menu's Move to… is a one-card move, so it recovers from a refusal as the drag does.
+  for (const way of ['right-click', 'V'] as const) {
+    test(`Move to… from the card menu (${way}), then Fill in and move saves the value and moves the card`, async ({ page }) => {
+      const log: Request[] = []
+      await routeMove(page, log)
+      await page.goto(`/boards/${BOARD.id}`)
+      const face = page.locator(`[data-card-id="${MOVER.id}"]`)
+      await expect(face).toBeVisible({ timeout: 10_000 })
+      if (way === 'V') {
+        await face.focus()
+        await page.keyboard.press('v')
+      } else {
+        await face.click({ button: 'right' })
+        await page.getByRole('menuitem', { name: /^Move to…/ }).click()
+      }
+      await page.getByTestId('card-context-submenu').getByRole('menuitem', { name: new RegExp(`^${PROPOSAL.name}`) }).click()
+
+      const toast = page.getByTestId('toast-region')
+      await expect(toast).toContainText(`Can't move to ${PROPOSAL.name}`)
+      await expect(toast).toContainText('Needs: Amount more than 50,000.')
+      await expect(toast.getByRole('button', { name: 'Move anyway (admin override)' })).toBeVisible()
+      // Back in its own column, with focus still on it.
+      await expect(moverIn(page, RESIDENT.title)).toHaveCount(0)
+      await expect(face).toBeFocused()
+
+      await toast.getByRole('button', { name: 'Fill in and move' }).click()
+      const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
+      await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).fill('90000')
+      await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).blur()
+      await dialog.getByRole('button', { name: 'Save and move' }).click()
+      await expect(dialog).toHaveCount(0)
+      const moves = log.filter((r) => r.url().includes('/move/'))
+      expect(moves).toHaveLength(2)
+      expect(moves[1].url()).not.toContain('force=true')
+      await expect(moverIn(page, RESIDENT.title)).toHaveCount(1)
+    })
+  }
+
+  test.describe('on a phone (#3664)', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+    test('Move to… from the ⋯ menu opens the refusal sheet, and Fill in and move moves the card', async ({ page }) => {
+      const log: Request[] = []
+      await routeMove(page, log)
+      await page.goto(`/boards/${BOARD.id}`)
+      const face = page.locator(`[data-card-id="${MOVER.id}"]`)
+      await expect(face).toBeVisible({ timeout: 10_000 })
+      await face.getByTestId('card-more-actions').tap()
+      await page.getByRole('menuitem', { name: /^Move to…/ }).tap()
+      await page.getByTestId('card-context-submenu').getByRole('menuitem', { name: new RegExp(`^${PROPOSAL.name}`) }).tap()
+
+      const sheet = page.getByRole('dialog', { name: `Can't move to ${PROPOSAL.name}` })
+      await expect(sheet).toContainText('Needs: Amount more than 50,000.')
+      await expect(sheet.getByRole('button', { name: 'Move anyway (admin override)' })).toBeVisible()
+      // The sheet keeps focus: the card behind it never takes it back.
+      expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      await sheet.getByRole('button', { name: 'Fill in and move' }).tap()
+      const dialog = page.getByRole('dialog', { name: `Required to enter ${PROPOSAL.name}` })
+      await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).fill('90000')
+      await dialog.getByRole('textbox', { name: /Deal value|Amount/ }).blur()
+      await dialog.getByRole('button', { name: 'Save and move' }).tap()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect.poll(() => log.filter((r) => r.url().includes('/move/')).length).toBe(2)
+    })
+  })
+
   test('Move popover, then Fill in: the dialog is above the card panel and saves and moves', async ({ page }) => {
     const log: Request[] = []
     await routeMove(page, log)

@@ -1,4 +1,5 @@
 import type { MoveOutcome } from '../hooks/useBoard'
+import { OUTSIDE_MOVE_EVENT } from '../utils/outsideMove'
 import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode, useState } from 'react'
@@ -3545,6 +3546,18 @@ describe('CardDetail', () => {
       // Move button disabled — card is already in the pre-selected column/swimlane
       const moveBtn = screen.getByRole('button', { name: 'Move' })
       expect(moveBtn).toBeDisabled()
+    })
+
+    // #3664: a sub-column move from outside changes no column, lane or version, so only this closes the popover.
+    it('a move from outside closes the popover and keeps focus on the Move button', async () => {
+      render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
+      const move = screen.getByRole('button', { name: /^Move card: in / })
+      await userEvent.setup().click(move)
+      const picker = within(document.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[0]
+      act(() => picker.focus())
+      act(() => { window.dispatchEvent(new Event(OUTSIDE_MOVE_EVENT)) })
+      expect(screen.queryByText('Move to')).not.toBeInTheDocument()
+      expect(move).toHaveFocus()
     })
 
     it('clicking Cancel closes the popover', async () => {
