@@ -13,7 +13,7 @@ import {
 } from "../../utils/childrenMode";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { ChildMovePopover } from "../Card/CardChildrenTab";
-import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
+import { WRITE_ROLES, moveTargetState, type ClassBoardData } from "../Card/cardChildren";
 import type { ClassLimitRow } from "../../utils/classLimits";
 import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import MoveBlockedToast from "./MoveBlockedToast";
@@ -83,6 +83,8 @@ interface Props {
   movesPaused?: boolean;
   /** The host turns drag off while a card panel or summary is open, as the grid does (#2960). */
   dragDisabled?: boolean;
+  /** The board on the page, for the class limits of a child that lives on it (#3556). */
+  loadedBoard?: ClassBoardData | null;
 }
 
 
@@ -181,7 +183,7 @@ function BlockedRollup({ blocked, waiting = 0 }: { blocked: number; waiting?: nu
   );
 }
 
-export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false }: Props) {
+export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false, loadedBoard }: Props) {
   // A lane the server no longer finds (deleted since the board loaded) is treated as no lane: Children mode
   // renders with the default expansion, never an error, and a missing lane reads the same as a hidden one (#2370 item 1).
   const [goneLane, setGoneLane] = useState<number | null>(null);
@@ -500,6 +502,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   // Drag and drop (#2960): sensors disabled on phone, while the Move picker is open, or while moves are paused (the grid's gate).
   const drag = useChildrenDrag({
     boards,
+    loadedBoard,
     currentUserId,
     enabled: !phone && !moving && !movesPaused && !dragDisabled,
     onMoved: (child, col, rowId) => {
@@ -1027,6 +1030,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           boardName={(boards.get(moving.board.id) ?? moving.board).name}
           columns={(boards.get(moving.board.id) ?? moving.board).columns}
           board={boards.get(moving.board.id) ?? moving.board}
+          loadedBoard={loadedBoard}
           currentUserId={currentUserId}
           error={moveError}
           userTimezone={userTimezone}

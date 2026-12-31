@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, childBoardFull } from './fixtures/board'
 
 // Children mode drag and drop (#2960): a child card drags to another column in its own row, on the child board's
 // move endpoint, with Move's limits and refusals; a drop on another row is refused with nothing sent.
@@ -40,10 +40,31 @@ function view(spec: { col: number; doingCount?: number }) {
   }
 }
 
-async function open(page: Page, doingCount?: number) {
+/** The child board's full read, read when a drag starts (#3556). `limited`: Review allows one Expedite card. */
+function childBoard(limited: boolean) {
+  const columns = view({ col: 100 }).child_boards[0].columns
+  if (!limited) return childBoardFull(columns)
+  const expedite = [{ field_definition: 9, value: 'Expedite' }]
+  return childBoardFull(
+    columns.map((c) => (c.id === 102 ? { ...c, class_wip_limits: { field: 9, limits: { Expedite: 1 } } } : c)),
+    [{ id: 20, column: 100, custom_field_values: expedite }, { id: 30, column: 102, custom_field_values: expedite }],
+    {
+      class_of_service_field: 9,
+      custom_field_definitions: [{
+        id: 9, uid: 'field000009', name: 'Class', field_type: 'dropdown', choices: ['Expedite', 'Standard'], position: 0, show_on_card: false,
+        is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain', choice_colors: {},
+      }] as unknown as typeof BOARD_FULL.custom_field_definitions,
+    },
+  )
+}
+
+async function open(page: Page, doingCount?: number, classLimited = false) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await routeAuth(page)
   await routeBoard(page, BOARD as typeof BOARD_FULL)
+  await page.route(/\/api\/v1\/boards\/7\/full\/$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(childBoard(classLimited)) }),
+  )
   const state = { col: 100, doingCount, reads: 0 }
   await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) => {
     state.reads += 1
@@ -121,6 +142,21 @@ test("a column at its enforced limit is forecast from pickup and refused with Mo
   await expect(cell(mode, PARENT.id, 101).getByTestId('cell-drop-blocked').locator('[data-status-icon="warning"]')).toBeVisible()
   await page.mouse.up()
   await expect(page.getByTestId('move-blocked-toast')).toBeVisible()
+  await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toBeVisible()
+  expect(sent).toBe(0)
+})
+
+test('a class at its limit in the target column is forecast and refused by name, nothing sent (#3556)', async ({ page }) => {
+  const { mode } = await open(page, undefined, true)
+  let sent = 0
+  await page.route(/\/api\/v1\/boards\/7\/cards\/\d+\/move\/?(\?.*)?$/, (route) => { sent += 1; return route.fulfill({ status: 200, body: '{}' }) })
+  // The class limits come from the child board's read, made when the drag starts.
+  const read = page.waitForResponse(/\/api\/v1\/boards\/7\/full\/$/)
+  await drag(page, mode.getByRole('link', { name: /^Usage export spec/ }), cell(mode, PARENT.id, 102), false)
+  await read
+  await expect(cell(mode, PARENT.id, 102).getByTestId('cell-drop-blocked')).toHaveText('Expedite 1/1', { timeout: 15_000 })
+  await page.mouse.up()
+  await expect(page.getByTestId('move-blocked-toast')).toContainText('Expedite')
   await expect(cell(mode, PARENT.id, 100).getByRole('link', { name: /^Usage export spec/ })).toBeVisible()
   expect(sent).toBe(0)
 })

@@ -1,7 +1,7 @@
-import { WRITE_ROLES, childClassLimit, moveTargetState } from "../components/Card/cardChildren";
+import { WRITE_ROLES, childClassLimit, moveTargetState, type ClassBoardData } from "../components/Card/cardChildren";
 import type { ClassLimitRow } from "./classLimits";
 import { activeWipLimit } from "./wipLimit";
-import type { BoardFull, CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild } from "../types";
+import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild } from "../types";
 
 /**
  * Drag and drop in Children mode (#2960, reversing the #2370 item 9 "no drag" rule): the pure rules, kept out of the
@@ -9,7 +9,8 @@ import type { BoardFull, CardChildrenColumn, ChildrenViewBoard, ChildrenViewChil
  * change only, in the card's own row, on the child board's endpoint with that board's role and limits. The verdict
  * is `moveTargetState`, the picker's own rule: the children view carries only the child board's column counts and
  * limit flags, not its cards, lanes or entry rules, so `placementVerdict` cannot be fed here and entry requirements
- * are the server's to refuse. Class limits (#3556) come from the child board's own read, made when a drag starts;
+ * are the server's to refuse. Class limits (#3556) come from the child board's cards: the loaded board when the child is
+ * on it, else its own read made when a drag starts;
  * until it answers they are not forecast.
  */
 
@@ -56,7 +57,7 @@ export function resolveChildDrop(
   target: ChildDropTarget | null | undefined,
   board: ChildrenViewBoard | null | undefined,
   mover: ChildMover,
-  classBoard?: BoardFull | null,
+  classBoard?: ClassBoardData | null,
 ): ChildDrop {
   if (!source || !target || !board || !canDragChild(board)) return { kind: "none" };
   if (target.rowId !== source.rowId || target.boardId !== source.boardId) return { kind: "other-row" };
@@ -74,7 +75,7 @@ export function resolveChildDrop(
  * The drop forecast (#2930) for one picked-up child: column id → the chip each refusing column shows while
  * the drag lasts. Only the card's own row is marked; other rows refuse every column, said on hover instead.
  */
-export function childDropForecast(source: ChildDragSource | null, board: ChildrenViewBoard | null | undefined, mover: ChildMover, classBoard?: BoardFull | null): ReadonlyMap<number, string> {
+export function childDropForecast(source: ChildDragSource | null, board: ChildrenViewBoard | null | undefined, mover: ChildMover, classBoard?: ClassBoardData | null): ReadonlyMap<number, string> {
   const out = new Map<number, string>();
   if (!source || !board || !canDragChild(board)) return out;
   for (const column of board.columns) {

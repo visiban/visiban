@@ -32,7 +32,7 @@ import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { activeWipLimit } from "../../utils/wipLimit";
-import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, childClassLimit, moveTargetState, useChildClassBoard, type ChildrenState } from "./cardChildren";
+import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, childClassLimit, moveTargetState, useChildClassBoard, type ChildrenState, type ClassBoardData } from "./cardChildren";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
 import SingleKeyHint from "../Common/SingleKeyHint";
 import { useMountedRef } from "../../hooks/useMountedRef";
@@ -58,7 +58,7 @@ function hasLimit(col: CardChildrenColumn): col is CardChildrenColumn & { wip_li
 }
 
 interface Props {
-  board: Pick<BoardFull, "id" | "name" | "cards_can_have_children" | "current_user_role"> & Partial<Pick<BoardFull, "members">>;
+  board: Pick<BoardFull, "id" | "name" | "cards_can_have_children" | "current_user_role"> & Partial<Pick<BoardFull, "members" | "columns" | "cards" | "class_of_service_field" | "custom_field_definitions">>;
   cardId: number;
   cardTitle: string;
   /**
@@ -902,6 +902,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           boardName={boardName}
           columns={columns}
           board={childBoard}
+          loadedBoard={board}
           error={moveError}
           userTimezone={userTimezone}
           currentUserId={currentUserId}
@@ -977,6 +978,8 @@ interface MoveProps {
   onClose: () => void;
   /** Opened from a Children-mode drop that needs the assignee override's reason (#2960): that column starts chosen. */
   initialColumnId?: number;
+  /** The board on the page, used for the class limits when the child lives on it (#3556). */
+  loadedBoard?: Partial<ClassBoardData> | null;
 }
 
 /**
@@ -984,7 +987,7 @@ interface MoveProps {
  * child board's counts, at-limit columns disabled with their reason. The server re-checks the limit; its
  * refusal is shown as the tab's error line.
  */
-export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose, initialColumnId }: MoveProps) {
+export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose, initialColumnId, loadedBoard }: MoveProps) {
   const [choice, setChoice] = useState<number>(initialColumnId ?? child.column_id);
   const rulesIdBase = useId();
   const firstRef = useRef<HTMLInputElement>(null);
@@ -995,7 +998,7 @@ export function ChildMovePopover({ child, boardName, columns, board, currentUser
   useEscapeStack(() => { onClose(); return true; }, CHILD_MOVE_ESCAPE_PRIORITY);
   useEffect(() => { firstRef.current?.focus(); }, []);
   const target = columns.find((c) => c.id === choice);
-  const classBoard = useChildClassBoard(board.id);
+  const classBoard = useChildClassBoard(board.id, loadedBoard);
   const classOf = (c: CardChildrenColumn) => childClassLimit(classBoard, c.id, child.id);
   const stateOf = (c: CardChildrenColumn) => c.id === child.column_id
     ? { disabled: false, reason: "", force: false, needsReason: false }

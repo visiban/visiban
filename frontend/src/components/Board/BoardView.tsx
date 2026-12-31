@@ -6761,6 +6761,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             phone={isPhone}
             laneColors={isPhone ? Object.fromEntries(board.swimlanes.map((s) => [s.id, s.color])) : undefined}
             boardName={board.name}
+            loadedBoard={board}
             stalenessDays={board.staleness_threshold_days ?? 14}
             onBoardTotal={setChildrenTotal}
             onLanes={setChildrenModeLanes}

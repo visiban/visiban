@@ -129,23 +129,29 @@ export function describeChildrenChange(prev: CardChildrenRead | null, next: Card
   return `Children updated. ${tally}`;
 }
 
+/** The parts of a board a class limit forecast reads. */
+export type ClassBoardData = Pick<BoardFull, "id" | "columns" | "cards" | "class_of_service_field" | "custom_field_definitions">;
+
 /**
  * The child board, read for its class of service limits (#3556): the children reads carry only each column's card
  * count. Read when a Move picker opens or a drag starts, never on load. null until it answers, and after a failed
  * read: the forecast then names no class limit (nothing is guessed) and the server still refuses the move.
+ * `loaded` is a board the page already holds: when it is the child board it is used as is, and nothing is read.
  */
-export function useChildClassBoard(boardId: number | null | undefined): BoardFull | null {
+export function useChildClassBoard(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): ClassBoardData | null {
   const [board, setBoard] = useState<BoardFull | null>(null);
+  const held = boardId != null && loaded?.id === boardId && loaded.columns && loaded.cards ? (loaded as ClassBoardData) : null;
+  const wanted = held ? null : boardId;
   useEffect(() => {
-    if (boardId == null) return;
+    if (wanted == null) return;
     let live = true;
     Promise.resolve()
-      .then(() => getBoardFull(boardId))
+      .then(() => getBoardFull(wanted))
       .then((b) => { if (live) setBoard(b); })
       .catch(() => undefined);
     return () => { live = false; setBoard(null); };
-  }, [boardId]);
-  return board && board.id === boardId ? board : null;
+  }, [wanted]);
+  return held ?? (board && board.id === boardId ? board : null);
 }
 
 /**
@@ -153,7 +159,7 @@ export function useChildClassBoard(boardId: number | null | undefined): BoardFul
  * is `classLimitRows`' over the column's cards without the child, as the server counts. An unread board, a board
  * with no class field, a child not on the read or one with no class is null.
  */
-export function childClassLimit(classBoard: BoardFull | null | undefined, columnId: number, childId: number): ClassLimitRow | null {
+export function childClassLimit(classBoard: ClassBoardData | null | undefined, columnId: number, childId: number): ClassLimitRow | null {
   const field = classFieldOf(classBoard);
   const column = classBoard?.columns.find((c) => c.id === columnId);
   const child = classBoard?.cards.find((c) => c.id === childId);

@@ -507,3 +507,20 @@ export const CHILD_BOARD_OPTIONS_TEAM: ChildBoardOptions = {
   can_set_default: true,
   default_team: { swimlane: { id: 1, name: 'Acme Corp' }, member_ids: [10, 11] },
 }
+
+/**
+ * The full read of a child board (#3556): a Move picker or a drag on a child card reads it for the class of
+ * service limits. `columns` and `cards` override COLUMN_TODO and CARD, one entry per row of the child board.
+ */
+export function childBoardFull(
+  columns: (Partial<Column> & Pick<Column, 'id' | 'name'>)[],
+  cards: (Partial<Card> & Pick<Card, 'id' | 'column'>)[] = [],
+  over: Partial<BoardFull> = {},
+): BoardFull {
+  return {
+    ...BOARD_FULL, id: 7, uid: 'board00007x', name: 'Delivery', current_user_role: 'member',
+    columns: columns.map((c, position) => ({ ...COLUMN_TODO, uid: `col-child-${c.id}`, position, ...c })),
+    cards: cards.map((c) => ({ ...CARD, uid: `card-child-${c.id}`, ...c })),
+    ...over,
+  }
+}

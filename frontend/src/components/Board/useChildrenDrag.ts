@@ -5,7 +5,7 @@ import { useDragSensors } from "../../hooks/useDragSensors";
 import { useCardSettle } from "../../hooks/useMotion";
 import type { MoveBlockedError } from "../../hooks/useBoard";
 import type { CardChildrenColumn, ChildrenViewBoard, ChildrenViewChild, ChildrenViewRow } from "../../types";
-import { useChildClassBoard } from "../Card/cardChildren";
+import { useChildClassBoard, type ClassBoardData } from "../Card/cardChildren";
 import { childDropForecast, otherRowMessage, resolveChildDrop, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import { NO_OVERRIDE, overrideEligibility, type OverrideEligibility } from "../../utils/forceOverride";
 import { moveBlockedFromError } from "../../utils/moveFailure";
@@ -35,6 +35,8 @@ interface Args {
   onNeedsReason: (source: ChildDragSource, column: CardChildrenColumn) => void;
   /** The optimistic overlay changed: the card remounts in another cell, so focus has to be placed again. */
   onOverlayChange: (source: ChildDragSource) => void;
+  /** The board the page holds: a child on it is forecast from these cards, with no second read (#3556). */
+  loadedBoard?: ClassBoardData | null;
 }
 
 /** The grid's wording for the same case (BoardView, #2325). */
@@ -48,7 +50,7 @@ const targetOf = (d: unknown) => (d as { current?: ChildDropTarget } | undefined
  * write into the read store: a live re-read already in flight when the move resolved returns the old column, and
  * an entry is cleared only by a read that started after the move resolved, so the card never bounces back.
  */
-export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNeedsReason, onOverlayChange }: Args) {
+export function useChildrenDrag({ boards, loadedBoard, currentUserId, enabled, onMoved, onNeedsReason, onOverlayChange }: Args) {
   // Disabled sensors, never an empty list: swapping 2 entries for 0 made React warn that DndContext's effect
   // dependencies changed size (#2963). Never `undefined` either: DndContext falls back to its default sensors.
   const sensors = useDragSensors({ enabled });
@@ -58,7 +60,7 @@ export function useChildrenDrag({ boards, currentUserId, enabled, onMoved, onNee
   const [blocked, setBlocked] = useState<ChildDragBlocked | null>(null);
   const reads = useRef(0);
   // The dragged card's board, for its class limits (#3556).
-  const classBoard = useChildClassBoard(active?.boardId);
+  const classBoard = useChildClassBoard(active?.boardId, loadedBoard);
   const cb = useRef({ onMoved, onNeedsReason, onOverlayChange });
   cb.current = { onMoved, onNeedsReason, onOverlayChange };
   // Read at drop time: disabling the sensors does not cancel a drag already in progress (#2325).

@@ -163,3 +163,29 @@ describe('Children tab Move picker with a class limit', () => {
     expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 101, position: 9999 }, true)
   })
 })
+
+describe('a child on the board already loaded', () => {
+  it('is forecast from the loaded cards, with no read', () => {
+    const hook = renderHook(() => useChildClassBoard(7, classBoard()))
+    expect(childClassLimit(hook.result.current, 101, 10)).toMatchObject({ name: 'Expedite', count: 1, limit: 1 })
+    expect(getBoardFull).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['another board', classBoard({ id: 1 })],
+    ['a board with no cards', classBoard({ cards: undefined })],
+    ['no board', null],
+  ])('reads the child board when what is loaded is %s', async (_why, loaded) => {
+    renderHook(() => useChildClassBoard(7, loaded))
+    await waitFor(() => expect(getBoardFull).toHaveBeenCalledWith(7))
+  })
+
+  it('a drag on the loaded board forecasts at once and reads nothing', () => {
+    const boards = new Map([[7, viewBoard()]])
+    const loadedBoard = classBoard()
+    const hook = renderHook(() => useChildrenDrag({ boards, loadedBoard, currentUserId: 1, enabled: true, onMoved: vi.fn(), onNeedsReason: vi.fn(), onOverlayChange: vi.fn() }))
+    act(() => hook.result.current.onDragStart({ active: { id: 'child:10', data: { current: source } } } as unknown as DragStartEvent))
+    expect(hook.result.current.forecast.get(101)).toBe('Expedite 1/1')
+    expect(getBoardFull).not.toHaveBeenCalled()
+  })
+})
