@@ -455,10 +455,15 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 and _is_protected_other_account(actor_now, target_now)
             ):
                 raise PermissionDenied
+            # Only a password the form would go on to store is judged; the form
+            # answers a blank or mismatched one, and disabling the password.
+            new_password = request.POST.get("password1")
             if (
                 request.user.pk == target.pk
+                and new_password
+                and new_password == request.POST.get("password2")
                 and self.has_change_permission(request, target_now)
-                and forced_change_repeats_password(target_now, request.POST.get("password1"))
+                and forced_change_repeats_password(target_now, new_password)
             ):
                 self.message_user(request, FORCED_CHANGE_SAME_PASSWORD_MESSAGE, messages.ERROR)
                 return HttpResponseRedirect(request.get_full_path())

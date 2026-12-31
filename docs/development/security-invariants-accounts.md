@@ -130,6 +130,7 @@ write the same data over MCP, a socket, an invite link or an import.
     - reactivating an account applies the rule to the names it signs in with (`validators.reactivation_conflict`): refused while another active account has this email as its email or username, or this username as its email. An inactive holder never blocks, and only an inactive-to-active change is checked, so an account that already shares an address can still be edited
         - `PATCH /api/v1/admin/users/{id}/` (`AdminUserDetailView.patch`, `409` with `email_in_use`), which the web app also sends once per account for the bulk action
         - the Django admin user form: `VisibanUserChangeForm.clean` as a form error, and again in `VisibanUserAdmin.save_model`
+        - registration (REST and HTML) and `POST /api/v1/admin/users/` lock the submitted username along with the address, so a username that is an address waits too
         - both lock the email and the username before the user row and refuse when the locked row has other names than the ones locked. A new route that sets `is_active` does the same
         - `manage.py find_shared_email_accounts` lists active accounts that share an address
     - the operator commands (`createsuperuser`, `ensure_site_admin`) are exempt on purpose: they need shell access and are the recovery route, so an existing row must not refuse them

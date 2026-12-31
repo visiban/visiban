@@ -187,6 +187,8 @@ When the account has connected sign-in providers, they stay connected, and the a
 
 With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
 
+*(1.3+)* While a password change is required (`must_change_password`), the new password must differ from the one in use. The same password answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes: the flag, the tokens and the reset link stay as they were.
+
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
 !!! note
@@ -223,6 +225,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request`, and a non
     - Accounts that already have a password are unaffected; they prove `current_password` instead.
 - Minimum 12 characters; standard Django complexity rules apply
 - If `must_change_password` was set, it is cleared on success
+- *(1.3+)* While `must_change_password` is set, `new_password` must differ from the current one. The current password is checked first; the same password then answers `400` `{"detail": "Choose a new password that is different from the one you use now."}` and nothing changes (the flag and the tokens stay as they were). An ordinary change may keep the same password.
 - The API token issued by `POST /api/v1/auth/login/` is revoked on success; a caller that authenticated with that token receives a replacement in the response's optional `key` field — see [API token on password change](#api-token-on-password-change) below
 
 **Response** `200 OK { "detail": "Password changed successfully." }` on success. Errors:
@@ -308,6 +311,7 @@ It otherwise behaves as `/auth/change-password/` does:
 - All of the user's [Personal Access Tokens](auth-tokens.md#personal-access-tokens) are revoked.
 - The login API token is revoked, and a caller that authenticated with it receives a replacement in the optional `key` field ([API token on password change](#api-token-on-password-change)).
 - `must_change_password` is cleared (changed in 1.2), so either endpoint satisfies a forced password change.
+- *(1.3+)* While `must_change_password` is set, the new password must differ from the current one. `old_password` is checked first; the same password then answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes. An ordinary change may keep the same password.
 
 **Response** `200 OK { "detail": "New password has been saved." }` on success,
 plus `key` when the request was authenticated with the login API token.
@@ -323,7 +327,7 @@ Validation errors use DRF's per-field shape, not `/auth/change-password/`'s
 
 | Status | Reason |
 |---|---|
-| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check |
+| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check; *(1.3+)* the same password while a change is required |
 | `401 Unauthorized` | Request is not authenticated |
 | `429 Too Many Requests` | Per-user request limit or per-account attempt limit reached — see [Rate limits for password change](#rate-limits-for-password-change) |
 

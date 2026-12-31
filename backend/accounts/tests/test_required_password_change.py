@@ -264,6 +264,19 @@ class AdminOwnPasswordTests(_RouteTestCase):
         self.assertEqual(self._post(self.user, OWN)[1].status_code, 302)
         self.assert_changed()
 
+    def test_the_form_answers_a_blank_or_mismatched_password(self):
+        client = Client()
+        client.force_login(self.user)
+        url = reverse("admin:auth_user_password_change", args=[self.user.pk])
+        for repeated in ("", "not-the-password-1"):
+            with self.subTest(repeated=repeated):
+                response = client.post(
+                    url, {"password1": TEMPORARY, "password2": repeated, "usable_password": "true"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("password2", response.context["adminForm"].form.errors)
+                self.assert_nothing_written()
+
     def test_an_actor_without_the_change_permission_gets_the_ordinary_403(self):
         User.objects.filter(pk=self.user.pk).update(is_superuser=False)
         for new in (TEMPORARY, OWN):

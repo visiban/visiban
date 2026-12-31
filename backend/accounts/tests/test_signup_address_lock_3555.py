@@ -73,8 +73,15 @@ class LockCallTests(TestCase):
 
     def test_a_missing_or_malformed_address_locks_nothing(self):
         self.assertEqual(self._keys(lambda: lock_signup_email(None, "", "  ", 7, ["a@example.com"])), [])
-        for body in (None, [], "text", {}, {"email": None}, {"email": {"a": 1}}):
+        for body in (None, [], "text", {}, {"email": None}, {"email": {"a": 1}}, {"username": None}):
             self.assertEqual(self._keys(lambda body=body: lock_submitted_signup_email(body)), [])
+
+    def test_a_submitted_username_is_locked_with_the_address(self):
+        body = {"email": ADDRESS, "username": "maya"}
+        self.assertEqual(
+            self._keys(lambda: lock_submitted_signup_email(body)),
+            self._keys(lambda: lock_signup_email("maya", ADDRESS)),
+        )
 
     def test_another_database_locks_nothing(self):
         with mock.patch.object(signup_lock, "connection") as fake:

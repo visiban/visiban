@@ -8,7 +8,7 @@ still share one. Letter case is ignored, as at sign-in, and accounts with no
 address or that are inactive are left out.
 
 Read-only: it issues SELECTs only and writes nothing. It prints ids and
-usernames, never email addresses.
+usernames, not the accounts' email field.
 """
 
 import json

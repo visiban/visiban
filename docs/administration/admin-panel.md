@@ -268,7 +268,7 @@ Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to 
 - change the email address of one of the two accounts (in Django admin, or the account's owner does it in **Settings**)
 - deactivate the other account
 
-To list active accounts that already share an email address, run the read-only finder. It prints ids and usernames, never email addresses:
+To list active accounts that already share an email address, run the read-only finder. It prints ids and usernames, not the email field:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py find_shared_email_accounts [--format json]

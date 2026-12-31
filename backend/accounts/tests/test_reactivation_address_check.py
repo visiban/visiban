@@ -10,16 +10,18 @@ import threading
 from io import StringIO
 from unittest import mock
 
+from django.contrib.admin.sites import site as admin_site
 from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.db import connections as _conns
-from django.test import Client, TestCase, TransactionTestCase
+from django.db.models import Q
+from django.test import Client, RequestFactory, TestCase, TransactionTestCase
 from django.urls import reverse
 
-from accounts.admin import STALE_SAVE_MESSAGE
+from accounts.admin import ReactivationRefused, STALE_SAVE_MESSAGE, VisibanUserAdmin
 from accounts.admin_views import REACTIVATION_RETRY_MESSAGE
 from accounts.models import AdminActionLog, SiteSetting, User
 from accounts.signup_lock import lock_signup_email
@@ -149,6 +151,14 @@ class AdminApiTests(_Fixtures, TestCase):
         response = self.patch({"is_active": True, "must_change_password": True})
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_a_superuser_account_keeps_its_own_refusal(self):
+        User.objects.filter(pk=self.target.pk).update(is_superuser=True)
+        self.holder()
+        site_admin = self.holder(username="site", email="site@example.com", is_site_admin=True)
+        response = self.patch(client=self._client(site_admin))
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertNotIn("holder", response.json()["detail"])
+
     def test_resolving_the_conflict_makes_the_retry_work(self):
         holder = self.holder()
         self.assert_refused(holder)
@@ -216,6 +226,17 @@ class DjangoAdminTests(_Fixtures, TestCase):
             self.admin_post(client=self._client(self._staff())),
             reactivation_conflict_message(holder, name_account=False),
         )
+
+    def test_a_save_without_a_form_is_checked_too(self):
+        self.holder()
+        request = RequestFactory().post(self.admin_url())
+        request.user = self.root
+        self.target.is_active = True
+        with self.assertRaises(ReactivationRefused):
+            VisibanUserAdmin(User, admin_site).save_model(
+                request, self.target, form=None, change=True
+            )
+        self.assertFalse(self.is_active())
 
     def _post_while(self, change, **overrides):
         """Submit the form and run *change* where the save takes the address lock."""
@@ -300,12 +321,19 @@ class AddressLockTests(_Fixtures, TransactionTestCase):
                 assert_blocked_on_lock(self, thread, "a request did not wait for the address")
         for thread, _result in running:
             self._join(thread)
-        self.assertEqual(User.objects.filter(email__iexact=ADDRESS, is_active=True).count(), 1)
+        active = User.objects.filter(Q(email__iexact=ADDRESS) | Q(username__iexact=ADDRESS), is_active=True)
+        self.assertEqual(active.count(), 1)
         return [result["response"].status_code for _thread, result in running]
 
     def test_a_registration_and_a_reactivation_give_one_success(self):
+        self._race_a_registration({"username": "maya", "email": ADDRESS})
+
+    def test_a_registration_with_the_address_as_username_gives_one_success(self):
+        self._race_a_registration({"username": ADDRESS, "email": "other@example.com"})
+
+    def _race_a_registration(self, names):
         client = self._client()
-        body = {"username": "maya", "email": ADDRESS, "password1": PASSWORD, "password2": PASSWORD}
+        body = {**names, "password1": PASSWORD, "password2": PASSWORD}
         codes = self._race(
             lambda: Client().post(
                 "/api/v1/auth/registration/", json.dumps(body), content_type="application/json"

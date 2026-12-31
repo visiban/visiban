@@ -375,7 +375,7 @@ access described in Rule 2.
 **Password change sources:** a required change needs a different password.
 
 - While `must_change_password` is set, a new password equal to the stored one is refused and nothing is written: the flag, the tokens and a reset link all stay as they were. An ordinary change may keep the same password.
-- The rule is `accounts/credentials.py` `forced_change_repeats_password`, judged on the row read under `lock_user_row` before the save. The change routes verify the current password first.
+- The rule is `accounts/credentials.py` `forced_change_repeats_password`, judged on the row read under `lock_user_row` before the save. The REST change routes and the change form verify the current password first; the Django admin form asks for none, and judges only a password it would go on to store.
 - Callers: `ChangePasswordView`, `VisibanPasswordChangeSerializer.validate`, `VisibanPasswordResetConfirmSerializer.save`, `RegistrationAdapter.set_password` (every allauth form; the forms also answer it as a form error) and `VisibanUserAdmin.user_change_password` for the actor's own account.
 - A site admin who clears the flag by `PATCH`, and the operator command line, are deliberate acts and are not checked.
 - A new route that calls `finalize_password_change` asks this first (`accounts/tests/test_required_password_change.py`).

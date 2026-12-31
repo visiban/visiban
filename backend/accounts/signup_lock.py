@@ -66,5 +66,10 @@ def lock_signup_email(*emails) -> None:
 
 
 def lock_submitted_signup_email(data) -> None:
-    """``lock_signup_email`` for the ``email`` of a request body, before it is validated."""
-    lock_signup_email(data.get("email") if isinstance(data, dict) else None)
+    """``lock_signup_email`` for the names in a request body, before it is validated.
+
+    The username too: it may be an address, and emails and usernames are one
+    namespace at sign-in (``validators.reactivation_conflict``).
+    """
+    if isinstance(data, dict):
+        lock_signup_email(data.get("email"), data.get("username"))
