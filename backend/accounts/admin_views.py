@@ -77,8 +77,11 @@ from .models import (
 )
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
 from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .signup_lock import lock_signup_email
 from .validators import (
     UsernameFormatValidator,
+    reactivation_conflict,
+    reactivation_conflict_message,
     registration_email_in_use,
     username_collides_with_email,
 )
@@ -1800,6 +1803,11 @@ def demotion_refusal(target, actor):
     return None
 
 
+REACTIVATION_RETRY_MESSAGE = (
+    "This account was changed by another request, so it was not reactivated. Try again."
+)
+
+
 class AdminUserDetailView(APIView):
     """PATCH /api/admin/users/{id}/ — update is_active, is_site_admin, must_change_password."""
     permission_classes = _ADMIN_PERMISSIONS
@@ -1881,6 +1889,10 @@ class AdminUserDetailView(APIView):
             deactivating = validated.get("is_active") is False
             demoting = validated.get("is_site_admin") is False
             with transaction.atomic():
+                if validated.get("is_active") is True:
+                    # Before any row lock (see ``signup_lock``), so the names
+                    # come from the unlocked read; compared again below.
+                    lock_signup_email(target.email, target.username)
                 if deactivating or demoting:
                     # The guards above ran on unlocked reads. Lock the target,
                     # the actor and every active administrator first, in pk
@@ -1931,6 +1943,21 @@ class AdminUserDetailView(APIView):
                     )
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
+                if validated.get("is_active") is True and not locked.is_active:
+                    if (locked.email, locked.username) != (target.email, target.username):
+                        return Response(
+                            {"detail": REACTIVATION_RETRY_MESSAGE, "code": "account_changed"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    conflict = reactivation_conflict(locked)
+                    if conflict is not None:
+                        return Response(
+                            {
+                                "detail": reactivation_conflict_message(conflict),
+                                "code": "email_in_use",
+                            },
+                            status=status.HTTP_409_CONFLICT,
+                        )
                 # All-content access reads and writes every board and group,
                 # which is far more than the admin panel gives. A site admin
                 # who could set it would hold that access at will, on their own

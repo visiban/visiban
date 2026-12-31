@@ -122,6 +122,21 @@ describe('useBulkUserActions', () => {
     ])
   })
 
+  it('a refused reactivation keeps the server reason on its row and the rest go on', async () => {
+    const detail = 'The active account "bob" already signs in with this account\'s email address or username.'
+    api.patchAdminUser
+      .mockRejectedValueOnce(httpError(409, { detail, code: 'email_in_use' }))
+      .mockResolvedValueOnce(row({ id: 3, is_active: true }))
+    const { result } = renderHook(() => useBulkUserActions({ actor, onFinished: vi.fn() }))
+    act(() => result.current.start('reactivate', [a, b].map((u) => ({ ...u, is_active: false }))))
+    await act(async () => { await result.current.confirm() })
+    expect(result.current.halted).toBe(false)
+    expect(result.current.results.map((r) => [r.user.id, r.outcome, r.reason])).toEqual([
+      [2, 'skipped', detail],
+      [3, 'ok', undefined],
+    ])
+  })
+
   it('a deactivation refused as an owner since the page loaded is skipped with the transfer route', async () => {
     api.deactivateAdminUser.mockRejectedValueOnce(httpError(409, { code: 'owned_boards', owned_boards: [{}] }))
     const { result } = renderHook(() => useBulkUserActions({ actor, onFinished: vi.fn() }))

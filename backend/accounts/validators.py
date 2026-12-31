@@ -123,9 +123,9 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
 
     - Another ACTIVE account holding the same email makes it ambiguous, and
       the resolver fails closed on an ambiguous email — so writing a
-      duplicate would switch off the existing holder's email login (or, if
-      that holder is later reactivated, both). Inactive holders are ignored,
-      exactly as the resolver ignores them.
+      duplicate would switch off the existing holder's email login. Inactive
+      holders are ignored, exactly as the resolver ignores them; reactivating
+      one is checked then (``reactivation_conflict``).
     - Another account's username equal to this email always wins in the
       resolver (rule 1 checks usernames of every account, active or not), so
       this address could never log in *this* account either. Rejecting it
@@ -148,6 +148,51 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
             | (Q(is_active=True, email__iexact=value) & ~Q(email=""))
         )
         .exists()
+    )
+
+
+def reactivation_conflict(user):
+    """The active account that stops *user* from being reactivated, or ``None``.
+
+    An account becomes active under the rule sign-up applies: emails and
+    usernames of active accounts are one namespace, compared the way
+    ``accounts.backends.resolve_login_user`` compares them. The other account
+    counts when its email is this email, its username is this email, or its
+    email is this username. Case and outer spaces are ignored, a blank email
+    never matches, and an inactive account never counts.
+
+    Every route that sets ``is_active`` on a stored account calls this for an
+    inactive-to-active change, after ``signup_lock.lock_signup_email`` and with
+    the values about to be stored.
+    """
+    from django.db.models import CharField, Q, Value
+    from django.db.models.functions import Lower
+
+    email = (user.email or "").strip()
+    username = (user.username or "").strip()
+    match = Q(pk__in=[])
+    if email:
+        match |= Q(email__iexact=email) | Q(
+            username_lower=Lower(Value(email, output_field=CharField()))
+        )
+    if username:
+        match |= Q(email__iexact=username)
+    return (
+        _other_accounts(user.pk)
+        .filter(is_active=True)
+        .annotate(username_lower=Lower("username"))
+        .filter(match)
+        .order_by("pk")
+        .first()
+    )
+
+
+def reactivation_conflict_message(conflict, *, name_account=True) -> str:
+    """What the administrator is told; the other account's email is never shown."""
+    who = f'The active account "{conflict.username}"' if name_account else "Another active account"
+    return (
+        f"{who} already signs in with this account's email address or username. "
+        "Change one of the two accounts or deactivate the other one, then try again."
     )
 
 

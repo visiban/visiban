@@ -41,6 +41,8 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Validation order:** a caller whose role is too low now gets `403`, not `400` with field errors, on board, column, swimlane, label and field writes, card create and move, and group ownership transfer.
 - **Archived cards:** `POST` and `PATCH` on comments, attachments, checklist items, relations and links answer `404`, as do parent and Needed changes. Deleting them still works.
 - **Email confirmation:** confirming the first address of an account with a blank `email` answers `409` `email_in_use` when another account uses it. See [verify-email](auth-registration.md#post-apiv1authregistrationverify-email).
+- **Reactivating accounts:** `is_active: true` on an inactive account answers `409` `email_in_use` when another active account signs in with its email address or username, and `409` `account_changed` when either changed during the request. See [Manage users](admin-users.md#patch-apiv1adminusersid).
+- **Required password change:** while `must_change_password` is set, a new password equal to the current one answers `400` on both change endpoints and on reset confirm. See [Change password](auth-login.md#change-password).
 - **Stricter input (`400`):** colors must be `#RRGGBB` or `#RGB`, reorder `order` takes JSON integers only, and `all` on mark-read and `is_moderator` refuse unrecognized values.
 - **Card descriptions:** unsafe links, outside images and some raw HTML are refused with `400`.
 - **Caps:** 1000 comments, 500 checklist items and 100 attachments per card (`400`), with [other attachment quotas](../administration/limits-attachments.md#attachment-limits).

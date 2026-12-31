@@ -649,6 +649,23 @@ describe('AdminPage — Users section', () => {
     })
   })
 
+  it('shows why the server refused to reactivate an account and leaves the row inactive', async () => {
+    const inactive: AdminUser = {
+      ...fakeAdminUsers[1], id: 5, username: 'cara', display_name: 'Cara', is_active: false,
+    }
+    const detail = 'The active account "bob" already signs in with this account\'s email address or username.'
+    mockPatchAdminUser.mockRejectedValue({ response: { status: 409, data: { detail, code: 'email_in_use' } } })
+    mockGetAdminUsers.mockResolvedValue({
+      count: 2, offset: 0, page_size: 50, results: [fakeAdminUsers[0], inactive],
+    })
+    await renderAdminPageSettled(superuserActor, 'users')
+    fireEvent.click(screen.getByRole('button', { name: /^Users\b/ }))
+    await waitFor(() => screen.getByText('@cara'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate Cara' }))
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reactivate Cara' })).toBeInTheDocument()
+  })
+
   it('runs the inline Demote admin and Reactivate buttons on a row (#3326)', async () => {
     // The row's inline buttons (not the overflow menu) each reach their handler and send the
     // matching patch: Demote asks first, Reactivate applies at once.

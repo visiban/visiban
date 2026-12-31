@@ -487,6 +487,12 @@ class VisibanPasswordResetConfirmSerializer(DjRestAuthPasswordResetConfirmSerial
                 raise DRFValidationError({"token": ["Invalid value"]}) from None
             if not reset_link_still_valid(locked, self._reset_token):
                 raise DRFValidationError({"token": ["Invalid value"]})
+            if credentials_module.forced_change_repeats_password(
+                locked, self.set_password_form.cleaned_data.get("new_password1")
+            ):
+                raise DRFValidationError(
+                    {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+                )
             # Read before the save: a first password gets its own notice.
             first_password = not locked.has_usable_password()
             original = self.user
@@ -600,7 +606,13 @@ class VisibanPasswordChangeSerializer(DjRestAuthPasswordChangeSerializer):
                     "code": credentials_module.RECENT_LOGIN_REQUIRED_CODE,
                 }
             )
-        return super().validate(attrs)
+        attrs = super().validate(attrs)
+        # Runs only once ``validate_old_password`` has accepted the current one.
+        if credentials_module.forced_change_repeats_password(self.user, attrs.get("new_password1")):
+            raise serializers.ValidationError(
+                {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+            )
+        return attrs
 
     def save(self):
         """dj-rest-auth's ``save``, writing only the password column (#1619).
@@ -969,13 +981,15 @@ class UserSerializer(serializers.ModelSerializer):
 
         verified_hash = getattr(self, "_verified_password_hash", None)
         requested_email = pending_email or validated_data.get("email")
+        renamed_to = new_username if new_username != instance.username else None
         # One transaction from the locks to the last write, so the password
         # that was accepted is still the stored one when the address changes,
-        # and the address is still free.
-        with transaction.atomic() if verified_hash is not None or requested_email else nullcontext():
-            if requested_email:
-                # Before the user row: see ``signup_lock`` for the order (#3555).
-                lock_signup_email(requested_email)
+        # and the address and the username are still free.
+        with transaction.atomic() if verified_hash is not None or requested_email or renamed_to else nullcontext():
+            if requested_email or renamed_to:
+                # Before the user row, and both names in one call: see
+                # ``signup_lock`` for the order (#3555).
+                lock_signup_email(requested_email, renamed_to)
             if verified_hash is not None:
                 # #1711: the current password was checked against the copy of
                 # the row loaded when the request started. Re-read the row
@@ -992,6 +1006,8 @@ class UserSerializer(serializers.ModelSerializer):
                     )
             if validated_data.get("email"):
                 self._recheck_email_is_free(instance, validated_data["email"])
+            if renamed_to:
+                self._recheck_username_is_free(instance, renamed_to)
             try:
                 with transaction.atomic():
                     instance = self._save_changed_fields(instance, validated_data)
@@ -1033,6 +1049,23 @@ class UserSerializer(serializers.ModelSerializer):
             return
         if email_collides_with_identifier(new_email, exclude_pk=instance.pk):
             raise serializers.ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
+
+    @staticmethod
+    def _recheck_username_is_free(instance, new_username):
+        """``validate_username``'s email comparison again, under the lock of the name.
+
+        The username side of ``_recheck_email_is_free``: the same 400, and a
+        re-casing of the name the locked row has is not a change. Another
+        account's username needs no second look, because the database index on
+        usernames refuses it.
+        """
+        from . import credentials as credentials_module
+
+        current = credentials_module.lock_user_row(instance).username or ""
+        if new_username.lower() == current.lower():
+            return
+        if username_collides_with_email(new_username, exclude_pk=instance.pk):
+            raise serializers.ValidationError({"username": [USERNAME_TAKEN_MESSAGE]})
 
     @staticmethod
     def _save_changed_fields(instance, validated_data):

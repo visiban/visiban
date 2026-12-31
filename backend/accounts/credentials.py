@@ -9,6 +9,11 @@ work is the same on each of them and commits or rolls back with the password.
 Registry Rule 3 in ``docs/development/security-invariants.md`` lists the
 callers.
 
+While a password change is required (``must_change_password``), the new
+password must differ from the stored one. Each of those routes asks
+``forced_change_repeats_password`` on the locked row before it saves; the
+operator command line does not.
+
 The helpers are deliberately not attached to ``User.set_password``: that method
 also runs on throwaway, unsaved instances (``accounts.backends.EmailBackend``
 hashes a password on one to equalize login timing), and those must not touch
@@ -20,6 +25,7 @@ from __future__ import annotations
 import time
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
@@ -40,6 +46,34 @@ def lock_user_row(user):
     read.
     """
     return get_user_model().objects.select_for_update().get(pk=user.pk)
+
+
+# Not worded "current password": the SPA attaches a message that says so to the
+# current-password field.
+FORCED_CHANGE_SAME_PASSWORD_MESSAGE = (
+    "Choose a new password that is different from the one you use now."
+)
+
+
+def forced_change_repeats_password(user, new_password) -> bool:
+    """True when *new_password* may not answer *user*'s required password change.
+
+    Only while ``must_change_password`` is set: an ordinary change may keep the
+    same password, which is a way to revoke every token. An account with no
+    usable password has nothing to repeat. *user* is the row read under
+    ``lock_user_row``, before ``set_password``. A route that asks for the
+    current password checks that first, so this answer says nothing to a
+    caller who has not proved it.
+
+    A missing user, or a missing new password while a change is required, is
+    refused. ``check_password`` is called without a setter, so asking never
+    rewrites the stored hash.
+    """
+    if user is None:
+        return True
+    if not user.must_change_password or not user.has_usable_password():
+        return False
+    return not new_password or check_password(new_password, user.password)
 
 
 def finalize_password_change(user, *, first_password=False):
