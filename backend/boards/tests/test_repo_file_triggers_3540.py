@@ -31,6 +31,7 @@ MAX_CHANGES = 50
 # The ways a test module reaches the repository root.
 _ESCAPES = re.compile(
     r"parents\[[3-9]\]|(\.parent){4}|(BASE_DIR|BACKEND\w*|_DIR)\)?\.parent\b|sample_export\.(DOCS_PAGE|CSV_DIR)"
+    r"""|["']\.\.["'],\s*["']\.\.["']"""  # os.path.join(..., "..", "..")
 )
 
 _NGINX = ("nginx/app.conf.template", "nginx/app-http.conf.template")
@@ -59,6 +60,7 @@ REGISTRY = {
     "boards/tests/test_flow_metrics.py": [(JOB, (
         "docs/development/flow-metric-definitions.md", "docs/features/flow-metrics.md",
     ))],
+    "boards/tests/test_import.py": [(JOB, ("sample-boards/**/*",))],
     "boards/tests/test_load_test_fixtures_3620.py": [(JOB, ("scripts/nightly_load_test.py",))],
     "boards/tests/test_metrics_listener_1467.py": [(JOB, ("nginx/**/*", _CONFIGMAP))],
     "boards/tests/test_pg_activity_watch_2536.py": [(JOB, ("scripts/pg-activity-watch.py",))],

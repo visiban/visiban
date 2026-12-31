@@ -2,6 +2,7 @@ import io
 import json
 from unittest.mock import patch
 
+import pytest
 from django.test import TestCase
 from django.test.utils import override_settings
 from rest_framework.test import APIClient
@@ -646,6 +647,7 @@ class BoardImportEdgeCaseTests(TestCase):
         card = Card.objects.get(board_id=board_id, title="Fix login")
         self.assertIsNotNone(card.due_date)
 
+    @pytest.mark.repo_files
     def test_csv_import_accepts_committed_sample_csv(self):
         """A committed sample CSV (the export layout, with extra history and custom
         field columns) must import without error and create its cards."""
