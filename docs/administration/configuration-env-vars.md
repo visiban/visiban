@@ -86,7 +86,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - **Turning it off again:** put the web app and the API back on one hostname, since two cannot save without it. The server goes back to the `csrftoken` cookie. There is no need to clear cookies: a browser that has only `csrftoken_shared` gets `csrftoken` the next time the web app loads. A page that was already open may not save until it is reloaded. A client of your own must read `csrftoken` again.
     - Helm: `backend.settings.csrfCookieDomain`.
 - **`EMAIL_VERIFICATION`:**
-    - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the email is verified.
+    - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the account's own email address is verified (see [which address must be confirmed](authentication.md#which-address-must-be-confirmed)).
     - The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only.
 - **`SECURE_HSTS_SECONDS`:**
     - **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works.

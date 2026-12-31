@@ -50,6 +50,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 - Rule 29 is enumerated by its own test instead: `boards/tests/test_head_requests.py`. Its shared code is a middleware (`visiban/middleware.py` `HeadAsGetMiddleware`), since it applies before any view runs, a deviation from the same step.
 - Rule 30 is enumerated by its own test instead: `accounts/tests/test_session_origin_3603.py`. It keeps its shared function outside `visiban/authorization.py` (`accounts/session_origin.py`), since it judges where a request was sent from rather than who may act, a deviation from the same step.
 - Rule 32 is enumerated by its own tests instead: `boards/tests/test_request_log.py` walks every route with a parameter, and `boards/tests/test_request_log_nginx.py` checks the four nginx configs. Which loggers and configs belong in its table is a review checklist. Its shared function is in `visiban/request_log.py`, outside `visiban/authorization.py`, since it decides what is written rather than who may act, a deviation from the same step.
+- Rule 33: `accounts/tests/test_auth_entry_points.py` pins its two call sites, and `accounts/tests/test_sign_in_confirmed_account_email_3649.py` signs in on every route. It keeps its shared function outside `visiban/authorization.py` (`accounts/sign_in_confirmation.py`), since it also sends the confirmation link, a deviation from the same step.
 - Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
@@ -58,7 +59,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 
 The rules sit on five pages. Find a rule here by number or name, then read its whole section.
 
-- [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens and where a session may be started from (Rules 1, 4, 13, 23, 24, 30).
+- [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens, where a session may be started from and which address a sign-in needs confirmed (Rules 1, 4, 13, 23, 24, 30, 33).
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
 - [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
 - [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds, request methods and request logs (Rules 8, 10, 12, 20, 26, 28, 29, 32).
@@ -159,6 +160,9 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 <a id="rule-32-a-request-log-holds-a-route-shaped-path-never-the-url-as-sent"></a>
 [Rule 32: A request log holds a route-shaped path, never the URL as sent](security-invariants-reads.md#rule-32-a-request-log-holds-a-route-shaped-path-never-the-url-as-sent)
+
+<a id="rule-33-every-sign-in-route-asks-for-the-accounts-own-email-to-be-confirmed"></a>
+[Rule 33: Every sign-in route asks for the account's own email to be confirmed](security-invariants-accounts.md#rule-33-every-sign-in-route-asks-for-the-accounts-own-email-to-be-confirmed)
 
 ## How to add a rule
 

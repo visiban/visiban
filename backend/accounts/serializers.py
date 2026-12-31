@@ -334,29 +334,24 @@ class LoginSerializer(DjRestAuthLoginSerializer):
             return django_authenticate(request, **kwargs)
         return get_adapter(request).authenticate(request, **kwargs)
 
-    @staticmethod
-    def validate_email_verification_status(user, email=None):
-        """Under mandatory verification, refuse a user whose address is not verified (#3449).
+    def validate_email_verification_status(self, user, email=None):
+        """Under mandatory verification, refuse until the account email is confirmed (#3449, #3649).
 
-        dj-rest-auth's own check matches ``EmailAddress.email`` to
-        ``user.email`` case-sensitively. allauth stores the ``EmailAddress``
-        row lowercased while ``User.email`` keeps the case it was typed with,
-        so an account whose stored email has capital letters was refused
-        even after the address was confirmed. Email addresses are matched
-        case-insensitively everywhere else here (``EmailBackend``,
-        ``forms._has_verified_email``); the rule is otherwise unchanged:
-        the user's own address must be a verified ``EmailAddress`` of theirs.
+        dj-rest-auth calls this after the credentials were accepted. The rule
+        is ``sign_in_confirmation.sign_in_needs_confirmation``, shared with
+        allauth's sign-in page and every provider; it replaces dj-rest-auth's
+        own check, which compared addresses case-sensitively. The refusal
+        sends the confirmation link, as the other routes do.
         """
-        from allauth.account import app_settings as allauth_account_settings
-        from allauth.account.models import EmailAddress
+        from .sign_in_confirmation import send_sign_in_confirmation, sign_in_needs_confirmation
 
-        if allauth_account_settings.EMAIL_VERIFICATION != allauth_account_settings.EmailVerificationMethod.MANDATORY:
+        if not sign_in_needs_confirmation(user):
             return
-        if not user.email or not EmailAddress.objects.filter(
-            user=user, email__iexact=user.email, verified=True,
-        ).exists():
-            # dj-rest-auth's message, so a client matching on it keeps working.
-            raise serializers.ValidationError("E-mail is not verified.")
+        # allauth expects Django's request, not DRF's wrapper around it.
+        request = self.context["request"]
+        send_sign_in_confirmation(getattr(request, "_request", request), user)
+        # dj-rest-auth's message, so a client matching on it keeps working.
+        raise serializers.ValidationError("E-mail is not verified.")
 
     @staticmethod
     def _is_demo_account(credentials, request=None):

@@ -1,6 +1,6 @@
 # Sign-in, invite and token rules
 
-This page holds 6 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens and where a session may be started from.
+This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens, where a session may be started from and which address a sign-in needs confirmed.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -446,3 +446,33 @@ doesn't need it in the test's list.
 
 Coverage: `accounts/tests/test_session_origin_3603.py`, which finds every
 anonymous `POST` route and compares the origin rule with Django's own.
+
+## Rule 33: Every sign-in route asks for the account's own email to be confirmed
+
+*Since 1.3 (#3649).* With `EMAIL_VERIFICATION=mandatory`, a sign-in succeeds only
+when the account's own email (`User.email`) is a confirmed address of that
+account, ignoring case. The refusal emails the confirmation link to that address.
+
+Why: mail, notices and password resets go to the account email, so that is the
+address the person has to have confirmed. The rule lives in one helper,
+`accounts/sign_in_confirmation.py`, so every route gives the same answer.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST login, the demo account included | `accounts/views.py` `ThrottledLoginView` | `accounts/serializers.py` `LoginSerializer.validate_email_verification_status` calls `sign_in_needs_confirmation` |
+| allauth's sign-in page, by username or email | `/accounts/login/` | `accounts/adapter.py` `RegistrationAdapter.pre_login` calls `sign_in_needs_confirmation` |
+| Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login` |
+| REST, HTML and provider sign-up, invites included | `InviteRegisterView`, `VisibanSignupView`, `SocialSignupView`, `SocialRegistrationAdapter` | allauth's own verification step: a new account's email is its confirmed address when it has one. `pre_login` leaves a sign-up alone, so its answer stays the same as for an address in use (#1877) |
+| Django admin's sign-in | `/admin/login/` | Exempt on purpose: staff can still reach the admin when no mail can be sent |
+| Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
+| MCP, WebSocket, personal access tokens, DRF token | `mcp_server/auth.py`, `accounts/ws_auth.py`, `accounts/authentication.py` | Accept credentials an earlier sign-in created; the address is not checked again |
+
+**Absent input:** an account with a blank email is refused. The link is sent only
+after the credentials were accepted, under allauth's limit per address, and a
+mail failure doesn't change the answer.
+
+A new route that signs someone in goes through allauth's login flow, or calls the
+helper itself.
+
+Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`, and the
+call sites pinned in `accounts/tests/test_auth_entry_points.py`.

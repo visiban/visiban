@@ -543,6 +543,28 @@ class RegistrationAdapter(DefaultAccountAdapter):
             return False
         return super().can_delete_email(email_address)
 
+    def pre_login(self, request, user, *, signup, **kwargs):
+        """Under mandatory verification, ask for the account email itself to be confirmed (#3649).
+
+        allauth runs this for its sign-in page and for every provider, once the
+        caller is authenticated and before its own verification step. It is the
+        check the login API uses (``sign_in_confirmation``), so every route
+        gives one answer.
+
+        A sign-up is left to allauth's step. There the account email is
+        already the confirmed address whenever the account has one
+        (``setup_user_email``), and the response has to stay the same, cookies
+        included, as the one for an address that is already in use, which has
+        no user and never gets here (#1877).
+        """
+        from .sign_in_confirmation import send_sign_in_confirmation, sign_in_needs_confirmation
+
+        response = super().pre_login(request, user, signup=signup, **kwargs)
+        if response or signup or not sign_in_needs_confirmation(user):
+            return response
+        send_sign_in_confirmation(request, user)
+        return self.respond_email_verification_sent(request, user)
+
     def respond_email_verification_sent(self, request, user):
         """Send a sign-in that must confirm its address first back to the SPA (#1318).
 

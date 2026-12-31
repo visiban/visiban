@@ -87,6 +87,28 @@ This revokes the account's personal access tokens and API auth token, so credent
 
 For API details, see [Authentication API — Forgot password](../api/auth-login.md#forgot-password).
 
+## Which address must be confirmed
+
+> **Changed in 1.3**
+
+With `EMAIL_VERIFICATION=mandatory`, every sign-in route asks the same question: is the account's own email address confirmed? That is the address in **Settings → Profile**, and **Email address** on the user in the Django admin. Another confirmed address on the account doesn't count. Capital letters make no difference.
+
+| Sign-in route | Asks for a confirmed account email |
+|---|---|
+| Sign-in page and `POST /api/v1/auth/login/` | Yes |
+| `/accounts/login/` | Yes |
+| Google, GitHub, GitLab and generic OIDC | Yes |
+| Django admin (`/admin/login/`) | No. Staff can still sign in there |
+
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. It sends at most one link per address every 3 minutes. The person opens the link and signs in again.
+
+**Yes, but:**
+
+- **Existing sessions and tokens** keep working. The check runs when someone signs in.
+- **An account with no email address** can't sign in, because there is no address to confirm. Set one in the Django admin.
+- **Without working email** no link arrives. A superuser can confirm the address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**.
+- **With `optional` or `none`** no route asks.
+
 ## OAuth (Google, GitHub, GitLab)
 
 [OAuth Setup](../getting-started/oauth.md) is the one place for provider setup: client registration, environment variables, and callback URLs. This section covers how accounts behave once a provider is on.
