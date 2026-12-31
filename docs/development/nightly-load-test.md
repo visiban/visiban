@@ -179,7 +179,22 @@ These 1.3 reads are timed after the other HTTP reads, on fixtures the job alread
 | `board_events`, `board_relations`, `needs_reassignment_board` | `events/`, `relations/`, `needs-reassignment/` | "Visiban Load Test Reads Board", seeded with `--linked-boards`: 1,000 cards, 600 relations, 5,000 feed rows, 400 cards to reassign |
 | `needs_reassignment_list` | `GET /api/v1/needs-reassignment/` | every board `loadtest_analytics` administers |
 
-None has a budget yet. Each is pending ([#3620](https://gitlab.com/visiban/visiban/-/issues/3620), or #3549 for `flow_forecast`), so it is measured and not gated until a NUC run sets it (see [Pending budgets](#pending-budgets)).
+All but `flow_forecast` have a committed p95 budget, from one run: job 19405722933 (2026-12-30 scheduled run, pipeline 3262913996, `main` at `fbdf3f290`, `gitlab-runner-nuc-2-visiban`, load1 about 1, nothing re-measured). None is memory-gated. `flow_forecast` is still pending on [#3549](https://gitlab.com/visiban/visiban/-/issues/3549), so it is measured and not gated (see [Pending budgets](#pending-budgets)).
+
+| Scenario | Measured p95 (ms) | Budget (ms) |
+|---|---|---|
+| `board_list_multi_board` | 59.8 | 85 |
+| `group_list` | 50.2 | 75 |
+| `group_detail` | 47.1 | 70 |
+| `group_subgroups` | 73.0 | 105 |
+| `group_members` | 49.9 | 70 |
+| `group_boards` | 62.3 | 90 |
+| `board_flows` | 69.3 | 100 |
+| `parent_metrics` | 163.4 | 230 |
+| `board_events` | 59.5 | 85 |
+| `board_relations` | 33.3 | 50 |
+| `needs_reassignment_board` | 45.5 | 65 |
+| `needs_reassignment_list` | 61.6 | 90 |
 
 ## Running it
 
@@ -341,7 +356,7 @@ It isn't a silent default. The self-test fails a scenario whose budget is null w
 - `ws_access_recheck` ([#2008](https://gitlab.com/visiban/visiban/-/issues/2008)) is committed at 480 ms p95, from job 19334458775 (2026-12-27 scheduled run, pipeline 3251518841, `main`, `gitlab-runner-nuc-2-visiban`, load1 about 1): 342.5 ms. The budget rests on that one run. It is measured last, after the re-measure of the other scenarios: it rewrites one card's title (not the card the timeline scenarios read). With the budget set, a socket failure fails the job and records `error` in the results file, and a p95 breach is re-measured right after it, under the same quiet-host rule. (While a budget is pending, a socket failure only prints a warning.) The figure is the `PATCH` itself, the fan-out and the queueing of the access re-checks together, not the re-check alone: in a local run with re-checks effectively off, p50 went from 273 to 137 ms and p95 from 425 to 208 ms with 100 sockets (laptop figures, under load). A results entry that is `{"error": ...}` has no `p95_ms`, so skip it when deriving a budget.
 - `dimension_matrix`, `dimension_matrix_next_page` and `dimension_matrix_500` ([#2745](https://gitlab.com/visiban/visiban/-/issues/2745), the matrix read of #2652) are committed at 260, 85 and 120 ms p95, from the same job: 183.6, 58.4 and 82.2 ms.
     - The earlier run with them (job 19169379243, 2026-12-21) ran on a loaded host (load1 about 18, 90% of CPU busy), so no budget was taken from it. See [Dimension matrix](#dimension-matrix-2745).
-    - `my_cards` was committed later ([#3267](https://gitlab.com/visiban/visiban/-/issues/3267), above). The scenarios still pending are those against [#3620](https://gitlab.com/visiban/visiban/-/issues/3620) and #3549.
+    - `my_cards` was committed later ([#3267](https://gitlab.com/visiban/visiban/-/issues/3267), above). The [group and flow reads](#group-and-flow-reads--3620) were committed later too; only `flow_forecast` (#3549) is still pending.
     - In job 19320913525, `card_search` breached on its first pass (103.3 ms against 100 ms) and recovered on the re-measure (84.3 ms). Its budget is unchanged.
     - That leaves `remeasure.recovered` non-empty (`['card_search']`), an exception to the [re-deriving rule](#re-deriving-the-baseline-do-this-at-every-release-and-whenever-the-fixture-size-changes). The run was still used because none of the six scenarios budgeted from it (`home_attention_counts`, the three `dimension_matrix` ones, `move_preview`, `my_checks`) breached, their load1 was at most 1.14 and CPU busy at most 8%.
 - The whole file was re-derived on 2026-11-25 from NUC job 18346366386 (scheduled run, pipeline 3111903584, `main` at `f22f8d19a`, `gitlab-runner-nuc-3-visiban`).
