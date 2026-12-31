@@ -155,21 +155,31 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
 REGISTRATION_EMAIL_IN_USE_MESSAGE = "User is already registered with this e-mail address."
 
 
-def registration_email_in_use(email) -> bool:
+def registration_email_in_use(email, exclude_pk=None) -> bool:
     """Whether a new account may not use ``email`` because another one answers to it.
 
     The one rule for every API that registers an account: an address some
     account has *verified* (dj-rest-auth's own check), or one that
-    ``email_collides_with_identifier`` matches. What the caller answers then
+    ``email_collides_with_identifier`` matches. What a registration answers then
     depends on ``answers_in_use_address_as_new``.
+
+    The Django admin user form applies the same rule to a changed address, with
+    ``exclude_pk`` naming the account being changed. A confirmed address counts
+    whether or not its holder is active, as it does for allauth's confirmation.
     """
     from allauth.account import app_settings as allauth_account_settings
     from allauth.account.models import EmailAddress
 
-    return bool(email) and (
-        (allauth_account_settings.UNIQUE_EMAIL and EmailAddress.objects.is_verified(email))
-        or email_collides_with_identifier(email)
-    )
+    if not email:
+        return False
+    if allauth_account_settings.UNIQUE_EMAIL:
+        # allauth stores every address in lowercase.
+        confirmed = EmailAddress.objects.filter(email=email.lower(), verified=True)
+        if exclude_pk is not None:
+            confirmed = confirmed.exclude(user_id=exclude_pk)
+        if confirmed.exists():
+            return True
+    return email_collides_with_identifier(email, exclude_pk=exclude_pk)
 
 
 def answers_in_use_address_as_new() -> bool:

@@ -108,12 +108,13 @@ class MandatoryVerificationAdminEditTests(TestCase):
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
         self._admin_sets_email(NEW)
-        # The provider sign-in stops and mails the new address; the password
-        # sign-in is refused and mails nothing.
+        # Both sign-ins are refused, and each mails a link to the new address
+        # (at most one per cooldown, hence the clear between them).
         self.assertEqual(_provider_sign_in(self.user), (False, [[NEW]]))
         mail.outbox.clear()
+        cache.clear()
         self.assertEqual(_password_sign_in("ann_3343").status_code, 400)
-        self.assertEqual(mail.outbox, [])
+        self.assertEqual([m.to for m in mail.outbox], [[NEW]])
         _confirm(EmailAddress.objects.get(user=self.user, email=NEW))
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)

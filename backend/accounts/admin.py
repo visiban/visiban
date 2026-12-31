@@ -38,7 +38,7 @@ from boards.services.cards import lock_cards_for_cascade
 
 from .credentials import finalize_password_change, require_password_change_after_admin_set
 from .signup_lock import lock_signup_email
-from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
+from .validators import EMAIL_TAKEN_MESSAGE, registration_email_in_use
 
 
 #: Fields only a superuser may edit in the Django admin user form (#1577).
@@ -108,7 +108,7 @@ class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
     stale_form_message = STALE_FORM_MESSAGE
 
     def clean_email(self):
-        """A new address must not be in use, the profile API's rule (#3638).
+        """A new address must not be in use, the registration rule (#3638).
 
         Only a change is checked, so an account whose address is already a
         duplicate can still be edited. This gives the ordinary answer as a
@@ -116,7 +116,7 @@ class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
         address lock.
         """
         email = self.cleaned_data.get("email")
-        if _is_new_address(email, self.instance.email) and email_collides_with_identifier(
+        if _is_new_address(email, self.instance.email) and registration_email_in_use(
             email, exclude_pk=self.instance.pk
         ):
             raise ValidationError(EMAIL_TAKEN_MESSAGE, code="email_in_use")
@@ -550,7 +550,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             # save will write against the locked row (#3638).
             if _is_new_address(
                 obj.email, stored.email if stored is not None else ""
-            ) and email_collides_with_identifier(obj.email, exclude_pk=obj.pk):
+            ) and registration_email_in_use(obj.email, exclude_pk=obj.pk):
                 raise EmailAddressTaken
             if stored is not None and not request.user.pk == stored.pk:
                 # Protection is judged again on the locked target and the

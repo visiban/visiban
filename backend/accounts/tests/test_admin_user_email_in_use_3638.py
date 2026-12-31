@@ -7,6 +7,7 @@ the address to another account and release.
 """
 import threading
 
+from allauth.account.models import EmailAddress
 from django.contrib.admin.sites import site as admin_site
 from django.contrib.messages import get_messages
 from django.db import connection, transaction
@@ -76,6 +77,36 @@ class AdminUserEmailInUseTests(_Fixtures, TestCase):
         self._holder(is_active=False)
         self.assertEqual(self.post(email=ADDRESS).status_code, 302)
         self.assertEqual(self.stored_email(), ADDRESS)
+
+    def _confirmed_secondary(self, **extra):
+        holder = User.objects.create_user(
+            username="second_3638", email="second3638@example.com", password=PW, **extra
+        )
+        EmailAddress.objects.create(user=holder, email=ADDRESS, verified=True)
+
+    def test_an_address_another_account_has_confirmed_is_refused(self):
+        self._confirmed_secondary()
+        self.assert_refused(self.post(email=ADDRESS.upper()))
+
+    def test_a_confirmed_address_of_an_inactive_account_is_refused(self):
+        self._confirmed_secondary(is_active=False)
+        self.assert_refused(self.post(email=ADDRESS))
+
+    def test_the_accounts_own_confirmed_address_saves(self):
+        EmailAddress.objects.create(user=self.target, email=ADDRESS, verified=True)
+        self.assertEqual(self.post(email=ADDRESS).status_code, 302)
+        self.assertEqual(self.stored_email(), ADDRESS)
+
+    def test_a_save_without_a_form_checks_confirmed_addresses_too(self):
+        self._confirmed_secondary()
+        request = RequestFactory().post(self.change_url())
+        request.user = self.root
+        self.target.email = ADDRESS
+        with self.assertRaises(EmailAddressTaken):
+            VisibanUserAdmin(User, admin_site).save_model(
+                request, self.target, form=None, change=True
+            )
+        self.assertEqual(self.stored_email(), OWN)
 
     def test_a_free_address_saves(self):
         self.assertEqual(self.post(email=ADDRESS).status_code, 302)

@@ -16,12 +16,14 @@ from allauth.socialaccount.providers.openid_connect.provider import OpenIDConnec
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from accounts.serializers import LoginSerializer
 from accounts.sign_in_confirmation import account_email_is_confirmed, sign_in_needs_confirmation
+from accounts.tests.test_admin_user_form_concurrent_edits import _form_data
 from accounts.tests.social_signup_helpers import FRONTEND, PROVIDERS, callback
 
 API_LOGIN = "/api/v1/auth/login/"
@@ -251,6 +253,45 @@ class MandatoryTests(SignInTestCase):
                 self.assertNotIn(ACCOUNT_EMAIL, "".join(logs.output))
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+class ConfirmedOnAnotherAccountTests(SignInTestCase):
+    def _sign_in(self):
+        return Client().post(
+            API_LOGIN, {"username": "kim3649", "password": PASSWORD}, content_type="application/json"
+        )
+
+    def _follow_link(self):
+        key = re.search(r"/confirm-email/([\w:\-]+)", mail.outbox[-1].body).group(1)
+        return APIClient().post(VERIFY, {"key": key}, format="json")
+
+    def test_a_different_address_set_by_an_administrator_can_be_confirmed(self):
+        other = User.objects.create_user(username="lee3649", email="lee3649@example.com", password=PASSWORD)
+        EmailAddress.objects.create(user=other, email=ACCOUNT_EMAIL, verified=True)
+        self.addresses()
+        self.assertEqual(self._sign_in().status_code, 400)
+        self.assertEqual(self._follow_link().status_code, 409)
+        self.assertEqual(self._sign_in().status_code, 400)
+
+        free = "free3649@example.com"
+        root = User.objects.create_superuser("root3649", "root3649@example.com", PASSWORD)
+        admin = Client()
+        admin.force_login(root)
+        url = reverse("admin:accounts_user_change", args=[self.user.pk])
+        self.user.refresh_from_db()
+        response = admin.post(url, _form_data(self.user, email=free))
+        self.assertEqual(response.status_code, 302)
+
+        cache.clear()
+        mail.outbox.clear()
+        self.assertEqual(self._sign_in().status_code, 400)
+        self.assertMailed(free)
+        self.assertEqual(self._follow_link().status_code, 200)
+        self.assertEqual(self._sign_in().status_code, 200)
+
+
 class OtherModeTests(SignInTestCase):
     def test_optional_and_none_do_not_ask(self):
         def check(client, response, is_api):
@@ -315,6 +356,8 @@ class SignUpTests(SignInTestCase):
                 self.assertIn(new.status_code, (201, 302))
                 self.assertEqual(self._parts(new), self._parts(used))
                 self.assertNotIn("_auth_user_id", new_client.session)
+                self.assertIn("account_login", new_client.session)
+                self.assertIn("account_login", used_client.session)
 
     def test_a_provider_sign_up_with_a_confirmed_address_is_signed_in(self):
         payload = {
