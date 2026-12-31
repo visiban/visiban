@@ -1,5 +1,6 @@
 import { useEffect, useId, useImperativeHandle, useRef, type Ref } from "react";
 import type { EffectiveBoardMember } from "../../types";
+import { filesToTake, textOfHtml } from "./cardPaste";
 import MentionTextarea from "./MentionTextarea";
 
 export interface MarkdownSourceHandle {
@@ -65,11 +66,30 @@ export default function MarkdownSourceField({
     if (next !== latest.current.value) latest.current.onChange(next);
   }, [removedIds]);
 
-  const takeFiles = (e: React.ClipboardEvent | React.DragEvent, data: DataTransfer) => {
-    if (!readOnly && insertFiles(Array.from(data.files ?? []))) e.preventDefault();
+  // The shared rule (`filesToTake`): a file beside text is not uploaded, and the text is what lands.
+  const take = (e: React.ClipboardEvent | React.DragEvent, data: DataTransfer, dropped: boolean) => {
+    if (readOnly) return;
+    const files = filesToTake(data);
+    if (files.length) {
+      if (insertFiles(files)) e.preventDefault();
+      return;
+    }
+    if (!data.files?.length) return;
+    // Pasted plain text is the browser's own paste. A drop is put in here, because the sheet takes a
+    // drop that carries files, and so is text that came only as HTML, which a text field ignores.
+    const plain = data.getData("text/plain");
+    if (plain && !dropped) return;
+    const text = plain || textOfHtml(data.getData("text/html")).trim();
+    const el = field();
+    if (!text || !el) return;
+    e.preventDefault();
+    const { selectionStart: from, selectionEnd: to } = el;
+    const before = latest.current.value.slice(0, from) + text;
+    latest.current.onChange(before + latest.current.value.slice(to));
+    setTimeout(() => el.setSelectionRange(before.length, before.length), 0);
   };
   return (
-    <div ref={rootRef} role="presentation" onPaste={(e) => takeFiles(e, e.clipboardData)} onDrop={(e) => takeFiles(e, e.dataTransfer)}>
+    <div ref={rootRef} role="presentation" onPaste={(e) => take(e, e.clipboardData, false)} onDrop={(e) => take(e, e.dataTransfer, true)}>
       {/* Read-only, the host says why; "you're editing" would contradict it. */}
       {!readOnly && (
         <p id={noteId} data-testid="markdown-source-note" className={`text-xs text-fg-secondary ${noteClassName}`}>

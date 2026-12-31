@@ -281,3 +281,32 @@ describe("a role change while a description is edited (#3662)", () => {
     expect(screen.queryByTestId("markdown-source-note")).toBeNull();
   });
 });
+
+// #3662: closing the tab ends this tab's storage, so the kept copy cannot cover a save that then fails.
+describe("leaving the page while the description is being saved (#3662)", () => {
+  const leave = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("asks until the save has landed, then no longer", async () => {
+    const { onSave, settle } = pendingSaves();
+    const { user } = await typed({ onSave });
+    expect(leave()).toBe(true);
+    await press(user, "Save");
+    expect(onSave).toHaveBeenCalledWith("old new");
+    expect(leave()).toBe(true);
+    await act(async () => { settle[0].resolve(); });
+    await waitFor(() => expect(box()).toBeNull());
+    expect(leave()).toBe(false);
+  });
+
+  it("asks again after the save was refused", async () => {
+    const { onSave, settle } = pendingSaves();
+    const { user } = await typed({ onSave });
+    await press(user, "Save");
+    await act(async () => { settle[0].reject(refused(500)); });
+    expect(leave()).toBe(true);
+  });
+});

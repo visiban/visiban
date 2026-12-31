@@ -24,7 +24,7 @@ import { ATTACHMENT_SRC, richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import MarkdownSourceField from "./MarkdownSourceField";
-import { editorWouldLose, pasteAsMarkdown, pasteDropsImages, PASTED_IMAGES_NOTE, spellOutPastedHtml } from "./markdownFidelity";
+import { editorWouldLose, LiteralText, pasteAsMarkdown, pasteLeftOutNote, spellOutPastedHtml } from "./markdownFidelity";
 import { useMountedRef } from "../../hooks/useMountedRef";
 import { InlineConfirm } from "../Page";
 import { forgetKeptDraft, readKeptDraft, registerDescriptionDraftGuard, writeKeptDraft } from "./descriptionDraftGuard";
@@ -715,7 +715,7 @@ export default function RichTextEditor({
   const [source, setSourceState] = useState<string | null>(null);
   const sourceTextRef = useRef<string | null>(null);
   const sourceCaretRef = useRef<number | null>(null);
-  const [imagesLeftOut, setImagesLeftOut] = useState(false); // by the last paste
+  const [pasteNote, setPasteNote] = useState<string | null>(null); // what the last paste left out
   // #3662: the text of a save on its way, and the reason the last one failed. The editor stays open for both.
   const [saving, setSaving] = useState(false);
   const savingTextRef = useRef<string | null>(null);
@@ -785,10 +785,12 @@ export default function RichTextEditor({
       // refuses description links.
       StarterKit.configure({
         underline: false,
+        text: false, // LiteralText below
         link: demoMode ? false : { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
       }),
       // An `attachment:` image survives an edit, and the Image button and a paste put one there (#3268).
       AttachmentImage.configure({ resolveRef }),
+      LiteralText,
       TextStyle,
       // Editing view shows each stored color through the same per-theme adjustment as
       // view mode, as a decoration only; the stored hex is untouched (#2099).
@@ -818,7 +820,7 @@ export default function RichTextEditor({
         const drag = event as DragEvent;
         return (!view.dragging && takePaste(drag.dataTransfer, view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos)) || tookFiles(handleDrop(drag));
       },
-      transformPastedHTML: spellOutPastedHtml,
+      transformPastedHTML: (html) => spellOutPastedHtml(html, editorRef.current),
     },
     onUpdate: ({ editor: ed }) => {
       const now = new Set<number>();
@@ -863,12 +865,12 @@ export default function RichTextEditor({
     latestDraftRef.current = text;
   };
   function tookFiles(took: boolean): boolean {
-    if (took) setImagesLeftOut(false);
+    if (took) setPasteNote(null);
     return took;
   }
   function takePaste(data: DataTransfer | null, at?: number): boolean {
-    setImagesLeftOut(pasteDropsImages(data));
     const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
+    setPasteNote(pasteLeftOutNote(editorRef.current, data, at, !!pasted));
     if (!pasted) return false;
     sourceCaretRef.current = pasted.caret;
     setLinkOpen(false);
@@ -952,7 +954,7 @@ export default function RichTextEditor({
     setRestoredDraft(false);
     setRestoredOverChange(false);
     setSource(null);
-    setImagesLeftOut(false);
+    setPasteNote(null);
     setSaveError(null);
     if (draftKey) forgetKeptDraft(draftKey);
     // A save can land after the person has moved on to another field (#3662): that focus is theirs.
@@ -1079,14 +1081,16 @@ export default function RichTextEditor({
   useEffect(() => {
     if (!draftKey || !isEditing) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!wouldDrop()) return;
+      // Also while that text is being saved (#3662), unlike the exits above: a closed tab takes its
+      // kept copy with it, and the save can still fail.
+      if (exitingRef.current || !isDirty()) return;
       e.preventDefault();
       // Older browsers show the prompt only when returnValue is set.
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [draftKey, isEditing, wouldDrop]);
+  }, [draftKey, isEditing, isDirty]);
 
   // An unmount no exit could ask about (browser Back, an in-app route change, a session that ended): keep the draft for
   // this tab instead of dropping it. An exit that went through Discard, Save or Cancel has set
@@ -1533,8 +1537,8 @@ export default function RichTextEditor({
         </div>
       )}
 
-      <p role="status" data-testid="description-paste-note" className={imagesLeftOut && !locked ? "pt-1 text-xs text-fg-secondary" : "sr-only"}>
-        {imagesLeftOut && !locked ? PASTED_IMAGES_NOTE : null}
+      <p role="status" data-testid="description-paste-note" className={pasteNote && !locked ? "pt-1 text-xs text-fg-secondary" : "sr-only"}>
+        {locked ? null : pasteNote}
       </p>
 
       {/* Always mounted, so a failure is announced (#3453). */}

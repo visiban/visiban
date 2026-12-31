@@ -1,5 +1,6 @@
-import type { Editor } from "@tiptap/react";
+import { Node as EditorNode, type Editor } from "@tiptap/react";
 import { DOMParser as SchemaParser, type Node as DocNode } from "@tiptap/pm/model";
+import { filesToTake } from "./cardPaste";
 
 /**
  * Whether the rich editor can hold a piece of Markdown without losing any of it (#3661).
@@ -145,6 +146,68 @@ export function pasteDropsImages(data: DataTransfer | null): boolean {
   return [...bodyOf(html).querySelectorAll("img")].some((img) => !/^attachment:/.test(img.getAttribute("src") ?? "") && !img.closest("[role=checkbox]"));
 }
 
+/** Shown (and announced) when pasted plain text had indented lines: Markdown reads them as one paragraph. */
+export const PASTED_INDENT_NOTE = "Spaces at the start of the pasted lines were not kept. Paste into a code block to keep them.";
+
+/**
+ * Whether the editor, reading this plain text as Markdown, drops the indentation of its lines (#3661):
+ * `def f():` and an indented `return 1` under it are one paragraph to Markdown, which has no place for
+ * the spaces. Both renderings agree, so `editorWouldLose` cannot see it. Whether such text is prose or
+ * code is the person's call, so it is pasted as before and they are told.
+ */
+export function pasteDropsIndent(editor: Editor, data: DataTransfer | null, at?: number): boolean {
+  const md = internals(editor).parser?.md;
+  const plain = (data?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
+  // With HTML the editor reads that, and a file that is taken means no text is pasted at all.
+  if (!md || !plain.trim() || (data?.getData("text/html") ?? "").trim() || filesToTake(data).length) return false;
+  const target = at === undefined ? editor.state.selection.$from : editor.state.doc.resolve(at);
+  if (target.parent.type.spec.code) return false;
+  return md.parse(plain, {}).some((token) => token.type === "inline" && /\n(?: {2,}|\t)[ \t]*\S/.test(token.content));
+}
+
+/** The line under the editor after a paste: what it left out, or null. `asMarkdown`: it went to the Markdown field as it is. */
+export function pasteLeftOutNote(editor: Editor | null, data: DataTransfer | null, at: number | undefined, asMarkdown: boolean): string | null {
+  const notes = [
+    pasteDropsImages(data) ? PASTED_IMAGES_NOTE : null,
+    editor && !asMarkdown && pasteDropsIndent(editor, data, at) ? PASTED_INDENT_NOTE : null,
+  ].filter(Boolean);
+  return notes.length ? notes.join(" ") : null;
+}
+
+/** `&` where Markdown reads a character reference: `&copy;`, `&#169;`, `&#xA9;`. */
+const ENTITY_START = /&(?=(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi;
+
+/**
+ * The editors' text node, in place of StarterKit's (#3661). tiptap-markdown writes text with `<` and
+ * `>` escaped and leaves `&`, so `&copy;` typed or pasted as text was stored as it is and read back
+ * as the sign. An `&` that would start a character reference is written `&amp;`; any other stays.
+ */
+export const LiteralText = EditorNode.create({
+  name: "text",
+  group: "inline",
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: { text(text: string): void }, node: DocNode) {
+          state.text((node.text ?? "").replace(ENTITY_START, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+        },
+        parse: {},
+      },
+    };
+  },
+});
+
+/** Whether this editor's link mark keeps an address. Null without a link mark (the demo), where every link is text already. */
+function keptAddress(editor: Editor | null | undefined): ((href: string) => boolean) | null {
+  const link = editor?.extensionManager.extensions.find((extension) => extension.name === "link");
+  if (!link) return null;
+  const allowed = (link.options as { isAllowedUri?: (url: string, ctx: object) => boolean }).isAllowedUri;
+  return (href) => allowed?.(href, {}) ?? true;
+}
+
+/** Tags a browser shows as blocks and the editor's parser reads as part of the line. */
+const UNKNOWN_BLOCKS = "details, summary, dt, legend, main, nav, center";
+
 const cellCount = (table: HTMLTableElement) => [...table.rows].reduce((n, row) => n + row.cells.length, 0);
 const ORDINAL_OR_SIGN = /^(st|nd|rd|th|[™®©])$/i;
 
@@ -154,8 +217,15 @@ const ORDINAL_OR_SIGN = /^(st|nd|rd|th|[™®©])$/i;
  * only lays out a page (or holds the one cell copied from a spreadsheet) becomes a block per cell.
  * True when something changed.
  */
-function spellOut(body: HTMLElement): boolean {
+function spellOut(body: HTMLElement, keeps: ((href: string) => boolean) | null): boolean {
   let changed = false;
+  // "Title" and "Body" of a `<details>` ran together as one line.
+  for (const el of body.querySelectorAll(UNKNOWN_BLOCKS)) {
+    const block = document.createElement("div");
+    block.append(...el.childNodes);
+    el.replaceWith(block);
+    changed = true;
+  }
   for (const box of body.querySelectorAll("input[type=checkbox], [role=checkbox]")) {
     const checked = box.hasAttribute("checked") || box.getAttribute("aria-checked") === "true";
     const mark = checked ? "[x] " : "[ ] ";
@@ -185,14 +255,23 @@ function spellOut(body: HTMLElement): boolean {
     table.replaceWith(...blocks);
     changed = true;
   }
+  // A link the editor keeps no address for (`ftp:`, `tel:`, a relative one) had only its text pasted:
+  // the address is written after it. One inside the copied page (`#top`) or a script leads nowhere here.
+  for (const a of keeps ? body.querySelectorAll("a[href]") : []) {
+    const href = (a.getAttribute("href") ?? "").trim();
+    if (!href || /^(#|javascript:)/i.test(href) || keeps?.(href)) continue;
+    const text = (a.textContent ?? "").trim();
+    a.replaceWith(...a.childNodes, text === href ? "" : text ? ` (${href})` : href);
+    changed = true;
+  }
   return changed;
 }
 
 /** The editors' `transformPastedHTML`. What the editor itself copied is already in its own terms. */
-export function spellOutPastedHtml(html: string): string {
+export function spellOutPastedHtml(html: string, editor?: Editor | null): string {
   if (html.includes("data-pm-slice")) return html;
   const body = bodyOf(html);
-  return spellOut(body) ? body.innerHTML : html;
+  return spellOut(body, keptAddress(editor)) ? body.innerHTML : html;
 }
 
 /** A Markdown table; its first row is the header, which Markdown requires. */
@@ -212,7 +291,7 @@ function htmlTablesAsMarkdown(editor: Editor, html: string): string | null {
   const { serializer } = internals(editor);
   if (!serializer || !/<table/i.test(html)) return null;
   const body = bodyOf(html);
-  spellOut(body);
+  spellOut(body, keptAddress(editor));
   const parser = SchemaParser.fromSchema(editor.schema);
   const tables: string[] = [];
   for (const table of body.querySelectorAll("table")) {
@@ -268,9 +347,9 @@ export function pasteAsMarkdown(editor: Editor, data: DataTransfer | null, at?: 
   let text: string | null = parser.md.parse(plain, {}).some((t) => t.type === "table_open") ? plain : null;
   text ??= htmlTablesAsMarkdown(editor, html);
   if (!/<table/i.test(html)) text ??= tabbedAsMarkdown(plain);
-  // Files beside the text (a copied image and its name) are the upload's; a spreadsheet also adds a
-  // picture of its cells, and there the table wins.
-  if (text === null && !html && !data?.files?.length && editorWouldLose(editor, plain)) text = plain;
+  // Files that are taken (`filesToTake`: a copied image and its name) are the upload's. A file beside
+  // text of its own, such as a spreadsheet's picture of its cells, is not, and the text is the paste.
+  if (text === null && !html && !filesToTake(data).length && editorWouldLose(editor, plain)) text = plain;
   if (text === null) return null;
   const tokens = parser.md.parse(text, {});
   const point = editor.schema.text(PASTE_POINT);

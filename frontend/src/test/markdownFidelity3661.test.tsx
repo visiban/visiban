@@ -216,6 +216,8 @@ describe("pasting Markdown the editor cannot keep (#3661)", () => {
     ["checkboxes", '<ul><li><input type="checkbox" checked> done</li><li><input type="checkbox"> open</li></ul>', "- \\[x\\] done\n- \\[ \\] open"],
     ["raised and lowered text", '<p>2<sup>10</sup>, x<sup>n + 1</sup>, H<sub>2</sub>O, 3<span style="vertical-align:super">4</span></p>', "2^10, x^(n + 1), H_2O, 3^4"],
     ["an ordinal and a reference mark", '<p>1<sup>st</sup> fact<sup><a href="https://x.example">[1]</a></sup></p>', "1st fact[\\[1\\]](https://x.example)"],
+    ["links whose address the editor cannot keep", '<p><a href="ftp://x.example/f">file</a>, <a href="tel:+15550100">call</a>, <a href="/boards/1">board</a>, <a href="https://x.example">ok</a>, <a href="ftp://y.example">ftp://y.example</a>, <a href="#top">top</a>, <a href="sms:1"><img src="https://x.example/a.png"></a></p>', "file (ftp://x.example/f), call (tel:+15550100), board (/boards/1), [ok](https://x.example), ftp://y.example, top, sms:1"],
+    ["a details block", "<details><summary>Title</summary>Body <b>text</b></details><dl><dt>Term</dt><dd>Meaning</dd></dl>", "Title\n\nBody **text**\n\nTerm\n\nMeaning"],
   ])("keeps the meaning of %s in the rich editor", async (_name, html, expected) => {
     const { user, onSave } = await openDescription("");
     fireEvent.paste(richBox()!, clipboard({ "text/plain": "x", "text/html": html }));
@@ -307,5 +309,118 @@ describe("the comment editor shares the rule (#3661)", () => {
     await waitFor(() => expect(richBox()).toHaveFocus());
     expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();
     expect(screen.queryByTestId(NOTE)).toBeNull();
+  });
+});
+
+// #3661: any mix of plain text, HTML and files, in each of the three fields a paste can land in.
+// One rule (`filesToTake` in cardPaste.ts): a file is uploaded only when the clipboard holds no text
+// of its own. The text used to be dropped and only the picture uploaded.
+describe("a clipboard that holds text and a file (#3661)", () => {
+  const SHEET = "<table><tr><td>Env</td><td>Owner</td></tr><tr><td>prod</td><td>ana</td></tr></table>";
+  const shot = () => [new File(["x"], "a.png", { type: "image/png" })];
+  // [name, clipboard, the text that must land; null when the file is what was copied]
+  const CASES: Array<[string, Record<string, string>, string | null]> = [
+    ["a file alone", {}, null],
+    ["a copied image and its <img>", { "text/html": '<img src="https://x.example/a.png" alt="s">' }, null],
+    ["a copied image, its <img> and its address", { "text/html": '<img src="https://x.example/a.png">', "text/plain": "https://x.example/a.png" }, null],
+    ["a copied file and its name", { "text/plain": "a.png" }, null],
+    ["spreadsheet cells and the picture of them", { "text/plain": "Env\tOwner\nprod\tana", "text/html": SHEET }, "prod"],
+    ["one spreadsheet cell and its picture", { "text/plain": "only", "text/html": "<table><tr><td>only</td></tr></table>" }, "only"],
+    ["a paragraph and a picture", { "text/plain": "Hello there", "text/html": "<p>Hello there</p>" }, "Hello there"],
+    ["HTML text alone and a picture", { "text/html": "<p>Hello there</p>" }, "Hello there"],
+    ["plain text alone and a picture", { "text/plain": "Hello there" }, "Hello there"],
+  ];
+  const upload = () => vi.fn<(file: File) => Promise<CardAttachment | null>>().mockResolvedValue(null);
+  const settle = () => act(async () => { await Promise.resolve(); });
+
+  it.each(CASES)("the toolbar editor: %s", async (_name, data, text) => {
+    const onUploadImage = upload();
+    await openDescription("", { onUploadImage });
+    fireEvent.paste(richBox()!, clipboard(data, shot()));
+    expect(onUploadImage).toHaveBeenCalledTimes(text === null ? 1 : 0);
+    const draft = screen.queryByRole<HTMLTextAreaElement>("combobox", { name: "Description, as Markdown" })?.value ?? (richBox()!.editor.storage.markdown.getMarkdown() as string);
+    if (text === null) expect(draft).toBe("");
+    else expect(draft).toContain(text);
+    await settle();
+  });
+
+  it.each(CASES)("the comment editor: %s", async (_name, data, text) => {
+    const onUploadImage = upload();
+    const onChange = vi.fn<(md: string) => void>();
+    render(<RichCommentEditor value="" onChange={onChange} ariaLabel="Add a comment" onUploadImage={onUploadImage} />);
+    fireEvent.paste(richBox()!, clipboard(data, shot()));
+    expect(onUploadImage).toHaveBeenCalledTimes(text === null ? 1 : 0);
+    if (text === null) expect(onChange).not.toHaveBeenCalled();
+    else expect(onChange.mock.lastCall?.[0]).toContain(text);
+    await settle();
+  });
+
+  it.each(CASES)("the Markdown field: %s", async (_name, data, text) => {
+    const onUploadImage = upload();
+    await openDescription(TABLE, { onUploadImage });
+    // False when the field stopped the browser's own paste, which is what puts plain text in.
+    const leftToBrowser = fireEvent.paste(sourceBox(), clipboard(data, shot()));
+    expect(onUploadImage).toHaveBeenCalledTimes(text === null ? 1 : 0);
+    if (text === null) expect(leftToBrowser).toBe(false);
+    else if (data["text/plain"]) expect(leftToBrowser).toBe(true);
+    else expect(sourceBox().value).toContain(text);
+    await settle();
+  });
+
+  it("puts dropped text into the Markdown field at the cursor: the sheet would take the drop for its file", async () => {
+    const onUploadImage = upload();
+    await openDescription(TABLE, { onUploadImage });
+    sourceBox().setSelectionRange(0, 0);
+    const taken = fireEvent.drop(sourceBox(), { dataTransfer: clipboard({ "text/plain": "Hello there ", "text/html": "<p>Hello there</p>" }, shot()).clipboardData });
+    expect(taken).toBe(false);
+    expect(sourceBox()).toHaveValue(`Hello there ${TABLE}`);
+    expect(onUploadImage).not.toHaveBeenCalled();
+  });
+});
+
+describe("pasted text the editor reads differently (#3661)", () => {
+  it("says when the indentation of pasted lines was not kept, and not when it was", async () => {
+    await openDescription("");
+    const note = screen.getByTestId("description-paste-note");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "def f():\r\n  return 1" }));
+    expect(note).toHaveTextContent("Spaces at the start of the pasted lines were not kept. Paste into a code block to keep them.");
+    // A list item's own continuation, indented code and HTML are kept as they are.
+    const kept: Array<Record<string, string>> = [{ "text/plain": "- a\n  b" }, { "text/plain": "a\n\n    b\n      c" }, { "text/plain": "a\n  b", "text/html": "<p>a<br>&nbsp; b</p>" }];
+    for (const data of kept) {
+      fireEvent.paste(richBox()!, clipboard(data));
+      expect(note).toBeEmptyDOMElement();
+    }
+    act(() => { richBox()!.editor.chain().clearContent().toggleCodeBlock().run(); });
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "def f():\n  return 1" }));
+    expect(note).toBeEmptyDOMElement();
+    expect(richBox()!.editor.storage.markdown.getMarkdown()).toBe("```\ndef f():\n  return 1\n```");
+  });
+
+  it("says so in a comment too, beside the note about images", () => {
+    render(<RichCommentEditor value="" onChange={vi.fn()} ariaLabel="Add a comment" />);
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "if x:\n\treturn" }));
+    expect(screen.getByTestId("rich-comment-paste-note")).toHaveTextContent("Spaces at the start of the pasted lines were not kept.");
+  });
+
+  it("stores typed text that looks like a character reference so it reads back as typed", async () => {
+    const { user, onSave } = await openDescription("");
+    await waitFor(() => expect(richBox()).toHaveFocus());
+    await user.keyboard("&copy; &amp; &#169; &#xA9; AT&T a&b; <3");
+    const editor = richBox()!.editor;
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const stored = "&amp;copy; &amp;amp; &amp;#169; &amp;#xA9; AT&T a&b; &lt;3";
+    expect(onSave).toHaveBeenCalledWith(stored);
+    // ...and that text opens in the toolbar editor, showing what was typed.
+    expect(editorWouldLose(editor, stored)).toBe(false);
+    act(() => { editor.commands.setContent(stored); });
+    expect(editor.getText()).toBe("&copy; &amp; &#169; &#xA9; AT&T a&b; <3");
+    expect(editor.storage.markdown.getMarkdown()).toBe(stored);
+  });
+
+  it("keeps a pasted reference as text in a comment, and a real sign as the sign", () => {
+    const onChange = vi.fn<(md: string) => void>();
+    render(<RichCommentEditor value="" onChange={onChange} ariaLabel="Add a comment" />);
+    fireEvent.paste(richBox()!, clipboard({ "text/html": "<p>Write &amp;copy; for &copy;</p>" }));
+    expect(onChange).toHaveBeenLastCalledWith("Write &amp;copy; for ©");
   });
 });

@@ -8,8 +8,9 @@ import { buildMentionExtension, mentionSuggestionKey } from "./RichTextEditor";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { ATTACHMENT_SRC } from "../../utils/richComment";
 import { isImeComposing } from "../../utils/imeComposition";
+import { filesToTake } from "./cardPaste";
 import MarkdownSourceField, { type MarkdownSourceHandle } from "./MarkdownSourceField";
-import { editorWouldLose, pasteAsMarkdown, pasteDropsImages, PASTED_IMAGES_NOTE, spellOutPastedHtml } from "./markdownFidelity";
+import { editorWouldLose, LiteralText, pasteAsMarkdown, pasteLeftOutNote, spellOutPastedHtml } from "./markdownFidelity";
 
 /**
  * The rich comment editor (#2896, #3268): the composer and the edit form. Markdown out, with
@@ -166,8 +167,9 @@ export function useInlineMedia(
     uploadedNote,
     insertFiles,
     // Returning true prevents the default, which tells the sheet's drop handler not to add them too.
-    handlePaste: (event: ClipboardEvent) => insertFilesRef.current(Array.from(event.clipboardData?.files ?? [])),
-    handleDrop: (event: DragEvent, at?: number) => insertFilesRef.current(Array.from(event.dataTransfer?.files ?? []), at),
+    // `filesToTake`: a file beside text is not taken, so the text is pasted and not dropped for a picture of it (#3661).
+    handlePaste: (event: ClipboardEvent) => insertFilesRef.current(filesToTake(event.clipboardData)),
+    handleDrop: (event: DragEvent, at?: number) => insertFilesRef.current(filesToTake(event.dataTransfer), at),
   };
 }
 
@@ -337,14 +339,14 @@ export default function RichCommentEditor({
   const inSourceRef = useRef(false);
   const openSource = (next: { caret: number | null } | null) => { inSourceRef.current = next !== null; setSource(next); };
   const emit = (md: string) => { emittedRef.current = md; onChange(md); };
-  const [imagesLeftOut, setImagesLeftOut] = useState(false); // by the last paste
+  const [pasteNote, setPasteNote] = useState<string | null>(null); // what the last paste left out
   const tookFiles = (took: boolean): boolean => {
-    if (took) setImagesLeftOut(false);
+    if (took) setPasteNote(null);
     return took;
   };
   const takePaste = (data: DataTransfer | null, at?: number): boolean => {
-    setImagesLeftOut(pasteDropsImages(data));
     const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
+    setPasteNote(pasteLeftOutNote(editorRef.current, data, at, !!pasted));
     if (!pasted) return false;
     setLinkOpen(false);
     openSource({ caret: pasted.caret });
@@ -358,9 +360,11 @@ export default function RichCommentEditor({
     extensions: [
       StarterKit.configure({
         underline: false,
+        text: false, // LiteralText below
         // No autolink: a URL typed or pasted as text stays text; links come from the Link button.
         link: { autolink: false, linkOnPaste: false, openOnClick: false, isAllowedUri: (url) => isAllowedLink(url) },
       }),
+      LiteralText,
       Placeholder.configure({ placeholder }),
       Markdown.configure({ html: false, transformPastedText: true, transformCopiedText: false }),
       buildMentionExtension(membersRef, placeholder, mentionJustClosedRef),
@@ -396,7 +400,7 @@ export default function RichCommentEditor({
       },
       // A table goes first (#3661): a spreadsheet's clipboard also holds a picture of the cells.
       handlePaste: (_view, event) => takePaste(event.clipboardData) || tookFiles(handlePaste(event)),
-      transformPastedHTML: spellOutPastedHtml,
+      transformPastedHTML: (html) => spellOutPastedHtml(html, editorRef.current),
       // #3297: the image goes where it was dropped, not at the cursor.
       handleDrop: (view, event) => {
         const drag = event as DragEvent;
@@ -432,7 +436,7 @@ export default function RichCommentEditor({
     if (!lossy) refocusRef.current = document.activeElement instanceof HTMLTextAreaElement && !!rootRef.current?.contains(document.activeElement);
     openSource(lossy ? { caret: opening && autoFocus ? value.length : null } : null);
     if (value === emittedRef.current) return;
-    setImagesLeftOut(false);
+    setPasteNote(null);
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
     pendingRef.current = [];
@@ -485,8 +489,8 @@ export default function RichCommentEditor({
           )}
         </div>
       )}
-      <p role="status" data-testid="rich-comment-paste-note" className={imagesLeftOut ? `text-xs text-fg-secondary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
-        {imagesLeftOut ? PASTED_IMAGES_NOTE : null}
+      <p role="status" data-testid="rich-comment-paste-note" className={pasteNote ? `text-xs text-fg-secondary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
+        {pasteNote}
       </p>
       {/* #3297: an inline upload in flight shows here, always mounted so it is announced. */}
       <p role="status" aria-live="polite" data-testid="rich-comment-uploading" className={uploadingCount > 0 ? `text-xs text-fg-tertiary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>

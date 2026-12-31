@@ -41,7 +41,7 @@ Every exit that can ask asks first; the few that cannot are listed at the end of
 | The **Comments and history** or **Children** tab, or the parent chip that opens **Children** | Asks the same question |
 | Activity drawer, Archived view or **Open full history** | Asks the same question |
 | Another card | Asks the same question |
-| Reload, close the browser tab, or leave the site | The browser asks whether to leave the page |
+| Reload, close the browser tab, or leave the site | The browser asks whether to leave the page, also while a save is still in progress |
 | Anything that leaves without a chance to ask | Your draft is kept for this browser tab |
 
 **Yes, but:**
@@ -125,14 +125,21 @@ Type markdown directly; no toolbar needed. Pasted markdown is parsed automatical
 - **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there. Deleting an image there leaves its file under **Links and files**.
 - **Pasting it:** a Markdown table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor.
 - **Pasting a table from a web page or a spreadsheet:** it is turned into a Markdown table, in the same field. The first row becomes the header, and a merged cell keeps its text in its first place. A single copied cell is pasted as text.
+- **Pasting text that comes with a picture of it:** a spreadsheet copies its cells as text and also as an image. The text is what is pasted, and the picture is not uploaded. An image or a file copied on its own, with no text besides its name or address, is uploaded as before.
 
 Some other things on a web page have no place in the toolbar editor, so they are pasted as text you can see:
 
 - A checkbox becomes `[x]` or `[ ]`.
 - Raised and lowered text gets a sign: 2<sup>10</sup> becomes `2^10`, and H<sub>2</sub>O becomes `H_2O`.
+- A link to anything other than an `http`, `https` or `mailto` address keeps its text, followed by the address: `call (tel:+15550100)`. A link to a place inside the page it was copied from (`#top`) keeps only its text.
+- A collapsible section (`<details>`) becomes its title and its text, each in its own paragraph.
 - Images are left out, because a description only shows images attached to the card. A line under the editor says so.
 
-A paste into the Markdown field itself is always plain text, so a table copied from a spreadsheet keeps its tabs there.
+Pasted plain text is read as Markdown, and Markdown joins lines into a paragraph and drops the spaces at the start of each. When pasted lines were indented, such as code, a line under the editor says the spaces were not kept; paste into a code block to keep them.
+
+Text that looks like an HTML character reference, such as `&copy;`, stays as you typed or pasted it and does not turn into ©. In the stored Markdown it is written `&amp;copy;`.
+
+A paste into the Markdown field itself is always plain text, so a table copied from a spreadsheet keeps its tabs there. The picture a spreadsheet copies with its cells is not uploaded there either.
 
 The description goes back to the toolbar editor the next time you open it once that content is gone. The comment editor works the same way.
 
