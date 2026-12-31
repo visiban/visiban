@@ -30,6 +30,7 @@ vi.mock('../hooks/useGroupSocket', () => ({
 vi.mock('../api/groups', () => ({
   getGroup: vi.fn(), getGroupMembers: vi.fn(), getGroupMembersPaged: vi.fn(), getSubgroups: vi.fn(), getGroupBoards: vi.fn(),
   getGroupDescendantBoardsPaged: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   createGroupBoard: vi.fn(), removeGroupMember: vi.fn(), updateGroupMemberRole: vi.fn(), updateGroup: vi.fn(),
   setGroupHealthStatus: vi.fn(), getGroupHealthHistory: vi.fn(), deleteGroup: vi.fn(),
   listInviteLinks: vi.fn().mockResolvedValue([]), createInviteLink: vi.fn(), revokeInviteLink: vi.fn(),

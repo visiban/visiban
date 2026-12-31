@@ -184,7 +184,7 @@ const SG_TEXT_BUTTON = "max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 flex i
 export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggled }: Props) {
   const { id } = useParams<{ id: string }>();
   const groupId = Number(id);
-  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups, loading: shellLoading, loadFailed: shellLoadFailed } = useShellNavData();
+  const { addBoard: shellAddBoard, removeBoard: shellRemoveBoard, addGroup: shellAddGroup, removeGroup: shellRemoveGroup, groups: shellGroups, loading: shellLoading } = useShellNavData();
   const dropUnreadableBoard = useDropUnreadableBoard(user.id);
   const dropUnreadableGroup = useDropUnreadableGroup();
   const navigate = useNavigate();
@@ -2594,10 +2594,9 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       >
         <GroupDeleteImpact
           groupId={groupId}
-          // `subgroup_count` is direct subgroups only; deeper ones come from the shell's group
-          // list, so no number is stated until that list has loaded.
-          subgroupCount={descendantCount === 0 && group?.subgroup_count === 0 ? 0
-            : shellLoading || shellLoadFailed || descendantCount === 0 ? null : descendantCount}
+          isSubgroup={group?.parent != null}
+          hasSubgroups={(group?.subgroup_count ?? 0) > 0 || subgroups.length > 0}
+          mayLoseAccess={user.can_access_all_content !== true}
         />
         <div className="mb-5">
           <label htmlFor="group-delete-confirm" className="text-fg-tertiary text-sm block mb-1">Type the group&apos;s name to confirm.</label>

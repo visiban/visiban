@@ -74,6 +74,7 @@ vi.mock('../api/groups', () => ({
   getSubgroups: vi.fn(),
   getGroupBoards: vi.fn(),
   getGroupDescendantBoardsPaged: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   createGroupBoard: vi.fn(),
   removeGroupMember: vi.fn(),
   updateGroupMemberRole: vi.fn(),
@@ -118,7 +119,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { transferGroupOwnership, getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel } from '../api/groups'
+import { transferGroupOwnership, getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel, listAllGroups } from '../api/groups'
 import { importBoard } from '../api/boards'
 import { getSiteConfig } from '../api/auth'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
@@ -1027,24 +1028,22 @@ describe('GroupDetail', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
-  // #3669: what the dialog counts, as wired from the page. The wording itself is
+  // #3669: what the page passes to the dialog. The wording and counting are
   // covered in groupDeleteImpact3669.test.tsx.
-  it.each([
-    ['its subgroups and the subtree\'s boards', 1, [{ ...fakeGroup, id: 99, name: 'Child', parent: fakeGroup.id }], 'This permanently deletes the group and its 1 subgroup.'],
-    ['no subgroup number when only the direct count is known', 2, [], 'This permanently deletes the group and its subgroups.'],
-  ])('the Delete group dialog states %s (#3669)', async (_name, subgroupCount, subs, first) => {
-    mockGetGroup.mockResolvedValue({ ...fakeGroup, subgroup_count: subgroupCount })
+  it('the Delete group dialog says boards are kept and names the subgroups (#3669)', async () => {
+    mockGetGroup.mockResolvedValue({ ...fakeGroup, subgroup_count: 2 })
     mockGetGroupMembers.mockResolvedValue([{ id: 1, user: fakeUser, role: 'admin', joined_at: '' }])
-    mockGetSubgroups.mockResolvedValue(subs)
+    mockGetSubgroups.mockResolvedValue([])
     mockGetGroupBoards.mockResolvedValue([])
     mockGetGroupDescendantBoards.mockResolvedValue({ count: 2, offset: 0, page_size: 1, results: [] })
+    vi.mocked(listAllGroups).mockResolvedValueOnce([{ ...fakeGroup, id: 98, parent: fakeGroup.id }, { ...fakeGroup, id: 99, parent: 98 }])
     renderGroupDetail()
 
     await openGroupSettings('Danger zone')
     fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(/The 2 boards in the group and its subgroups are not deleted/)).toBeInTheDocument()
-    expect(within(dialog).getByText(first, { exact: false })).toBeInTheDocument()
+    expect(await within(dialog).findByText('This permanently deletes the group and its 2 subgroups.')).toBeInTheDocument()
     expect(within(dialog).queryByText(/all its boards/)).not.toBeInTheDocument()
   })
 
