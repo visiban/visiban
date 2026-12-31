@@ -119,6 +119,7 @@ function dispatch(e: KeyboardEvent): void {
  *   16 — a one-time "Moved here" note (MovedHereNote, #3127): dismisses it; below every open menu, drawer and dialog, above the view toggle
  *   15 — view-toggle navigation (analytics → summary → board)
  *   14 — Children mode grid on the board (ChildrenModeView, #2370): leaves the grid, below the View menu's 25
+ *   13 — a column header's quick filter (ColumnFilterChip, #3174, #3652): clears it; false while focus is in a menu, dialog or field
  *   12 — focus mode (single-swimlane focus — above selection-clear, below view-toggle)
  *   10 — selection state (multi-card selection)
  *    0 — page-level navigation (board → referrer, group → referrer)

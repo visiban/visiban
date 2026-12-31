@@ -18,6 +18,8 @@ export interface ColumnStats {
   hardWip?: boolean;
   entryText?: string | null;
   entryUnmet?: number;
+  /** The header's marker is a button that shows the unmet cards (#3652). */
+  entryShowable?: boolean;
   /** The header draws sub-columns, or the column has checks: the tooltip says what they are (#3260). */
   showsSubColumns?: boolean;
   hasChecks?: boolean;
@@ -44,7 +46,10 @@ export function columnTooltipLines(s: ColumnStats): string[] {
   if (overWip) lines.push(s.hardWip ? "WIP hard limit, no override possible" : "Over WIP limit");
   if (overWeight) lines.push("Over weight budget");
   if (s.entryText) lines.push(s.entryText);
-  if (s.entryText && (s.entryUnmet ?? 0) > 0) lines.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them`);
+  if (s.entryText && (s.entryUnmet ?? 0) > 0) {
+    const show = s.entryShowable ? `. Select the marker to show ${s.entryUnmet === 1 ? "it" : "them"}` : "";
+    lines.push(`${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them${show}`);
+  }
   if (s.canRename) lines.push("Click to rename");
   if (s.showsSubColumns) lines.push(SUB_COLUMNS_EXPLAINED);
   if (s.hasChecks) lines.push(CHECKS_EXPLAINED);

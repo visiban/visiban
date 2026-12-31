@@ -37,6 +37,7 @@ import { getSwimlaneHealthHistory, patchSwimlane, setSwimlaneHealthStatus } from
 import { stepOrder } from "../../utils/phoneReorder";
 import StalenessPill from "./StalenessPill";
 import ColumnStaleCountButton from "./ColumnStaleCountButton";
+import { entryUnmetShowLabel } from "../../utils/columnQuickFilter";
 import type { ColumnStaleCount } from "../../utils/columnStaleCount";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentBody from "./CommitmentBody";
@@ -76,6 +77,10 @@ interface Props {
   /** #3174: stale cards per column (server `is_stale`), the quick filter they open, and Show column rules. */
   staleCounts?: ReadonlyMap<number, ColumnStaleCount>;
   onShowColumnStale?: (columnId: number) => void;
+  /** #3652: "1 unmet" shows the column's unmet cards; again, clears it. */
+  onShowColumnUnmet?: (columnId: number) => void;
+  /** #3652: the first match of a column quick filter just turned on: its sub-column is switched to. */
+  reveal?: { cardId: number } | null;
   showColumnRules?: boolean;
   stale_warning_pct?: number;
   customFieldDefinitions?: CustomFieldDefinition[];
@@ -316,7 +321,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, staleCounts, onShowColumnStale, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
+  staleness_threshold_days, staleCounts, onShowColumnStale, onShowColumnUnmet, reveal = null, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -356,6 +361,7 @@ export default function PhoneBoard({
   // Phone sub-column switcher (#2278): which sub-column of a split stage is shown. Chosen once per column
   // visit (#3086); `index` is null while there is no switcher to choose in.
   const [picked, setPicked] = useState<{ columnId: number; index: number | null } | null>(null);
+  const [seenReveal, setSeenReveal] = useState(reveal);
   // #2384: admin controls rest behind one "Column actions" / "Lane actions" disclosure so a 390px
   // board shows cards, not rows of buttons. Lanes track their own open state.
   const [columnActionsOpen, setColumnActionsOpen] = useState(false);
@@ -398,6 +404,7 @@ export default function PhoneBoard({
 
   const columnCards = cards.filter((c) => c.column === column.id);
   const count = columnCards.length;
+  const unmetCount = columnCards.filter((c) => !c.archived_at && entryUnmetByCard?.has(c.id)).length;
   // Show sub-columns off (#2531): no switcher and no sub-column filter, so every card in the stage shows,
   // as the grid's single unsplit cell does. The cards keep their sub-column; only the view changes.
   const subs = showSubColumns ? stageSubColumns(column) : [];
@@ -413,6 +420,16 @@ export default function PhoneBoard({
       ? Math.max(0, subs.findIndex((_, i) => holds.some((c) => cardSubColumnIndex(c, column) === i)))
       : null;
     setPicked({ columnId: column.id, index: subIndex });
+  }
+  // #3652: a column quick filter's first match may sit in another sub-column: switch to it, so the card is on
+  // screen and the switcher says where it is. Stored during render, so it is drawn in the same commit.
+  if (reveal !== seenReveal) {
+    setSeenReveal(reveal);
+    const target = subs.length > 0 ? columnCards.find((c) => c.id === reveal?.cardId) : undefined;
+    if (target) {
+      subIndex = cardSubColumnIndex(target, column);
+      setPicked({ columnId: column.id, index: subIndex });
+    }
   }
   const activeSub = subs.length > 0 ? Math.min(subIndex ?? 0, subs.length - 1) : -1;
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
@@ -629,6 +646,18 @@ export default function PhoneBoard({
           {/* #3056: the column's own threshold, icon only; the 24px pill sits in a 44px hit area. */}
           {staleCounts?.get(column.id) && (
             <ColumnStaleCountButton phone columnName={column.name} count={staleCounts.get(column.id)!} onShow={onShowColumnStale ? () => onShowColumnStale(column.id) : undefined} />
+          )}
+          {unmetCount > 0 && onShowColumnUnmet && (
+            <button
+              type="button"
+              data-testid="phone-column-unmet"
+              data-focus-group={`column-${column.id}`}
+              aria-label={entryUnmetShowLabel(column.name, unmetCount)}
+              onClick={() => onShowColumnUnmet(column.id)}
+              className="shrink-0 inline-flex items-center rounded min-h-11 min-w-11 px-2 text-xs font-medium tabular-nums text-warning-on-tint hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              {unmetCount} unmet
+            </button>
           )}
           {(isAdmin || showColumnRules) && staleness_threshold_days !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
             <StalenessPill

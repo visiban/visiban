@@ -1342,3 +1342,29 @@ describe('PhoneBoard threshold pill follows the column-rules rule (#3174)', () =
     expect(screen.queryByTestId('column-stale-pill')).not.toBeInTheDocument()
   })
 })
+
+describe('PhoneBoard unmet entry button (#3652)', () => {
+  it('shows "1 unmet" as a 44px button for the column on screen, and only while something is unmet', async () => {
+    const user = userEvent.setup()
+    const show = vi.fn()
+    setup({ entryUnmetByCard: new Map([[2, 1]]), onShowColumnUnmet: show })
+    const button = screen.getByRole('button', { name: "1 card in Prospect doesn't meet entry requirements. Show it" })
+    expect(button).toHaveTextContent('1 unmet')
+    expect(button.className).toContain('min-h-11')
+    await user.click(button)
+    expect(show).toHaveBeenCalledWith(1)
+    await user.click(screen.getByRole('tab', { name: /Qualified/ }))
+    expect(screen.queryByTestId('phone-column-unmet')).toBeNull()
+  })
+
+  it('switches a split column to the sub-column holding a revealed card', () => {
+    const columns = [col(1, 'Prospect', { sub_columns: [{ id: 1, uid: 's1', name: 'Doing', position: 0 }, { id: 2, uid: 's2', name: 'Done', position: 1 }] } as Partial<Column>)]
+    const cards = [card(1, 1, 1), card(2, 1, 1, { gates_passed: 1 })]
+    const base = { columns, swimlanes: [lane(1, 'North')], cards, boardId: 1, canEdit: true, filteredCardIds: null, collapsedSwimlaneIds: new Set<number>(), onToggleSwimlane: () => {}, selectedCardIds: new Set<number>(), onToggleCardSelection: () => {}, onCardClick: () => {} }
+    const { rerender } = render(<PhoneBoard {...base} />)
+    expect(screen.queryByText('Card 2')).toBeNull()
+    rerender(<PhoneBoard {...base} reveal={{ cardId: 2 }} />)
+    expect(screen.getByText('Card 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Done, 1 card' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})

@@ -26,6 +26,7 @@ import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
 import ColumnStaleCountButton from "./ColumnStaleCountButton";
+import { entryUnmetShowLabel } from "../../utils/columnQuickFilter";
 import { staleCountLabel, type ColumnStaleCount } from "../../utils/columnStaleCount";
 import { activeWipLimit } from "../../utils/wipLimit";
 import { LimitMark, WarningIcon, EntryModeGlyph } from "../Common/StatusIcons";
@@ -108,6 +109,8 @@ interface Props {
   staleCount?: ColumnStaleCount;
   /** #3174: selecting the stale count shows this column's stale cards at once. */
   onShowColumnStale?: () => void;
+  /** #3652: selecting the unmet marker shows this column's unmet cards; again, clears it. */
+  onShowColumnUnmet?: () => void;
   /** #3174: `resolveColumnRules` for a non-admin (View › Show column rules, or the board lock). Admins ignore it. */
   showColumnRules?: boolean;
   /** #2913: opens Board settings › Rules & limits at "Stale card threshold". Admins only. */
@@ -118,7 +121,7 @@ interface Props {
   tip?: { text: string; onDismiss: () => void };
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, wipEnforced = false, classOfServiceField, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onAddColumnAt, columnIndex, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, wipEnforced = false, classOfServiceField, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true, isCommitmentPoint = false, commitmentInProgress = 0, onOpenCommitmentSetting, boardStalenessDays, onOpenStalenessSetting, onShowStale, tip, staleCount, onShowColumnStale, onShowColumnUnmet, showColumnRules = false, onMoveColumn, canMoveLeft = false, canMoveRight = false }: Props) {
   // Which section Column settings opens on, or null when it is closed (#3115: the popover's "Edit policy" opens
   // Entering, the stale pill opens Limits & aging).
   const [editTab, setEditTab] = useState<ColumnSettingsSection | null>(null);
@@ -225,7 +228,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // entry rule is in both only where the marker is (admin, Show column rules on, or cards failing it).
   const tooltipId = `col-tip-${column.id}`;
   const policyDescId = `col-policy-desc-${column.id}`;
-  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet, showsSubColumns: subCells.length > 0, hasChecks: (column.tracks?.length ?? 0) > 0, canRename: isAdmin };
+  const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet, entryShowable: !!onShowColumnUnmet && entryUnmet > 0, showsSubColumns: subCells.length > 0, hasChecks: (column.tracks?.length ?? 0) > 0, canRename: isAdmin };
   // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
   const tooltipLines = columnTooltipLines(columnStats);
   const statSentence = columnStatSentence(columnStats);
@@ -772,19 +775,36 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
               </span>
             )}
-            {entryMarkerShown && entryLine && (
-              <span
-                aria-hidden="true"
-                data-testid="column-entry-line"
-                data-entry-mode={entryLine.mode}
-                className={`relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`}
-              >
-                <EntryModeGlyph mode={entryLine.mode} size={12} />
-                {entryUnmet > 0 && (
-                  <span data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-xs font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
-                )}
-              </span>
-            )}
+            {entryMarkerShown && entryLine && (() => {
+              const cls = `relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`;
+              const mark = (
+                <>
+                  <EntryModeGlyph mode={entryLine.mode} size={12} />
+                  {entryUnmet > 0 && (
+                    <span aria-hidden="true" data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-xs font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
+                  )}
+                </>
+              );
+              // #3652: with cards to show, the mark is a button. It stays 16px in the row (the name keeps its
+              // room); a coarse pointer's 44px target is a pseudo-element, so no height or width is added.
+              return entryUnmet > 0 && onShowColumnUnmet ? (
+                <button
+                  type="button"
+                  data-testid="column-entry-line"
+                  data-entry-mode={entryLine.mode}
+                  data-focus-key={`column-entry-${column.id}`}
+                  data-focus-group={`column-${column.id}`}
+                  aria-label={entryUnmetShowLabel(column.name, entryUnmet)}
+                  onClick={(e) => { e.stopPropagation(); onShowColumnUnmet(); }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className={`${cls} cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-4 [@media(pointer:coarse)]:before:content-['']`}
+                >
+                  {mark}
+                </button>
+              ) : (
+                <span aria-hidden="true" data-testid="column-entry-line" data-entry-mode={entryLine.mode} className={cls}>{mark}</span>
+              );
+            })()}
           </span>
           {/* Policy affordance (#1101). Visible at rest whenever the column has
               a policy, a recorded exception to hover-reveal (frontend/CLAUDE.md
