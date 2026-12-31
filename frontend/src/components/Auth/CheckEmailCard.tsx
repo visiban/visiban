@@ -35,7 +35,7 @@ export default function CheckEmailCard({ reason, email, hasInvite, onBack }: {
           We sent a link to <strong className="font-semibold text-fg [overflow-wrap:anywhere]">{email}</strong>. Open it to confirm your address, then sign in.
         </p>
       ) : (
-        <p>We sent a link to the address on your account. Open it, then sign in again.</p>
+        <p>If your account has an email address, we sent a link to it. Open it, then sign in again. If it has none, ask your admin.</p>
       )}
       {hasInvite && (
         <p className="mt-2">

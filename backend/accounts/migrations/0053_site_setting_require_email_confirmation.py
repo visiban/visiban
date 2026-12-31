@@ -7,7 +7,8 @@ def record_existing_installs_as_not_requiring(apps, schema_editor):
     """Store ``False`` on an install that is already in use (#3647).
 
     ``NULL`` means nobody has decided yet, and only a new install may keep it:
-    a later release step turns the requirement on for an install in that state.
+    only on such an install can a link the site admin asked for turn the
+    requirement on.
     An install that existed before this column must keep behaving as it does
     today, so its row is written here, and created when it is missing. "In use"
     is any account or any settings row; a database being set up for the first

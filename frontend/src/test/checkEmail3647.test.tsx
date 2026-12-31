@@ -81,7 +81,7 @@ describe('the sign-in page when an address has to be confirmed (#3647)', () => {
   it('refused by email: resends to the typed address, and Back returns to a cleared form', async () => {
     await signIn('ada@example.com')
     expect(await screen.findByRole('heading', { name: 'Confirm your email to sign in' })).toHaveFocus()
-    expect(screen.getByText('We sent a link to the address on your account. Open it, then sign in again.')).toBeInTheDocument()
+    expect(screen.getByText('If your account has an email address, we sent a link to it. Open it, then sign in again. If it has none, ask your admin.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument()
     expect(screen.queryByText(INVITE)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
