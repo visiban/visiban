@@ -784,7 +784,7 @@ const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, thresho
   const days = cellAgeDays(cell, row, now);
   const stale = isCellStale(cell, days, threshold);
   const lock = cellLocks(cell);
-  const label = cellLabel({ dimension, cell, days, stale, owner: ownerName, blocksColumn, card: row.title });
+  const label = cellLabel({ dimension, cell, days, stale, ownerInitials, owner: ownerName, blocksColumn, card: row.title });
   const muted = cell.resolution === "done" || cell.resolution === "not_applicable";
   return (
     <div
@@ -800,6 +800,9 @@ const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, thresho
         <span className="min-w-0 break-words">{cellStateName(cell)}</span>
         {lock && <MatrixLock />}
       </p>
+      {/* #3313: the spaces separate the visible words for axe and other name checks, which join text nodes as they
+          are. A flex container draws none of them. */}
+      {" "}
       <p className="text-xs flex items-center gap-2 mt-0.5">
         {cell.lane_rule ? (
           <span className="text-fg-muted">Lane rule</span>
@@ -808,6 +811,7 @@ const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, thresho
         ) : (
           <span className="text-fg-muted">{ageText(days)}</span>
         )}
+        {" "}
         {cellShowsOwner(cell) && !cell.lane_rule && (
           <span className="text-fg-secondary">{ownerInitials ?? "Unassigned"}</span>
         )}

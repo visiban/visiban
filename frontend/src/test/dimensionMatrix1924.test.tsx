@@ -189,12 +189,12 @@ describe('dimensionMatrix utils (#1924)', () => {
 
   it('names a cell in the spec order and never says "satisfied" or "No owner"', () => {
     const row = page().rows[0]
-    const label = cellLabel({ dimension: 'Security review', cell: row.dimensions['11'], days: 20, stale: true, owner: null, blocksColumn: 'Demo', card: 'Fix login' })
-    expect(label).toBe('Security review, In review, open, 20 days, stale, Unassigned, blocks entry to Demo, Fix login')
-    const na = cellLabel({ dimension: 'Technical fit', cell: page().rows[1].dimensions['12'], days: 1, stale: false, owner: null, blocksColumn: null, card: 'Add SSO' })
-    expect(na).toBe('Technical fit, Not applicable, lane rule, Add SSO')
-    const done = cellLabel({ dimension: 'Technical fit', cell: row.dimensions['12'], days: 0, stale: false, owner: 'Priya', blocksColumn: null, card: 'Fix login' })
-    expect(done).toBe('Technical fit, Approved, done, today, Fix login')
+    const label = cellLabel({ dimension: 'Security review', cell: row.dimensions['11'], days: 20, stale: true, ownerInitials: null, owner: null, blocksColumn: 'Demo', card: 'Fix login' })
+    expect(label).toBe('Security review, In review, 20 d, Unassigned, open, 20 days, stale, blocks entry to Demo, Fix login')
+    const na = cellLabel({ dimension: 'Technical fit', cell: page().rows[1].dimensions['12'], days: 1, stale: false, ownerInitials: null, owner: null, blocksColumn: null, card: 'Add SSO' })
+    expect(na).toBe('Technical fit, Not applicable, Lane rule, Add SSO')
+    const done = cellLabel({ dimension: 'Technical fit', cell: row.dimensions['12'], days: 0, stale: false, ownerInitials: 'P', owner: 'Priya', blocksColumn: null, card: 'Fix login' })
+    expect(done).toBe('Technical fit, Approved, Today, done, Fix login')
     expect(`${label}${na}${done}`).not.toMatch(/satisfied|No owner/)
   })
 
@@ -284,7 +284,7 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.getByTestId('matrix-header-12')).toHaveTextContent('No entry requirement')
     expect(screen.queryByText('Notes')).toBeNull()
     expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Showing 2 of 60 cards')
-    const cell = screen.getByRole('gridcell', { name: /^Security review, In review, open, 20 days, stale, Priya Raman, blocks entry to Demo, Fix login$/ })
+    const cell = screen.getByRole('gridcell', { name: /^Security review, In review, 20 d, PR, open, 20 days, stale, Priya Raman, blocks entry to Demo, Fix login$/ })
     expect(cell).toHaveTextContent('PR')
     expect(within(cell).getByTestId('matrix-lock')).toBeInTheDocument()
     expect(screen.getByText('1 needs attention')).toBeInTheDocument()
@@ -292,9 +292,9 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(screen.getByText('Sitting 30 d')).toBeInTheDocument()
     expect(screen.getByText('4 children')).toBeInTheDocument()
     // Not set reads its age from column entry; done hides the owner.
-    const unset = screen.getByRole('gridcell', { name: 'Security review, Not set, 3 days, Unassigned, Add SSO' })
+    const unset = screen.getByRole('gridcell', { name: 'Security review, Not set, 3 d, Unassigned, 3 days, Add SSO' })
     expect(unset).toHaveTextContent('Unassigned')
-    expect(screen.getByRole('gridcell', { name: 'Technical fit, Approved, done, today, Fix login' })).not.toHaveTextContent('Unassigned')
+    expect(screen.getByRole('gridcell', { name: 'Technical fit, Approved, Today, done, Fix login' })).not.toHaveTextContent('Unassigned')
     // Column grouping is the default: group header rows carry the not-ready note.
     const groups = screen.getAllByTestId('matrix-group-row')
     expect(groups[0]).toHaveTextContent('Build · 1 card')
@@ -302,9 +302,22 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(document.body.textContent).not.toMatch(/satisfied|No owner/)
   })
 
+  it('names every cell with its visible text, in order (WCAG 2.5.3, #3313)', async () => {
+    renderMatrix()
+    await screen.findByRole('gridcell', { name: /^Security review, In review/ })
+    // Punctuation and spacing do not count, as in axe's label-content-name-mismatch.
+    const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    const cells = screen.getAllByTestId('matrix-cell')
+    expect(cells.length).toBeGreaterThan(1)
+    for (const cell of cells) {
+      // `textContent` joins text nodes with nothing between them, so this also pins the spaces in the markup.
+      expect(words(cell.getAttribute('aria-label')!)).toContain(words(cell.textContent!))
+    }
+  })
+
   it('renders a lane-rule cell as not applicable with "Lane rule" in place of the age', async () => {
     renderMatrix()
-    const cell = await screen.findByRole('gridcell', { name: 'Technical fit, Not applicable, lane rule, Add SSO' })
+    const cell = await screen.findByRole('gridcell', { name: 'Technical fit, Not applicable, Lane rule, Add SSO' })
     expect(cell).toHaveAttribute('data-resolution', 'not_applicable')
     expect(cell).toHaveTextContent('Not applicable')
     expect(cell).toHaveTextContent('Lane rule')
@@ -489,7 +502,7 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.keyDown(first, { key: 'ArrowRight' })
     expect(document.activeElement).toHaveAttribute('data-c', '1')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
-    expect(document.activeElement).toHaveAccessibleName('Security review, Not set, 3 days, Unassigned, Add SSO')
+    expect(document.activeElement).toHaveAccessibleName('Security review, Not set, 3 d, Unassigned, 3 days, Add SSO')
     fireEvent.keyDown(document.activeElement!, { key: 'End' })
     expect(document.activeElement).toHaveAttribute('data-c', '2')
     expect(document.activeElement).toHaveAttribute('tabindex', '0')

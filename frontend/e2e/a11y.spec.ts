@@ -808,6 +808,21 @@ test.describe('a11y: dimension matrix sort button (#3308)', () => {
       }
     })
   }
+  // #3313: each cell's name contains its visible text (state, age, owner initials), so the whole grid is scanned.
+  for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['narrow', { width: 700, height: 800 }]] as const) {
+    test(`matrix grid keeps its visible text in the names, ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD_FULL, custom_field_definitions: [DIM] } as unknown as typeof BOARD_FULL)
+      await page.route(/\/api\/v1\/boards\/\d+\/dimension-matrix\/\?/, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matrixPage) }))
+      await page.goto(`/boards/${BOARD_FULL.id}?layout=matrix`)
+      await expect(page.getByTestId('matrix-cell').first()).toBeVisible({ timeout: 30_000 })
+      await settleAnimations(page)
+      const results = await new AxeBuilder({ page }).include('[role="grid"]').withRules(['label-content-name-mismatch']).analyze()
+      expect(results.violations.map((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
+    })
+  }
 })
 
 // #1387: Relations view, map and list. A node's name is its visible text and its relations are the description, so the
