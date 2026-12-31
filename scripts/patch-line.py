@@ -1268,14 +1268,14 @@ def _self_test() -> int:
         "compatible (2)\n  cal 2026.3 -> 2027.1\n  e 1.0 -> 1.4\n"
         "added (1)\n  extra 1\nremoved (1)\n  gone 1"))
     npm = lambda **pins: json.dumps({"packages": {"": {"version": "1"}, **{  # noqa: E731
-        f"node_modules/{n.replace('__', '/node_modules/')}": {"version": v.lstrip("+"), **({"dev": True} if v.startswith("+") else {})}
+        f"node_modules/{n.replace('__', '/node_modules/')}": {"version": v.lstrip("+?"), **({"dev": True} if v.startswith("+") else {"devOptional": True} if v.startswith("?") else {})}
         for n, v in pins.items()}}})
-    report = npm_lock_report(npm(a="1.0.0", b__a="1.0.0", z="0.1.0", gone="1.0.0", t="+1.0.0", moved="+1.0.0"),
-                             npm(a="2.0.0", b__a="1.1.0", z="0.2.0", new="1.0.0", t="+2.0.0", moved="1.0.0"))
+    report = npm_lock_report(npm(a="1.0.0", b__a="1.0.0", z="0.1.0", gone="1.0.0", t="+1.0.0", moved="+1.0.0", opt="?1.0.0"),
+                             npm(a="2.0.0", b__a="1.1.0", z="0.2.0", new="1.0.0", t="+2.0.0", moved="1.0.0", opt="?1.1.0"))
     check("frontend changes are listed by path, shipped and development-only apart", report == (
         "frontend, shipped\nMAJOR (1)\n  a 1.0.0 -> 2.0.0\nminor of a 0.x version (1)\n  z 0.1.0 -> 0.2.0\n"
         "compatible (1)\n  b/node_modules/a 1.0.0 -> 1.1.0\nadded (2)\n  moved 1.0.0\n  new 1.0.0\nremoved (1)\n  gone 1.0.0\n"
-        "frontend, development-only\nMAJOR (1)\n  t 1.0.0 -> 2.0.0\nminor of a 0.x version (0)\ncompatible (0)\n"
+        "frontend, development-only\nMAJOR (1)\n  t 1.0.0 -> 2.0.0\nminor of a 0.x version (0)\ncompatible (1)\n  opt 1.0.0 -> 1.1.0\n"
         "added (0)\nremoved (1)\n  moved 1.0.0"))
 
     def refused(lock: str, ci: str) -> str:

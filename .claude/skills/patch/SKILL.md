@@ -168,21 +168,51 @@ its worktree, and check what it holds against the chosen list.
 5. **Migrations.** A backported migration depends only on migrations that the line has, never on `main`'s.
    It must also be idempotent: `main` has the same change under another name, and an install that upgrades
    later runs both. Test that path, from the patch to `main`, and check for a second leaf node.
-6. **Update dependencies.** Frontend: in `frontend/`, drop what ships from the lock and let npm resolve it
+6. **Update dependencies.** Frontend: from the worktree root, drop what ships from the lock and let npm resolve it
    again within `package.json`. Development-only entries stay and keep their versions. `npm update` is not
    this: it moves development tools, with `--omit=dev` too, and `npm update <names>` can leave two copies of
    a package that must be single.
 
    ```bash
+   (
+   cd frontend
    node -e 'const fs = require("fs"), file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
    for (const [path, p] of Object.entries(lock.packages)) if (path && !p.dev && !p.devOptional) delete lock.packages[path];
    fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");'
    npm install --package-lock-only --ignore-scripts
+   )
    ```
 
    For a development-only package that the user agreed to, `npm update <name> --package-lock-only`. Never
    move `@playwright/test` away from the version of the Playwright image in the line's `.gitlab-ci.yml`:
    the browsers in that image only work with their own version.
+
+   A shipped package can cross a major version here too, because a newer version of a package that uses it
+   asks for the new one. It shows as a `MAJOR` or `minor of a 0.x version` row under `frontend, shipped` in
+   the report below. **Name the package that asks for it** (the lock entry whose `dependencies` or
+   `peerDependencies` has the new range) **and ask the user.** A major goes in only for an advisory. To hold
+   it back, give the old lock entries back to the package that asks, to the moved package, and to what either
+   depends on that moved or went away with them, and let npm resolve again. For example, on the v1.2.1 lock
+   a newer `hast-util-to-jsx-runtime` asks for `style-to-object` 2:
+
+   ```bash
+   (
+   cd frontend
+   node -e 'const fs = require("fs"), {execFileSync} = require("child_process"), [tag, ...names] = process.argv.slice(1);
+   const old = JSON.parse(execFileSync("git", ["show", tag + ":frontend/package-lock.json"], {maxBuffer: 1 << 26}));
+   const file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
+   const named = ([path]) => names.includes(path.split("node_modules/").pop());
+   const kept = Object.entries(lock.packages).filter((e) => !named(e));
+   lock.packages = Object.fromEntries([...kept, ...Object.entries(old.packages).filter(named)]);
+   fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");' v<X.Y.(Z-1)> \
+     hast-util-to-jsx-runtime style-to-object style-to-js inline-style-parser
+   npm install --package-lock-only --ignore-scripts
+   )
+   ```
+
+   Then run the report again. A `@types/*` row that goes down a major while a nested copy of the same name is
+   listed under `removed` is that copy moving up, because nothing asks for the newer one anymore. It is types
+   only: do not hold it back or ask about it. The type checks below cover it.
 
    Backend: empty `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves
    every dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
