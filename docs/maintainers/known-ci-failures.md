@@ -566,7 +566,7 @@ remote and leave out what has nothing new since that commit, and print how much 
 - Open security issues, and anything whose date is in doubt, are always listed.
 - What the line's own release notes name counts as on the line, with or without a record. A later commit on
   `main`, a trailer for a part of a fix, or a security fix that the notes have only as an ordinary one brings it back.
-- A dependency fix counts as on the line when the lock files at its last stable tag have the same versions or newer ones.
+- A dependency fix counts as on the line when the lock files at its last stable tag have the same versions, newer ones of the same minor version, or the ones `main` has now.
 - The line that starts with `Check these against the code on the line` names what counts as on it but may not be there in
   full: the security text on `main` differs from the notes, or the issue was closed after the release.
 - The file is public. It holds no issue numbers, titles or reasons.

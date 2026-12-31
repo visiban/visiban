@@ -399,6 +399,9 @@ def issue_facts(numbers) -> dict[int, dict]:
     return out
 
 
+NO_TRACE = "no trace of it on the line"
+
+
 def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, dict],
                   ids: dict[str, str], line_ids: dict[str, str], noted: str = "") -> tuple[str, str]:
     """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`.
@@ -441,7 +444,7 @@ def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, di
         return CANNOT_TELL, f"{len(proof)} of {len(found)} commits are on the line"
     if named:
         return CANNOT_TELL, "a commit on the line names it, with no cherry-pick trailer or equal patch"
-    return NOT_ON_LINE, "no trace of it on the line"
+    return NOT_ON_LINE, NO_TRACE
 
 
 # ─── Dependency versions that the line already has ───────────────────────────
@@ -474,18 +477,21 @@ def lock_versions(name: str, text: str) -> dict[str, str]:
     return out
 
 
-def same_or_newer(version: str, wanted: str) -> bool:
-    """False when it cannot be told, also across major versions: a fix may be in 2.4 and in 3.1, but not in 3.0."""
+def same_or_newer(version: str, wanted: str, shipped: str | None = None) -> bool:
+    """False when it cannot be told, also for a newer minor version: a fix may be in 1.21.1 and not in a 1.22.0
+    that was cut before it. `shipped` is what main has now, which counts in any release series.
+    """
     if version == wanted:
         return True
-    if not all(re.fullmatch(r"\d+(?:\.\d+)*", v) for v in (version, wanted)) or is_major(wanted, version):
+    if not all(re.fullmatch(r"\d+(?:\.\d+)*", v) for v in (version, wanted)):
         return False
     have, want = ([int(n) for n in v.split(".")] for v in (version, wanted))
-    size = max(len(have), len(want))
-    return have + [0] * (size - len(have)) >= want + [0] * (size - len(want))
+    size = max(len(have), len(want), 2)
+    have, want = (v + [0] * (size - len(v)) for v in (have, want))
+    return have >= want and (have[:2] == want[:2] or version == shipped)
 
 
-def behind(before: dict[str, str], after: dict[str, str], line: dict[str, str]) -> str:
+def behind(before: dict[str, str], after: dict[str, str], line: dict[str, str], tip: dict[str, str]) -> str:
     """Why the line may lack what a change of a lock file did, or "" when it has all of it.
 
     Every copy of a changed package on the line counts, also one that main has at another path or removed.
@@ -501,42 +507,59 @@ def behind(before: dict[str, str], after: dict[str, str], line: dict[str, str]) 
             return f"the release has no {name} to compare with"
         for path, version in here.items():
             targets = [after[path]] if path in after else wanted
-            if not targets or not all(same_or_newer(version, t) for t in targets):
+            if not targets or not all(same_or_newer(version, t, tip.get(path)) for t in targets):
                 return f"the release has {name} {version}, and main {' and '.join(sorted(set(targets))) or 'removed it'}"
     return ""
 
 
-def lock_state(found: dict[str, dict], tag: str, tag_files: set[str]) -> tuple[bool, str]:
+def tip_versions(name: str, main: str) -> dict[str, str]:
+    """A lock file as main has it now. One that cannot be read vouches for no version."""
+    try:
+        return lock_versions(name, git("show", f"{main}:{name}", ok=(0, 128)))
+    except (Stop, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def lock_state(found: dict[str, dict], tag: str, main: str, tag_files: set[str]) -> tuple[bool, str]:
     """Whether `tag` has every version that these commits moved to, and the reason either way.
 
-    The reason is empty when the commits change shipped files other than lock files and their manifests.
+    Commits that also change other shipped files are never held. The reason then names one of those files
+    when the versions are there, and is empty when they are not.
     Versions at the tag are what was released, so no trailer or revert can say otherwise.
     """
     shipped = {sha: files for sha, c in found.items() if (files := [f for f in c["files"] if not _NOT_SHIPPED.match(f)])}
     in_dir = lambda name, other: name[:-len(Path(name).name)] + other  # noqa: E731
     locks = {sha: {f for f in files if _LOCK.fullmatch(f)} for sha, files in shipped.items()}
-    if not shipped or not all(f in locks[sha] or in_dir(f, _LOCK_OF.get(Path(f).name, "")) in locks[sha]
-                              for sha, files in shipped.items() for f in files):
+    if not any(locks.values()):
         return False, ""
+    others = sorted({f for sha, files in shipped.items() for f in files
+                     if f not in locks[sha] and in_dir(f, _LOCK_OF.get(Path(f).name, "")) not in locks[sha]})
     compared = False
     try:
         for sha, files in shipped.items():
-            for name in files:
+            for name in (f for f in files if f not in others):
                 # A part of the project that the release does not have at all has nothing to fix there.
                 if not any(f.startswith(in_dir(name, "")) for f in tag_files):
                     continue
                 before, after = (git("show", f"{rev}:{name}", ok=(0, 128)) for rev in (f"{sha}^", sha))
                 if name in locks[sha]:
-                    why = behind(*(lock_versions(name, text) for text in (before, after, git("show", f"{tag}:{name}", ok=(0, 128)))))
+                    why = behind(*(lock_versions(name, text) for text in (before, after, git("show", f"{tag}:{name}", ok=(0, 128)))),
+                                 tip_versions(name, main))
                     if why:
-                        return False, why
+                        return False, "" if others else why
                     compared = True
                 elif name.endswith("package.json") and len({json.dumps({k: v for k, v in json.loads(text).items() if k not in _DEPENDENCIES},
                                                                        sort_keys=True) for text in (before, after)}) > 1:
                     return False, f"{name} has changes other than dependencies"
     except (Stop, ValueError, AttributeError, TypeError) as exc:
-        return False, f"versions could not be compared: {exc}"
-    return compared, f"{tag} has these dependency versions or newer ones" if compared else ""
+        return False, "" if others else f"versions could not be compared: {exc}"
+    if not compared:
+        return False, ""
+    has = f"{tag} has these dependency versions or newer ones"
+    if others:
+        more = f" and {len(others) - 1} more file(s)" if len(others) > 1 else ""
+        return False, f"{has}, and the {'commit also changes' if len(shipped) == 1 else 'commits also change'} {others[0]}{more}"
+    return True, has
 
 
 # ─── What earlier patches had and passed over ────────────────────────────────
@@ -833,13 +856,19 @@ def collect(line: str) -> dict:
         state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids, noted)
         why += later
         if state != ON_LINE:
-            held, versions = lock_state(shas, prev, tag_files)
-            state, why = (ON_LINE, versions) if held else (state, why + (f". {versions[0].upper()}{versions[1:]}" if versions else ""))
+            held, versions = lock_state(shas, prev, main, tag_files)
+            if held:
+                state, why = ON_LINE, versions
+            elif versions.startswith(f"{prev} has ") and why.startswith(NO_TRACE):
+                why = versions + why[len(NO_TRACE):]  # the versions are a trace
+            elif versions:
+                why += f". {versions[0].upper()}{versions[1:]}"
         dismiss = group(shas)
         if dismiss == NO_SHIPPED_FILE and not (noted and state == ON_LINE) and any(s.startswith("label security") for s in c["signals"]):
             # The commit that fixes it may name no issue, so its test must not stand in for it.
             dismiss, state = None, CANNOT_TELL
-            why = "it has a security label and no commit that names it changes a shipped file, so the fix may name no issue"
+            why = ("it has a security label and no commit that names it changes a shipped file, so the fix may name no issue. "
+                   f"{why[0].upper()}{why[1:]}")
         is_open = c["number"] in open_issues
         # An open issue is listed whatever this says. With no commit on main there is nothing to patch, so it is not new.
         new = not record or c["new"] or not unseen.isdisjoint(shas) or (state != ON_LINE and bool(shas or not is_open) and (
@@ -1812,15 +1841,22 @@ def _self_test() -> int:
 
     check("a lock that cannot be read in full is refused", all(unreadable(*bad) for bad in (
         ("r.lock", ""), ("r.lock", "a==1\nb @ git+https://x\n"), ("package-lock.json", ""), ("package-lock.json", '{"packages": {}}'))))
-    check("equal and newer versions are enough", all(same_or_newer(*v) for v in (("1.2", "1.2"), ("1.10", "1.9"), ("1.2.0", "1.2"), ("1.2", "1.2.0"), ("1.2rc1", "1.2rc1"))))
+    check("equal versions and newer ones of a release series are enough", all(same_or_newer(*v) for v in (
+        ("1.2", "1.2"), ("1.2.10", "1.2.9"), ("1.2.0", "1.2"), ("1.2", "1.2.0"), ("1.2rc1", "1.2rc1"))))
+    check("a newer minor or major version is enough only when main has it now",
+          not any(same_or_newer(*v) for v in (("7.8.0", "7.7.1"), ("7.8.0", "7.7.1", "7.9.0"), ("0.9.0", "0.8.2"), ("8.0", "7.7")))
+          and all(same_or_newer(v, w, v) for v, w in (("7.8.0", "7.7.1"), ("8.0", "7.7")))
+          and not same_or_newer("7.6.0", "7.7.1", "7.6.0"))
     check("older ones, another major version and what is no plain number are not", not any(same_or_newer(*v) for v in (
-        ("1.9", "1.10"), ("1.2", "1.2.1"), ("3.0", "2.4"), ("1.3rc1", "1.2"), ("1.3", "1.2.post1"), ("2.0 and 1.0", "1.0"))))
+        ("1.2.9", "1.2.10"), ("1.2", "1.2.1"), ("3.0", "2.4"), ("1.2rc2", "1.2"), ("1.2.1", "1.2.post1"), ("2.0 and 1.0", "1.0"))))
     n, deep = "node_modules/p", "node_modules/q/node_modules/p"
-    check("a line with every changed version has the change", not any(behind({n: "1.0", "node_modules/z": "5"}, {n: "1.1", "node_modules/z": "5"}, on)
-                                                                     for on in ({n: "1.1"}, {n: "1.2", "node_modules/z": "4"}, {n: "1.1", deep: "1.1"})))
+    check("a line with every changed version has the change", not any(behind({n: "1.0", "node_modules/z": "5"}, {n: "1.1", "node_modules/z": "5"}, on, {})
+                                                                     for on in ({n: "1.1"}, {n: "1.1.3", "node_modules/z": "4"}, {n: "1.1", deep: "1.1"})))
+    check("a newer minor version of a package is behind, unless main has it",
+          behind({n: "1.0"}, {n: "1.1"}, {n: "1.2"}, {n: "1.3"}) != "" and behind({n: "1.0"}, {n: "1.1"}, {n: "1.2"}, {n: "1.2"}) == "")
     check("a line with an older copy, a copy that main removed, or none is behind", all((
-        behind({n: "1.0"}, {n: "1.1"}, {n: "1.0"}), behind({n: "1.0"}, {n: "1.1"}, {n: "1.1", deep: "1.0"}),
-        behind({n: "1.0"}, {}, {n: "1.0"}), behind({n: "1.0"}, {n: "1.1"}, {"node_modules/z": "1"}), behind({n: "1.0"}, {n: "1.0"}, {n: "1.0"}))))
+        behind({n: "1.0"}, {n: "1.1"}, {n: "1.0"}, {}), behind({n: "1.0"}, {n: "1.1"}, {n: "1.1", deep: "1.0"}, {}),
+        behind({n: "1.0"}, {}, {n: "1.0"}, {}), behind({n: "1.0"}, {n: "1.1"}, {"node_modules/z": "1"}, {}), behind({n: "1.0"}, {n: "1.0"}, {n: "1.0"}, {}))))
     at = datetime.datetime(2000, 1, 2, tzinfo=datetime.timezone.utc)
     part = [{**old, "whole": {"One hole", "Two"}, "at": at}]
     doubt = lambda texts=(), by=noted_in(old), **issue: to_check(part, by, at, list(texts), issue)  # noqa: E731

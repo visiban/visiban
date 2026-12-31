@@ -65,8 +65,8 @@ many candidates it leaves out, and why:
   not on `main` stops the run.
 - **On the line already**, by a cherry-pick trailer, an equal patch, the locked versions or **the line's own release
   notes**. The locked versions count when the commits change no shipped file but lock files and their manifests, and
-  the last stable tag has every version they moved to, or a newer one of the same major version. What cannot be read
-  or compared is listed. For the notes, the dated sections of its patches count as evidence, by the issue number in
+  the last stable tag has every version they moved to, or a newer one of the same minor version or one that `main` has
+  now. What cannot be read or compared is listed. For the notes, the dated sections of its patches count as evidence, by the issue number in
   parentheses at the end of an entry or after its bold title, advisory id, name of the changelog fragment or opening
   text. A number elsewhere in an entry is a mention, and an advisory in a sentence that says that it is unfixed or not
   relevant does not count. A commit that came to `main` after that release and names the issue brings it back. A

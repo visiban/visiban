@@ -532,6 +532,9 @@ g push -q origin later:main; tool candidates 9.8
 ok "a security-labeled issue with only a test commit cannot be judged" says "so the fix may name no issue"
 ok "it is listed as cannot tell" grep -q '#110' <<<"$(sed -n '/^## cannot tell/,/^## open/p' <<<"$OUT")"
 ok "and is not in a group that may be left out" silent "- #110 title of 110  ["
+g checkout -q -b part origin/release/9.8; echo part > "$R/part"; g add -A
+g commit -qm "test: a part" -m "(cherry picked from commit $(g rev-parse later), one part)"; g push -q origin part:release/9.8
+tool candidates 9.8; ok "the earlier reason stays with it" says "so the fix may name no issue. A cherry-pick trailer names it with a restriction"
 
 # ─── What earlier patches had and passed over ────────────────────────────────
 # Dates far ahead, so that v9.8.2 is newer than the fixture's main and older than what follows it.
@@ -630,18 +633,21 @@ bump() { # <message> <lock line> [file]  — on main after v9.8.2
   [ -z "${3:-}" ] || { mkdir -p "$(dirname "$R/$3")"; echo '{"packages":{"node_modules/p":{"version":"1.0.0"}}}' > "$R/$3"; }
   g add -A; dated 2099-02-01 commit -qm "$1"; g push -q origin later:main; g checkout -q main
 }
-new; on_line; mkdir -p "$R/backend"; echo 'a==1.2' > "$R/backend/requirements.lock"; released "Something else"
+new; on_line; mkdir -p "$R/backend"; echo 'a==1.2.1' > "$R/backend/requirements.lock"; released "Something else"
 bump "chore: a lock" "a==1.0"
-bump "fix(deps): a, CVE-2026-1001" "a==1.1"; bump "fix(deps): a, CVE-2026-1002" "a==1.2"
-bump "fix(deps): a, CVE-2026-1003" "a==1.3"; bump "fix(deps): a, CVE-2026-1004" "a==1.1" src/app.py
-bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1005" "a==1.1" frontend/package-lock.json
-bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1006" "a==1.1" sdk/package-lock.json
+bump "fix(deps): a, CVE-2026-1001" "a==1.2.0"; bump "fix(deps): a, CVE-2026-1002" "a==1.2.1"
+bump "fix(deps): a, CVE-2026-1003" "a==1.3"; bump "fix(deps): a, CVE-2026-1004" "a==1.2.0" src/app.py
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1008" "a==1.1"
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1005" "a==1.2.0" frontend/package-lock.json
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1006" "a==1.2.0" sdk/package-lock.json
 bump "fix(deps): a, CVE-2026-1007" "a @ git+https://x.invalid/a"; tool candidates 9.8
 ok "versions: a newer one on the line counts as the fix" no_row CVE-2026-1001
 ok "versions: so does an equal one" no_row CVE-2026-1002
 ok "versions: an older one does not" row CVE-2026-1003
-ok "versions: with both versions" says "The release has a 1.2, and main 1.3"
+ok "versions: with both versions" says "The release has a 1.2.1, and main 1.3"
+ok "versions: a newer minor version that main does not have now is listed" row CVE-2026-1008
 ok "versions: a commit that changes other shipped files is listed" row CVE-2026-1004
+ok "versions: with what is there and what else it changes" says "v9.8.2 has these dependency versions or newer ones, and the commit also changes src/app.py"
 ok "versions: so is one with a lock file that the release lacks" row CVE-2026-1005
 ok "versions: a part of the project that the release does not have needs nothing" no_row CVE-2026-1006
 ok "versions: a lock file that cannot be read is listed" row CVE-2026-1007
