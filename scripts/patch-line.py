@@ -342,12 +342,39 @@ def fragment_entries(text: str) -> list[str]:
     return entries(text if text.startswith("- ") else f"- {text}")
 
 
-# The issues that an entry is about, as in "(#12, #13)". One that it only mentions, "the rest is in #14", is not.
-_ABOUT = re.compile(r"\s*\((?:#\d+(?:,?\s+)?)+\)")
+# Issue numbers in parentheses, "(#12, #13)". They say what an entry is about only at its end or right after
+# its bold title. Anywhere else, "the rest (#14) comes later", they may be a mention.
+_NUMBERS = r"\s*\((?:#\d+(?:,?\s+)?)+\)"
+_ABOUT = re.compile(_NUMBERS)
+_ABOUT_ENTRY = re.compile(rf"^\*\*[^*]+\*\*(?:{_NUMBERS})+|(?:{_NUMBERS})+[\s.]*$")
+# A sentence that names an advisory and does not say that it is fixed.
+_UNFIXED_WORDS = (r"(?: \w+){0,2} (?:affect(?:ed|s)?|appl(?:y|icable)|fix(?:ed)?|patch(?:ed)?|address(?:ed)?|resolved?"
+                  r"|reach(?:ed|able)?|exploitable|vulnerable|included?|cover(?:ed)?)\b")
+_UNFIXED = re.compile(
+    r"\b(?:still|yet|un(?:fixed|affected|patched|resolved)|remain(?:s|ing)?|await(?:s|ing)?|pending|planned|accepted|but not"
+    r"|false positive|will be|waits? for)\b|\b(?:no|without an?)(?: \w+){0,2} (?:fix|patch|update|release)\b"
+    rf"|(?:\b(?:not|cannot)|n['\u2019]t){_UNFIXED_WORDS}", re.I)
+
+
+def unfixed_in(sentence: str) -> set[str]:
+    """The advisories of a sentence that says that they are not fixed, or do not matter."""
+    return {a.upper() for a in _ADVISORY.findall(sentence)} if _UNFIXED.search(sentence) else set()
+
+
+def sentences(entry: str) -> list[str]:
+    return re.split(r"(?<=[.;!?])\s+", entry.strip())
 
 
 def about(entry: str) -> set[int]:
-    return refs_in(" ".join(_ABOUT.findall(entry)))
+    """The issues that an entry of the release notes says it fixes."""
+    found = " ".join(m[0] for m in _ABOUT_ENTRY.finditer(entry))
+    return set() if unfixed_in(sentences(entry)[-1]) else refs_in(found)
+
+
+def advisories(found: list[str]) -> set[str]:
+    """The advisories that the entries name, without those that any of them calls unfixed."""
+    unfixed = set().union(*(unfixed_in(s) for e in found for s in sentences(e)))
+    return {a.upper() for e in found for a in _ADVISORY.findall(e)} - unfixed
 
 
 def plain(entry: str) -> str:
@@ -507,7 +534,7 @@ def released_notes(line: str, prev: str, main: str, record: dict[str, str] | Non
         out.append({"version": version, "numbers": set().union(*map(about, found), *map(refs_in, fragments)),
                     "security": set().union(*map(about, security_entries(text)),
                                             *(refs_in(f) for f in fragments if f.endswith(".security.md"))),
-                    "names": fragments | {a.upper() for e in found for a in _ADVISORY.findall(e)},
+                    "names": fragments | advisories(found),
                     "texts": set(map(opening, found)), "later": set(git("rev-list", main, f"^{cut}").split())})
     return out
 
@@ -1618,8 +1645,18 @@ def _self_test() -> int:
         {b: {"subject": "s", "body": f"(cherry picked from commit {a}, one part)"}},
         {b: hand, d: {"subject": "s", "body": f"This reverts commit {b}."}},
         {b: pick, d: {"subject": 'Revert "fix: x"', "body": ""}})] == [CANNOT_TELL] * 3)
-    check("an entry is about the numbers in parentheses, not those that it mentions", about(
-        "Drags (#5, #6). More (#7 #8) in #9, (see #10)") == {5, 6, 7, 8})
+    check("an entry is about the numbers that end it or follow its bold title", [about(e) for e in (
+        "Drags (#5, #6)", "Drags (#7 #8) (#9).", "**Upgraded x** (#5). What you may notice: - a", "**Drags** again (#5) and (#6)")]
+        == [{5, 6}, {7, 8, 9}, {5}, {6}])
+    check("not about those that it mentions", not any(map(about, (
+        "Drags. The rest (#5) comes later", "The rest is in #5", "Drags (see #5)", "**Drags** and **drops** (#5) are open"))))
+    unfixed = ("The image still has CVE-2026-1111, which has no fix yet", "CVE-2026-1111 does not affect this image",
+               "Visiban isn\u2019t affected by CVE-2026-1111", "CVE-2026-1111 is not yet fixed", "Unaffected: CVE-2026-1111")
+    check("an advisory that the notes call unfixed or harmless is not one that they fix", not any(advisories([e]) for e in unfixed)
+          and not any(about(e + " (#5)") for e in unfixed) and not advisories(["Fixes CVE-2026-1111 in one image", unfixed[0]]))
+    check("another sentence does not take a fix away", advisories(
+        ["Fixes CVE-2026-2222; the image still has CVE-2026-1111.", "Fixes ghsa-aaaa-bbbb-cccc. Compose installs are not affected"])
+        == {"CVE-2026-2222", "GHSA-AAAA-BBBB-CCCC"} and about("A file over the limit is refused; a small one is not affected (#5)") == {5})
     old = {"version": "9.8.1", "numbers": {5, 7}, "security": {7}, "names": {"changelog.d/x.fixed.md"}, "texts": {"One", "Two"}, "later": {b}}
     hit = lambda *args, security=False: in_notes([old], *args, security)[0] != ""  # noqa: E731
     check("a candidate is in the notes by number, fragment name or all of its text", [

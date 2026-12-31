@@ -590,6 +590,12 @@ ok "notes: a fragment that was withdrawn does not" row "#107"
 
 new; on_line; released "Something else, and the rest is tracked in #107"; tool candidates 9.8
 ok "notes: an issue that they only mention is listed" row "#107"
+new; on_line; released "Part of it is gone, the rest (#107) comes later"; tool candidates 9.8
+ok "notes: also one in parentheses before the end of an entry" row "#107"
+new; on_line; released "**Drags again** (#107). What you may notice: nothing"; tool candidates 9.8
+ok "notes: a number after the bold title of an entry counts" no_row "#107"
+new; on_line; released "The image still has CVE-2026-0001, which has no fix yet"; tool candidates 9.8
+ok "notes: an advisory that they call unfixed is listed" row CVE-2026-0001
 new; on_line; HEADING=Fixed released "An error is gone (#101)" "Drags again (#107)"; tool candidates 9.8
 ok "notes: a security fix that they name only as an ordinary one is listed" row "#101"
 ok "notes: with the reason" says "but not as a security fix, which it is on main"
