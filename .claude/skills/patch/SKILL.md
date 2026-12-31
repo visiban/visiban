@@ -63,14 +63,27 @@ many candidates it leaves out, and why:
   that reached `main` later and names the issue brings it back, and so does a security issue that was closed or
   labeled since, or a security issue that no commit names. A record that is malformed or names a commit that is
   not on `main` stops the run.
-- **On the line already**, by a cherry-pick trailer, an equal patch or **the line's own release notes**. The
-  dated sections of its patches count as evidence, by the issue number in parentheses at the end of an entry or after its
-  bold title, advisory id, name of the changelog fragment or opening text. A number elsewhere in an entry is a mention, and
-  an advisory in a sentence that says that it is unfixed or not relevant does not count. A commit that came to `main` after that release and names the issue brings it back. A
-  trailer that says that only a part came, or a revert on the line, outweighs the notes, and so does a
-  security fragment on `main` for an issue that the notes have only as an ordinary fix. The notes say that an
-  issue was fixed, not that every commit under it came along: without a record, a commit that came to `main`
-  before the release commit was made counts as part of it.
+- **On the line already**, by a cherry-pick trailer, an equal patch, the locked versions or **the line's own release
+  notes**. The locked versions count when the commits change no shipped file but lock files and their manifests, and
+  the last stable tag has every version they moved to, or a newer one of the same major version. What cannot be read
+  or compared is listed. For the notes, the dated sections of its patches count as evidence, by the issue number in
+  parentheses at the end of an entry or after its bold title, advisory id, name of the changelog fragment or opening
+  text. A number elsewhere in an entry is a mention, and an advisory in a sentence that says that it is unfixed or not
+  relevant does not count. A commit that came to `main` after that release and names the issue brings it back. A
+  trailer that says that only a part came, or a revert on the line, outweighs the notes, and so does a security
+  fragment on `main` for an issue that the notes have only as an ordinary fix. The notes say that an issue was fixed,
+  not that every commit under it came along: without a record, a commit that came to `main` before the release commit
+  was made counts as part of it.
+
+**The check line.** When the output has a line that starts with `Check these against the code on the line`, act on it. It
+names the issues that count as on the line, but not beyond doubt, with the reason:
+
+- `the security text on main differs from the release notes`: the text is often only reworded for the line, but `main` may
+  also have fixed more than the release did. Read both texts, then look for the difference in the code on the line.
+- `closed after the release`: normal for a security issue, which is closed when its advisory is published. It can also
+  mean that a later commit that names no issue finished the fix. Look for one.
+
+If a part is missing on the line, treat it as a candidate. **Tell the user what you checked and what you found.**
 
 Open security issues are always listed. `--all` lists the rest too, with the reason, and `--json` has it for
 each row. **Tell the user the counts.** Without a record for the line, everything that is not on it is listed, and
@@ -98,7 +111,7 @@ Each candidate has one of three states:
 |---|---|
 | `not on the line` | No trace of it there |
 | `cannot tell` | No commit names it, only some of its commits are there, a trailer says that only a part came, or a commit on the line names it without proof. **Look at the code on the line.** Never read this as "already there" |
-| `on the line` | Every commit is there, by cherry-pick trailer or equal patch |
+| `on the line` | Every commit is there by cherry-pick trailer or equal patch, the locked versions are, or the line's release notes name the fix. The notes do not prove that every commit came along; the check line names the doubtful ones |
 
 A row shows the commits that look like the fix, and those that brought it back, and counts the others that
 mention the issue. That is a guess from the subject, the files and the fragments, so check which ones are the fix

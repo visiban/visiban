@@ -444,6 +444,101 @@ def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, di
     return NOT_ON_LINE, "no trace of it on the line"
 
 
+# ─── Dependency versions that the line already has ───────────────────────────
+
+_LOCK = re.compile(r"(?:.*/)?(?:package-lock\.json|requirements[\w-]*\.lock)")
+# What a manifest asks for shows in the lock file next to it. A manifest without one cannot be judged.
+_LOCK_OF = {"package.json": "package-lock.json", "requirements.txt": "requirements.lock"}
+_DEPENDENCIES = {"dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides"}
+
+
+def lock_versions(name: str, text: str) -> dict[str, str]:
+    """Every package of a lock file -> its version. npm's are by install path. Stops on a line that is no pin."""
+    out: dict[str, str] = {}
+    if name.endswith(".json"):
+        for path, entry in npm_packages(text).items():
+            source = str(entry.get("resolved") or "")
+            # A copy from elsewhere may differ under the same number, so its source is a part of its version.
+            out[path] = str(entry["version"]) + ("" if source.startswith("https://registry.npmjs.org/") or not source else f" from {source}")
+    else:
+        for row in text.splitlines():
+            if row[:1].strip() and row[0] != "#":
+                pin = lock_pins(row)
+                if not pin:
+                    raise Stop(f"{name} has a line that is not a pinned version")
+                for package, version in pin.items():
+                    # Two pins of one package, for different platforms, are equal or cannot be compared.
+                    out[package] = f"{out[package]} and {version}" if package in out else version
+    if not out:
+        raise Stop(f"{name} has no versions in it")
+    return out
+
+
+def same_or_newer(version: str, wanted: str) -> bool:
+    """False when it cannot be told, also across major versions: a fix may be in 2.4 and in 3.1, but not in 3.0."""
+    if version == wanted:
+        return True
+    if not all(re.fullmatch(r"\d+(?:\.\d+)*", v) for v in (version, wanted)) or is_major(wanted, version):
+        return False
+    have, want = ([int(n) for n in v.split(".")] for v in (version, wanted))
+    size = max(len(have), len(want))
+    return have + [0] * (size - len(have)) >= want + [0] * (size - len(want))
+
+
+def behind(before: dict[str, str], after: dict[str, str], line: dict[str, str]) -> str:
+    """Why the line may lack what a change of a lock file did, or "" when it has all of it.
+
+    Every copy of a changed package on the line counts, also one that main has at another path or removed.
+    """
+    package = lambda path: path.rpartition("node_modules/")[2]  # noqa: E731
+    changed = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    if not changed:
+        return "a lock file changed without a change of version"
+    for name in sorted(set(map(package, changed))):
+        wanted = [after[p] for p in changed if package(p) == name and p in after]
+        here = {p: v for p, v in line.items() if package(p) == name}
+        if wanted and not here:
+            return f"the release has no {name} to compare with"
+        for path, version in here.items():
+            targets = [after[path]] if path in after else wanted
+            if not targets or not all(same_or_newer(version, t) for t in targets):
+                return f"the release has {name} {version}, and main {' and '.join(sorted(set(targets))) or 'removed it'}"
+    return ""
+
+
+def lock_state(found: dict[str, dict], tag: str, tag_files: set[str]) -> tuple[bool, str]:
+    """Whether `tag` has every version that these commits moved to, and the reason either way.
+
+    The reason is empty when the commits change shipped files other than lock files and their manifests.
+    Versions at the tag are what was released, so no trailer or revert can say otherwise.
+    """
+    shipped = {sha: files for sha, c in found.items() if (files := [f for f in c["files"] if not _NOT_SHIPPED.match(f)])}
+    in_dir = lambda name, other: name[:-len(Path(name).name)] + other  # noqa: E731
+    locks = {sha: {f for f in files if _LOCK.fullmatch(f)} for sha, files in shipped.items()}
+    if not shipped or not all(f in locks[sha] or in_dir(f, _LOCK_OF.get(Path(f).name, "")) in locks[sha]
+                              for sha, files in shipped.items() for f in files):
+        return False, ""
+    compared = False
+    try:
+        for sha, files in shipped.items():
+            for name in files:
+                # A part of the project that the release does not have at all has nothing to fix there.
+                if not any(f.startswith(in_dir(name, "")) for f in tag_files):
+                    continue
+                before, after = (git("show", f"{rev}:{name}", ok=(0, 128)) for rev in (f"{sha}^", sha))
+                if name in locks[sha]:
+                    why = behind(*(lock_versions(name, text) for text in (before, after, git("show", f"{tag}:{name}", ok=(0, 128)))))
+                    if why:
+                        return False, why
+                    compared = True
+                elif name.endswith("package.json") and len({json.dumps({k: v for k, v in json.loads(text).items() if k not in _DEPENDENCIES},
+                                                                       sort_keys=True) for text in (before, after)}) > 1:
+                    return False, f"{name} has changes other than dependencies"
+    except (Stop, ValueError, AttributeError, TypeError) as exc:
+        return False, f"versions could not be compared: {exc}"
+    return compared, f"{tag} has these dependency versions or newer ones" if compared else ""
+
+
 # ─── What earlier patches had and passed over ────────────────────────────────
 
 # On main: line -> its last patch, and the main commit that /patch judged for it. The repository
@@ -535,8 +630,12 @@ def released_notes(line: str, prev: str, main: str, record: dict[str, str] | Non
                     "security": set().union(*map(about, security_entries(text)),
                                             *(refs_in(f) for f in fragments if f.endswith(".security.md"))),
                     "names": fragments | advisories(found),
-                    "texts": set(map(opening, found)), "later": set(git("rev-list", main, f"^{cut}").split())})
+                    "texts": set(map(opening, found)), "whole": set(map(plain, found)), "at": commit_time(f"refs/tags/v{version}"), "later": set(git("rev-list", main, f"^{cut}").split())})
     return out
+
+
+def noted_in(note: dict) -> str:
+    return f"the {note['version']} release notes have it"
 
 
 def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], shas, security: bool) -> tuple[str, str]:
@@ -550,9 +649,28 @@ def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], 
         if text or number in n["numbers"]:
             but = "a commit came to main later" if not n["later"].isdisjoint(shas) else (
                 "not as a security fix, which it is on main" if security and not text and number not in n["security"] else "")
-            what = f"the {n['version']} release notes have it"
+            what = noted_in(n)
             return ("", f". T{what[1:]}, but {but}") if but else (what, "")
     return "", ""
+
+
+DIFFERS, CLOSED_LATER = "the security text on main differs from the release notes", "closed after the release"
+
+
+def to_check(notes: list[dict], by_notes: str, released: datetime.datetime, texts: list[str], issue: dict | None) -> list[str]:
+    """Why the evidence that a candidate is on the line may not cover all of it.
+
+    Such a candidate is not new, so it is not listed. It is not left out in silence either. `by_notes`
+    is the evidence when it is the release notes, and `texts` is what main says about a security fix.
+    """
+    out = []
+    if by_notes:
+        released = next(n["at"] for n in notes if by_notes == noted_in(n))
+        if not set().union(*(n["whole"] for n in notes)).issuperset(map(plain, texts)):
+            out.append(DIFFERS)
+    if issue and issue.get("state") == "closed" and (not issue.get("closed_at") or when(issue["closed_at"]) > released):
+        out.append(CLOSED_LATER)
+    return out
 
 
 def labeled_since(kind: str, item: dict, time: datetime.datetime) -> bool:
@@ -706,6 +824,7 @@ def collect(line: str) -> dict:
     named = {s: refs_in(on_main[s]["body"]) for c in found.values() for s in c["commits"] if s in on_main}
     facts = issue_facts({c["number"] for c in found.values() if c["number"]}.union(*named.values()))
     public = {n for n, issue in facts.items() if not issue["confidential"]}
+    tag_files, tagged = set(git("ls-tree", "-r", "--full-tree", "--name-only", prev).splitlines()), commit_time(f"refs/tags/{prev}")
     rows = []
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
@@ -713,6 +832,9 @@ def collect(line: str) -> dict:
                                 bool({"security changelog fragment", "Security entry in CHANGELOG.md"}.intersection(c["signals"])))
         state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids, noted)
         why += later
+        if state != ON_LINE:
+            held, versions = lock_state(shas, prev, tag_files)
+            state, why = (ON_LINE, versions) if held else (state, why + (f". {versions[0].upper()}{versions[1:]}" if versions else ""))
         dismiss = group(shas)
         if dismiss == NO_SHIPPED_FILE and not (noted and state == ON_LINE) and any(s.startswith("label security") for s in c["signals"]):
             # The commit that fixes it may name no issue, so its test must not stand in for it.
@@ -727,6 +849,8 @@ def collect(line: str) -> dict:
                "open": is_open, "new": new, "listed": listed, "passed_over": not listed and state != ON_LINE,
                "group": dismiss, "signals": sorted(c["signals"])}
         issue = facts.get(c["number"]) if c["number"] else None
+        row["check"] = to_check(notes, noted if why == noted else "", tagged, c["entries"] if key in security else [], issue
+                                ) if state == ON_LINE and not listed else []
         if c["number"] and (issue is None or issue["confidential"]):
             # Number only: no title, and no commit subject that would stand in for one.
             row["visibility"] = "confidential" if issue else "visibility unknown, treat as confidential"
@@ -776,7 +900,14 @@ def record_note(data: dict) -> str:
     else:
         out = f"There is no record of what an earlier patch of {line} was judged against, so what it passed over counts as new."
     done = sum(r["state"] == ON_LINE and not r["open"] for r in data["candidates"])
-    return f"{out} {done} more are on the line already, by its release notes, a cherry-pick trailer or an equal patch."
+    return f"{out} {done} more are on the line already, by its release notes, a cherry-pick trailer, an equal patch or its locked versions."
+
+
+def check_note(data: dict) -> list[str]:
+    """One line with the ids that count as on the line, but not beyond doubt. Numbers only, so none needs hiding."""
+    parts = [f"{' '.join(ids)} ({why})" for why in (DIFFERS, CLOSED_LATER)
+             if (ids := [r["id"] for r in data["candidates"] if why in r["check"]])]
+    return ["Check these against the code on the line. They count as on it, but it may lack a part of what main has: " + "; ".join(parts)] if parts else []
 
 
 def cmd_candidates(line: str, *flags: str) -> str:
@@ -792,7 +923,8 @@ def cmd_candidates(line: str, *flags: str) -> str:
            f"release/{line} {'at ' + data['release_branch'][:9] if data['release_branch'] else 'does not exist yet'}",
            f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision"
            + (", but not those marked as passed over or on the line." if everything else "."),
-           record_note(data) + (" --all lists those too." if not everything and len(rows) < len(data["candidates"]) else "")]
+           record_note(data) + (" --all lists those too." if not everything and len(rows) < len(data["candidates"]) else ""),
+           *check_note(data)]
 
     def label(r: dict) -> str:
         text = r["title"] or ("" if r["visibility"] == "public" else f"({r['visibility']})")
@@ -1194,7 +1326,7 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
         data = collect(line)
         # An open issue needs no patch until something on main can fix it. Without a record, nothing says when that came.
         rows = [r for r in data["candidates"] if r["new"] and r["state"] != ON_LINE]
-        note = f"\n{record_note(data)}\n{sum(r['open'] for r in data['candidates'])} security issue(s) are open."
+        note = "\n".join(["", record_note(data), *check_note(data), ""]) + f"{sum(r['open'] for r in data['candidates'])} security issue(s) are open."
         if not rows:
             return "done", (f"{prev} is finished and main has no {'new ' if data['record'] else ''}fix that the line lacks. Image and "
                             f"lock file scans are not part of this; /patch runs them{note}")
@@ -1664,6 +1796,38 @@ def _self_test() -> int:
         hit("#6", 6, ["One", "Three"], [a]), hit("#6", 6, [], [a]), hit("#5", 5, [], [a, b])] == [True] * 3 + [False] * 3)
     check("a security fix needs notes that have it as one, or its text", [hit(*args, [a], security=True) for args in (
         ("#7", 7, []), ("#5", 5, ["One"]), ("#5", 5, []), ("#5", 5, ["Three"]))] == [True, True, False, False])
+    lock = "# made by a tool\na==1.2 \\\n    --hash=x\nb==2.0 ; x\nb==1.0 ; y\n"
+    check("a requirements lock is read, with two pins of one package as one", lock_versions("r.lock", lock) == {"a": "1.2", "b": "2.0 and 1.0"})
+    npm_lock = json.dumps({"packages": {"": {"version": "9"}, "node_modules/a": {"version": "1.0.0", "resolved": "https://registry.npmjs.org/a"},
+                                        "node_modules/a/node_modules/b": {"version": "2.0.0", "resolved": "git+ssh://x"}}})
+    check("an npm lock is read by path, and a package from elsewhere has its source", lock_versions("x/package-lock.json", npm_lock) == {
+        "node_modules/a": "1.0.0", "node_modules/a/node_modules/b": "2.0.0 from git+ssh://x"})
+
+    def unreadable(name: str, text: str) -> bool:
+        try:
+            lock_versions(name, text)
+        except Stop:
+            return True
+        return False
+
+    check("a lock that cannot be read in full is refused", all(unreadable(*bad) for bad in (
+        ("r.lock", ""), ("r.lock", "a==1\nb @ git+https://x\n"), ("package-lock.json", ""), ("package-lock.json", '{"packages": {}}'))))
+    check("equal and newer versions are enough", all(same_or_newer(*v) for v in (("1.2", "1.2"), ("1.10", "1.9"), ("1.2.0", "1.2"), ("1.2", "1.2.0"), ("1.2rc1", "1.2rc1"))))
+    check("older ones, another major version and what is no plain number are not", not any(same_or_newer(*v) for v in (
+        ("1.9", "1.10"), ("1.2", "1.2.1"), ("3.0", "2.4"), ("1.3rc1", "1.2"), ("1.3", "1.2.post1"), ("2.0 and 1.0", "1.0"))))
+    n, deep = "node_modules/p", "node_modules/q/node_modules/p"
+    check("a line with every changed version has the change", not any(behind({n: "1.0", "node_modules/z": "5"}, {n: "1.1", "node_modules/z": "5"}, on)
+                                                                     for on in ({n: "1.1"}, {n: "1.2", "node_modules/z": "4"}, {n: "1.1", deep: "1.1"})))
+    check("a line with an older copy, a copy that main removed, or none is behind", all((
+        behind({n: "1.0"}, {n: "1.1"}, {n: "1.0"}), behind({n: "1.0"}, {n: "1.1"}, {n: "1.1", deep: "1.0"}),
+        behind({n: "1.0"}, {}, {n: "1.0"}), behind({n: "1.0"}, {n: "1.1"}, {"node_modules/z": "1"}), behind({n: "1.0"}, {n: "1.0"}, {n: "1.0"}))))
+    at = datetime.datetime(2000, 1, 2, tzinfo=datetime.timezone.utc)
+    part = [{**old, "whole": {"One hole", "Two"}, "at": at}]
+    doubt = lambda texts=(), by=noted_in(old), **issue: to_check(part, by, at, list(texts), issue)  # noqa: E731
+    check("a security text that the notes do not have in full is to be checked", [doubt(["One hole (#5)."]), doubt(["One hole, and a log (#5)"]),
+          doubt(["Another"], by="")] == [[], [DIFFERS], []])
+    check("so is an issue closed after the release, or closed with no date", [doubt(state="closed", closed_at=t) for t in (
+        "2000-01-01T00:00:00Z", "2000-01-03T00:00:00Z", None)] == [[], [CLOSED_LATER], [CLOSED_LATER]] and not doubt(state="opened"))
 
     def refused(text: str) -> bool:
         try:

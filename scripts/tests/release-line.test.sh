@@ -53,7 +53,11 @@ case "$1" in
   *"iids[]="*) python3 - "$1" "$ST" <<'PY'
 import json, re, sys
 known = lambda f: set(open(f"{sys.argv[2]}/{f}").read().split())
-print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "title": f"title of {n}"}
+try:
+    closed = {str(i["iid"]): {k: i.get(k) for k in ("state", "closed_at")} for i in json.load(open(f"{sys.argv[2]}/issues_security.json"))}
+except OSError:
+    closed = {}
+print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "title": f"title of {n}", **closed.get(n, {})}
                   for n in re.findall(r"iids\[\]=(\d+)", sys.argv[1]) if n not in known("unknown")]))
 PY
     ;;
@@ -606,6 +610,43 @@ g push -q origin later:main; on_line; released "Drags again (#107)"; tool candid
 ok "notes: without a record, what came to main before the release counts as in it" no_row "#107"
 record 9.8.2 "$JUDGED"; tool candidates 9.8
 ok "notes: with one, a commit that came after the judging brings the issue back" row "#107"
+
+# What the notes name is not new, but they do not prove that all of it came along.
+new; closed 101 2000-01-01; on_line; released "Closes a hole (#101)" "Another text (#107)"; tool candidates 9.8
+ok "check: the same security text and an issue closed before the release need no check" silent "Check these"
+new; closed 101 2000-01-01; on_line; released "Closes a part of a hole (#101)"; tool candidates 9.8
+ok "check: an issue whose security text on main differs is not listed" no_row "#101"
+ok "check: but named" says "a part of what main has: #101 (the security text on main differs from the release notes)"
+ok "check: on one line" [ "$(grep -c '#101' <<<"$OUT")" -eq 1 ]
+tool candidates 9.8 --json; ok "check: also in --json" field "#101" check '["the security text on main differs from the release notes"]'
+new; closed 101 2999-01-01; on_line; released "Closes a hole (#101)"; tool candidates 9.8
+ok "check: an issue closed after the release is not listed" no_row "#101"
+ok "check: but named, with that reason" says "a part of what main has: #101 (closed after the release)"
+echo 101 > "$ST/confidential"; tool candidates 9.8; ok "check: a confidential one by number only" silent "title of 101"
+
+# Dependency fixes are judged by the versions in the lock files at the release tag.
+bump() { # <message> <lock line> [file]  — on main after v9.8.2
+  g checkout -q -B later origin/main; mkdir -p "$R/backend"; echo "$2" > "$R/backend/requirements.lock"
+  [ -z "${3:-}" ] || { mkdir -p "$(dirname "$R/$3")"; echo '{"packages":{"node_modules/p":{"version":"1.0.0"}}}' > "$R/$3"; }
+  g add -A; dated 2099-02-01 commit -qm "$1"; g push -q origin later:main; g checkout -q main
+}
+new; on_line; mkdir -p "$R/backend"; echo 'a==1.2' > "$R/backend/requirements.lock"; released "Something else"
+bump "chore: a lock" "a==1.0"
+bump "fix(deps): a, CVE-2026-1001" "a==1.1"; bump "fix(deps): a, CVE-2026-1002" "a==1.2"
+bump "fix(deps): a, CVE-2026-1003" "a==1.3"; bump "fix(deps): a, CVE-2026-1004" "a==1.1" src/app.py
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1005" "a==1.1" frontend/package-lock.json
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1006" "a==1.1" sdk/package-lock.json
+bump "fix(deps): a, CVE-2026-1007" "a @ git+https://x.invalid/a"; tool candidates 9.8
+ok "versions: a newer one on the line counts as the fix" no_row CVE-2026-1001
+ok "versions: so does an equal one" no_row CVE-2026-1002
+ok "versions: an older one does not" row CVE-2026-1003
+ok "versions: with both versions" says "The release has a 1.2, and main 1.3"
+ok "versions: a commit that changes other shipped files is listed" row CVE-2026-1004
+ok "versions: so is one with a lock file that the release lacks" row CVE-2026-1005
+ok "versions: a part of the project that the release does not have needs nothing" no_row CVE-2026-1006
+ok "versions: a lock file that cannot be read is listed" row CVE-2026-1007
+ok "versions: with the reason" says "Versions could not be compared: backend/requirements.lock has a line that is not a pinned version"
+tool candidates 9.8 --all; ok "versions: --all gives them as the reason" says "v9.8.2 has these dependency versions or newer ones"
 
 # With a record, on a line whose notes name none of the candidates.
 recorded() { new; on_line; released "Something else"; g fetch -q origin; JUDGED="$(g rev-parse origin/main)"; record 9.8.2 "$JUDGED"; }
