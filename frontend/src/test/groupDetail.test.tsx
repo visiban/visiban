@@ -1047,6 +1047,26 @@ describe('GroupDetail', () => {
     expect(within(dialog).queryByText(/all its boards/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    { viewer: 'without all-content access', user: fakeUser, warned: true },
+    { viewer: 'with all-content access', user: { ...fakeUser, can_access_all_content: true }, warned: false },
+  ])('the Delete group dialog of a subgroup tells a viewer $viewer who loses access (#3669)', async ({ user, warned }) => {
+    mockGetGroup.mockResolvedValue({ ...fakeGroup, parent: 50, parent_name: 'Company' })
+    mockGetGroupMembers.mockResolvedValue([{ id: 1, user, role: 'admin', joined_at: '' }])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    mockGetGroupDescendantBoards.mockResolvedValue({ count: 2, offset: 0, page_size: 1, results: [] })
+    renderGroupDetail(undefined, user)
+
+    await openGroupSettings('Danger zone')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+    const dialog = await screen.findByRole('dialog')
+    const impact = await within(dialog).findByText(/The 2 boards in the group are not deleted/)
+    expect(impact).toHaveTextContent('including a group above this one')
+    if (warned) expect(impact).toHaveTextContent('That may include you.')
+    else expect(impact).not.toHaveTextContent('That may include you.')
+  })
+
   describe('Delete group gating (#2129)', () => {
     const boss: User = { ...fakeUser, id: 99, username: 'boss', display_name: 'Boss' }
     const openSettings = async (viewer: User, owner: User) => {
