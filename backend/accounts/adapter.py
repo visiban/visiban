@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
+from django.urls import reverse
 from rest_framework.exceptions import PermissionDenied
 
 from visiban.authorization import (
@@ -270,6 +271,26 @@ def _send_after_commit(message, template_prefix):
 
 class RegistrationAdapter(DefaultAccountAdapter):
     """Allauth account adapter that honours the site-wide registration_mode setting."""
+
+    def add_message(self, request, level, message_template=None, message_context=None, extra_tags="", message=None):
+        """Queue a message only where a server-rendered page will show it.
+
+        The app's own UI never reads Django messages, so the one allauth page
+        that needs them is ``/accounts/email/``, used while signed in. A request
+        resumed after password confirmation carries that page's path too. A
+        request without a user gets no message.
+        """
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated or request.path != reverse("account_email"):
+            return
+        super().add_message(
+            request,
+            level,
+            message_template=message_template,
+            message_context=message_context,
+            extra_tags=extra_tags,
+            message=message,
+        )
 
     def render_mail(self, template_prefix, email, context, headers=None):
         """allauth's rendering, with the send deferred to commit when asked (#1639).

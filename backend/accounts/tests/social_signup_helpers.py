@@ -40,7 +40,7 @@ def callback_view(request):
     provider_id = request.GET["provider"]
     provider = get_adapter().get_provider(request, provider_id)
     sociallogin = provider.sociallogin_from_response(request, json.loads(request.GET["payload"]))
-    sociallogin.state = {"process": "login"}
+    sociallogin.state = {"process": request.GET.get("process", "login")}
     if "next" in request.GET:
         sociallogin.state["next"] = request.GET["next"]
     return complete_login(request, sociallogin)

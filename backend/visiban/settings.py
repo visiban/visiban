@@ -785,6 +785,10 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # django-allauth
+# Django messages (the admin's, and allauth's /accounts/email/ page) are kept
+# in the session.
+MESSAGE_STORAGE = "visiban.message_storage.MessageStorage"
+
 ACCOUNT_ADAPTER = "accounts.adapter.RegistrationAdapter"
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # HTML signup form (/accounts/signup/) with the #1221/#1312 email collision
