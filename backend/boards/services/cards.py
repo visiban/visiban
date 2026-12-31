@@ -56,6 +56,7 @@ exact HTTP status and body the endpoint returned before the extraction.
 """
 
 import logging
+from datetime import timedelta
 from functools import partial
 from dataclasses import dataclass
 
@@ -67,7 +68,8 @@ from .. import broadcast as _broadcast
 from .. import hooks
 from ..models import (
     Board, BoardMembership, Card, CardActivity, CardBlock, CardDimensionPlan, CardGateTransition,
-    CardMovement, CardOverride, CustomFieldDefinition, CardRelation, Column, Notification, SubColumn, Swimlane,
+    CardMovement, CardOverride, CustomFieldDefinition, CustomFieldValue, CardRelation, Column, Notification, SubColumn,
+    Swimlane,
 )
 from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 from ..serializers import _card_labels
@@ -77,7 +79,7 @@ from .notifications import create_notifications, quoted_card_verb
 from .errors import (
     CardAlreadyBlocked, CardCreationNotAllowed, CardNotBlocked, CardNotFound, ClassWipHardBlocked,
     ClassWipLimitExceeded, ColumnNotFound, ContainerChanged, ForceNotPermitted, ObjectNotFound, OverrideReasonRequired,
-    InvalidGatesPassed, InvalidPosition, InvalidVersion, MoveNotPermitted, NotPermitted, SwimlaneNotFound,
+    InvalidGatesPassed, InvalidPosition, InvalidReversesMovement, InvalidVersion, MoveNotPermitted, NotPermitted, SwimlaneNotFound,
     SwimlaneWeightLimitExceeded, SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded,
     UseMoveEndpoint, VersionConflict, WeightLimitExceeded, WipHardBlocked,
     WipLimitExceeded, clean_gate_reason, clean_override_reason, EntryRequirementsUnmet,
@@ -1892,7 +1894,7 @@ KEEP_COLUMN = object()
 def move_card(
     *, actor, board, card_id, target_column_id, target_swimlane_id, position,
     render, expected_version=None, force=False, role=None, gates_passed=None,
-    override_reason=None, gate_reason=None,
+    override_reason=None, gate_reason=None, reverses_movement=None,
 ):
     """Move a card to a column/swimlane/position, writing a ``CardMovement``.
 
@@ -1955,6 +1957,15 @@ def move_card(
     Hard WIP mode is evaluated before ``force`` is consulted at all, so no role
     can override it.
 
+    ``reverses_movement`` (#3651) is the id of the ``CardMovement`` this move
+    takes back. When ``_is_move_back`` accepts it, the move checks no WIP,
+    weight, swimlane or class limit and no entry requirement, in hard mode too:
+    the card was in that cell a moment ago, so putting it back only undoes the
+    actor's own move. It is not an override (no ``CardOverride`` is written and
+    ``force`` is not consulted), and it changes nothing else: role, assignment,
+    version, locks and gates apply as on any move. Any other value leaves an
+    ordinary move with every check.
+
     ``expected_version`` is taken raw and coerced here, not by the caller — see
     the note in the module docstring about why its 400 cannot move earlier.
 
@@ -1987,6 +1998,7 @@ def move_card(
                 position=position, render=render, expected_version=expected_version,
                 force=force, role=role, gates_passed=gates_passed,
                 override_reason=override_reason, gate_reason=gate_reason,
+                reverses_movement=reverses_movement,
             )
         except _CardChangedBeforeLock as exc:
             current_version = exc.current_version
@@ -2607,7 +2619,7 @@ def _read_card_for_move(card_id, board):
 def _move_card_attempt(
     *, actor, board, card_id, target_column_id, target_swimlane_id, position,
     render, expected_version, force, role, gates_passed=None, override_reason=None,
-    gate_reason=None,
+    gate_reason=None, reverses_movement=None,
 ):
     """One locked attempt at ``move_card``; see its docstring for the contract."""
     board_id = board.id
@@ -2656,6 +2668,7 @@ def _move_card_attempt(
         # Same placement rule again; the range is checked once the target
         # column's sub-columns are read under its lock.
         gates_passed = _coerce_gates_passed(gates_passed)
+        reverses_movement = _coerce_reverses_movement(reverses_movement)
 
         # KEEP_COLUMN (#2657) resolves like the omitted lane below: from this
         # read, never the caller's, with a change before the lock retried.
@@ -2777,8 +2790,15 @@ def _move_card_attempt(
             target_column.position
             > card.column.position  # pragma: no mutate -- equivalent: column positions are unique per board (UNIQUE board_id, position), so > and >= differ only at equal positions, which cannot occur (#3276)
         )
+        # Read under the card row lock, which every service path that writes a
+        # CardMovement for this card holds, so "latest" cannot change before
+        # COMMIT (#3651).
+        is_move_back = (column_changed or swimlane_changed) and _is_move_back(
+            reverses_movement, board=board, card=card, actor=actor,
+            target_column=target_column, target_swimlane=target_swimlane,
+        )
         outcome = None  # pragma: no mutate -- equivalent: "" and None both fail _warn_record/record_overrides isinstance checks (#3276)
-        if column_changed or swimlane_changed:
+        if (column_changed or swimlane_changed) and not is_move_back:
             # ``card`` is the row _lock_move_cells locked, so the assignee
             # override reads assignee/assigned_by a concurrent PATCH cannot
             # change before COMMIT (#1923).
@@ -2819,6 +2839,7 @@ def _move_card_attempt(
                 ),
                 to_gates_passed=to_gates if target_subs else None,
                 entry_unmet=_warn_record(outcome),
+                notes=MOVE_BACK_NOTE if is_move_back else "",
             )
 
             # Compact the gap the moved card leaves in its (already locked)
@@ -2947,6 +2968,88 @@ def _coerce_gates_passed(value):
     if value < 0:
         raise InvalidGatesPassed()
     return value
+
+
+def _coerce_reverses_movement(value):
+    """Return ``value`` as an int, or ``None`` when omitted (#3651).
+
+    Strings are accepted like the move's other integers; a boolean or a float
+    is refused, because ``int()`` would turn it into some other movement's id.
+    """
+    if value is None:
+        return None
+    if isinstance(value, (bool, float)):
+        raise InvalidReversesMovement()
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise InvalidReversesMovement() from None
+
+
+# How long after a move its own actor may take it back past the limits (#3651).
+# The leave warning's toast lives 12 s but pauses while hovered or focused, and
+# a refusal after a pause would be the bug again, so this is minutes. It stays
+# short because other people plan around the room the card left.
+MOVE_BACK_WINDOW = timedelta(minutes=5)
+
+# ``CardMovement.notes`` of a move that used the exemption. It is what stops
+# such a move being taken back under the exemption in turn. No API writes
+# ``notes``; a board import can, which only ever withholds the exemption.
+MOVE_BACK_NOTE = "Moved back"
+
+
+def _counts_for_more_since(moment, *, board, card):
+    """Whether ``card`` got heavier, or got another class, after ``moment`` (#3651).
+
+    An edit is checked against the column the card is in, so without this a
+    card could leave a limited column, grow where there is no limit, and come
+    back past a limit it was never held against at that size.
+    """
+    weight_before = (
+        CardActivity.objects.filter(
+            card_id=card.pk, event_type=CardActivity.EventType.WEIGHT_CHANGE, created_at__gt=moment,
+        ).order_by("pk").values_list("from_value", flat=True).first()
+    )
+    if weight_before is not None and card.weight > int(weight_before):
+        return True
+    return board.class_of_service_field_id is not None and CustomFieldValue.objects.filter(
+        card_id=card.pk, field_definition_id=board.class_of_service_field_id, value_changed_at__gt=moment,
+    ).exists()
+
+
+def _is_move_back(movement_id, *, board, card, actor, target_column, target_swimlane):
+    """Whether this move takes back the actor's own latest move of ``card`` (#3651).
+
+    The exemption in ``move_card`` rests on this, so the client's id is only a
+    claim: every condition is read from the card's latest movement, and
+    anything missing (no id, no movement, a deleted mover, column or lane)
+    answers False, which leaves every limit in force. The id is compared in
+    Python, never looked up, so another board's id is not probed and a huge one
+    never reaches the database. Call with the card row locked.
+    """
+    if movement_id is None:
+        return False
+    # By pk, not ``moved_at``: rows are inserted under the card row lock, while
+    # ``moved_at`` comes from each app server's own clock.
+    latest = CardMovement.objects.filter(card_id=card.pk).order_by("-pk").first()
+    if latest is None or latest.pk != movement_id:
+        return False
+    if latest.movement_type != CardMovement.MovementType.MOVE or latest.notes == MOVE_BACK_NOTE:
+        return False
+    # An imported row names the importer as mover, who did not make that move.
+    if latest.imported_from_username is not None:
+        return False
+    if latest.moved_by_id is None or latest.moved_by_id != actor.id:
+        return False
+    if latest.moved_at < timezone.now() - MOVE_BACK_WINDOW:
+        return False
+    still_there = (
+        (latest.to_column_id, latest.to_swimlane_id) == (card.column_id, card.swimlane_id)
+        # A sub-column step since then writes no CardMovement (#1102).
+        and (latest.to_gates_passed or 0) == card.gates_passed
+    )
+    going_back = (latest.from_column_id, latest.from_swimlane_id) == (target_column.pk, target_swimlane.pk)
+    return still_there and going_back and not _counts_for_more_since(latest.moved_at, board=board, card=card)
 
 
 def _sub_columns_by_column(column_ids):

@@ -27,6 +27,7 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 | `swimlane_id` | | ID of the destination swimlane (must belong to this board). *Optional since 1.3* |
 | `position` | | Target position within the destination cell (0-based, default: `0`) |
 | `version` | | Optimistic concurrency token |
+| `reverses_movement` | | `movement.id` of the move this one [takes back](#taking-back-a-move). *Since 1.3* |
 
 On a column with sub-columns, the move also accepts `gates_passed` and, for a move back, an optional `gate_reason`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
 
@@ -87,7 +88,7 @@ The example shows only two fields of `card`; the response carries the whole card
 | `moved_by` | object | User who performed the move — `{ id, username, display_name, avatar_url }` |
 | `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
 | `imported_from_username` | string / null | *Since 1.2.* Always `null` here |
-| `notes` | string | Optional notes recorded at move time (empty string by default) |
+| `notes` | string | Optional notes recorded at move time (empty string by default). *Since 1.3*, `"Moved back"` on a move that [took back](#taking-back-a-move) the one before it |
 | `card_deleted` | boolean | *Added in 1.3*. `true` when the card was hard-deleted |
 
 Limits and exceptions:
@@ -107,7 +108,8 @@ A column can require conditions on a card's custom fields before the card
 enters it ([configured per column](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)).
 They are checked on a **forward** move into another column (target position
 greater than the source), on create and on restore, never on a backward move,
-a swimlane-only move, a sub-column move or a weight update. The column's
+a swimlane-only move, a sub-column move or a weight update. They are also not
+checked when you [take back your own move](#taking-back-a-move). The column's
 `entry_enforcement` decides what happens:
 
 - `warn`: the write succeeds, and the `200`/`201` body gains an additive
@@ -148,6 +150,32 @@ trip no entry requirement are unchanged. Over MCP there is no `force`, so
 message for this code; it can only occur on a column that opted into `block`
 or `hard`.
 
+#### Taking back a move
+
+> **Added in 1.3**
+
+A card you just moved out of a full column can go straight back. Send the `movement.id` from the first move's response as `reverses_movement`:
+
+```json
+{ "column_id": 2, "swimlane_id": 1, "position": 0, "reverses_movement": 42 }
+```
+
+The move then checks no WIP, weight, swimlane or class limit and no entry requirement, also in hard mode. It needs no `force` and records no override. The server allows this only when all of these hold:
+
+- the movement is this card's latest one, and you made it;
+- it was made within the last 5 minutes;
+- the card is still in the column, swimlane and sub-column that movement put it in;
+- `column_id` and `swimlane_id` are the ones it came from;
+- the card's weight has not gone up, and its class of service has not changed, since that movement;
+- that movement was not itself a move taken back this way.
+
+**Yes, but:**
+
+- **When one of them fails,** the move is an ordinary one and every limit applies. The response does not say which condition failed, or whether the id exists.
+- **Everything else is unchanged:** the role and ownership gates, `version`, `gates_passed`, the history entry (its `notes` is `"Moved back"`) and the `card.moved` event.
+- **A value that is not an integer** returns `400` with `{"code": "invalid_reverses_movement", "detail": "reverses_movement must be an integer."}`.
+- **MCP:** `move_card` does not take this field.
+
 #### WIP / weight limit enforcement
 
 When `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board and the target column is at or above its limit, the move returns `409 Conflict`.
@@ -161,6 +189,8 @@ Since 1.2 the same check, bodies, and override rules also apply to card create, 
 ```json
 { "code": "weight_limit_exceeded", "column_name": "Doing", "current_weight": 10, "weight_limit": 10, "card_weight": 2 }
 ```
+
+[Taking back your own move](#taking-back-a-move) is the one move that is not checked.
 
 When `enforce_wip_hard` is enabled on the board, the limit cannot be overridden by any role — all users receive `409 Conflict` with code `wip_hard_blocked`:
 

@@ -163,6 +163,17 @@ class MoveSchemaContractTests(TestCase):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self._assert_matches_documented_response(resp.json(), 400)
 
+    def test_malformed_reverses_movement_matches_documented_400_schema(self):
+        resp = self.client.post(self._move_url(), {
+            "column_id": self.col_b.pk, "position": 0, "reverses_movement": "x",
+        })
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp.json()["code"], "invalid_reverses_movement")
+        self._assert_matches_documented_response(resp.json(), 400)
+        request = self.move_operation["requestBody"]["content"]["application/json"]["schema"]
+        name = request["$ref"].rsplit("/", 1)[-1]
+        self.assertNotIn("reverses_movement", self.schema["components"]["schemas"][name].get("required", []))
+
     def test_wip_limit_exceeded_response_matches_documented_409_schema(self):
         # A limit of 1 with one card in it: a limit of 0 is no limit (#3245).
         self.col_b.wip_limit = 1

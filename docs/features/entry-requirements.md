@@ -126,6 +126,11 @@ same column, moves between sub-columns of a column, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
+They are also not checked when you use **Move back** on the
+[warning that a card left a column early](sub-columns.md#sub-columns-and-tracks),
+even when that column is to the right or **Hard**: the card returns to where it
+was a moment ago.
+
 These checks are the same in the web app, the [REST API](../api/card-moves.md#entry-requirements-since-13)
 and [MCP](mcp-server.md): an API client or an AI agent can't move a card
 past a column's requirements or WIP limits that a person in the web app

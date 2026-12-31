@@ -44,7 +44,7 @@ These fields are why this page exists. Each gap and scaffold has a tracking issu
 | `Swimlane.limit_enforcement` | Binding | How the swimlane's own limits are enforced | `block` (admin override, or the card's assignee when enabled), `hard` (no override for the WIP limit), or `null` to inherit the board's three flags, as a column does | — (#1150) |
 | `Swimlane.limit_column_ids` | Binding | Which columns count toward the swimlane's limits | Column ids of the board, or `null` | — |
 | `Board.enforce_wip_limits` | Binding (import exempt by design) | Over-limit placement returns 409 | Applies to move, create, restore, and the Django admin; board admins (or the card's assignee, when enabled) can override with `?force=true` (no override in the Django admin) | — (by design, #1428) |
-| `Board.enforce_wip_hard` | Binding (import exempt by design) | No role can exceed a WIP limit | No role can move, create, or restore a card past it | — (by design) |
+| `Board.enforce_wip_hard` | Binding (import exempt by design) | No role can exceed a WIP limit | No role can move, create, or restore a card past it, except to take back their own last move (see `Column.wip_limit` below) | — (by design) |
 | `Board.enforce_weight_limits` | Binding (import exempt by design) | Over-budget placement returns 409 | Applies to move, create, restore, weight increases via PATCH, and the Django admin | — (by design) |
 | `Board.allow_assignee_override` | Binding | A card's assignee may force past a Block limit | Default off, board-admin-only to change | — |
 | `Board.allowed_priorities` | Scaffold, deprecated | Cards on this board use only the listed priorities | **Deprecated:** kept only for API compatibility | — (deprecated) |
@@ -59,6 +59,7 @@ These fields are why this page exists. Each gap and scaffold has a tracking issu
 - **`Column.wip_limit`:**
     - `null` or `0` is no limit: a write of `0` or less is stored as `null`, and a stored `0` is never enforced.
     - The checked paths are move, create (REST and MCP), restore from archive, and saving a card in the Django admin (`CardAdmin` form). One helper, `enforce_column_limits()` in `services/cards.py`, runs the check for all of them, so the `409` bodies and the override rules match.
+    - A [move back](../api/card-moves.md#taking-back-a-move) (1.3+), which returns the mover's own latest move to where it came from within 5 minutes, is **not** checked, in hard mode either. This holds for every limit and entry requirement in this table.
     - Board import (JSON, CSV, Trello) is **not** checked. It restores a board as exported, and the sample boards deliberately ship one over-WIP column each.
     - The operator seed commands (`seed_demo_data` including `--demo-site`, `seed_template_boards`, `benchmark`) write cards directly and are exempt the same way; they are not an API path.
 - **`Column.weight_limit`:** raising `weight` is checked with PATCH (or in the Django admin). Lowering a weight, or editing any other field, is never blocked, even in a column already over its limits. Board import is not checked.

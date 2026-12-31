@@ -101,6 +101,8 @@ export const moveCard = (boardId: number, cardId: number, data: {
   gate_reason?: string;
   /** Required by the server on the assignee override (#1923). */
   override_reason?: string;
+  /** The movement this move takes back (#3651). The server decides whether it does, and only then checks no limit. */
+  reverses_movement?: number;
 }, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo; entry_unmet?: EntryUnmetItem[] }>(
   `/api/v1/boards/${boardId}/cards/${cardId}/move/${force ? "?force=true" : ""}`, data
 ).then((r) => r.data);

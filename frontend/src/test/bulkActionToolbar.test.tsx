@@ -1288,7 +1288,7 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
     return b
   }
   const run = async (ids: number[], target: string, onMoveBack?: (card: Card, to: number) => Promise<unknown>) => {
-    mockMoveCard.mockImplementation(async (_b: number, id: number, body: { column_id: number }) => ({ card: { ...stageBoard().cards.find((c) => c.id === id)!, column: body.column_id } }))
+    mockMoveCard.mockImplementation(async (_b: number, id: number, body: { column_id: number }) => ({ card: { ...stageBoard().cards.find((c) => c.id === id)!, column: body.column_id }, movement: { id: 900 + id } }))
     render(
       <ToastProvider>
         <BulkActionToolbar board={stageBoard()} selectedCardIds={new Set(ids)} onCardsUpdated={vi.fn()} onCardsDeleted={vi.fn()} onCardsArchived={vi.fn()} onClearSelection={vi.fn()} onMoveBack={onMoveBack} />
@@ -1309,7 +1309,7 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
     const onMoveBack = vi.fn().mockResolvedValue(undefined)
     await run([100], 'Done', onMoveBack)
     await userEvent.click(await screen.findByRole('button', { name: 'Move back' }))
-    expect(onMoveBack).toHaveBeenCalledWith(expect.objectContaining({ id: 100, column: 10 }), 11, expect.any(Number), undefined)
+    expect(onMoveBack).toHaveBeenCalledWith(expect.objectContaining({ id: 100, column: 10 }), 11, expect.any(Number), undefined, 1000)
   })
 
   it('counts several cards that left early', async () => {

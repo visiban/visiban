@@ -335,6 +335,23 @@ class InvalidGatesPassed(CardServiceError):
         }
 
 
+class InvalidReversesMovement(CardServiceError):
+    """The move's ``reverses_movement`` (#3651) is not an integer.
+
+    Only a malformed value is an error. An id that names no movement this move
+    may reverse is not: the move is then an ordinary one, so the answer never
+    says whether a movement with that id exists (on this board or another).
+    """
+
+    status = 400
+
+    def body(self) -> dict:
+        return {
+            "code": "invalid_reverses_movement",
+            "detail": "reverses_movement must be an integer.",
+        }
+
+
 class VersionConflict(CardServiceError):
     """The caller's ``version`` no longer matches the stored row.
 

@@ -6777,7 +6777,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
 
   describe('Move back on the leave warning (#3084)', () => {
     // The mock move does not change the board, so the test applies it and re-renders, as useBoard would.
-    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true }), apply = true, swimlane = 20) => {
+    const leave = async (moveSpy = vi.fn().mockResolvedValue({ ok: true, movementId: 77 }), apply = true, swimlane = 20) => {
       const build = (column: number, gates: number) => defaultContext({
         board: makeBoard({ columns, cards: [{ ...reviewCard(1, gates), column, swimlane: column === 12 ? swimlane : 20 }] as never }), moveCard: moveSpy,
       })
@@ -6796,7 +6796,9 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     it('restores the column, lane, position and sub-column, and says so', async () => {
       const { moveSpy, button } = await leave()
       await userEvent.click(button)
-      await waitFor(() => expect(moveSpy).toHaveBeenLastCalledWith(1, 11, 20, 1, 1))
+      // #3651: it names the movement it takes back, so a full previous column does not refuse it. The move out did not.
+      await waitFor(() => expect(moveSpy).toHaveBeenLastCalledWith(1, 11, 20, 1, 1, undefined, 77))
+      expect(moveSpy.mock.calls[0][6]).toBeUndefined()
       expect(moveSpy).toHaveBeenCalledTimes(2)
       expect((await screen.findAllByText('Moved back to Review: Ready.')).length).toBeGreaterThan(0)
       expect(screen.queryByRole('button', { name: 'Move back' })).not.toBeInTheDocument()
@@ -6835,7 +6837,7 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     })
 
     it('moves back after a card menu Move to…', async () => {
-      vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 } } as never)
+      vi.mocked(moveCard).mockResolvedValue({ card: { ...reviewCard(1, 0), column: 12 }, movement: { id: 78 } } as never)
       const moveSpy = vi.fn().mockResolvedValue({ ok: true })
       const build = (column: number) => defaultContext({
         board: makeBoard({ columns, cards: [{ ...reviewCard(1, 0), column }] as never }), moveCard: moveSpy,
@@ -6850,8 +6852,27 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       mockBoardContextValue = build(12)
       view.rerender(ui())
       await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
-      await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 1, 0))
+      await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 11, 20, 1, 0, undefined, 78))
       expect((await screen.findAllByText('Moved back to Review: Doing.')).length).toBeGreaterThan(0)
+    })
+
+    it('names the movement of a forced move too (#3651)', async () => {
+      const gatedFirst = columns.map((c) => ({ ...c, sub_columns: c.id === 10 ? subs : [] })) as BoardFull['columns']
+      mockSearchParams = new URLSearchParams('card=1')
+      const moveSpy = vi.fn().mockResolvedValue({ ok: true })
+      const build = (column: number, swimlane: number) => defaultContext({
+        board: makeBoard({ columns: gatedFirst, cards: [{ ...reviewCard(1, 0), column, swimlane }] as never }),
+        moveCard: moveSpy, forceMoveCardTo: vi.fn().mockResolvedValue({ ok: true, movementId: 79 }),
+      })
+      mockBoardContextValue = build(10, 20)
+      const ui = () => <ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>
+      const view = render(ui())
+      fireEvent.click(await screen.findByRole('button', { name: 'Force From Detail' }))
+      await screen.findByTestId('gates-open-warning')
+      mockBoardContextValue = build(11, 21)
+      view.rerender(ui())
+      await userEvent.click(screen.getByRole('button', { name: 'Move back' }))
+      await waitFor(() => expect(moveSpy).toHaveBeenCalledWith(1, 10, 20, 1, 0, undefined, 79))
     })
 
     it('drops the warning when the move back is refused, leaving the refusal to say why', async () => {

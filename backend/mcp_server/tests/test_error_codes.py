@@ -66,7 +66,8 @@ FACTORIES = {
 # documented code that is never sent would be a promise for nothing. The tools
 # have no card-extension edit (#2452); test_rest_only_errors_have_no_mcp_path
 # fails when one is added, and the class then needs a code and a factory.
-REST_ONLY = {"ExtensionValuesInvalid", "ExtensionFailed"}
+# InvalidReversesMovement (#3651): move_card has no reverses_movement argument.
+REST_ONLY = {"ExtensionValuesInvalid", "ExtensionFailed", "InvalidReversesMovement"}
 
 # Codes that do not come from a CardServiceError: built directly in
 # mcp_server/server.py, mcp_server/throttling.py and _error_payload itself.

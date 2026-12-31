@@ -51,7 +51,7 @@ interface Props {
   onStepMove?: () => void;
   /** #3201: a successful move into a column with entry requirements (retires the entry-requirements tip). */
   onEntryMove?: () => void;
-  onMoveBack?: (card: Card, toColumnId: number, toLaneId: number, toGates?: number) => Promise<unknown>;
+  onMoveBack?: (card: Card, toColumnId: number, toLaneId: number, toGates?: number, movementId?: number) => Promise<unknown>;
   /** Replaces the selection (#2571 "Select held cards"). Without it the action is not offered. */
   onSelectCards?: (cardIds: number[]) => void;
 }
@@ -186,7 +186,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     if (r.done.length > 0) onCardsUpdated(r.done);
     onHeldChange?.(r.held?.length && r.failureMessage ? { text: r.failureMessage, ids: r.held.map((c) => c.id) } : null);
     // Same leave warning as every other Move surface (#1102): announced, never a block.
-    notifyLeaveWarning(notifyToast, selectedCards.filter((c) => r.done.some((d) => d.id === c.id)), board.columns, column.id, onMoveBack && ((c, to) => onMoveBack(c, to, c.swimlane, target.gatesPassed)));
+    notifyLeaveWarning(notifyToast, selectedCards.filter((c) => r.done.some((d) => d.id === c.id)), board.columns, column.id, onMoveBack && ((c, to) => onMoveBack(c, to, c.swimlane, target.gatesPassed, r.movementIds?.get(c.id))));
     finish(r.failureMessage);
   };
 

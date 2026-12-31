@@ -16,6 +16,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Columns and swimlanes:** [entry requirements](board-columns.md) with a preview endpoint; per-swimlane `wip_limit` and `weight_limit`; a combined `PUT /api/v1/boards/{id}/columns/{col_id}/configuration/`; swimlane health history.
 - **Linked boards:** [parent and child cards](card-relations.md) across boards, `POST .../cards/{id}/children/`, `default_child_board`, and `GET /api/v1/boards/{id}/children-view/`.
 - **Relations:** [`GET /api/v1/boards/{id}/relations/`](card-relations.md#get-apiv1boardsidrelations-since-13) lists every relation on a board in one call.
+- **Taking back a move:** an optional [`reverses_movement`](card-moves.md#taking-back-a-move) on the move endpoint returns your own latest move to where it came from, past limits and entry requirements.
 - **Across boards:** [`GET /api/v1/cards/mine/`](card-query.md), your open checks at `/api/v1/cards/dimension-plans/mine/`, and the needs-reassignment queue at [`/api/v1/needs-reassignment/`](card-query.md#needs-reassignment-queue-since-13), paged with `offset` and `page_size`.
 - **Flow metrics:** [`metrics/*` endpoints](board-flow-metrics.md) on a board, the [dimension matrix](board-dimension-matrix.md), and [computed values](board-computed-values.md).
 - **My view:** [`/api/v1/boards/{id}/lane-view/`](board-lane-view.md), your own swimlane order on a board, and `lane-order-summary/` for board admins.

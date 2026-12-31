@@ -449,6 +449,8 @@ export interface CardActionResult<T> {
   failureMessage: string | null;
   /** Bulk move only (#2571): the cards an entry-requirements column refused. Counted in `failed`. */
   held?: Card[];
+  /** Move only (#3651): card id to the history entry its move wrote, which the leave warning's Move back names. */
+  movementIds?: Map<number, number>;
 }
 
 /**
@@ -500,6 +502,7 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
   const done: Card[] = [];
   const held: Card[] = [];
   const errors: unknown[] = [];
+  const movementIds = new Map<number, number>();
   for (const card of sendable) {
     try {
       // `gates_passed` only for a chosen sub-column; omitted is the server default (#1102).
@@ -509,6 +512,7 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
       });
       done.push(result.card);
+      if (result.movement) movementIds.set(card.id, result.movement.id);
     } catch (err) {
       // Held, not failed: an entry refusal is the card's own state, and one
       // summary names them all instead of a toast per card (#2571). A
@@ -518,8 +522,8 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
     }
   }
   const { reasons, next } = failureReasons(errors, clause, REFUSAL_CLAUSE.move, ctx);
-  if (held.length === 0) return summarize(done, cards.length, "moved", reasons, next);
-  return { ...heldSummary(done, held, cards.length, column.name, reasons, next), held };
+  if (held.length === 0) return { ...summarize(done, cards.length, "moved", reasons, next), movementIds };
+  return { ...heldSummary(done, held, cards.length, column.name, reasons, next), held, movementIds };
 }
 
 /**
