@@ -9,7 +9,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { ATTACHMENT_SRC } from "../../utils/richComment";
 import { isImeComposing } from "../../utils/imeComposition";
 import MarkdownSourceField, { type MarkdownSourceHandle } from "./MarkdownSourceField";
-import { editorWouldLose, pasteAsMarkdown } from "./markdownFidelity";
+import { editorWouldLose, pasteAsMarkdown, pasteDropsImages, PASTED_IMAGES_NOTE, spellOutPastedHtml } from "./markdownFidelity";
 
 /**
  * The rich comment editor (#2896, #3268): the composer and the edit form. Markdown out, with
@@ -337,7 +337,13 @@ export default function RichCommentEditor({
   const inSourceRef = useRef(false);
   const openSource = (next: { caret: number | null } | null) => { inSourceRef.current = next !== null; setSource(next); };
   const emit = (md: string) => { emittedRef.current = md; onChange(md); };
+  const [imagesLeftOut, setImagesLeftOut] = useState(false); // by the last paste
+  const tookFiles = (took: boolean): boolean => {
+    if (took) setImagesLeftOut(false);
+    return took;
+  };
   const takePaste = (data: DataTransfer | null, at?: number): boolean => {
+    setImagesLeftOut(pasteDropsImages(data));
     const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
     if (!pasted) return false;
     setLinkOpen(false);
@@ -388,12 +394,14 @@ export default function RichCommentEditor({
         "aria-multiline": "true",
         class: "prose prose-sm max-w-none min-h-[2.25rem] px-3 py-1.5 text-sm text-fg-secondary focus:outline-none break-words",
       },
-      handlePaste: (_view, event) => handlePaste(event) || takePaste(event.clipboardData),
+      // A table goes first (#3661): a spreadsheet's clipboard also holds a picture of the cells.
+      handlePaste: (_view, event) => takePaste(event.clipboardData) || tookFiles(handlePaste(event)),
+      transformPastedHTML: spellOutPastedHtml,
       // #3297: the image goes where it was dropped, not at the cursor.
       handleDrop: (view, event) => {
         const drag = event as DragEvent;
         const at = view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos;
-        return handleDrop(drag, at) || (!view.dragging && takePaste(drag.dataTransfer, at));
+        return (!view.dragging && takePaste(drag.dataTransfer, at)) || tookFiles(handleDrop(drag, at));
       },
       handleKeyDown: (_view, event) => isImeComposing(event),
     },
@@ -424,6 +432,7 @@ export default function RichCommentEditor({
     if (!lossy) refocusRef.current = document.activeElement instanceof HTMLTextAreaElement && !!rootRef.current?.contains(document.activeElement);
     openSource(lossy ? { caret: opening && autoFocus ? value.length : null } : null);
     if (value === emittedRef.current) return;
+    setImagesLeftOut(false);
     emittedRef.current = value;
     editor.commands.setContent(value, { emitUpdate: false });
     pendingRef.current = [];
@@ -476,6 +485,9 @@ export default function RichCommentEditor({
           )}
         </div>
       )}
+      <p role="status" data-testid="rich-comment-paste-note" className={imagesLeftOut ? `text-xs text-fg-secondary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
+        {imagesLeftOut ? PASTED_IMAGES_NOTE : null}
+      </p>
       {/* #3297: an inline upload in flight shows here, always mounted so it is announced. */}
       <p role="status" aria-live="polite" data-testid="rich-comment-uploading" className={uploadingCount > 0 ? `text-xs text-fg-tertiary px-3 py-0.5 ${compact ? "basis-full" : ""}` : "sr-only"}>
         {uploadingCount > 0 ? (uploadingCount === 1 ? "Uploading image…" : `Uploading ${uploadingCount} images…`) : uploadedNote}

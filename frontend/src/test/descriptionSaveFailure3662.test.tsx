@@ -155,6 +155,39 @@ describe("a description draft when the editor goes away (#3662)", () => {
     expect(kept()).toBeNull();
   });
 
+  it("does not call the person's own late save a change made elsewhere", async () => {
+    const { settle, onSave } = pendingSaves();
+    const { user, unmount } = await typed({ onSave });
+    await press(user, "Save");
+    await user.click(box()!);
+    await user.keyboard("er");
+    unmount();
+    await act(async () => settle[0].resolve());
+    expect(kept()).toBe("old newer");
+    const reopened = render(element({ onSave, value: "old new" }));
+    expect(box()).toHaveTextContent("old newer");
+    expect(screen.getByTestId("description-draft-restored")).toHaveTextContent(/^Unsaved changes restored$/);
+    reopened.unmount();
+    // Somebody else's later change is still reported.
+    render(element({ onSave, value: "theirs" }));
+    expect(screen.getByTestId("description-draft-restored")).toHaveTextContent("changed elsewhere");
+  });
+
+  it("nor its echo, when the reply to that save was lost", async () => {
+    const { settle, onSave } = pendingSaves();
+    const { user, unmount, rerender } = await typed({ onSave });
+    await press(user, "Save");
+    await act(async () => settle[0].reject(new AxiosError("Network Error", "ERR_NETWORK")));
+    rerender(element({ onSave, value: "old new" }));
+    await user.click(box()!);
+    await user.keyboard("er");
+    expect(box()).toHaveTextContent("old newer");
+    unmount();
+    render(element({ onSave, value: "old new" }));
+    expect(box()).toHaveTextContent("old newer");
+    expect(screen.getByTestId("description-draft-restored")).toHaveTextContent(/^Unsaved changes restored$/);
+  });
+
   it("a card reopened before the answer has nothing unsaved once the text arrives", async () => {
     sessionStorage.setItem(KEY, JSON.stringify({ v: 2, draft: "old new", base: "old" }));
     const { rerender } = render(element({ onSave: vi.fn() }));
@@ -206,6 +239,31 @@ describe("a role change while a description is edited (#3662)", () => {
     expect(box()).toHaveAttribute("contenteditable", "true");
     await press(user, "Save");
     expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("shows a kept draft read-only to someone who reopens the card as a viewer", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    const locked = element({ onSave, readOnly: true, showActions: false });
+    sessionStorage.setItem(KEY, JSON.stringify({ v: 2, draft: "old new", base: "old" }));
+    // Another account in this tab sees nothing of it.
+    const other = render(element({ onSave, readOnly: true, showActions: false, draftKey: "user-2:card-7" }));
+    expect(box()).toBeNull();
+    other.unmount();
+    const first = render(locked);
+    expect(box()).toHaveTextContent("old new");
+    expect(box()).toHaveAttribute("contenteditable", "false");
+    expect(screen.getByTestId("description-locked")).toBeInTheDocument();
+    // Opening the card does not move focus into it.
+    expect(document.body).toHaveFocus();
+    first.unmount();
+    expect(kept()).toBe("old new");
+    render(locked);
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeInTheDocument();
+    await press(user, "Discard text");
+    expect(box()).toBeNull();
+    expect(kept()).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("shows Markdown source read-only too", async () => {

@@ -24,7 +24,7 @@ import { ATTACHMENT_SRC, richUrlTransform } from "../../utils/richComment";
 import { placeFixedElement, subscribeVisualViewport, type AnchoredSide } from "../../hooks/useAnchoredPlacement";
 import type { MentionListRef } from "./MentionList";
 import MarkdownSourceField from "./MarkdownSourceField";
-import { editorWouldLose, pasteAsMarkdown } from "./markdownFidelity";
+import { editorWouldLose, pasteAsMarkdown, pasteDropsImages, PASTED_IMAGES_NOTE, spellOutPastedHtml } from "./markdownFidelity";
 import { useMountedRef } from "../../hooks/useMountedRef";
 import { InlineConfirm } from "../Page";
 import { forgetKeptDraft, readKeptDraft, registerDescriptionDraftGuard, writeKeptDraft } from "./descriptionDraftGuard";
@@ -715,6 +715,7 @@ export default function RichTextEditor({
   const [source, setSourceState] = useState<string | null>(null);
   const sourceTextRef = useRef<string | null>(null);
   const sourceCaretRef = useRef<number | null>(null);
+  const [imagesLeftOut, setImagesLeftOut] = useState(false); // by the last paste
   // #3662: the text of a save on its way, and the reason the last one failed. The editor stays open for both.
   const [saving, setSaving] = useState(false);
   const savingTextRef = useRef<string | null>(null);
@@ -811,11 +812,13 @@ export default function RichTextEditor({
     editorProps: {
       // The comment editor's own handlers: images inline, other files listed, rich text keeps its
       // images. The parser's link and image filter is the marks' and the image node's (#3268).
-      handlePaste: (_view, event) => handlePaste(event) || takePaste(event.clipboardData),
+      // A table goes first (#3661): a spreadsheet's clipboard also holds a picture of the cells.
+      handlePaste: (_view, event) => takePaste(event.clipboardData) || tookFiles(handlePaste(event)),
       handleDrop: (view, event) => {
         const drag = event as DragEvent;
-        return handleDrop(drag) || (!view.dragging && takePaste(drag.dataTransfer, view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos));
+        return (!view.dragging && takePaste(drag.dataTransfer, view.posAtCoords?.({ left: drag.clientX, top: drag.clientY })?.pos)) || tookFiles(handleDrop(drag));
       },
+      transformPastedHTML: spellOutPastedHtml,
     },
     onUpdate: ({ editor: ed }) => {
       const now = new Set<number>();
@@ -859,7 +862,12 @@ export default function RichTextEditor({
     setSource(text);
     latestDraftRef.current = text;
   };
+  function tookFiles(took: boolean): boolean {
+    if (took) setImagesLeftOut(false);
+    return took;
+  }
   function takePaste(data: DataTransfer | null, at?: number): boolean {
+    setImagesLeftOut(pasteDropsImages(data));
     const pasted = editorRef.current && pasteAsMarkdown(editorRef.current, data, at);
     if (!pasted) return false;
     sourceCaretRef.current = pasted.caret;
@@ -944,6 +952,7 @@ export default function RichTextEditor({
     setRestoredDraft(false);
     setRestoredOverChange(false);
     setSource(null);
+    setImagesLeftOut(false);
     setSaveError(null);
     if (draftKey) forgetKeptDraft(draftKey);
     // A save can land after the person has moved on to another field (#3662): that focus is theirs.
@@ -958,6 +967,7 @@ export default function RichTextEditor({
     if (readOnlyRef.current || savingTextRef.current !== null) return;
     const md = currentMarkdown();
     const marked = [...markedRef.current];
+    const base = draftBaseRef.current;
     const saved = commitSave(md);
     if (!saved) {
       exitEdit(moveFocus);
@@ -971,8 +981,12 @@ export default function RichTextEditor({
     if (draftKey) writeKeptDraft(draftKey, md, draftBaseRef.current, marked);
     saved.then(() => {
       if (!mountedRef.current) {
-        // Kept when the card closed mid-save; it is stored now. A newer draft stays.
-        if (draftKey && readKeptDraft(draftKey)?.draft === md) forgetKeptDraft(draftKey);
+        // Kept when the card closed mid-save; it is stored now. Text typed on after Save stays, as a
+        // draft over what was just stored: its own save is not a change made elsewhere.
+        const kept = draftKey ? readKeptDraft(draftKey) : null;
+        if (!draftKey || !kept) return;
+        if (kept.draft === md) forgetKeptDraft(draftKey);
+        else if (kept.base === base) writeKeptDraft(draftKey, kept.draft, md, kept.remove);
         return;
       }
       if (sessionRef.current !== session) return;
@@ -1087,12 +1101,14 @@ export default function RichTextEditor({
     };
   }, [draftKey]);
 
-  // ...and restore it the next time this editor opens, in edit mode, unfocused, with a note.
-  const restoreCheckedRef = useRef(false);
+  // ...and restore it the next time this editor opens, in edit mode, unfocused, with a note. Someone
+  // who can no longer edit gets it read-only, to copy or discard (#3662).
+  const lockedRef = useRef(false);
+  const restoreCheckedRef = useRef<string | null>(null); // the key it looked under: the signed-in user can load late
   useEffect(() => {
     // A destroyed editor must not use up the one restore check: the live one that replaces it restores.
-    if (!draftKey || !editor || editor.isDestroyed || readOnly || restoreCheckedRef.current) return;
-    restoreCheckedRef.current = true;
+    if (!draftKey || !editor || editor.isDestroyed || restoreCheckedRef.current === draftKey || isEditingRef.current) return;
+    restoreCheckedRef.current = draftKey;
     const kept = readKeptDraft(draftKey);
     if (!kept) return;
     forgetKeptDraft(draftKey);
@@ -1109,9 +1125,15 @@ export default function RichTextEditor({
     latestDraftRef.current = draft;
     markedRef.current = new Set(remove);
     exitingRef.current = false;
+    if (readOnly) {
+      // Locked from the start, so the effect below does not move focus to Copy text.
+      lockedRef.current = true;
+      editor.setEditable(false, false);
+    }
     setIsEditing(true);
     setRestoredDraft(true);
-    setRestoredOverChange(base !== null && base !== value);
+    // Trimmed, as the server stores it.
+    setRestoredOverChange(base !== null && base.trim() !== value.trim());
   }, [draftKey, editor, readOnly, value, setSource]);
 
   // "Also remove the file from Links and files?" (#3268): keep is the default and the Escape answer;
@@ -1171,7 +1193,10 @@ export default function RichTextEditor({
     originalValueRef.current = value; // Cancel now restores theirs.
     // Our own save coming back (#3662), or theirs is the very text in the editor: nothing to ask about.
     const stored = value.trim();
-    if (stored === savingTextRef.current?.trim() || stored === lastSavedRef.current?.trim()) return;
+    if (stored === savingTextRef.current?.trim() || stored === lastSavedRef.current?.trim()) {
+      draftBaseRef.current = value;
+      return;
+    }
     if (stored === currentMarkdown().trim()) {
       baselineRef.current = currentMarkdown();
       setChangedElsewhere(false);
@@ -1197,7 +1222,6 @@ export default function RichTextEditor({
 
   // #3662: editing ended under the person (their role changed). Typed text stays on screen, read-only,
   // to copy; an untouched editor just closes. Nothing is sent: the server would refuse it.
-  const lockedRef = useRef(false);
   useEffect(() => {
     if (!editor || editor.isDestroyed || !isEditing || readOnly === lockedRef.current) return;
     if (readOnly && !isDirty()) {
@@ -1236,7 +1260,7 @@ export default function RichTextEditor({
     : "Unsaved changes restored";
   // The restored-draft note mounts with its text, so it is announced through the same standing
   // live region as the prompt rather than its own role="status" (#3128).
-  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : isEditing && restoredDraft ? restoredNote : null);
+  useConfirmAnnouncement(isEditing && confirmingDiscard ? "Discard unsaved changes?" : isEditing && restoredDraft && !locked ? restoredNote : null);
 
   // Same as the editor's onBlur save, for a press outside the editor while the custom
   // color panel (which holds focus) is open: onBlur cannot fire then (#2097).
@@ -1508,6 +1532,10 @@ export default function RichTextEditor({
           />
         </div>
       )}
+
+      <p role="status" data-testid="description-paste-note" className={imagesLeftOut && !locked ? "pt-1 text-xs text-fg-secondary" : "sr-only"}>
+        {imagesLeftOut && !locked ? PASTED_IMAGES_NOTE : null}
+      </p>
 
       {/* Always mounted, so a failure is announced (#3453). */}
       <p role="alert" data-testid="description-save-error" className={saveError && !locked ? "pt-1 text-xs text-danger break-words" : "sr-only"}>

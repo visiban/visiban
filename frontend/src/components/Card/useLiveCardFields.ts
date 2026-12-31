@@ -119,7 +119,11 @@ export function useLiveCardFields(
         if (draft === (prev.due_date ?? "")) setDraft(null);
         else setDueConflict(true);
       }
-      if (ownIndex !== -1 || value === valueOf(local, field)) continue;
+      // Our own echo: the panel shows that value already, or a newer one. Not the description (#3662),
+      // which shows only once its save is confirmed: when the reply is lost, this echo is all that says
+      // it was stored. `RichTextEditor` keeps an open draft apart from it.
+      if (ownIndex !== -1 && (field !== "description" || card.version < local.version)) continue;
+      if (value === valueOf(local, field)) continue;
       Object.assign(adopt, { [field]: card[field] });
     }
     if (Object.keys(adopt).length > 0) setLocalCard((c) => ({ ...c, ...adopt }));

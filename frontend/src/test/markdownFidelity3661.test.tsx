@@ -174,6 +174,66 @@ describe("pasting Markdown the editor cannot keep (#3661)", () => {
     expect(sourceBox()).toHaveValue(TABLE);
   });
 
+  const SHEET = "<table><tr><td>Env</td><td>Owner</td></tr><tr><td>prod</td><td>ana</td></tr></table>";
+  const SHEET_MD = "| Env | Owner |\n| --- | --- |\n| prod | ana |";
+
+  it("takes a Markdown table from the plain text even beside an HTML table", async () => {
+    await openDescription("");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": TABLE, "text/html": SHEET }));
+    expect(sourceBox()).toHaveValue(TABLE);
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ["a spreadsheet's HTML and tabs", { "text/plain": "Env\tOwner\nprod\tana", "text/html": SHEET }, SHEET_MD],
+    ["HTML alone", { "text/html": SHEET }, SHEET_MD],
+    ["tabs alone, with an empty corner", { "text/plain": "\tQ1\r\nprod\ta|b\r\n" }, "|  | Q1 |\n| --- | --- |\n| prod | a\\|b |"],
+    ["a web page with text around it, a caption, formatting, a link and lines in a cell", {
+      "text/plain": "x",
+      "text/html": '<p>Before</p><table><caption>Hosts</caption><thead><tr><th>A|B</th><th>C</th></tr></thead><tbody><tr><td><b>b</b><br>two</td><td><a href="https://x.example">l</a></td></tr></tbody></table><p>After</p>',
+    }, "Before\n\nHosts\n\n| A\\|B | C |\n| --- | --- |\n| **b**<br>two | [l](https://x.example) |\n\nAfter"],
+    ["merged cells", {
+      "text/html": '<table><tr><td colspan="2">a</td><td>b</td></tr><tr><td rowspan="2">c</td><td>d</td><td>e</td></tr><tr><td>f</td><td>g</td></tr></table>',
+    }, "| a |  | b |\n| --- | --- | --- |\n| c | d | e |\n|  | f | g |"],
+    ["a table in a quote", { "text/html": `<blockquote>${SHEET}</blockquote>` }, SHEET_MD.replace(/^/gm, "> ")],
+  ])("turns a copied table into a Markdown table: %s", async (_name, data, expected) => {
+    await openDescription("");
+    fireEvent.paste(richBox()!, clipboard(data));
+    expect(sourceBox()).toHaveValue(expected);
+    expect(screen.getByTestId(NOTE)).toBeInTheDocument();
+  });
+
+  it("takes the cells, not the picture of them a spreadsheet also copies", async () => {
+    const onUploadImage = vi.fn().mockResolvedValue(SHOT);
+    await openDescription("", { onUploadImage });
+    fireEvent.paste(richBox()!, clipboard({ "text/html": SHEET }, [new File(["x"], "a.png", { type: "image/png" })]));
+    expect(sourceBox()).toHaveValue(SHEET_MD);
+    expect(onUploadImage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["one copied cell", "<table><tr><td>only</td></tr></table>", "only"],
+    ["a table that lays out a page", '<table role="presentation"><tr><td>one</td><td>two</td></tr></table>', "one\n\ntwo"],
+    ["checkboxes", '<ul><li><input type="checkbox" checked> done</li><li><input type="checkbox"> open</li></ul>', "- \\[x\\] done\n- \\[ \\] open"],
+    ["raised and lowered text", '<p>2<sup>10</sup>, x<sup>n + 1</sup>, H<sub>2</sub>O, 3<span style="vertical-align:super">4</span></p>', "2^10, x^(n + 1), H_2O, 3^4"],
+    ["an ordinal and a reference mark", '<p>1<sup>st</sup> fact<sup><a href="https://x.example">[1]</a></sup></p>', "1st fact[\\[1\\]](https://x.example)"],
+  ])("keeps the meaning of %s in the rich editor", async (_name, html, expected) => {
+    const { user, onSave } = await openDescription("");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "x", "text/html": html }));
+    expect(screen.queryByTestId(NOTE)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(expected);
+  });
+
+  it("says when a paste's images were left out, until the next paste", async () => {
+    await openDescription("");
+    const note = screen.getByTestId("description-paste-note");
+    expect(note).toBeEmptyDOMElement();
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "a", "text/html": '<p>a <img src="https://x.example/a.png" alt="s"></p>' }));
+    expect(note).toHaveTextContent("Images in the pasted text were left out.");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "b" }));
+    expect(note).toBeEmptyDOMElement();
+  });
+
   it("leaves everything else to the rich editor: plain Markdown, a web page's words, a code block", async () => {
     await openDescription("");
     fireEvent.paste(richBox()!, clipboard({ "text/plain": "- a **b**" }));
@@ -221,6 +281,15 @@ describe("the comment editor shares the rule (#3661)", () => {
     expect(onCancel).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("turns a copied table into Markdown, and says when images were left out", () => {
+    render(<Host initial="" />);
+    fireEvent.paste(richBox()!, clipboard({ "text/html": '<p>2<sup>10</sup><img src="https://x.example/a.png"></p>' }));
+    expect(screen.getByTestId("draft").textContent).toBe("2^10");
+    expect(screen.getByTestId("rich-comment-paste-note")).toHaveTextContent("Images in the pasted text were left out.");
+    fireEvent.paste(richBox()!, clipboard({ "text/plain": "a\tb\n1\t2", "text/html": "<table><tr><td>a</td><td>b</td></tr><tr><td>1</td><td>2</td></tr></table>" }));
+    expect(screen.getByTestId("draft").textContent).toBe("2^10\n\n| a | b |\n| --- | --- |\n| 1 | 2 |");
   });
 
   it("keeps a pasted table, submits with Enter, and returns to the rich editor once posted", async () => {

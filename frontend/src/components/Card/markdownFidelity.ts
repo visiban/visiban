@@ -135,25 +135,144 @@ export function editorWouldLose(editor: Editor, markdown: string): boolean {
 
 const PASTE_POINT = "\uE000";
 
+/** Shown (and announced) when a paste held images: only a file attached to the card is ever loaded. */
+export const PASTED_IMAGES_NOTE = "Images in the pasted text were left out. Only an image attached to this card can show here.";
+
+/** Whether this paste holds images the editor leaves out, so the person is told (#3661). */
+export function pasteDropsImages(data: DataTransfer | null): boolean {
+  const html = data?.getData("text/html") ?? "";
+  if (!/<img/i.test(html) || (data?.getData("text/plain") ?? "").includes("![")) return false;
+  return [...bodyOf(html).querySelectorAll("img")].some((img) => !/^attachment:/.test(img.getAttribute("src") ?? "") && !img.closest("[role=checkbox]"));
+}
+
+const cellCount = (table: HTMLTableElement) => [...table.rows].reduce((n, row) => n + row.cells.length, 0);
+const ORDINAL_OR_SIGN = /^(st|nd|rd|th|[™®©])$/i;
+
+/**
+ * Pasted HTML whose meaning is not in its words, written out as words (#3661): the editor has no node
+ * for a checkbox or a raised or lowered character, so `2<sup>10</sup>` came out as `210`. A table that
+ * only lays out a page (or holds the one cell copied from a spreadsheet) becomes a block per cell.
+ * True when something changed.
+ */
+function spellOut(body: HTMLElement): boolean {
+  let changed = false;
+  for (const box of body.querySelectorAll("input[type=checkbox], [role=checkbox]")) {
+    const checked = box.hasAttribute("checked") || box.getAttribute("aria-checked") === "true";
+    const mark = checked ? "[x] " : "[ ] ";
+    if (box.localName === "input") box.replaceWith(mark);
+    else (box.querySelector("p") ?? box).prepend(mark);
+    changed = true;
+  }
+  for (const el of body.querySelectorAll<HTMLElement>("sup, sub, [style*=vertical-align]")) {
+    const align = el.localName === "sup" ? "super" : el.localName === "sub" ? "sub" : el.style.verticalAlign;
+    const text = (el.textContent ?? "").trim();
+    // A raised link is a reference mark ("[1]"), and "1st" reads the same on the line.
+    if (!text || !/^(super|sub)$/.test(align) || el.querySelector("a, sup, sub") || el.closest("a") || ORDINAL_OR_SIGN.test(text)) continue;
+    const sign = align === "super" ? "^" : "_";
+    el.textContent = /^[\p{L}\p{N}+\-−]+$/u.test(text) ? sign + text : `${sign}(${text})`;
+    // Now said by the sign; an empty style would be stored as a bare `<span>`.
+    el.style.removeProperty("vertical-align");
+    if (!el.getAttribute("style")) el.removeAttribute("style");
+    changed = true;
+  }
+  for (const table of body.querySelectorAll("table")) {
+    if (!table.querySelector("table") && !/^(presentation|none)$/.test(table.getAttribute("role") ?? "") && cellCount(table) > 1) continue;
+    const blocks = [...(table.caption ? [table.caption] : []), ...[...table.rows].flatMap((row) => [...row.cells])].map((cell) => {
+      const block = document.createElement("div");
+      block.append(...cell.childNodes);
+      return block;
+    });
+    table.replaceWith(...blocks);
+    changed = true;
+  }
+  return changed;
+}
+
+/** The editors' `transformPastedHTML`. What the editor itself copied is already in its own terms. */
+export function spellOutPastedHtml(html: string): string {
+  if (html.includes("data-pm-slice")) return html;
+  const body = bodyOf(html);
+  return spellOut(body) ? body.innerHTML : html;
+}
+
+/** A Markdown table; its first row is the header, which Markdown requires. */
+function tableMarkdown(rows: string[][]): string {
+  const width = Math.max(...rows.map((row) => row.length));
+  const lines = rows.map((row) => `| ${Array.from({ length: width }, (_, x) => row[x] ?? "").join(" | ")} |`);
+  lines.splice(1, 0, `|${" --- |".repeat(width)}`);
+  return lines.join("\n");
+}
+/** Text for one cell: a pipe would end it and a new line would end the row. */
+const inCell = (markdown: string) => markdown.trim().replace(/\|/g, "\\|").replace(/\\?[ \t]*\n\s*/g, "<br>");
+
+const TABLE_POINT = "\uE001";
+
+/** Pasted HTML that holds a table, as Markdown; null when it holds none. */
+function htmlTablesAsMarkdown(editor: Editor, html: string): string | null {
+  const { serializer } = internals(editor);
+  if (!serializer || !/<table/i.test(html)) return null;
+  const body = bodyOf(html);
+  spellOut(body);
+  const parser = SchemaParser.fromSchema(editor.schema);
+  const tables: string[] = [];
+  for (const table of body.querySelectorAll("table")) {
+    // A merged cell keeps its text once; the places it covers stay empty, so the columns line up.
+    const grid: string[][] = [...table.rows].map(() => []);
+    [...table.rows].forEach((row, y) => {
+      let x = 0;
+      for (const cell of row.cells) {
+        while (grid[y][x] !== undefined) x++;
+        const text = inCell(serializer.serialize(parser.parse(cell)));
+        for (let dy = 0; dy < Math.max(1, cell.rowSpan) && y + dy < grid.length; dy++) {
+          for (let dx = 0; dx < cell.colSpan; dx++) grid[y + dy][x + dx] = dx || dy ? "" : text;
+        }
+        x += cell.colSpan;
+      }
+    });
+    const point = document.createElement("p");
+    point.textContent = `${TABLE_POINT}${tables.push(tableMarkdown(grid.map((row) => Array.from(row, (text) => text ?? "")))) - 1}${TABLE_POINT}`;
+    const caption = document.createElement("p");
+    if (table.caption) caption.append(...table.caption.childNodes);
+    table.replaceWith(...(table.caption ? [caption, point] : [point]));
+  }
+  if (!tables.length) return null;
+  // Inside a quote or a list item, every row carries on that block's prefix.
+  return serializer.serialize(parser.parse(body)).replace(new RegExp(`^(.*)${TABLE_POINT}(\\d+)${TABLE_POINT}`, "gm"), (_line, lead: string, i: string) =>
+    tables[Number(i)].split("\n").map((row, n) => (n ? lead.replace(/[^>]/g, " ") : lead) + row).join("\n"));
+}
+
+/** Rows of tab-separated cells (a spreadsheet's plain text) as a Markdown table; null when `text` is not that. */
+function tabbedAsMarkdown(text: string): string | null {
+  const rows = text.split("\n").filter((line) => line.trim()).map((line) => line.split("\t"));
+  // Every line starting with a tab is indented text, not cells.
+  if (rows.length < 2 || rows.some((row) => row.length < 2) || rows.every((row) => !row[0].trim())) return null;
+  return tableMarkdown(rows.map((row) => row.map((cell) => inCell(cell))));
+}
+
 /**
  * Pasted (or dropped) text the editor would lose part of, placed in the draft's Markdown (#3661): the
  * whole new draft and where the pasted text ends. Null when the editor can take the paste itself.
  *
  * With HTML on the clipboard too, the editor reads that, and the plain text may only be the page's
- * words (`<name>` shown as text). Then only a Markdown table counts: code editors put one on the
- * clipboard as HTML that is no table, which would come out as one paragraph per row.
+ * words (`<name>` shown as text). Then only a table counts: one written in Markdown is taken as it is,
+ * and one from a web page or a spreadsheet is turned into Markdown.
  */
 export function pasteAsMarkdown(editor: Editor, data: DataTransfer | null, at?: number): { markdown: string; caret: number } | null {
   const { parser, serializer } = internals(editor);
-  const text = (data?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
-  if (!parser || !serializer || !text.trim()) return null;
+  const plain = (data?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
+  const html = data?.getData("text/html") ?? "";
+  if (!parser || !serializer || !(plain.trim() || html.trim())) return null;
   // Text pasted into a code block goes in as it is.
   const target = at === undefined ? editor.state.selection.$from : editor.state.doc.resolve(at);
   if (target.parent.type.spec.code) return null;
+  let text: string | null = parser.md.parse(plain, {}).some((t) => t.type === "table_open") ? plain : null;
+  text ??= htmlTablesAsMarkdown(editor, html);
+  if (!/<table/i.test(html)) text ??= tabbedAsMarkdown(plain);
+  // Files beside the text (a copied image and its name) are the upload's; a spreadsheet also adds a
+  // picture of its cells, and there the table wins.
+  if (text === null && !html && !data?.files?.length && editorWouldLose(editor, plain)) text = plain;
+  if (text === null) return null;
   const tokens = parser.md.parse(text, {});
-  const html = data?.getData("text/html") ?? "";
-  const lost = html ? tokens.some((t) => t.type === "table_open") && !/<table/i.test(html) : editorWouldLose(editor, text);
-  if (!lost) return null;
   const point = editor.schema.text(PASTE_POINT);
   const tr = editor.state.tr;
   if (at === undefined) tr.replaceSelectionWith(point, false);

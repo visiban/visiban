@@ -27,7 +27,7 @@ Click anywhere on the description area. A toolbar appears and the cursor lands a
 - **The save is refused or the connection drops:** the editor stays open with your text, says why, and **Save** becomes **Try again**.
 - **Your session ends:** the draft is kept for this browser tab. Sign in again with the same account, open the card, and the description opens with your draft and the note **Unsaved changes restored**.
 - **You close the card while it is saving:** the save carries on. If it fails, a notice says so, and your draft is there the next time you open the card in this tab.
-- **Your role changes while you are editing:** when you can no longer edit the card, typing stops and your text stays on screen, read-only. Select **Copy text** to take it with you. **Discard text** closes the editor. Nothing is sent to the server.
+- **Your role changes while you are editing:** when you can no longer edit the card, typing stops and your text stays on screen, read-only. Select **Copy text** to take it with you. **Discard text** closes the editor. Nothing is sent to the server. If you leave the card first, the kept draft opens the same way, read-only, the next time you open it in this tab.
 
 ### Leaving the card with unsaved changes *(1.3+)*
 
@@ -123,7 +123,16 @@ Type markdown directly; no toolbar needed. Pasted markdown is parsed automatical
 *(1.3+)* The toolbar editor has no way to hold some Markdown, such as tables, task lists (`- [ ]`), footnotes, HTML tags, HTML comments, reference-style links and links to a relative address. It never rewrites that content:
 
 - **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there. Deleting an image there leaves its file under **Links and files**.
-- **Pasting it:** a table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor. Copying a table from a web page or a spreadsheet does not put Markdown on the clipboard, so only its text is pasted.
+- **Pasting it:** a Markdown table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor.
+- **Pasting a table from a web page or a spreadsheet:** it is turned into a Markdown table, in the same field. The first row becomes the header, and a merged cell keeps its text in its first place. A single copied cell is pasted as text.
+
+Some other things on a web page have no place in the toolbar editor, so they are pasted as text you can see:
+
+- A checkbox becomes `[x]` or `[ ]`.
+- Raised and lowered text gets a sign: 2<sup>10</sup> becomes `2^10`, and H<sub>2</sub>O becomes `H_2O`.
+- Images are left out, because a description only shows images attached to the card. A line under the editor says so.
+
+A paste into the Markdown field itself is always plain text, so a table copied from a spreadsheet keeps its tabs there.
 
 The description goes back to the toolbar editor the next time you open it once that content is gone. The comment editor works the same way.
 
