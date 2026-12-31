@@ -202,6 +202,11 @@ class UnverifiedTests(GitLabTestCase):
         self.assertWelcome(response)
         self.assertEqual(self.gitlab.calls, [])
 
+    def test_no_address_reads_nothing(self):
+        response = callback(self.client, "gitlab", gitlab_payload(email=None), token=TOKEN)
+        self.assertRedirects(response, WELCOME, fetch_redirect_response=False)
+        self.assertEqual(self.gitlab.calls, [])
+
 
 class NotCalledTests(GitLabTestCase):
     def linked_user(self, **kwargs):
