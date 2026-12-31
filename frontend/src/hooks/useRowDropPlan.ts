@@ -35,6 +35,21 @@ export function textPx(el: HTMLElement): number {
   return range.getBoundingClientRect?.().width || el.offsetWidth;
 }
 
+/**
+ * The width of the text drawn directly in an element, as laid out on one line even where the box ellipsizes it. Unlike
+ * `textPx` it leaves out child elements, so an `sr-only` prefix does not count (#3641). 0: no text, or no layout (jsdom).
+ */
+export function visibleTextPx(el: HTMLElement): number {
+  let px = 0;
+  for (const node of Array.from(el.childNodes)) {
+    if (node.nodeType !== Node.TEXT_NODE) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    px += range.getBoundingClientRect?.().width || 0;
+  }
+  return px;
+}
+
 interface RowDropPlanOptions {
   enabled: boolean;
   order: readonly RowDropId[];
