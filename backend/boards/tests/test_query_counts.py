@@ -31,6 +31,7 @@ from boards.models import (
     CardMovement, Column, CustomFieldDefinition, Label, Swimlane,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
+from boards.tests.session_client import session_client
 
 
 # ── fixture helpers ────────────────────────────────────────────────────────────
@@ -709,7 +710,7 @@ class ParkedPrefetchQueryCountTests(TestCase):
             self._add_custom_values(card)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
-        self.share_token = self.client.post(
+        self.share_token = session_client(self.user).post(
             f"/api/v1/boards/{self.board.id}/share/"
         ).data["share_token"]
 

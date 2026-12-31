@@ -17,12 +17,18 @@ any stored row.
 
 from __future__ import annotations
 
+import logging
 import time
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
+
+from .email_change import withdraw_unconfirmed_addresses
+from .models import MCP_SCOPES
+
+logger = logging.getLogger(__name__)
 
 
 def lock_user_row(user):
@@ -45,7 +51,7 @@ def finalize_password_change(user, *, first_password=False):
     Shared by the routes listed in the module docstring through which a user
     sets their own password. Every caller runs it inside the same transaction as the
     password save, so the new password and these writes commit together. Its
-    own ``atomic()`` block keeps its two writes together in any case.
+    own ``atomic()`` block keeps its writes together in any case.
 
     - Clears ``must_change_password``: choosing a new password is exactly what
       the forced-change flag asks for, whichever of those routes the user reached.
@@ -58,6 +64,9 @@ def finalize_password_change(user, *, first_password=False):
       REST views and allauth keep alive with ``update_session_auth_hash``, and
       a REST caller that authenticated with the ``Token`` gets a new one from
       ``reissue_auth_token`` in the same transaction.
+    - Withdraws a pending email change and any other address that was never
+      confirmed (#3345), so an address change started under the old password
+      cannot complete after it (``email_change.withdraw_unconfirmed_addresses``).
 
     ``must_change_username`` is left alone: a password change does not answer
     a username request. Idempotent, so a second call is harmless.
@@ -74,6 +83,7 @@ def finalize_password_change(user, *, first_password=False):
         user.save(update_fields=["must_change_password"])
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)
         if first_password:
             from .no_password_notices import notify_verified_addresses_of_first_password
 
@@ -137,6 +147,37 @@ def first_password_requires_recent_login(request, user) -> bool:
     return not session_recently_signed_in_by_provider(request, user)
 
 
+def session_recently_authenticated(request, user) -> bool:
+    """True when this session holds a recent authentication of *user*, by any method.
+
+    The "recent authentication" rule for an account with a usable password that
+    adds a sign-in email (``accounts.views.VisibanEmailView``) or connects a
+    provider (``SocialRegistrationAdapter._require_recent_authentication``).
+    Counts every record allauth's flows write (its password login, a provider
+    sign-in, the reauthenticate page) within ``ACCOUNT_REAUTHENTICATION_TIMEOUT``.
+
+    allauth's own ``did_recently_reauthenticate`` is not used because it counts
+    only an explicit reauthentication, so someone who signed in a moment ago
+    would be asked again. ``raise_if_reauthentication_required`` is not used
+    because it asks nothing at all while ``ACCOUNT_REAUTHENTICATION_REQUIRED``
+    is off, which it is here.
+
+    Fails closed: no session, no user, or no record of this user is not recent.
+    """
+    from allauth.account import app_settings as account_settings
+    from allauth.account.authentication import get_authentication_records
+
+    if getattr(request, "session", None) is None or user is None or not user.is_authenticated:
+        return False
+    cutoff = time.time() - account_settings.REAUTHENTICATION_TIMEOUT
+    return any(
+        isinstance(record, dict)
+        and isinstance(record.get("at"), (int, float))
+        and record["at"] >= cutoff
+        for record in get_authentication_records(request, user)
+    )
+
+
 def session_recently_signed_in_by_provider(request, user) -> bool:
     """True when this session holds a recent provider sign-in to *user*'s own account.
 
@@ -146,11 +187,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     ``user.last_login``: that column is per user, so a fresh sign-in on the
     owner's other device would make a stolen, older cookie look recent.
 
-    allauth's own ``did_recently_authenticate`` is not used, because it treats
-    an account with no password or MFA as always recently authenticated (it
-    has no way to reauthenticate one), which is exactly the account this rule
-    is for. The window is allauth's ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
-    (default 300 seconds), the same "recent" the registry already uses for
+    allauth's own ``did_recently_reauthenticate`` is not used, because it never
+    passes an account with no password (there is no way to reauthenticate one
+    here), which is exactly the account this rule is for. The window
+    is allauth's ``ACCOUNT_REAUTHENTICATION_TIMEOUT`` (default 300 seconds), the same "recent" the registry already uses for
     email changes and provider connects, so there is one setting for it and
     no new environment variable. Five minutes is enough to sign in and fill
     the form, and short enough that a cookie copied from an idle session is
@@ -158,9 +198,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
 
     Only a ``socialaccount`` record counts, and only when its provider and uid
     are an identity linked to *user*: an account with no usable password can
-    only sign in through a provider. The records belong to the session, not
-    to an account: allauth's provider flow signs a signed-in user out before
-    it writes one, but a record written while the session was anonymous (for
+    only sign in through a provider. allauth keeps the records of one user per
+    session and returns none for anybody else. Its provider flow signs a
+    signed-in user out before it writes one, but a record written while the
+    session was anonymous (for
     example by a provider sign-in that stopped part way) is kept when the
     session then signs in by another route, such as the REST login, because
     Django keeps session data across a login. Matching the identity keeps such
@@ -170,9 +211,8 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     is not recent. That includes a session signed in some other way (a REST
     login, a password login or a test ``force_login``, none of which writes a
     ``socialaccount`` record) and one whose provider sign-in is older than the
-    window. A session signed in through a provider before this rule shipped
-    has the same record (allauth has always written it) and passes while it
-    is inside the window.
+    window. It also includes a record with no user stored beside it, as written
+    by a release that pinned allauth 65.14.3: that person signs in again.
     """
     from allauth.account import app_settings as account_settings
     from allauth.account.authentication import get_authentication_records
@@ -182,7 +222,7 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
         return False
     cutoff = time.time() - account_settings.REAUTHENTICATION_TIMEOUT
     recent = set()
-    for record in get_authentication_records(request):
+    for record in get_authentication_records(request, user):
         if not isinstance(record, dict) or record.get("method") != "socialaccount":
             continue
         at = record.get("at")
@@ -200,6 +240,10 @@ def session_recently_signed_in_by_provider(request, user) -> bool:
     return not recent.isdisjoint(linked)
 
 
+#: ``code`` of the 403 for a write that only an interactive session may make.
+SESSION_REQUIRED_CODE = "session_required"
+
+
 def request_is_interactive_session(request) -> bool:
     """True when *request* was authenticated by an interactive session.
 
@@ -208,7 +252,9 @@ def request_is_interactive_session(request) -> bool:
     ``email_change_requires_session`` and ``username_change_requires_session``
     below, and ``accounts.views.ConnectedAccountDetailView.delete``,
     ``PendingEmailView.delete`` and ``PendingEmailResendView.post``, which
-    call this directly), so they all move together.
+    call this directly, as enabling a public share link does in
+    ``BoardViewSet.share``, and ``mcp_scopes_require_session`` below), so they
+    all move together.
 
     The check is positive. On a DRF request the authenticator that accepted
     the credentials (``request.successful_authenticator``) must be a
@@ -235,6 +281,22 @@ def request_is_interactive_session(request) -> bool:
     if request.auth is not None:
         return False
     return isinstance(request.successful_authenticator, SessionAuthentication)
+
+
+MCP_SCOPE_SESSION_REQUIRED_MESSAGE = (
+    "Creating a token with an MCP scope is available from an interactive session only."
+)
+
+
+def mcp_scopes_require_session(request, scopes) -> bool:
+    """True when *scopes* include an ``mcp:*`` scope and *request* is not an interactive session (#3349).
+
+    An agent credential is issued deliberately, by a signed-in person. The MCP
+    transport does not accept a token without scopes, and the same tokens do
+    not grant an MCP scope to a new one. The check is the positive session test
+    above, so an authenticator this module does not know is refused too.
+    """
+    return bool(MCP_SCOPES.intersection(scopes)) and not request_is_interactive_session(request)
 
 
 PROVIDER_DISCONNECT_SESSION_REQUIRED_MESSAGE = (
@@ -378,6 +440,51 @@ def revoke_auth_token(user):
     Token.objects.filter(user_id=user.pk).delete()
 
 
+def end_user_sessions(user) -> int:
+    """Delete every stored session signed in as *user*; return how many (#3604).
+
+    Called when ``is_active`` changes (``accounts.signals``), so a session from
+    before a deactivation stays signed out after the account is reactivated. A
+    sign-in with the password or a provider starts a new one.
+
+    A session row names its user only inside its signed data, so this reads the
+    unexpired rows. It runs only when an administrator switches an account off
+    or on. A request that is in flight cannot bring a deleted row back: Django
+    refuses to save a session whose row is gone.
+
+    Needs a session engine that stores rows, as the default one does. With a
+    cache-only or signed-cookie engine there is nothing to look through, and a
+    warning is logged instead.
+    """
+    from importlib import import_module
+
+    from django.conf import settings
+    from django.contrib.auth import SESSION_KEY
+    from django.utils import timezone
+
+    store = import_module(settings.SESSION_ENGINE).SessionStore
+    if not hasattr(store, "get_model_class"):
+        logger.warning(
+            "Sessions of user_id=%s could not be ended: SESSION_ENGINE stores no session rows.", user.pk
+        )
+        return 0
+    model = store.get_model_class()
+    user_key = str(user.pk)
+    rows = model.objects.filter(expire_date__gt=timezone.now()).only("session_key", "session_data")
+    keys = [
+        row.session_key
+        for row in rows.iterator(chunk_size=500)
+        if str(row.get_decoded().get(SESSION_KEY, "")) == user_key
+    ]
+    if not keys:
+        return 0
+    model.objects.filter(session_key__in=keys).delete()
+    if hasattr(store, "cache_key_prefix"):
+        # The cached_db engine keeps a copy, dropped once the rows are gone for good.
+        transaction.on_commit(lambda: [store(session_key=key).delete() for key in keys])
+    return len(keys)
+
+
 def reissue_auth_token(user) -> str:
     """Mint a new DRF auth ``Token`` for *user* and return its key.
 
@@ -397,6 +504,33 @@ def reissue_auth_token(user) -> str:
         return Token.objects.create(user=user).key
 
 
+def disconnect_providers_of_unused_account(user) -> None:
+    """Drop the provider links of an account nobody has confirmed or signed in to (#3601).
+
+    A password set by reset link, operator or administrator starts such an
+    account over, so the link goes.
+
+    The conditions are allauth's own, from its ``finalize_password_reset`` and
+    ``wipe_credentials``: email verification is mandatory, the account has
+    never signed in, and it has no verified address. Under ``optional`` or
+    ``none`` an owner may connect a provider before confirming an address, so
+    there, and on every account that was used or confirmed, links are kept.
+    """
+    from allauth.account import app_settings
+    from allauth.account.models import EmailAddress
+    from allauth.socialaccount.models import SocialAccount
+
+    if app_settings.EMAIL_VERIFICATION != app_settings.EmailVerificationMethod.MANDATORY:
+        return
+    with transaction.atomic():
+        # Read from the locked row: *user* may predate a sign-in.
+        if lock_user_row(user).last_login is not None:
+            return
+        if EmailAddress.objects.filter(user_id=user.pk, verified=True).exists():
+            return
+        SocialAccount.objects.filter(user_id=user.pk).delete()
+
+
 def finalize_password_reset(user, *, first_password=False):
     """Side effects of a completed password reset (REST and HTML).
 
@@ -404,12 +538,29 @@ def finalize_password_reset(user, *, first_password=False):
     the full self-service finalization, which includes the DRF ``Token``
     revocation. No ``Token`` is reissued: the reset caller is not signed in.
 
-    *first_password* is as for ``finalize_password_change``, which sends the
+    Connected sign-in providers are kept: they are the owner's own ways in, and
+    may be the only one left if the new password is lost. The exception is an
+    account that was never confirmed or used
+    (``disconnect_providers_of_unused_account``). The owner is told
+    which ones are connected and where to disconnect one, once per reset,
+    whichever route or signal finalizes it. An account with none gets no such
     notice.
+
+    *first_password* is as for ``finalize_password_change``, which sends that
+    notice; after a reset it names the providers too, so one message covers both.
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
+        disconnect_providers_of_unused_account(user)
+        provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
+        if not first_password:
+            notify_addresses_of_reset_with_providers(user, provider_names)
 
 
 def revoke_credentials_after_operator_reset(user):
@@ -419,18 +570,32 @@ def revoke_credentials_after_operator_reset(user):
     deployment, for example to recover an account whose owner cannot sign in.
     Every credential issued under the previous password is revoked (Personal
     Access Tokens and the DRF ``Token``); sessions end on their own because the
-    session auth hash is derived from the password hash.
+    session auth hash is derived from the password hash. Unconfirmed addresses
+    are withdrawn (#3345).
 
     Unlike ``require_password_change_after_admin_set``, ``must_change_password``
     is left as it is: the operator typed the new password and is usually the
     account owner (the first-boot recovery path), so a forced change would
     only add a second prompt. Idempotent. Run it in the same transaction as the
     password save.
+
+    Connected sign-in providers are kept or dropped by the same rule, and the
+    owner is sent the same notice, as after a reset link
+    (``finalize_password_reset``).
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)
+        disconnect_providers_of_unused_account(user)
+        # After the withdrawal, so the recipients are the addresses that remain.
+        notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
 
 
 def require_password_change_after_admin_set(user):
@@ -438,6 +603,7 @@ def require_password_change_after_admin_set(user):
 
     Every credential issued under the previous password is revoked. Sessions
     end on their own: the session auth hash is derived from the password hash.
+    Unconfirmed addresses are withdrawn, as on a self-service change (#3345).
 
     When the administrator set a usable password, they now know it, so the
     account owner must choose a new one before continuing (the same rule
@@ -445,7 +611,19 @@ def require_password_change_after_admin_set(user):
     disabled password sign-in, the flag is not set: it would make the owner
     create the password the administrator just removed. *user* must carry the
     stored (new) password hash.
+
+    When a usable password was set, connected sign-in providers are kept or
+    dropped by the same rule as after a reset link
+    (``finalize_password_reset``), and the owner is sent the same notice. The
+    forced change that follows is a password change, which does neither. When
+    password sign-in was disabled, providers are the only way in, so all are
+    kept.
     """
+    from .no_password_notices import (
+        notify_addresses_of_reset_with_providers,
+        reset_provider_names,
+    )
+
     with transaction.atomic():
         lock_user_row(user)
         if user.has_usable_password():
@@ -453,3 +631,7 @@ def require_password_change_after_admin_set(user):
             user.save(update_fields=["must_change_password"])
         user.personal_access_tokens.all().delete()
         revoke_auth_token(user)
+        withdraw_unconfirmed_addresses(user)
+        if user.has_usable_password():
+            disconnect_providers_of_unused_account(user)
+            notify_addresses_of_reset_with_providers(user, reset_provider_names(user))

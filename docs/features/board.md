@@ -387,7 +387,7 @@ You can save the current filter combination under a name and restore it later in
 
 **Loading a saved filter:**
 
-Saved filters appear as one-click **tab pills** above the filter bar (added in 1.1). Click any pill to apply that filter preset immediately — no dropdown required. The active pill is highlighted. Open the **Saved** dropdown to manage presets (save, rename, delete).
+Saved filters appear as one-click **tab pills** above the filter bar (added in 1.1). Click any pill to apply that filter preset immediately — no dropdown required. The active pill is highlighted. Open the **Saved** dropdown to save or delete presets.
 
 **Deleting a saved filter:**
 
@@ -715,6 +715,6 @@ The public board endpoint is rate-limited to **120 requests per hour per IP addr
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/boards/{id}/share/` | Board admin | Generate or regenerate the share token |
+| `POST` | `/api/v1/boards/{id}/share/` | Board admin, signed in with a browser session (1.2.1+) | Generate or regenerate the share token |
 | `DELETE` | `/api/v1/boards/{id}/share/` | Board admin | Revoke the share token |
 | `GET` | `/api/share/{token}/` | None (public) | Read-only board payload; rate-limited |

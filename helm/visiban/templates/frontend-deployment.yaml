@@ -12,6 +12,12 @@ spec:
       {{- include "visiban.frontend.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if include "visiban.upstreamHttps" . }}
+      annotations:
+        # nginx reads its config only at start, so opting in to
+        # backend.settings.secureHstsSeconds must restart it (#3347).
+        checksum/nginx-config: {{ include (print $.Template.BasePath "/frontend-configmap.yaml") . | sha256sum }}
+      {{- end }}
       labels:
         {{- include "visiban.frontend.selectorLabels" . | nindent 8 }}
     spec:
@@ -46,7 +52,7 @@ spec:
             # is read-only: its client/proxy/fastcgi/uwsgi/scgi buffering temp
             # dirs (all under /var/cache/nginx by this image's compile-time
             # --http-*-temp-path defaults) and /run for nginx.pid and
-            # nginx.lock (/var/run is a symlink to /run in nginx:1.27-alpine).
+            # nginx.lock (/var/run is a symlink to /run in nginx:1.30-alpine).
             # The access/error logs are pre-symlinked to /dev/stdout /
             # /dev/stderr by the base image, so /var/log/nginx itself needs no
             # writable mount. /tmp is empty otherwise, kept for parity with

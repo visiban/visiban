@@ -439,7 +439,7 @@ Every board, column, swimlane, label, and card carries a 16-character hex `uid` 
 
 `docker-compose.prod.yml` — production-ready stack with TLS, health checks, and no default credentials:
 
-- Services: `db` (Postgres 17 Alpine), `valkey` (Valkey 8 Alpine — the Redis-compatible, BSD-licensed fork), `backend` (daphne ASGI), `frontend-build` (init container that copies SPA assets into a shared volume), `nginx` (1.27 Alpine), `certbot` (auto-renewing Let's Encrypt every 12 hours)
+- Services: `db` (Postgres 17 Alpine), `valkey` (Valkey 8 Alpine — the Redis-compatible, BSD-licensed fork), `backend` (daphne ASGI), `frontend-build` (init container that copies SPA assets into a shared volume), `nginx` (1.30 Alpine), `certbot` (auto-renewing Let's Encrypt every 12 hours)
 - `scheduler` profile — background jobs for due-date/staleness scans and notification pruning (`NOTIFICATION_RETENTION_DAYS`)
 - `DB_PASSWORD` is mandatory — the compose file fails fast with a descriptive error if unset; no insecure default
 - `DOMAIN` is mandatory — nginx config is rendered at container startup via `envsubst` so the host never needs to run it manually

@@ -6,7 +6,6 @@ account locked out at login is refused here too. Mirrors allauth's own
 ``authenticate()`` sequence: consume one unit up front, roll it back when the
 password is correct, keep it otherwise.
 """
-from allauth.account.app_settings import RATE_LIMITS
 from allauth.core.internal import ratelimit
 from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
@@ -28,7 +27,7 @@ def begin_current_password_check(request, user):
         if demo_username and user.get_username().strip().lower() == demo_username:
             return None
     seed = account_lockout_cache_seed(get_current_site(request).domain, user)
-    usage = ratelimit.consume(request, config=RATE_LIMITS, action="login_failed", key=seed)
+    usage = ratelimit.consume(request, app="allauth.account", action="login_failed", key=seed)
     if not usage:
         raise Throttled(detail="Too many failed attempts. Try again later.")
     return usage

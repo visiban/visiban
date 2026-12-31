@@ -1,4 +1,4 @@
-"""Invite-only registration sends its signup mail after the commit (#1639).
+"""Registration sends its signup mail after the commit (#1639, #3555).
 
 ``InviteRegisterView.create`` creates the account and redeems the invite in one
 transaction that holds the board row (``FOR NO KEY UPDATE``) and then the
@@ -14,7 +14,8 @@ held every writer of that board. The mail is now queued with
 * ``InviteRegistrationMailTests`` (every backend): for board, site and group
   invites the mail is queued until the commit and then goes out once, a
   rolled-back registration sends none, and a send failure after the commit
-  leaves the account in place instead of answering 500.
+  leaves the account in place instead of answering 500. Open-mode registration
+  holds the signup address lock and follows the same rule.
 """
 
 import threading
@@ -220,22 +221,26 @@ class InviteRegistrationMailTests(_BoardInviteMixin, TestCase):
 
     def test_send_failure_after_commit_keeps_the_account(self):
         _link, raw = self._make_board_invite()
+        self._assert_send_failure_keeps_the_account(raw, "smtp1639@example.com")
+
+    def _assert_send_failure_keeps_the_account(self, raw, email):
         with patch(
             "django.core.mail.backends.locmem.EmailBackend.send_messages",
             side_effect=OSError("smtp down"),
         ), self.assertLogs("accounts.adapter", level="WARNING") as logs:
             with self.captureOnCommitCallbacks(execute=True):
-                resp = _register(raw, "smtp1639@example.com")
+                resp = _register(raw, email)
         self.assertEqual(resp.status_code, 201, resp.content[:300])
-        self.assertTrue(User.objects.filter(email="smtp1639@example.com").exists())
+        self.assertTrue(User.objects.filter(email=email).exists())
         output = "\n".join(logs.output)
         self.assertIn("OSError", output)
         self.assertNotIn("smtp down", output)
-        self.assertNotIn("smtp1639@example.com", output)
+        self.assertNotIn(email, output)
 
-    def test_open_mode_registration_still_sends_inline(self):
-        # The deferral is scoped to invite-only registration; open mode is unchanged.
+    def test_open_mode_registration_sends_confirmation_after_commit(self):
         _set_mode(SiteSetting.RegistrationMode.OPEN)
-        resp = _register("", "open1639@example.com")
-        self.assertEqual(resp.status_code, 201, resp.content[:300])
-        self.assertEqual(len(mail.outbox), 1)
+        self._assert_sent_only_on_commit("", "open1639@example.com")
+
+    def test_open_mode_send_failure_after_commit_keeps_the_account(self):
+        _set_mode(SiteSetting.RegistrationMode.OPEN)
+        self._assert_send_failure_keeps_the_account("", "opensmtp1639@example.com")

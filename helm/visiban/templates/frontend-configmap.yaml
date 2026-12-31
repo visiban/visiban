@@ -25,10 +25,41 @@ data:
         ~^/assets/                                           "public, max-age=31536000, immutable";
     }
 
+    # The scheme passed to Django (#3347). This nginx listens on plain HTTP, so
+    # $scheme is always http. Setting backend.settings.secureHstsSeconds adds an
+    # entry that accepts https from the X-Forwarded-Proto of the ingress or load
+    # balancer that terminates TLS (the first entry, as Django reads a list).
+    map $http_x_forwarded_proto $visiban_forwarded_proto {
+        default              $scheme;
+        {{- if include "visiban.upstreamHttps" . }}
+        "~*^https *(,|$)"    https;
+        {{- end }}
+    }
+
     map $http_upgrade $connection_upgrade {
         default upgrade;
         ''      close;
     }
+
+    # Request log. One line per request: method, a route-shaped path, status, size and
+    # time, then the backend's address and status. A route-shaped path is a fixed
+    # prefix from this list plus a numeric id; the rest of the path is written as *
+    # and the query string is left out. A path not listed here is written as /*.
+    # The four nginx configs carry the same map and format, compared by
+    # backend/boards/tests/test_request_log_nginx.py.
+    map $request_uri $visiban_log_path {
+        default "/*";
+        "~^/(?:\?|$)" "/";
+        "~^(?<visiban_log_prefix>/api/(?:health|schema|share)|/api/v1/(?:admin|auth|boards|cards|git-lens|groups|needs-reassignment|notifications|users|version|webhooks)(?:/[0-9]{1,18})?|/ws/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:accounts|admin|assets|brand|confirm-email|forgot-password|join|login|mcp|media|needs-reassignment|reset-password|settings|share|static))/?(?:\?|$)" "$visiban_log_prefix";
+        "~^(?<visiban_log_prefix>/api/(?:health|schema|share)|/api/v1/(?:admin|auth|boards|cards|git-lens|groups|needs-reassignment|notifications|users|version|webhooks)(?:/[0-9]{1,18})?|/ws/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:accounts|admin|assets|brand|confirm-email|forgot-password|join|login|mcp|media|needs-reassignment|reset-password|settings|share|static))/" "$visiban_log_prefix/*";
+    }
+
+    # The first fields are in the order of nginx's own "combined" format.
+    log_format visiban '$remote_addr - $remote_user [$time_local] '
+                       '"$request_method $visiban_log_path $server_protocol" '
+                       '$status $body_bytes_sent "-" "$http_user_agent" '
+                       '"$http_x_forwarded_for" $request_time '
+                       '"$upstream_addr" "$upstream_status"';
 
     server {
         # Non-privileged port — the frontend container runs as a non-root
@@ -38,6 +69,13 @@ data:
         # port, not this number.
         listen 8080;
         server_name _;
+
+        # Set per server: an http-level access_log would add to the base image's own.
+        # nginx's error lines have a fixed format, so a failed request is reported by
+        # the request log ($status, $upstream_status). Startup and worker errors keep
+        # the base image's level.
+        access_log /var/log/nginx/access.log visiban;
+        error_log  /var/log/nginx/error.log emerg;
         root /usr/share/nginx/html;
         index index.html;
 
@@ -84,7 +122,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # django-allauth browser-based OAuth callbacks (e.g. /accounts/google/login/callback/)
@@ -93,7 +131,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # Attachment downloads — proxied through Django for auth and
@@ -106,7 +144,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             # Disable Nginx buffering so attachment downloads stream rather
             # than spool to disk first.
             proxy_buffering off;
@@ -133,7 +171,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
         }
 
         # WebSocket (Django Channels)
@@ -149,7 +187,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_set_header Connection "";
             proxy_buffering off;
             proxy_cache off;
@@ -164,7 +202,7 @@ data:
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
             proxy_read_timeout 86400s;
         }
 

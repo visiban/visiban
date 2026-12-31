@@ -800,8 +800,8 @@ installs have already run them; these are documented instead.
 - **Frozen history:** the duplicate `boards/0033` (merged by `0035`) and the missing
   `boards/0053` are not to be renumbered.
 - **allauth pin:** `accounts/0031` and `0033` depend on allauth's
-  `account.0009_emailaddress_unique_primary_email`. 1.1.0 and 1.2 both pin
-  `django-allauth==65.14.3`, which ships it;
+  `account.0009_emailaddress_unique_primary_email`. 1.1.0 and 1.2.0 pin
+  `django-allauth==65.14.3` and 1.2.1 pins `65.23.4`. Both ship it, and 65.23.4 adds no migration;
   `accounts/tests/test_migration_upgrade_path_1662.py` fails if a pin change drops it.
 
 ---

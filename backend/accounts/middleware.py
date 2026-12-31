@@ -28,7 +28,8 @@ class OAuthInviteTokenMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if self._is_oauth_login_path(request.path):
+        # The methods the sign-in URLs accept; HEAD arrives here as GET.
+        if request.method in ("GET", "POST") and self._is_oauth_login_path(request.path):
             raw_token = request.GET.get("invite_token", "")
             if raw_token and raw_token.startswith(_STASHABLE_PREFIXES):
                 request.session[PENDING_INVITE_SESSION_KEY] = raw_token

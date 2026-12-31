@@ -4,7 +4,9 @@ Replaces Django's ``changepassword`` (the documented operator reset path) with
 the same arguments, prompts and validation. The one difference is the final
 step: the password save is followed, in the same transaction, by
 ``revoke_credentials_after_operator_reset``, so Personal Access Tokens and the
-DRF ``Token`` do not outlive the password they were issued under. Registry
+DRF ``Token`` do not outlive the password they were issued under. Connected
+sign-in providers are kept and listed in the output, except on an account that
+was never confirmed or used (``disconnect_providers_of_unused_account``). Registry
 Rule 3 in ``docs/development/security-invariants.md`` lists this caller.
 """
 
@@ -21,6 +23,7 @@ from django.db import transaction
 
 from accounts.credentials import lock_user_row, revoke_credentials_after_operator_reset
 from accounts.models import AdminActionLog
+from accounts.social_connect import linked_provider_names
 
 
 class Command(django_changepassword.Command):
@@ -79,6 +82,14 @@ class Command(django_changepassword.Command):
                 action=AdminActionLog.Action.USER_PASSWORD_SET,
                 source=AdminActionLog.Source.CLI,
                 metadata={"target_id": u.pk, "target_username": u.username},
+            )
+
+        provider_names = linked_provider_names(u)
+        if provider_names:
+            self.stdout.write(
+                "These sign-in providers are still connected: %s. "
+                "To disconnect one, open Settings, then Security."
+                % ", ".join(provider_names)
             )
 
         return "Password changed successfully for user '%s'" % u

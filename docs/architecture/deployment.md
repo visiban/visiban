@@ -183,7 +183,7 @@ helm install visiban helm/visiban \
 
 ### Deploying without TLS
 
-When TLS is terminated upstream (e.g. by a cloud load balancer) or not needed (air-gapped network), deploy with `ingress.tls.enabled=false` and enable insecure cookies:
+When TLS is not needed (air-gapped network), deploy with `ingress.tls.enabled=false` and enable insecure cookies:
 
 ```bash
 helm install visiban helm/visiban \
@@ -201,7 +201,7 @@ helm install visiban helm/visiban \
     `forceInsecureCookies: true` disables `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE`. Do not enable this when the application is reachable from the public internet without TLS termination upstream.
 
 !!! tip "TLS terminated upstream?"
-    If your load balancer or ingress controller terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `forceInsecureCookies: true`. Django reads the header and treats the request as secure. Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual. Also make sure `backend.settings.numProxies` matches your proxy chain: the chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`; set it explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
+    If your load balancer or ingress controller terminates TLS and sets `X-Forwarded-Proto: https`, you do **not** need `forceInsecureCookies: true`. Set `backend.settings.secureHstsSeconds` (1.2.1+) to have the chart's nginx pass that `https` on to Django; without it Django sees plain HTTP. See [Behind a TLS ingress or load balancer](../getting-started/kubernetes.md#behind-a-tls-ingress-or-load-balancer) before you turn it on. Keep `forceInsecureCookies: false` (the default) and set `corsAllowedOrigins` to `https://...` as usual. Also make sure `backend.settings.numProxies` matches your proxy chain: the chart renders `2` (this chart's frontend nginx plus the ingress controller) when the ingress is enabled and the frontend Service is `ClusterIP`; set it explicitly if another proxy, such as the load balancer, also appends to `X-Forwarded-For`. See [Reverse proxies and the client IP](../administration/configuration.md#reverse-proxies-and-the-client-ip).
 
 ### Key Helm values
 
@@ -216,6 +216,7 @@ helm install visiban helm/visiban \
 | `backend.settings.frontendUrl` | `https://visiban.example.com` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
 | `backend.settings.siteDomain` | `visiban.example.com` | Public hostname for OAuth callback URLs |
 | `backend.settings.forceInsecureCookies` | `false` | Disable secure cookie flags for plain-HTTP deployments |
+| `backend.settings.secureHstsSeconds` | unset | *(1.2.1+)* Set it behind a TLS ingress or load balancer: nginx passes an upstream `X-Forwarded-Proto: https` on, and the backend sends `Strict-Transport-Security` with this max-age (`0` sends no header). See [Behind a TLS ingress or load balancer](../getting-started/kubernetes.md#behind-a-tls-ingress-or-load-balancer) |
 | `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For`, so per-client rate limits and the `/admin/` allowlist see the real client address. An explicit value always wins |
 | `backend.oauth.oidc.serverUrl` | `""` | OIDC issuer URL (e.g. `https://sso.example.com/realms/my-realm`) — set all three OIDC fields to enable |
 | `backend.oauth.oidc.clientId` | `""` | OIDC client ID |
@@ -392,7 +393,7 @@ The bundled PostgreSQL subchart does not perform in-place major version upgrades
 
 ## Scaling out
 
-When a single-server deployment starts to show latency under load, see [Scaling](scaling.md) for the recommended sequence — worker tuning, S3 for attachments, connection pooling, horizontal replicas, and read replicas — with concrete guidance on when each step is warranted.
+When a single-server deployment starts to show latency under load, see [Scaling](scaling.md) for the recommended sequence — worker tuning, shared storage for attachments, connection pooling, horizontal replicas, and read replicas — with concrete guidance on when each step is warranted.
 
 ## Rate limiting
 
@@ -402,8 +403,8 @@ In production (`DEBUG=False`), the API enforces the following request rate limit
 |---|---|---|
 | Anonymous requests | 300 / hour | Applies to unauthenticated API calls |
 | Authenticated users | 5000 / hour | Polling endpoints (notifications, version check) each fire every 15–30 s, so a single active user can reach 500+ per hour |
-| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle only wraps the SPA/API endpoint. Alongside it, allauth's own `login_failed` gate (`ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`) applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/` (which this DRF throttle does not wrap at all — the allauth gate is its only rate limit). That gate is two rates, both enforced everywhere it applies: 10 failed attempts / minute per IP (across any accounts), and 5 failed attempts / 5 min per account (across any IPs) |
-| Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints. Failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in |
+| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle only wraps the SPA/API endpoint. Alongside it, allauth's own `login_failed` gate (`ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`) applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/` (which this DRF throttle does not wrap at all — the allauth gate is its only rate limit). That gate is two rates, both enforced everywhere it applies: 10 failed attempts / minute per IP (across any accounts; since 1.2.1 IPv6 addresses are counted per `/64` network), and 5 failed attempts / 5 min per account (across any IPs) |
+| Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints. Failed current-password checks here, and on the "confirm your password" page (`/accounts/reauthenticate/`), also count toward the same per-account and per-IP `login_failed` budgets as sign-in |
 | User search (`/api/v1/users/search/`) | 30 / minute | Tighter limit to prevent username enumeration |
 | Invite link redemption (`/api/v1/groups/join/.../` and, 1.2+, `/api/v1/boards/join/.../`) | 10 / hour per IP | Low ceiling to prevent invite token brute-force scanning. One `join_group` bucket shared by group and board join requests, preview and redeem alike |
 
@@ -418,5 +419,5 @@ Clients that exceed one of the DRF throttle scopes above receive `HTTP 429 Too M
 !!! note
     While the per-account login lockout is active, even the **correct** password is refused — the lockout is on the account, not on wrong guesses specifically, so a locked-out legitimate user must wait out the 5-minute window unless they use one of the two early-recovery paths below (#1203).
 
-    - **A successful password reset clears it.** Visiban's reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) doesn't go through allauth's own reset flow, so it doesn't get allauth's built-in lockout-clearing for free — Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly after a successful reset instead. Since 1.2 (#1206), every attempt that names an existing account — by username or by email — counts against one lockout keyed on the account itself, and that is the bucket cleared; the username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
+    - **A successful password reset clears it.** Visiban's reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) doesn't go through allauth's own reset flow, so it doesn't get allauth's built-in lockout-clearing for free — Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly after a successful reset instead. Since 1.2 (#1206), every attempt that names an existing account — by username or by email — counts against one lockout keyed on the account itself, and that is the bucket cleared; the username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account.
     - **A site admin can clear it directly**, without the user needing to complete a reset at all — `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](../api/authentication.md#1-obtain-a-token) for the endpoint contract.

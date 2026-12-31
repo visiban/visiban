@@ -17,7 +17,7 @@ Copy `.env.example` to `.env` in the repository root and fill in the values belo
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth — leave blank to disable | *optional* |
 | `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` | GitLab OAuth — leave blank to disable | *optional* |
 | `ALLOWED_HOSTS` | Comma-separated list of hostnames the backend will accept. Defaults to `localhost,127.0.0.1`. Must include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address. | `localhost,127.0.0.1` |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. | `http://localhost:5173` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. Since 1.2.1 the `CSRF_TRUSTED_ORIGINS` list also decides which web pages may sign in or register through the API. | `http://localhost:5173` |
 | `VITE_API_URL` | Frontend env var for `npm run dev` — create `frontend/.env.local` (gitignored) and set to `http://localhost:8000`. Leave empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`. | `http://localhost:8000` |
 
 Valkey has no authentication in development — no variable needed.
@@ -261,7 +261,7 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
 > **Added in 1.2**
 
-Site admins can configure outbound email from **Admin → Settings → Email** without shell
+*(1.2.1+)* A superuser can configure outbound email from **Admin → Settings → Email** without shell
 access or a container restart — useful on managed and cloud deployments.
 
 1. Fill in the server, port, sender address, and credentials.
@@ -337,6 +337,27 @@ If `DEMO_LOGIN_USERNAME` or `DEMO_LOGIN_PASSWORD` is set while `DEMO_MODE` is of
     When `DEMO_MODE` is on, `DEMO_LOGIN_USERNAME` and `DEMO_LOGIN_PASSWORD` are returned to anyone by `GET /api/v1/auth/site-config/`. Enable it only on a dedicated, throwaway instance with its own database, no SSO or real SMTP, and a scheduled reset. Never enable it on an instance with real data.
 
 See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo mode](demo-data.md#public-demo-mode-helm) for the Helm deployment that sets all of these.
+
+## Request log format
+
+Since 1.2.1, nginx and the backend each write one line per request, with the method, a route-shaped path, the status and the size. A route-shaped path keeps the fixed words and numeric ids of a URL, writes `*` for any other part, and leaves out the query string.
+
+| Process | Line |
+|---|---|
+| Backend, HTTP | `203.0.113.7:51234 - - [26/Dec/2026:14:05:09] "GET /api/v1/boards/12/cards/" 200 5120` |
+| Backend, WebSocket | `203.0.113.7:51234 - - [26/Dec/2026:14:05:10] "WSCONNECT /ws/boards/12/" - -` |
+| nginx | `203.0.113.7 - - [26/Dec/2026:14:05:09 +0000] "GET /api/v1/boards/12/* HTTP/1.1" 200 5120 "-" "Mozilla/5.0" "-" 0.042 "10.0.0.5:8000" "200"` |
+
+- **nginx** keeps only the start of the path. Look up the full route in the backend line for the same time.
+- **After the user agent,** nginx writes the `X-Forwarded-For` header, the request time in seconds, the backend's address and the backend's status.
+- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. A request nginx refuses itself, such as `/admin` from an address that is not allowed (deeper pages are written as `/admin/*`), is a `403` line with `"-"` as the backend's status. A `503` under `/admin` can be the admin rate limit. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
+- **Backend warnings** such as `Not Found: /api/v1/boards/12/` use the same paths. So do paths and URLs in the tracebacks of those warnings and errors.
+
+**Watch out:** a log parser that reads the full URL, the referrer or nginx's error lines needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
+
+A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
+
+Treat request logs, including your copies of them, like other operational data: limit who can read them and set a retention period.
 
 ## Health check endpoints
 

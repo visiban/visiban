@@ -25,8 +25,10 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: admin
     volumes:
       - ./oidc/keycloak-realm.json:/opt/keycloak/data/import/visiban-realm.json:ro
+    # Development credentials: listens on this machine only, like the services in
+    # docker-compose.yml. DEV_BIND_ADDRESS changes the address.
     ports:
-      - "${KEYCLOAK_PORT:-8080}:8080"
+      - "${DEV_BIND_ADDRESS:-127.0.0.1}:${KEYCLOAK_PORT:-8080}:8080"
     healthcheck:
       test:
         - CMD-SHELL

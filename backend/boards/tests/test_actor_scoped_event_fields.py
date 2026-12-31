@@ -43,6 +43,7 @@ from boards.tests.test_event_payload_scoping import (
     _board_consumer,
     _group_consumer,
 )
+from boards.tests.session_client import session_client
 from groups.broadcast import broadcast_group_event
 from groups.models import Group, GroupFavorite, GroupMembership
 
@@ -271,7 +272,7 @@ class WritePathActorTests(WritePathBase):
         self._assert_scoped(sent, [("board", "board.updated"), ("group", "board.created")], starred=True)
 
     def test_board_share(self):
-        sent = self._run(lambda: self.client.post(f"/api/v1/boards/{self.board.id}/share/"))
+        sent = self._run(lambda: session_client(self.actor).post(f"/api/v1/boards/{self.board.id}/share/"))
         self._assert_scoped(sent, [("board", "board.updated")], starred=True)
 
     def test_group_boards_create(self):

@@ -57,7 +57,7 @@ EXPOSE 5173
 # build it by default when no --target is specified.
 # nginx base image CMD keeps the process in the foreground:
 #   nginx -g "daemon off;"
-FROM ${BASE_REGISTRY}/nginx:1.27-alpine
+FROM ${BASE_REGISTRY}/nginx:1.30-alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 # Default server config: listens on 8080 and sends the same response headers as
@@ -71,6 +71,10 @@ COPY nginx.default.conf /etc/nginx/conf.d/default.conf
 # a writable cache dir (the base image leaves /var/cache/nginx root-owned).
 # Everything else nginx writes already goes to /tmp or /var/cache/nginx, and
 # the logs are symlinked to /dev/stdout and /dev/stderr.
+# The base image can trail Alpine's security fixes. Upgrade the affected packages
+# only, so nginx itself stays at the version the tag names.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client zlib
+
 RUN sed -i 's#^pid .*#pid /tmp/nginx.pid;#' /etc/nginx/nginx.conf \
  && grep -q 'listen[[:space:]]*8080;' /etc/nginx/conf.d/default.conf \
  && grep -q '^pid /tmp/nginx.pid;' /etc/nginx/nginx.conf \

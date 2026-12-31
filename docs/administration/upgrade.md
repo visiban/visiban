@@ -12,6 +12,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | Any pre-1.0 beta or RC | 1.0.x | **No — maintenance window required** | Run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration. See [Upgrading to 1.0.0](#upgrading-to-100). |
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
+| 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -354,6 +355,184 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 ---
 
 ## Release-specific upgrade notes
+
+### Upgrading to 1.2.1
+
+These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
+
+!!! note "nginx 1.30"
+    The frontend image and the `nginx` service in `docker-compose.prod.yml` move from `nginx:1.27-alpine` to `nginx:1.30-alpine`. On Compose, update your checkout and recreate the `nginx` container as described under the request log format below. If you build your own frontend image, base it on 1.30 too.
+
+!!! note "Compose: a fresh start no longer stops with `PermissionError` on `/app/staticfiles`"
+    Backend images up to 1.2.0 did not create `/app/staticfiles` or `/app/media`, so Docker created both volumes owned by `root` and `backend-init` could stop with `PermissionError`. The 1.2.1 image creates them (#2463). Docker leaves the owner of a volume that already holds files as it is. If `backend-init` still reports `PermissionError` after the upgrade, give both volumes to uid 1001 once, then repeat the command that failed:
+
+    ```bash
+    docker compose -f docker-compose.prod.yml run --rm --no-deps --user root --entrypoint chown backend-init -R 1001:1001 /app/staticfiles /app/media
+    ```
+
+!!! note "Accounts keep only their current email address after a change"
+    Since 1.2.1 changing an account's email also removes the previous address from the account's list of addresses (#3343). Earlier releases could leave the previous address there. The migration `accounts.0041` cleans up accounts whose current address is not their primary one: it deletes the out-of-date primary address and every never-confirmed address on the account, including a change still waiting for confirmation (request it again). The account's email then becomes its primary address, unconfirmed unless the user had already confirmed it. Accounts whose primary address already matches are not touched, and nobody is signed out.
+
+    - **Check these accounts before you upgrade.** The account's own **Email address** decides which address is current. This query lists every account whose primary address differs from it:
+
+        ```sql
+        SELECT u.id, u.username, u.email AS account_email, e.email AS primary_address, e.verified
+        FROM users u
+        JOIN account_emailaddress e ON e.user_id = u.id AND e."primary"
+        WHERE UPPER(e.email) <> UPPER(u.email)
+        ORDER BY u.id;
+        ```
+
+        For each account listed, set **Email address** on the user in the Django admin to the address the person uses. If that is already `account_email`, there is nothing to do.
+    - **Accounts without a primary address are cleaned too.** The query above does not list an account that has no primary address but has a never-confirmed one other than its email. The migration deletes that address and makes the account's email the primary one. The user can add the address again.
+    - **With `EMAIL_VERIFICATION=mandatory`, the current address must be confirmed before the next sign-in.** If the migration removes an account's only confirmed address, the person cannot sign in, with a provider or a password, until the current address is confirmed. Signing in with the provider sends the confirmation mail to that address; the password form on the sign-in page only refuses. Check before you upgrade that Visiban can send mail and that each address in the list above is one the person can read. A superuser can also confirm an address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. Enter addresses in lowercase: in this mode the sign-in page refuses the password of an account whose **Email address** contains capital letters, even once it is confirmed. Changing only the case keeps the address confirmed.
+    - **Accounts with a blank email, with `EMAIL_VERIFICATION=mandatory`.** The migration skips them, because there is no address to send a confirmation to. They keep their old addresses. Find them, before or after the upgrade, with:
+
+        ```sql
+        SELECT u.id, u.username, e.email AS old_address, e."primary", e.verified
+        FROM users u
+        JOIN account_emailaddress e ON e.user_id = u.id
+        WHERE TRIM(u.email) = ''
+        ORDER BY u.id;
+        ```
+
+        For each account, after the upgrade, set **Email address** on the user in the Django admin to the address the person uses. If that is the old primary address, it stays as it is. If it is a different one, the old primary address is removed and the new one must be confirmed as described above, unless the account had already confirmed it. Then delete any other address the person no longer uses under **Email addresses**. Until then the sign-in page refuses the person's password, as it did before 1.2.1. Signing in with a provider works as long as an address on the account is confirmed.
+    - **Accounts with a blank email, with `optional` (the default) or `none`.** The primary address is deleted even if it was confirmed, and the account is left with no address to send a password reset link to. The person can still sign in with their provider, or with their username and password. If they need a reset, an administrator has to set an email or a password for them.
+    - **Addresses corrected only under Email addresses in the Django admin.** Editing that list does not change the account's email, so the corrected address counts as out of date and is deleted. Set it on the user as well.
+    - **Changing an email in the Django admin has the same effect from now on.** Setting **Email address** on a user removes the previous address and leaves the new one unconfirmed, unless the account had already confirmed it. With `EMAIL_VERIFICATION=mandatory` the person must confirm it before the next sign-in. Do not clear the field in that mode: with no confirmed address left the person cannot sign in, and no confirmation mail can be sent.
+    - **Accounts without a password.** A password reset link goes only to a confirmed address, so a user who signs in only with an identity provider, and whose current address was never confirmed, cannot use **Forgot password?** until it is. With `EMAIL_VERIFICATION=optional` or `none`, signing in with the provider is unaffected; with `mandatory` it also needs a confirmed address, as above.
+    - **Confirmed secondary addresses are kept,** because they cannot be told apart from ones a user added on purpose. A user who no longer controls one should remove it on the `/accounts/email/` page.
+    - **Rolling upgrades.** An email changed while a 1.2.0 pod is still serving can leave the previous address behind again. Changing the password removes it if it was never confirmed; changing the email again removes it either way.
+    - **Rolling back.** The deleted rows are not restored; 1.2.0 works without them.
+    - **Later upgrades.** 1.3 runs the same cleanup again under its own number. It is safe to run twice, and removes only what became out of date in between.
+
+!!! note "nginx and the backend write a new request log format"
+    Each request line now holds the method, a route-shaped path, the status and the size: fixed words and numeric ids are kept, any other part of the path is `*`, and the query string and referrer are left out. nginx also writes the request time and the backend's address and status, and reports a failed or refused request in that line instead of in its error log. See [Request log format](configuration.md#request-log-format).
+
+    - **Compose.** After you update your checkout and `APP_VERSION`, re-render the nginx config and recreate the container. `up -d` alone keeps the old config:
+
+        ```bash
+        ./init-prod.sh
+        docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+        ```
+
+    - **Helm.** `helm upgrade` to the 1.2.1 images applies it. If you pin an older `frontend.image.tag`, the frontend pods don't restart on their own: run `kubectl rollout restart` on the frontend Deployment.
+    - **Your own nginx config.** Nothing changes until you copy the `visiban_log_path` map, the `log_format` and the two log directives from `nginx/app.conf.template`.
+    - **uvicorn.** If you start the backend with `uvicorn`, add `--no-access-log`: its own access log writes full request URLs, not this format.
+    - **Log parsers.** Change a parser, dashboard or alert that reads the full URL, the referrer, or nginx error lines such as `upstream timed out` or `access forbidden by rule`. Match the status (`502`, `504`, `403`) instead.
+    - **Older log files.** Before this change, a request line could hold the full URL. Some URLs carry a secret: share links, board, group and site invite links, email-confirmation and password-reset links, and WebSocket tickets (valid for 30 seconds). Purge nginx and backend logs written before the upgrade, including copies in a log store. If you need to keep them, limit who can read them and set a retention period. A proxy or ingress you run in front of Visiban keeps its own log format, before and after the upgrade, so treat its logs the same way.
+    - **Replacing links.** You don't need to replace every link. Do it if older logs went to a third party, or could be read by people who should not have had that access. Replace share links, and any invite link that still works (including a multi-use link someone has already used):
+        - **Share link:** a board admin [rotates it](../features/board.md#rotating-a-share-link) or [turns it off](../features/board.md#revoking-a-share-link) under **Board Settings → Sharing** (API: [`POST`](../api/boards.md#post-apiv1boardsidshare) or [`DELETE /api/v1/boards/{id}/share/`](../api/boards.md#delete-apiv1boardsidshare)). Since 1.2.1 the `POST` needs a signed-in browser session, so an API token gets `403`. A `POST` without `expires_in_days` creates a link that never expires.
+        - **Board invite link:** a board admin [revokes it](../features/rbac/managing.md#sharing-an-invite-link) under **Board Settings → Members**, or a site admin revokes it for any board in the [admin panel's **Board Invites** tab](admin-panel.md#board-invites-tab) (API: board admin [`DELETE /api/v1/boards/{id}/invite-links/{link_id}/`](../api/boards.md#delete-apiv1boardsidinvite-linkslink_id); site admin [`DELETE /api/v1/admin/board-invite-links/{id}/`](../api/admin.md#delete-apiv1adminboard-invite-linksid)).
+        - **Group invite link:** a group admin [revokes it](../features/groups.md#invite-links) on the group page (API: [`DELETE /api/v1/groups/{id}/invite-links/{link_id}/`](../api/groups.md#delete-apiv1groupsidinvite-linkslink_id)).
+        - **Site invite link:** a site admin revokes it in the [admin panel's **Invite Links** tab](admin-panel.md#revoking-a-link) (API: [`DELETE /api/v1/admin/invite-links/{id}/`](../api/admin.md#delete-apiv1admininvite-linksid)).
+
+        Then create a new link for anyone who still needs one.
+
+!!! note "If you moved attachments to object storage"
+    This applies only if you changed `STORAGES` to keep attachments in a bucket. Object storage is not built in, tested or supported, and since 1.2.1 the scaling guide no longer shows settings for it.
+
+    - **Keep the bucket private.** See [Block public access](media-security.md#block-public-access).
+    - **Plan a move to a shared volume.** Use a volume that every replica shares; see [Attachment storage](../architecture/scaling.md#attachment-storage). Back up the bucket first. Stop uploads until the switch is done. Copy the files under `MEDIA_ROOT`, keeping the same relative paths (`attachments/<year>/<month>/...`), then set `STORAGES` back to the default. The copied files and folders must be owned by the user the backend runs as (UID 1001 in the shipped images). There is no tool or tested procedure for this, so try it on a copy first.
+
+!!! note "Warnings about an unprotected Valkey and placeholder passwords"
+    No default changed, and nothing here stops an upgrade.
+
+    - **Helm.** The notes that `helm upgrade` prints warn when the bundled Valkey has neither a password nor a NetworkPolicy. **The upgrade does not turn either on:** follow [Valkey password](../getting-started/kubernetes.md#valkey-password), or set `networkPolicy.enabled=true` if your CNI enforces NetworkPolicy. Turning the password on restarts Valkey and the backend once.
+    - **Compose.** `init-prod.sh` warns when `REDIS_PASSWORD` or `DB_PASSWORD` is still the placeholder from `.env.example`, and refuses it on a first install. To replace them, follow the steps for [`REDIS_PASSWORD`](secret-rotation.md#redis_password) and [`DB_PASSWORD`](secret-rotation.md#db_password). They differ: PostgreSQL needs the new password set in the database first.
+
+!!! note "HTTPS from a proxy in front of Visiban is now an option"
+    When an ingress or load balancer terminates TLS, the bundled HTTP nginx reports plain HTTP to the backend. The API then returns `http://` share links and OAuth callback addresses, and the backend sends no HSTS header. **The upgrade does not change this on its own:** the callback address your identity provider has registered would no longer match, and browsers remember an HSTS header. Turn it on when you are ready:
+
+    - **Helm.** Register the `https://` callback with your provider, then set `backend.settings.secureHstsSeconds`. See [Behind a TLS ingress or load balancer](../getting-started/kubernetes.md#behind-a-tls-ingress-or-load-balancer). In 1.3 the chart passes `https` on without this setting, so register the `https://` callback before you upgrade to 1.3 either way. The setting keeps its meaning there.
+    - **Compose with `TLS_MODE=none`.** Set `UPSTREAM_TLS_PROXY=true` in `.env` and run `./init-prod.sh`. It also removes an automatic `FORCE_INSECURE_COOKIES=true`, so cookies are `Secure` again. Set it only when the proxy alone can reach port 80. The backend then also sends HSTS for one year, with `includeSubDomains`; set `SECURE_HSTS_SECONDS` first to change that (`0` sends no header). With `TLS_MODE=letsencrypt` or `selfsigned` nothing changes.
+
+!!! note "Development Compose ports listen on this machine only"
+    Production installs (`docker-compose.prod.yml` and Helm) are not affected. The development files `docker-compose.yml` and `docker-compose.oidc.yml` now publish the PostgreSQL, Valkey and test Keycloak ports on `127.0.0.1`. If you connect to one of them from another machine, set [`DEV_BIND_ADDRESS`](../getting-started/installation.md#dev-bind-address) in `.env`. The backend and frontend ports are unchanged.
+
+!!! note "Setting a password cancels a waiting email change"
+    Since 1.2.1 every way of setting a password (changing it, a reset link, an administrator, `changepassword`) also withdraws an email change that is still waiting for confirmation, and removes other addresses on the account that were never confirmed (#3345). Request the change again after setting the password.
+
+!!! note "Changing email settings requires a superuser"
+    `PATCH /api/v1/admin/email-settings/` now returns `403` for a site admin who is not a superuser. They can still read the settings and send a test email. If none of your admins is a superuser, run `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
+
+!!! note "Granting all-content access requires a superuser"
+    Since 1.2.1 only a superuser can grant all-content access (`can_access_all_content`), which reads and writes every board and group (#1830). The admin panel shows **Grant all-content** to superusers only, and `PATCH /api/v1/admin/users/{id}/` with `can_access_all_content: true` returns `400` for a site admin who is not a superuser. Any site admin can still revoke the flag from an account that is not a superuser.
+
+    - **Accounts that hold the flag keep it.** Review them after the upgrade: they carry the **All content** tag in **Site Admin → Users**. Use **Revoke all-content** on any account that does not need it.
+    - **If none of your admins is a superuser,** nobody can grant the flag from the admin panel. The account `ensure_site_admin` creates on first boot is a superuser; one made with **Make admin** or `set_site_admin` is not. Run `python manage.py createsuperuser` to create a superuser, who can then grant it. Or run `python manage.py set_site_admin <username>`, which sets both `is_site_admin` and `can_access_all_content` on that account. `ensure_site_admin` does nothing once any site admin exists.
+    - **Scripts** that grant the flag need a superuser's token.
+    - **Django admin.** For staff who are not superusers, another account with all-content access now has the same limits as a staff, superuser or site-admin account: its identity fields and **Active** are read-only, and its **Password** form and deletion are left to superusers. See [Django Admin](django-admin.md).
+
+!!! note "Moving a board out of its group needs group admin"
+    Since 1.2.1, taking a board out of the group it is in, to personal or to another group, needs admin of that group (or of a parent group), or all-content access. Placing a board in a group already needs the same standing. Being the board's owner or a board admin is not enough: `POST /api/v1/boards/{id}/move-group/` and `PATCH`/`PUT /api/v1/boards/{id}/` with `group` answer `403`, and the **Move board** dialog shows those destinations disabled, with the reason. Nothing changes in the data.
+
+    - **Who is affected:** board owners and board admins who are not admins of the board's group, and scripts that move boards with such an account's token.
+    - **What to do:** have a group admin move the board, or run the script with a group admin's token. The account also needs to be the board's owner or a board admin; a group admin is one on the group's boards unless the board, or a subgroup it is in, gives them a different role.
+
+    The other group permission changes in 1.3 are not part of 1.2.1.
+
+!!! note "Attachments: the extension must match the type, and non-images from `/media/` download as files"
+    Since 1.2.1 an upload whose file name extension does not match the declared `Content-Type`, or that has no extension, is refused with `400`. A script that uploads `notes.md` as `text/plain` must rename the file. See [allowed file types](../api/cards.md#post-apiv1boardsboard_idcardsidattachments).
+
+    A file served from `/media/` (Visiban's local storage) that is not a JPEG, PNG, GIF or WebP is sent as `application/octet-stream` with an `attachment` disposition, including files uploaded before 1.2.1. A script that relied on the download's `Content-Type` should go by the file name.
+
+!!! note "`HEAD` requests are answered as `GET`"
+    A `HEAD` request now runs what a `GET` of the same URL runs and answers with its status and headers, without a body. Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.HeadAsGetMiddleware` after `corsheaders.middleware.CorsMiddleware` and before `visiban.middleware.DemoModeMiddleware`; until then `manage.py check` and `migrate` stop with `accounts.E011`.
+
+!!! note "Sign-in pages accept `GET`, `HEAD` and `POST`"
+    Since 1.2.1 the provider sign-in and callback URLs, and allauth's other pages under `/accounts/`, answer any other method with `405 Method Not Allowed` (#3564). Nothing to do for a standard install. If an extension's settings replace `MIDDLEWARE`, add `visiban.middleware.SignInMethodsMiddleware` before `django.middleware.csrf.CsrfViewMiddleware`; there is no system check for it.
+
+!!! note "Confirming another address keeps the account email"
+    Since 1.2.1 an address a user adds and confirms on the `/accounts/email/` page is added to the account and never replaces the account's email (#3446). To change the account's email, use **Settings → Profile** or **Make Primary** on that page. An account with no email takes the first address it confirms.
+
+!!! note "A password reset lists connected sign-in providers"
+    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email.
+
+    With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
+
+!!! note "Recent boards starts empty once, and share responses are not cached"
+    Since 1.2.1 the Recent boards list in the browser is stored per user (#1955). It starts empty once after the upgrade, and is cleared at sign-out and session expiry. Public share-link responses carry `Cache-Control: no-store`. Nothing to do.
+
+!!! note "Creating a public share link needs a browser session"
+    Since 1.2.1, creating or rotating a board's public share link with `POST /api/v1/boards/{id}/share/` needs a signed-in browser session (#3606). A request signed in with a personal access token or an API token gets `403` with `code: "session_required"`.
+
+    - **Who is affected:** scripts that create or rotate share links with a token.
+    - **What to do:** have a board admin create the link in **Board settings → Sharing**. A `write` token can still turn a link off with `DELETE` on the same address.
+
+    Existing links keep working, and nothing in the data changes. Visiban's database and its backups hold share link tokens, so protect both as you would any store of credentials.
+
+!!! note "API sign-in and registration from a web page need a trusted origin"
+    Since 1.2.1, `POST /api/v1/auth/login/` and `POST /api/v1/auth/registration/` answer `403` with `code: "untrusted_origin"` when a web page on another origin sends them (#3603). The API's own origin and every origin in `CSRF_TRUSTED_ORIGINS` (which defaults to `CORS_ALLOWED_ORIGINS`) are accepted, the same list every other signed-in write already uses, so the bundled web app needs no change.
+
+    If you host your own web client on another origin, add it to that list. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header sign in as before.
+
+!!! note "MCP tokens are created from a signed-in session, and a WebSocket needs `read`"
+    Two rules for personal access tokens changed in 1.2.1. Existing tokens keep their scopes.
+
+    - **MCP scopes** (#3349): a token with `mcp:read` or `mcp:write` is created in **Settings > Access Tokens**. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header. If a script creates MCP tokens, create them in the web app instead.
+    - **WebSockets** (#3348): a scoped token needs `read` as well as `write` for `POST /api/v1/auth/ws-ticket/`. Replace a `write`-only token that a WebSocket client uses. Tokens that hold both, and tokens created before 1.2, work as before.
+    - **Review existing MCP tokens:** ask each user to open **Settings > Access Tokens**, check the tokens that have an `mcp:read` or `mcp:write` scope, and revoke any they do not recognize.
+
+!!! note "A reactivated account signs in again"
+    Since 1.2.1, sessions that predate a deactivation stay signed out after the account is reactivated (#3604). The person signs in again with their password or provider. Nothing changes for accounts that are not deactivated.
+
+    A settings include that sets `SESSION_ENGINE` to an engine without a sessions table (`cache` or `signed_cookies`) is not covered: the backend logs a warning instead. Change the account's password as well in that case. A script that writes `is_active` with `QuerySet.update()` for both steps must call `accounts.credentials.end_user_sessions` itself.
+
+!!! note "Sign-in library upgraded (django-allauth 65.23.4)"
+    1.2.1 ships django-allauth 65.23.4 instead of 65.14.3 (#3599). It adds no database migration and needs no new setting, and people who are signed in stay signed in. What you may notice:
+
+    - A sign-in or connect started at a provider (Google, GitHub, GitLab or OIDC) has to be finished within 10 minutes; after that, start it again. One that is under way while you upgrade also has to be started again.
+    - Failed-login counts start from zero after the upgrade. The limit per IP address counts IPv6 clients by their `/64` network.
+    - An action that needs a recent sign-in, such as adding an email address, asks again if you signed in just before the upgrade.
+    - With generic OIDC, an `email_verified` claim sent as text is read by its value: `"true"` is verified and any other text is not. The session also keeps the provider's ID token, used to sign out at the provider.
+
+    A settings include or extension that imports `allauth.core.internal` or `allauth.account.internal` must be checked against 65.23.4: several of those functions changed.
+
+!!! note "1.2.1 refuses some very large imports"
+    A JSON board import is now refused when the file holds more than 500,000 JSON objects and arrays or 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read (only possible if you raised `MAX_UPLOAD_SIZE_BYTES`). A Trello import is also refused above 2,000,000 commas between values. Boards within the documented card and row limits are not affected. Split a refused board and import the parts.
+
+    A CSV import is also refused when its header line has more than 100 columns. A board's own export has at most 60; a wider file from another tool imports once you remove the columns you do not need.
 
 ### Upgrading to 1.2.x
 
@@ -991,8 +1170,8 @@ touched — so it is zero-downtime and requires no operator action.
       [Connected accounts](authentication.md#connected-accounts-and-email-collisions)).
     - **Existing tokens are refused by the MCP server**, which now requires the `mcp:read`
       scope. Any MCP client authenticating with a pre-1.2 token stops connecting after the
-      upgrade — create a new token with `mcp:read` (tick it in Settings > Access Tokens, or call
-      `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`) to reconnect it.
+      upgrade — create a new token with `mcp:read` (tick it in Settings > Access Tokens)
+      to reconnect it.
       The MCP server is also **off by default**: `/mcp` returns `404` until an operator sets
       `MCP_SERVER_ENABLED=true` on the backend. Request throttles are tunable with
       `MCP_THROTTLE_READ_RATE` (default `300/min`), `MCP_THROTTLE_COMPUTE_RATE` (default
@@ -1831,7 +2010,8 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     link recorded against that admin and shows it once; send the new URL to anyone who needs
     it. The previous URL does not come back. (**Rotate link** also creates a new link, but the
     tab offers it only for an active link, which such a board does not have.) API clients call
-    `POST /api/v1/boards/{id}/share/`, which creates a new link whether or not one is set.
+    `POST /api/v1/boards/{id}/share/`, which creates a new link whether or not one is set
+    (since 1.2.1, from a signed-in browser session).
 
     The same applies to a link that a backend pod still on the previous version creates or
     re-enables during a rolling upgrade: it records no admin, so turn it on again once every
@@ -1866,7 +2046,7 @@ migration touches `boards` or `cards`, and an instance that leaves `GIT_LENS_ENA
     enabler was recorded must be turned on again; see the note above). For API clients, `share_token` on
     `GET /api/v1/boards/{id}/full/` is **deprecated** and will be removed in 2.0. It is still
     returned in 1.2, except that a link with no recorded admin reads as no link (`null`). Read the token from the `POST /api/v1/boards/{id}/share/` response
-    instead, and use the new `share_link_active` field to tell whether a link is set. See the
+    instead (since 1.2.1 the request needs a signed-in browser session), and use the new `share_link_active` field to tell whether a link is set. See the
     [Boards API](../api/boards.md#get-apiv1boardsidfull).
 
 ### Upgrading to 1.1.x

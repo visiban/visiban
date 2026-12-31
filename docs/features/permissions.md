@@ -68,6 +68,8 @@ When a user with `can_access_all_content` accesses a board, the permission syste
 A non-superuser who is `is_site_admin=True` but `can_access_all_content=False` can manage the admin panel (users, settings, instance configuration) but **cannot** see boards they aren't a member of. This separation lets operators grant admin panel access without granting board omniscience.
 
 !!! tip
-    The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently (for accounts that are not superusers), use the admin panel. See [Site Admins](../administration/site-admins.md) for details.
+    The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently (for accounts that are not superusers), use the admin panel; since 1.2.1 granting all-content access there takes a superuser. See [Site Admins](../administration/site-admins.md) for details.
+
+*Changed in 1.2.1:* two actions need a signed-in browser session and refuse a personal access token, whatever its scopes. Creating a board's public share link answers `403` with code `session_required`; removing the link still works with a token that can write. Creating a token that carries an `mcp:` scope also needs a browser session. See [Personal access tokens](personal-access-tokens.md).
 
 A board admin cannot change the role of, or remove, a member with `is_site_admin=True` unless the admin is also a site admin — see [Roles & Permissions — Site admin protection](rbac/roles.md#site-admin-protection).

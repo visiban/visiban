@@ -8,6 +8,7 @@ import decimal
 import functools
 import hashlib
 import io
+import itertools
 import json
 import logging
 import math
@@ -45,6 +46,7 @@ from ..models import (
 from .. import broadcast as _broadcast
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
+from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
 from ..permissions import SITE_ADMIN
 from ..serializers import (
     BoardExportLogSerializer, BoardSerializer, CSVImportOptionsSerializer,
@@ -639,6 +641,25 @@ _IMPORT_MAX_CHILDREN_PER_CARD = {
 # the import can insert, the importer-generated ones included, as an upper
 # bound for every option combination; no import writes more than this.
 _IMPORT_MAX_ROWS = 50_000
+# What a JSON import may hold before it is parsed (#3344): objects and arrays,
+# and the commas between values (``json_limits.exceeds_json_limits``). The other
+# caps need the parsed file, so these bound the objects parsing builds: measured
+# at the limits, about 350 MB. Text comes on top and has its own bound below.
+# Sized from the sample boards, which hold about 2.2 containers and 13 commas per
+# row and card: a file at the 50,000-row cap holds about a quarter and a third of
+# these.
+_IMPORT_MAX_JSON_CONTAINERS = 500_000
+_IMPORT_MAX_JSON_SEPARATORS = 2_000_000
+# Memory for the text of a JSON import, decoded and parsed
+# (``json_limits.exceeds_text_limit``). The default 10 MB upload limit cannot
+# reach it; it bounds an install that raised ``MAX_UPLOAD_SIZE_BYTES``.
+_IMPORT_MAX_JSON_TEXT_BYTES = 256 * 1024 * 1024
+# Cards one import may create (rows, for CSV).
+_IMPORT_MAX_CARDS = 500
+# Columns in a CSV import's header line, unnamed ones included. A wider header
+# is refused before any row is read. A board's own CSV export has at most 60
+# (a few fixed columns plus up to 30 card and 15 swimlane custom fields).
+_IMPORT_MAX_CSV_COLUMNS = 100
 # Distinct usernames (assignee, moved_by, actor) a file may reference. Only
 # assignees are resolved to accounts (one query); history names are kept as
 # text (#1675) but still count, so the documented cap is unchanged.
@@ -1237,8 +1258,34 @@ class BoardImportExportMixin:
         board is created inside a single atomic transaction so a validation
         failure mid-way leaves no partial state.
         """
+        raw = file.read()
+        # Before the decode and the parse: nothing after this can bound the
+        # memory they take (#3344).
+        if exceeds_json_limits(
+            raw,
+            max_containers=_IMPORT_MAX_JSON_CONTAINERS,
+            max_separators=_IMPORT_MAX_JSON_SEPARATORS,
+        ):
+            return Response(
+                {"detail": (
+                    f"The file holds more than {_IMPORT_MAX_JSON_CONTAINERS:,} JSON objects and arrays, "
+                    f"or more than {_IMPORT_MAX_JSON_SEPARATORS:,} commas between values. "
+                    "Split the board and import the parts."
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if exceeds_text_limit(raw, max_bytes=_IMPORT_MAX_JSON_TEXT_BYTES):
+            return Response(
+                {"detail": (
+                    "The file's text would take more than "
+                    f"{_IMPORT_MAX_JSON_TEXT_BYTES // (1024 * 1024)} MB of memory to read. "
+                    "Split the board and import the parts."
+                )},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         try:
-            raw = file.read().decode("utf-8")
+            # Rebound so the bytes are released before the tree is built.
+            raw = raw.decode("utf-8")
             data = json.loads(raw)
         # JSONDecodeError is a ValueError, and so is the "too many digits"
         # refusal of a huge integer literal; deep nesting raises
@@ -1322,7 +1369,6 @@ class BoardImportExportMixin:
         # Enforce per-import item ceilings before touching the database.  These
         # limits prevent a single large import from exhausting server resources
         # or producing a board that is impractical to use.
-        _IMPORT_MAX_CARDS = 500
         _IMPORT_MAX_COLUMNS = 50
         _IMPORT_MAX_SWIMLANES = 100
 
@@ -2154,16 +2200,6 @@ class BoardImportExportMixin:
         each cell is stored exactly as written; JSON is the lossless format for
         field types and choices.
         """
-        try:
-            raw = file.read().decode("utf-8")
-            reader = csv.DictReader(io.StringIO(raw))
-            rows = list(reader)
-        except (UnicodeDecodeError, csv.Error) as exc:
-            return Response({"detail": f"Invalid CSV: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if not rows:
-            return Response({"detail": "CSV file is empty."}, status=status.HTTP_400_BAD_REQUEST)
-
         # Normalize headers to canonical casing so that exports from external tools
         # (which commonly use lowercase or snake_case) import cleanly.  Unknown
         # headers are preserved as-is and simply ignored during card creation.
@@ -2180,10 +2216,34 @@ class BoardImportExportMixin:
             "due_date": "Due Date",
             "due date": "Due Date",  # defensive: handles pre-normalized header with space and lowercase
         }
-        rows = [
-            {_HEADER_MAP.get(k.strip().lower(), k.strip()): v for k, v in row.items() if k is not None}
-            for row in rows
-        ]
+        try:
+            raw = file.read().decode("utf-8")
+            reader = csv.DictReader(io.StringIO(raw))
+            # Reads only the header line. A wider header is refused before any
+            # row is read, because DictReader fills every column of every row.
+            width = len(reader.fieldnames or ())
+            if width > _IMPORT_MAX_CSV_COLUMNS:
+                return Response(
+                    {"detail": f"CSV header has {width} columns, which exceeds the limit of {_IMPORT_MAX_CSV_COLUMNS}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            # Header names are normalized once and every row reuses them: a
+            # per-row ``strip()`` would keep a new copy of a padded name in
+            # every row.
+            names = {k: _HEADER_MAP.get(k.strip().lower(), k.strip()) for k in (reader.fieldnames or ())}
+            # At most one row past the card cap, so an oversized file is refused
+            # without reading the rest of it. Each row is normalized as it is
+            # read, so the raw and normalized rows are never both held.
+            rows = [
+                {names[k]: v for k, v in row.items() if k is not None}
+                for row in itertools.islice(reader, _IMPORT_MAX_CARDS + 1)
+            ]
+        except (UnicodeDecodeError, csv.Error) as exc:
+            return Response({"detail": f"Invalid CSV: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not rows:
+            return Response({"detail": "CSV file is empty."}, status=status.HTTP_400_BAD_REQUEST)
+
         # Rebuild fieldnames from the normalized first row so header validation works.
         # Filter None entries — DictReader produces None keys for trailing commas in headers.
         # ``rows`` is non-empty, so DictReader has read a header line and
@@ -2195,11 +2255,11 @@ class BoardImportExportMixin:
         # Enforce row (card) ceiling early — before scanning for columns/swimlanes —
         # so that oversized imports are rejected without building intermediate data
         # structures.  Column and swimlane counts are validated after the first
-        # pass collects unique names.
-        _IMPORT_MAX_CARDS = 500
+        # pass collects unique names. Rows past the first one over the cap are
+        # never read, so the message does not count them.
         if len(rows) > _IMPORT_MAX_CARDS:
             return Response(
-                {"detail": f"Import contains {len(rows)} rows, which exceeds the card limit of {_IMPORT_MAX_CARDS}."},
+                {"detail": f"Import contains more than {_IMPORT_MAX_CARDS} rows, which exceeds the card limit of {_IMPORT_MAX_CARDS}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

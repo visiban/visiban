@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 
 from boards.models import BoardEvent, BoardMembership
 from boards.tests.conftest import _make_board, _make_membership, _make_user
+from boards.tests.session_client import session_client
 from groups.models import Group, GroupMembership
 
 ADMIN_ONLY_FIELDS = ("share_token", "share_token_expires_at")
@@ -72,14 +73,14 @@ class BoardEventPayloadFieldTests(TestCase):
 
     def test_share_enable(self):
         with _capture_layer() as sent, self.captureOnCommitCallbacks(execute=True):
-            r = self.c.post(f"/api/v1/boards/{self.board.id}/share/", {"expires_in_days": 7}, format="json")
+            r = session_client(self.admin).post(f"/api/v1/boards/{self.board.id}/share/", {"expires_in_days": 7}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.data["share_token"])
         self._assert_frames_clean(sent)
         self._assert_feed_clean_for_viewer()
 
     def test_board_update(self):
-        self.c.post(f"/api/v1/boards/{self.board.id}/share/", {}, format="json")
+        session_client(self.admin).post(f"/api/v1/boards/{self.board.id}/share/", {}, format="json")
         with _capture_layer() as sent, self.captureOnCommitCallbacks(execute=True):
             r = self.c.patch(f"/api/v1/boards/{self.board.id}/", {"name": "Renamed"}, format="json")
         self.assertEqual(r.status_code, 200)
@@ -87,7 +88,9 @@ class BoardEventPayloadFieldTests(TestCase):
         self._assert_feed_clean_for_viewer()
 
     def test_move_group(self):
-        self.c.post(f"/api/v1/boards/{self.board.id}/share/", {}, format="json")
+        # Leaving the board's current group needs admin standing there too.
+        GroupMembership.objects.create(group=self.group, user=self.admin, role=GroupMembership.Role.ADMIN)
+        session_client(self.admin).post(f"/api/v1/boards/{self.board.id}/share/", {}, format="json")
         GroupMembership.objects.create(group=self.other_group, user=self.admin, role=GroupMembership.Role.ADMIN)
         with _capture_layer() as sent, self.captureOnCommitCallbacks(execute=True):
             r = self.c.post(

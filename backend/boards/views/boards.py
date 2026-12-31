@@ -14,6 +14,7 @@ from drf_spectacular.utils import (
     extend_schema, inline_serializer, OpenApiParameter, OpenApiResponse,
 )
 
+from accounts.credentials import SESSION_REQUIRED_CODE, request_is_interactive_session
 from accounts.models import User
 from accounts.permissions import TokenHasScope
 from groups.broadcast import broadcast_group_event as _broadcast_group_event
@@ -131,6 +132,11 @@ def _parse_events_limit(raw):
 
 
 
+SHARE_SESSION_REQUIRED_MESSAGE = (
+    "This change needs a signed-in browser session; access tokens cannot create or rotate a public share link."
+)
+
+
 def _group_gone_error():
     """The ``400 {"group": [...]}`` the serializer gives an unknown group (#1638).
 
@@ -213,6 +219,11 @@ class BoardViewSet(
         qs = get_accessible_boards_queryset(user)
         if self.request.query_params.get("starred") == "true":
             qs = qs.filter(favorites__user=user)
+        return self._with_serializer_data(qs)
+
+    def _with_serializer_data(self, qs):
+        """Add the joins and annotations ``BoardSerializer`` reads; no access filter."""
+        user = self.request.user
         # select_related("owner", "group") prevents one JOIN-per-board for the
         # owner and group_name serializer fields. Annotate to avoid 3 further
         # subqueries per board (member_count, card_count, archived_card_count,
@@ -234,6 +245,16 @@ class BoardViewSet(
                 BoardFavorite.objects.filter(board=OuterRef("pk"), user=user)
             ),
         )
+
+    def _reread_written_board(self, board_id):
+        """Re-read a board the caller has just written, for the response and events.
+
+        Not ``get_queryset()``: a group change can end the caller's own role on
+        the board, and the write that was permitted must still be answered. The
+        caller's access was checked before the write, so only call this after
+        that check, with the id of the board that was written.
+        """
+        return self._with_serializer_data(Board.objects.all()).get(pk=board_id)
 
     def perform_create(self, serializer):
         # Wrap the entire creation sequence in a transaction so a failure
@@ -345,10 +366,10 @@ class BoardViewSet(
                 # move-group.
                 from ..services.share_links import revoke_lapsed_share_links
                 revoke_lapsed_share_links(board_ids=[board_id], actor_id=self.request.user.id)
-            # Re-fetch through get_queryset() so the serializer response includes
-            # annotations (_member_count, _card_count, _is_starred) rather than
-            # triggering per-field subqueries from the bare post-save instance (#647).
-            annotated = self.get_queryset().get(pk=board_id)
+            # Re-read so the serializer response includes annotations
+            # (_member_count, _card_count, _is_starred) rather than triggering
+            # per-field subqueries from the bare post-save instance (#647).
+            annotated = self._reread_written_board(board_id)
             board_data = BoardSerializer(annotated, context={"request": self.request}).data
             new_group_id = annotated.group_id
             event_id = _broadcast.persist_board_event(
@@ -488,7 +509,9 @@ class BoardViewSet(
         summary="Enable the board's public share link",
         description=(
             "Generates a fresh token, replacing any existing one (this is also how a "
-            "link is rotated). Admin only. This response is where clients read the "
+            "link is rotated). Admin only, and only from a signed-in browser session: "
+            "an access token gets 403 with code `session_required` (since 1.2.1). "
+            "This response is where clients read the "
             "token: show it to the admin now. The board detail field `share_token` is "
             "deprecated since 1.2 and removed in 2.0."
         ),
@@ -518,11 +541,29 @@ class BoardViewSet(
                 description="`expires_in_days` was not an integer, or not one of 7/30/90.",
                 response=inline_serializer(name="ShareBoardBadRequest", fields={"detail": serializers.CharField()}),
             ),
+            403: OpenApiResponse(
+                description=(
+                    "Not a board admin, or the request was signed in with an access token "
+                    "(`code` is `session_required`)."
+                ),
+                response=inline_serializer(
+                    name="ShareBoardForbidden",
+                    fields={
+                        "detail": serializers.CharField(),
+                        "code": serializers.CharField(
+                            required=False, help_text="`session_required`, only on that refusal.",
+                        ),
+                    },
+                ),
+            ),
         },
     )
     @extend_schema(
         summary="Revoke the board's public share link",
-        description="Clears the token, immediately invalidating any live share link. Admin only.",
+        description=(
+            "Clears the token, immediately invalidating any live share link. Admin only. "
+            "A write-scoped access token may do this."
+        ),
         methods=["DELETE"],
         responses={
             200: inline_serializer(
@@ -543,6 +584,10 @@ class BoardViewSet(
         DELETE — clears the token, immediately invalidating any live share link.
         Both operations are admin-only; the token is a public credential.
 
+        POST needs an interactive session (#3606): the
+        link gives access to anyone who holds it, so a person issues it. DELETE
+        only narrows access and stays open to a write token.
+
         The POST response is the one place clients are meant to read the token
         (#1935): the SPA shows the link once, right after create or rotate, and
         ``BoardFullSerializer.share_token`` is deprecated until its 2.0 removal.
@@ -552,6 +597,8 @@ class BoardViewSet(
         board, role = get_board_for_user(pk, request.user)
         if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
+        if request.method == "POST" and not request_is_interactive_session(request):
+            raise PermissionDenied({"detail": SHARE_SESSION_REQUIRED_MESSAGE, "code": SESSION_REQUIRED_CODE})
         # Optional TTL (#804). Null or missing means "never expires"; any
         # integer in ALLOWED_TTL_DAYS sets share_token_expires_at to now+N days.
         # Kept as a fixed allowlist rather than an arbitrary int so that UI
@@ -654,7 +701,11 @@ class BoardViewSet(
     )
     @action(detail=True, methods=["post"], url_path="move-group")
     def move_group(self, request, pk=None):
-        """Move a board into a group the requesting user administers (or back to personal)."""
+        """Move a board into a group the requesting user administers (or back to personal).
+
+        Leaving the board's current group needs admin standing on that group
+        too (``require_group_admin_to_leave``), not just board admin.
+        """
         board, role = get_board_for_user(pk, request.user)
         if board.owner != request.user and role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
@@ -685,16 +736,22 @@ class BoardViewSet(
             # queued, which would send board.deleted to a group the board had
             # already left and leave the real old group unnotified.
             old_group_id = locked.group_id
+            if old_group_id is not None and old_group_id != board.group_id:
+                # Leaving a group (to personal or to another group) needs
+                # admin standing on the group being left, judged against the
+                # locked row: board admin alone is not enough. Rule 6.
+                from groups.views import require_group_admin_to_leave
+                require_group_admin_to_leave(request.user, old_group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
             # A group-derived admin role can end with the move; a share link
             # enabled through it ends with it (#1865).
             from ..services.share_links import revoke_lapsed_share_links
             revoke_lapsed_share_links(board_ids=[board_id], actor_id=request.user.id)
-            # Re-fetch through get_queryset() so the response and broadcast include
-            # annotations (_member_count, _card_count, _is_starred) rather than
-            # triggering per-field subqueries from the bare post-save instance (#647).
-            annotated = self.get_queryset().get(pk=board_id)
+            # Re-read so the response and broadcast include annotations
+            # (_member_count, _card_count, _is_starred) rather than triggering
+            # per-field subqueries from the bare post-save instance (#647).
+            annotated = self._reread_written_board(board_id)
             board_data = BoardSerializer(annotated, context={"request": request}).data
             new_group_id = annotated.group_id
             # Single on_commit callback so subscribers on the old and new group

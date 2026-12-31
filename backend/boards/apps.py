@@ -20,6 +20,10 @@ class BoardsConfig(AppConfig):
 
         db_psycopg.apply()
 
+        from visiban import request_log
+
+        request_log.install()  # method, route-shaped path, status, size in request lines
+
         from django.db.models.signals import post_migrate
 
         def _sync_board_templates(sender, **kwargs):

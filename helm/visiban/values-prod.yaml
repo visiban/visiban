@@ -28,10 +28,12 @@ frontendReplicaCount: 2
 backend:
   settings:
     debug: "false"
-    # TLS terminates at the ingress, which sets X-Forwarded-Proto — so secure
-    # cookies and HSTS stay on. Flipping this in production sends the session
-    # cookie over plain HTTP.
+    # TLS terminates at the ingress, so secure cookies stay on. Flipping this in
+    # production sends the session cookie over plain HTTP.
     forceInsecureCookies: false
+    # Recommended behind a TLS ingress: https:// links and callbacks from the API,
+    # and HSTS. Read the note in values.yaml first.
+    # secureHstsSeconds: 300
     emailVerification: "mandatory"
     # /admin/ is loopback-only. Reach it with:
     #   kubectl port-forward svc/<release>-visiban-backend 8000:8000
@@ -93,6 +95,11 @@ postgresql:
 
 valkey:
   enabled: true
+  # Recommended as well as the NetworkPolicy below: a password. It needs a
+  # Secret, so it cannot be turned on here.
+  #   auth:
+  #     enabled: true
+  #     existingSecret: visiban-valkey
 
 # ON in production. Requires a CNI that ENFORCES NetworkPolicy — Calico, Cilium,
 # or a managed equivalent. kind's default kindnetd admits these objects and

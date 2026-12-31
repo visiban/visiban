@@ -20,6 +20,11 @@
 # sync with the jobs it's checking the way the original duplicated-regex bug
 # happened.
 #
+# A patch release on an older line leaves :latest where it is: the classifier
+# withholds the alias from any tag that is not the newest stable one (#3625), and
+# this check compares :latest with that same newest tag, whichever tag's
+# pipeline it runs in.
+#
 # ## Overrides (same shape as check-release-images.sh, for --self-test)
 #
 # RELEASE_REGISTRIES   space-separated registry image-path prefixes to probe
@@ -62,7 +67,7 @@ default_registries() {
 }
 
 is_stable_tag() {
-  bash "$CLASSIFY_SCRIPT" "$1" | grep -q '^STABLE=true$'
+  bash "$CLASSIFY_SCRIPT" --stable "$1" | grep -q '^STABLE=true$'
 }
 
 # Highest v* git tag that classify-release-tag.sh calls stable — NOT simply
@@ -134,8 +139,8 @@ verify_latest() {
         echo "  OK ${latest_ref} == ${stable_ref} (${latest_digest})"
       else
         echo "  MISMATCH ${latest_ref} (${latest_digest}) != ${stable_ref} (${stable_digest})"
-        echo "    :latest does not point at the newest stable release. If a pre-release tag was"
-        echo "    just published, this is the exact regression class the STABLE_TAGS gating in"
+        echo "    :latest does not point at the newest stable release. If a pre-release tag, or a"
+        echo "    patch on an older line, was just published, this is the exact regression class the STABLE_TAGS gating in"
         echo "    backend-manifest/frontend-manifest exists to prevent — check whether"
         echo "    classify-release-tag.sh or its call sites regressed. To restore it manually"
         echo "    (no rebuild needed): docker buildx imagetools create -t ${latest_ref} ${stable_ref}"
@@ -200,6 +205,26 @@ self_test() {
   ) || rc=$?
   check "exits non-zero when only pre-release tags exist" "$([ "$rc" -ne 0 ] && echo 0 || echo 1)"
 
+  echo "case: this check and the classifier agree on the newest stable tag"
+  rc=0
+  (
+    cd "$tmp"
+    git init -q lines && cd lines
+    git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+    git tag v1.9.9 && git tag v1.10.0 && git tag v1.11.0-rc.1 && git tag v1.9.10
+    unset CI_COMMIT_TAG
+    for t in v1.9.9 v1.9.10 v1.10.0; do
+      latest=no
+      out="$(RELEASE_REMOTE=. bash "$CLASSIFY_SCRIPT" "$t")" || exit 1
+      if grep -q '^ALIASES=latest,' <<<"$out"; then latest=yes; fi
+      want=no
+      if [ "$t" = "$(resolve_latest_stable_tag)" ]; then want=yes; fi
+      [ "$latest" = "$want" ] || exit 1
+    done
+    [ "$(resolve_latest_stable_tag)" = v1.10.0 ]
+  ) || rc=$?
+  check "only v1.10.0 gets :latest, though the v1.9.10 patch was tagged after it" "$rc"
+
   # Stub digest probe: looks up "$1" in a ref->digest map file; missing ref
   # exits 1 (probe error), matching a real registry 404.
   cat > "$tmp/probe.sh" <<'SH'
@@ -242,11 +267,11 @@ SH
   out="$(verify_latest "v1.1.0" 2>&1)" || rc=$?
   check "exits 1 when one registry's :latest has drifted" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports the specific drifted ref as MISMATCH" \
-    "$(echo "$out" | grep -q 'MISMATCH registry.example.com/visiban/visiban/backend:latest' && echo 0 || echo 1)"
+    "$(grep -q 'MISMATCH registry.example.com/visiban/visiban/backend:latest' <<<"$out" && echo 0 || echo 1)"
   check "does not report the healthy GHCR backend ref" \
-    "$(echo "$out" | grep -q 'MISMATCH ghcr.io/visiban/visiban/backend:latest' && echo 1 || echo 0)"
+    "$(grep -q 'MISMATCH ghcr.io/visiban/visiban/backend:latest' <<<"$out" && echo 1 || echo 0)"
   check "suggests the manual imagetools-create fix" \
-    "$(echo "$out" | grep -q 'docker buildx imagetools create' && echo 0 || echo 1)"
+    "$(grep -q 'docker buildx imagetools create' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: the stable tag's own digest can't be read (transient registry error)"
   digests  # empty map — every probe misses
@@ -254,7 +279,7 @@ SH
   out="$(verify_latest "v1.1.0" 2>&1)" || rc=$?
   check "exits 1 (not a false pass) when the stable ref itself can't be probed" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports PROBE-ERROR, not a silent pass" \
-    "$(echo "$out" | grep -q 'PROBE-ERROR' && echo 0 || echo 1)"
+    "$(grep -q 'PROBE-ERROR' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: no registry configured (explicit empty override)"
   RELEASE_REGISTRIES=""

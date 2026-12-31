@@ -57,7 +57,8 @@ Store the `key` value — this is your API token.
 | Status | Cause |
 |---|---|
 | `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. The response is identical whether the identifier is unknown, ambiguous, or the password is wrong. |
-| `400 Bad Request` | Locked out — either the per-account rate (5 failed attempts / 5 min for that account — failures by username and by email count together toward the same account's lockout, and a lockout tripped through one identifier blocks the other) or the per-IP rate (10 failed attempts / min from that IP, across ANY accounts) tripped; both return the same `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` and there's no way to tell which from the response (see [Rate limiting](../architecture/deployment.md#rate-limiting)). The correct password is refused too while either is active — including for an account that never itself failed, if it shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate. The **per-account** lockout now has two early-recovery paths (#1203): a successful password reset clears it automatically, or a site admin can clear it directly via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin.md)). The **per-IP** rate has no early-recovery path and none is planned — clearing it on demand would undermine the protection it exists for (it is shared across every account attempted from that IP, so clearing it for one account's benefit would clear it for all of them). |
+| `400 Bad Request` | Locked out — either the per-account rate (5 failed attempts / 5 min for that account — failures by username and by email count together toward the same account's lockout, and a lockout tripped through one identifier blocks the other) or the per-IP rate (10 failed attempts / min from that IP, across ANY accounts; since 1.2.1 IPv6 addresses are counted per `/64` network) tripped; both return the same `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` and there's no way to tell which from the response (see [Rate limiting](../architecture/deployment.md#rate-limiting)). The correct password is refused too while either is active — including for an account that never itself failed, if it shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate. The **per-account** lockout now has two early-recovery paths (#1203): a successful password reset clears it automatically, or a site admin can clear it directly via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](admin.md)). The **per-IP** rate has no early-recovery path and none is planned — clearing it on demand would undermine the protection it exists for (it is shared across every account attempted from that IP, so clearing it for one account's benefit would clear it for all of them). |
+| `403 Forbidden` *(1.2.1+)* | `{"detail": "...", "code": "untrusted_origin"}`: a web page on an origin this instance does not trust sent the request. A browser names the page's origin in the `Origin` header; it must be the API's own origin or one listed in `CSRF_TRUSTED_ORIGINS`, which defaults to `CORS_ALLOWED_ORIGINS`. Scripts and native clients that send no `Origin`, `Sec-Fetch-Site` or `Referer` header are not affected, and the refusal does not count toward the sign-in limits. |
 | `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour — a separate DRF throttle, independent of the two `login_failed` lockouts above) |
 
 ---
@@ -212,13 +213,15 @@ Since 1.2, a body that is not a JSON object, a non-string `name`, and an `expire
 
 **Permission:** Requires authentication. A user may have at most 10 active PATs.
 
+An `mcp:read` or `mcp:write` scope is granted from an interactive session only (**changed in 1.2.1**, #3349): sign in to the web app and create the token in **Settings > Access Tokens**. A request authenticated with a token (a pre-1.2 PAT or the login API token) can create a token with the other scopes.
+
 **Request body**
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | Yes | A label for the token (1–64 characters). |
 | `expires_at` | datetime | No | ISO 8601 expiry. Must be in the future and at most 1 year from now. Omit for a non-expiring token. |
-| `scopes` | string[] | No | Scopes to grant. Must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2. |
+| `scopes` | string[] | No | Scopes to grant. Must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2. *(1.2.1+)* `mcp:read` and `mcp:write` need an interactive session. |
 
 ```json
 {
@@ -256,6 +259,7 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 | `400 Bad Request` | `scopes` contains an unrecognized value, or is an empty list |
 | `401 Unauthorized` | Request is not authenticated, or the credential it was authenticated with is no longer valid (for example it was changed or revoked while the request was in flight); a retry with the current credential succeeds |
 | `403 Forbidden` | The request was authenticated with a *scoped* PAT — scoped tokens cannot create tokens (see [Scopes](#scopes)) |
+| `403 Forbidden` | *(1.2.1+)* `scopes` includes `mcp:read` or `mcp:write` and the request was authenticated with a token rather than an interactive session: `{"detail": "Creating a token with an MCP scope is available from an interactive session only."}` |
 
 ---
 
@@ -267,7 +271,7 @@ WebSocket upgrades cannot carry an `Authorization` header from a browser, and th
 
 **Permission:** Requires authentication. Accepts any supported credential — PAT, session token, or session cookie.
 
-A *scoped* PAT must hold `write`: minting a ticket is a `POST`, and the scope baseline is resolved from the path and method (see [Scopes](#scopes)). A `read`-only token therefore cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
+A *scoped* PAT must hold both `read` and `write` (**changed in 1.2.1**, #3348): minting a ticket is a `POST`, which needs `write` (see [Scopes](#scopes)), and the socket it opens delivers board and group events, which need `read`. A token with only one of the two cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
 
 **Request body:** none.
 
@@ -296,7 +300,7 @@ The ticket is bound to the credential that minted it (since 1.2, #1483). If that
 | Status | Reason |
 |---|---|
 | `401 Unauthorized` | Request is not authenticated |
-| `403 Forbidden` | The request was authenticated with a scoped PAT that does not hold `write` |
+| `403 Forbidden` | The request was authenticated with a scoped PAT that does not hold both `read` and `write`. When `read` is missing (1.2.1+), the body is `{"detail": "This token does not carry the scope required for this endpoint."}` |
 | `403 Forbidden` | The request was authenticated by a credential the server cannot re-validate later, so it cannot be bound to a ticket (`"This credential cannot be used to open a WebSocket."`). Session cookies, PATs, and session tokens are always accepted. |
 | `405 Method Not Allowed` | Any method other than `POST` |
 | `429 Too Many Requests` | Per-user rate limit exceeded (60/minute in production) — back off rather than retrying immediately |
@@ -331,8 +335,8 @@ Every Personal Access Token created from 1.2 onward carries an explicit list of 
 
 | Scope | Required for |
 |---|---|
-| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API |
-| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API |
+| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API. A `HEAD` request is answered as the `GET` of the same URL, without a body (1.2.1+) |
+| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API. `POST /api/v1/auth/ws-ticket/` also needs `read` (1.2.1+) |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |
 | `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`) |
@@ -367,17 +371,21 @@ For a request authenticated with a PAT:
 
 A scope failure is **`403 Forbidden`**, never `401 Unauthorized`. The credential is valid; only its authority is insufficient, and no amount of re-authenticating will change that. Clients should not retry a `403` with fresh credentials.
 
-The `detail` message names the scope that was missing. It never echoes the scopes the token actually holds.
+The `detail` message names the scope that was missing, except where an endpoint adds its own requirement: a [`ws-ticket`](#post-apiv1authws-ticket) request without `read` gets a general message. It never echoes the scopes the token actually holds.
 
 ### Tokens cannot mint tokens
 
 A scoped token cannot call `POST /api/v1/auth/tokens/` or `DELETE /api/v1/auth/tokens/{id}/`. If it could, a `read`-only token could issue itself an `admin` one and the scope model would mean nothing. A scoped token **may** list tokens (`GET`) if it holds `read`.
 
-Tokens created before 1.2 retain the old behavior here and can still mint and revoke.
+Tokens created before 1.2 retain the old behavior here and can still mint and revoke. Since 1.2.1 they, and the login API token, cannot grant an `mcp:read` or `mcp:write` scope: that takes an interactive session.
 
 ### Session-only account-security endpoints
 
 A few account-security operations ignore token scopes entirely: a request authenticated with a token credential (a personal access token of any scope, or the login API token) is refused with `403 Forbidden`, because a `write` scope is not meant to carry authority over how the account is signed in to. The rule applies per operation: `DELETE /api/v1/auth/me/connected-accounts/{provider}/` is always refused (1.2, #1794); setting a first password is refused only for an account with no usable password; changing the account email is refused only when the request changes the address (sending the stored value back unchanged is accepted); and changing the username is refused only when the request changes it (1.2). See their endpoint sections. Use the browser session for these.
+
+*(1.2.1+)* Creating or rotating a board's public share link (`POST /api/v1/boards/{id}/share/`) also needs a browser session: a token request gets `403` with `code: "session_required"`. A `write` token can still revoke the link with `DELETE`. See [Board sharing](boards.md#board-sharing).
+
+*(1.2.1+)* Creating a token with an `mcp:read` or `mcp:write` scope (`POST /api/v1/auth/tokens/`) needs a browser session too.
 
 ### Scopes never widen access
 
@@ -455,6 +463,10 @@ Returns the list of configured OAuth providers. No authentication required. Used
 
 A failed OAuth (or invite-gated registration) flow redirects the browser back to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page reads this parameter and shows a message, then strips it from the URL.
 
+*Changed in 1.2.1:* the browser pages and provider URLs under `/accounts/` (the provider `login/` and callback URLs, including generic OIDC, and pages such as `/accounts/email/`) accept only `GET`, `HEAD` and `POST`. Any other method gets `405 Method Not Allowed` with `Allow: GET, HEAD, POST`, and the view does not run. These URLs are for links and forms, not API clients. The REST endpoints under `/api/v1/` are not affected and keep their own method rules.
+
+*Changed in 1.2.1:* a provider round trip (sign-in or connect) has to be finished within 10 minutes of starting it. A later return gets the backend's own error page, not an `auth_error` redirect; start again.
+
 | Code | Meaning |
 |---|---|
 | `invite_required` | Invite-only mode is enabled and no invite token was present. Also sent for any visit or form submission at `/accounts/signup/` in invite-only mode (#1324), since an invite link is the only way to register. |
@@ -462,7 +474,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser back to
 | `invite_expired` | The invite token has expired. |
 | `invite_not_for_registration` | **Added in 1.2** (#1445, #1444) — in invite-only mode, the invite token is a group or board invite that cannot create accounts: a shareable group or board link, or an emailed group or board invite whose sender is not a site admin. Only site invites and emailed single-use group or board invites sent by a site admin can create an account. |
 | `signup_closed` | Registration is closed for this instance. Emitted when an OAuth signup attempt (#1323), or a visit or form submission at `/accounts/signup/` (#1324), is made while registration mode is `CLOSED` — redirects to the frontend instead of rendering allauth's stock `signup_closed.html` template. |
-| `oauth_failed` | **Added in 1.2** (#1321) — generic fallback for an OAuth signup that could not complete automatically: the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field). Both cases previously fell through to allauth's own unstyled HTML signup form at `accounts/3rdparty/signup/` — which pre-filled the colliding email in an editable field, allowing a second account to be created under a different one. That view is now overridden to redirect here instead. Since #1314, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead; `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such). |
+| `oauth_failed` | **Added in 1.2** (#1321) — generic fallback for an OAuth signup that could not complete automatically: the provider's email collided with an existing account, or the provider returned no email at all (e.g. GitHub with a private email, since email is a required signup field). Both cases previously fell through to allauth's own unstyled HTML signup form at `accounts/3rdparty/signup/` — which pre-filled the colliding email in an editable field, allowing a second account to be created under a different one. That view is now overridden to redirect here instead. Since #1314, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead; `oauth_failed` remains for a missing email and for a collision with a deactivated account (never revealed as such). Since 1.2.1 it is also sent when another sign-up finished at the same moment with the same provider account or the same generated username; signing in again works. |
 | `account_exists` | **Added in 1.2** (#1314) — the provider's email (compared ignoring case only) already belongs to an active account. Also carries `provider=<id>`, the provider that was tried. The user signs in normally, then is offered to connect `provider` (see `pending_connect_provider`). Takes priority over the `invite_*` codes and over closed registration. |
 | `account_exists_provider` | **Added in 1.2** (#1314) — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. Only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent. |
 
@@ -516,7 +528,7 @@ Set a new password using the token from the reset email. **No authentication req
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
 !!! note
-    *Changed in 1.2.* A successful reset deletes the API token issued by `POST /api/v1/auth/login/` and all of the account's Personal Access Tokens, and clears a pending forced password change (`must_change_password`). Existing sessions end because the password changed. The old `/accounts/password/reset/key/<uid>-<token>/` URL redirects to the app's reset page, which calls this endpoint.
+    *Changed in 1.2.* A successful reset deletes the API token issued by `POST /api/v1/auth/login/` and all of the account's Personal Access Tokens, and clears a pending forced password change (`must_change_password`). Existing sessions end because the password changed. Since 1.2.1, a reset also withdraws a pending email change and removes never-confirmed addresses other than the account's email (see [API token on password change](#api-token-on-password-change)). Connected sign-in providers stay connected, and since 1.2.1 the account's email address and every verified address (at most ten in all) are sent a notice that names them. With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead; the owner can connect one again after signing in. The old `/accounts/password/reset/key/<uid>-<token>/` URL redirects to the app's reset page, which calls this endpoint.
 
 ---
 
@@ -547,11 +559,13 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request` (it return
 
 #### Rate limits for password change
 
-Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour), and exceeding it returns `429 Too Many Requests`. A wrong current password is also counted against the same per-account `login_failed` budget as failed logins (5 per 5 minutes), so failures at login and here draw on one allowance; while an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
+Both password-change endpoints share one per-user DRF throttle scope, `password_change` (10 requests/hour), and exceeding it returns `429 Too Many Requests`. A wrong current password is also counted against the same per-account `login_failed` budget as failed logins (5 per 5 minutes), so failures at login, here and on the "confirm your password" page draw on one allowance; while an account is locked out, both endpoints return `429` even for a correct password until the window expires. A correct current password is not counted.
 
 Failed password changes count toward the same per-account and per-IP failed-attempt budgets that sign-in uses, so repeated failures from one IP address can also affect sign-in from that address for a short time.
 
 #### API token on password change
+
+Every way of setting a password, including a reset link, an administrator and the `changepassword` command, also withdraws an email change that is still waiting for confirmation and removes any address other than the account's email that was never confirmed (**changed in 1.2.1**). Request the change again after setting the password.
 
 A password change through this endpoint or `POST /api/v1/auth/password/change/` below revokes the account's API token issued by `POST /api/v1/auth/login/`, along with all Personal Access Tokens; a caller authenticated with that token receives a replacement in the optional `key` field. allauth's change and set pages and the Django admin's own-password form do the same.
 
@@ -704,12 +718,13 @@ Returns the authenticated user's profile.
 
 **Permission:** Requires authentication.
 
-**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, `demo_next_reset_at`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `pending_email`, `pending_connect_provider`, `pending_connect_identity`.
+**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `is_superuser`, `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, `demo_next_reset_at`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `pending_email`, `pending_connect_provider`, `pending_connect_identity`.
 
 | Field | Type | Description |
 |---|---|---|
 | `is_site_admin` | boolean | Whether the user can access the `/admin` admin panel and admin API. |
 | `can_access_all_content` | boolean | Whether the user has read/write access to every board and group regardless of membership. Independent of `is_site_admin` for non-superusers; a superuser always has it — see [Site Admins](../administration/site-admins.md). |
+| `is_superuser` | boolean | Whether this account is a Django superuser. The admin panel reads it to offer **Grant all-content** to superusers only. It is reported for your own account here, never on the user objects inside boards and cards. Read-only. Added in 1.2.1. |
 | `uploads_enabled` | boolean | Instance-wide setting reflecting whether file attachment uploads are currently permitted. When `false`, the attachment UI is hidden and upload attempts return `403`. |
 | `git_lens_enabled` | boolean | Instance-wide setting reflecting whether the [Issue Board Lens](../features/issue-board-lens.md) is enabled (`GIT_LENS_ENABLED`). When `false`, the SPA hides the Lens tab, board settings, and related API surface entirely. Read-only. Added in 1.2. Also on [`site-config`](#get-apiv1authsite-config); not deprecated here. |
 | `maintenance_mode` | boolean | Instance-wide setting reflecting whether the instance is in read-only maintenance mode. When `true`, non-admin writes return `503` — see [Maintenance mode](admin.md#maintenance-mode). Read-only. Added in 1.2. **Deprecated:** read it from [`site-config`](#get-apiv1authsite-config). |
@@ -765,7 +780,9 @@ Update the authenticated user's profile. All fields are optional.
 
 **Notice to the previous address** (**added in 1.2**) — once an account's email actually changes to a different address (a direct change, a confirmed change under `EMAIL_VERIFICATION=mandatory`, or a change made on the `/accounts/email/` page or in the Django admin), the previous address is sent a short notice that the account's email was changed. The notice does not include the new address. A case-only change, or an account that had no address, sends nothing. A failure to send the notice does not undo or fail the change.
 
-**Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), an address added to or confirmed on the account (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change under `EMAIL_VERIFICATION=mandatory`) sends a short notice to the account's current email (at most one such notice per account per hour), never to the added address; a confirmation that changes the account's email sends only the previous-address notice above. When the first password on such an account is set through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`, the account's email address and every verified address on the account (at most ten in all) receive a short notice, one message each. The notices contain fixed text only, and a failure to send one does not fail the request. Accounts with a password get neither notice.
+**The previous address leaves the account** (**changed in 1.2.1**) — the same change removes the previous address from the account's list of addresses and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending.
+
+**Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), an address added to or confirmed on the account (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change under `EMAIL_VERIFICATION=mandatory`) sends a short notice to the account's current email (at most one such notice per account per hour), never to the added address; a confirmation that changes the account's email sends only the previous-address notice above. When the first password on such an account is set through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`, the account's email address and every verified address on the account (at most ten in all) receive a short notice, one message each. When it was set from a reset link, that notice also names the connected sign-in providers (**added in 1.2.1**). Apart from those provider names, the notices contain fixed text only, and a failure to send one does not fail the request. Accounts with a password get neither notice; after a password reset they get one only if a sign-in provider is connected.
 
 **Changing `email` when verification is mandatory** — when the instance sets `EMAIL_VERIFICATION=mandatory` and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
 
@@ -776,7 +793,7 @@ Update the authenticated user's profile. All fields are optional.
 - Sending `email` equal to the current address (ignoring case) while a change is pending **withdraws** it (only the address exactly as stored is not a change; a case-only difference is a change, so a request authenticated with a token is refused with `403 Forbidden`, a session on an account with a password must also send `current_password` or gets `400`, and a session on an account without a password needs a recent provider sign-in or gets `403` with `"code": "recent_login_required"`, see `email` above): `pending_email` returns to `null` and the pending link stops working ([`DELETE /api/v1/auth/me/pending-email/`](#delete-apiv1authmepending-email) does the same thing explicitly). A `PATCH` that omits `email` leaves a pending change alone. A round-trip update, where a client GETs the profile, modifies it, and PATCHes or PUTs the full object back (including `PUT /api/v1/auth/user/`), sends the current `email` and therefore **also withdraws** a pending change. Clients should send `email` only when the user edited it.
 - Choosing an address that is already a verified address of your own account applies it immediately — unless that address collides with another account's username or active email (1.2+, #1221, #1312), in which case the request answers `400` instead (see the error table below), the same collision rule the initial request-time check above applies.
 - An address already verified by another account, or (1.2+, #1221) already held by another active account (even unverified) or used as another account's username, can't be confirmed. Following its link answers `409` with `code: "email_in_use"` (see [Verify email](#post-apiv1authregistrationverify-email)); `pending_email` stays set until the change is withdrawn or replaced.
-- `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation.
+- `pending_email` only reflects a change requested through this endpoint. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never reported as pending, and they're not removed by a change request or its confirmation. [Setting a password](#api-token-on-password-change) does remove the never-confirmed ones (since 1.2.1).
 
 With `optional` (the default) or `none`, `email` is written directly, as before (including `""` to clear it), and `pending_email` stays `null`.
 
@@ -824,7 +841,7 @@ Only the address the pending change tracks is removed. In the rare case where tw
 
 **Response** `204 No Content` — no body. Re-fetch the profile with [`GET /api/v1/auth/me/`](#get-apiv1authme) or `GET /api/v1/auth/user/`, or set `pending_email` to `null`, to show the new state. Before 1.2.0 GA this returned `200` with the updated profile; it was changed to `204` to match the other 1.2 revoke endpoints (#2005).
 
-Idempotent: with no change pending it changes nothing and still returns `204`. Other unconfirmed addresses on the account (for example, ones imported by a social login) are never removed.
+Idempotent: with no change pending it changes nothing and still returns `204`. Other unconfirmed addresses on the account (for example, ones imported by a social login) are not removed by this call.
 
 | Status | Reason |
 |---|---|
@@ -866,7 +883,7 @@ List the sign-in providers the caller has connected. One row per provider config
 | `email` | string or null | The email the provider reported, when connected and known; `null` when not connected. Always present. |
 | `connected_at` | string (ISO 8601) or null | When the provider was connected; `null` when not connected. Always present. *Changed in 1.2 (#1871): previously omitted on a disconnected row; the schema now documents both `email` and `connected_at` as always present and nullable.* |
 
-Connecting is not an API call: the browser POSTs (with the CSRF token) to `/accounts/<provider>/login/?process=connect` — `/accounts/oidc/oidc/login/?process=connect` for generic OIDC — and returns to `/settings` as described under [Auth error redirects](#auth-error-redirects).
+Connecting is not an API call: the browser POSTs (with the CSRF token) to `/accounts/<provider>/login/?process=connect` — `/accounts/oidc/oidc/login/?process=connect` for generic OIDC — and returns to `/settings` as described under [Auth error redirects](#auth-error-redirects). *Changed in 1.2.1:* the round trip has to be finished within 10 minutes of starting it.
 
 For an account with a usable password, the callback first requires a recent authentication (a sign-in recorded by allauth's flows, or the `/accounts/reauthenticate/` page, within `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds; a login through `POST /api/v1/auth/login/` does not count). Without one it redirects to `/accounts/reauthenticate/?next=/accounts/<provider>/login/?process=connect` (URL-encoded) and connects nothing; once the password is confirmed, the browser returns to the provider's connect start to begin again. An identity already connected to the caller's account is not asked. An account without a usable password is not asked; its primary email address is sent a notice after the provider is connected. Added in 1.2 (#1710).
 
@@ -962,7 +979,7 @@ Site admins can change the registration mode in **Admin → Site Settings**. See
 
 Register a new user account. Behavior depends on the instance's current `registration_mode` (see `GET /api/v1/auth/site-config/` above).
 
-**Permission:** None — public endpoint.
+**Permission:** None — public endpoint. *(1.2.1+)* A request sent by a web page must come from an origin the instance trusts, or it answers `403` with `code: "untrusted_origin"`, as for [login](#1-obtain-a-token).
 
 #### Open mode
 
@@ -993,6 +1010,8 @@ When `registration_mode` is `"open"`, no invite token is required.
 The returned `key` is an API token that can be used immediately in the `Authorization: Token <key>` header.
 
 With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent."}`; the account can log in once its address is confirmed.
+
+Since 1.2.1 the confirmation email is sent after the account is saved. If it can't be sent, the account still exists and the response is the same `201 Created`; ask for the email again with [`POST /api/v1/auth/registration/resend-email/`](#post-apiv1authregistrationresend-email).
 
 #### An address that is already in use
 
@@ -1062,6 +1081,12 @@ Confirm an email address from the key in a confirmation link. The link in the em
 **Request body:** `{ "key": "<key from the link>" }`
 
 **Response** `200 OK` — `{ "detail": "ok" }`
+
+**Effect on the account `email`** (**changed in 1.2.1**, #3446):
+
+- Confirming an additional address adds it to the account and keeps the account `email`.
+- An account with a blank `email` takes the first address it confirms.
+- Confirming a pending email change switches `email` to the new address.
 
 | Status | Reason |
 |---|---|

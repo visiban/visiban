@@ -5,7 +5,7 @@ import logging
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.http import HttpResponseRedirect
 from rest_framework.exceptions import PermissionDenied
@@ -32,15 +32,24 @@ __all__ = [
 ]
 
 
+def idp_email_is_verified(address) -> bool:
+    """Parse the provider's email-verified flag strictly.
+
+    Providers may hand the raw claim through unconverted, so the value is not
+    always a boolean. Only a boolean ``True`` counts; any other value,
+    including an absent attribute, is treated as not verified.
+    """
+    return getattr(address, "verified", False) is True
+
+
 def account_lockout_cache_seed(site_domain: str, user) -> str:
     """The per-account ``login_failed`` key seed for ``user`` (#1206).
 
     Keyed on the primary key, not the username, so a renamed account keeps its
     bucket and two usernames differing only in case never share one. The
-    ``#`` separator can never be produced by allauth's own submitted-string
-    seed (``f"{domain}:{identifier}"``) — the domain is the same prefix and the
-    next character differs — so no typed identifier, however crafted, can land
-    in (and pre-exhaust or collide with) an account's bucket by string
+    seed starts with the site's domain, while allauth's own submitted-string
+    seed always starts with ``login:``, so no typed identifier, however crafted,
+    can land in (and pre-exhaust or collide with) an account's bucket by string
     coincidence. allauth hashes the seed before it reaches the cache, so the
     pk is never stored in the clear either.
     """
@@ -72,8 +81,9 @@ def clear_login_lockout(request, user) -> None:
     unique email) consumes one account-scoped bucket
     (``account_lockout_cache_seed``), so that is the key that normally holds
     the lockout. The string keys below are still cleared for the cases that
-    fall back to allauth's default keying, and for buckets written before
-    #1206. The history of why the string keys were needed:
+    fall back to allauth's default keying. They come from allauth's own
+    ``_get_login_attempts_cache_key``, not a copy of its format, so they follow
+    a change to it. The history of why the string keys were needed:
 
     Even allauth's own recovery path above only clears the email-keyed
     bucket. That is incomplete here: ``ACCOUNT_LOGIN_METHODS = {"username",
@@ -88,15 +98,14 @@ def clear_login_lockout(request, user) -> None:
     is a no-op: deleting a cache key that doesn't exist is safe and costs
     nothing.
 
-    Why this does NOT use allauth's public ``ratelimit.clear()``
+    Why this does NOT use allauth's own ``ratelimit.clear()``
     ----------------------------------------------------------------
     ``ACCOUNT_RATE_LIMITS["login_failed"]`` configures TWO rates —
     ``"10/m/ip,5/300s/key"`` (visiban/settings.py) — and allauth's
-    ``ratelimit.clear(request, action=..., key=...)`` clears the cache bucket
-    for *every* configured rate of that action in one call (confirmed against
-    ``allauth.core.internal.ratelimit.clear`` in 65.14.3), computing the
-    per-IP rate's cache key from ``request``'s OWN client IP regardless of the
-    ``key`` argument passed in. Calling it here would therefore also delete
+    public ``allauth.core.ratelimit.clear(request, action=..., key=...)`` clears
+    the cache bucket for *every* configured rate of that action in one call
+    (confirmed in 65.23.4), computing the per-IP rate's cache key from
+    ``request``'s OWN client IP regardless of the ``key`` argument passed in. Calling it here would therefore also delete
     the per-IP bucket for whoever is making *this* request — the resetting
     user's IP on a password reset, or the admin's IP on the admin unlock
     endpoint — as an undocumented side effect on every call, silently
@@ -106,20 +115,24 @@ def clear_login_lockout(request, user) -> None:
     correct, so only the key-scoped rate(s) are targeted explicitly below —
     using allauth's own (non-underscored, but internal-module) cache-key
     builder to stay byte-identical with what ``pre_authenticate()`` wrote,
-    rather than reimplementing the sha256 hashing ourselves.
+    rather than reimplementing the sha256 hashing ourselves. The internal
+    ``allauth.core.internal.ratelimit.clear`` can be limited to ``per="key"``,
+    but it takes the bucket's short-lived cache lock first and skips the delete
+    when it cannot get it. An unlock must not be skipped, so the keys are
+    deleted directly.
     """
     # Deferred: this module is wired in as ACCOUNT_ADAPTER, which Django can
     # resolve while apps are still loading — importing django.contrib.sites
     # (get_current_site queries the Site model) at module level risks
     # AppRegistryNotReady at startup. The allauth imports are deferred
     # alongside it purely for locality: they are only ever used here.
-    from allauth.account.app_settings import RATE_LIMITS as ACCOUNT_RATE_LIMITS_RUNTIME
-    from allauth.core.internal.ratelimit import get_cache_key, parse_rates
+    from allauth.core.internal.ratelimit import get_cache_key, get_rates
     from django.contrib.sites.shortcuts import get_current_site
     from django.core.cache import cache
 
+    app = "allauth.account"
     key_rates = [
-        rate for rate in parse_rates(ACCOUNT_RATE_LIMITS_RUNTIME.get("login_failed"))
+        rate for rate in get_rates(app=app, action="login_failed")
         if rate.per == "key"
     ]
     if not key_rates:
@@ -130,13 +143,19 @@ def clear_login_lockout(request, user) -> None:
     # user now consumes (#1206 — see RegistrationAdapter.
     # _get_login_attempts_cache_key). The username/email string keys are still
     # cleared too: an email shared by several accounts resolves to none of
-    # them and keeps allauth's submitted-string key, and buckets written before
-    # the upgrade used the string keys.
+    # them and keeps allauth's submitted-string key.
+    allauth_adapter = DefaultAccountAdapter(request)
     seeds = {account_lockout_cache_seed(site_domain, user)}
-    seeds |= {f"{site_domain}:{value.lower()}" for value in (user.username, user.email) if value}
+    seeds |= {
+        allauth_adapter._get_login_attempts_cache_key(request, username=value)
+        for value in (user.username, user.email)
+        if value
+    }
     for cache_key_seed in seeds:
         for rate in key_rates:
-            cache.delete(get_cache_key(request, action="login_failed", rate=rate, key=cache_key_seed))
+            cache.delete(
+                get_cache_key(request, app=app, action="login_failed", rate=rate, key=cache_key_seed)
+            )
 
 # Session key used to pass an invite token through the OAuth redirect flow.
 # The frontend appends ?invite_token=vbnl_xxx (or an emailed group invite's
@@ -170,7 +189,7 @@ def _validate_signup_token(raw_token: str):
     return registration_token_kind(raw_token).validate(raw_token)
 
 
-# Set only while an invite-only registration runs (#1639); see
+# Set only while an account signup runs (#1639, #3555); see
 # ``account_mail_deferred_to_commit``. A ContextVar rather than an attribute on
 # the adapter: allauth builds a fresh adapter per ``get_adapter()`` call, and a
 # ContextVar is per-thread and per-task, so concurrent requests never see each
@@ -184,26 +203,27 @@ _mail_deferred_to_commit: contextvars.ContextVar[bool] = contextvars.ContextVar(
 def account_mail_deferred_to_commit():
     """Send allauth mail rendered in this block only after the transaction commits (#1639).
 
-    Invite-only registration (``InviteRegisterView.create``) creates the account
-    and redeems the invite (site, group or board) in one transaction, holding
-    the row locks registration takes until it commits. allauth's ``complete_signup`` sent the signup confirmation mail
-    synchronously, inside that transaction, and with ``EMAIL_TIMEOUT`` unset an
-    SMTP round trip has no bound, so every writer queued on those rows waited
-    on the mail server. The rule already applied
+    Registration (``InviteRegisterView.create``, in open and invite-only mode)
+    creates the account in one transaction that holds the signup address lock
+    (``signup_lock``, #3555) and, in invite-only mode, the row locks redeeming
+    the invite (site, group or board) takes. allauth's ``complete_signup``
+    sends the signup mail synchronously, and with ``EMAIL_TIMEOUT`` unset an
+    SMTP round trip has no bound, so a send inside that transaction would make
+    everyone queued on those locks wait on the mail server. The same rule applies
     to the invite-send view (``boards/views/invites.py``): an SMTP session never
     runs under a row lock. That view sends after its ``atomic`` block; here the
     transaction belongs to the view decorator around dj-rest-auth's flow, so the
     send is queued with ``transaction.on_commit`` instead, which is the same
     "after the locks are released" point, and the mechanism the email-change
-    flow already uses (``accounts/email_change.py``). The lock order is untouched.
-    Scoped to that view by this context manager rather than applied to every
-    allauth mail, so no other flow's send timing or error handling changes.
+    flow already uses (``accounts/email_change.py``).
+    The HTML signup form and "Make Primary" on the
+    manage-email page use it too. It is scoped to those views by this context
+    manager rather than applied to every allauth mail, so no other flow's send
+    timing or error handling changes.
 
-    A rolled-back registration (a refused redemption, any error) now sends no
-    mail at all, where before the mail for an account that was never created
-    had already left. A send that fails after the commit is logged and the
-    registration still answers 201 (see ``_send_after_commit``); open-mode
-    registration does not use this and still sends inline.
+    A rolled-back registration (a refused redemption, any error) sends no mail
+    at all. A send that fails after the commit is logged and the registration
+    still answers 201 (see ``_send_after_commit``).
 
     The message is rendered here, where allauth's request context is still
     set; only the SMTP send moves.
@@ -236,7 +256,7 @@ def _send_after_commit(message, template_prefix):
                 send_now(fail_silently=fail_silently)
             except Exception as exc:  # noqa: BLE001 - see comment above
                 logger.warning(
-                    "Account email %s could not be sent after registration committed (%s).",
+                    "Account email %s could not be sent after the account change committed (%s).",
                     template_prefix,
                     type(exc).__name__,
                 )
@@ -371,17 +391,28 @@ class RegistrationAdapter(DefaultAccountAdapter):
 
         This is an override of a private allauth method; it is the single
         place allauth computes this key (``pre_authenticate`` and allauth's own
-        password-reset clear both call it), verified against 65.14.3.
+        password-reset clear both call it), verified against 65.23.4.
         """
         from django.contrib.sites.shortcuts import get_current_site
 
         from .backends import resolve_login_user
 
-        identifier = credentials.get("email", credentials.get("username", ""))
+        identifier = credentials.get("email") or credentials.get("username") or ""
         user = resolve_login_user(identifier, request)
         if user is not None:
             return account_lockout_cache_seed(get_current_site(request).domain, user)
         return super()._get_login_attempts_cache_key(request, **credentials)
+
+    def reauthenticate(self, user, password) -> bool:
+        """Confirm *user*'s password by username alone (#3602).
+
+        The exact username always names *user*, so a failure here counts with
+        failed sign-ins and ``clear_login_lockout`` clears both.
+        """
+        from allauth.core import context
+
+        confirmed = self.authenticate(context.request, username=user.get_username(), password=password)
+        return confirmed is not None and confirmed.pk == user.pk
 
     def get_client_ip(self, request) -> str:
         """Key allauth's per-IP rate limits on the same address DRF throttles on (#1180).
@@ -392,12 +423,30 @@ class RegistrationAdapter(DefaultAccountAdapter):
         signup, password reset, ...) was one bucket shared by every client.
         Delegating to ``visiban.utils.get_client_ip`` makes allauth honor the
         same ``NUM_PROXIES`` as the DRF throttles, so the two controls always
-        agree on who the client is. The fallback address is never empty, so
-        the base class's "unable to determine client IP" refusal cannot fire.
+        agree on who the client is. allauth then groups IPv6 clients by network
+        (``ALLAUTH_RATE_LIMIT_IPV6_PREFIX``, default /64) for its own limits. The fallback
+        address is never empty, so the base class's "unable to determine client IP" refusal cannot fire.
         """
         from visiban.utils import get_client_ip
 
         return get_client_ip(request)
+
+    def confirm_email(self, request, email_address):
+        """Confirm an address without letting it replace the account email (#3446).
+
+        Every confirmation link (the REST endpoint and allauth's own page)
+        comes through here. An address with no account is refused: there is
+        nothing to confirm it for. An address that cannot be verified, because
+        another account holds it verified, goes straight to allauth, which
+        reports the failure, so a failed confirmation writes nothing.
+        """
+        from .email_change import ensure_primary_row_for_account_email
+
+        if email_address.user_id is None:
+            return False
+        if email_address.can_set_verified():
+            ensure_primary_row_for_account_email(email_address)
+        return super().confirm_email(request, email_address)
 
     def get_email_confirmation_url(self, request, emailconfirmation):
         """Build the email-confirmation link pointing at the frontend SPA.
@@ -595,17 +644,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         """
         from .social_connect import find_accounts_for_email, stash_pending_connect
 
-        # Pick the address the IdP calls primary, else the first verified one,
-        # else the first listed. GitHub returns every address on the account
-        # in API order (allauth does not sort them), so blindly taking [0]
-        # could run the collision check — and the "verified" gate for
-        # account_exists_provider — against a secondary, unverified address.
-        addresses = list(sociallogin.email_addresses or [])
-        first = (
-            next((a for a in addresses if getattr(a, "primary", False)), None)
-            or next((a for a in addresses if getattr(a, "verified", False)), None)
-            or (addresses[0] if addresses else None)
-        )
+        first = self._provider_address(sociallogin)
         email = getattr(first, "email", "") or ""
         if not email:
             return
@@ -619,7 +658,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             self._redirect_with_error(request, "oauth_failed")
 
         provider = sociallogin.account.provider
-        idp_verified = bool(getattr(first, "verified", False))
+        idp_verified = idp_email_is_verified(first)
         # Stashed whether or not the IdP verified the email: the offer is only
         # ever shown after the user has signed in to the matched account, so
         # it discloses nothing, and some providers (allauth's GitLab provider)
@@ -644,6 +683,21 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             if via:
                 self._redirect_with_error(request, "account_exists_provider", provider=provider, via=via)
         self._redirect_with_error(request, "account_exists", provider=provider)
+
+    @staticmethod
+    def _provider_address(sociallogin):
+        """The provider address the account is matched on, or None when it sent none."""
+        # Pick the address the IdP calls primary, else the first verified one,
+        # else the first listed. GitHub returns every address on the account
+        # in API order (allauth does not sort them), so blindly taking [0]
+        # could run the collision check — and the "verified" gate for
+        # account_exists_provider — against a secondary, unverified address.
+        addresses = list(sociallogin.email_addresses or [])
+        return (
+            next((a for a in addresses if getattr(a, "primary", False)), None)
+            or next((a for a in addresses if idp_email_is_verified(a)), None)
+            or (addresses[0] if addresses else None)
+        )
 
     @staticmethod
     def _provider_identity(sociallogin, email: str) -> str:
@@ -680,8 +734,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
     def _require_recent_authentication(request, sociallogin):
         """Send a connect without a recent authentication to allauth's reauthenticate page (#1710).
 
-        "Recent" is allauth's ``did_recently_authenticate``: an authentication
-        recorded in this session within ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
+        "Recent" is ``credentials.session_recently_authenticated``: an
+        authentication of this user recorded in this session within
+        ``ACCOUNT_REAUTHENTICATION_TIMEOUT``
         (a provider sign-in, or the reauthenticate page; a REST API login
         records none). Only called for accounts with a usable password: an
         account without one has no password to confirm, and gets a notice
@@ -697,10 +752,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         """
         from urllib.parse import urlencode
 
-        from allauth.account.internal.flows.reauthentication import did_recently_authenticate
         from django.urls import reverse
 
-        if did_recently_authenticate(request):
+        from .credentials import session_recently_authenticated
+
+        if session_recently_authenticated(request, request.user):
             return
         retry = sociallogin.provider.get_login_url(request, process="connect")
         raise ImmediateHttpResponse(HttpResponseRedirect(
@@ -714,6 +770,34 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
 
         frontend_url = (getattr(django_settings, "LOGIN_REDIRECT_URL", None) or "/").rstrip("/")
         return f"{frontend_url}/settings?{urlencode(params)}"
+
+    @staticmethod
+    def _identity_is_linked(sociallogin) -> bool:
+        """Whether an account holds this provider identity by now."""
+        from allauth.socialaccount.models import SocialAccount
+
+        account = sociallogin.account
+        return SocialAccount.objects.filter(provider=account.provider, uid=account.uid).exists()
+
+    def _lock_and_recheck_address(self, request, sociallogin) -> None:
+        """Lock the addresses the new account may take, then repeat the callback's checks (#3555).
+
+        ``pre_social_login`` checked them before the lock, so a callback that
+        waited for another one gets the answer it would have had if it had
+        started after it. Run first in the transaction that inserts the
+        account, before the invite row is locked (``signup_lock``).
+        """
+        from allauth.account.utils import user_email
+
+        from .signup_lock import lock_signup_email
+
+        lock_signup_email(
+            user_email(sociallogin.user),
+            getattr(self._provider_address(sociallogin), "email", None),
+        )
+        if self._identity_is_linked(sociallogin):
+            self._redirect_with_error(request, "oauth_failed")
+        self._handle_email_collision(request, sociallogin)
 
     def save_user(self, request, sociallogin, form=None):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
@@ -729,23 +813,45 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         rolled back, so a losing signup never leaves an account behind. This
         mirrors the REST registration path (``InviteRegisterView``).
 
-        The failure is raised as ``ImmediateHttpResponse`` (redirect to the SPA
+        In every mode the user row, the provider identity and the address rows
+        are written in one transaction (#3555), so a refused insert of one
+        leaves none of them. When another sign-up linked the same identity, or
+        was given the same generated username, in the meantime, the answer is
+        ``oauth_failed``: trying again signs in to the linked account, or picks
+        a free username. Any other database error propagates.
+
+        A refused invite is raised as ``ImmediateHttpResponse`` (redirect to the SPA
         with ``auth_error``) outside the atomic block, so the user sees a
-        normal signup-refused page instead of a 500.
+        normal signup-refused page instead of a 500. The pending token leaves
+        the session once it is redeemed or refused; an attempt that stops for
+        another reason keeps it for the retry.
         """
+        from .validators import is_username_taken
+
         mode = get_registration_mode()
         if mode == SiteSetting.RegistrationMode.CLOSED:
             # An admin may have closed signups between the gate and here;
             # refuse with the code the gate uses. The pending token stays put.
             self._redirect_with_error(request, "signup_closed")
-        if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
-            return super().save_user(request, sociallogin, form)
 
-        # Popped even on failure: a refused token must not be retried.
-        raw_token = request.session.pop(PENDING_INVITE_SESSION_KEY, "")
-        error_code = None
+        try:
+            if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
+                with transaction.atomic():
+                    self._lock_and_recheck_address(request, sociallogin)
+                    return super().save_user(request, sociallogin, form)
+            return self._save_invited_user(request, sociallogin, form)
+        except IntegrityError:
+            if not (self._identity_is_linked(sociallogin) or is_username_taken(sociallogin.user.username)):
+                raise
+            logger.info("OAuth signup lost to another sign-up for the same identity or username; rolled back.")
+        self._redirect_with_error(request, "oauth_failed")
+
+    def _save_invited_user(self, request, sociallogin, form):
+        """``save_user`` in INVITE_ONLY mode: the account and its invite, or neither."""
+        raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
+                self._lock_and_recheck_address(request, sociallogin)
                 user = super().save_user(request, sociallogin, form)
                 if not raw_token:
                     # The gate requires a token, so reaching here without one
@@ -758,9 +864,12 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 exc.code,
             )
             error_code = _INVITE_ERROR_CODES.get(exc.code, "invite_invalid")
-        if error_code:
-            self._redirect_with_error(request, error_code)
-        return user
+        else:
+            request.session.pop(PENDING_INVITE_SESSION_KEY, None)
+            return user
+        # Popped on a refusal too: a refused token must not be retried.
+        request.session.pop(PENDING_INVITE_SESSION_KEY, None)
+        self._redirect_with_error(request, error_code)
 
     @staticmethod
     def _redeem_invite(raw_token, user):

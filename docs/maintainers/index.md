@@ -60,7 +60,8 @@ re-verify these by hand; run the release and read what the gate says.
 Publishing is gated too, with one exception. On a `v*` tag, every publish job `needs:`
 `release-main-pipeline-guard`: images, manifests, attestations, the Helm chart and the GitHub
 release. That job refuses unless every check in the tagged commit's own `main` pipeline is
-green, including `allow_failure: true` jobs (#1154). The exception is the versioned docs:
+green, including `allow_failure: true` jobs (#1154). A patch release cut from a `release/X.Y`
+branch is judged by its merge request's pipeline instead. The exception is the versioned docs:
 `main`'s `docs-deploy` publishes them when the release merge lands, before the tag exists,
 and the guard does not gate that run. If it refuses, see
 [Known CI Failures](known-ci-failures.md#release-main-pipeline-guard-refuses-to-publish-a-release-tag).

@@ -151,7 +151,7 @@ class ServeMediaContentDispositionTests(TestCase):
         r = self.client.get(f"/media/{att.file.name}")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         disposition = r.get("Content-Disposition", "inline")
-        self.assertEqual(disposition, "inline",
+        self.assertTrue(disposition.startswith("inline; "),
             "JPEG images should be served inline for a better UX")
 
     def test_filename_with_double_quote_does_not_500(self):

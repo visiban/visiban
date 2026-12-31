@@ -74,7 +74,7 @@ Update board fields. Both `PUT` and `PATCH` are accepted — all fields are opti
 
 **Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The entire request requires board admin (or site admin) — there is no tier of fields a non-admin member can edit; a non-admin PATCHing even a single field like `description` receives `403 Forbidden`.
 
-**`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires the caller to be an admin of that group or of one of its ancestor groups (or a site admin with all-content access); otherwise, or when the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and nothing is changed. The check is made against the board's group at the time the update is applied. Sending the board's current `group` unchanged (for example in a `PUT` that echoes the board back) and setting it to `null` (detach to a personal board) need only board admin. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
+**`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires the caller to be an admin of that group or of one of its ancestor groups (or a site admin with all-content access); otherwise, or when the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and nothing is changed. The check is made against the board's group at the time the update is applied. Sending the board's current `group` unchanged (for example in a `PUT` that echoes the board back) needs only board admin. *(1.2.1+)* Changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or of one of its ancestor groups), or all-content access; otherwise the request returns `403` and nothing is changed. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
 ### `DELETE /api/v1/boards/{id}/`
 Delete board. Requires board owner or site admin. Deletes every card on the board, **including archived cards** — see `archived_card_count` above.
@@ -138,7 +138,7 @@ Move board to a different group (or `null` for personal).
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A `group_id` that is not an integer or is out of range is `404`, as before.
 
-**Minimum role:** Board owner, board admin, or site admin. Since 1.2, to move into a group the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md). Moving to personal (`null`) needs only the board role above.
+**Minimum role:** Board owner, board admin, or site admin. Since 1.2, to move into a group the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md). *(1.2.1+)* Moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or of one of its ancestor groups), or all-content access; otherwise the request returns `403` and nothing is changed.
 
 > **Added in 1.2**
 
@@ -146,13 +146,13 @@ A move-group, board `PATCH`/`PUT` that sets `group`, board create with a `group`
 
 **Request** `{ "group_id": 5 }` or `{ "group_id": null }`. `group_id` is the only key read; omitting it is the same as `null` (move to personal).
 
-**Response** `200 OK` with the updated board object.
+**Response** `200 OK` with the updated board object. A permitted move can end your own access, for example a move to personal when you are not a member of the board. Since 1.2.1 it still answers `200` with the board, here and on a `PATCH`/`PUT` that sets `group`; a later read of the board returns `404`.
 
 **Errors**
 
 | Status | Body | Condition |
 |---|---|---|
-| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or can see the target group but is not an admin of it |
+| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or can see the target group but is not an admin of it. *(1.2.1+)* Also when the board is in a group and the caller is not an admin of that group (or of one of its ancestor groups) and lacks all-content access |
 | `404 Not Found` | `{"detail": "..."}` | Target group does not exist or is not visible to the caller (both answer the same; before 1.2 a group the caller was not a member of returned `403`) |
 
 ---
@@ -741,6 +741,10 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 **Import limits:** up to 500 cards, 50 columns, and 100 swimlanes per import. Payloads exceeding these limits return `400 Bad Request`.
 
+Since 1.2.1 a CSV header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400 Bad Request` before any row is read; a board's own CSV export has at most 60. A CSV with more than 500 rows is refused without the rest being read, so the message says "more than 500 rows" rather than the exact count.
+
+Since 1.2.1 a JSON import is also refused with `400 Bad Request`, before it is parsed, when the file holds more than 500,000 JSON objects and arrays or more than 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read. A board within the card and row limits holds far fewer values than this, and the default 10 MB upload limit cannot reach the memory limit.
+
 A JSON import also caps its child collections (#1507). The caps sit well above what a real board carries, but they are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.
 
 | Collection | Limit |
@@ -1073,6 +1077,7 @@ Unmatched members are listed in the preview by their Trello name (from the uploa
 | Attachments (all cards) | 20,000 |
 | Label or member references on one card | 500 |
 | JSON objects and arrays in the file | 1,000,000 |
+| Commas between JSON values in the file (since 1.2.1) | 2,000,000 |
 
 **Rate limits**
 
@@ -1488,7 +1493,7 @@ If a token already exists, calling this endpoint immediately invalidates the pre
 
 *(1.2+, #1935)* This response is where clients should read the token: show it (or `share_url`) to the admin now. The `share_token` field on [`GET /api/v1/boards/{id}/full/`](#get-apiv1boardsidfull) is deprecated and will be removed in 2.0; to tell later whether a link is set, read `share_link_active` there.
 
-**Permissions:** board `admin` or `site_admin` only.
+**Permissions:** board `admin` or `site_admin` only, and *(1.2.1+)* only from a signed-in browser session. A request signed in with a personal access token or an API token gets `403` with `{"detail": "...", "code": "session_required"}`, and the current link stays as it is. Revoking a link with `DELETE` works with a `write` token.
 
 **Request (optional)**
 ```json
@@ -1514,12 +1519,12 @@ If a token already exists, calling this endpoint immediately invalidates the pre
 
 `share_token_expires_at` is `null` when no TTL was requested.
 
-**Errors:** `403 Forbidden` if the caller can see the board but is not a board admin, including a caller whose admin role was removed while the request was waiting on a concurrent change to the board; `404 Not Found` if the caller has no access to it. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
+**Errors:** `403 Forbidden` if the caller can see the board but is not a board admin, including a caller whose admin role was removed while the request was waiting on a concurrent change to the board; *(1.2.1+)* `403 Forbidden` with `code: "session_required"` if a board admin's request is signed in with a token; `404 Not Found` if the caller has no access to it. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
 
 ### `DELETE /api/v1/boards/{id}/share/`
 Revoke the public share token for the board. Requires board admin. All existing share links immediately return `404 Not Found` after revocation. Both the token and any TTL are cleared.
 
-**Permissions:** board `admin` or `site_admin` only.
+**Permissions:** board `admin` or `site_admin` only. A personal access token with the `write` scope may do this.
 
 **Response**
 ```json
@@ -2141,6 +2146,8 @@ belonging to another board are silently ignored rather than reordered or exposed
 Returns a read-only board payload identified by its UUID share token. No authentication is required.
 
 **Authentication:** none required (public endpoint).
+
+**Response headers** *(since 1.2.1)*: every response from this endpoint carries `Cache-Control: no-store`, so a browser or shared proxy does not keep a copy of the board.
 
 **Rate limiting:** 120 requests/hour per IP, plus a 240 requests/hour per-token limit as defense in depth against CGNAT/proxy-pool abuse of a single link. Exceeding either returns `429 Too Many Requests`.
 

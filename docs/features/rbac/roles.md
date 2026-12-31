@@ -33,6 +33,7 @@ Visiban has five roles that control access at the group, board, and site level. 
 | Import board from file (personal) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Import board into a group | ✓ | ✓ | — | — | — |
 | Move board into a group | ✓ | ✓ | — | — | — |
+| Move board out of its group *(1.2.1+)* | ✓ | admin of that group or a parent group, or all-content access; board admin alone is not enough | — | — | — |
 | Delete board | ✓ | owner only | — | — | — |
 | Create / edit / delete columns | ✓ | ✓ | — | — | — |
 | Reorder columns | ✓ | ✓ | — | — | — |
@@ -123,6 +124,6 @@ The board member list shows the board's own members: direct members, members inh
 Users with `can_access_all_content` see all boards and groups regardless of explicit membership — this is the flag that controls board-level omniscience. `is_site_admin` alone doesn't grant it.
 
 !!! note "Two flags, two purposes"
-    `is_site_admin` gates admin panel access and protection from demotion. `can_access_all_content` gates implicit board/group access. The `set_site_admin` management command sets both together, but they can be managed independently via the admin panel for accounts that are not superusers (a superuser always has both). See [Site Admins](../../administration/site-admins.md) for details.
+    `is_site_admin` gates admin panel access and protection from demotion. `can_access_all_content` gates implicit board/group access. The `set_site_admin` management command sets both together, but they can be managed independently via the admin panel for accounts that are not superusers (a superuser always has both; since 1.2.1 only a superuser can grant all-content access there). See [Site Admins](../../administration/site-admins.md) for details.
 
 See [Managing Roles](managing.md) for how to grant site admin status.

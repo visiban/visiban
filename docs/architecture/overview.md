@@ -105,7 +105,7 @@ GitLab CI runs on every push, MR, and version tag. The pipeline validates code q
 │  │  backend-image-attest / frontend-image-attest (cosign    │
 │  │    sign + per-arch CycloneDX SBOM attestation, both      │
 │  │    registries, tags only)                                │
-│  │  docs-deploy           (version tags only — mike deploy  │
+│  │  docs-deploy           (main only — mike deploy          │
 │  │                         to gh-pages; stable → "latest",  │
 │  │                         pre-release → "next" alias)      │
 │  │  github-release, helm-publish (tags only)                │

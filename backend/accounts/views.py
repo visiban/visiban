@@ -45,6 +45,7 @@ from .permissions import TokenHasScope
 from .models import (
     PAT_DEFAULT_SCOPES,
     PAT_MAX_PER_USER,
+    SCOPE_READ,
     PersonalAccessToken,
     SiteSetting,
     get_registration_mode,
@@ -71,6 +72,7 @@ from .serializers import (
     PublicUserSerializer,
     UserSerializer,
 )
+from .session_origin import SessionStartOriginMixin
 from .ws_auth import credential_for_request, issue_ws_ticket
 from visiban.invite_email import invite_email_available
 
@@ -201,8 +203,11 @@ class LoginRateThrottle(SimpleRateThrottle):
         }
 
 
-class ThrottledLoginView(DjRestAuthLoginView):
+class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
     """dj-rest-auth LoginView with a project-specific per-IP rate limit applied (#924).
+
+    A request sent by a web page must come from a trusted origin
+    (``accounts.session_origin``, #3603).
 
     The per-account lockout lives in ``ACCOUNT_RATE_LIMITS`` / the
     ``accounts.serializers.LoginSerializer`` set as ``REST_AUTH["LOGIN_SERIALIZER"]``
@@ -1212,6 +1217,9 @@ class PersonalAccessTokenListCreateView(APIView):
         validated = scope_serializer.validated_data
         scopes = validated["scopes"] if "scopes" in validated else list(PAT_DEFAULT_SCOPES)
 
+        if credentials.mcp_scopes_require_session(request, scopes):
+            raise PermissionDenied(credentials.MCP_SCOPE_SESSION_REQUIRED_MESSAGE)
+
         # Serialized with credential changes on the user row (#1564); the
         # request credential is re-read under the lock. A concurrent password
         # hash upgrade also yields a retryable 401.
@@ -1363,8 +1371,10 @@ class WSTicketView(APIView):
     # inherits that token's authority on the socket, so the ticket endpoint is
     # the single choke point where a PAT's scope is checked before it reaches
     # the realtime surface — the WS middleware accepts tickets only, never a
-    # PAT. Minting is a POST, so the authenticator's baseline already requires
-    # `write`; no additional required_scopes are declared.
+    # PAT. A ticket opens a stream of board and group events, so it needs
+    # `read` as well as the `write` the authenticator's baseline requires of any
+    # POST (#3348). A token without scopes keeps full REST authority.
+    required_scopes = [SCOPE_READ]
     permission_classes = [
         IsAuthenticated,
         MustNotHavePendingPasswordChange,
@@ -1419,8 +1429,11 @@ class RegisterAnonThrottle(AnonRateThrottle):
     scope = "register"
 
 
-class InviteRegisterView(RegisterView):
+class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     """Registration endpoint that enforces invite-only mode when configured.
+
+    Registering signs the new account in, so a request sent by a web page must
+    come from a trusted origin (``accounts.session_origin``, #3603).
 
     In INVITE_ONLY mode: validates and consumes the invite token atomically
     with user creation so a single-use token cannot be replayed under concurrent
@@ -1435,7 +1448,10 @@ class InviteRegisterView(RegisterView):
     the invite is reserved for the new account instead, and the membership is
     granted when that address is confirmed (#1704).
 
-    In OPEN mode: delegates to the parent RegisterView unchanged.
+    In OPEN mode: delegates to the parent RegisterView, in this view's
+    transaction. In both modes the submitted address is locked first, so two
+    registrations for it are checked one after the other (#3555), and the
+    signup mail is sent after the transaction commits.
     In CLOSED mode: adapter.save_user raises PermissionDenied before this runs,
     for every token kind — CLOSED means no new accounts at all.
 
@@ -1473,9 +1489,16 @@ class InviteRegisterView(RegisterView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_submitted_signup_email
+
         mode = get_registration_mode()
+        # Before the invite row lock below: see ``signup_lock`` for the order.
+        lock_submitted_signup_email(request.data)
         if mode != SiteSetting.RegistrationMode.INVITE_ONLY:
-            return super().create(request, *args, **kwargs)
+            # The mail goes out after the commit, not under the address lock (#3555).
+            with account_mail_deferred_to_commit():
+                return super().create(request, *args, **kwargs)
 
         # A non-object body carries no token: it takes the same missing-token
         # refusal below, so the response reveals nothing about token validity.
@@ -1506,9 +1529,7 @@ class InviteRegisterView(RegisterView):
         # redemption rolls the new account back.
         self._registered_user = None
         # The signup confirmation mail goes out after this transaction commits,
-        # not under the board/invite row locks taken above (#1639).
-        from .adapter import account_mail_deferred_to_commit
-
+        # not under the address and board/invite row locks taken above (#1639).
         with account_mail_deferred_to_commit():
             response = super().create(request, *args, **kwargs)
         if self._registered_user is not None:
@@ -1686,6 +1707,19 @@ class VisibanSignupView(AllauthSignupView):
     way in; REST invite signup goes through ``InviteRegisterView``).
     """
 
+    def post(self, request, *args, **kwargs):
+        """Validate the form and create the account under the address's signup lock (#3555).
+
+        Mail goes out after the commit, as for invite registration: no SMTP
+        session runs under the lock, and a failed send leaves the account.
+        """
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_submitted_signup_email
+
+        with transaction.atomic(), account_mail_deferred_to_commit():
+            lock_submitted_signup_email(request.POST)
+            return super().post(request, *args, **kwargs)
+
     def closed(self):
         from urllib.parse import urlencode
 
@@ -1706,7 +1740,7 @@ class SocialSignupRedirectView(APIView):
     """Safety-net for allauth's ``socialaccount_signup`` view (#1321).
 
     Unlike EmailConfirmRedirectView above, the dead-end this guards against
-    is NOT a crash: allauth 65.14.3 ships its own
+    is NOT a crash: allauth 65.23.4 ships its own
     ``socialaccount/signup.html`` and Visiban's ``TEMPLATES`` has
     ``APP_DIRS=True``, so ``GET /accounts/3rdparty/signup/`` renders
     allauth's stock, unstyled signup form instead of raising
@@ -1826,9 +1860,8 @@ class VisibanEmailView(AllauthEmailView):
         asking: ``ReauthenticationRequired`` is turned into a redirect to
         ``/accounts/reauthenticate/`` by ``AccountMiddleware`` and the action
         resumes once the password is confirmed. An account with no usable
-        password has no reauthentication method (allauth would treat it as
-        always recent), so it needs a recent provider sign-in to the account
-        recorded in this session instead, the same rule as the API
+        password has no reauthentication method, so it needs a recent
+        provider sign-in to the account recorded in this session instead, the same rule as the API
         (``accounts.credentials.email_change_requires_recent_login``, #1932);
         without one the action is refused with an error message and nothing is
         added or changed.
@@ -1841,11 +1874,10 @@ class VisibanEmailView(AllauthEmailView):
         """
         if "action_add" in request.POST or "action_primary" in request.POST:
             if request.user.has_usable_password():
-                from allauth.account.internal.flows.reauthentication import (
-                    raise_if_reauthentication_required,
-                )
+                from allauth.core.exceptions import ReauthenticationRequired
 
-                raise_if_reauthentication_required(request)
+                if not credentials.session_recently_authenticated(request, request.user):
+                    raise ReauthenticationRequired()
             elif not credentials.session_recently_signed_in_by_provider(request, request.user):
                 get_adapter(request).add_message(
                     request,
@@ -1859,18 +1891,27 @@ class VisibanEmailView(AllauthEmailView):
         """Inlines allauth's ``_action_primary`` body (rather than pre-checking
         then calling ``super()``) so the ``EmailAddress`` this method already
         fetched for the collision check isn't looked up a second time —
-        perf-check, #1312 follow-up."""
+        perf-check, #1312 follow-up.
+
+        The check and the write run in one transaction that holds the address
+        lock and then the user row (``signup_lock``, #3555). Any mail allauth
+        sends for the change goes out after the commit."""
         from allauth.account.internal import flows
 
+        from .adapter import account_mail_deferred_to_commit
+        from .signup_lock import lock_signup_email
         from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
         email_address = self._get_email_address(request)
         if email_address:
-            if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
-                get_adapter(request).add_message(
-                    request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
-                )
-                return HttpResponseRedirect(self.get_success_url())
-            if flows.manage_email.mark_as_primary(request, email_address):
-                return HttpResponseRedirect(self.get_success_url())
+            with transaction.atomic(), account_mail_deferred_to_commit():
+                lock_signup_email(email_address.email)
+                credentials.lock_user_row(request.user)
+                if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
+                    get_adapter(request).add_message(
+                        request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
+                    )
+                    return HttpResponseRedirect(self.get_success_url())
+                if flows.manage_email.mark_as_primary(request, email_address):
+                    return HttpResponseRedirect(self.get_success_url())
         return None

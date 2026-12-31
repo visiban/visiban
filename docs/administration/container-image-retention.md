@@ -346,13 +346,13 @@ will not bring the tag back at all — all six jobs (`arm64-runner-preflight`,
 the real, multi-arch tag to exist again.
 
 **Caution if you're restoring an OLD *stable* release's tag** (not the newest one): the
-manifest jobs pass `--tags latest,MAJOR.MINOR` to `manifest-tool` only for a stable
-(non-pre-release) tag, with no check that the stable tag being rebuilt is actually the newest
-release. Re-running the full chain for an old stable tag will move the real `:latest` (and
-`:MAJOR.MINOR`) reference back to that old release on both registries, not just restore the
-specific `:<tag>` this check flagged. Confirm that's intended — or restore the missing tag by
-other means (e.g. re-pushing the specific digest, if still available on the other registry) —
-before re-running the chain for anything other than the current newest stable release. A
+manifest jobs write `latest` only for the newest stable tag, and `MAJOR.MINOR` only for the
+newest patch of that minor (`scripts/classify-release-tag.sh`, #3625). A tag's pipeline runs
+the script as it was **at that tag**: if `git show <tag>:scripts/classify-release-tag.sh` has
+no `ls-remote`, the tag predates the rule, and re-running its chain moves `:latest` (and
+`:MAJOR.MINOR`) back to that old release on both registries. Confirm that's intended for such
+a tag, or restore it by other means (e.g. re-pushing the specific digest, if still available
+on the other registry). A
 pre-release tag (`-alpha.N`/`-beta.N`/`-rc.N`) gets no `--tags` at all — restoring one only
 ever recreates its own exact `:<tag>`, never touches `:latest`.
 

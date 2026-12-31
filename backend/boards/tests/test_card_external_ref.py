@@ -32,6 +32,7 @@ from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane,
     _make_user,
 )
+from boards.tests.session_client import session_client
 
 GH = {
     "provider": "github",
@@ -386,7 +387,7 @@ class ExternalRefExposureTests(_ExternalRefBase):
 
     def test_public_board_payload_does_not_leak_it(self):
         CardExternalRef.objects.create(card=self.card, **GH)
-        token = self.client.post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
+        token = session_client(self.owner).post(f"/api/v1/boards/{self.board.id}/share/").data["share_token"]
         r = APIClient().get(f"/api/share/{token}/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         body = json.dumps(r.data)

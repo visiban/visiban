@@ -22,8 +22,8 @@ Groups and personal boards load from a single API call on mount (`GET /api/v1/gr
 **Recent Boards** tracks the last 5 boards you visited, most recent first, between the Favorites sections and the Groups tree.
 
 - Visits are recorded automatically whenever you navigate to a board page.
-- The list is stored in `localStorage` under the key `user:prefs:recent-boards` — it persists across page reloads but is device-local and not synced across browsers or devices.
-- Entries are deduplicated: navigating to a board you already visited moves it to the top of the list rather than adding a duplicate.
+- The list is stored in `localStorage` under a per-account key (`user:prefs:recent-boards:<user id>`). It persists across page reloads but is device-local and not synced across browsers or devices. Because it holds board and group names, it is cleared when you sign out or your session expires, and one account on a shared browser never sees another account's list *(1.2.1+)*.
+- Entries are deduplicated: revisiting a board moves it to the top instead of adding a duplicate.
 - The section is hidden when no boards have been visited yet.
 
 In the **collapsed sidebar rail**, the Recent section is represented by a clock icon. Clicking it opens a flyout panel showing the same 5 boards.

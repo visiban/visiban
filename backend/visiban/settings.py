@@ -267,6 +267,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    # Hands HEAD to everything below as the GET of the same URL. Before any
+    # middleware that reads request.method (accounts.E011), after WhiteNoise,
+    # which answers HEAD for static files itself.
+    "visiban.middleware.HeadAsGetMiddleware",
     # Restrict /admin/ to loopback (or DJANGO_ADMIN_ALLOWED_IPS) in production.
     # Placed early so the check runs before session/auth processing.
     "visiban.middleware.AdminIPRestrictionMiddleware",
@@ -278,6 +282,9 @@ MIDDLEWARE = [
     # a refused request does no session, CSRF or database work. A no-op unless
     # DEMO_MODE is on. See visiban/demo.py.
     "visiban.middleware.DemoModeMiddleware",
+    # allauth's sign-in views accept GET, HEAD and POST only. Before
+    # CsrfViewMiddleware, so other methods get the 405.
+    "visiban.middleware.SignInMethodsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -880,7 +887,7 @@ if not DEBUG and not (
 # Explicit login rate limits — locks in brute-force protection independent of
 # allauth version defaults. Two comma-separated rates (allauth's own
 # multi-rate syntax, confirmed against allauth.core.internal.ratelimit
-# .parse_rates in 65.14.3 — ALL listed rates must allow a request through, so
+# .parse_rates in 65.23.4 — ALL listed rates must allow a request through, so
 # this is "AND", not "first match wins"):
 #   - "10/m/ip"     — per-IP: 10 failed logins/minute from any one IP, across
 #                     ANY number of accounts. This is the ONLY rate limit on
@@ -898,7 +905,7 @@ if not DEBUG and not (
 #                     This is allauth's own upstream default value for this rate
 #                     (see allauth.account.app_settings.RATE_LIMITS).
 #   - "5/300s/key"  — per-account: 5 failed attempts / 5 minutes, keyed on the
-#                     submitted email/username (the "/key" suffix — omitting it
+#                     account (the "/key" suffix — omitting it
 #                     defaults to "/ip", which is NOT a per-account limit despite
 #                     what an earlier version of this comment claimed). This is
 #                     the only defense against a distributed attacker spreading
@@ -910,6 +917,10 @@ if not DEBUG and not (
 ACCOUNT_RATE_LIMITS = {
     "login_failed": "10/m/ip,5/300s/key",
 }
+# /accounts/reauthenticate/ confirms the current password. allauth would also
+# offer an emailed sign-in code there; Visiban does not support allauth's
+# by-code flows (see accounts.checks), so only the password is offered.
+ACCOUNT_REAUTHENTICATION_METHODS = ("password",)
 
 SOCIALACCOUNT_PROVIDERS = {
     "google": {

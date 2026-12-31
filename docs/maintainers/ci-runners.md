@@ -70,8 +70,8 @@ point of failure for amd64.
 plan. `backend-docker-push-arm64` / `frontend-docker-push-arm64` (`.arm64-docker-push-base`)
 instead run natively on `Max1-Runner-Visiban` (see Inventory above), on release tags only.
 `backend-manifest` / `frontend-manifest` then assemble the amd64 and arm64 single-arch images
-into real multi-arch manifest lists under `:<tag>` always, plus `:latest` and `:MAJOR.MINOR`
-for a stable release tag only (a pre-release tag gets no alias), via `manifest-tool`, on both
+into real multi-arch manifest lists under `:<tag>` always, plus `:MAJOR.MINOR`
+and `:latest` for a stable release tag no newer release supersedes (a pre-release tag gets no alias), via `manifest-tool`, on both
 the GitLab registry and GHCR.
 
 `arm64-runner-preflight` runs before either arm64 leg and fails the pipeline within seconds if

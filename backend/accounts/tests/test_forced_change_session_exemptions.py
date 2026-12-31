@@ -145,6 +145,8 @@ class ExemptionDecisionTests(SimpleTestCase):
             "/accounts/email/",
             "/accounts/3rdparty/",
             "/accounts/reauthenticate/",
+            "/accounts/reauthenticate/code/",
+            "/accounts/reauthenticate/code/confirm/",
             "/accounts/password/change/",
             "/accounts/password/set/",
             "/accounts/google/login/token/",

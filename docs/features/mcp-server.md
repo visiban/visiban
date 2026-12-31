@@ -21,19 +21,9 @@ Any Streamable HTTP MCP client can connect: Claude Desktop, Claude.ai (via a rem
 
 ## Generating a Bearer token
 
-The MCP server reuses Visiban's existing [Personal Access Token](personal-access-tokens.md) system — there's no separate "API Tokens" screen in Django admin. In **Settings > Access Tokens**, tick **mcp:read** (plus `mcp:write` only if you want the agent to create, move, update, or archive cards) before generating the token; the default `read` and `write` scopes alone are refused at `/mcp`. To do the same through the API:
+The MCP server reuses Visiban's existing [Personal Access Token](personal-access-tokens.md) system — there's no separate "API Tokens" screen in Django admin. In **Settings > Access Tokens**, tick **mcp:read** (plus `mcp:write` only if you want the agent to create, move, update, or archive cards) before generating the token; the default `read` and `write` scopes alone are refused at `/mcp`.
 
-1. Log in to get a session token: `POST /api/v1/auth/login/` with your username and password.
-2. Create the token:
-
-    ```bash
-    curl -s -X POST http://localhost:8000/api/v1/auth/tokens/ \
-      -H "Authorization: Token <your-session-token>" \
-      -H "Content-Type: application/json" \
-      -d '{"name": "claude-desktop", "scopes": ["mcp:read"]}'
-    ```
-
-    Add `"mcp:write"` to `scopes` for a read-write agent. Optionally add an `expires_at` date.
+**Yes, but:** *(1.2.1+)* an `mcp:*` scope is granted from a signed-in session only. `POST /api/v1/auth/tokens/` answers `403` when such a scope is requested with a token in the `Authorization` header; see the [API reference](../api/authentication.md#post-apiv1authtokens).
 
 For a read-only worked example against demo data, see [Ask Your Own Agent About the Demo Data](mcp-demo-walkthrough.md).
 

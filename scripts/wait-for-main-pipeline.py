@@ -45,9 +45,42 @@ and reads that pipeline's jobs, not its top-level status:
   `dep-scan-osv` exits 2 for a MEDIUM/LOW advisory by design; exit 1 (HIGH or
   CRITICAL) is reported as `allow_failure: false` and still refuses.
 
+Patch releases from a `release/X.Y` branch
+------------------------------------------
+A patch release is cut from a `release/X.Y` branch, whose commits never get a
+`main` pipeline. For a `vX.Y.Z` tag with Z >= 1, and only when ten minutes or the
+not-found wait below, whichever is longer, end with no main pipeline at the
+commit, the guard judges the merge-request pipeline at that commit instead. A
+main pipeline that exists is always the only judge: a red one never falls back,
+and neither does one of a source the guard does not accept. All of these must
+hold, read from the API, or the guard refuses:
+
+* The tag exists, is protected, and points at the checked-out commit.
+* The commit is the head of a merge request (the commit that pipeline tested,
+  not the merge commit) from a branch of this project, targeting exactly
+  `release/X.Y`, and that merge request is merged.
+* `release/X.Y` is protected, and Developers can neither push nor merge to it.
+* The merge request's diff starts at the previous release, `vX.Y.(Z-1)`, whose
+  tag is protected too and whose own tag pipeline has this guard green: a tag
+  that was refused is no base to build on. `rules: changes:` and the commit scans in a merge-request
+  pipeline see only that diff, so this is what makes the pipeline cover
+  everything new since a release that passed. One merge request must therefore
+  carry the whole patch release, version bumps included.
+* That pipeline started after the merge request's diff was last computed. GitLab
+  recomputes it when the target branch is changed, so a pipeline that ran
+  against another target does not count.
+* The newest merge-request pipeline at the commit has every MR_REQUIRED job, and
+  every job in it is judged by the same rules as a main pipeline's. It must be
+  finished: this path does not wait for running jobs.
+
+MR_REQUIRED is ALWAYS_REQUIRED with `gitleaks-commits` in place of the main-only
+`gitleaks-history`. A job absent because the diff does not touch its paths is
+accepted, as on main. The tests are not: a patch release whose diff skips the
+backend or frontend tests refuses.
+
 Fail closed
 -----------
-No main pipeline, an API error, a non-JSON or wrongly shaped response, an
+No pipeline to judge, an API error, a non-JSON or wrongly shaped response, an
 unknown job status, a missing required job, or a pipeline still running when
 the timeout expires all refuse to publish. Nothing here ever reads "cannot
 see" as "fine". There is no bypass variable, and the commit judged is the
@@ -74,6 +107,7 @@ of these fails it:
   * an ALWAYS_REQUIRED job that does not run automatically on every main
     pipeline, for example because its main rule gained `changes:` or
     `when: manual`
+  * an MR_REQUIRED job that cannot run automatically in a merge-request pipeline
   * a job outside EXEMPT_JOBS that can be `manual` on main
   * an unlisted job that can run on a tag pipeline and either sits in the
     `deploy` stage or `needs:` a publish job; it must be in PUBLISH_JOBS or
@@ -96,7 +130,8 @@ from a non-deploy stage and needs no publish job.
 
 Environment
 -----------
-  CI_API_V4_URL, CI_PROJECT_ID, CI_COMMIT_SHA, CI_DEFAULT_BRANCH: supplied by GitLab CI.
+  CI_API_V4_URL, CI_PROJECT_ID, CI_COMMIT_SHA, CI_DEFAULT_BRANCH, CI_COMMIT_TAG:
+      supplied by GitLab CI.
   GITLAB_API_TOKEN (required): a personal access token with the `read_api`
       scope, owned by an account with Reporter role or higher on the project
       (a dedicated bot user, not a maintainer's own account), stored masked +
@@ -120,7 +155,8 @@ Environment
   MAIN_PIPELINE_GUARD_TIMEOUT_SECONDS (default 2700): total wait for the main
       pipeline's jobs to finish. A main pipeline takes about 13 minutes.
   MAIN_PIPELINE_GUARD_NOT_FOUND_SECONDS (default 600): how long to wait for a
-      main pipeline to exist at all before refusing. A tag on a commit that is
+      main pipeline to exist at all before refusing, or before judging the
+      merge-request pipeline of a patch release. A tag on a commit that is
       not on main would otherwise hold a runner for the full timeout.
   MAIN_PIPELINE_GUARD_POLL_SECONDS (default 30): seconds between polls.
   MAIN_PIPELINE_GUARD_MAX_API_ERRORS (default 5): consecutive transient API
@@ -178,6 +214,11 @@ ALWAYS_REQUIRED = (
     "dep-scan-osv",
 )
 
+# Must be present in the merge-request pipeline a patch release is judged by.
+# `gitleaks-history` runs on main only; `gitleaks-commits` scans every commit the
+# merge request adds, which is every commit since the previous release.
+MR_REQUIRED = tuple("gitleaks-commits" if name == "gitleaks-history" else name for name in ALWAYS_REQUIRED)
+
 # Jobs that may finish `failed` on a release commit only when GitLab reports
 # the failure as allowed (`allow_failure: true` on the job object, which is
 # what an `allow_failure: exit_codes:` match produces).
@@ -216,7 +257,6 @@ PUBLISH_JOBS = (
     "frontend-image-attest",
     "helm-publish",
     "github-release",
-    "docs-deploy",
 )
 
 # Jobs that run on a release tag in the deploy stage (or after a publish job)
@@ -234,6 +274,13 @@ IN_PROGRESS = frozenset(
 FAILED_STATES = frozenset({"failed", "canceled", "skipped", "manual"})
 PER_PAGE = 100
 MAX_PAGES = 20
+
+MR_FALLBACK_MIN_WAIT = 600  # seconds a main pipeline gets to appear, whatever the not-found knob says
+_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z")
+# A stable patch tag, the only kind cut from a release/X.Y branch.
+_PATCH_TAG = re.compile(r"v([0-9]+\.[0-9]+)\.([1-9][0-9]*)")
+# A plain merge-request pipeline. `/merge` and `/train` refs test a commit that is not the head.
+_MR_REF = re.compile(r"refs/merge-requests/([0-9]+)/head")
 
 _PARALLEL_SUFFIX = re.compile(r"(?: \d+/\d+|: \[.*\])$")
 
@@ -273,6 +320,7 @@ def _urllib_fetch(url: str, headers: dict) -> bytes:
 class GitLab:
     def __init__(self, api_url: str, project_id: str, token: str | None, fetch: Fetch = _urllib_fetch):
         self.base = f"{api_url.rstrip('/')}/projects/{urllib.parse.quote(str(project_id), safe='')}"
+        self.project_id = str(project_id)
         self.token = token or None
         self.fetch = fetch
 
@@ -298,6 +346,65 @@ class GitLab:
         candidates = [p for p in data if p.get("source") in ACCEPTED_SOURCES and p.get("sha", sha) == sha]
         return max(candidates, key=lambda p: p["id"]) if candidates else None
 
+    def merge_request_pipelines(self, sha: str) -> list[tuple[int, dict]]:
+        """(merge request iid, pipeline) for each merge-request pipeline that tested exactly `sha`, newest first."""
+        data = self._get(
+            "/pipelines",
+            {"sha": sha, "source": "merge_request_event", "order_by": "id", "sort": "desc", "per_page": PER_PAGE},
+        )
+        if not isinstance(data, list) or not all(isinstance(p, dict) and isinstance(p.get("id"), int) for p in data):
+            raise ApiError("pipelines response is not a list of pipeline objects")
+        out = []
+        for p in data:
+            m = _MR_REF.fullmatch(str(p.get("ref")))
+            if m and p.get("source") == "merge_request_event" and p.get("sha") == sha:
+                out.append((int(m.group(1)), p))
+        return sorted(out, key=lambda item: item[1]["id"], reverse=True)
+
+    def has_pipeline(self, sha: str, ref: str) -> bool:
+        """Whether `ref` has any pipeline at `sha`, whatever its source."""
+        data = self._get("/pipelines", {"ref": ref, "sha": sha, "per_page": 1})
+        if not isinstance(data, list):
+            raise ApiError("pipelines response is not a list of pipeline objects")
+        return bool(data)
+
+    def passed_guard(self, tag: str, sha: str) -> bool:
+        """Whether the newest pipeline of `tag` at `sha` has a green release guard."""
+        pipeline = self.latest_main_pipeline(sha, tag)
+        return pipeline is not None and any(
+            j["name"] == GUARD_JOB and j["status"] == "success" for j in self.jobs(pipeline["id"])
+        )
+
+    def diff_computed_at(self, iid: int, head: str, base: str) -> str | None:
+        """When the merge request's current diff was computed, or None if that diff is not base..head."""
+        data = self._get(f"/merge_requests/{int(iid)}/versions", {"per_page": PER_PAGE})
+        if not isinstance(data, list) or not all(isinstance(v, dict) and isinstance(v.get("id"), int) for v in data):
+            raise ApiError("merge request versions response is not a list of version objects")
+        newest = max(data, key=lambda v: v["id"], default={})
+        if newest.get("head_commit_sha") != head or newest.get("base_commit_sha") != base:
+            return None
+        return newest.get("created_at")
+
+    def _object(self, path: str, what: str) -> dict:
+        data = self._get(path, {})
+        if not isinstance(data, dict):
+            raise ApiError(f"{what} response is not an object")
+        return data
+
+    def merge_request(self, iid: int) -> dict:
+        return self._object(f"/merge_requests/{int(iid)}", "merge request")
+
+    def branch(self, name: str) -> dict:
+        return self._object(f"/repository/branches/{urllib.parse.quote(name, safe='')}", "branch")
+
+    def protected_tag_commit(self, name: str) -> str | None:
+        """The commit a tag points at, or None unless the tag is protected."""
+        data = self._object(f"/repository/tags/{urllib.parse.quote(name, safe='')}", "tag")
+        commit = data.get("commit")
+        if data.get("name") != name or data.get("protected") is not True or not isinstance(commit, dict):
+            return None
+        return commit.get("id") or None
+
     def jobs(self, pipeline_id: int) -> list[dict]:
         out: list[dict] = []
         for page in range(1, MAX_PAGES + 1):
@@ -319,7 +426,11 @@ def base_name(job_name: str) -> str:
     return _PARALLEL_SUFFIX.sub("", job_name)
 
 
-def evaluate(jobs: list[dict]) -> tuple[str, list[str], list[str], list[str]]:
+def evaluate(
+    jobs: list[dict],
+    required: tuple = ALWAYS_REQUIRED,
+    missing: str = "not in the main pipeline, but it runs on every main pipeline",
+) -> tuple[str, list[str], list[str], list[str]]:
     """Return (verdict, problems, waiting, notes); verdict is PASS, WAIT or REFUSE."""
     if not jobs:
         return "WAIT", [], ["the pipeline has no jobs yet"], []
@@ -336,9 +447,9 @@ def evaluate(jobs: list[dict]) -> tuple[str, list[str], list[str], list[str]]:
     problems: list[str] = []
     waiting: list[str] = []
     notes: list[str] = []
-    for name in ALWAYS_REQUIRED:
+    for name in required:
         if name not in present:
-            problems.append(f"{name}: not in the main pipeline, but it runs on every main pipeline")
+            problems.append(f"{name}: {missing}")
     for name in sorted(latest):
         job = latest[name]
         base = base_name(name)
@@ -364,11 +475,129 @@ def evaluate(jobs: list[dict]) -> tuple[str, list[str], list[str], list[str]]:
     return "PASS", problems, waiting, notes
 
 
+def release_mr_pipeline(gl: GitLab, sha: str, tag: str, ref: str) -> tuple[dict | None, list[str]]:
+    """The merge-request pipeline a patch release may be judged by, or (None, why not).
+
+    Every condition is compared to the exact expected value, so a field the API
+    leaves out reads as "no", never as "fine". See the module docstring for why
+    each one is there.
+    """
+    m = _PATCH_TAG.fullmatch(tag)
+    if not m:
+        return None, [f"{tag!r} is not a vX.Y.Z patch tag (Z >= 1)"]
+    target, previous = f"release/{m.group(1)}", f"v{m.group(1)}.{int(m.group(2)) - 1}"
+
+    if gl.has_pipeline(sha, ref):
+        return None, [f"{ref} has a pipeline at {sha} that the guard cannot judge; re-run it on {ref}"]
+    candidates = gl.merge_request_pipelines(sha)
+    if not candidates:
+        return None, [
+            f"no merge-request pipeline tested {sha} (tag the head commit of the merge request into "
+            f"{target}, not its merge commit)"
+        ]
+    if gl.protected_tag_commit(tag) != sha:
+        return None, [f"{tag} is not a protected tag pointing at {sha}"]
+    branch = gl.branch(target)
+    if not (
+        branch.get("name") == target
+        and branch.get("protected") is True
+        and branch.get("developers_can_push") is False
+        and branch.get("developers_can_merge") is False
+    ):
+        return None, [f"{target} must be a protected branch that only Maintainers can push and merge to"]
+    base = gl.protected_tag_commit(previous)
+    if not base:
+        return None, [f"the previous release {previous} is not a protected tag"]
+    if not gl.passed_guard(previous, base):
+        return None, [f"the pipeline of the previous release {previous} has no green {GUARD_JOB}"]
+
+    problems: list[str] = []
+    for iid in dict.fromkeys(iid for iid, _ in candidates):
+        mr = gl.merge_request(iid)
+        refs = mr.get("diff_refs")
+        diff_base = refs.get("base_sha") if isinstance(refs, dict) else None
+        why = [
+            text
+            for ok, text in (
+                (mr.get("target_branch") == target, f"targets {mr.get('target_branch')!r}, not {target!r}"),
+                (mr.get("state") == "merged", f"is {mr.get('state')!r}, not merged"),
+                (mr.get("sha") == sha, f"has its head at {mr.get('sha')}, not at the tagged commit"),
+                (
+                    str(mr.get("source_project_id")) == gl.project_id
+                    and str(mr.get("target_project_id")) == gl.project_id,
+                    "does not come from a branch of this project",
+                ),
+                (
+                    diff_base == base,
+                    f"has a diff that starts at {diff_base}, not at {previous} ({base}), so its pipeline "
+                    "did not cover the whole patch release",
+                ),
+            )
+            if not ok
+        ]
+        if not why:
+            # candidates are newest first: an older green pipeline cannot stand in for a newer one.
+            pipeline = next(p for i, p in candidates if i == iid)
+            started, computed = str(pipeline.get("created_at")), str(gl.diff_computed_at(iid, sha, base))
+            if _TIMESTAMP.fullmatch(started) and _TIMESTAMP.fullmatch(computed) and started >= computed:
+                return pipeline, []
+            why = [
+                f"has pipeline {pipeline['id']}, which did not start after its diff was last computed (was the "
+                "target branch changed?); run a new pipeline in the merge request"
+            ]
+        problems += [f"merge request !{iid} {text}" for text in why]
+    return None, problems
+
+
+def judge_release_mr(
+    gl: GitLab, sha: str, tag: str, ref: str, *, poll: int, max_errors: int, sleep: Callable[[float], None]
+) -> int:
+    """Judge a patch release that has no main pipeline by its merge-request pipeline. 0 = publish may proceed."""
+    errors = 0
+    while True:
+        try:
+            pipeline, problems = release_mr_pipeline(gl, sha, tag, ref)
+            jobs = gl.jobs(pipeline["id"]) if pipeline else []
+            break
+        except ApiError as exc:
+            errors += 1
+            print(f"API error ({errors}/{max_errors}): {exc}", file=sys.stderr)
+            if exc.definitive or errors >= max_errors:
+                print(
+                    f"REFUSED: could not read the merge request that {tag} was cut from. "
+                    "Not being able to see its pipeline is not proof it passed.",
+                    file=sys.stderr,
+                )
+                return 1
+            sleep(poll)
+    if pipeline is None:
+        print(f"REFUSED: {tag} has no main pipeline and no merge-request pipeline that can stand in for it:",
+              file=sys.stderr)
+    else:
+        print(f"Merge-request pipeline {pipeline['id']} ({pipeline.get('ref')}): {pipeline.get('web_url', '')}")
+        verdict, problems, waiting, notes = evaluate(
+            jobs, MR_REQUIRED, "not in the merge-request pipeline, but a patch release needs it"
+        )
+        if verdict == "PASS":
+            for note in notes:
+                print(f"note: {note}")
+            print(f"OK: every required job in merge-request pipeline {pipeline['id']} at {sha} succeeded; "
+                  "publish may proceed.")
+            return 0
+        problems = problems + [f"{line} (not finished)" for line in waiting]
+        print(f"REFUSED: merge-request pipeline {pipeline['id']} at {sha} is not green:", file=sys.stderr)
+    for line in problems:
+        print(f"  - {line}", file=sys.stderr)
+    print(f"Fix the cause, then retry {GUARD_JOB} here. See docs/maintainers/known-ci-failures.md.", file=sys.stderr)
+    return 1
+
+
 def wait_for_main(
     gl: GitLab,
     sha: str,
     ref: str,
     *,
+    tag: str = "",
     timeout: int,
     not_found_timeout: int,
     poll: int,
@@ -377,6 +606,9 @@ def wait_for_main(
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
     start = clock()
+    patch = _PATCH_TAG.fullmatch(tag) is not None
+    if patch:
+        not_found_timeout = max(not_found_timeout, MR_FALLBACK_MIN_WAIT)
     errors = 0
     last_wait: list[str] = []
     seen_pipeline: int | None = None
@@ -430,6 +662,10 @@ def wait_for_main(
             )
             return 1
         if not found and elapsed >= not_found_timeout:
+            if patch:
+                print(f"No {ref} pipeline for {sha} after {int(elapsed)}s. {tag} is a patch tag, so checking "
+                      "the merge request it was cut from.")
+                return judge_release_mr(gl, sha, tag, ref, poll=poll, max_errors=max_errors, sleep=sleep)
             print(
                 f"REFUSED: no {ref} pipeline for {sha} after {int(elapsed)}s. Is the tagged commit on "
                 f"{ref}? Release tags must point at a commit whose {ref} pipeline ran.",
@@ -566,7 +802,8 @@ _ATOM_EQ = re.compile(r"""^\$(\w+)\s*(==|!=|=~|!~)\s*(.+)$""")
 
 def _atom(atom: str, ctx: str) -> bool | None:
     """Can one `if:` comparison be true in a `ctx` pipeline ("tag": a v* tag push;
-    "main": a push to the default branch)? None = this reader cannot tell."""
+    "main": a push to the default branch; "mr": a merge-request pipeline)?
+    None = this reader cannot tell."""
     atom = atom.strip().strip("()").strip()
     m = _ATOM_EQ.match(atom)
     if m:
@@ -579,15 +816,16 @@ def _atom(atom: str, ctx: str) -> bool | None:
         # A tag pipeline's source is `push`. A main pipeline the guard may judge
         # is `push` or `web` (ACCEPTED_SOURCES): true for both is True, for
         # neither is False, and for only one is "possibly" (None).
-        results = {(src == val) == (op == "==") for src in (("push",) if ctx == "tag" else ACCEPTED_SOURCES)}
+        sources = {"tag": ("push",), "mr": ("merge_request_event",)}.get(ctx, ACCEPTED_SOURCES)
+        results = {(src == val) == (op == "==") for src in sources}
         return results.pop() if len(results) == 1 else None
     if var == "CI_COMMIT_TAG":
         if ctx == "tag":
             return None if op in ("!=", "!~") else True
-        return op in ("!=", "!~")  # unset on a branch pipeline
+        return op in ("!=", "!~")  # unset on a branch or merge-request pipeline
     if var == "CI_COMMIT_BRANCH":
-        if ctx == "tag":
-            return op in ("!=", "!~")  # unset on a tag pipeline
+        if ctx in ("tag", "mr"):
+            return op in ("!=", "!~")  # unset on a tag or merge-request pipeline
         if op == "set":
             return True
         if val in ("$CI_DEFAULT_BRANCH", "main"):
@@ -596,6 +834,8 @@ def _atom(atom: str, ctx: str) -> bool | None:
             return False
         return None
     if var.startswith("CI_MERGE_REQUEST") or var == "CI_OPEN_MERGE_REQUESTS":
+        if ctx == "mr":
+            return True if op == "set" else None
         return op in ("!=", "!~")
     return None
 
@@ -656,10 +896,11 @@ def _runs_on_tag(blocks: dict[str, list[str]], name: str) -> bool:
     return False
 
 
-def _main_outcome(blocks: dict[str, list[str]], name: str) -> str:
-    """How a job behaves on every push to main: "always" (runs, automatically,
-    whatever the merge touched), "manual-possible", "conditional", or "unknown".
-    Used to check the list assumptions, so unknown never reads as "always"."""
+def _outcome(blocks: dict[str, list[str]], name: str, ctx: str = "main") -> str:
+    """How a job behaves on every push to main (or, with ctx "mr", in every
+    merge-request pipeline): "always" (runs, automatically, whatever the change
+    touched), "manual-possible", "conditional" (on `changes:`), "never", or
+    "unknown". Used to check the list assumptions, so unknown never reads as "always"."""
     job_when = " ".join(_effective(blocks, name, "when") or []).strip()
     rules = _effective(blocks, name, "rules")
     if rules is None:
@@ -670,9 +911,10 @@ def _main_outcome(blocks: dict[str, list[str]], name: str) -> str:
     if items is None:
         return "unknown"
     manual = False
+    otherwise = "never"
     for item in items:
         cond, when, conditional = _item_parts(item)
-        c = True if cond is None else _cond(cond, "main")
+        c = True if cond is None else _cond(cond, ctx)
         if c is False:
             continue
         effective_when = when or job_when or "on_success"
@@ -681,13 +923,14 @@ def _main_outcome(blocks: dict[str, list[str]], name: str) -> str:
         if c is None:
             return "manual-possible" if manual else "unknown"
         if conditional:
+            otherwise = "conditional" if effective_when != "never" else otherwise
             continue
         if effective_when == "never":
-            return "manual-possible" if manual else "conditional"
+            return "manual-possible" if manual else otherwise
         if manual:
             return "manual-possible"
         return "always"
-    return "manual-possible" if manual else "conditional"
+    return "manual-possible" if manual else otherwise
 
 
 def _guard_need_problem(block: list[str], guard: str) -> str | None:
@@ -710,6 +953,7 @@ def check_ci_file(
     path: str,
     *,
     always: tuple = ALWAYS_REQUIRED,
+    mr_required: tuple = MR_REQUIRED,
     warn: dict = WARN_TOLERATED,
     exempt: dict = EXEMPT_JOBS,
     publish: tuple = PUBLISH_JOBS,
@@ -725,6 +969,7 @@ def check_ci_file(
     problems = []
     for label, names in (
         ("ALWAYS_REQUIRED", always),
+        ("MR_REQUIRED", mr_required),
         ("WARN_TOLERATED", warn),
         ("EXEMPT_JOBS", exempt),
         ("PUBLISH_JOBS", publish),
@@ -750,17 +995,25 @@ def check_ci_file(
     # tagged commit, that tag could then never pass: catch it on the MR instead.
     for name in always:
         if name in blocks:
-            outcome = _main_outcome(everything, name)
+            outcome = _outcome(everything, name)
             if outcome != "always":
                 problems.append(
                     f"ALWAYS_REQUIRED: {name!r} must run automatically on every main pipeline, "
                     f"but its rules read as {outcome!r} (a `changes:`/manual rule, or rules this "
                     "check cannot read); move it out of ALWAYS_REQUIRED or restore an unconditional main rule"
                 )
+    for name in mr_required:
+        if name in blocks:
+            outcome = _outcome(everything, name, "mr")
+            if outcome not in ("always", "conditional"):
+                problems.append(
+                    f"MR_REQUIRED: {name!r} must run automatically in a merge-request pipeline, but its rules "
+                    f"read as {outcome!r}; a patch release could then never pass the guard"
+                )
     for name in sorted(blocks):
         if name in exempt or name == guard:
             continue
-        outcome = _main_outcome(everything, name)
+        outcome = _outcome(everything, name)
         if outcome == "manual-possible":
             problems.append(
                 f"{name!r} can be `manual` on a main pipeline, where an un-played manual job refuses "
@@ -859,13 +1112,13 @@ def _self_test() -> int:
         def sleep(self, s):
             self.t += s
 
-    def run(fake, *, tok=None, timeout=300, nf=60, poll=10, max_errors=3):
+    def run(fake, *, tok=None, timeout=300, nf=60, poll=10, max_errors=3, tag="", sha="abc123"):
         clock = Clock()
         gl = GitLab(api, "42", tok, fetch=fake)
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             rc = wait_for_main(
-                gl, "abc123", "main", timeout=timeout, not_found_timeout=nf, poll=poll,
+                gl, sha, "main", tag=tag, timeout=timeout, not_found_timeout=nf, poll=poll,
                 max_errors=max_errors, sleep=clock.sleep, clock=clock,
             )
         return rc, out.getvalue() + err.getvalue(), clock.t
@@ -1008,6 +1261,196 @@ def _self_test() -> int:
     rc, log, _ = run(Fake(push, {900: green_jobs() + [job("helm-lint", "frobnicated")]}))
     check("unknown job status -> refused", rc == 1 and "unknown status" in log, log)
 
+    # 14b. a patch release from release/X.Y, which has no main pipeline: judged
+    # by its merge request's pipeline, and by nothing less.
+    prev_sha = "ba5e00"
+    mr_pipe = {"id": 700, "sha": "abc123", "source": "merge_request_event", "ref": "refs/merge-requests/7/head",
+               "created_at": "2026-01-02T10:00:02.000Z"}
+    good_version = {"id": 71, "head_commit_sha": "abc123", "base_commit_sha": prev_sha,
+                    "created_at": "2026-01-02T10:00:00.000Z"}
+    old_version = dict(good_version, id=70, head_commit_sha="0lder", created_at="2026-01-01T10:00:00.000Z")
+    prev_pipe = {"id": 600, "sha": prev_sha, "source": "push", "status": "success"}
+    good_mr = {"iid": 7, "sha": "abc123", "state": "merged", "target_branch": "release/1.2",
+               "source_project_id": 42, "target_project_id": 42, "diff_refs": {"base_sha": prev_sha}}
+    good_branch = {"name": "release/1.2", "protected": True, "developers_can_push": False,
+                   "developers_can_merge": False}
+    good_tags = {"v1.2.1": {"name": "v1.2.1", "protected": True, "commit": {"id": "abc123"}},
+                 "v1.2.0": {"name": "v1.2.0", "protected": True, "commit": {"id": prev_sha}}}
+
+    class MrFake(Fake):
+        """Fake plus the merge-request, branch and tag endpoints. An object of None is a 404."""
+
+        def __init__(self, *, main=(), mr_pipes=None, mrs=None, branch=good_branch, tags=None, jobs=None, errors=(),
+                     versions=(good_version, old_version), prev=(prev_pipe,), prev_guard="success"):
+            super().__init__(list(main), {600: [job(GUARD_JOB, prev_guard)], **(jobs or {700: mr_jobs()})})
+            self.versions, self.prev = versions, prev
+            self.mr_pipes = [mr_pipe] if mr_pipes is None else mr_pipes
+            self.objects = {f"/merge_requests/{i}": m for i, m in (mrs or {7: good_mr}).items()}
+            self.objects["/repository/branches/release%2F1.2"] = branch
+            for t, obj in {**good_tags, **(tags or {})}.items():
+                self.objects[f"/repository/tags/{t}"] = obj
+            self.errors = dict(errors)  # path fragment -> how many times it fails first
+
+        def __call__(self, url, headers):
+            parsed = urllib.parse.urlparse(url)
+            path = parsed.path.split("/projects/42", 1)[1]
+            for frag, left in self.errors.items():
+                if frag in url and left:
+                    self.errors[frag] = left - 1
+                    self.calls.append((url, dict(headers)))
+                    raise ApiError(f"HTTP 502 from {url}")
+            if "source=merge_request_event" in parsed.query:
+                assert "sha=abc123" in parsed.query, url
+                self.calls.append((url, dict(headers)))
+                return json.dumps(self.mr_pipes).encode()
+            if path == "/pipelines" and "ref=v1.2.0" in parsed.query:
+                assert f"sha={prev_sha}" in parsed.query, url
+                self.calls.append((url, dict(headers)))
+                return json.dumps(self.prev).encode()
+            if path.endswith("/versions"):
+                self.calls.append((url, dict(headers)))
+                return json.dumps(self.versions).encode()
+            if path.startswith(("/merge_requests/", "/repository/")):
+                self.calls.append((url, dict(headers)))
+                if self.objects.get(path) is None:
+                    raise ApiError(f"HTTP 404 from {url}", definitive=True)
+                return json.dumps(self.objects[path]).encode()
+            return super().__call__(url, headers)
+
+    def mr_jobs():
+        main_only = ("gitleaks-history", "docs-deploy", "seed-demo-data", GUARD_JOB)
+        return [j for j in green_jobs() if j["name"] not in main_only] + [job("gitleaks-commits")]
+
+    def mr_run(fake, tag="v1.2.1", **kw):
+        return run(fake, tag=tag, **dict({"timeout": 1000}, **kw))
+
+    rc, log, waited = mr_run(MrFake())
+    check("patch tag, no main pipeline, green pipeline of the merged release/1.2 MR -> allowed, after the "
+          "not-found wait", rc == 0 and "merge-request pipeline 700" in log and waited >= 600, log)
+    jobs = replace(mr_jobs(), "dep-scan-osv", status="failed", allow_failure=True)
+    rc, log, _ = mr_run(MrFake(jobs={700: jobs}))
+    check("MR path: dep-scan-osv warn tier -> allowed with a note", rc == 0 and "tolerated" in log, log)
+    rc, log, _ = mr_run(MrFake(errors={"/repository/branches": 2}), max_errors=3)
+    check("MR path: transient API errors below the limit -> allowed", rc == 0, log)
+
+    # A main pipeline at the commit is the only judge: the MR endpoints are not even read.
+    main_push = {"id": 900, "sha": "abc123", "source": "push", "status": "success"}
+    red_main = replace(green_jobs(), "frontend-test", status="failed")
+    for label, main_jobs, want in (("red", red_main, 1), ("green", green_jobs(), 0)):
+        fake = MrFake(main=[main_push], jobs={900: main_jobs, 700: mr_jobs()})
+        rc, log, _ = mr_run(fake)
+        check(f"MR path: a {label} main pipeline decides alone", rc == want
+              and not any("merge_request" in u or "/repository/" in u for u, _ in fake.calls), log)
+    fake = MrFake(main=[main_push], jobs={900: replace(green_jobs(), "frontend-test", status="running")})
+    rc, log, _ = mr_run(fake, timeout=120, poll=30)
+    check("MR path: a main pipeline still running at the timeout does not fall back -> refused",
+          rc == 1 and "still waiting" in log, log)
+
+    rc, log, waited = mr_run(MrFake(), nf=0)
+    check("MR path: a zero not-found knob does not shorten the wait for a main pipeline", rc == 0 and waited >= 600, log)
+    for src in ("schedule", "api", "trigger"):
+        rc, log, _ = mr_run(MrFake(main=[dict(main_push, source=src)]))
+        check(f"MR path: a main pipeline of source {src} at the commit -> refused, no fallback",
+              rc == 1 and "main has a pipeline at" in log, log)
+
+    for tag in ("", "v1.2.0", "v1.3.0", "v1.2.1-rc.1", "v1.2.01", "v1.2.1\n", "xv1.2.1"):
+        fake = MrFake()
+        rc, log, _ = mr_run(fake, tag=tag)
+        check(f"MR path: tag {tag!r} is not a patch tag -> refused as before, MR never read",
+              rc == 1 and "no main pipeline" in log and not any("merge_request" in u for u, _ in fake.calls), log)
+    rc, log, _ = mr_run(MrFake(tags={"v1.3.1": dict(good_tags["v1.2.1"], name="v1.3.1"),
+                                     "v1.3.0": dict(good_tags["v1.2.0"], name="v1.3.0")}), tag="v1.3.1")
+    check("MR path: a v1.3.1 tag on a release/1.2 commit (no release/1.3 branch) -> refused", rc == 1, log)
+
+    def without(d, key):
+        return {k: v for k, v in d.items() if k != key}
+
+    refusals = [
+        ("no merge-request pipeline at the commit", dict(mr_pipes=[]), "no merge-request pipeline tested"),
+        ("pipeline for another sha", dict(mr_pipes=[dict(mr_pipe, sha="def456")]), "no merge-request pipeline tested"),
+        ("pipeline with no sha", dict(mr_pipes=[without(mr_pipe, "sha")]), "no merge-request pipeline tested"),
+        ("pipeline of another source", dict(mr_pipes=[dict(mr_pipe, source="push")]), "no merge-request pipeline"),
+        ("merged-results ref", dict(mr_pipes=[dict(mr_pipe, ref="refs/merge-requests/7/merge")]),
+         "no merge-request pipeline tested"),
+        ("branch named like an MR ref", dict(mr_pipes=[dict(mr_pipe, ref="x/refs/merge-requests/7/head")]),
+         "no merge-request pipeline tested"),
+        ("error object instead of a pipeline list", dict(mr_pipes={"message": "x"}), "could not read"),
+        ("MR targeting main", dict(mrs={7: dict(good_mr, target_branch="main")}), "targets 'main'"),
+        ("MR targeting another release line", dict(mrs={7: dict(good_mr, target_branch="release/1.1")}), "targets"),
+        ("MR targeting release/1.2-x", dict(mrs={7: dict(good_mr, target_branch="release/1.2-x")}), "targets"),
+        ("MR still open", dict(mrs={7: dict(good_mr, state="opened")}), "not merged"),
+        ("MR closed", dict(mrs={7: dict(good_mr, state="closed")}), "not merged"),
+        ("MR head moved past the tagged commit", dict(mrs={7: dict(good_mr, sha="def456")}), "has its head at"),
+        ("MR from a fork", dict(mrs={7: dict(good_mr, source_project_id=99)}), "branch of this project"),
+        ("MR diff based on something other than the previous release",
+         dict(mrs={7: dict(good_mr, diff_refs={"base_sha": "0ther"})}), "whole patch release"),
+        ("MR without diff_refs", dict(mrs={7: without(good_mr, "diff_refs")}), "whole patch release"),
+        ("MR unreadable (404)", dict(mrs={7: None}), "could not read"),
+        ("release branch missing (404)", dict(branch=None), "could not read"),
+        ("release branch response not an object", dict(branch=["x"]), "could not read"),
+        ("release branch unprotected", dict(branch=dict(good_branch, protected=False)), "protected branch"),
+        ("release branch protection not reported", dict(branch=without(good_branch, "protected")), "protected branch"),
+        ("Developers can push to the release branch", dict(branch=dict(good_branch, developers_can_push=True)),
+         "protected branch"),
+        ("Developers can merge to the release branch", dict(branch=dict(good_branch, developers_can_merge=True)),
+         "protected branch"),
+        ("merge right not reported", dict(branch=without(good_branch, "developers_can_merge")), "protected branch"),
+        ("tag unprotected", dict(tags={"v1.2.1": dict(good_tags["v1.2.1"], protected=False)}), "not a protected tag"),
+        ("tag at another commit", dict(tags={"v1.2.1": dict(good_tags["v1.2.1"], commit={"id": "def456"})}),
+         "not a protected tag pointing at"),
+        ("previous release tag missing (404)", dict(tags={"v1.2.0": None}), "could not read"),
+        ("previous release tag unprotected", dict(tags={"v1.2.0": dict(good_tags["v1.2.0"], protected=False)}),
+         "previous release"),
+        ("previous release has no tag pipeline", dict(prev=()), "previous release"),
+        ("previous release was refused by the guard", dict(prev_guard="failed"), "previous release"),
+        ("previous release's pipeline has no guard job", dict(jobs={700: mr_jobs(), 600: [job("other")]}),
+         "previous release"),
+        ("pipeline older than the current diff (target branch changed)",
+         dict(versions=[dict(good_version, created_at="2026-01-02T10:00:03.000Z")]), "diff was last computed"),
+        ("newest diff version has another base",
+         dict(versions=[dict(good_version, id=72, base_commit_sha="0ther"), good_version]), "diff was last computed"),
+        ("newest diff version has another head",
+         dict(versions=[dict(good_version, id=72, head_commit_sha="0ther"), good_version]), "diff was last computed"),
+        ("no diff versions", dict(versions=[]), "diff was last computed"),
+        ("diff version without a time", dict(versions=[without(good_version, "created_at")]), "diff was last computed"),
+        ("pipeline without a time", dict(mr_pipes=[without(mr_pipe, "created_at")]), "diff was last computed"),
+        ("MR into another project", dict(mrs={7: dict(good_mr, target_project_id=99)}), "branch of this project"),
+        ("persistent API errors", dict(errors={"/merge_requests/7": 99}), "could not read"),
+        ("pipeline with no jobs (skipped)", dict(jobs={700: []}), "no jobs yet"),
+        ("failed allow_failure job", dict(jobs={700: replace(mr_jobs(), "playwright-e2e", status="failed")}),
+         "playwright-e2e: failed"),
+        ("running job", dict(jobs={700: replace(mr_jobs(), "frontend-test", status="running")}), "not finished"),
+        ("dep-scan-osv hard failure", dict(jobs={700: replace(mr_jobs(), "dep-scan-osv", status="failed")}),
+         "dep-scan-osv: failed"),
+    ]
+    for st in ("skipped", "manual", "canceled"):
+        refusals.append((f"{st} job", dict(jobs={700: mr_jobs() + [job("migration-check", st)]}),
+                         f"migration-check: {st}"))
+    for name in MR_REQUIRED:
+        partial = [j for j in mr_jobs() if base_name(j["name"]) != name]
+        refusals.append((f"partial pipeline without {name}", dict(jobs={700: partial}),
+                         f"{name}: not in the merge-request pipeline"))
+    for label, change, want in refusals:
+        rc, log, _ = mr_run(MrFake(**change))
+        check(f"MR path: {label} -> refused", rc == 1 and "REFUSED" in log and want in log, log)
+
+    two = [dict(mr_pipe, id=700), dict(mr_pipe, id=710)]
+    red = replace(mr_jobs(), "backend-test-coverage", status="failed")
+    rc, log, _ = mr_run(MrFake(mr_pipes=two, jobs={700: mr_jobs(), 710: red}))
+    check("MR path: a newer red pipeline is not hidden by an older green one -> refused",
+          rc == 1 and "pipeline 710" in log, log)
+    other = dict(mr_pipe, id=720, ref="refs/merge-requests/8/head")
+    fake = MrFake(mr_pipes=[mr_pipe, other], jobs={700: mr_jobs(), 720: mr_jobs()},
+                  mrs={7: good_mr, 8: dict(good_mr, iid=8, target_branch="main")})
+    rc, log, _ = mr_run(fake)
+    check("MR path: with a second MR to main at the commit, the release/1.2 MR's own pipeline is judged",
+          rc == 0 and "pipeline 700" in log, log)
+    fake = MrFake(mr_pipes=[mr_pipe, other], jobs={700: red, 720: mr_jobs()},
+                  mrs={7: good_mr, 8: dict(good_mr, iid=8, target_branch="main")})
+    rc, log, _ = mr_run(fake)
+    check("MR path: a green pipeline of an MR to main cannot stand in for the red release/1.2 one -> refused",
+          rc == 1 and "pipeline 700" in log, log)
+
     # 15. auth, through the real entry point (run_guard): GITLAB_API_TOKEN is
     # required, sent only as PRIVATE-TOKEN, never JOB-TOKEN, never printed.
     sha40 = "c0ffee" + "1" * 34
@@ -1055,6 +1498,14 @@ def _self_test() -> int:
     fake = Fake(push, {900: green_jobs()})
     rc, log = guard({k: v for k, v in env.items() if k != "CI_PROJECT_ID"}, fake)
     check("missing CI environment -> invocation error, no API call", rc == 2 and not fake.calls, log)
+    fake = Fake([], raw=lambda n: b"[]")
+    rc, log = guard(dict(env, CI_COMMIT_TAG="v1.2.1"), fake)
+    fake2 = Fake([], raw=lambda n: b"[]")
+    rc2, log2 = guard(dict(env, CI_COMMIT_TAG="v1.2.1", CI_DEFAULT_BRANCH="other"), fake2)
+    check("an overridden CI_DEFAULT_BRANCH turns the patch-release path off -> refused",
+          rc2 == 1 and not any("merge_request" in u for u, _ in fake2.calls), log2)
+    check("CI_COMMIT_TAG reaches the patch-release check", rc == 1 and "no merge-request pipeline tested" in log
+          and all(h.get("PRIVATE-TOKEN") == token for _, h in fake.calls) and token not in log, log)
     rc, log = guard(dict(env, MAIN_PIPELINE_GUARD_POLL_SECONDS="0"), Fake(push, {900: green_jobs()}))
     check("an out-of-range knob -> invocation error", rc == 2, log)
 
@@ -1095,7 +1546,7 @@ def _self_test() -> int:
                 "pub-inline:\n  needs: [guard, always-a]  # c\n"
                 "pub-list:\n  needs:\n    # why\n    - job: guard\n    - job: always-a\n  script: [x]\n"
             )
-        kw = dict(always=("always-a", "lint:colon-name"), warn={"warn-a": ""}, exempt={"exempt-a": ""},
+        kw = dict(always=("always-a", "lint:colon-name"), mr_required=(), warn={"warn-a": ""}, exempt={"exempt-a": ""},
                   publish=("pub-inline", "pub-list"), readonly={}, guard="guard")
         check("--check-ci-file passes a consistent fixture", check_ci_file(good, **kw) == [], check_ci_file(good, **kw))
         p = check_ci_file(good, **dict(kw, always=("always-a", "renamed-job")))
@@ -1147,7 +1598,7 @@ def _self_test() -> int:
                 "bare-changes-deploy:\n  stage: deploy\n  rules:\n    - changes:\n        - y/*\n"
                 "after-pub:\n  rules:\n" + tag + "  needs:\n    - job: pub\n"
             )
-        dkw = dict(always=(), warn={}, exempt={}, publish=("pub",), readonly={"ro-check": ""}, guard="guard")
+        dkw = dict(always=(), mr_required=(), warn={}, exempt={}, publish=("pub",), readonly={"ro-check": ""}, guard="guard")
         p = check_ci_file(disc, **dkw)
         flagged = sorted(n for n in ("new-publish", "bare-changes-deploy", "after-pub", "main-only",
                                      "never-on-tag", "test-on-tag", "ro-check", "pub")
@@ -1175,7 +1626,7 @@ def _self_test() -> int:
                 "pub-opt-flow:\n  stage: deploy\n  needs: [{job: guard, optional: true}]\n"
                 "pub-ok:\n  stage: deploy\n  needs:\n    - job: guard\n      optional: false\n"
             )
-        p = check_ci_file(disc2, always=(), warn={}, exempt={}, publish=("pub-opt", "pub-opt-flow", "pub-ok"),
+        p = check_ci_file(disc2, always=(), mr_required=(), warn={}, exempt={}, publish=("pub-opt", "pub-opt-flow", "pub-ok"),
                           readonly={}, guard="guard")
         flagged = sorted(n for n in ("not-mr", "or-tag", "odd-var", "sched-only", "branch-and-push")
                          if any(f"'{n}' can run on a release tag" in x for x in p))
@@ -1206,7 +1657,7 @@ def _self_test() -> int:
                 "push-only:\n  rules:\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == \"push\"'\n"
                 "manual-exempt:\n  when: manual\n"
             )
-        lkw = dict(warn={}, publish=(), readonly={}, guard="guard", exempt={"manual-exempt": ""})
+        lkw = dict(mr_required=(), warn={}, publish=(), readonly={}, guard="guard", exempt={"manual-exempt": ""})
         p = check_ci_file(lists, always=("plain", "main-rule", "via-anchor"), **lkw)
         check("ALWAYS_REQUIRED jobs with an unconditional main rule (direct, after a changes: rule, "
               "or through a `<<:` anchor) pass", not any("ALWAYS_REQUIRED" in x for x in p), p)
@@ -1220,6 +1671,27 @@ def _self_test() -> int:
         check("a job that can be manual on main and is not exempt is flagged (and an unreadable one); "
               "MR-only manual and exempt jobs are not",
               manual == ["bad-anchor", "manual-catchall", "manual-job-level", "manual-main", "manual-web"], p)
+
+        # MR_REQUIRED: each must be able to run, automatically, in an MR pipeline.
+        mrs = os.path.join(tmp, "mrs.yml")
+        mr_if = "'$CI_PIPELINE_SOURCE == \"merge_request_event\"'"
+        with open(mrs, "w", encoding="utf-8") as fh:
+            fh.write(
+                "guard:\n  stage: lint\n"
+                f"mr-always:\n  rules:\n    - if: {mr_if}\n"
+                "mr-paths:\n  rules:\n    - changes: [a/*]\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'\n"
+                "no-rules:\n  script: [x]\n"
+                "main-only:\n  rules:\n    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && "
+                "$CI_PIPELINE_SOURCE != \"merge_request_event\"'\n"
+                f"mr-manual:\n  rules:\n    - if: {mr_if}\n      when: manual\n"
+                f"mr-never:\n  rules:\n    - if: {mr_if}\n      when: never\n    - changes: [a/*]\n"
+                "mr-odd:\n  rules:\n    - if: '$SOME_FLAG == \"1\"'\n"
+            )
+        names = ("mr-always", "mr-paths", "no-rules", "main-only", "mr-manual", "mr-never", "mr-odd", "gone")
+        p = check_ci_file(mrs, **dict(lkw, exempt={}, always=(), mr_required=names))
+        flagged = sorted(n for n in names if any(x.startswith("MR_REQUIRED") and f"'{n}'" in x for x in p))
+        check("MR_REQUIRED job that is missing, main-only, manual, never or unreadable in an MR pipeline -> flagged",
+              flagged == ["gone", "main-only", "mr-manual", "mr-never", "mr-odd"], p)
 
     print()
     if failures:
@@ -1341,8 +1813,14 @@ def run_guard(
         )
         return 1
     ref = env.get("CI_DEFAULT_BRANCH") or "main"
+    # CI_DEFAULT_BRANCH can be overridden by a pipeline variable. Looking for the
+    # main pipeline under another name must not read as "there is none".
+    tag = (env.get("CI_COMMIT_TAG") or "") if ref == "main" else ""
     print(f"Release guard (#1154): checking the {ref} pipeline at {sha}.")
-    return wait_for_main(GitLab(api, project, token, fetch=fetch), sha, ref, sleep=sleep, clock=clock, **knobs)
+    return wait_for_main(
+        GitLab(api, project, token, fetch=fetch), sha, ref, tag=tag,
+        sleep=sleep, clock=clock, **knobs,
+    )
 
 
 def main(argv: list[str]) -> int:

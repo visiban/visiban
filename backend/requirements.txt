@@ -1,4 +1,4 @@
-Django>=5.2.15,<6
+Django>=5.2.20,<6
 zipp==3.19.1
 daphne==4.2.2
 # Floor ujson to clear GHSA-c38f-wx89-p2xg / GHSA-c8rr-9gxc-jprv / GHSA-wgvc-ghv9-3pmm /
@@ -10,6 +10,11 @@ ujson>=5.13.0
 # transitively via daphne, which does not constrain it, so without a floor the lock resolves
 # the vulnerable 26.7.1. No upper bound is needed: daphne imposes none.
 autobahn>=26.10.1
+# Floor twisted at 26.10.0 (first stable release past 26.4.0) to clear GHSA-8pqf-f4m5-798g and
+# the other twisted <= 26.4.0 advisories. Pulled transitively via daphne, which does not
+# constrain it, so without a floor the lock keeps the vulnerable 26.4.0. No upper bound:
+# daphne imposes none.
+twisted>=26.10.0
 channels==4.3.2
 channels-redis==4.3.0
 # Pin redis-py below 6: redis-py 8.0.0 enforces a 5s socket read timeout on
@@ -18,7 +23,7 @@ channels-redis==4.3.0
 redis>=4.6,<6
 djangorestframework==3.18.3
 psycopg[binary]==3.3.6
-django-allauth==65.14.3
+django-allauth==65.23.4
 dj-rest-auth==7.1.1
 django-cors-headers==4.9.0
 django-environ==0.13.0

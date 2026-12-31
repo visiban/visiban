@@ -655,20 +655,28 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
   -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
 ```
 
+A JPEG, PNG, GIF or WebP file served from `/media/` (Visiban's local storage) is sent with its image type and `Content-Disposition: inline`. Every other file served from there is sent as `application/octet-stream` with an `attachment` disposition.
+
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
 Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
 **Allowed file types**
 
-The server validates both the declared `Content-Type` and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`.
+The server validates both the declared `Content-Type` and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`. The file name's extension must also match the declared type (case is ignored); a mismatch, or a name with no extension, is rejected with `HTTP 400`.
 
-| Category | Accepted types |
-|---|---|
-| Images | JPEG, PNG, GIF, WebP |
-| Documents | PDF |
-| Office (OOXML) | DOCX, XLSX, PPTX |
-| Archives | ZIP |
-| Text | Plain text, CSV |
+| Category | Accepted types | Extensions |
+|---|---|---|
+| Images | JPEG, PNG, GIF, WebP | `.jpg` `.jpeg` `.jfif`, `.png`, `.gif`, `.webp` |
+| Documents | PDF | `.pdf` |
+| Office (OOXML) | DOCX, XLSX, PPTX | `.docx`, `.xlsx`, `.pptx` |
+| Archives | ZIP | `.zip` |
+| Text | Plain text, CSV | `.txt` `.text` `.log`, `.csv` |
+
+**Error response (extension does not match the type)**
+
+```json
+{ "detail": "The file name does not match its declared type (text/plain). Expected a name ending in .txt, .text, .log." }
+```
 
 **Error response (unsupported type)**
 

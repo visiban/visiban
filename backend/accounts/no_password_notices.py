@@ -18,6 +18,11 @@ mailbox must still be able to add an address and recover the account. The
 notices are the control. Accounts with a usable password are unaffected; they
 are already asked for the password.
 
+The one notice for every account is sent after a password reset (by reset link,
+operator command or administrator) when sign-in providers are connected: it names them and says where to disconnect one
+(``notify_addresses_of_reset_with_providers``). It shares the recipients and
+the sending code here.
+
 Every notice is sent with ``on_commit``, so a change that rolls back mails
 nobody, and is fixed text (``accounts.email_change.send_fixed_text_notice``).
 Email addresses are personal data: nothing here logs one.
@@ -35,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 ADDRESS_ADDED_TEMPLATE = "accounts/email/email_address_added_notice"
 FIRST_PASSWORD_TEMPLATE = "accounts/email/first_password_set_notice"
+RESET_PROVIDERS_TEMPLATE = "accounts/email/password_reset_providers_notice"
 ADDRESS_NOTICE_CACHE_PREFIX = "accounts:address_notice:"
 ADDRESS_NOTICE_WINDOW = 60 * 60
 
@@ -44,6 +50,9 @@ ADDRESS_NOTICE_WINDOW = 60 * 60
 # in one step, results in one notice rather than two.
 _NOTICE_SCHEDULED_ATTR = "_visiban_address_notice_scheduled"
 _FIRST_PASSWORD_ATTR = "_visiban_first_password_notice_scheduled"
+# Set on the user object a reset finalizes: the display names of the connected
+# providers its notice lists (empty when there are none).
+_RESET_PROVIDERS_ATTR = "_visiban_reset_provider_names"
 
 
 def _normalized(email) -> str:
@@ -169,7 +178,7 @@ def notify_on_email_confirmed(sender, request, email_address, **kwargs):
         _log_failure(email_address, exc)
 
 
-# At most this many first-password notices per password write. Each send runs in turn
+# At most this many notices per password write. Each send runs in turn
 # after commit and can wait up to NOTIFICATION_EMAIL_TIMEOUT, so the list is
 # bounded; the account email and the longest-held addresses are kept, since
 # they are the likeliest to be the owner's.
@@ -182,21 +191,71 @@ def notify_verified_addresses_of_first_password(user) -> None:
     Called by ``accounts.credentials.finalize_password_change`` (and so by
     ``finalize_password_reset``) when the account had no usable password before
     the write, whether set from a reset link or by the signed-in user; the
-    caller reads that from the row it locked before the save. Recipients are the account email (``User.email``, first,
-    whether or not it has a verified row) and every verified address, oldest
-    first, without duplicates and capped at ``FIRST_PASSWORD_NOTICE_LIMIT``.
-    Every one is mailed, not only the address a reset link went to, because
-    any of them may be the one the owner still reads. The list is read in the
-    caller's transaction and sent on commit, one message per address.
+    caller reads that from the row it locked before the save. After a reset the
+    notice also names the sign-in providers connected to the account. They are
+    read from *user* when the notice is sent, because allauth's form reaches
+    this through the adapter's password hook, before the reset is finalized.
     """
-    from allauth.account.models import EmailAddress
-
     # One notice per user object: a route may finalize more than once (the
     # allauth adapter hook and the form around it), and a password write that
     # reaches this through two of them must not mail twice.
     if getattr(user, _FIRST_PASSWORD_ATTR, False):
         return
     setattr(user, _FIRST_PASSWORD_ATTR, True)
+    _notify_account_addresses(user, FIRST_PASSWORD_TEMPLATE)
+
+
+def mark_reset_notice_handled(user) -> None:
+    """Record on *user* that this reset's provider notice is already decided.
+
+    A reset route that finalizes one instance of the account and then hands
+    another to the ``password_reset`` signal backstop marks the second, so the
+    owner gets one notice per reset.
+    """
+    setattr(user, _RESET_PROVIDERS_ATTR, [])
+
+
+def reset_provider_names(user) -> list[str]:
+    """The connected providers a reset of *user*'s password should name, once per user object.
+
+    Empty when the account has no connected provider, and on every later call
+    for the same object (see ``mark_reset_notice_handled``).
+    """
+    from .social_connect import linked_provider_names
+
+    if hasattr(user, _RESET_PROVIDERS_ATTR):
+        return []
+    names = linked_provider_names(user)
+    setattr(user, _RESET_PROVIDERS_ATTR, names)
+    return names
+
+
+def notify_addresses_of_reset_with_providers(user, provider_names) -> None:
+    """Schedule the "these sign-in providers are still connected" notice after a password reset.
+
+    A reset keeps the connected providers of an account that was confirmed or
+    used, so its owner is told
+    which ones can still sign in and where to disconnect one. Sent for an
+    account that already had a password; a first password set from a reset link
+    names the providers in its own notice instead. A password set by the operator
+    command or by an administrator sends this one too.
+    """
+    if provider_names:
+        _notify_account_addresses(user, RESET_PROVIDERS_TEMPLATE)
+
+
+def _notify_account_addresses(user, template: str) -> None:
+    """Schedule *template* to the account's addresses, one message each, after commit.
+
+    Recipients are the account email (``User.email``, first,
+    whether or not it has a verified row) and every verified address, oldest
+    first, without duplicates and capped at ``FIRST_PASSWORD_NOTICE_LIMIT``.
+    Every one is mailed, not only the address a reset link went to, because
+    any of them may be the one the owner still reads. The list is read in the
+    caller's transaction and sent on commit.
+    """
+    from allauth.account.models import EmailAddress
+
     seen = set()
     recipients = []
     candidates = [user.email or ""]
@@ -220,6 +279,7 @@ def notify_verified_addresses_of_first_password(user) -> None:
 
         from .email_change import send_fixed_text_notice
 
+        provider_names = getattr(user, _RESET_PROVIDERS_ATTR, ())
         # One connection for the whole loop rather than one per recipient.
         # Never raises: a failure here is logged by type only.
         connection = None
@@ -229,7 +289,9 @@ def notify_verified_addresses_of_first_password(user) -> None:
                 timeout=getattr(settings, "NOTIFICATION_EMAIL_TIMEOUT", 10),
             )
             for email in recipients:
-                send_fixed_text_notice(user_id, email, FIRST_PASSWORD_TEMPLATE, connection)
+                send_fixed_text_notice(
+                    user_id, email, template, connection, provider_names=provider_names
+                )
         except Exception as exc:  # noqa: BLE001 - a notice must never fail the password write
             logger.warning(
                 "no_password_notice.send_failed user_id=%s exc=%s", user_id, type(exc).__name__
