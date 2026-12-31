@@ -141,7 +141,7 @@ What a registration for an address that another account already uses gets depend
 
 - **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
-    - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
+    - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password. *(Changed in 1.3)* These emails and [resent confirmation links](#post-apiv1authregistrationresend-email) share one limit of 5 an hour per address.
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
 - **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
 
