@@ -85,13 +85,12 @@ Every change to `registration_mode`, `uploads_enabled`, `maintenance_mode`,
 `maintenance_message`, `maintenance_scheduled_start_at`, `maintenance_expected_end_at`, `pat_max_lifetime_days`, `pat_default_lifetime_days`, `docs_base_url` and `require_email_confirmation` is recorded in the [action log](admin-action-log.md#action-log). Submitting a field with
 the value it already holds is not a change and records nothing.
 
-**`require_email_confirmation`** *(1.3+)*: `true` is refused with `400` and `{"require_email_confirmation": ["..."]}` while:
+**`require_email_confirmation`** *(1.3+)*: a refused value returns `400` with `{"require_email_confirmation": ["..."]}`.
 
-- the caller's own email address isn't confirmed,
-- email isn't set up, or
-- `EMAIL_VERIFICATION` is set on the server and gives another value. A value equal to the one in effect is accepted and not stored.
-
-`false` is always accepted when the variable isn't set. Sending `false` while the source is `default` counts as a decision: the source becomes `stored`. `null` returns `400`.
+- **Turning it on** is refused while the caller's own email address isn't confirmed or email isn't set up. Sending `true` when the setting is already on changes nothing and is accepted.
+- **With `EMAIL_VERIFICATION` set on the server,** only the value in effect is accepted, and it isn't stored. The other value, `true` or `false`, is refused.
+- **Without the variable,** `false` is always accepted. Sending it while the source is `default` counts as a decision: the source becomes `stored`.
+- **`null`** returns `400`.
 
 ### Email confirmation
 
