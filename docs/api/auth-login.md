@@ -113,7 +113,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
     - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
-- **`email_unverified`:** only with `EMAIL_VERIFICATION=mandatory`, when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
+- **`email_unverified`:** only with `EMAIL_VERIFICATION=mandatory`, when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. Not sent when the provider itself reports the account's own address as verified: that sign-in confirms it. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
 
 #### A first sign-in with a provider
 

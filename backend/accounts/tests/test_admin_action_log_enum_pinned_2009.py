@@ -51,6 +51,9 @@ PINNED_ACTIONS = {
     "invite_link.created",
     "invite_link.revoked",
     "legacy_token.revoked",
+    # #3647: an operator vouches for one account's address on the command line,
+    # the same kind of account action as user.password_set.
+    "user.email_confirmed",
 }
 
 

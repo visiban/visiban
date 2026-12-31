@@ -234,6 +234,7 @@ class VerifyEmailThrottleScopeTests(TestCase):
 # ResendEmailThrottle — scope wiring and behavior (#1552)
 # ---------------------------------------------------------------------------
 
+@override_settings(NOTIFICATION_EMAIL_ASYNC=False)
 class ResendEmailThrottleTests(TestCase):
     URL = "/api/v1/auth/registration/resend-email/"
 
@@ -262,6 +263,7 @@ class ResendEmailThrottleTests(TestCase):
                 self.assertEqual(r.status_code, 200)
             r = client.post(self.URL, {"email": "nobody@example.com"}, format="json")
             self.assertEqual(r.status_code, 429)
+            self.assertGreater(int(r["Retry-After"]), 0)
         cache.clear()
 
     def test_returns_429_after_rate_exceeded(self):

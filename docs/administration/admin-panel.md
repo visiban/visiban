@@ -452,6 +452,9 @@ python manage.py ensure_site_admin
 
 # List active accounts that share an email address (read-only, 1.3+)
 python manage.py find_shared_email_accounts
+
+# Confirm an account's email address without a link (1.3+)
+python manage.py confirm_account_email <username>
 ```
 
 For Docker:

@@ -124,18 +124,37 @@ With `EMAIL_VERIFICATION=mandatory`, every sign-in route asks the same question:
 |---|---|
 | Sign-in page and `POST /api/v1/auth/login/` | Yes |
 | `/accounts/login/` | Yes |
-| Google, GitHub, GitLab and generic OIDC | Yes |
+| Google, GitHub, GitLab and generic OIDC | Yes, unless the provider reports that address as verified |
 | Django admin (`/admin/login/`) | No. Staff can still sign in there |
 
-When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. It sends at most one link per address every 3 minutes. The person opens the link and signs in again.
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+
+When someone signs in with a provider already linked to the account, and the provider reports the account's own email address as verified, that confirms the address. No link is needed.
 
 **Yes, but:**
 
 - **Existing sessions and tokens** keep working. The check runs when someone signs in.
 - **An account with no email address** can't sign in, because there is no address to confirm. Set one in the Django admin.
-- **Without working email** no link arrives. A superuser can confirm the address in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**.
+- **Without working email** no link arrives. [Confirm the address without a link](#confirm-an-address-without-a-link).
 - If another account has already confirmed the same address, it can't be confirmed here. Set a different **Email address** on this account, or remove the address from the other account under **Email addresses**. If it is the other account's own **Email address**, change it there too, or that account can't confirm it again.
 - **With `optional` or `none`** no route asks.
+
+### Confirm an address without a link
+
+> **Added in 1.3**
+
+When a link can't reach someone, an operator can confirm the account's email address. Do this only when you know the address belongs to that person.
+
+```bash
+python manage.py confirm_account_email <username>
+```
+
+- It confirms the address in **Settings → Profile** and no other address of the account.
+- Group and board invites waiting for that address are granted, as they are when a link is opened.
+- Each use is recorded in the [action log](../api/admin-action-log.md#action-log) as `user.email_confirmed`.
+- It is refused when the account has no email address, or when another account has confirmed the same one.
+
+A superuser can do the same in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. An address without a row there needs the command.
 
 ## OAuth (Google, GitHub, GitLab)
 

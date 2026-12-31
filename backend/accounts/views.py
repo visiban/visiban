@@ -19,6 +19,9 @@ from allauth.account.adapter import get_adapter
 from allauth.account.views import EmailView as AllauthEmailView
 from allauth.account.views import SignupView as AllauthSignupView
 from dj_rest_auth.registration.views import RegisterView
+from dj_rest_auth.registration.views import (
+    ResendEmailVerificationView as DjRestAuthResendEmailVerificationView,
+)
 from dj_rest_auth.registration.views import VerifyEmailView as DjRestAuthVerifyEmailView
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -53,7 +56,7 @@ from visiban.exceptions import INVALID_QUERY_PARAM_SCHEMA
 from visiban.request_shape import query_text, require_json_object
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
-from .email_confirmation import effective_email_verification
+from .email_confirmation import effective_email_verification, email_confirmation_required
 from .permissions import TokenHasScope
 from .models import (
     PAT_DEFAULT_SCOPES,
@@ -99,6 +102,7 @@ from .serializers import (
     UserSerializer,
 )
 from .session_origin import SessionStartOriginMixin
+from .sign_in_confirmation import EMAIL_UNVERIFIED_CODE
 from .ws_auth import credential_for_request, issue_ws_ticket
 from visiban.invite_email import invite_email_available
 
@@ -200,6 +204,18 @@ class ThrottledPasswordResetConfirmView(DjRestAuthPasswordResetConfirmView):
         return super().post(request, *args, **kwargs)
 
 
+# The body of a refused sign-in: field errors as DRF writes them, plus ``code``
+# when there is something for the person to do.
+LOGIN_REFUSED_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "non_field_errors": {"type": "array", "items": {"type": "string"}},
+        "code": {"type": "string", "enum": [EMAIL_UNVERIFIED_CODE]},
+    },
+    "additionalProperties": True,
+}
+
+
 class LoginRateThrottle(SimpleRateThrottle):
     """Defense-in-depth rate limit for the login endpoint, keyed on IP (#924).
 
@@ -252,9 +268,32 @@ class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
 
     throttle_classes = [LoginRateThrottle]
 
-    @extend_schema(responses={200: DjRestAuthTokenSerializer})
+    @extend_schema(
+        responses={
+            200: DjRestAuthTokenSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "The credentials were refused, or the account email has to be confirmed "
+                    "first (`code` is then `email_unverified`)."
+                ),
+                response=LOGIN_REFUSED_SCHEMA,
+            ),
+        }
+    )
     def post(self, request, *args, **kwargs):
-        return super().post(request, *args, **kwargs)
+        """dj-rest-auth's sign-in, naming the unconfirmed-address refusal with a ``code`` (#3647).
+
+        The body is completed here because DRF wraps every value of an error
+        raised inside ``validate()`` in a list, and clients compare ``code`` as
+        a string.
+        """
+        try:
+            return super().post(request, *args, **kwargs)
+        except drf_serializers.ValidationError as exc:
+            errors = exc.detail.get("non_field_errors", []) if isinstance(exc.detail, dict) else []
+            if any(getattr(error, "code", None) == EMAIL_UNVERIFIED_CODE for error in errors):
+                exc.detail = {**exc.detail, "code": EMAIL_UNVERIFIED_CODE}
+            raise
 
     def login(self):
         """Issue the login credentials under the user-row lock (#1586).
@@ -312,6 +351,37 @@ class ResendEmailThrottle(SimpleRateThrottle):
             "scope": self.scope,
             "ident": self.get_ident(request),
         }
+
+
+class ResendConfirmationView(DjRestAuthResendEmailVerificationView):
+    """``POST /auth/registration/resend-email/``: send a confirmation link again (#3647).
+
+    Every valid address gets the same ``200 {"detail": "ok"}``. What the request
+    is about (an account waiting for confirmation, one an administrator created,
+    or nothing at all), the limits per address and the mail itself are handled
+    after the answer, by ``confirmation_mail.queue_resend``. The limit per
+    client IP is the throttle, and its ``429`` carries ``Retry-After``.
+    """
+
+    throttle_classes = [ResendEmailThrottle]
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="ResendEmailVerificationResponse", fields={"detail": serializers.CharField()}
+            ),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+    def create(self, request, *args, **kwargs):
+        from .confirmation_mail import queue_resend
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        queue_resend(serializer.validated_data.get("email", ""))
+        return Response({"detail": gettext_lazy("ok")})
 
 
 class EmailConfirmRedirectThrottle(AnonRateThrottle):
@@ -2001,7 +2071,7 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     below, the generated schema documents the 201 response using
     REGISTER_SERIALIZER's request-only fields (username/email/password1/
     password2) instead of the real body. RegisterView.get_response_data()
-    returns {"detail": ...} when email confirmation is required; otherwise
+    returns {"detail": ..., "code": "email_unverified"} when email confirmation is required; otherwise
     (Visiban pins REST_AUTH["USE_JWT"] = False with the default TOKEN_MODEL)
     the real runtime response is {"key": "<token>"}. The schema documents both,
     because a site admin can change the mode while the server runs (#3647).
@@ -2019,7 +2089,8 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
                 serializers=[
                     DjRestAuthTokenSerializer,
                     inline_serializer(
-                        name="InviteRegisterResponse", fields={"detail": serializers.CharField()}
+                        name="InviteRegisterResponse",
+                        fields={"detail": serializers.CharField(), "code": serializers.CharField()},
                     ),
                 ],
             ),
@@ -2097,6 +2168,17 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
                 request.session.modified = False
                 return Response({"invite_token": [exc.detail]}, status=status.HTTP_409_CONFLICT)
         return response
+
+    def get_response_data(self, user):
+        """dj-rest-auth's body, with the login API's ``code`` when there is no session (#3647).
+
+        Does not read *user*, which is None for an address in use: both answers
+        have to be the same (#1877).
+        """
+        data = super().get_response_data(user)
+        if email_confirmation_required():
+            return {**data, "code": EMAIL_UNVERIFIED_CODE}
+        return data
 
     def perform_create(self, serializer):
         # An emailed site, group or board invite is bound to the address it was sent to

@@ -129,7 +129,7 @@ When `registration_mode` is `"open"`, no invite token is required.
 
 The returned `key` is an API token that can be used immediately in the `Authorization: Token <key>` header.
 
-With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent."}`; the account can log in once its address is confirmed.
+With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`; the account can log in once its address is confirmed. The `code` is *1.3+*.
 
 The confirmation email is sent after the account is saved. If it can't be sent, the account still exists and the response is the same `201 Created`; ask for the email again with [`POST /api/v1/auth/registration/resend-email/`](#post-apiv1authregistrationresend-email).
 
@@ -139,7 +139,7 @@ The confirmation email is sent after the account is saved. If it can't be sent, 
 
 What a registration for an address that another account already uses gets depends on `EMAIL_VERIFICATION`:
 
-- **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent."}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
+- **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
     - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
@@ -221,7 +221,7 @@ What happens:
 }
 ```
 
-**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent."}` with `EMAIL_VERIFICATION=mandatory`, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
+**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent.", "code": "email_unverified"}` with `EMAIL_VERIFICATION=mandatory`, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
 
 **Errors**
 
@@ -399,13 +399,20 @@ Send the confirmation email again for an address awaiting verification.
 
 **Permission:** None — public endpoint. Throttled per IP for both authenticated and anonymous callers (`resend_email` scope, 10 requests per hour by default).
 
-**Request body:** `{ "email": "<address>" }`
+**Request body:** `{ "email": "<address>" }`. Capital letters make no difference.
 
-**Response** `200 OK` — `{ "detail": "ok" }`. The response is the same whether or not the address belongs to an account.
+**Response** `200 OK` — `{ "detail": "ok" }`. The response is the same whether or not the address belongs to an account, and whether or not an email was sent.
 
 | Status | Reason |
 |---|---|
 | `400 Bad Request` | The `email` value is not a valid address |
-| `429 Too Many Requests` | Too many requests from this IP (`resend_email` throttle scope) |
+| `429 Too Many Requests` | Too many requests from this IP (`resend_email` throttle scope). `Retry-After` gives the seconds to wait |
+
+**Yes, but:** *(Changed in 1.3)*
+
+- **When an email is sent:** when an active account uses the address and has not confirmed it. That includes an account an administrator created. An address that is confirmed, unknown, or on a deactivated account is sent nothing.
+- **How often:** at most one email every 3 minutes and 5 an hour per address. A request above that still answers `200`, and links sent earlier keep working. A client should wait 180 seconds before offering another one.
+- **Signing in has its own allowance:** the link sent after a correct password doesn't count toward this limit, or the other way round.
+- **The email is sent after the response.** If it can't be sent, the reason is in the server log, not in the response.
 
 > **Added in 1.2** — scoped rate limit for this endpoint.

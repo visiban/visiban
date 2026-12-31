@@ -1452,7 +1452,7 @@ class AdminActionLog(models.Model):
     every board mutation; this table records deliberate admin actions (instance
     settings, administrator-set account passwords, operator card-history
     purges, ``card_history.purged``, access-flag changes, account deactivation
-    and reactivation, and site invite link creation and revocation) and grows slowly, so a retention job would be machinery with
+    and reactivation, account emails an operator confirmed, and site invite link creation and revocation) and grows slowly, so a retention job would be machinery with
     nothing to do. Retention *policy* tooling is an enterprise concern per the
     open-core boundary — if volume ever justifies pruning (e.g. once #785 adds
     impersonation events), that is the point to revisit, not before.
@@ -1553,6 +1553,11 @@ class AdminActionLog(models.Model):
         # recorded here (docs/architecture/open-core-boundary.md).
         INVITE_LINK_CREATED = "invite_link.created", "Site invite link created"
         INVITE_LINK_REVOKED = "invite_link.revoked", "Site invite link revoked"
+        # An operator confirmed an account's email address without a link, with
+        # the confirm_account_email command (#3647), by
+        # record_account_email_confirmed. The metadata names the target
+        # account: never the address.
+        USER_EMAIL_CONFIRMED = "user.email_confirmed", "Email address confirmed by an administrator"
         # A site admin revoked another user's legacy (pre-1.2, unscoped)
         # personal access token (#3045), by record_legacy_token_revoked. The
         # metadata names the token by id and display prefix and its owner by id
@@ -1727,6 +1732,20 @@ def record_account_state_change(
         source=source,
         actor=actor,
         metadata=metadata,
+    )
+
+
+def record_account_email_confirmed(target, *, actor=None, source) -> "AdminActionLog":
+    """Append a ``user.email_confirmed`` row for *target* (#3647).
+
+    Call in the transaction that confirms the address. Only the target's id and
+    username are stored: the address is personal data.
+    """
+    return AdminActionLog.record(
+        action=AdminActionLog.Action.USER_EMAIL_CONFIRMED,
+        source=source,
+        actor=actor,
+        metadata={"target_id": target.pk, "target_username": target.username},
     )
 
 

@@ -191,7 +191,7 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
         "has nothing to end without one.",
         "^api/v1/auth/logout/?$",
     ),
-    "dj_rest_auth.registration.views.ResendEmailVerificationView": _allow(
+    "accounts.views.ResendConfirmationView": _allow(
         "Public: resend confirmation email.", "^api/v1/auth/registration/resend-email/?$"
     ),
     "boards.views.health.LivenessView": _allow(
@@ -1987,6 +1987,9 @@ REQUIRED_SHARED_CALLS: dict[str, frozenset] = {
     ),
     "accounts.adapter.RegistrationAdapter.pre_login": frozenset(
         {"sign_in_needs_confirmation", "send_sign_in_confirmation"}
+    ),
+    "accounts.adapter.SocialRegistrationAdapter._confirm_account_email": frozenset(
+        {"principal_is_active", "sign_in_needs_confirmation", "idp_email_is_verified"}
     ),
     "accounts.invite_utils.validate_invite_token": frozenset({"invite_creator_is_valid"}),
     "accounts.invite_utils.site_invite_creator_admits": frozenset({"sender_may_admit_accounts"}),

@@ -103,7 +103,10 @@ class SignInTestCase(TestCase):
     def assertRefused(self, client, response, is_api):
         if is_api:
             self.assertEqual(response.status_code, 400, response.content)
-            self.assertEqual(response.json(), {"non_field_errors": ["E-mail is not verified."]})
+            self.assertEqual(
+                response.json(),
+                {"non_field_errors": ["E-mail is not verified."], "code": "email_unverified"},
+            )
             # Nothing but the body says anything: no queued message, no session.
             self.assertEqual(list(response.cookies), [])
         else:

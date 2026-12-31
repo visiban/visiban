@@ -100,6 +100,7 @@ Limits and exceptions:
 | `invite_link.created` | `{"invite_id": 7, "delivery": "link", "single_use": false, "expires_at": "2026-12-18T12:00:00+00:00"}` *(1.3+)* |
 | `invite_link.revoked` | `{"invite_id": 7, "delivery": "link", "reason": "admin"}` *(1.3+)* |
 | `legacy_token.revoked` | `{"token_id": 17, "prefix": "vbn_3f9a", "owner_id": 42, "owner_username": "jordan"}` *(1.3+)* |
+| `user.email_confirmed` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
 
 Limits and exceptions:
 
@@ -121,6 +122,7 @@ Limits and exceptions:
 - **`invite_link.created`:** `delivery` is `link` or `email`; `expires_at` is `null` for a link that never expires.
 - **`invite_link.revoked`:** `reason` is `admin`, or `email_failed` when an emailed invite could not be sent.
 - **`legacy_token.revoked`:** a site admin revoked another user's legacy token; the entry never holds the token value or hash.
+- **`user.email_confirmed`:** written with `source` `cli` and no actor by the [`confirm_account_email`](../administration/authentication.md#confirm-an-address-without-a-link) command. The entry never holds the address.
 
 !!! note "Email credentials are recorded as markers, without values"
     `email_settings.password_changed` and `email_settings.username_changed` carry an empty

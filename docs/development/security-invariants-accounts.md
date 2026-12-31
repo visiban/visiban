@@ -41,7 +41,7 @@ write the same data over MCP, a socket, an invite link or an import.
 - Each permission class delegates to its shared gate (`visiban.authorization.PENDING_PASSWORD_CHANGE`, `PENDING_USERNAME_CHANGE`).
 - Documented exceptions declare their own `permission_classes` so a forced-change user can reach them: `CurrentUserView`, `ChangePasswordView`, `ChooseUsernameView`, `/auth/user/` and `/auth/password/change/` (`visiban/urls.py`).
 - Every `/api/v1/auth/` route is registered explicitly and anchored in `visiban/urls.py`, matching both slash forms.
-- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout, resend-email).
+- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout).
 - dj-rest-auth's urlconfs aren't included (`accounts/tests/test_auth_routes.py`).
 - The OpenAPI schema views (`visiban/urls.py`) declare `IsAuthenticated, TokenHasScope`.
 - `boards/views/boards.py` `BoardViewSet` and `accounts/views.py` `WSTicketView` declare an explicit list that includes both gates.
@@ -492,7 +492,7 @@ Whether confirmation is required has one source too, `accounts/email_confirmatio
 |---|---|---|
 | REST login, the demo account included | `accounts/views.py` `ThrottledLoginView` | `accounts/serializers.py` `LoginSerializer.validate_email_verification_status` calls `sign_in_needs_confirmation` |
 | allauth's sign-in page, by username or email | `/accounts/login/` | `accounts/adapter.py` `RegistrationAdapter.pre_login` calls `sign_in_needs_confirmation` |
-| Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login` |
+| Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login`. Before it, `SocialRegistrationAdapter._confirm_account_email` confirms the account email when the linked provider reports that same address as verified |
 | REST, HTML and provider sign-up, invites included | `InviteRegisterView`, `VisibanSignupView`, `SocialSignupView`, `SocialRegistrationAdapter` | allauth's own verification step: a new account's email is its confirmed address when it has one. `pre_login` leaves a sign-up alone, so its answer stays the same as for an address in use (#1877) |
 | Django admin's sign-in | `/admin/login/` | Exempt on purpose: staff can still reach the admin when no mail can be sent |
 | Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
@@ -500,11 +500,26 @@ Whether confirmation is required has one source too, `accounts/email_confirmatio
 
 **Absent input:** an account with a blank email is refused and no link is sent,
 whatever other addresses it has. Otherwise the link is sent only after the
-credentials were accepted, under allauth's limit per address, and a mail failure
-doesn't change the answer.
+credentials were accepted, and a mail failure doesn't change the answer.
+
+**Sending and confirming** (#3647):
+
+- `accounts/confirmation_mail.py` holds the limits per address. A sign-in link has
+  an allowance only accepted credentials spend. What anyone can ask for (the resend
+  endpoint, a registration for an address in use) shares another. Don't send a
+  link for one under the other's claim.
+- `ResendConfirmationView` answers before it looks the address up, so every valid
+  address gets one answer.
+- `confirm_account_email` in `accounts/sign_in_confirmation.py` is the one way to
+  confirm an account email without a link. Its callers are the provider sign-in above
+  and `manage.py confirm_account_email`, which is written to the admin action log. It
+  doesn't call `RegistrationAdapter.confirm_email`, so it never stands for a link
+  somebody opened.
 
 A new route that signs someone in goes through allauth's login flow, or calls the
 helper itself.
 
-Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`, and the
+Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`,
+`accounts/tests/test_confirmation_resend_3647.py`,
+`accounts/tests/test_confirm_account_email_3647.py`, and the
 call sites pinned in `accounts/tests/test_auth_entry_points.py`.

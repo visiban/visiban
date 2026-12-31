@@ -2,7 +2,6 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import TemplateView
-from dj_rest_auth.registration.views import ResendEmailVerificationView as DjRestAuthResendEmailVerificationView
 from dj_rest_auth.views import LogoutView as DjRestAuthLogoutView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -18,6 +17,7 @@ from accounts.views import (
     PasswordResetKeyRedirectView,
     PasswordResetMalformedKeyRedirectView,
     PasswordResetRedirectView,
+    ResendConfirmationView,
     ResendEmailThrottle,
     SocialSignupRedirectView,
     ThrottledLoginView,
@@ -208,7 +208,7 @@ urlpatterns = [
     # resolving to the stock view. Instead each route is registered once,
     # anchored, matching both slash forms (``/?$``), and pointing at the
     # project's view. Names are kept on the routes that still serve a stock
-    # view (logout, resend-email, the confirm-email placeholders) so reverse()
+    # view (logout, the confirm-email placeholders) and on resend-email, so reverse()
     # keeps working; the project overrides stay unnamed, as before, because
     # the demo-mode fence (visiban/demo.py) matches them by dotted view path.
     # accounts/tests/test_auth_routes.py pins every route under api/v1/auth/.
@@ -272,9 +272,11 @@ urlpatterns = [
         r"^api/v1/auth/registration/verify-email/?$",
         VerifyEmailView.as_view(throttle_classes=[VerifyEmailThrottle]),
     ),
+    # Resend: throttled, and the project's subclass answers before it looks the
+    # address up or sends anything (#3647).
     re_path(
         r"^api/v1/auth/registration/resend-email/?$",
-        DjRestAuthResendEmailVerificationView.as_view(throttle_classes=[ResendEmailThrottle]),
+        ResendConfirmationView.as_view(throttle_classes=[ResendEmailThrottle]),
         name="rest_resend_email",
     ),
     # dj-rest-auth's static placeholder, kept only so reverse() of the name

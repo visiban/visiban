@@ -57,7 +57,7 @@ from accounts.validators import answers_in_use_address_as_new
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 REGISTER_URL = "/api/v1/auth/registration/"
 PASSWORD = "Sup3rS3cr3t!xyz"
-VERIFICATION_SENT = {"detail": "Verification e-mail sent."}
+VERIFICATION_SENT = {"detail": "Verification e-mail sent.", "code": "email_unverified"}
 
 # The suite may run with EMAIL_VERIFICATION set; these tests choose for themselves.
 site_setting_decides = override_settings(ACCOUNT_EMAIL_VERIFICATION=None)
