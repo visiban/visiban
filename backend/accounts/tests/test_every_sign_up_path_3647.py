@@ -380,6 +380,18 @@ class CreatedForSomeoneTests(SignUpPathTestCase):
             user.save()
         return Attempt(Client(), response, email, self.password_sign_in(email)), user
 
+    def added_in_site_admin(self, *, force_password_reset):
+        """Site admin → Users: the one creation route that takes the address and the password together."""
+        email, uid = self.new_person()
+        admin = Client()
+        admin.force_login(make_admin(f"siteadmin{uid}"))
+        response = self.post_json(admin, "/api/v1/admin/users/", {
+            "username": f"made{uid}", "email": email, "password": PASSWORD,
+            "force_password_reset": force_password_reset,
+        })
+        self.assertEqual(response.status_code, 201, response.content[:300])
+        return Attempt(Client(), response, email, self.password_sign_in(email))
+
     def created_by_createsuperuser(self):
         email, uid = self.new_person()
         with mock.patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": PASSWORD}):
@@ -417,6 +429,11 @@ class CreatedForSomeoneTests(SignUpPathTestCase):
         attempt, _user = self.added_in_django_admin()
         # Its first refused sign-in is what mails the link.
         self.assertConfirmedByLinkOnly(attempt)
+
+    def test_an_account_a_site_admin_added_waits_for_the_link(self):
+        for forced in (True, False):
+            with self.subTest(force_password_reset=forced):
+                self.assertConfirmedByLinkOnly(self.added_in_site_admin(force_password_reset=forced))
 
     def test_an_account_added_without_an_address_is_refused(self):
         _attempt, user = self.added_in_django_admin(email=False)
