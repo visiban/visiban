@@ -3,8 +3,10 @@ import contextvars
 import functools
 import logging
 
+import requests
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
+from allauth.core.internal.datakit import parse_bool_safely
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
@@ -775,7 +777,62 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         if sociallogin.is_existing:
             return
 
+        # Before the collision check, which reads the verified flag.
+        if process == AuthProcess.LOGIN:
+            self._read_gitlab_email_verification(request, sociallogin)
+
         self._handle_email_collision(request, sociallogin)
+
+    def _read_gitlab_email_verification(self, request, sociallogin):
+        """Mark a new GitLab identity's address verified if GitLab says so (#3646).
+
+        allauth's GitLab provider reads only ``/api/v4/user``, which carries no
+        verified claim. ``/oauth/userinfo`` does, under the ``openid email``
+        scopes the sign-in already asks for. The claim counts only when it is
+        about this account (``sub``) and this address (``email``). Anything
+        else leaves the address unverified, so the person gets the Welcome
+        step; nothing here fails the sign-in.
+
+        The access token goes in a header, never a URL, redirects are not
+        followed, and only a status or exception class is logged: exception
+        text can hold URLs, and no token or address belongs in the log.
+        """
+        from allauth.socialaccount.providers.gitlab.views import GitLabOAuth2Adapter
+
+        if getattr(sociallogin.provider, "id", None) != GitLabOAuth2Adapter.provider_id:
+            return
+        address = provider_address(sociallogin)
+        email = getattr(address, "email", "") or ""
+        token = getattr(sociallogin.token, "token", "")
+        if not email or not token or idp_email_is_verified(address):
+            return
+
+        try:
+            # The configured GitLab instance, and the adapter's own session
+            # (timeout, extra CA roots).
+            url = GitLabOAuth2Adapter(request)._build_url("/oauth/userinfo")
+            with self.get_requests_session() as session:
+                response = session.get(
+                    url, headers={"Authorization": f"Bearer {token}"}, allow_redirects=False
+                )
+            if response.status_code != 200:
+                logger.warning("GitLab userinfo answered %s; address left unverified.", response.status_code)
+                return
+            claims = response.json()
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("GitLab userinfo could not be read (%s); address left unverified.", type(exc).__name__)
+            return
+
+        if not isinstance(claims, dict):
+            return
+        claimed_email = claims.get("email")
+        if (
+            str(claims.get("sub")) == str(sociallogin.account.uid)
+            and isinstance(claimed_email, str)
+            and claimed_email.lower() == email.lower()
+            and parse_bool_safely(claims.get("email_verified"))
+        ):
+            address.verified = True
 
     def on_authentication_error(
         self, request, provider, error=None, exception=None, extra_context=None
@@ -887,8 +944,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         idp_verified = idp_email_is_verified(first)
         # Stashed whether or not the IdP verified the email: the offer is only
         # ever shown after the user has signed in to the matched account, so
-        # it discloses nothing, and some providers (allauth's GitLab provider)
-        # never mark emails verified at all. What guards the offer is the
+        # it discloses nothing, and some providers never mark emails verified
+        # at all. What guards the offer is the
         # identity shown in it, the binding of the connect to this exact
         # provider account (uid), and dropping the stash on any other user's
         # sign-in — none of which depend on IdP verification. Verification

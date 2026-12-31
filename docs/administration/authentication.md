@@ -104,8 +104,10 @@ What happens the first time someone signs in with a provider depends on whether 
 |---|---|
 | Google | Only when Google reports the address as unverified |
 | GitHub | Only when the primary address is unverified, or GitHub shares none |
-| GitLab | Always: GitLab sign-ins never report a verified address to Visiban |
+| GitLab | Only when GitLab doesn't confirm the address, or Visiban can't ask it |
 | Generic OIDC | Unless the provider sends `email_verified` as `true` (the boolean or the text) |
+
+For GitLab, Visiban reads `email_verified` from the instance's `/oauth/userinfo` with the sign-in's access token, using the `openid` and `email` scopes. The claim counts only when it names the same account and address as the sign-in. If the request fails or the answer doesn't match, the person gets the Welcome page and the sign-in carries on.
 
 To let your OIDC users skip the page, have the provider send `email_verified: true`. The text `"true"` counts too; a missing claim or any other value does not.
 

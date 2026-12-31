@@ -179,8 +179,8 @@ class EmailCollisionRoutingTests(TestCase):
         self.assertEqual(params, {"auth_error": "account_exists", "provider": "github"})
 
     def test_unverified_idp_email_still_gets_connect_offer(self):
-        """GitLab-shaped data: allauth's GitLab provider never marks the email
-        verified. The login page must not name a via provider (account_exists
+        """GitLab-shaped data with an address the provider has not confirmed.
+        The login page must not name a via provider (account_exists
         only), but the post-login connect offer is still stashed — it is shown
         only after the user signs in to the matched account."""
         user = User.objects.create_user(username="erin", email="erin@example.com")
