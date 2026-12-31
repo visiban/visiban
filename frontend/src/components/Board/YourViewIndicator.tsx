@@ -20,8 +20,8 @@ function Reason({ reason }: { reason: BoardViewReason }) {
       </>
     );
   }
-  if (reason.kind === "stale") {
-    return <>Stale in <span className="inline-block max-w-[10rem] truncate align-bottom">{reason.name}</span></>;
+  if (reason.kind === "stale" || reason.kind === "unmet") {
+    return <>{reason.kind === "stale" ? "Stale" : "Unmet entry"} in <span className="inline-block max-w-[10rem] truncate align-bottom">{reason.name}</span></>;
   }
   return <>{reason.text}</>;
 }
