@@ -170,7 +170,7 @@ def _self_test() -> int:
             f.write(f"#!/bin/sh\n[ \"$1\" != --version ] || {{ cat {tmp}/version 2>/dev/null || echo 'Version: 0.77.0'; exit 0; }}\necho \"$TRIVY_SEVERITY$*\" >> {tmp}/calls\nls -A >> {tmp}/cwd\n"
                     f"[ ! -e {tmp}/fail ] || exit 1\n[ ! -e {tmp}/warn ] || cat {tmp}/warn >&2\n"
                     f"while [ $# -gt 0 ]; do [ \"$1\" != --output ] || cp {tmp}/report \"$2\"; shift; done\n")
-        os.chmod(fake, 0o755)
+        os.chmod(fake, 0o700)
         with open(os.path.join(tmp, "report"), "w") as f:
             f.write(report(a))
         os.environ.update(PATH=f"{tmp}:{path}", TRIVY_SEVERITY="CRITICAL")
