@@ -504,6 +504,7 @@ Whether confirmation is required has one source too, `accounts/email_confirmatio
 | allauth's sign-in page, by username or email | `/accounts/login/` | `accounts/adapter.py` `RegistrationAdapter.pre_login` calls `sign_in_needs_confirmation` |
 | Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login`. Before it, `SocialRegistrationAdapter._confirm_account_email` confirms the account email when the linked provider reports that same address as verified |
 | REST, HTML and provider sign-up, invites included | `InviteRegisterView`, `VisibanSignupView`, `SocialSignupView`, `SocialRegistrationAdapter` | allauth's own verification step: a new account's email is its confirmed address when it has one. `pre_login` leaves a sign-up alone, so its answer stays the same as for an address in use (#1877) |
+| Accounts an administrator or a command created | `/admin/accounts/user/add/`, `createsuperuser`, `ensure_site_admin` | Nothing at creation, which starts no session: the address starts unconfirmed, and the first sign-in goes through a route above |
 | Django admin's sign-in | `/admin/login/` | Exempt on purpose: staff can still reach the admin when no mail can be sent |
 | Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
 | MCP, WebSocket, personal access tokens, DRF token | `mcp_server/auth.py`, `accounts/ws_auth.py`, `accounts/authentication.py` | Accept credentials an earlier sign-in created; the address is not checked again |
@@ -530,7 +531,9 @@ credentials were accepted, and a mail failure doesn't change the answer.
 A new route that signs someone in goes through allauth's login flow, or calls the
 helper itself.
 
-Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`,
+Coverage: `accounts/tests/test_every_sign_up_path_3647.py` (one table row for each way an
+account is created; add a row with a new one),
+`accounts/tests/test_sign_in_confirmed_account_email_3649.py`,
 `accounts/tests/test_confirmation_resend_3647.py`,
 `accounts/tests/test_confirm_account_email_3647.py`,
 `accounts/tests/test_require_email_confirmation_setting_3647.py`,
