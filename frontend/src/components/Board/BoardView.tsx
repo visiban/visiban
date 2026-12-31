@@ -562,6 +562,7 @@ const ARCHIVE_TOAST_KEY = "archive";
 const CARD_NOT_FOUND_TOAST_KEY = "card-not-found";
 const CARD_ACTION_TOAST_KEY = "card-action";
 
+const NO_LANE_IDS: ReadonlySet<number> = new Set<number>();
 /** The per-card and per-column entry counts on a board with no requirements (#2656). */
 const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 const NO_CHIPS: ShowChipFilter[] = [];
@@ -3697,8 +3698,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Set when a column filter is turned on: its first match is revealed once the filtered board has rendered.
   const revealPending = useRef(false);
   const [reveal, setReveal] = useState<{ cardId: number } | null>(null);
+  // #3652: lanes Focus keeps closed that the filter had opened and the viewer closed again.
+  const [filterClosedLaneIds, setFilterClosedLaneIds] = useState<ReadonlySet<number>>(NO_LANE_IDS);
   const showColumnFilter = useCallback((columnId: number, kind: ColumnFilterKind) => {
     revealPending.current = true;
+    setFilterClosedLaneIds(NO_LANE_IDS);
     // The unmet marker is a toggle (#3652); the stale count only turns its filter on.
     setColumnFilter((prev) => (kind === "entry" && prev?.kind === "entry" && prev.columnId === columnId ? null : { columnId, kind }));
   }, []);
@@ -3962,6 +3966,27 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const matches = (c: Card) => (activeColumnFilter.kind === "stale" ? c.is_stale : entryUnmetByCard.has(c.id));
     return new Set(board.cards.filter((c) => c.column === activeColumnFilter.columnId && !c.archived_at && matches(c)).map((c) => c.id));
   }, [chipFilteredCardIds, activeColumnFilter, board.cards, entryUnmetByCard]));
+  // #3652: a column quick filter shows every match, so a lane holding one is drawn even when View or the lane
+  // filter hides it, and open even when Focus closed it. Derived only: the saved choices return with the filter.
+  const columnFilterLaneIds = useMemo(() => {
+    if (activeColumnFilter === null || filteredCardIds === null) return NO_LANE_IDS;
+    return new Set(board.cards.filter((c) => filteredCardIds.has(c.id)).map((c) => c.swimlane));
+  }, [activeColumnFilter, filteredCardIds, board.cards]);
+  const filterOpenedLaneIds = useMemo(() => {
+    if (focusedSwimlaneId === null) return NO_LANE_IDS;
+    return new Set([...columnFilterLaneIds].filter((id) => collapsedSwimlaneIds.has(id) && !filterClosedLaneIds.has(id)));
+  }, [focusedSwimlaneId, columnFilterLaneIds, collapsedSwimlaneIds, filterClosedLaneIds]);
+  const shownCollapsedSwimlaneIds = useMemo(
+    () => (filterOpenedLaneIds.size === 0 ? collapsedSwimlaneIds : new Set([...collapsedSwimlaneIds].filter((id) => !filterOpenedLaneIds.has(id)))),
+    [collapsedSwimlaneIds, filterOpenedLaneIds],
+  );
+  // A lane the filter holds open closes and reopens for this filter only, so Focus keeps its saved state.
+  const toggleShownSwimlane = useCallback((id: number) => {
+    if (filterOpenedLaneIds.has(id)) setFilterClosedLaneIds((prev) => new Set([...prev, id]));
+    else if (focusedSwimlaneId !== null && filterClosedLaneIds.has(id) && columnFilterLaneIds.has(id)) {
+      setFilterClosedLaneIds((prev) => new Set([...prev].filter((x) => x !== id)));
+    } else toggleCollapsedSwimlane(id);
+  }, [filterOpenedLaneIds, focusedSwimlaneId, filterClosedLaneIds, columnFilterLaneIds, toggleCollapsedSwimlane]);
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -4145,9 +4170,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return new Set(board.swimlanes.filter((s) => !matched.has(s.id) && s.id !== focusedSwimlaneId).map((s) => s.id));
   }, [hideUnmatchedLanes, filteredCardIds, board.cards, board.swimlanes, focusedSwimlaneId]);
   const renderHiddenSwimlaneIds = useMemo(() => {
-    if (laneFilterHiddenIds.size === 0 && !unmatchedLaneIds?.size) return hiddenSwimlaneIds;
-    return new Set([...hiddenSwimlaneIds, ...laneFilterHiddenIds, ...(unmatchedLaneIds ?? [])]);
-  }, [hiddenSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds]);
+    if (columnFilterLaneIds.size === 0 && laneFilterHiddenIds.size === 0 && !unmatchedLaneIds?.size) return hiddenSwimlaneIds;
+    return new Set([...hiddenSwimlaneIds, ...laneFilterHiddenIds, ...(unmatchedLaneIds ?? [])].filter((id) => !columnFilterLaneIds.has(id)));
+  }, [hiddenSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds, columnFilterLaneIds]);
   // #2926 — "Showing X of N": X is the cards drawn after the chip and the Filters (archived excluded,
   // like N; cards in lanes the lane rules or View hide are not drawn, so not counted; collapsed lanes still draw squares,
   // and a column hidden through View or collapsed still draws its count in each lane, so both are counted); null with no chip and no filter, when the count text reads the whole board instead.
@@ -4207,7 +4232,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // panel (chip line, Show all cards) is the right recovery, not "No lanes match" with only Clear lane filters.
   const unmatchedCompletesLanes = (filteredCardIds?.size ?? 0) > 0;
   const laneHiddenByRulesOrUnmatched = (id: number) =>
-    laneFilterHiddenIds.has(id) || (unmatchedCompletesLanes && (unmatchedLaneIds?.has(id) ?? false));
+    !columnFilterLaneIds.has(id) && (laneFilterHiddenIds.has(id) || (unmatchedCompletesLanes && (unmatchedLaneIds?.has(id) ?? false)));
   const allLanesFilteredOut = board.swimlanes.length > 0 && laneFilterHiddenIds.size > 0
     && board.swimlanes.every((s) => laneHiddenByRulesOrUnmatched(s.id));
   const hiddenLaneTotal = board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).length;
@@ -4215,7 +4240,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const hiddenLaneIdSet = useMemo(
     () => new Set(board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).map((s) => s.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- laneHiddenByRulesOrUnmatched is rebuilt each render from these inputs
-    [board.swimlanes, laneFilterHiddenIds, unmatchedLaneIds, unmatchedCompletesLanes],
+    [board.swimlanes, laneFilterHiddenIds, unmatchedLaneIds, unmatchedCompletesLanes, columnFilterLaneIds],
   );
   const cardFilterLabels = useMemo(
     () => boardOrderFilterLabels(buildFilterChips(board, effectiveFilters, () => {}, userDateFormat), effectiveFilters.parentFilter),
@@ -4247,13 +4272,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!column) return;
     const laneOrder = new Map(renderedLanes.map((l, i) => [l.id, i]));
     const matches = board.cards
-      .filter((c) => filteredCardIds.has(c.id) && laneOrder.has(c.swimlane) && (focusedSwimlaneId === null || c.swimlane === focusedSwimlaneId))
+      .filter((c) => filteredCardIds.has(c.id) && laneOrder.has(c.swimlane))
       .sort((a, b) => laneOrder.get(a.swimlane)! - laneOrder.get(b.swimlane)! || cardSubColumnIndex(a, column) - cardSubColumnIndex(b, column) || a.position - b.position);
-    const first = matches.find((c) => !collapsedSwimlaneIds.has(c.swimlane)) ?? matches[0];
+    // Under Focus the focused lane's match comes first.
+    const first = matches.find((c) => c.swimlane === focusedSwimlaneId)
+      ?? matches.find((c) => !shownCollapsedSwimlaneIds.has(c.swimlane)) ?? matches[0];
     if (!first) return;
-    if (collapsedSwimlaneIds.has(first.swimlane)) toggleCollapsedSwimlane(first.swimlane);
+    if (shownCollapsedSwimlaneIds.has(first.swimlane)) toggleShownSwimlane(first.swimlane);
     setReveal({ cardId: first.id });
-  }, [activeColumnFilter, filteredCardIds, board.columns, board.cards, renderedLanes, collapsedSwimlaneIds, toggleCollapsedSwimlane, focusedSwimlaneId]);
+  }, [activeColumnFilter, filteredCardIds, board.columns, board.cards, renderedLanes, shownCollapsedSwimlaneIds, toggleShownSwimlane, focusedSwimlaneId]);
   useEffect(() => {
     if (!reveal) return;
     const at = `[data-card-id="${reveal.cardId}"]`;
@@ -4284,13 +4311,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         ...laneStatusCounts(cards, board.columns),
         // Only while a card filter or quick filter is on: then a lane none of whose cards match says so.
         noMatch: filteredCardIds !== null && !cards.some((c) => filteredCardIds.has(c.id)),
-        collapsed: collapsedSwimlaneIds.has(s.id),
+        collapsed: shownCollapsedSwimlaneIds.has(s.id),
         // #3124: the Lanes menu draws each lane's color dot and card count.
         color: s.color,
         cardCount: cards.length,
       };
     });
-  }, [laneJumpShown, renderedLanes, board.cards, board.columns, filteredCardIds, collapsedSwimlaneIds]);
+  }, [laneJumpShown, renderedLanes, board.cards, board.columns, filteredCardIds, shownCollapsedSwimlaneIds]);
   const laneJumpEntriesRef = useRef(laneJumpEntries);
   laneJumpEntriesRef.current = laneJumpEntries;
   // The lane the board is on: the one holding focus, else the first whose row reaches below the stuck column headers.
@@ -4373,8 +4400,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
-    () => [...collapsedSwimlaneIds].filter((id) => !laneFilterHiddenIds.has(id) && !(unmatchedLaneIds?.has(id) ?? false)).length,
-    [collapsedSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds],
+    () => [...shownCollapsedSwimlaneIds].filter((id) => columnFilterLaneIds.has(id) || (!laneFilterHiddenIds.has(id) && !(unmatchedLaneIds?.has(id) ?? false))).length,
+    [shownCollapsedSwimlaneIds, columnFilterLaneIds, laneFilterHiddenIds, unmatchedLaneIds],
   );
   const noCardMatch = !allLanesFilteredOut && board.cards.length > 0 && filteredCardIds !== null && filteredCardIds.size === 0;
   const activeFilterCount = countActiveFilters(effectiveFilters);
@@ -4707,15 +4734,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setPhoneAddRequest({ columnId, swimlaneId, nonce: Date.now() });
       return;
     }
-    if (collapsedSwimlaneIds.has(swimlaneId)) {
-      toggleCollapsedSwimlane(swimlaneId);
+    if (shownCollapsedSwimlaneIds.has(swimlaneId)) {
+      toggleShownSwimlane(swimlaneId);
       setPendingAddCard({ columnId, swimlaneId });
       return;
     }
     dispatchAddCard(columnId, swimlaneId);
-  }, [isPhone, collapsedSwimlaneIds, toggleCollapsedSwimlane, dispatchAddCard]);
+  }, [isPhone, shownCollapsedSwimlaneIds, toggleShownSwimlane, dispatchAddCard]);
   useEffect(() => {
-    if (!pendingAddCard || collapsedSwimlaneIds.has(pendingAddCard.swimlaneId)) return;
+    if (!pendingAddCard || shownCollapsedSwimlaneIds.has(pendingAddCard.swimlaneId)) return;
     const { columnId, swimlaneId } = pendingAddCard;
     // Cells commit with the expand render, so the first try normally lands; one frame of grace
     // covers a lane that mounts its cells a tick later.
@@ -4728,13 +4755,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setPendingAddCard(null);
     });
     return () => cancelAnimationFrame(raf);
-  }, [pendingAddCard, collapsedSwimlaneIds, dispatchAddCard]);
+  }, [pendingAddCard, shownCollapsedSwimlaneIds, dispatchAddCard]);
   // Lanes the header "+" can target, in board order (lanes hidden by the user or a lane filter have no cells).
   const addCardLanes = useMemo(
     () => board.swimlanes
       .filter((s) => !renderHiddenSwimlaneIds.has(s.id))
-      .map((s) => ({ id: s.id, name: s.name, color: s.color, collapsed: collapsedSwimlaneIds.has(s.id) })),
-    [board.swimlanes, renderHiddenSwimlaneIds, collapsedSwimlaneIds],
+      .map((s) => ({ id: s.id, name: s.name, color: s.color, collapsed: shownCollapsedSwimlaneIds.has(s.id) })),
+    [board.swimlanes, renderHiddenSwimlaneIds, shownCollapsedSwimlaneIds],
   );
 
   const noMatchPanel = noCardMatch ? (
@@ -4823,7 +4850,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     for (const card of board.cards) {
       if (card.archived_at || (filteredCardIds !== null && !filteredCardIds.has(card.id))) continue;
       // A card in a collapsed or hidden swimlane is not drawn, so a tip under its column would point at nothing.
-      if (collapsedSwimlaneIds.has(card.swimlane) || renderHiddenSwimlaneIds.has(card.swimlane)) continue;
+      if (shownCollapsedSwimlaneIds.has(card.swimlane) || renderHiddenSwimlaneIds.has(card.swimlane)) continue;
       // The child tip promises a done count and a Children tab list, which a hidden rollup does not give.
       if (card.children_rollup?.visible && card.children_rollup.total > 0) childCardColumnIds.add(card.column);
       if (!cardSections.dimensions || dimensionsByColumn.has(card.column)) continue;
@@ -4832,7 +4859,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (names.length > 0) dimensionsByColumn.set(card.column, names);
     }
     return { dimensionsByColumn, childCardColumnIds };
-  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, collapsedSwimlaneIds, renderHiddenSwimlaneIds]);
+  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, shownCollapsedSwimlaneIds, renderHiddenSwimlaneIds]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -4900,8 +4927,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const firstMeetUpgrade = firstMeet.message?.kind === "upgrade" ? firstMeet.message : null;
   // What the board draws with a face, for Previous / Next in the card sheet (#2905): the same hidden / collapsed state the grid renders from.
   const cardStepDrawn = useMemo(
-    () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: collapsedSwimlaneIds, showSubColumns }),
-    [hiddenColumnIds, collapsedColumnIds, collapsedSwimlaneIds, showSubColumns],
+    () => ({ hiddenColumnIds, collapsedColumnIds, collapsedLaneIds: shownCollapsedSwimlaneIds, showSubColumns }),
+    [hiddenColumnIds, collapsedColumnIds, shownCollapsedSwimlaneIds, showSubColumns],
   );
   // Keys on a focused board card (#3139): the arrows, Home and End move focus to another card
   // (`boardCardNavTarget`), and V opens the card actions menu at Move to…. One handler on the
@@ -6852,7 +6879,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               canEdit={canEdit}
               canModifyOthers={canModifyOthers}
               filteredCardIds={filteredCardIds}
-              collapsedSwimlaneIds={collapsedSwimlaneIds}
+              collapsedSwimlaneIds={shownCollapsedSwimlaneIds}
               showSubColumns={showSubColumns}
               commitmentColumnId={commitmentColumnId}
               commitmentInProgress={commitmentInProgress}
@@ -6865,7 +6892,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               unmetFilterColumnId={activeColumnFilter?.kind === "entry" ? activeColumnFilter.columnId : null}
               reveal={reveal}
               showColumnRules={columnRules.show}
-              onToggleSwimlane={toggleCollapsedSwimlane}
+              onToggleSwimlane={toggleShownSwimlane}
               selectedCardIds={selectedCardIds}
               highlightedCardId={highlightedCardId}
               currentCardId={selectedCard?.id ?? peekCardId}
@@ -7153,8 +7180,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onSwimlaneUpdated={handleLocalSwimlaneUpdated}
                       onSwimlaneDeleted={onSwimlaneDeleted}
                       // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
-                      collapsed={collapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
-                      onToggleCollapse={() => toggleCollapsedSwimlane(swimlane.id)}
+                      collapsed={shownCollapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
+                      onToggleCollapse={() => toggleShownSwimlane(swimlane.id)}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
                       childrenAction={childrenModeAvailable ? { inProgress: childrenLaneCounts.get(swimlane.id) ?? null, onOpen: () => openChildrenLane(swimlane.id) } : undefined}
@@ -7528,7 +7555,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             cards: board.cards,
             hiddenColumnIds,
             collapsedColumnIds,
-            collapsedLaneIds: collapsedSwimlaneIds,
+            collapsedLaneIds: shownCollapsedSwimlaneIds,
           })}
           // Demo refuses comments (#1179): its comment box is drawn disabled, so the tour does not point at it.
           canComment={roleCanComment(board.current_user_role) && !demoMode}

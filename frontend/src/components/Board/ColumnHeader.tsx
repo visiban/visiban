@@ -788,7 +788,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 </>
               );
               // #3652: with cards to show, the mark is a button. It stays 16px in the row (the name keeps its
-              // room); a coarse pointer's 44px target is a pseudo-element, so no height or width is added.
+              // room); a coarse pointer's 44px target is a pseudo-element, so no height or width is added. It ends
+              // in the 4px gap before "+" (which paints above it), so it grows leftward.
               return entryUnmet > 0 && onShowColumnUnmet ? (
                 <button
                   type="button"
@@ -800,7 +801,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                   aria-pressed={unmetFilterOn}
                   onClick={(e) => { e.stopPropagation(); onShowColumnUnmet(); }}
                   onDoubleClick={(e) => e.stopPropagation()}
-                  className={`${cls} cursor-pointer hover:ring-2 hover:ring-warning-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-4 [@media(pointer:coarse)]:before:content-['']`}
+                  className={`${cls} cursor-pointer hover:ring-2 hover:ring-warning-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-4 [@media(pointer:coarse)]:before:w-11 [@media(pointer:coarse)]:before:right-[-5px] [@media(pointer:coarse)]:before:content-['']`}
                 >
                   {mark}
                 </button>

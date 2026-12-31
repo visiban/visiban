@@ -58,14 +58,29 @@ test.describe('column unmet entry filter (#3652)', () => {
       await marker.scrollIntoViewIfNeeded()
       const box = (await marker.boundingBox())!
       expect(box.width).toBeCloseTo(16, 0)
-      // 20px above, below and left of the center still lands on the marker.
-      const hits = await marker.evaluate((el) => {
+      // The target, measured by what a touch lands on: 44px wide and tall, ending before "+".
+      const size = await marker.evaluate((el) => {
         const r = el.getBoundingClientRect()
-        const x = r.x + r.width / 2
-        const y = r.y + r.height / 2
-        return [[x, y - 20], [x, y + 20], [x - 20, y]].map(([px, py]) => el.contains(document.elementFromPoint(px, py)))
+        const cx = r.x + r.width / 2
+        const cy = r.y + r.height / 2
+        const hit = (x: number, y: number) => el.contains(document.elementFromPoint(x, y))
+        const run = (dx: number, dy: number) => {
+          let n = 0
+          while (n < 80 && hit(cx + dx * (n + 1), cy + dy * (n + 1))) n++
+          return n
+        }
+        return { width: run(-1, 0) + run(1, 0) + 1, height: run(0, -1) + run(0, 1) + 1 }
       })
-      expect(hits).toEqual([true, true, true])
+      expect(size.width).toBeGreaterThanOrEqual(44)
+      expect(size.height).toBeGreaterThanOrEqual(44)
+      // "+" keeps its own 44px box, its left edge included.
+      const plus = page.getByRole('button', { name: 'Add card to Commit', exact: true })
+      const plusBox = (await plus.boundingBox())!
+      expect(plusBox.width).toBeGreaterThanOrEqual(44)
+      expect(await plus.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x + 1, r.y + r.height / 2))
+      })).toBe(true)
     })
   })
 

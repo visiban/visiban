@@ -175,6 +175,7 @@ The board shows which cards don't meet their column's requirements, computed in 
     - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on. Without the glyph, its stale-card count can take the slot.
     - For everyone else the tooltip and screen-reader detail follow the same rule.
     - While cards in the column are unmet, the marker is a button for every role. Select it to show only that column's unmet cards, including ones your other filters hid. The first one is scrolled into view, and its swimlane is expanded if every match is in a collapsed one.
+    - A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
     - An **Unmet entry in Commit** chip appears in the toolbar. Its × or Escape clears it, and so does selecting the marker again. It also clears itself when the last unmet card is fixed, or the column is deleted.
     - Only one column filter is on at a time: it replaces a stale-card filter, and the reverse. It is not part of the URL or a saved filter, and it is held while Children, Matrix or Relations is shown.
     - On a phone, the column header shows **1 unmet**, which opens the same filter and switches to the sub-column that holds the first match.
