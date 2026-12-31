@@ -984,8 +984,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         account (``social_connect.stash_pending_connect``). The pending invite
         token (``PENDING_INVITE_SESSION_KEY``) is left in the session here.
         The next provider start replaces it with the one that start carries
-        (``set_pending_invite``): the SPA keeps the invite in the tab and sends
-        it again from the login page, so it survives that detour.
+        (``set_pending_invite``): a provider or Create account button on an invite
+        page keeps the invite in the tab, and the login page sends it again, so
+        it survives that detour.
         """
         from .social_connect import find_accounts_for_email, stash_pending_connect
 

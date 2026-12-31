@@ -174,7 +174,8 @@ export default function LoginPage({ onLogin }: Props) {
     setError(null);
     setOauthError(null);
     setDemoError(null);
-    // JoinPage's provider buttons keep a group or board invite as pendingJoinToken only.
+    // "I already have an account" on the invite page keeps a group or board invite as
+    // pendingJoinToken only, and comes here without a page load.
     const inviteToken = sessionStorage.getItem("invite_token") || sessionStorage.getItem("pendingJoinToken");
     providerStart.start(provider, inviteToken || undefined);
   };

@@ -223,6 +223,9 @@ export default function JoinPage({ user }: Props) {
     sessionStorage.setItem("returnTo", `/join/${token}`);
     // The backend keeps the token for an OAuth sign-up on an invite-only
     // site (#1445); an existing account signing in never reads it.
+    // Returning from the provider loads the page again, and the signed-out answer on that load
+    // clears pendingJoinToken. This copy stays, so a second try still carries the invite.
+    sessionStorage.setItem("invite_token", token!);
     providerStart.start(provider, token);
   };
 

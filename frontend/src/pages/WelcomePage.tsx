@@ -105,6 +105,7 @@ export default function WelcomePage({ onLogin }: { onLogin: (user: User) => void
         // Whoever signs in after an expiry may be someone else on a shared browser, so the invite or
         // link this person brought (kept until now by useAuth) must not pass to them.
         sessionStorage.removeItem("pendingJoinToken");
+        sessionStorage.removeItem("invite_token");
         sessionStorage.removeItem(RETURN_TO_KEY);
         setView({ kind: "expired" });
       }
