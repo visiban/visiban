@@ -15,14 +15,18 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.utils.dateparse import parse_datetime
-from allauth.account import app_settings as allauth_account_settings
 from allauth.account.adapter import get_adapter
-from allauth.account.app_settings import EMAIL_VERIFICATION, EmailVerificationMethod
 from allauth.account.views import EmailView as AllauthEmailView
 from allauth.account.views import SignupView as AllauthSignupView
 from dj_rest_auth.registration.views import RegisterView
 from dj_rest_auth.registration.views import VerifyEmailView as DjRestAuthVerifyEmailView
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    PolymorphicProxySerializer,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers
 from dj_rest_auth.views import LoginView as DjRestAuthLoginView
 from dj_rest_auth.views import PasswordResetView as DjRestAuthPasswordResetView
@@ -49,6 +53,7 @@ from visiban.exceptions import INVALID_QUERY_PARAM_SCHEMA
 from visiban.request_shape import query_text, require_json_object
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
+from .email_confirmation import effective_email_verification
 from .permissions import TokenHasScope
 from .models import (
     PAT_DEFAULT_SCOPES,
@@ -1995,12 +2000,11 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     not subclass, so it never applies to this subclass. Without the override
     below, the generated schema documents the 201 response using
     REGISTER_SERIALIZER's request-only fields (username/email/password1/
-    password2) instead of the real body. Mirrors RestAuthRegisterView's own
-    branching on RegisterView.get_response_data(): EMAIL_VERIFICATION ==
-    MANDATORY returns {"detail": ...}; otherwise (Visiban pins
-    REST_AUTH["USE_JWT"] = False with the default TOKEN_MODEL) the real
-    runtime response is {"key": "<token>"} — confirmed against a live
-    request, matching ThrottledLoginView's fix above.
+    password2) instead of the real body. RegisterView.get_response_data()
+    returns {"detail": ...} when email confirmation is required; otherwise
+    (Visiban pins REST_AUTH["USE_JWT"] = False with the default TOKEN_MODEL)
+    the real runtime response is {"key": "<token>"}. The schema documents both,
+    because a site admin can change the mode while the server runs (#3647).
     """
 
     # Declared at the class level to override the parent RegisterView (which
@@ -2009,12 +2013,15 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
 
     @extend_schema(
         responses={
-            201: (
-                inline_serializer(
-                    name="InviteRegisterResponse", fields={"detail": serializers.CharField()}
-                )
-                if EMAIL_VERIFICATION == EmailVerificationMethod.MANDATORY
-                else DjRestAuthTokenSerializer
+            201: PolymorphicProxySerializer(
+                component_name="RegistrationResponse",
+                resource_type_field_name=None,
+                serializers=[
+                    DjRestAuthTokenSerializer,
+                    inline_serializer(
+                        name="InviteRegisterResponse", fields={"detail": serializers.CharField()}
+                    ),
+                ],
             ),
         },
     )
@@ -2214,7 +2221,7 @@ class SocialSignupView(APIView):
                 "name": suggested_name(pending),
                 "username": suggested_username(pending),
                 "email": pending.email,
-                "email_verification": EmailVerificationMethod(allauth_account_settings.EMAIL_VERIFICATION).value,
+                "email_verification": effective_email_verification(),
             }).data
         )
 

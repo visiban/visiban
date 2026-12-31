@@ -484,6 +484,31 @@ class SiteSetting(models.Model):
         ),
     )
 
+    # Whether people must confirm their email address before signing in (#3647).
+    # Read it with accounts.email_confirmation, which lets the
+    # EMAIL_VERIFICATION environment variable win. Three states: null is "never
+    # decided", which only a new install has (migration 0053 stores False on an
+    # existing one) and which behaves as False. A write path that does not mean
+    # to decide must leave null alone. Nullable, no index: a zero-downtime AddField.
+    require_email_confirmation = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text=(
+            "Whether people must confirm their email address before signing in. The "
+            "EMAIL_VERIFICATION environment variable wins when set. Null means never decided, "
+            "which behaves as False."
+        ),
+    )
+    # The id of the user who asked for confirmation to be turned on. A plain id
+    # rather than a foreign key: it is a note about a past request, and deleting
+    # that user must neither fail nor touch this row.
+    email_confirmation_requested_by = models.BigIntegerField(
+        null=True,
+        blank=True,
+        help_text="Id of the user who asked to require email confirmation. Set by the server.",
+    )
+
     class Meta:
         db_table = "site_settings"
 

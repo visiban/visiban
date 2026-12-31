@@ -14,6 +14,7 @@ The hooks, settings and seams an enterprise install registers against, and their
 | `extension_urlpatterns` module attribute (`visiban/urls.py`) | Pending-action gate: tells an extension's own routes from OSS routes (`visiban.middleware.oss_gated_view_names`, `accounts.E007`) | ✅ Implemented, **stable (1.0+ compatibility rules)** |
 | `PENDING_ACTION_EXTRA_GATED_PREFIXES` setting (`visiban/settings.py`) | Extension packages that mount their own session-based HTML pages (for example `/sso/`) | ✅ Implemented, **stable** |
 | `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting (`visiban/settings.py`) | Extension views a user with a pending forced change must still reach (for example an SSO callback) | ✅ Implemented, **stable** |
+| Email confirmation mode (`accounts.email_confirmation`) | Any extension code that asks whether email addresses must be confirmed, or fixes the mode from its settings | ✅ Implemented in 1.3, **stable** |
 | `TicketAuthMiddleware` (`accounts/ws_auth.py`) | WebSocket routing, including `enterprise.routing.enterprise_websocket_urlpatterns` | ✅ Implemented, **stable** |
 | `accounts.E001`–`E009`, `accounts.E011` and `accounts.W001`–`W005` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented, **stable IDs** |
 | Enterprise WebSocket routing extension point (`enterprise.routing.enterprise_websocket_urlpatterns`) | All enterprise WebSocket URL registrations | ✅ Implemented in `visiban/asgi.py` |
@@ -80,6 +81,15 @@ The hooks, settings and seams an enterprise install registers against, and their
 - **`PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting:**
     - Tuple of exact resolved view names; each must meet the admission rule in [Authorization entry points](../development/authorization-entry-points.md). Default `()`.
     - Validated by `accounts.E006`; a name that resolves to an OSS-gated view is rejected by `accounts.E007` and ignored at runtime.
+- **Email confirmation mode (`accounts.email_confirmation`, #3647):**
+    - `effective_email_verification() -> str` returns `"mandatory"`, `"optional"` or `"none"`; `email_confirmation_required() -> bool` is true for `mandatory`. Both names, signatures and the three values are stable.
+    - The order is `ACCOUNT_EMAIL_VERIFICATION` when it is not `None`, then the site setting, then `optional`.
+    - **Changed in 1.3:** `settings.ACCOUNT_EMAIL_VERIFICATION` is `None` when `EMAIL_VERIFICATION` is unset or blank. It used to be `"optional"`. An extension that reads the setting directly must call the function instead.
+    - An enterprise settings include may still set `ACCOUNT_EMAIL_VERIFICATION`, and its value wins over the site setting. A value outside the three (or `None`) stops startup.
+    - Don't read allauth's `app_settings.EMAIL_VERIFICATION`: outside a request it answers `mandatory`, without a database query.
+    - Within a request the mode is read once and kept for that request. Outside one, each call queries the database.
+    - The settings include must keep `ALLAUTH_SETTING_GETTER = "accounts.email_confirmation.allauth_setting"`, or chain to it. Without it allauth raises an error on the `None`.
+    - Pinned by `accounts/tests/test_email_confirmation_mode_3647.py`.
 - **`TicketAuthMiddleware`:**
     - Authenticates a WebSocket upgrade from a `?ticket=` parameter.
     - Must be nested *inside* `AuthMiddlewareStack` (`AuthMiddlewareStack(TicketAuthMiddleware(URLRouter(...)))`); see its docstring for why, and [WebSockets](../api/websockets.md) for the handshake.

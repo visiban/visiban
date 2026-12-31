@@ -255,6 +255,7 @@ Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, 
 Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log (the SMTP password) cannot live next to values that always do.
 
 - `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. Both are read on nearly every request through a 60-second cache invalidated on write.
+- *Since 1.3 (#3647)* `SiteSetting.require_email_confirmation` stores whether people must confirm their email address before signing in. It has three states: `NULL` means never decided (a new install) and behaves as `False`. The upgrade stores `False` on an install already in use. `EMAIL_VERIFICATION` wins when set; read the result with `accounts.email_confirmation`. `email_confirmation_requested_by` is a plain user id, not a foreign key.
     - *(1.3+)* Maintenance is in effect when `maintenance_mode` is set (turned on by hand) or `maintenance_scheduled_start_at` has passed; the second is worked out on read, never written back.
     - `maintenance_expected_end_at` is display only.
 - `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.

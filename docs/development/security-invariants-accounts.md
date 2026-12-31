@@ -475,6 +475,19 @@ Why: mail, notices and password resets go to the account email, so that is the
 address the person has to have confirmed. The rule lives in one helper,
 `accounts/sign_in_confirmation.py`, so every route gives the same answer.
 
+Whether confirmation is required has one source too, `accounts/email_confirmation.py`
+(#3647): the `EMAIL_VERIFICATION` environment variable when set, then
+`SiteSetting.require_email_confirmation`, then `optional`.
+
+- Call `email_confirmation_required()` or `effective_email_verification()`. Don't read
+  `settings.ACCOUNT_EMAIL_VERIFICATION` (`None` when the variable is unset) or allauth's
+  `app_settings.EMAIL_VERIFICATION` (`mandatory` outside a request, so that system
+  checks never query the database).
+- allauth and dj-rest-auth follow through `ALLAUTH_SETTING_GETTER`. A request reads the
+  stored value once and keeps it, so a change cannot split one sign-up in two.
+- A mistyped `EMAIL_VERIFICATION` stops startup.
+- `accounts/tests/test_email_confirmation_mode_3647.py` fails on any new raw read.
+
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | REST login, the demo account included | `accounts/views.py` `ThrottledLoginView` | `accounts/serializers.py` `LoginSerializer.validate_email_verification_status` calls `sign_in_needs_confirmation` |

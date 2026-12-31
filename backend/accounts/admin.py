@@ -1116,6 +1116,10 @@ class SiteSettingAdminForm(RowVersionFormMixin, forms.ModelForm):
     class Meta:
         model = SiteSetting
         fields = "__all__"
+        # Not editable here (#3647). A form checkbox has no "never decided", so
+        # any save would turn a null into a decision; keep_unchanged_fields
+        # carries the stored values through instead.
+        exclude = ["require_email_confirmation", "email_confirmation_requested_by"]
         help_texts = {
             "maintenance_mode": (
                 "Turned on by hand: non-admin writes are rejected with 503 and everyone sees the "

@@ -511,11 +511,14 @@ def disconnect_providers_of_unused_account(user) -> None:
     ``none`` an owner may connect a provider before confirming an address, so
     there, and on every account that was used or confirmed, links are kept.
     """
-    from allauth.account import app_settings
     from allauth.account.models import EmailAddress
     from allauth.socialaccount.models import SocialAccount
 
-    if app_settings.EMAIL_VERIFICATION != app_settings.EmailVerificationMethod.MANDATORY:
+    from .email_confirmation import email_confirmation_required
+
+    # Not allauth's app_settings: password commands run this with no request,
+    # where allauth is told "mandatory" and links would be deleted by mistake.
+    if not email_confirmation_required():
         return
     with transaction.atomic():
         # Read from the locked row: *user* may predate a sign-in.

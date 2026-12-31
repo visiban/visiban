@@ -87,6 +87,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - Helm: `backend.settings.csrfCookieDomain`.
 - **`EMAIL_VERIFICATION`:**
     - `optional` sends a verification email but allows login without it, `none` does no verification and works without SMTP, and `mandatory` blocks login until the account's own email address is verified (see [which address must be confirmed](authentication.md#which-address-must-be-confirmed)).
+    - A blank value counts as unset (since 1.3). Any other value stops the server at startup.
     - The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only.
 - **`SECURE_HSTS_SECONDS`:**
     - **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works.
