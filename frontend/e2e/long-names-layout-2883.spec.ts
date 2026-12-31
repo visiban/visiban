@@ -828,3 +828,21 @@ for (const width of WIDTHS) {
     await fits(page.locator('#main-content'))
   })
 }
+
+for (const width of WIDTHS) {
+  test(`filter bar menu rows at ${width}px (#2883)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, { ...ADMIN, custom_field_definitions: [def()] })
+    await expect(page.getByText(CARD.title).first()).toBeVisible()
+    await page.keyboard.press('f')
+    const add = page.getByRole('search', { name: 'Board filters' }).getByRole('button', { name: '+ Custom fields' })
+    await add.scrollIntoViewIfNeeded()
+    // A menu closes when its panel scrolls, so the scroll settles before the click.
+    await add.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await add.click()
+    const box = page.getByRole('checkbox', { name: LONG })
+    await expect(box).toBeVisible()
+    await fits(page.locator('label').filter({ has: box }))
+  })
+}
