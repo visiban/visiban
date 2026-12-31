@@ -251,6 +251,8 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, heig
 
 // #3530: on a notched phone the home-indicator inset is padded once, by the bar; a second pad in the composer
 // above it took the body under 55% of the sheet.
+// The 55% is asserted with insets at 390x844 only. At 360x740 a notched phone with a comment gets
+// about 49%, which is accepted (#3538, owner ruling 2026-12-30).
 test.describe('phone card sheet with a home-indicator inset (#3530)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   for (const demo of [false, true]) {

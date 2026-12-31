@@ -69,7 +69,7 @@ vi.mock('../components/Card/RichTextEditor', () => ({
   default: ({ value }: { value: string }) => <textarea data-testid="rich-text-editor" defaultValue={value} />,
 }))
 
-import { getChecklist, uploadCardAttachment } from '../api/cards'
+import { getCardExtensions, getChecklist, uploadCardAttachment } from '../api/cards'
 
 const alex: User = {
   id: 7, username: 'alex', email: 'a@example.com', first_name: 'Alex', last_name: 'Brown', avatar_url: '',
@@ -521,6 +521,86 @@ describe('Section chip row only on a long card (#3175)', () => {
     } finally {
       globalThis.ResizeObserver = RO
     }
+  })
+})
+
+describe('About heading while the chips show (#3536)', () => {
+  let spies: { mockRestore: () => void }[] = []
+  let fire: () => void = () => {}
+  const RO = globalThis.ResizeObserver
+  // The visible heading row: 44px, plus the section's gap. jsdom has no layout, so it is mocked.
+  const HEADING = 44
+  let content = 1600
+  beforeEach(() => {
+    content = 1600
+    globalThis.ResizeObserver = class { constructor(cb: () => void) { fire = cb } observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    // Hiding the heading takes its row out of the scroll height, as in a browser.
+    spies.push(vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => content - (document.querySelector('[data-testid="card-section-heading-hidden-about"]') ? HEADING : 0)))
+    spies.push(vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600))
+    spies.push(vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.tagName === 'H3' ? HEADING : 0 }))
+  })
+  afterEach(() => { spies.forEach((s) => s.mockRestore()); spies = []; globalThis.ResizeObserver = RO })
+  const chips = () => screen.queryByRole('toolbar', { name: 'Jump to section' })
+  const aboutButton = () => screen.queryByTestId('card-section-toggle-about')
+
+  it('leaves a plain screen-reader heading that still names the section, with nothing to focus', () => {
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(chips()).toBeInTheDocument()
+    expect(aboutButton()).not.toBeInTheDocument()
+    const heading = screen.getByRole('heading', { level: 3, name: 'About' })
+    expect(heading).toHaveClass('sr-only')
+    expect(heading.querySelector('button, [tabindex]')).toBeNull()
+    expect(screen.getByRole('region', { name: 'About' })).toContainElement(heading)
+  })
+
+  it('keeps the visible heading on a short card', () => {
+    content = 400
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(chips()).not.toBeInTheDocument()
+    expect(aboutButton()).toBeInTheDocument()
+  })
+
+  it('does not flip the chip row when the card fits only without the heading', () => {
+    content = 620 // overflows 600 with the heading, fits without it
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(chips()).toBeInTheDocument()
+    act(() => fire())
+    act(() => fire())
+    expect(chips()).toBeInTheDocument()
+    expect(aboutButton()).not.toBeInTheDocument()
+  })
+
+  it('keeps the button while the extension sections have failed, for Retry to hand focus to', async () => {
+    vi.mocked(getCardExtensions).mockRejectedValueOnce(new Error('nope'))
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    const retry = await screen.findByRole('button', { name: /retry/i })
+    expect(chips()).toBeInTheDocument()
+    const button = aboutButton()!
+    expect(button).toBeInTheDocument()
+    fireEvent.click(retry)
+    expect(button).toHaveFocus()
+  })
+
+  it('keeps a collapsed About reopenable, and the heading stays once used', async () => {
+    localStorage.setItem(cardSectionsOpenKey(alex.id), '[]')
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    expect(chips()).toBeInTheDocument()
+    const button = aboutButton()!
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
+    expect(aboutButton()).toBe(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('does not take a focused heading away when the card grows long', () => {
+    content = 400
+    render(<CardDetail {...baseProps()} currentUser={alex} />)
+    const button = aboutButton()!
+    act(() => { button.focus() })
+    content = 1600
+    act(() => fire())
+    expect(chips()).toBeInTheDocument()
+    expect(button).toHaveFocus()
   })
 })
 
