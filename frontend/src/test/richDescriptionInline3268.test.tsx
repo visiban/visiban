@@ -80,7 +80,7 @@ describe("description editor, Link and Image buttons", () => {
     const field = screen.getByRole("textbox", { name: "Link address" });
     await user.type(field, "javascript:alert(1)");
     await user.click(screen.getByRole("button", { name: "Apply" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Links must start with http://, https:// or mailto:");
+    expect(screen.getByText("Links must start with http://, https:// or mailto:")).toHaveAttribute("role", "alert");
     await user.clear(field);
     await user.type(field, "https://x.example{Enter}");
     expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();

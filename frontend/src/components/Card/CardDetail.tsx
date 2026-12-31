@@ -1304,6 +1304,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
   const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  const descriptionFailure = (err: unknown) => `Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`;
   // The field or action the header alert is about, when its next success should clear it (#3508, #3528); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
@@ -1435,6 +1436,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // The sentences of a failed description and weight save, for the header when the Card tab is not open (#3528).
   const [descFailure, setDescFailure] = useState<string | null>(null);
+  const clearDescFailure = useCallback(() => setDescFailure(null), []);
   const [weightFailure, setWeightFailure] = useState<string | null>(null);
   // #3663: the weight a soft limit refused, which who may can raise to anyway.
   const [weightOverrideTo, setWeightOverrideTo] = useState<number | null>(null);
@@ -3781,16 +3783,18 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   hiddenKeys={linkRemoval.hidden}
                   onRemoveFiles={canEditContent && !demoMode ? removeInlineFiles : undefined}
                   onSave={(md) => {
-                    setLocalCard((c) => ({ ...c, description: md }));
+                    // Not shown as saved before it is (#3662): the editor keeps the text until this settles.
                     // void: runSave awaits the passed promise in its own
                     // try/catch and drives descStatus/AutosaveIndicator to
                     // "error" on failure — it never rejects itself.
                     const saved = save({ description: md });
                     void descRunSave(saved);
-                    saved.catch((err: unknown) => setDescFailure(`Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`));
+                    saved.catch((err: unknown) => setDescFailure(descriptionFailure(err)));
                     // The editor removes "Remove file" images only once this resolves (#3309).
                     return saved;
                   }}
+                  describeSaveError={descriptionFailure}
+                  onDraftDropped={clearDescFailure}
                   readOnly={!canEditContent}
                   showActions={canEditContent}
                   // Scoped by user (#3128): a draft kept in this tab is never restored to another account.
@@ -3799,7 +3803,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   minHeight="min-h-32"
                   members={board.members}
                 />
-                <AutosaveIndicator status={descStatus} fadingOut={descFadingOut} />
+                {/* The editor says why a save failed, beside the text it kept (#3662). */}
+                <AutosaveIndicator status={descStatus === "error" ? "idle" : descStatus} fadingOut={descFadingOut} />
               </div>
 
               {/* Priority and Labels side by side in landscape (#3561). */}

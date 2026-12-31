@@ -44,6 +44,27 @@ describe('useLiveCardFields (#3361)', () => {
     expect(localCardRef.current.assignee).toBeNull()
   })
 
+  it('shows the description its own save stored, when only the echo says so (#3662)', () => {
+    const { hook, localCardRef } = setup()
+    act(() => {
+      hook.result.current.noteSent({ description: 'mine' })
+    })
+    // The description is not optimistic: the panel still shows the old one, and the reply never comes.
+    hook.rerender({ live: card({ version: 2, description: 'mine' }) })
+    expect(localCardRef.current.description).toBe('mine')
+  })
+
+  it('does not let the echo of an earlier description save undo a later one (#3662)', () => {
+    const { hook, localCardRef } = setup()
+    act(() => {
+      hook.result.current.noteSent({ description: 'first' })
+      hook.result.current.noteSent({ description: 'second' })
+    })
+    localCardRef.current = card({ version: 3, description: 'second' })
+    hook.rerender({ live: card({ version: 2, description: 'first' }) })
+    expect(localCardRef.current.description).toBe('second')
+  })
+
   it('forgets a refused save, so the same value set by someone else is followed', () => {
     const { hook, localCardRef } = setup()
     act(() => hook.result.current.noteSent({ priority: 'high' })())

@@ -9,7 +9,7 @@ import { ToastContext } from "../contexts/useToast";
 import type { ToastApi } from "../contexts/useToast";
 import {
   STORAGE_FULL_COPY, TEXT_HINT_COPY, UPLOADS_OFF_COPY, VIEW_ONLY_COPY, dragFileCount, fieldName, formatMb, isFileDrag,
-  limitFromRefusal, pasteTarget, readTransfer, routeDrop, routePaste, safePastedUrl, screenshotName,
+  filesToTake, limitFromRefusal, pasteTarget, readTransfer, routeDrop, routePaste, safePastedUrl, screenshotName,
 } from "../components/Card/cardPaste";
 import type { PasteContext, TransferContent } from "../components/Card/cardPaste";
 import { useCardUploads } from "../components/Card/useCardUploads";
@@ -491,5 +491,51 @@ describe("focus never falls to the page (#2895 ux-review)", () => {
     fireEvent.click(screen.getByText("go"));
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss plan.pdf" }));
     expect(home).toHaveBeenCalledTimes(3);
+  });
+});
+
+// #3661: one rule for every paste and drop target. A file beside text of its own is the source's
+// picture of that text, and taking it dropped the words.
+describe("filesToTake: text wins over a file beside it (#3661)", () => {
+  const shot = () => new File(["x"], "a b.png", { type: "image/png" });
+  const transfer = (data: Record<string, string>, files: File[]) =>
+    ({ files, items: [], types: Object.keys(data), getData: (t: string) => data[t] ?? "" }) as unknown as DataTransfer;
+  const SHEET = "<style>td{color:red}</style><table><tr><td>Env</td><td>Owner</td></tr></table>";
+
+  it.each<[string, Record<string, string>, boolean]>([
+    ["a file alone", {}, true],
+    ["a copied image: HTML that holds only the image", { "text/html": '<meta charset="utf-8"><img src="https://x.example/a.png" alt="Chart of sales">' }, true],
+    ["a copied image with its address as the plain text", { "text/html": '<a href="https://x.example"><img src="https://x.example/a.png"></a>', "text/plain": "https://x.example/a.png" }, true],
+    ["a copied image with only its address", { "text/plain": "https://x.example/a.png" }, true],
+    ["a copied file and its name", { "text/plain": "a b.png" }, true],
+    ["a copied file and its path", { "text/plain": "/home/ana/a b.png\r\n" }, true],
+    ["a copied file and its encoded address", { "text/plain": "file:///home/ana/a%20b.png" }, true],
+    ["a copied file on Windows", { "text/plain": "C:\\Users\\ana\\a b.png" }, true],
+    ["HTML that only names the file", { "text/html": "<a href='file:///a%20b.png'>a b.png</a>" }, true],
+    ["spreadsheet cells: tabs, a table and a picture of it", { "text/plain": "Env\tOwner", "text/html": SHEET }, false],
+    ["one spreadsheet cell", { "text/plain": "only", "text/html": "<table><tr><td>only</td></tr></table>" }, false],
+    ["a paragraph and a picture", { "text/plain": "Hello there", "text/html": "<p>Hello there</p>" }, false],
+    ["HTML text with no plain twin", { "text/html": "<p>Hello there</p>" }, false],
+    ["an image with a caption", { "text/html": '<figure><img src="https://x.example/a.png"><figcaption>Sales</figcaption></figure>' }, false],
+    ["plain text that is not the file's name", { "text/plain": "Hello there" }, false],
+    ["the file's name and a line of text", { "text/plain": "a b.png\nHello there" }, false],
+  ])("%s", (_name, data, taken) => {
+    expect(filesToTake(transfer(data, [shot()]))).toHaveLength(taken ? 1 : 0);
+    expect(readTransfer(transfer(data, [shot()])).files).toHaveLength(taken ? 1 : 0);
+  });
+
+  it("takes nothing from nothing, and every file when none is beside text", () => {
+    expect(filesToTake(null)).toEqual([]);
+    expect(filesToTake(transfer({ "text/plain": "Hello" }, []))).toEqual([]);
+    expect(filesToTake(transfer({ "text/plain": "a b.png\nnotes.pdf" }, [shot(), new File(["x"], "notes.pdf")]))).toHaveLength(2);
+  });
+
+  it("pastes spreadsheet cells into a plain field as text, where the picture used to block them", () => {
+    const cells = readTransfer(transfer({ "text/plain": "Env\tOwner", "text/html": SHEET }, [shot()]));
+    const ctx: PasteContext = { canAdd: true, demoMode: false, uploadsOff: false };
+    expect(routePaste(cells, "field", ctx, "Title")).toEqual({ type: "default" });
+    // The Markdown field with uploads off, and the demo: the text is no longer refused for the file.
+    expect(routePaste(cells, "description", { ...ctx, uploadsOff: true, inlineTargets: new Set(["description"]) })).toEqual({ type: "default" });
+    expect(routePaste(cells, "comment", { ...ctx, demoMode: true })).toEqual({ type: "default" });
   });
 });
