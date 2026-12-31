@@ -27,7 +27,7 @@ export interface BoardContextType {
   /** Drops cards whose column or swimlane is not on the board, after a first-open replay (#3339). */
   dropCardsWithoutPlace?: () => void;
   /** `gatesPassed` (#1102): the target sub-column of a gated stage; omitted = server default. `gateReason`: the optional reason for going back. */
-  moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, gateReason?: string, reversesMovement?: number) => Promise<MoveOutcome>;
+  moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, gateReason?: string) => Promise<MoveOutcome>;
   forceMoveCard: (reason?: string) => Promise<MoveOutcome | void>;
   forceMoveCardTo: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
   /** "Fill in and move" (#2571): the refused move again, without force. Optional so test mocks need not provide it. */

@@ -231,7 +231,7 @@ the target swimlane's, on every transport.
 - A **class of service limit** (#1103, ADR 0039) applies as well as the column's WIP limit, never instead of it, and follows the same board flags (off, block, hard). It counts the column's active cards of the card's class, in every swimlane. Only the board's current `class_of_service_field` counts: `boards/services/class_limits.py` `active_class_limits` is the one reader, and a malformed or outdated value is no limit. It is checked when the card enters the column **and when an edit changes the card's class in place**; without the second check a card could enter as one class and be relabeled past the limit. Leaving a class, saving the same class, and a move inside the column are never refused by it. It is reported after the column and the swimlane.
 - Archived cards never count.
 - Board import is exempt by design: it restores a board as exported.
-- A **move back** (#3651) is exempt by design, from hard limits and entry requirements too: a move whose `reverses_movement` names the actor's own latest movement of that card, at most 5 minutes old, and returns the card to exactly the column and swimlane that movement took it from. The client's id is only a claim; the server decides.
+- A **move back** (#3651) is exempt by design, from hard limits and entry requirements too: a move that returns a card to exactly the column and swimlane the actor's own latest movement of it, at most 5 minutes old, took it from. The server reads this from the card's history on every transport; the client asks for nothing and can claim nothing.
 
 Since 1.3 (#1923) a column's **entry requirements** are one more constraint on a forward move across columns, a create and a restore (never a backward move, a lane-only move, a sub-column move or a weight update):
 
@@ -256,7 +256,7 @@ check.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | REST move | `boards/views/cards.py` `CardViewSet.move` | `boards/services/cards.py` `move_card` -> `_move_card_attempt`: `enforce_column_limits` |
-| REST move back (#3651) | `boards/views/cards.py` `CardViewSet.move`, body field `reverses_movement` | `boards/services/cards.py` `_is_move_back`, under the card row lock: when it answers False, the REST move row above applies |
+| Move back (#3651) | Every caller of `move_card` (REST move, MCP `move_card`) | `boards/services/cards.py` `_is_move_back`, under the card row lock, asked only once `enforce_column_limits` has refused, forced or flagged the move: when it answers False, that answer stands |
 | REST create | `boards/views/cards.py` `CardViewSet.create` | `create_card`: `enforce_column_limits(..., swimlane=swimlane, lock=False)` after the column lock, inside the create transaction (a refusal rolls the insert back) |
 | REST Add child (#2208) | `boards/views/cards.py` `CardViewSet.children` (POST) | `create_card`: the same `enforce_column_limits` call as REST create |
 | REST restore | `boards/views/cards.py` `CardViewSet.unarchive` | `unarchive_card`: `enforce_column_limits(..., swimlane=card.swimlane)` under the card lock |
@@ -287,14 +287,19 @@ check.
 - `enforce_column_limits(..., swimlane=target_swimlane, source=(card.column, card.swimlane_id), check_column=column_changed)` runs when the column or the swimlane changes.
 - `force` comes from `?force=true`, authorized by `_require_force`.
 
-**REST move back (#3651):**
+**Move back (#3651):**
 
-- `_is_move_back` reads the card's latest `CardMovement` and compares it with the id sent. A missing or unknown id, another card's or person's movement, an older one, an import row, an archive event, a null mover, column or swimlane, a card that has changed cell or sub-column since, another target, a card whose weight went up or whose class changed since, or a movement older than `MOVE_BACK_WINDOW` answers False, so every limit applies.
-- The move it allows is marked `Moved back` in `CardMovement.notes`, and a marked movement cannot be reversed in turn. No API writes `notes`; an imported marker only withholds the exemption.
-- Accepted consequence: a place filled while the card was away is not taken back, so several cards moved out, replaced and moved back within the window can leave a column that many cards over a hard limit.
-- It skips only `enforce_column_limits`. Role, assignment, OCC, locks and gates run as on any move, and no `CardOverride` is written.
-- MCP `move_card` has no `reverses_movement` argument.
+- `_is_move_back` reads the card's latest `CardMovement`. No movement, another person's, an import row, an archive event, a null mover, column or swimlane, a card that has changed cell or sub-column since, another target, a card whose weight went up or whose class changed since, or a movement older than `MOVE_BACK_WINDOW` answers False, so every limit applies.
+- Only the refusals listed in `_LIMIT_REFUSALS` can be passed. A new kind of limit error is refused to a move back too until it is added there.
+- A move it lets in is marked `Moved back` in `CardMovement.notes`, and a marked movement cannot be reversed in turn. No API writes `notes`; an imported marker only withholds the exemption.
+- Role, assignment, OCC, locks and gates run as on any move, and no `CardOverride` is written, with `force` or without.
+- The web app predicts the answer for its own moves (`frontend/src/utils/ownMoves.ts`), so it does not mark or hold back such a move. That is display only.
 - Tests: `boards/tests/test_move_back_3651.py`.
+
+Accepted consequences:
+
+- A place filled while the card was away is not taken back, so several cards moved out, replaced and moved back within the window can leave a column that many cards over a hard limit. This can be repeated: each round needs a new move out and a new card in the freed place, and every step is in the history.
+- A weight raised in the Django admin writes no weight activity, so the "got heavier" check misses it. Only staff can do this.
 
 **REST create:** the `enforce_column_limits` call takes `lock=False`, after the column lock.
 

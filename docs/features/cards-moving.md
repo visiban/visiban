@@ -21,6 +21,7 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 | **Will refuse unless overridden: needs Design link** / **2 unmet, can override** | A Block rule you could override |
 
 - Each reason has a warning icon, or a blocked icon for a hard limit no one can override.
+- The place you just moved the card from is not marked, even when it is full: [you can put the card back](board-column-limits.md#putting-a-card-back) for a few minutes.
 - Cells that would only warn are not marked. Hovering a marked cell shows the full reason; the cell's tooltip and screen readers hear every missing field.
 - With the keyboard, the pickup announcement says how many will refuse and names every missing field, for example "Card 'Logo lockup' picked up. Review will refuse it: needs Design link." or "Card 'Fix login' picked up. 2 columns will refuse it. Unmet: Design link, Estimate."
 - This is a prediction: the board still checks the move when you drop, and a refusal gives the usual message.

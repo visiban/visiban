@@ -27,7 +27,6 @@ Members get `400` with `{"detail": "Request body must be a JSON object."}` for s
 | `swimlane_id` | | ID of the destination swimlane (must belong to this board). *Optional since 1.3* |
 | `position` | | Target position within the destination cell (0-based, default: `0`) |
 | `version` | | Optimistic concurrency token |
-| `reverses_movement` | | `movement.id` of the move this one [takes back](#taking-back-a-move). *Since 1.3* |
 
 On a column with sub-columns, the move also accepts `gates_passed` and, for a move back, an optional `gate_reason`; see [Move: `gates_passed`](card-stages.md#move-gates_passed).
 
@@ -88,7 +87,7 @@ The example shows only two fields of `card`; the response carries the whole card
 | `moved_by` | object | User who performed the move — `{ id, username, display_name, avatar_url }` |
 | `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
 | `imported_from_username` | string / null | *Since 1.2.* Always `null` here |
-| `notes` | string | Optional notes recorded at move time (empty string by default). *Since 1.3*, `"Moved back"` on a move that [took back](#taking-back-a-move) the one before it |
+| `notes` | string | Optional notes recorded at move time (empty string by default). *Since 1.3*, `"Moved back"` on a move let in past a limit because it [took back](#taking-back-a-move) the one before it |
 | `card_deleted` | boolean | *Added in 1.3*. `true` when the card was hard-deleted |
 
 Limits and exceptions:
@@ -154,27 +153,22 @@ or `hard`.
 
 > **Added in 1.3**
 
-A card you just moved out of a full column can go straight back. Send the `movement.id` from the first move's response as `reverses_movement`:
+A card you just moved out of a full column can go straight back. Send an ordinary move to the column and swimlane it came from; there is no field to set. When it takes back your own last move of the card, no WIP, weight, swimlane or class limit and no entry requirement refuses it, also in hard mode. It needs no `force` and records no override.
 
-```json
-{ "column_id": 2, "swimlane_id": 1, "position": 0, "reverses_movement": 42 }
-```
+The server decides from the card's history. All of these must hold:
 
-The move then checks no WIP, weight, swimlane or class limit and no entry requirement, also in hard mode. It needs no `force` and records no override. The server allows this only when all of these hold:
-
-- the movement is this card's latest one, and you made it;
-- it was made within the last 5 minutes;
+- you made the card's latest movement, within the last 5 minutes;
 - the card is still in the column, swimlane and sub-column that movement put it in;
-- `column_id` and `swimlane_id` are the ones it came from;
+- the move returns it to exactly the column and swimlane it came from (any position, any sub-column);
 - the card's weight has not gone up, and its class of service has not changed, since that movement;
-- that movement was not itself a move taken back this way.
+- that movement was not itself let in past a limit this way.
 
 **Yes, but:**
 
-- **When one of them fails,** the move is an ordinary one and every limit applies. The response does not say which condition failed, or whether the id exists.
-- **Everything else is unchanged:** the role and ownership gates, `version`, `gates_passed`, the history entry (its `notes` is `"Moved back"`) and the `card.moved` event.
-- **A value that is not an integer** returns `400` with `{"code": "invalid_reverses_movement", "detail": "reverses_movement must be an integer."}`.
-- **MCP:** `move_card` does not take this field.
+- **When one of them fails,** the move is an ordinary one: every limit applies, with the usual `409`.
+- **Everything else is unchanged:** the role and ownership gates, `version`, `gates_passed`, the history entry and the `card.moved` event.
+- **`notes`** on the movement is `"Moved back"` only when a limit or entry requirement would otherwise have stopped or flagged the move. With room in the column it is an ordinary move.
+- **MCP:** `move_card` follows the same rule.
 
 #### WIP / weight limit enforcement
 

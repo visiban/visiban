@@ -126,8 +126,8 @@ same column, moves between sub-columns of a column, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
-They are also not checked when you use **Move back** on the
-[warning that a card left a column early](sub-columns.md#sub-columns-and-tracks),
+They also do not apply when you
+[put back a card you just moved](board-column-limits.md#putting-a-card-back),
 even when that column is to the right or **Hard**: the card returns to where it
 was a moment ago.
 

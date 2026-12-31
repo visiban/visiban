@@ -1887,30 +1887,6 @@ describe('useBoard', () => {
     expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ gates_passed: 0, gate_reason: 'Rework' })
   })
 
-  it('sends reverses_movement only for a move back, and returns the id of the movement it wrote (#3651)', async () => {
-    const board = makeBoard()
-    mockGetBoardFull.mockResolvedValue(board)
-    const { result } = renderHook(() => useBoard())
-    await waitFor(() => expect(result.current.board).not.toBeNull())
-    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], column: 11 }, movement: { id: 77 } })
-    await act(async () => { expect(await result.current.moveCard(100, 11, 20, 0)).toEqual({ ok: true, movementId: 77 }) })
-    expect(mockMoveCard.mock.lastCall![2]).not.toHaveProperty('reverses_movement')
-    await act(async () => { expect(await result.current.forceMoveCardTo(100, 11, 20, 0)).toEqual({ ok: true, movementId: 77 }) })
-    await act(async () => { await result.current.moveCard(100, 10, 20, 0, undefined, undefined, 77) })
-    expect(mockMoveCard.mock.lastCall![2]).toMatchObject({ column_id: 10, reverses_movement: 77 })
-
-    // Refused after all (the window passed): Move anyway replays it as an ordinary forced move.
-    mockMoveCard.mockRejectedValueOnce({
-      response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'In Progress', current_count: 3, wip_limit: 3 } },
-    })
-    await act(async () => { await result.current.moveCard(100, 11, 20, 0, undefined, undefined, 77) })
-    expect(result.current.pendingMoveCardId).toBe(100)
-    mockMoveCard.mockResolvedValue({ card: { ...board.cards[0], column: 11 } })
-    await act(async () => { await result.current.forceMoveCard('Hotfix') })
-    expect(mockMoveCard.mock.lastCall![2]).not.toHaveProperty('reverses_movement')
-    expect(mockMoveCard.mock.lastCall![3]).toBe(true)
-  })
-
   it('forceMoveCard rolls back and surfaces a generic move_failed when the retry fails with an unknown code', async () => {
     const board = makeBoard()
     mockGetBoardFull.mockResolvedValue(board)

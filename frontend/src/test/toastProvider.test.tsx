@@ -288,6 +288,68 @@ describe('ToastProvider — timing (#2060)', () => {
     hidden.mockRestore()
   })
 
+  describe('maxAgeMs (#3651): a hard end no pause moves', () => {
+    const AGE = 4.5 * 60_000
+    const leave = (title: string, extra = {}) => act(() => {
+      api.notify({ key: 'leave', variant: 'warning', title, maxAgeMs: AGE, action: { label: 'Move back', undo: true, onAction: () => undefined }, ...extra })
+    })
+    let hidden: ReturnType<typeof vi.spyOn>
+    const visibility = (value: boolean) => act(() => {
+      hidden.mockReturnValue(value)
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    beforeEach(() => { hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false) })
+    afterEach(() => { hidden.mockRestore() })
+
+    it('dismisses the toast in a hidden tab once it is too old, not before', () => {
+      setup()
+      leave('Left early')
+      visibility(true)
+      advance(AGE - 1)
+      expect(within(region()).getByText('Left early')).toBeInTheDocument()
+      advance(1)
+      expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull()
+    })
+
+    it('starts again for a newer toast with the same key, and stops for one without an end', () => {
+      setup()
+      leave('First')
+      visibility(true)
+      advance(AGE - 1000)
+      leave('Second')
+      advance(1000)
+      expect(within(region()).getByText('Second')).toBeInTheDocument()
+      advance(AGE - 1000)
+      expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull()
+      leave('Third')
+      leave('Answer', { maxAgeMs: undefined })
+      advance(AGE * 2)
+      expect(within(region()).getByText('Answer')).toBeInTheDocument()
+    })
+
+    it('goes as the tab comes back when the browser held the timer', () => {
+      setup()
+      leave('Left early')
+      visibility(true)
+      vi.setSystemTime(Date.now() + AGE) // the clock moved on, no timer ran
+      expect(within(region()).getByText('Left early')).toBeInTheDocument()
+      visibility(false)
+      expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull()
+    })
+
+    it('leaves no timer behind on dismiss or unmount', () => {
+      const view = setup()
+      leave('Dismissed')
+      act(() => { api.dismiss('leave') })
+      expect(vi.getTimerCount()).toBeLessThanOrEqual(1) // the announcer's own flush
+      tick()
+      expect(vi.getTimerCount()).toBe(0)
+      leave('Unmounted')
+      view.unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
   it('freezes the timer while an action is pending and shows its progress label', async () => {
     setup()
     let resolve: () => void = () => {}

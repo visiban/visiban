@@ -1,6 +1,7 @@
 import type { Card, Column, CustomFieldDefinition, SubColumn, Swimlane } from "../types";
 import { activityActorName } from "../types";
 import type { ToastInput } from "./toastQueue";
+import { MOVE_BACK_OFFER_MS } from "./ownMoves";
 import { ownResolution } from "./choiceResolution";
 
 /**
@@ -142,7 +143,8 @@ export function notifyLeaveWarning<T extends Pick<Card, "gates_passed" | "column
   // Only for a one-card move: the title names no card, so in a bulk move it could not say which goes back.
   if (moveBack && cards.length === 1 && left.length === 1) {
     // `undo` gives the 12 s life and the 5 s guard: the toast holds the only one-click way back.
-    notify({ ...base, action: { label: "Move back", pendingLabel: "Moving back…", undo: true, onAction: () => moveBack(left[0], toColumnId) } });
+    // `maxAgeMs` (#3651): the server takes a move back only for a few minutes, and hover or a hidden tab pauses the 12 s.
+    notify({ ...base, maxAgeMs: MOVE_BACK_OFFER_MS, action: { label: "Move back", pendingLabel: "Moving back…", undo: true, onAction: () => moveBack(left[0], toColumnId) } });
   } else {
     notify({ ...base, durationMs: 6000 });
   }

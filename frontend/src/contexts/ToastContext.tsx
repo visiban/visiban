@@ -55,6 +55,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   /** Auto-dismiss deadline per toast id; cleared to restart the full delay. */
   const deadlines = useRef(new Map<number, number>());
   const guardTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  /** Toasts with a `maxAgeMs`: the wall-clock end and the timer that keeps it (#3651). */
+  const expiries = useRef(new Map<number, { at: number; timer: ReturnType<typeof setTimeout> }>());
   const pendingAnnouncements = useRef<{ polite: string[]; assertive: string[] }>({ polite: [], assertive: [] });
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
@@ -76,12 +78,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, 0);
   }, []);
 
+  const clearExpiry = useCallback((id: number) => {
+    clearTimeout(expiries.current.get(id)?.timer);
+    expiries.current.delete(id);
+  }, []);
+
   const clearTimers = useCallback((id: number) => {
     deadlines.current.delete(id);
+    clearExpiry(id);
     const g = guardTimers.current.get(id);
     if (g !== undefined) clearTimeout(g);
     guardTimers.current.delete(id);
-  }, []);
+  }, [clearExpiry]);
 
   // Declared before `commit` uses it through the ref below.
   const releaseRef = useRef<(id: number) => void>(() => {});
@@ -165,8 +173,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     // A replacement keeps the id of the toast it replaces.
     const existing = input.key === undefined ? undefined : [...visible, ...queued].find((t) => t.key === input.key);
     commit(addToast(stateRef.current, rec));
-    return existing?.id ?? rec.id;
-  }, [commit]);
+    const id = existing?.id ?? rec.id;
+    clearExpiry(id);
+    if (input.maxAgeMs !== undefined) {
+      expiries.current.set(id, { at: Date.now() + input.maxAgeMs, timer: setTimeout(() => close(id, "timeout"), input.maxAgeMs) });
+    }
+    return id;
+  }, [clearExpiry, close, commit]);
 
   const dismiss = useCallback((keyOrId: string | number) => {
     const { visible, queued } = stateRef.current;
@@ -223,18 +236,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [state.visible, paused, pendingIds, close]);
 
   useEffect(() => {
-    const onVisibility = () => setDocHidden(document.hidden);
+    const onVisibility = () => {
+      setDocHidden(document.hidden);
+      // A browser may hold timers back in a hidden tab or a sleeping computer.
+      if (!document.hidden) for (const [id, { at }] of [...expiries.current]) if (Date.now() >= at) close(id, "timeout");
+    };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
+  }, [close]);
 
   useEffect(() => {
     mounted.current = true;
     const guards = guardTimers.current;
+    const ends = expiries.current;
     return () => {
       mounted.current = false;
       guards.forEach((guard) => { clearTimeout(guard); });
       guards.clear();
+      ends.forEach(({ timer }) => { clearTimeout(timer); });
+      ends.clear();
       if (flushTimer.current !== null) clearTimeout(flushTimer.current);
     };
   }, []);

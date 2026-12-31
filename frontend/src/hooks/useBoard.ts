@@ -19,8 +19,7 @@ import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedField
 
 /** Result of useBoard.moveCard: it never rejects, so callers must check `ok`.
  * `surfaced` (#2571): the failure already raised its own refusal toast. */
-/** `movementId` (#3651): the history entry the move wrote, which a Move back names. None for a reorder in one cell. */
-export type MoveOutcome = { ok: true; movementId?: number } | { ok: false; error: unknown; surfaced?: boolean };
+export type MoveOutcome = { ok: true } | { ok: false; error: unknown; surfaced?: boolean };
 
 /**
  * `also` (#1150) is client-side: sentences naming the other limits the move
@@ -1068,7 +1067,6 @@ export function useBoard() {
     position: number,
     gatesPassed?: number,
     gateReason?: string,
-    reversesMovement?: number,
   ): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
 
@@ -1107,12 +1105,10 @@ export function useBoard() {
     try {
       // `gates_passed` only when the caller chose a sub-column (#1102): omitted
       // keeps it within a column and starts the card at 0 in a new one.
-      const { card, movement, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
+      const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position, version: cardVersion,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
         ...(gateReason ? { gate_reason: gateReason } : {}),
-        // Not kept for a replay (#3651): once refused, the move is an ordinary one.
-        ...(reversesMovement !== undefined ? { reverses_movement: reversesMovement } : {}),
       });
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
@@ -1130,7 +1126,7 @@ export function useBoard() {
       clearMoveError();
       // Warn mode (#1923): the move went through; the server lists what is unmet.
       announceEntryWarning(cardId, columnId, entryUnmet);
-      return { ok: true, movementId: movement?.id };
+      return { ok: true };
     } catch (err: unknown) {
       // Roll back the optimistic update, leaving frames that landed meanwhile.
       setBoard((b) => {
@@ -1249,7 +1245,7 @@ export function useBoard() {
     });
 
     try {
-      const { card, movement, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
+      const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
         ...(reason ? { override_reason: reason } : {}),
@@ -1269,7 +1265,7 @@ export function useBoard() {
       // Only the refusal this move answered: a newer one stays.
       if (keepRefusal && pendingMoveRef.current === move) clearMoveError();
       announceEntryWarning(cardId, columnId, entryUnmet);
-      return { ok: true, movementId: movement?.id };
+      return { ok: true };
     } catch (err: unknown) {
       setBoard((b) => {
         if (!b) return b;

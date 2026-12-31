@@ -1,5 +1,6 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage, CardExtensionSection, CardExtensionSectionList, CardExtensionUpdate, CardExtensionUpdateResult } from "../types";
+import { recordOwnMove } from "../utils/ownMoves";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 import { cardOrder, patchInOrder, saveInOrder, storedOrder } from "./saveOrder";
 
@@ -101,11 +102,12 @@ export const moveCard = (boardId: number, cardId: number, data: {
   gate_reason?: string;
   /** Required by the server on the assignee override (#1923). */
   override_reason?: string;
-  /** The movement this move takes back (#3651). The server decides whether it does, and only then checks no limit. */
-  reverses_movement?: number;
 }, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo; entry_unmet?: EntryUnmetItem[] }>(
   `/api/v1/boards/${boardId}/cards/${cardId}/move/${force ? "?force=true" : ""}`, data
-).then((r) => r.data);
+).then((r) => {
+  recordOwnMove(cardId, r.data);
+  return r.data;
+});
 
 /** The card's stays per stage and its blocked spans, oldest first (#1388). */
 export const getCardStageHistory = (boardId: number, cardId: number) =>

@@ -1804,19 +1804,6 @@ class CardViewSet(viewsets.ModelViewSet):
                         "none. Leading and trailing spaces are removed."
                     ),
                 ),
-                "reverses_movement": serializers.IntegerField(
-                    required=False, allow_null=True,
-                    help_text=(
-                        "Since 1.3 (#3651): the `movement.id` of the move this one takes back. "
-                        "When it is the card's latest movement, you made it within the last 5 "
-                        "minutes, the card is still where it put it, its weight has not gone up "
-                        "nor its class changed since, and `column_id` and "
-                        "`swimlane_id` are where it came from, no WIP, weight or class limit "
-                        "and no entry requirement is checked. Otherwise the move is an "
-                        "ordinary one and every limit applies. A move back cannot itself be "
-                        "taken back this way. Not an integer: 400 `invalid_reverses_movement`."
-                    ),
-                ),
             },
         ),
         responses={
@@ -1835,8 +1822,7 @@ class CardViewSet(viewsets.ModelViewSet):
                     "`invalid_gates_passed` (#1102): `gates_passed` is not an integer, is "
                     "negative, or is past the target column's last sub-column; or "
                     "`invalid_gate_reason` (#1102): `gate_reason` is not a string, is over "
-                    "500 characters or holds a NUL byte; or `invalid_reverses_movement` "
-                    "(#3651): `reverses_movement` is not an integer."
+                    "500 characters or holds a NUL byte."
                 ),
                 response=inline_serializer(
                     name="CardMoveVersionTypeError",
@@ -1980,7 +1966,6 @@ class CardViewSet(viewsets.ModelViewSet):
             # Passed raw for the same reason as ``version`` (#1102).
             gates_passed=request.data.get("gates_passed"),
             gate_reason=request.data.get("gate_reason"),
-            reverses_movement=request.data.get("reverses_movement"),
         )
         return Response(result.payload)
 

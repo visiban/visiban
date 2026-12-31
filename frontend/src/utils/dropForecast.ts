@@ -15,6 +15,7 @@
  * decides, exactly as the hover verdict always has.
  */
 import { placementVerdict, trippedLimitLabel, type LimitFlags, type TrippedLimit } from "./placementLimits";
+import { isOwnMoveBack } from "./ownMoves";
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../types";
 
 /** Strictest refusal per drawn cell, keyed by `forecastKey(columnId, laneId)`. Cells that accept are absent. */
@@ -55,6 +56,8 @@ export function computeDropForecast(board: ForecastBoard, cardId: number | null 
   for (const column of columns) {
     for (const lane of lanes) {
       if (column.id === card.column && lane.id === card.swimlane) continue;
+      // #3651: the server refuses no limit to a person taking back their own last move.
+      if (isOwnMoveBack(card, column.id, lane.id, board.class_of_service_field)) continue;
       const strictest = placementVerdict({ flags: board, columns: board.columns, cards: board.cards, card, column, lane, entry })[0];
       if (strictest) out.set(forecastKey(column.id, lane.id), strictest);
     }

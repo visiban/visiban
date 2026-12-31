@@ -69,6 +69,7 @@ import { hasActiveWeightLimit, placementVerdict, trippedLimitSentence } from "..
 import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import type { CellDrag } from "./BoardCell";
 import { cardPickupSentence, moveRefusalsFor, drawnForecastAxes, forecastPickupClause, summarizeForecast } from "../../utils/dropForecast";
+import { isOwnMoveBack } from "../../utils/ownMoves";
 import { useDropForecast } from "../../hooks/useDropForecast";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
@@ -664,9 +665,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3084: the leave warning's Move back. Restores column, lane, position and sub-column through the
   // raw move, so going back never raises a second leave warning; a refusal keeps its own toast.
   // `toLaneId` and `toGates` are where the warned-about move put the card: anything else is a later change.
-  // `movementId` is that move's history entry (#3651): the server then checks no limit of the column the card came
-  // from, which it was in a moment ago. Without it this is an ordinary move.
-  const moveBack = useCallback(async (before: Card, toColumnId: number, toLaneId: number = before.swimlane, toGates = 0, movementId?: number) => {
+  const moveBack = useCallback(async (before: Card, toColumnId: number, toLaneId: number = before.swimlane, toGates = 0) => {
     // Dismiss before notifying, so the toast region hands focus back instead of dropping it.
     const answer = (toast: Parameters<typeof notifyToast>[0]) => {
       dismissToast(LEAVE_WARNING_KEY);
@@ -688,7 +687,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
     const subs = stageSubColumns(column);
     const gatesPassed = subs.length > 0 ? cardSubColumnIndex(before, column) : 0;
-    const outcome = await onMoveCardRaw(before.id, before.column, before.swimlane, before.position, gatesPassed, undefined, movementId);
+    const outcome = await onMoveCardRaw(before.id, before.column, before.swimlane, before.position, gatesPassed);
     if (outcome && outcome.ok === false) {
       dismissToast(LEAVE_WARNING_KEY);
       return;
@@ -715,7 +714,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const stage = b?.columns.find((c) => c.id === args[1]);
     if (moved && stage && movedBetweenSteps([before], [before], stage, args[4])) retireNoticeRef.current("tip_sub_columns");
     if (moved && stage && movedIntoEntryColumn([before], [before], stage)) retireNoticeRef.current("tip_entry_requirements");
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4], outcome?.movementId));
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [onMoveCardRaw, notifyToast, moveBack]);
   const forceMoveCardTo = useCallback<typeof forceMoveCardToRaw>(async (...args) => {
@@ -727,7 +726,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const forcedStage = b?.columns.find((c) => c.id === args[1]);
     // #3201: a forced move into a stage with entry requirements is using them (the retirement the normal move gets).
     if (before && forcedStage && !(outcome && outcome.ok === false) && movedIntoEntryColumn([before], [before], forcedStage)) retireNoticeRef.current("tip_entry_requirements");
-    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4], outcome?.movementId));
+    if (b && before && !(outcome && outcome.ok === false)) notifyLeaveWarning(notifyToast, [before], b.columns, args[1], (c, to) => moveBack(c, to, args[2], args[4]));
     return outcome;
   }, [forceMoveCardToRaw, notifyToast, moveBack]);
 
@@ -3025,7 +3024,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (followFocus && r.done.length === 1) focusCardSoon(r.done[0].id);
         // Offered only where the summary lands in the toolbar slot (the whole selection).
         if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
-        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, (c, to) => moveBack(c, to, c.swimlane, target.gatesPassed, r.movementIds?.get(c.id)));
+        notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id, (c, to) => moveBack(c, to, c.swimlane, target.gatesPassed));
         finish(r.failureMessage, successMessage("move", cards, column.name));
         return;
       }
@@ -4995,7 +4994,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const getDropVerdict = useCallback(
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
-      if (!card) return [];
+      // #3651: taking back your own last move trips nothing, as in the drop forecast.
+      if (!card || isOwnMoveBack(card, column.id, swimlane.id, board.class_of_service_field)) return [];
       return placementVerdict({
         flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane,
         // #2656: a predicted Block or Hard entry refusal is a verdict too.
@@ -5010,7 +5010,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const entryWarnSentenceFor = useCallback(
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
-      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)) return "";
+      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)
+        || isOwnMoveBack(card, column.id, swimlane.id, board.class_of_service_field)) return "";
       const unmet = unmetRequirements(card, column, swimlane, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets });
       return entryWarnSentence(column.name, unmet.length);
     },

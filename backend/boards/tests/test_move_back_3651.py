@@ -1,8 +1,8 @@
 """Taking back your own last move is not refused by a limit (#3651).
 
-``reverses_movement`` on the move endpoint names the movement being taken back.
-The server decides from the card's latest movement whether that is what the
-move does; anything else is an ordinary move with every limit in force.
+The server recognizes a move back from the card's latest movement, so every
+path (a drag, a menu, the Move back button, the API, MCP) gets the same rule and
+the client says nothing about it. Any other move has every limit in force.
 """
 
 from datetime import timedelta
@@ -77,8 +77,13 @@ class _MoveBackBoard(TestCase):
 
 class LimitsOnTheWayBackTests(_MoveBackBoard):
     def assert_only_the_move_back_passes(self, code, movement_id):
+        # The same move once the window has closed, so the limit does trip.
+        latest = CardMovement.objects.filter(pk=movement_id)
+        left_at = latest.get().moved_at
+        latest.update(moved_at=left_at - MOVE_BACK_WINDOW)
         self.assert_refused(self.move(self.origin), code)
-        resp = self.move(self.origin, reverses_movement=movement_id)
+        latest.update(moved_at=left_at)
+        resp = self.move(self.origin)
         self.assertEqual(resp.status_code, 200, resp.data)
         self.card.refresh_from_db()
         self.assertEqual(
@@ -88,6 +93,7 @@ class LimitsOnTheWayBackTests(_MoveBackBoard):
         self.assertNotIn("override", resp.data)
         self.assertNotIn("entry_unmet", resp.data)
         self.assertFalse(CardOverride.objects.exists())
+        self.assertEqual(resp.data["movement"]["notes"], MOVE_BACK_NOTE)
         return resp
 
     def test_column_wip_limit_soft(self):
@@ -138,20 +144,55 @@ class LimitsOnTheWayBackTests(_MoveBackBoard):
 
     def test_an_admins_force_on_a_move_back_records_no_override(self):
         self.full()
-        movement_id = self.leave(user=self.admin)
-        resp = self.move(self.origin, user=self.admin, query="?force=true", reverses_movement=movement_id)
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(CardOverride.objects.exists())
+        for user in (self.admin, self.member):  # a member's force is needless here, not refused
+            with self.subTest(user=user.username):
+                self.leave(user=user)
+                resp = self.move(self.origin, user=user, query="?force=true")
+                self.assertEqual(resp.status_code, 200)
+                self.assertNotIn("override", resp.data)
+                self.assertFalse(CardOverride.objects.exists())
 
-    def test_the_sub_column_is_restored_and_the_move_is_written_and_broadcast(self):
+    def test_a_warn_column_flags_an_ordinary_return_but_not_a_move_back(self):
+        field = CustomFieldDefinition.objects.create(board=self.board, name="Amount", field_type="text")
+        ColumnEntryRequirement.objects.create(column=self.origin, field_definition=field, operator="filled")
+        Column.objects.filter(pk=self.origin.pk).update(entry_enforcement="warn")
+        self.leave(self.left)
+        self.assertNotIn("entry_unmet", self.move(self.origin).data)
+        self.leave(self.left)
+        self.assertIn("entry_unmet", self.move(self.origin, user=self.admin).data)
+
+    def test_a_return_no_limit_refuses_is_an_ordinary_move_with_no_extra_query(self):
+        Column.objects.filter(pk=self.origin.pk).update(wip_limit=9)
+        self.leave()
+        with patch("boards.services.cards._is_move_back") as asked:
+            resp = self.move(self.origin)
+        self.assertEqual((resp.status_code, resp.data["movement"]["notes"]), (200, ""))
+        asked.assert_not_called()
+
+    def test_the_mcp_tool_gets_the_same_rule(self):
+        from mcp_server import tools
+
+        self.full(enforce_wip_hard=True)
+        with patch("mcp_server.tools.get_current_user", return_value=self.member):
+            self.leave()
+            back = tools.move_card(card_id=self.card.pk, to_column_id=self.origin.pk)
+            self.assertNotIn("error", back)
+            self.assertEqual(CardMovement.objects.get(pk=back["movement"]["id"]).notes, MOVE_BACK_NOTE)
+            self.leave()
+            CardMovement.objects.filter(card=self.card).update(moved_by=self.other)
+            refused = tools.move_card(card_id=self.card.pk, to_column_id=self.origin.pk)
+        self.assertEqual(refused["error"]["code"], "wip_hard_blocked")
+
+    def test_any_sub_column_of_the_stage_and_the_move_is_written_and_broadcast(self):
         for i, name in enumerate(["Doing", "Ready"]):
             SubColumn.objects.create(column=self.origin, position=i, name=name, uid=f"mbsub{i}")
         self.full(enforce_wip_hard=True)
         Card.objects.filter(pk=self.card.pk).update(gates_passed=0)
-        movement_id = self.leave()
+        # Dropped in another sub-column than it left: still the same stage and lane.
+        self.leave()
         self.broadcast.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            resp = self.move(self.origin, reverses_movement=movement_id, gates_passed=1)
+            resp = self.move(self.origin, gates_passed=1)
         self.assertEqual((resp.status_code, resp.data["card"]["gates_passed"]), (200, 1))
         movement = CardMovement.objects.get(pk=resp.data["movement"]["id"])
         self.assertEqual(
@@ -170,7 +211,6 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.movement_id = self.leave()
 
     def assert_ordinary(self, column=None, lane=None, **kw):
-        kw.setdefault("reverses_movement", self.movement_id)
         resp = self.move(column or self.origin, lane, **kw)
         self.assert_refused(resp, "wip_hard_blocked")
         return resp
@@ -178,30 +218,17 @@ class OrdinaryMoveTests(_MoveBackBoard):
     def change(self, **fields):
         CardMovement.objects.filter(pk=self.movement_id).update(**fields)
 
-    def test_no_id_or_an_unknown_one(self):
-        # A foreign board's movement answers exactly as an id that does not exist.
-        elsewhere = _make_board(self.other, name="Elsewhere")
-        col = Column.objects.create(board=elsewhere, name="Secret", position=0)
-        lane = Swimlane.objects.create(board=elsewhere, name="Secret lane", position=0)
-        foreign_card = Card.objects.create(board=elsewhere, column=col, swimlane=lane, title="Secret card")
-        foreign = CardMovement.objects.create(
-            card=foreign_card, from_column=col, to_column=col, moved_by=self.member,
-        )
-        bodies = [
-            self.assert_ordinary(reverses_movement=value).data
-            for value in (None, 0, -1, 10**30, self.movement_id + 10_000, foreign.pk)
-        ]
-        self.assertTrue(all(body == bodies[0] for body in bodies))
-        self.assertNotIn("Secret", str(bodies))
-
     def test_a_card_with_no_movement(self):
         bare = self.make("No history", 0, column=self.right)
         self.assert_ordinary(card=bare)
 
     def test_another_cards_movement(self):
-        theirs = self.move(self.right, card=self.fillers[0]).data["movement"]["id"]
-        Column.objects.filter(pk=self.origin.pk).update(wip_limit=1)
-        self.assert_ordinary(reverses_movement=theirs)
+        # Every condition holds for the mover's other card, moved last, and not for this one.
+        self.change(moved_by=self.other)
+        self.make("Third", 3)
+        self.assertEqual(self.move(self.right, card=self.fillers[0]).status_code, 200)
+        self.assert_ordinary()
+        self.assertEqual(self.move(self.origin, card=self.fillers[0]).status_code, 200)
 
     def test_another_persons_movement(self):
         self.assert_ordinary(user=self.other)
@@ -234,7 +261,7 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.change(moved_at=now - MOVE_BACK_WINDOW - timedelta(seconds=1))
         self.assert_ordinary()
         self.change(moved_at=now - MOVE_BACK_WINDOW + timedelta(seconds=30))
-        self.assertEqual(self.move(self.origin, reverses_movement=self.movement_id).status_code, 200)
+        self.assertEqual(self.move(self.origin).status_code, 200)
 
     def test_a_deleted_column_or_lane_or_an_archive_event_or_an_imported_row(self):
         whole = {
@@ -253,7 +280,7 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.change(moved_by=None)
         self.card.refresh_from_db()
         self.assertFalse(_is_move_back(
-            self.movement_id, board=self.board, card=self.card, actor=AnonymousUser(),
+            board=self.board, card=self.card, actor=AnonymousUser(),
             target_column=self.origin, target_swimlane=self.one,
         ))
 
@@ -268,7 +295,7 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.edit(weight=50)
         self.assert_ordinary()
         self.edit(weight=2)  # lighter than when it left
-        self.assertEqual(self.move(self.origin, reverses_movement=self.movement_id).status_code, 200)
+        self.assertEqual(self.move(self.origin).status_code, 200)
 
     def test_a_card_that_changed_class_since(self):
         class_field, other = (
@@ -281,33 +308,20 @@ class OrdinaryMoveTests(_MoveBackBoard):
         self.assert_ordinary()
         CustomFieldValue.objects.all().delete()
         self.edit(custom_field_values=[{"field_definition": other.pk, "value": "Expedite"}])
-        self.assertEqual(self.move(self.origin, reverses_movement=self.movement_id).status_code, 200)
+        self.assertEqual(self.move(self.origin).status_code, 200)
 
     def test_a_move_back_cannot_be_moved_back(self):
-        back = self.move(self.origin, reverses_movement=self.movement_id).data["movement"]["id"]
+        self.assertEqual(self.move(self.origin).status_code, 200)
         Column.objects.filter(pk=self.right.pk).update(wip_limit=1)
         self.make("In right", 0, column=self.right)
-        self.assert_ordinary(self.right, reverses_movement=back)
-        # Nor does the first movement count twice.
         self.assert_ordinary(self.right)
 
-    def test_an_ordinary_move_that_names_a_movement_is_not_marked(self):
-        resp = self.move(self.left, reverses_movement=self.movement_id)
-        self.assertEqual(CardMovement.objects.get(pk=resp.data["movement"]["id"]).notes, "")
-
-    def test_malformed_ids_are_a_400(self):
-        for value in (True, False, 1.0, "x", "", [], {}, [self.movement_id]):
-            with self.subTest(value=value):
-                resp = self.move(self.origin, reverses_movement=value)
-                self.assertEqual(resp.status_code, 400)
-                self.assertEqual(resp.json(), {
-                    "code": "invalid_reverses_movement", "detail": "reverses_movement must be an integer.",
-                })
+    def test_a_move_elsewhere_is_not_marked(self):
+        self.assertEqual(self.move(self.left).data["movement"]["notes"], "")
 
     def test_role_assignment_and_version_still_apply(self):
-        body = {"reverses_movement": self.movement_id}
-        self.assertEqual(self.move(self.origin, user=self.viewer, **body).status_code, 403)
-        self.assert_refused(self.move(self.origin, version=10_000, **body), "version_conflict")
+        self.assertEqual(self.move(self.origin, user=self.viewer).status_code, 403)
+        self.assert_refused(self.move(self.origin, version=10_000), "version_conflict")
         # Assigned to someone else since, on a card the mover did not create.
         Card.objects.filter(pk=self.card.pk).update(created_by=self.admin, assignee=self.other)
-        self.assert_refused(self.move(self.origin, **body), "permission_denied", 403)
+        self.assert_refused(self.move(self.origin), "permission_denied", 403)
