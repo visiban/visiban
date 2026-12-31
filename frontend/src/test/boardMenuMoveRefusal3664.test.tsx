@@ -200,6 +200,21 @@ describe('a one-card move from the card menu answers as a drag does (#3664)', ()
     expect(face(2)).toHaveFocus()
   })
 
+  it.each<Way>(['right-click', 'phone ⋯'])('a palette move is reported while the peek Move form is open (%s width)', async (way) => {
+    await open('member', way)
+    // The peek, as the card menu opens it.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'summary' } })) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to…' }))
+    expect(screen.getByTestId('card-summary-move-form')).toBeInTheDocument()
+    // What the command palette sends for the peeked card.
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'move', value: 12 } })) })
+    const shown = await refusal(way, 'Blocked')
+    expect(shown).toHaveTextContent('Needs: Owner filled.')
+    expect(screen.queryByTestId('card-summary-move-form')).not.toBeInTheDocument()
+    // Desktop: the toast is the only report, so it is announced.
+    if (way === 'right-click') await waitFor(() => expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent('Blocked'))
+  })
+
   it('several cards keep the bulk summary: no reason toast, no override', async () => {
     await open('admin', 'right-click')
     act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1, 2], action: 'move', value: 12 } })) })

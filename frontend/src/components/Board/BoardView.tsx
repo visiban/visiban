@@ -1,4 +1,5 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import type { BoardSlice } from "./flowMetrics/analyticsUrlState";
 import type { EntryFillTarget } from "./entryResolve";
 import { CardSectionsContext, WeightLimitActiveContext, useResolvedCardSections } from "./cardSections";
@@ -3023,6 +3024,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           // user was left on <body> with no card to arrow from (#3139). Follow the card when focus was on it.
           const onCard = () => !!document.activeElement?.closest?.(`[data-card-id="${card.id}"]`);
           const followFocus = onCard();
+          // An open Move form did not send this move and will not report its refusal, so it closes first.
+          window.dispatchEvent(new Event(OUTSIDE_MOVE_EVENT));
           // The fifth argument only when a sub-column was chosen, so plain moves keep their call shape.
           const sent = target.gatesPassed === undefined
             ? onMoveCard(card.id, column.id, card.swimlane, 9999)

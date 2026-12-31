@@ -1,6 +1,7 @@
 import { useCallback, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { useToast } from "../../contexts/useToast";
@@ -475,6 +476,14 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoveOpen(false);
     setFormCloses((n) => n + 1);
   };
+
+  // A move from the palette or a menu closes the form, so its refusal is reported by the board (#3664).
+  // No focus request: that move owns focus.
+  useEffect(() => {
+    const close = () => setMoveOpen(false);
+    window.addEventListener(OUTSIDE_MOVE_EVENT, close);
+    return () => window.removeEventListener(OUTSIDE_MOVE_EVENT, close);
+  }, []);
 
   // The socket dropping while the Move form is open: moves are paused, so close the form
   // (it would otherwise keep a live "Move card" / "Move anyway" on a stale board), clear its

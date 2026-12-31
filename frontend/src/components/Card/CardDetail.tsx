@@ -72,6 +72,7 @@ import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
 import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -770,6 +771,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
     moveOpenerRef.current = null;
   };
+  // A move from the palette or a menu closes the popover, so its refusal is reported by the board (#3664).
+  useEffect(() => {
+    const close = () => {
+      setShowMovePopover(false);
+      moveOpenerRef.current = null;
+    };
+    window.addEventListener(OUTSIDE_MOVE_EVENT, close);
+    return () => window.removeEventListener(OUTSIDE_MOVE_EVENT, close);
+  }, []);
   // The socket dropping while the popover is open hides it (the render is gated on
   // !movesPaused); close it for real so Escape and focus are not left pointing at a popover
   // that is not there, and hand focus back to the Move button (#2325).
