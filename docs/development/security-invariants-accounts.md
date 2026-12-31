@@ -1,6 +1,6 @@
 # Sign-in, invite and token rules
 
-This page holds 6 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens and where a session may be started from.
+This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens, where a session may be started from and which address a sign-in needs confirmed.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -125,9 +125,11 @@ write the same data over MCP, a socket, an invite link or an import.
     - REST and invite registration (`InviteRegisterView.create`), the HTML form (`VisibanSignupView.post`), the provider callback and the Welcome step (`SocialRegistrationAdapter.create_account`), and `POST /api/v1/admin/users/`
     - a user's own email change takes the same lock and runs the address check again under it, with its usual answer: the profile API (`accounts/serializers.py` `UserSerializer.update`), a switch to an address the account has confirmed (`accounts/email_change.py` `request_email_change`), a confirmation link, for a pending change and for the first address of an account without one (`settle_confirmed_address`, #3629), and "Make Primary" on `/accounts/email/` (`VisibanEmailView._action_primary`)
     - a confirmation checks the address and writes the account in one short transaction, before allauth sends `email_confirmed`. An address in use answers `409` and writes nothing: a pending change stays pending, its link keeps working, and no receiver runs
+    - a change of address on the Django admin user form runs the registration check (`validators.registration_email_in_use`, excluding the edited account: the profile API's `email_collides_with_identifier`, plus an address another account has confirmed, active or not) as a form error, and again under the address lock in `accounts/admin.py` `VisibanUserAdmin.save_model`, before the user rows are locked (#3638). A save that leaves the address alone is not checked. The form checks under `mandatory` verification too, because it writes `User.email` directly. The add-user page has no address field
+    - the operator commands (`createsuperuser`, `ensure_site_admin`) are exempt on purpose: they need shell access and are the recovery route, so an existing row must not refuse them
     - lock order: the address, then the invite row or the user row. A new path that creates an account or changes its address takes the address lock first
     - a second callback for a provider identity that was just linked, or one whose generated username was just taken, redirects with `oauth_failed`; signing in again works
-    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_oauth_signup_atomicity.py`
+    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_admin_user_email_in_use_3638.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
@@ -446,3 +448,34 @@ doesn't need it in the test's list.
 
 Coverage: `accounts/tests/test_session_origin_3603.py`, which finds every
 anonymous `POST` route and compares the origin rule with Django's own.
+
+## Rule 33: Every sign-in route asks for the account's own email to be confirmed
+
+*Since 1.3 (#3649).* With `EMAIL_VERIFICATION=mandatory`, a sign-in succeeds only
+when the account's own email (`User.email`) is a confirmed address of that
+account, ignoring case. The refusal emails the confirmation link to that address.
+
+Why: mail, notices and password resets go to the account email, so that is the
+address the person has to have confirmed. The rule lives in one helper,
+`accounts/sign_in_confirmation.py`, so every route gives the same answer.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST login, the demo account included | `accounts/views.py` `ThrottledLoginView` | `accounts/serializers.py` `LoginSerializer.validate_email_verification_status` calls `sign_in_needs_confirmation` |
+| allauth's sign-in page, by username or email | `/accounts/login/` | `accounts/adapter.py` `RegistrationAdapter.pre_login` calls `sign_in_needs_confirmation` |
+| Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login` |
+| REST, HTML and provider sign-up, invites included | `InviteRegisterView`, `VisibanSignupView`, `SocialSignupView`, `SocialRegistrationAdapter` | allauth's own verification step: a new account's email is its confirmed address when it has one. `pre_login` leaves a sign-up alone, so its answer stays the same as for an address in use (#1877) |
+| Django admin's sign-in | `/admin/login/` | Exempt on purpose: staff can still reach the admin when no mail can be sent |
+| Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
+| MCP, WebSocket, personal access tokens, DRF token | `mcp_server/auth.py`, `accounts/ws_auth.py`, `accounts/authentication.py` | Accept credentials an earlier sign-in created; the address is not checked again |
+
+**Absent input:** an account with a blank email is refused and no link is sent,
+whatever other addresses it has. Otherwise the link is sent only after the
+credentials were accepted, under allauth's limit per address, and a mail failure
+doesn't change the answer.
+
+A new route that signs someone in goes through allauth's login flow, or calls the
+helper itself.
+
+Coverage: `accounts/tests/test_sign_in_confirmed_account_email_3649.py`, and the
+call sites pinned in `accounts/tests/test_auth_entry_points.py`.

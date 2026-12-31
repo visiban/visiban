@@ -99,12 +99,14 @@ No role or existing credential is needed. A body with no `password` returns `400
 |---|---|
 | `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. |
 | `400 Bad Request` | Locked out — `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. |
+| `400 Bad Request` | The account's email address is not confirmed, with `EMAIL_VERIFICATION=mandatory` — `{"non_field_errors": ["E-mail is not verified."]}`. |
 | `403 Forbidden` *(1.3+)* | `{"detail": "...", "code": "untrusted_origin"}`: a web page on an origin this instance does not trust sent the request. |
 | `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour) |
 
 **Yes, but:**
 
 - **Wrong username/email or password:** the response is identical whether the identifier is unknown, ambiguous, or the password is wrong.
+- **Email address not confirmed:** sent only when the password is right. *Changed in 1.3:* it also emails a confirmation link to the account's email address, at most one every 3 minutes per address. An account with no email gets no link. See [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
 - **Locked out:**
     - Either of two rates tripped:
         - the per-account rate (5 failed attempts / 5 min; failures by username and by email count together, and a lockout tripped through one identifier blocks the other)

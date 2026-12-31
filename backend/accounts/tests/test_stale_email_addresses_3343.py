@@ -108,12 +108,13 @@ class MandatoryVerificationAdminEditTests(TestCase):
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
         self._admin_sets_email(NEW)
-        # The provider sign-in stops and mails the new address; the password
-        # sign-in is refused and mails nothing.
+        # Both sign-ins are refused, and each mails a link to the new address
+        # (at most one per cooldown, hence the clear between them).
         self.assertEqual(_provider_sign_in(self.user), (False, [[NEW]]))
         mail.outbox.clear()
+        cache.clear()
         self.assertEqual(_password_sign_in("ann_3343").status_code, 400)
-        self.assertEqual(mail.outbox, [])
+        self.assertEqual([m.to for m in mail.outbox], [[NEW]])
         _confirm(EmailAddress.objects.get(user=self.user, email=NEW))
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
@@ -415,9 +416,10 @@ class StaleAddressMigrationTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.pending_email_address_id, pending.pk)
         self.assertEqual(_addresses(spaces), {("spaces@example.com", True, True)})
-        # The kept address still lets the person in through the provider and
-        # still resets the password; the password alone never signed them in.
-        self.assertEqual(_provider_sign_in(user), (True, []))
+        # The kept address still resets the password. Signing in, with the
+        # provider or the password, waits for an account email (#3649), and
+        # there is none to mail a link to.
+        self.assertEqual(_provider_sign_in(user), (False, []))
         self.assertEqual(_password_sign_in("blank_3343").status_code, 400)
         self.assertEqual(_reset_link_recipients(self, OLD), [[OLD]])
 
@@ -427,14 +429,15 @@ class StaleAddressMigrationTests(TestCase):
         kept = self._user(
             "kept_3343", "k@example.com", ("k-old@example.com", True, True), ("k2@example.com", False, True)
         )
-        self.assertEqual(_provider_sign_in(user), (True, []))
         self._run()
         self.assertEqual(_addresses(user), {(NEW, True, False)})
         # Sign-in waits for the current address, which gets the mail.
         self.assertEqual(_provider_sign_in(user), (False, [[NEW]]))
         _confirm(EmailAddress.objects.get(user=user, email=NEW))
         self.assertEqual(_provider_sign_in(user), (True, []))
-        # Any confirmed address on the account is enough for a provider sign-in.
+        # A provider sign-in asks for the account email too (#3649).
+        self.assertEqual(_provider_sign_in(kept), (False, [["k@example.com"]]))
+        _confirm(EmailAddress.objects.get(user=kept, email="k@example.com"))
         self.assertEqual(_provider_sign_in(kept), (True, []))
 
     def test_matching_accounts_untouched(self):

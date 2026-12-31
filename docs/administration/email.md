@@ -110,6 +110,8 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
     *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
 
+    *(Changed in 1.3)* With `EMAIL_VERIFICATION=mandatory`, every sign-in route asks for the account's own email address to be confirmed, and a refused sign-in emails the link. See [which address must be confirmed](authentication.md#which-address-must-be-confirmed).
+
 ## Configuring SMTP from the admin UI
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>

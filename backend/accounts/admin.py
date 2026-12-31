@@ -37,6 +37,8 @@ from boards.admin_mixins import ContainerChangedAdminMixin
 from boards.services.cards import lock_cards_for_cascade
 
 from .credentials import finalize_password_change, require_password_change_after_admin_set
+from .signup_lock import lock_signup_email
+from .validators import EMAIL_TAKEN_MESSAGE, registration_email_in_use
 
 
 #: Fields only a superuser may edit in the Django admin user form (#1577).
@@ -56,6 +58,20 @@ STALE_SAVE_MESSAGE = (
     "This account was changed after this page was opened, so nothing was saved. "
     "The page now shows the current state of the account; make your changes again."
 )
+
+
+def _is_new_address(email, current):
+    """Whether writing *email* over *current* gives the account another address.
+
+    A change of case or outer spaces is the same address, as on the profile
+    API, and a blank address is not one that can be in use.
+    """
+    email = (email or "").strip()
+    return bool(email) and email.lower() != (current or "").strip().lower()
+
+
+class EmailAddressTaken(Exception):
+    """The new address was found in use once the address lock was held (#3638)."""
 
 
 class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
@@ -90,6 +106,21 @@ class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
 
     row_version = RowVersionField(required=False)
     stale_form_message = STALE_FORM_MESSAGE
+
+    def clean_email(self):
+        """A new address must not be in use, the registration rule (#3638).
+
+        Only a change is checked, so an account whose address is already a
+        duplicate can still be edited. This gives the ordinary answer as a
+        field error; ``VisibanUserAdmin.save_model`` checks again under the
+        address lock.
+        """
+        email = self.cleaned_data.get("email")
+        if _is_new_address(email, self.instance.email) and registration_email_in_use(
+            email, exclude_pk=self.instance.pk
+        ):
+            raise ValidationError(EMAIL_TAKEN_MESSAGE, code="email_in_use")
+        return email
 
     def clean(self):
         # RowVersionFormMixin.clean refuses a stale row_version first (#1622).
@@ -301,6 +332,18 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
     form = VisibanUserChangeForm
     stale_save_message = STALE_SAVE_MESSAGE
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Answer an address taken under the lock with the form's message (#3638).
+
+        Like ``StaleSubmission``, the exception leaves Django's transaction
+        around the change view first, so nothing of the save is kept.
+        """
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except EmailAddressTaken:
+            self.message_user(request, EMAIL_TAKEN_MESSAGE, messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+
     def get_queryset(self, request):
         """Non-superuser staff do not see superuser accounts."""
         qs = super().get_queryset(request)
@@ -456,6 +499,11 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
         )
 
         with transaction.atomic():
+            # The address lock comes before any user row lock (see
+            # ``signup_lock``). Without a bound form there is no telling
+            # whether the address changed, so the lock is taken then too.
+            if not getattr(form, "is_bound", False) or "email" in form.changed_data:
+                lock_signup_email(obj.email)
             # One pk-ordered lock covers the target and every row the guards
             # count (active site admins and active superusers). A single
             # ordered statement gives concurrent saves the same lock order, so
@@ -498,6 +546,12 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # submitted value. An unbound form (no submission) has no
                 # ``changed_data`` to go by, so only the first rule applies.
                 self.keep_unchanged_fields(obj, form, stored)
+            # The form checked the address before the lock; check what this
+            # save will write against the locked row (#3638).
+            if _is_new_address(
+                obj.email, stored.email if stored is not None else ""
+            ) and registration_email_in_use(obj.email, exclude_pk=obj.pk):
+                raise EmailAddressTaken
             if stored is not None and not request.user.pk == stored.pk:
                 # Protection is judged again on the locked target and the
                 # actor's current row: the target may have become a staff,

@@ -130,7 +130,7 @@ Create a new local account. Site admin only.
 | Field | Required | Notes |
 |---|---|---|
 | `username` | Yes | Must be unique on the instance (case-insensitive), and since 1.2 can't be another active user's email address |
-| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case |
+| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case. Since 1.3 it also can't be an address another account has confirmed |
 | `password` | Yes | Minimum 12 characters |
 | `force_password_reset` | No | Default `true` — the user must set a new password on first login |
 

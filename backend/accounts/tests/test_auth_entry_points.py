@@ -1971,6 +1971,13 @@ REQUIRED_SHARED_CALLS: dict[str, frozenset] = {
         {"sender_may_admit_accounts", "invite_creator_is_valid"}
     ),
     "accounts.adapter.SocialRegistrationAdapter._handle_email_collision": frozenset({"principal_is_active"}),
+    # Rule 33: the login API, and allauth's sign-in page with every provider.
+    "accounts.serializers.LoginSerializer.validate_email_verification_status": frozenset(
+        {"sign_in_needs_confirmation", "send_sign_in_confirmation"}
+    ),
+    "accounts.adapter.RegistrationAdapter.pre_login": frozenset(
+        {"sign_in_needs_confirmation", "send_sign_in_confirmation"}
+    ),
     "accounts.invite_utils.validate_invite_token": frozenset({"invite_creator_is_valid"}),
     "accounts.invite_utils.site_invite_creator_admits": frozenset({"sender_may_admit_accounts"}),
 }
