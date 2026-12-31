@@ -12,6 +12,9 @@ allauth's manage-email page (``VisibanEmailView``).
 A change of address on the Django admin user form does both as well
 (``VisibanUserAdmin.save_model``, #3638). The add-user page has no address
 field.
+Reactivating an account does as well, in ``AdminUserDetailView.patch`` and
+``VisibanUserAdmin.save_model``: both lock the account's email and username and
+then run ``validators.reactivation_conflict``.
 The operator commands (``createsuperuser``, ``ensure_site_admin``) do not check
 the address and do not take the lock, on purpose: they are run by someone with
 shell access and are the recovery route, so an existing row must not be able to
@@ -23,7 +26,10 @@ the email and then the invite row on every path (``InviteRegisterView.create``,
 each other. An email change locks the email and then the user row: invite
 redemption inserts rows that reference the invite creator's user row while it
 holds the email lock, so the other order could deadlock with it. Run the check
-after the lock, in the same transaction.
+after the lock, in the same transaction. An address that is only known from a
+row read before the lock is compared with the locked row; when it changed, the
+request is refused with a retry message, because a second address lock may not
+be taken while the row is held.
 """
 import hashlib
 

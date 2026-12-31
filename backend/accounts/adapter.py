@@ -420,7 +420,13 @@ class RegistrationAdapter(DefaultAccountAdapter):
         back. Plain ``User.set_password`` is deliberately not wrapped (it also
         runs for login-timing equalization and hasher upgrades, which must not
         touch stored tokens or flags); only callers of this hook finalize.
+
+        A password that repeats the stored one while a change is required is a
+        403 here: the forms already gave the ordinary answer as a form error,
+        and allauth's views cannot express a refusal after ``save()``.
         """
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+
         from . import credentials
         from .credentials import finalize_password_change
 
@@ -432,7 +438,10 @@ class RegistrationAdapter(DefaultAccountAdapter):
             # back over changes committed since.
             # Read from the locked row before the save: a first password gets
             # its own notice (sent once per user object, after commit).
-            first_password = not credentials.lock_user_row(user).has_usable_password()
+            locked = credentials.lock_user_row(user)
+            if credentials.forced_change_repeats_password(locked, password):
+                raise DjangoPermissionDenied(credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE)
+            first_password = not locked.has_usable_password()
             user.set_password(password)
             user.save(update_fields=["password"])
             finalize_password_change(user, first_password=first_password)
