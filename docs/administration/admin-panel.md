@@ -29,6 +29,20 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 
 **Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.
 
+### Email confirmation
+
+> **Added in 1.3**
+
+**Require email confirmation** makes people confirm their email address before they can sign in. It is off on a new install.
+
+- **Turning it on** asks first, and shows how many active people haven't confirmed yet, how many of them are site admins, and how many have no email address.
+- **If the switch can't be used,** the note under it says why and what to do next.
+- **On a new install,** select **Send me a confirmation link**. Opening the link confirms your address and turns the setting on. **Keep it off** ends that.
+- **If `EMAIL_VERIFICATION` is set on the server,** the page shows **On** or **Off** and no switch.
+- **Turning it off** is always possible and asks nothing.
+
+See [Require email confirmation](authentication.md#require-email-confirmation) for who is affected and what they have to do.
+
 ### Features
 
 | Toggle | Default | Effect |

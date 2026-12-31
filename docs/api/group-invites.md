@@ -237,7 +237,7 @@ This is accepted under the endpoint's token-as-capability model: a token holder 
 
 - **`404 Not Found`:** invalid or revoked token.
 - **`404 Not Found`, *(1.2+)*:** the link's creator is no longer an active admin of the group (deactivated, removed, demoted or deleted). It is the same response, with no reason given.
-- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed).
+- **`410 Gone`:** `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed). A member of the group gets neither for a single-use link that is already used: it still opens the group for them, past its expiry too.
 - **`429 Too Many Requests`:** `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, is spent).
 
 A link with a gone creator is `404` whatever its other state, even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder.

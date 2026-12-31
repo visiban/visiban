@@ -195,12 +195,12 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Vertical scrollers are positioned (#3455)** — `overflow-y` scrollers are positioned. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Global search entry (Row 1)** — The Row 1 search button is the only visible command palette trigger. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Command palette ownership (#869)** — `GlobalCommandPalette` mounts at exactly two shell-level points. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Keyboard shortcuts — noise budget and registry (#868)** — Shortcut wiring lives in three places, under a noise budget and one registry. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Keyboard shortcuts — noise budget and registry (#868)** — Shortcut wiring lives in three places. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Board search scope toggle** — The filter bar search scope toggle is URL-persisted via `?scope=all`. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Your view (#2711)** — One line names every reason this view differs from the shared board; a new view setting adds a reason to `describeBoardView`, not a notice. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Needs attention strip (#1358)** — One height in every state; the list floats; the server ranks; few triggers fetch. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Filter panel shell (#2691)** — Pinned header/footer, body scrolls, 520px; one name, "filter bar", for switch, chevron and tooltips; focus trapped. → `frontend/ui-conventions/shell-and-navigation.md`
-- **Hosted demo surfaces (#1179)** — Hosted demo surfaces: read `demo_mode` from site config and show refused writes up front. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Hosted demo surfaces (#1179)** — Read `demo_mode` from site config and show refused writes up front. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Phone toolbar sheets (#3124, #3126)** — Build from PhoneSheetHeader/PHONE_SHEET_*, named by aria-labelledby; DOM order = Tab order; labels use SECTION_LABEL. → `frontend/ui-conventions/shell-and-navigation.md`
 
 ### Board grid, columns and swimlanes — `frontend/ui-conventions/board-grid.md`
@@ -318,13 +318,13 @@ Badges, status and empty states, banners, callouts, truncation and loading cues.
 
 Form controls, inline editors, settings layouts, admin surfaces, secrets, imports and keyboard parity.
 
-- **Admin table row overflow menu (#1291)** — Fold low-frequency admin table row actions into a row overflow menu before the cell overflows. → `frontend/ui-conventions/controls-and-settings.md`
-- **Feature parity between self-service and admin-initiated equivalents** — Self-service and admin-initiated equivalents share one component and copy (e.g. `EmailInviteForm`). → `frontend/ui-conventions/controls-and-settings.md`
+- **Admin table row overflow menu (#1291)** — Fold low-frequency row actions into an overflow menu before the cell overflows. → `frontend/ui-conventions/controls-and-settings.md`
+- **Feature parity between self-service and admin-initiated equivalents** — They share one component and copy (e.g. `EmailInviteForm`). → `frontend/ui-conventions/controls-and-settings.md`
 - **Maintenance schedule form (#1128)** — Pairs wrap. → `frontend/ui-conventions/controls-and-settings.md`
 - **Links (#3066)** — No `link` color; `text-info` plus underline. → `frontend/ui-conventions/controls-and-settings.md`
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
-- **Board Settings tab bar (#1140)** — Board Settings field-list rows: type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
+- **Board Settings tab bar (#1140)** — Field-list type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
 - **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. On the board (#2656), a Block or Hard entry verdict suppresses the policy pill and its confirm. → `frontend/ui-conventions/controls-and-settings.md`
 - **Column stale threshold (per-column staleness, #3056)** — Pill, popover and settings-field copy and hints. → `frontend/ui-conventions/controls-and-settings.md`
 - **Column settings dialog (#3115)** — One dialog with a rail of sections (General, Limits & aging, Entering, Completion, Stage), each showing its value and "Edited" as text; one footer Save, discard guard, full-screen sheet on phones. → `frontend/ui-conventions/controls-and-settings.md`
@@ -332,10 +332,11 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board-level field chooser settings row (#2275)** — A setting that picks one custom field is one settings row shaped like the toggles around it. → `frontend/ui-conventions/controls-and-settings.md`
-- **Inline description fields (non-RTE)** — Inline-editable plain-text descriptions: a button in view state, textarea on edit, commit on blur. → `frontend/ui-conventions/controls-and-settings.md`
+- **Inline description fields (non-RTE)** — A button in view state, textarea on edit, commit on blur. → `frontend/ui-conventions/controls-and-settings.md`
 - **Composite inline editors — explicit Save/Cancel (#371)** — Editors for interdependent values use explicit Save/Cancel instead of commit-on-blur. → `frontend/ui-conventions/controls-and-settings.md`
-- **Paired numeric settings fields** — Two numeric inputs for one setting share a `<section>` and `<h3>`, each in its own block. → `frontend/ui-conventions/controls-and-settings.md`
+- **Paired numeric settings fields** — Two inputs share a `<section>` and `<h3>`, each in its own block. → `frontend/ui-conventions/controls-and-settings.md`
 - **Conditional admin-only elements** — Admin-only elements are hidden entirely for non-admins, never greyed out. → `frontend/ui-conventions/controls-and-settings.md`
+- **Settings the server can pin or block (#3647)** — Pinned: text, no switch. Blocked: `ariaDisabled` plus why; turning off always works. → `frontend/ui-conventions/controls-and-settings.md`
 - **Externally-sourced URLs (#1087)** — Every externally-sourced URL passes `isSafeHttpUrl()` before reaching an `href` or `window.open`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Long URL display fields** — Truncate long URLs in read-only displays, keep the full value on copy and in `title`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Click handlers need keyboard parity (#1376, Sonar S1082)** — Never a click handler on a non-interactive element without keyboard parity; prefer a `<button>`. → `frontend/ui-conventions/controls-and-settings.md`

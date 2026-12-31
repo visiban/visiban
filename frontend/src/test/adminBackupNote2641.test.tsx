@@ -14,6 +14,7 @@ vi.mock('../api/auth', () => ({
   getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getAdminSettings: (...a: unknown[]) => api.getAdminSettings(...a),
   patchAdminSettings: (...a: unknown[]) => api.patchAdminSettings(...a),
+  getEmailConfirmationStatus: () => Promise.resolve({ own_email_confirmed: true, mail_available: true, link_requested: false, unconfirmed_active_users: 0, unconfirmed_site_admins: 0, active_users_without_email: 0, blocked_reason: null }),
   getAdminUsers: vi.fn().mockResolvedValue({ count: 1, offset: 0, page_size: 50, results: [], counts: { all: 1, active: 1, deactivated: 0, admins: 1 } }),
   patchAdminUser: vi.fn(),
   deactivateAdminUser: vi.fn(),

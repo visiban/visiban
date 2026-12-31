@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 vi.mock('../api/auth', () => ({
   verifyEmail: vi.fn(),
+  resendRegistrationEmail: vi.fn(),
 }))
 
-import { verifyEmail } from '../api/auth'
+import { resendRegistrationEmail, verifyEmail } from '../api/auth'
 import ConfirmEmailPage from '../pages/ConfirmEmailPage'
 
 const mockVerifyEmail = verifyEmail as ReturnType<typeof vi.fn>
@@ -89,14 +90,14 @@ describe('ConfirmEmailPage', () => {
   })
 
   it('shows the error heading and "Go to sign in" button when verification fails', async () => {
-    mockVerifyEmail.mockRejectedValue(new Error('Invalid or expired key'))
+    mockVerifyEmail.mockRejectedValue({ response: { status: 404, data: {} } })
     renderPage()
 
     await waitFor(() => {
       expect(screen.getByText('Link expired or invalid')).toBeInTheDocument()
     })
     expect(screen.getByRole('button', { name: 'Go to sign in' })).toBeInTheDocument()
-    expect(screen.getByText(/This confirmation link has expired/)).toBeInTheDocument()
+    expect(screen.getByText(/This link has expired or was already used/)).toBeInTheDocument()
   })
 
   // #1293: a valid key for an address another account already verified.
@@ -162,7 +163,7 @@ describe('ConfirmEmailPage', () => {
 
   it('"Go to sign in" button navigates to / on error state', async () => {
     const user = userEvent.setup()
-    mockVerifyEmail.mockRejectedValue(new Error('bad key'))
+    mockVerifyEmail.mockRejectedValue({ response: { status: 400, data: {} } })
     renderPage()
 
     await waitFor(() => {
@@ -241,5 +242,106 @@ describe('ConfirmEmailPage', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  // #3647: each result by who opens the link.
+  function renderAs(props: { isAuthenticated?: boolean; isSiteAdmin?: boolean }) {
+    const paths = ['/', '/settings', '/admin']
+    return render(
+      <MemoryRouter initialEntries={['/confirm-email/k']}>
+        <Routes>
+          <Route path="/confirm-email/:key" element={<ConfirmEmailPage {...props} />} />
+          {paths.map((path) => <Route key={path} path={path} element={<Here />} />)}
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+  function Here() {
+    const { pathname, search } = useLocation()
+    return <div data-testid="here">{pathname + search}</div>
+  }
+  const signedOut = {}
+  const member = { isAuthenticated: true }
+  const siteAdmin = { isAuthenticated: true, isSiteAdmin: true }
+  const buttons = () => screen.getAllByRole('button').map((b) => b.textContent)
+
+  it('signed in: confirms with Continue and no redirect', async () => {
+    mockVerifyEmail.mockResolvedValue(undefined)
+    renderAs(member)
+    const heading = await screen.findByRole('heading', { name: 'Email confirmed' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(screen.getByText('Your email address has been confirmed.')).toBeInTheDocument()
+    expect(screen.queryByText(/Redirecting/)).not.toBeInTheDocument()
+    expect(buttons()).toEqual(['Continue'])
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByTestId('here')).toHaveTextContent('/')
+  })
+
+  it('signed in as a site admin: leads to Site admin', async () => {
+    mockVerifyEmail.mockResolvedValue(undefined)
+    renderAs(siteAdmin)
+    expect(await screen.findByText('Site admin shows whether confirmation is now required for everyone.')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Go to Site admin', 'Continue'])
+    await userEvent.click(screen.getByRole('button', { name: 'Go to Site admin' }))
+    expect(screen.getByTestId('here')).toHaveTextContent('/admin?tab=general')
+  })
+
+  it('signed out with a spent link: sends a new one from the page', async () => {
+    mockVerifyEmail.mockRejectedValue({ response: { status: 404, data: {} } })
+    vi.mocked(resendRegistrationEmail).mockResolvedValue(undefined)
+    renderAs(signedOut)
+    const heading = await screen.findByRole('heading', { name: 'Link expired or invalid' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    await userEvent.type(screen.getByLabelText('Email address'), 'ada@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send a new link' }))
+    expect(resendRegistrationEmail).toHaveBeenCalledWith('ada@example.com')
+    expect(await screen.findByText('If that address is waiting to be confirmed, a new link is on its way.')).toBeInTheDocument()
+  })
+
+  it.each([
+    [member, ['Go to Settings'], false],
+    [siteAdmin, ['Go to Settings', 'Go to Site admin'], true],
+  ])('signed in with a spent link: points at where a new one is sent from', async (props, expected, admin) => {
+    mockVerifyEmail.mockRejectedValue({ response: { status: 400, data: {} } })
+    renderAs(props)
+    const heading = await screen.findByRole('heading', { name: 'Link expired or invalid' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(screen.getByText(/send a new link from Settings → Profile\./)).toBeInTheDocument()
+    expect(screen.queryByText(/send a new link from Site admin → General\./) !== null).toBe(admin)
+    expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument()
+    expect(buttons()).toEqual(expected)
+    await userEvent.click(screen.getByRole('button', { name: expected.at(-1)! }))
+    expect(screen.getByTestId('here')).toHaveTextContent(admin ? '/admin?tab=general' : '/settings')
+  })
+
+  it.each([
+    ['a rate limit', { response: { status: 429, data: {} } }],
+    ['a server error', { response: { status: 502, data: {} } }],
+    ['a network failure', new Error('Network Error')],
+  ])('%s keeps the link usable and tries again', async (_name, failure) => {
+    mockVerifyEmail.mockRejectedValueOnce(failure)
+    renderAs(signedOut)
+    const heading = await screen.findByRole('heading', { name: "We couldn't confirm your email" })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(screen.getByText('Your link may still work. Wait a moment, then try again.')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Try again', 'Back to sign in'])
+
+    let confirmed: () => void = () => {}
+    mockVerifyEmail.mockReturnValueOnce(new Promise<void>((resolve) => { confirmed = resolve }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    // The button is gone, so focus is on the loading heading and not lost.
+    expect(screen.getByRole('heading', { name: 'Verifying your email' })).toHaveFocus()
+    await act(async () => confirmed())
+    expect(screen.getByRole('heading', { name: 'Email verified' })).toHaveFocus()
+    expect(mockVerifyEmail).toHaveBeenCalledTimes(2)
+  })
+
+  it('signed in: a failed attempt offers Continue', async () => {
+    mockVerifyEmail.mockRejectedValue(new Error('Network Error'))
+    renderAs(member)
+    await screen.findByRole('heading', { name: "We couldn't confirm your email" })
+    expect(buttons()).toEqual(['Try again', 'Continue'])
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByTestId('here')).toHaveTextContent('/')
   })
 })

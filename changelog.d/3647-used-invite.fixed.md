@@ -1,0 +1,1 @@
+- A single-use group invite that a new member has already used still opens the group for them after the invite expires. It said that the link had already been used. (#3647)

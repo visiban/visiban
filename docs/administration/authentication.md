@@ -118,7 +118,7 @@ For API details, see [Authentication API — Forgot password](../api/auth-login.
 
 > **Added in 1.3**
 
-A site admin decides whether people must confirm their email address before they sign in. The setting is `require_email_confirmation` on [`PATCH /api/v1/admin/settings/`](../api/admin-settings.md#patch-apiv1adminsettings), and **Require email confirmation** on the site settings page in the [Django admin](django-admin.md). It starts off, and a change applies to the next request without a restart.
+A site admin decides whether people must confirm their email address before they sign in. The setting is `require_email_confirmation` on [`PATCH /api/v1/admin/settings/`](../api/admin-settings.md#patch-apiv1adminsettings), and **Require email confirmation** under **Site admin → General**. The [Django admin](django-admin.md) has it too. It starts off, and a change applies to the next request without a restart.
 
 | `EMAIL_VERIFICATION` | Who decides |
 |---|---|
@@ -142,7 +142,7 @@ Visiban refuses to turn it on while either of the first two is missing, and in d
 
 ### New installs: turn it on with a confirmation link
 
-The first site admin is created on the server and is never mailed a link. They can ask for one with [`POST /api/v1/admin/settings/email-confirmation/send-link/`](../api/admin-settings.md#email-confirmation).
+The first site admin is created on the server and is never mailed a link. They can ask for one with **Send me a confirmation link** under **Site admin → General → Email confirmation**, or with [`POST /api/v1/admin/settings/email-confirmation/send-link/`](../api/admin-settings.md#email-confirmation).
 
 On a new install where nobody has decided yet, opening that link confirms the address **and turns the setting on**, because it proves that email arrives. This happens only when all of these are true:
 
@@ -171,6 +171,8 @@ With email confirmation required (the [site admin setting](#require-email-confir
 | Django admin (`/admin/login/`) | No. Staff can still sign in there |
 
 When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+
+The page then has **Send a new link**, which can be used again after 3 minutes. The page of an expired link has it too. The answer is the same for every address, so it never tells whether an account exists.
 
 When someone signs in with a provider already linked to the account, and the provider reports the account's own email address as verified, that confirms the address. No link is needed.
 

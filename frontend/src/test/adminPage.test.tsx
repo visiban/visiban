@@ -58,6 +58,7 @@ vi.mock('../api/auth', () => ({
   revokeAdminLegacyToken: vi.fn(() => Promise.resolve()),
   getAdminSettings: (...args: unknown[]) => mockGetAdminSettings(...args),
   patchAdminSettings: (...args: unknown[]) => mockPatchAdminSettings(...args),
+  getEmailConfirmationStatus: () => Promise.resolve({ own_email_confirmed: true, mail_available: true, link_requested: false, unconfirmed_active_users: 0, unconfirmed_site_admins: 0, active_users_without_email: 0, blocked_reason: null }),
   getAdminUsers: (...args: unknown[]) => mockGetAdminUsers(...args),
   createAdminUser: (...args: unknown[]) => mockCreateAdminUser(...args),
   patchAdminUser: (...args: unknown[]) => mockPatchAdminUser(...args),

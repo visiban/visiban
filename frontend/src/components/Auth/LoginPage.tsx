@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { login as apiLogin, register as apiRegister, getCurrentUser, getAuthProviders, getSiteConfig } from "../../api/auth";
 import type { User } from "../../types";
@@ -6,6 +6,7 @@ import { formatClockTime } from "../../utils/date";
 import { DEMO_RESET_NOTICE_KEY } from "../../utils/demoReset";
 import { isProviderId, providerLabel } from "../Common/ProviderIcons";
 import { Button, CenteredHeader, CenteredLayout, Field, OrDivider, buttonClasses } from "../Page";
+import CheckEmailCard from "./CheckEmailCard";
 import ProviderButtons from "./ProviderButtons";
 import { enabledProviders, type AuthProviders, type ProviderId } from "./providers";
 import { useProviderStart } from "./useProviderStart";
@@ -27,8 +28,31 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
   demo_read_only: "This demo doesn't create new accounts.",
-  email_unverified: "Confirm your email address first. We sent a link to the address on your account.",
 };
+
+/**
+ * The address has to be confirmed before signing in (#3647): the code of a refused sign-in, of a
+ * registration that made no session, and of `?auth_error=` after a provider sign-in. Each shows
+ * CheckEmailCard, so the code has no entry in AUTH_ERROR_MESSAGES.
+ */
+const EMAIL_UNVERIFIED = "email_unverified";
+
+interface CheckEmailState {
+  reason: "signup" | "refused";
+  email: string | null;
+  hasInvite: boolean;
+}
+
+/** Whether the visitor came from an invite. A group or board link keeps its token as `pendingJoinToken`. */
+function cameFromInvite(): boolean {
+  return !!(sessionStorage.getItem("invite_token") || sessionStorage.getItem("pendingJoinToken"));
+}
+
+/** A sign-in the server refused only because the address isn't confirmed. */
+function isUnverifiedRefusal(err: unknown): boolean {
+  const response = (err as { response?: { status?: number; data?: { code?: unknown } } })?.response;
+  return response?.status === 400 && response.data?.code === EMAIL_UNVERIFIED;
+}
 
 interface Props {
   onLogin: (user: User) => void;
@@ -97,6 +121,15 @@ export default function LoginPage({ onLogin }: Props) {
   const [hasInviteToken, setHasInviteToken] = useState(() => !!sessionStorage.getItem("invite_token"));
   const [banner, setBanner] = useState<LoginBanner | null>(null);
   const providerStart = useProviderStart(providers?.oidc_name);
+  // Replaces the whole page. In memory only: a reload shows the sign-in form again.
+  const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const returnedFromCheckEmail = useRef(false);
+  useEffect(() => {
+    if (checkEmail || !returnedFromCheckEmail.current) return;
+    returnedFromCheckEmail.current = false;
+    usernameRef.current?.focus();
+  }, [checkEmail]);
 
   useEffect(() => {
     try {
@@ -152,6 +185,9 @@ export default function LoginPage({ onLogin }: Props) {
         provider: knownProvider("provider")!,
       });
       void navigate("/", { replace: true });
+    } else if (authError === EMAIL_UNVERIFIED) {
+      setCheckEmail({ reason: "refused", email: null, hasInvite: cameFromInvite() });
+      void navigate("/", { replace: true });
     } else if (authError) {
       setOauthError(AUTH_ERROR_MESSAGES[authError] ?? AUTH_ERROR_FALLBACK);
       // Clear dead invite tokens on token-specific errors.
@@ -163,6 +199,12 @@ export default function LoginPage({ onLogin }: Props) {
       void navigate("/", { replace: true });
     }
   }, [navigate, searchParams]);
+
+  const showCheckEmail = (state: CheckEmailState) => {
+    setPassword("");
+    setConfirm("");
+    setCheckEmail(state);
+  };
 
   const handleForgotPassword = () => navigate("/forgot-password");
 
@@ -198,12 +240,25 @@ export default function LoginPage({ onLogin }: Props) {
         await performLogin(loginField, password);
       } else {
         const inviteToken = sessionStorage.getItem("invite_token") || undefined;
-        await apiRegister(loginField, password, confirm, inviteToken);
+        // Read before the token goes: the card tells an invited person where their invite is.
+        const hasInvite = cameFromInvite();
+        const result = await apiRegister(loginField, password, confirm, inviteToken);
         sessionStorage.removeItem("invite_token");
         setHasInviteToken(false);
+        if (result?.code === EMAIL_UNVERIFIED) {
+          // No session yet. Asking for the current user would answer 401, which clears the
+          // remembered invite and return path (auth:sessionExpired).
+          showCheckEmail({ reason: "signup", email: loginField.trim(), hasInvite });
+          return;
+        }
         onLogin(await getCurrentUser());
       }
     } catch (err: unknown) {
+      if (mode === "login" && isUnverifiedRefusal(err)) {
+        const typed = loginField.trim();
+        showCheckEmail({ reason: "refused", email: typed.includes("@") ? typed : null, hasInvite: cameFromInvite() });
+        return;
+      }
       setError(loginErrorMessage(err));
       // An invite_token rejection (invalid, expired, used, or a shareable
       // group link that can't create accounts, #1445) means the stored token
@@ -266,6 +321,21 @@ export default function LoginPage({ onLogin }: Props) {
   const authAlert = oauthError ?? providerStart.error;
   const switchMode = () => { providerStart.cancel(); setMode(mode === "login" ? "register" : "login"); setError(null); };
   const linkClass = "text-info hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
+
+  if (checkEmail) {
+    return (
+      <CenteredLayout testId="login-page">
+        <CheckEmailCard
+          {...checkEmail}
+          onBack={() => {
+            returnedFromCheckEmail.current = true;
+            setMode("login");
+            setCheckEmail(null);
+          }}
+        />
+      </CenteredLayout>
+    );
+  }
 
   return (
     <CenteredLayout testId="login-page">
@@ -373,6 +443,7 @@ export default function LoginPage({ onLogin }: Props) {
               type="text"
               autoComplete={mode === "login" ? "username" : "email"}
               required
+              inputRef={usernameRef}
               value={loginField}
               onChange={(e) => setLoginField(e.target.value)}
             />

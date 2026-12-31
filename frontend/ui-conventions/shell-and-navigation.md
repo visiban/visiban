@@ -43,6 +43,7 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
   - **Long values wrap:** the email and the provider's configured name use `[overflow-wrap:anywhere]`, at 320px too.
   - **After it:** the page calls `updateUser`, not `handleLogin`. `App`'s OAuth-return effect then opens the remembered link or redeems the invite, as for a sign-up without this page. A `401` on `/welcome` keeps both (`useAuth`); the expired card drops them, because the next sign-in may be someone else's.
   - **Toast:** both sign-up paths raise the same `success` toast (key `signup-welcome`, 8 s) from `utils/signupWelcome.tsx`. It names the username, because Visiban may have picked it; that line is `details`, which a phone never clamps, with the full sentence in `announceText`. The silent path returns with `?signed_up=1`, which `App` reads on its first render and `SignupWelcomeToast` removes.
+- **A public "send it again" control answers every address alike (#3647).** `ResendConfirmation` is signed out, so it must not say whether an account exists: any success shows one sentence ("If that address is waiting to be confirmed, …"), and nothing depends on the response's text. When the page just sent a link it starts in the waiting state: `aria-disabled`, still focusable, with the reason in its help text. State the wait in words; never a ticking countdown. The result goes in its own mounted `role="status"`, cleared when a new request starts.
 
 ## Server-rendered account pages
 

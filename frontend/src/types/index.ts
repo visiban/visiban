@@ -2919,6 +2919,34 @@ export interface SiteSettings {
   email_confirmation_source: "environment" | "stored" | "default";
 }
 
+/** Why "Require email confirmation" can't be turned on now; the first that applies. */
+export type EmailConfirmationBlockedReason = "pinned" | "demo_mode" | "mail_unavailable" | "own_email_unconfirmed";
+
+/** 1.3+ (#3647). GET /admin/settings/email-confirmation/. */
+export interface EmailConfirmationStatus {
+  own_email_confirmed: boolean;
+  mail_available: boolean;
+  /** Opening the link the caller asked for will turn the setting on. */
+  link_requested: boolean;
+  unconfirmed_active_users: number;
+  unconfirmed_site_admins: number;
+  active_users_without_email: number;
+  /** Computed even while the setting is on. */
+  blocked_reason: EmailConfirmationBlockedReason | null;
+}
+
+/** 1.3+ (#3647). POST /admin/settings/email-confirmation/send-link/. */
+export interface ConfirmationLinkSent {
+  detail: string;
+  turns_on_setting: boolean;
+}
+
+/** 1.3+ (#3647). POST /auth/registration/. */
+export interface RegistrationResult {
+  detail?: string;
+  code?: "email_unverified";
+}
+
 /** Which source configures outbound mail. Never a field-level merge of the two. */
 export type EmailConfigSource = "env" | "database";
 
