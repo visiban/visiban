@@ -11,7 +11,8 @@ command that writes is `port`, and it edits two files in the working tree.
     patch-line.py public-refs                refuse confidential issue numbers in stdin
     patch-line.py docs-deploy-check          refuse a .gitlab-ci.yml that deploys docs on a tag
     patch-line.py tag-jobs                   the CI jobs that a tag runs, here against main
-    patch-line.py lock-changes <tag>         backend lock changes since the tag, major jumps first
+    patch-line.py lock-changes <tag>         both lock files' changes since the tag; refuses a Playwright
+                                             that does not match the CI image
     patch-line.py status <X.Y>               which stage of the patch comes next; writes nothing
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
@@ -990,7 +991,7 @@ def cmd_mr_ready(tag: str, head: str) -> str:
     return str(pipeline["ref"]).split("/")[2]
 
 
-# ─── The rebuilt backend lock ────────────────────────────────────────────────
+# ─── The rebuilt lock files ──────────────────────────────────────────────────
 
 
 def lock_pins(text: str) -> dict[str, str]:
@@ -1009,22 +1010,77 @@ def lock_report(old_lock: str, new_lock: str, requirements: str) -> str:
     if not old or not new:
         raise Stop("a backend/requirements.lock has no pins in it")
     direct = {m.lower().replace("_", "-") for m in re.findall(r"^([A-Za-z0-9][\w.-]*)", requirements, re.M)}
+    major, zero, compatible, added, removed = compare_pins(old, new)
+    row = lambda n: f"  {n} {old[n]} -> {new[n]}"  # noqa: E731
+    return grouped(("MAJOR, transitive: hold back unless an advisory needs it", [row(n) for n in major if n not in direct]),
+                   ("MAJOR, in requirements.txt: ask the user", [row(n) for n in major if n in direct]),
+                   ("minor of a 0.x version: goes in, but read its release notes", [row(n) for n in zero]),
+                   ("compatible", [row(n) for n in compatible]),
+                   ("added", [f"  {n} {new[n]}" for n in added]),
+                   ("removed", [f"  {n} {old[n]}" for n in removed]))
+
+
+def compare_pins(old: dict[str, str], new: dict[str, str]) -> tuple[list[str], ...]:
+    """The names that are major, minor-of-0.x and compatible changes, added and removed."""
     changed = [n for n in sorted(old.keys() & new.keys()) if old[n] != new[n]]
     major = [n for n in changed if is_major(old[n], new[n])]
     zero = [n for n in changed if n not in major and old[n].startswith("0.") and old[n].split(".")[1] != new[n].split(".")[1]]
-    row = lambda n: f"  {n} {old[n]} -> {new[n]}"  # noqa: E731
-    groups = (("MAJOR, transitive: hold back unless an advisory needs it", [row(n) for n in major if n not in direct]),
-              ("MAJOR, in requirements.txt: ask the user", [row(n) for n in major if n in direct]),
-              ("minor of a 0.x version: goes in, but read its release notes", [row(n) for n in zero]),
-              ("compatible", [row(n) for n in changed if n not in major + zero]),
-              ("added", [f"  {n} {new[n]}" for n in sorted(new.keys() - old.keys())]),
-              ("removed", [f"  {n} {old[n]}" for n in sorted(old.keys() - new.keys())]))
+    return (major, zero, [n for n in changed if n not in major + zero],
+            sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys()))
+
+
+def grouped(*groups: tuple[str, list[str]]) -> str:
     return "\n".join(part for name, rows in groups for part in (f"{name} ({len(rows)})", *rows))
 
 
+def npm_packages(lock: str) -> dict[str, dict]:
+    try:
+        packages = json.loads(lock)["packages"]
+        return {path: entry for path, entry in packages.items() if path and "version" in entry}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop("a frontend/package-lock.json cannot be read") from None
+
+
+def npm_lock_report(old_lock: str, new_lock: str) -> str:
+    """By install path, because nested copies of a package move on their own. What ships is apart from
+    what only development installs, which a patch has no reason to move."""
+    old, new = npm_packages(old_lock), npm_packages(new_lock)
+    if not old or not new:
+        raise Stop("a frontend/package-lock.json has no packages in it")
+    out = []
+    for kind, dev in (("shipped", False), ("development-only", True)):
+        was, now = ({path.removeprefix("node_modules/"): e["version"] for path, e in packages.items()
+                     if bool(e.get("dev") or e.get("devOptional")) is dev} for packages in (old, new))
+        major, zero, compatible, added, removed = compare_pins(was, now)
+        row = lambda n: f"  {n} {was[n]} -> {now[n]}"  # noqa: E731
+        out.append(f"frontend, {kind}\n" + grouped(
+            ("MAJOR", [row(n) for n in major]), ("minor of a 0.x version", [row(n) for n in zero]),
+            ("compatible", [row(n) for n in compatible]), ("added", [f"  {n} {now[n]}" for n in added]),
+            ("removed", [f"  {n} {was[n]}" for n in removed])))
+    return "\n".join(out)
+
+
+def check_playwright(lock: str, ci: str) -> None:
+    """The browsers in the CI image only work with their own version of @playwright/test."""
+    locked = npm_packages(lock).get("node_modules/@playwright/test", {}).get("version")
+    if not locked:
+        raise Stop("frontend/package-lock.json has no @playwright/test version")
+    tags = re.findall(r"^[^#\n]*mcr\.microsoft\.com/playwright:([^\s\"']*)", ci, re.M)
+    found = [re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-\w+)?", tag) for tag in tags]
+    if not found or not all(found):
+        raise Stop("cannot read the version of the Playwright image in .gitlab-ci.yml")
+    images = sorted({m[1] for m in found})
+    if images != [locked]:
+        raise Stop(f"@playwright/test is {locked} in frontend/package-lock.json and the Playwright image "
+                   f"in .gitlab-ci.yml is {' and '.join(images)}; they must be the same")
+
+
 def cmd_lock_changes(tag: str) -> str:
-    lock = "backend/requirements.lock"
-    return lock_report(git("show", f"{tag}:{lock}"), Path(lock).read_text(), Path("backend/requirements.txt").read_text())
+    lock, npm = "backend/requirements.lock", "frontend/package-lock.json"
+    new_npm = Path(npm).read_text()
+    check_playwright(new_npm, Path(".gitlab-ci.yml").read_text())
+    backend = lock_report(git("show", f"{tag}:{lock}"), Path(lock).read_text(), Path("backend/requirements.txt").read_text())
+    return backend + "\n" + npm_lock_report(git("show", f"{tag}:{npm}"), new_npm)
 
 
 # ─── The step on main after the tag ──────────────────────────────────────────
@@ -1211,6 +1267,34 @@ def _self_test() -> int:
         "minor of a 0.x version: goes in, but read its release notes (1)\n  b-c 0.4.1 -> 0.5.0\n"
         "compatible (2)\n  cal 2026.3 -> 2027.1\n  e 1.0 -> 1.4\n"
         "added (1)\n  extra 1\nremoved (1)\n  gone 1"))
+    npm = lambda **pins: json.dumps({"packages": {"": {"version": "1"}, **{  # noqa: E731
+        f"node_modules/{n.replace('__', '/node_modules/')}": {"version": v.lstrip("+?"), **({"dev": True} if v.startswith("+") else {"devOptional": True} if v.startswith("?") else {})}
+        for n, v in pins.items()}}})
+    report = npm_lock_report(npm(a="1.0.0", b__a="1.0.0", z="0.1.0", gone="1.0.0", t="+1.0.0", moved="+1.0.0", opt="?1.0.0"),
+                             npm(a="2.0.0", b__a="1.1.0", z="0.2.0", new="1.0.0", t="+2.0.0", moved="1.0.0", opt="?1.1.0"))
+    check("frontend changes are listed by path, shipped and development-only apart", report == (
+        "frontend, shipped\nMAJOR (1)\n  a 1.0.0 -> 2.0.0\nminor of a 0.x version (1)\n  z 0.1.0 -> 0.2.0\n"
+        "compatible (1)\n  b/node_modules/a 1.0.0 -> 1.1.0\nadded (2)\n  moved 1.0.0\n  new 1.0.0\nremoved (1)\n  gone 1.0.0\n"
+        "frontend, development-only\nMAJOR (1)\n  t 1.0.0 -> 2.0.0\nminor of a 0.x version (0)\ncompatible (1)\n  opt 1.0.0 -> 1.1.0\n"
+        "added (0)\nremoved (1)\n  moved 1.0.0"))
+
+    def refused(lock: str, ci: str) -> str:
+        try:
+            check_playwright(lock, ci)
+        except Stop as exc:
+            return str(exc)
+        return ""
+
+    pw = json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.2.3", "dev": True}}})
+    image = "  image: mcr.microsoft.com/playwright:v{}-noble\n".format
+    check("Playwright in the lock and the CI image agree",
+          not refused(pw, image("1.2.3") + "# mcr.microsoft.com/playwright:v9.9.9\n" + image("1.2.3")))
+    check("a different image, or two images that disagree, is refused",
+          all("must be the same" in refused(pw, ci) for ci in (image("1.2.4"), image("1.2.3") + image("1.2.4"))))
+    check("an image version that cannot be read is refused", all("cannot read" in refused(pw, ci) for ci in (
+        "", "  image: mcr.microsoft.com/playwright:latest\n", image("1.2.3") + "  image: mcr.microsoft.com/playwright:$PW\n")))
+    check("a lock without a readable Playwright version is refused", all(
+        refused(lock, image("1.2.3")) for lock in ("{", "[]", '{"packages": {}}')))
     check("Security entries are read with their continuation lines, and only those",
           security_entries("### Security\n- one\n  more\n- two\n### Fixed\n- three\n") == ["one more", "two"])
     check("heading ids are made both ways, outside code fences", anchors(

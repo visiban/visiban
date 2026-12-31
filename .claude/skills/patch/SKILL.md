@@ -117,7 +117,7 @@ without it.
 
 **Outdated dependencies.** In the same worktree, compare with the newest version that the line's
 declared constraints allow: `npm outdated` in `frontend/`, and the lock rebuild in Step 4 for the
-backend. `npm update` never moves an exact pin or an entry in `overrides` (`frontend/package.json`), and the
+backend. The update in Step 4 never moves an exact pin or an entry in `overrides` (`frontend/package.json`), and the
 backend rebuild never moves an `==` in `requirements.txt`. Check each of those by hand for an advisory.
 
 ## Step 3 — Let the user choose
@@ -130,7 +130,10 @@ with a reason. Ask which to include. A patch has no new features, no removed or 
 and as few migrations as possible. A changed behavior is allowed when a security or bug fix needs it: it gets
 a `changed` fragment and an upgrade note.
 
-- **Compatible updates** (patch and minor, within the declared constraints): all of them go in.
+- **Compatible updates** (patch and minor, within the declared constraints): all of them go in, for what
+  ships. A development-only package (`dev` or `devOptional` in `frontend/package-lock.json`) stays where it
+  is, because it is not in the images: updating it can break the line's checks and fixes nothing an operator
+  runs. Move one only when an advisory names it and the user agrees.
 - **A major version:** only when an advisory needs it, and only after asking the user about that one.
 
 A dependency-only patch still changes behavior. It gets the same tests as a code fix.
@@ -165,18 +168,69 @@ its worktree, and check what it holds against the chosen list.
 5. **Migrations.** A backported migration depends only on migrations that the line has, never on `main`'s.
    It must also be idempotent: `main` has the same change under another name, and an install that upgrades
    later runs both. Test that path, from the patch to `main`, and check for a second leaf node.
-6. **Update dependencies.** Frontend: `npm update` in `frontend/`. Backend: empty
-   `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves every
-   dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
-   that predates that script is updated the way its own docs say. Then list what moved:
+6. **Update dependencies.** Frontend: from the worktree root, drop what ships from the lock and let npm resolve it
+   again within `package.json`. Development-only entries stay and keep their versions. `npm update` is not
+   this: it moves development tools, with `--omit=dev` too, and `npm update <names>` can leave two copies of
+   a package that must be single.
+
+   ```bash
+   (
+   cd frontend
+   node -e 'const fs = require("fs"), file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
+   for (const [path, p] of Object.entries(lock.packages)) if (path && !p.dev && !p.devOptional) delete lock.packages[path];
+   fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");'
+   npm install --package-lock-only --ignore-scripts
+   )
+   ```
+
+   For a development-only package that the user agreed to, `npm update <name> --package-lock-only`. Never
+   move `@playwright/test` away from the version of the Playwright image in the line's `.gitlab-ci.yml`:
+   the browsers in that image only work with their own version.
+
+   A shipped package can cross a major version here too, because a newer version of a package that uses it
+   asks for the new one. It shows as a `MAJOR` or `minor of a 0.x version` row under `frontend, shipped` in
+   the report below. **Name the package that asks for it** (the lock entry whose `dependencies` or
+   `peerDependencies` has the new range) **and ask the user.** A major goes in only for an advisory. To hold
+   it back, give the old lock entries back to the package that asks, to the moved package, and to what either
+   depends on that moved or went away with them, and let npm resolve again. For example, on the v1.2.1 lock
+   a newer `hast-util-to-jsx-runtime` asks for `style-to-object` 2:
+
+   ```bash
+   (
+   cd frontend
+   node -e 'const fs = require("fs"), {execFileSync} = require("child_process"), [tag, ...names] = process.argv.slice(1);
+   const old = JSON.parse(execFileSync("git", ["show", tag + ":frontend/package-lock.json"], {maxBuffer: 1 << 26}));
+   const file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
+   const named = ([path]) => names.includes(path.split("node_modules/").pop());
+   const kept = Object.entries(lock.packages).filter((e) => !named(e));
+   lock.packages = Object.fromEntries([...kept, ...Object.entries(old.packages).filter(named)]);
+   fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");' v<X.Y.(Z-1)> \
+     hast-util-to-jsx-runtime style-to-object style-to-js inline-style-parser
+   npm install --package-lock-only --ignore-scripts
+   )
+   ```
+
+   Then run the report again. A `@types/*` row that goes down a major while a nested copy of the same name is
+   listed under `removed` is that copy moving up, because nothing asks for the newer one anymore. It is types
+   only: do not hold it back or ask about it. The type checks below cover it.
+
+   Backend: empty `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves
+   every dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
+   that predates that script is updated the way its own docs say. Then list what moved in both lock files:
 
    ```bash
    python3 <main checkout>/scripts/patch-line.py lock-changes v<X.Y.(Z-1)>
    ```
 
+   It stops without a report when `@playwright/test` and the CI image differ. A development-only package in
+   it is either one that a shipped package needs or one that the user agreed to.
+
    An emptied lock also lets packages that `requirements.txt` does not name jump a major version. **Hold
    those back** unless an advisory needs the new one: empty the lock again, put one `name==<old version>`
    line in it for each, and run the script again, which keeps a pin it finds there.
+
+   Then run lint and the type checks, before any image is built. Take the commands from the line's own CI,
+   `grep -nE 'npm run lint|tsc ' .gitlab-ci.yml`, after an `npm ci --ignore-scripts` in `frontend/`.
 7. **Images.** Move a base image when the scan or an end of life asks for it. Change the Dockerfile that the
    release builds, `grep -nE 'dockerfile=|--file .*Dockerfile' .gitlab-ci.yml` (`backend/Dockerfile` and
    `frontend/Dockerfile`, not the `.prod` ones), and keep the `.prod` ones, the compose files and the chart
