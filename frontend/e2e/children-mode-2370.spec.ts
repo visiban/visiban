@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, childBoardFull } from './fixtures/board'
 import { contrastRatio, effectiveBackground, fillColor, textColor } from './contrast'
 
 // Children mode on the Board tab (#2370, planned sections #2550), at a phone and a wide window, light and dark:
@@ -51,6 +51,10 @@ async function setup(page: Page) {
   await routeBoard(page, BOARD as typeof BOARD_FULL)
   await page.route(/\/api\/v1\/boards\/\d+\/children-view\/(\?.*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view) }),
+  )
+  // The Move picker reads the child board for its class limits (#3556).
+  await page.route(/\/api\/v1\/boards\/7\/full\/$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(childBoardFull(view.child_boards[0].columns)) }),
   )
 }
 
