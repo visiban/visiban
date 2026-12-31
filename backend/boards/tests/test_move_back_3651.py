@@ -162,6 +162,31 @@ class LimitsOnTheWayBackTests(_MoveBackBoard):
         self.leave(self.left)
         self.assertIn("entry_unmet", self.move(self.origin).data)
 
+    def test_a_warn_column_over_its_limit_still_flags_the_card(self):
+        # The limit refuses and the move back passes it, but Warn still records.
+        field = CustomFieldDefinition.objects.create(board=self.board, name="Amount", field_type="text")
+        ColumnEntryRequirement.objects.create(column=self.origin, field_definition=field, operator="filled")
+        Column.objects.filter(pk=self.origin.pk).update(entry_enforcement="warn")
+        for hard in (False, True):
+            with self.subTest(hard=hard):
+                self.full(enforce_wip_hard=hard)
+                self.leave(self.left)
+                resp = self.move(self.origin)
+                self.assertEqual((resp.status_code, resp.data["movement"]["notes"]), (200, MOVE_BACK_NOTE))
+                self.assertIn("entry_unmet", resp.data)
+                self.assertTrue(CardMovement.objects.get(pk=resp.data["movement"]["id"]).entry_unmet)
+                self.assertFalse(CardOverride.objects.exists())
+
+    def test_an_assignee_who_forces_a_move_back_needs_no_reason(self):
+        # ``force`` would ask an assignee for a reason; a move back needs neither.
+        self.full(allow_assignee_override=True)
+        Card.objects.filter(pk=self.card.pk).update(assignee=self.member, assigned_by=self.admin)
+        self.leave()
+        resp = self.move(self.origin, query="?force=true")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["movement"]["notes"], MOVE_BACK_NOTE)
+        self.assertFalse(CardOverride.objects.exists())
+
     def test_a_return_no_limit_refuses_is_an_ordinary_move_with_no_extra_query(self):
         Column.objects.filter(pk=self.origin.pk).update(wip_limit=9)
         self.leave()

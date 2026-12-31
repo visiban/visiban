@@ -2815,6 +2815,14 @@ def _move_card_attempt(
                 )
                 if not is_move_back:
                     raise
+                # The refusal cut the evaluation short, so a Warn column's flag
+                # is read again here: a move back passes limits, and Warn never
+                # refused anything, so the history still records it.
+                if moves_forward and _entry_mode(target_column) == _WARN:
+                    unmet = EntryRequirementsConstraint(
+                        mode=_WARN, column=target_column, swimlane_id=target_swimlane.pk,
+                    ).evaluate(card)
+                    outcome = PlacementOutcome(warn_unmet=tuple(unmet or ()))
 
         movement = None
         if column_changed or swimlane_changed:
