@@ -14,6 +14,7 @@ import EmailConfirmationSection from '../components/Admin/EmailConfirmationSecti
 
 const EMAIL = 'root@example.com'
 const openEmail = vi.fn()
+const openProfile = vi.fn()
 
 const OFF = { require_email_confirmation: false, email_confirmation_mode: 'optional', email_confirmation_source: 'stored' } as SiteSettings
 const ON = { require_email_confirmation: true, email_confirmation_mode: 'mandatory', email_confirmation_source: 'stored' } as SiteSettings
@@ -29,7 +30,7 @@ function Host({ initial, email }: { initial: SiteSettings; email: string }) {
   return (
     <>
       <button type="button">elsewhere</button>
-      <EmailConfirmationSection settings={settings} email={email} onSettings={setSettings} onOpenEmailSettings={openEmail} />
+      <EmailConfirmationSection settings={settings} email={email} onSettings={setSettings} onOpenEmailSettings={openEmail} onOpenProfile={openProfile} />
     </>
   )
 }
@@ -65,6 +66,7 @@ describe('EmailConfirmationSection states (#3647)', () => {
   const NO_EMAIL = 'Your account has no email address. Add one in Settings → Profile.'
   it.each<[string, SiteSettings, EmailConfirmationStatus | 'pending' | 'failed', string, boolean, string[], string?]>([
     ['loading', OFF, 'pending', 'Checking email confirmation…', true, []],
+    ['loading while on', ON, 'pending', 'Checking email confirmation…', false, []],
     ['failed while off', OFF, 'failed', "Couldn't check email confirmation.", true, ['Retry']],
     ['failed while on', ON, 'failed', "Couldn't check email confirmation.", false, ['Retry']],
     ['on without mail', ON, { ...READY, mail_available: false, blocked_reason: 'mail_unavailable' }, "Mail isn't set up, so people can't get confirmation links. Set up email, or turn this off.", false, ['Open email settings']],
@@ -73,8 +75,8 @@ describe('EmailConfirmationSection states (#3647)', () => {
     ['undecided', UNDECIDED, OWN, NOT_DECIDED, true, ['Send me a confirmation link', 'Keep it off']],
     ['undecided, link requested', UNDECIDED, { ...OWN, link_requested: true }, `We sent a link to ${EMAIL}. Opening it turns this on.`, true, ['Send another link', 'Keep it off']],
     ['off, own address unconfirmed', OFF, OWN, "Confirm your own address first, so you aren't locked out. The link doesn't turn this on; come back here afterward.", true, ['Send me a confirmation link']],
-    ['undecided, no address', UNDECIDED, OWN, NO_EMAIL, true, ['Keep it off'], ''],
-    ['off, no address', OFF, OWN, NO_EMAIL, true, [], ''],
+    ['undecided, no address', UNDECIDED, OWN, NO_EMAIL, true, ['Open profile settings', 'Keep it off'], ''],
+    ['off, no address', OFF, OWN, NO_EMAIL, true, ['Open profile settings'], ''],
     ['off and ready', OFF, READY, TEST_FIRST, false, ['Open email settings']],
     ['undecided and ready', UNDECIDED, READY, TEST_FIRST, false, ['Open email settings', 'Keep it off']],
     ['pinned since the page loaded', OFF, { ...READY, blocked_reason: 'pinned' }, "This can't be changed here right now.", true, []],
@@ -179,6 +181,7 @@ describe('turning it on', () => {
     await userEvent.click(toggle())
     expect(await screen.findByText("Couldn't check email confirmation.")).toBeInTheDocument()
     expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(line()).toHaveTextContent("Couldn't check email confirmation. Nothing was changed.")
   })
 
   it('does not ask when something blocks it by then', async () => {
@@ -274,9 +277,37 @@ describe('the confirmation link', () => {
     expect(line()).toHaveClass('text-warning-on-tint')
   })
 
+  it('an address another account has confirmed is said outright', async () => {
+    await show(UNDECIDED, OWN)
+    api.sendOwnConfirmationLink.mockRejectedValue({ response: { status: 409, data: { code: 'email_in_use' } } })
+    await press('Send me a confirmation link')
+    await waitFor(() => expect(line()).toHaveTextContent(`No link was sent. Another account has already confirmed ${EMAIL}. Change your address in Settings → Profile.`))
+    expect(line()).toHaveClass('text-warning-on-tint')
+    expect(screen.getByText(EMAIL, { selector: '[role="status"] span' })).toHaveClass('[overflow-wrap:anywhere]')
+  })
+
+  it('a mail server failure points at the email settings', async () => {
+    await show(UNDECIDED, OWN)
+    api.sendOwnConfirmationLink.mockRejectedValue({ response: { status: 502, data: { code: 'send_failed' } } })
+    await press('Send me a confirmation link')
+    await waitFor(() => expect(line()).toHaveTextContent("Couldn't send the link. Check the email settings in Site admin → Email, then try again."))
+    expect(line()).toHaveClass('text-danger')
+  })
+
+  it('a blocked switch keeps a full-strength focus ring', async () => {
+    await show(UNDECIDED, OWN)
+    expect(toggle()).toHaveClass('opacity-40', 'focus:opacity-100')
+  })
+
+  it('Open profile settings goes there', async () => {
+    await show(OFF, OWN, '')
+    await press('Open profile settings')
+    expect(openProfile).toHaveBeenCalledTimes(1)
+  })
+
   it('any other failure can be tried again', async () => {
     await show(UNDECIDED, OWN)
-    api.sendOwnConfirmationLink.mockRejectedValue({ response: { status: 502 } })
+    api.sendOwnConfirmationLink.mockRejectedValue({ response: { status: 500 } })
     await press('Send me a confirmation link')
     await waitFor(() => expect(line()).toHaveTextContent("Couldn't send the link. Please try again."))
     expect(line()).toHaveClass('text-danger')

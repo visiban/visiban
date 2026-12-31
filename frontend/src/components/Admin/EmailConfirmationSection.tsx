@@ -66,13 +66,14 @@ function isRefusal(err: unknown): boolean {
  * stored the value. What blocks turning it on never blocks turning it off
  * (frontend/ui-conventions/controls-and-settings.md § Settings the server can pin or block).
  */
-export default function EmailConfirmationSection({ settings, email, onSettings, onOpenEmailSettings }: {
+export default function EmailConfirmationSection({ settings, email, onSettings, onOpenEmailSettings, onOpenProfile }: {
   settings: SiteSettings;
   /** The signed-in admin's own account address; empty when they have none. */
   email: string;
   /** Receives the settings the server returned after a save or a refetch. */
   onSettings: (updated: SiteSettings) => void;
   onOpenEmailSettings: () => void;
+  onOpenProfile: () => void;
 }) {
   const ids = useId();
   const labelId = `${ids}-label`;
@@ -180,6 +181,7 @@ export default function EmailConfirmationSection({ settings, email, onSettings, 
     } catch {
       setStatus(null);
       setFailed(true);
+      setMessage({ tone: "danger", content: "Couldn't check email confirmation. Nothing was changed." });
     } finally {
       setChecking(false);
     }
@@ -215,13 +217,21 @@ export default function EmailConfirmationSection({ settings, email, onSettings, 
       });
       setStatus((s) => (s ? { ...s, link_requested: turnsOn } : s));
     } catch (err: unknown) {
-      const code = (err as { response?: { status?: number } }).response?.status;
+      const response = (err as { response?: { status?: number; data?: { code?: string } } }).response;
+      const code = response?.status;
       if (code === 409) {
         await refresh();
-        setMessage({ tone: "neutral", content: "No link was sent. See the note above." });
+        setMessage(response?.data?.code === "email_in_use"
+          ? {
+            tone: "warning",
+            content: <>No link was sent. Another account has already confirmed <Address>{email}</Address>. Change your address in Settings → Profile.</>,
+          }
+          : { tone: "neutral", content: "No link was sent. See the note above." });
         setRefocus((n) => n + 1);
       } else if (code === 429) {
         setMessage({ tone: "warning", content: `Too many links requested. ${tryAgainText(retryAfterSeconds(err))}` });
+      } else if (code === 502) {
+        setMessage({ tone: "danger", content: "Couldn't send the link. Check the email settings in Site admin → Email, then try again." });
       } else {
         setMessage({ tone: "danger", content: "Couldn't send the link. Please try again." });
       }
@@ -251,7 +261,7 @@ export default function EmailConfirmationSection({ settings, email, onSettings, 
     // First, because the value is known without the status request.
     note = pinnedNote(settings.email_confirmation_mode);
   } else if (loading) {
-    blocked = true;
+    blocked = !on;
     note = "Checking email confirmation…";
   } else if (status === null) {
     blocked = !on;
@@ -274,7 +284,8 @@ export default function EmailConfirmationSection({ settings, email, onSettings, 
     blocked = true;
     if (!email) {
       note = "Your account has no email address. Add one in Settings → Profile.";
-      if (undecided) buttons = [keepOffButton];
+      buttons = [<Button key="profile" variant="secondary" onClick={onOpenProfile}>Open profile settings</Button>];
+      if (undecided) buttons.push(keepOffButton);
     } else if (!undecided) {
       note = "Confirm your own address first, so you aren't locked out. The link doesn't turn this on; come back here afterward.";
       buttons = [linkButton("Send me a confirmation link")];

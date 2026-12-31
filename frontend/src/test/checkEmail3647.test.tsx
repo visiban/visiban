@@ -163,9 +163,13 @@ describe('ResendConfirmation (#3647)', () => {
     render(<ResendConfirmation email="ada@example.com" justSent={false} />)
     await submit()
     expect(screen.getByRole('status')).toHaveTextContent(text)
+    expect(screen.getByText("You can't ask for a new link yet.")).toBeInTheDocument()
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument()
     act(() => { vi.advanceTimersByTime((seconds - 1) * 1000) })
     expect(button()).toHaveAttribute('aria-disabled', 'true')
     act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+    expect(screen.getByText(READY)).toBeInTheDocument()
     expect(button()).not.toHaveAttribute('aria-disabled')
   })
 

@@ -746,7 +746,7 @@ const MAINTENANCE_CONFIRM = {
 /** Cancel schedule on a window that has started is turning maintenance off, and says so (#1128). */
 const CANCEL_STARTED_CONFIRM = "Cancel the schedule? Maintenance is on now, so this also turns it off.";
 
-function GeneralSection({ currentUser, onOpenEmailSettings }: { currentUser: User; onOpenEmailSettings: () => void }) {
+function GeneralSection({ currentUser, onOpenEmailSettings, onOpenProfile }: { currentUser: User; onOpenEmailSettings: () => void; onOpenProfile: () => void }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1012,6 +1012,7 @@ function GeneralSection({ currentUser, onOpenEmailSettings }: { currentUser: Use
           onSettings={({ require_email_confirmation, email_confirmation_mode, email_confirmation_source }) =>
             setSettings((s) => (s ? { ...s, require_email_confirmation, email_confirmation_mode, email_confirmation_source } : s))}
           onOpenEmailSettings={onOpenEmailSettings}
+          onOpenProfile={onOpenProfile}
         />
       )}
 
@@ -2386,7 +2387,7 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       label: "General",
       group: "Instance",
       keywords: ["registration", "email confirmation", "confirm email", "verification", "uploads", "maintenance", "maintenance mode", "maintenance window", "schedule", "file uploads", "notice"],
-      render: () => <GeneralSection currentUser={user} onOpenEmailSettings={openEmailSettings} />,
+      render: () => <GeneralSection currentUser={user} onOpenEmailSettings={openEmailSettings} onOpenProfile={() => void navigate("/settings?tab=profile")} />,
     },
     {
       id: "email",

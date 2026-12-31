@@ -35,7 +35,11 @@ export default function ResendConfirmation({ email, justSent }: { email: string 
 
   useEffect(() => {
     if (!wait) return;
-    const id = setTimeout(() => setWait(null), wait.seconds * 1000);
+    const id = setTimeout(() => {
+      setWait(null);
+      // The warning is about this wait, so it goes when the wait does.
+      setNote((n) => (n?.tone === "warning" ? null : n));
+    }, wait.seconds * 1000);
     return () => clearTimeout(id);
   }, [wait]);
 
@@ -96,7 +100,12 @@ export default function ResendConfirmation({ email, justSent }: { email: string 
         {sending ? "Sending…" : "Send a new link"}
       </button>
       <p id={helpId} className="text-xs text-fg-secondary text-center min-h-8">
-        {wait ? "You can ask for a new link 3 minutes after the last one." : "Didn't get it? Check your spam folder first."}
+        {/* Never a wait that differs from the one the status states. */}
+        {!wait
+          ? "Didn't get it? Check your spam folder first."
+          : note?.tone === "warning"
+            ? "You can't ask for a new link yet."
+            : "You can ask for a new link 3 minutes after the last one."}
       </p>
       <p role="status" className={`text-sm text-center min-h-10 ${note ? NOTE_CLASS[note.tone] : ""}`}>{note?.text}</p>
     </form>

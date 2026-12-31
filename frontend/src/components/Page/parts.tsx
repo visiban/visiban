@@ -259,7 +259,7 @@ export function Switch({ checked, onChange, disabled, ariaDisabled, busy, id, "a
       aria-disabled={ariaDisabled ? true : undefined}
       aria-busy={busy || undefined}
       onClick={() => { if (!ariaDisabled) onChange(!checked); }}
-      className={`group/switch relative inline-flex h-[26px] w-11 max-sm:h-11 shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40${ariaDisabled ? " opacity-40 cursor-not-allowed" : ""}`}
+      className={`group/switch relative inline-flex h-[26px] w-11 max-sm:h-11 shrink-0 items-center justify-center rounded-full focus:outline-none disabled:cursor-not-allowed disabled:opacity-40${ariaDisabled ? " opacity-40 focus:opacity-100 cursor-not-allowed" : ""}`}
     >
       <span
         className={`relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full border transition-colors group-focus/switch:ring-2 group-focus/switch:ring-primary-emphasis group-focus/switch:ring-offset-1 ring-offset-surface ${
