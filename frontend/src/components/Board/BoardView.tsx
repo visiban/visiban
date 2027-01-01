@@ -2635,7 +2635,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [view, selectedCard]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
+  // The lane under the pointer, which `c` collapses or expands (#3658).
   const lastHoveredSwimlaneId = useRef<number | null>(null);
+  const handleLaneHoverEnter = useCallback((id: number) => { lastHoveredSwimlaneId.current = id; }, []);
+  // A leave that arrives after the next lane's enter must not clear the new lane.
+  const handleLaneHoverLeave = useCallback((id: number) => {
+    if (lastHoveredSwimlaneId.current === id) lastHoveredSwimlaneId.current = null;
+  }, []);
+  // Filled below, once the lane toggle exists; the key listener is registered once.
+  const toggleShownSwimlaneRef = useRef<(id: number) => void>(() => {});
   const searchRef = useRef<HTMLInputElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
@@ -3331,7 +3339,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       } else if (e.key === "c") {
         e.preventDefault();
         const id = lastHoveredSwimlaneId.current;
-        if (id !== null) toggleCollapsedSwimlane(id);
+        // The same toggle as the lane's collapse button, so a lane a column filter holds open closes too.
+        if (id !== null) toggleShownSwimlaneRef.current(id);
       } else if (e.key === "/") {
         // The Lens filter row has no search box.
         if (viewRef.current !== "board") return;
@@ -4009,6 +4018,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFilterClosedLaneIds((prev) => new Set([...prev].filter((x) => x !== id)));
     } else toggleCollapsedSwimlane(id);
   }, [filterOpenedLaneIds, focusedSwimlaneId, filterClosedLaneIds, columnFilterLaneIds, toggleCollapsedSwimlane]);
+  toggleShownSwimlaneRef.current = toggleShownSwimlane;
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -7205,6 +7215,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
                       collapsed={shownCollapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
                       onToggleCollapse={() => toggleShownSwimlane(swimlane.id)}
+                      onHoverEnter={handleLaneHoverEnter}
+                      onHoverLeave={handleLaneHoverLeave}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
                       childrenAction={childrenModeAvailable ? { inProgress: childrenLaneCounts.get(swimlane.id) ?? null, onOpen: () => openChildrenLane(swimlane.id) } : undefined}
