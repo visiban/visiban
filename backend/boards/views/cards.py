@@ -3871,7 +3871,9 @@ class CardViewSet(viewsets.ModelViewSet):
             # Read under create_child's board locks, so a member removed from
             # either board in the meantime is not assigned.
             assignee_id = (
-                default_assignee_id(parent.swimlane, board, lane_board=parent.board) if apply_team else None
+                default_assignee_id(
+                    parent.swimlane, board, lane_board=parent.board, caller=request.user, role=role,
+                ) if apply_team else None
             )
             if has_expected and assignee_id != expected:
                 assignee_id = None

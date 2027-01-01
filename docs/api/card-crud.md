@@ -162,6 +162,8 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 | Board admin | Assignable people listed on the board (owner, board membership or group role). A listed user with all-content access counts whatever their stored role |
 | Anyone else with write access | People whose listed role on the board is assignable |
 
+A deactivated account can't be assigned by anyone.
+
 Sending back the person a card or item already has is accepted, whoever they are. Any other id returns `400`, keyed by the field, for example `{"assignee_id": ["Invalid pk \"42\" - object does not exist."]}`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/`

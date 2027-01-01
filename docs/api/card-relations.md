@@ -524,7 +524,7 @@ Any role on this card's board.
   listed as non-viewers on this card's board, team order), or `null` when the
   lane has no such member. Each `boards` entry, and a
   visible `fixed_board`, then also carries `default_assignee_id`: who Add child
-  would assign there (`null` when nobody on the team can be assigned there).
+  would assign there (`null` when the caller can assign nobody on the team there).
 
 Empty lists and `null`s when this card's board cannot have children.
 

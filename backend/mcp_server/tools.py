@@ -473,26 +473,28 @@ def _nul_errors(**values):
     return errors
 
 
-def _assignable_member_id(assignable_ids, username):
+def _assignable_member_id(assignable_ids, username, current_id=None):
     """The pk of the assignable board member named ``username``, or ``None``.
 
     The one username rule every MCP tool that names a person shares (#512,
     #1671): scoped first to *assignable_ids*, the people the caller may assign
     (``assignable_ids_for``) and the card's current assignee, THEN matched case-insensitively, so a
-    user with no assignable role on this board never resolves. ``len != 1``
+    user with no assignable role on this board never resolves, nor does a
+    deactivated account unless it is *current_id*, the person already named.
+    ``len != 1``
     rather than ``== 0`` keeps the uniform error even if the case-insensitive
     uniqueness rule were ever relaxed. The caller refuses NUL bytes first.
     """
     matches = list(
         User.objects.filter(
-            pk__in=assignable_ids, username__iexact=username,
+            Q(is_active=True) | Q(pk=current_id), pk__in=assignable_ids, username__iexact=username,
         ).values_list("pk", flat=True)[:2]
     )
     return matches[0] if len(matches) == 1 else None
 
 
 def _translate_card_fields(board, assignable_ids, *, title=None, description=None, priority=None,
-                            assignee=None, labels=None, due_date=None):
+                            assignee=None, labels=None, due_date=None, current_assignee_id=None):
     """Build a CardSerializer-shaped dict from MCP-facing arguments.
 
     Only keys the caller actually supplied (non-``None``) are included, so
@@ -529,7 +531,7 @@ def _translate_card_fields(board, assignable_ids, *, title=None, description=Non
         if assignee == "":
             data["assignee_id"] = None
         else:
-            assignee_id = _assignable_member_id(assignable_ids, assignee)
+            assignee_id = _assignable_member_id(assignable_ids, assignee, current_assignee_id)
             if assignee_id is not None:
                 data["assignee_id"] = assignee_id
             else:
@@ -1259,6 +1261,7 @@ def update_card(*, card_id, title=None, description=None, priority=None,
         submitted = _translate_card_fields(
             board, assignable_ids, title=title, description=description, priority=priority,
             assignee=assignee, labels=labels, due_date=due_date,
+            current_assignee_id=card.assignee_id,
         )
         serializer = CardSerializer(
             card, data=submitted, partial=True,
@@ -1350,7 +1353,9 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action=None, target_d
         if owner == "":
             submitted["owner_id"] = None
         elif owner is not None:
-            owner_id = _assignable_member_id(assignable_ids | ({current_owner_id} - {None}), owner)
+            owner_id = _assignable_member_id(
+                assignable_ids | ({current_owner_id} - {None}), owner, current_owner_id,
+            )
             if owner_id is None:
                 raise ValidationFailed({"owner": [_ASSIGNEE_NOT_FOUND]})
             submitted["owner_id"] = owner_id

@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import (
     Board, BoardMembership, Card, CardChecklist, CardDimensionPlan, Column, CustomFieldDefinition, Swimlane,
+    SwimlaneTeamMember,
 )
 from boards.services.reassignment import reader_role_for
 from boards.utils import assignable_ids_for
@@ -110,6 +111,19 @@ class AssignableByCallerTests(TestCase):
                 item.refresh_from_db()
                 self.assertEqual((card.assignee_id, item.assignee_id), (person.pk, person.pk))
 
+    def test_a_deactivated_account_is_not_assignable(self):
+        gone = User.objects.create_user(username="ab_gone", password="pw", is_active=False)
+        BoardMembership.objects.create(board=self.board, user=gone, role=R.MEMBER)
+        for caller in (self.member, self.admin, self.site_admin):
+            with self.subTest(caller=caller.username):
+                writes = self.writes(caller, gone)
+                self.assertEqual({code for code, _ in writes.values()}, {400}, writes)
+                self.assertEqual(writes, self.writes(caller, self.stranger))
+        # A card that has them keeps them.
+        card = self.card(assignee=gone)
+        resp = self.call(self.member, "patch", f"cards/{card.pk}/", {"title": "T", "assignee_id": gone.pk})
+        self.assertEqual(resp.status_code, 200, resp.content)
+
     def cue(self, user):
         return {
             r["card_id"]: r["reason"]
@@ -144,3 +158,81 @@ class AssignableByCallerTests(TestCase):
                 self.assertEqual(assignable_ids_for(self.board, user, role), narrow)
         self.assertEqual(reader_role_for(None, "admin"), "admin")
         self.assertIsNone(reader_role_for(self.site_admin, None))
+
+
+class AddChildAssigneeTests(TestCase):
+    """Add child fills in someone the caller may assign on the child board, or nobody."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="ac_owner", password="pw")
+        self.member = User.objects.create_user(username="ac_member", password="pw")
+        self.admin = User.objects.create_user(username="ac_admin", password="pw")
+        self.site_admin = User.objects.create_user(
+            username="ac_site", password="pw", is_site_admin=True, can_access_all_content=True,
+        )
+        self.wide = User.objects.create_user(username="ac_wide", password="pw", can_access_all_content=True)
+        self.wide_viewer = User.objects.create_user(username="ac_wv", password="pw", can_access_all_content=True)
+        self.parent = Board.objects.create(name="Parent", owner=self.owner, cards_can_have_children=True)
+        self.child = Board.objects.create(name="Child", owner=self.owner)
+        for board in (self.parent, self.child):
+            Column.objects.create(board=board, name="C", position=0, allow_card_creation=True)
+            Swimlane.objects.create(board=board, name="L", position=0)
+            BoardMembership.objects.create(board=board, user=self.member, role=R.MEMBER)
+            BoardMembership.objects.create(board=board, user=self.admin, role=R.ADMIN)
+        self.lane = self.parent.swimlanes.get()
+        for user in (self.wide, self.wide_viewer):
+            BoardMembership.objects.create(board=self.parent, user=user, role=R.MEMBER)
+        BoardMembership.objects.create(board=self.child, user=self.wide_viewer, role=R.VIEWER)
+        self.card = Card.objects.create(
+            board=self.parent, column=self.parent.columns.get(), swimlane=self.lane, title="P",
+            created_by=self.owner, position=0,
+        )
+
+    def team(self, *users):
+        SwimlaneTeamMember.objects.filter(swimlane=self.lane).delete()
+        for user in users:
+            SwimlaneTeamMember.objects.create(swimlane=self.lane, user=user)
+
+    def picks(self, caller):
+        """``(the chooser's pick, the assignee Add child sets)``."""
+        api = APIClient()
+        api.force_authenticate(caller)
+        url = f"/api/v1/boards/{self.parent.pk}/cards/{self.card.pk}/"
+        options = api.get(f"{url}child-board-options/").json()
+        offered = {b["id"]: b["default_assignee_id"] for b in options["boards"]}
+        before = set(self.child.cards.values_list("pk", flat=True))
+        resp = api.post(f"{url}children/", {"board_id": self.child.pk, "title": "c"}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        made = self.child.cards.exclude(pk__in=before).get()
+        # With a child there, the board is also the fixed one.
+        fixed = api.get(f"{url}child-board-options/").json()["fixed_board"]
+        self.assertEqual(fixed["default_assignee_id"], made.assignee_id)
+        made.delete()
+        return offered[self.child.pk], made.assignee_id
+
+    def test_the_pick_is_someone_the_caller_may_assign(self):
+        cases = [
+            # Not on the child board's member list.
+            ((self.wide,), {self.member: None, self.admin: None, self.site_admin: self.wide}),
+            # Listed there with a viewer row.
+            ((self.wide_viewer,), {self.member: None, self.admin: self.wide_viewer, self.site_admin: self.wide_viewer}),
+            # The next member the caller may assign is taken.
+            ((self.wide, self.member), {self.member: self.member, self.admin: self.member, self.site_admin: self.wide}),
+        ]
+        for team, expected in cases:
+            self.team(*team)
+            for caller, pick in expected.items():
+                with self.subTest(team=[u.username for u in team], caller=caller.username):
+                    pk = pick.pk if pick else None
+                    self.assertEqual(self.picks(caller), (pk, pk))
+
+    def test_an_absent_caller_or_role_gets_the_narrowest_pick(self):
+        from boards.services.swimlane_team import default_assignee_id
+
+        self.team(self.wide, self.wide_viewer)
+        for kwargs in ({}, {"caller": self.site_admin}, {"role": "site_admin"}, {"caller": None, "role": R.ADMIN}):
+            with self.subTest(kwargs=kwargs):
+                self.assertIsNone(default_assignee_id(self.lane, self.child, **kwargs))
+        self.assertEqual(
+            default_assignee_id(self.lane, self.child, caller=self.site_admin, role="site_admin"), self.wide.pk,
+        )

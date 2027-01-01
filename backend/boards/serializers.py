@@ -6117,7 +6117,8 @@ class CardSerializer(serializers.ModelSerializer):
             # (``assignable_ids_for``).  _member_ids is NOT used here because it
             # includes viewer-role users who must not appear as assignee options.
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=_context_assignable_ids(self.context, board) | _current_ids(self.instance, "assignee_id")
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
             self.fields["column"].queryset = Column.objects.filter(board=board)
             self.fields["swimlane"].queryset = Swimlane.objects.filter(board=board)

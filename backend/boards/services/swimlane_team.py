@@ -126,7 +126,7 @@ def _assignable_roles():
     return (set(BoardMembership.Role.values) - {BoardMembership.Role.VIEWER}) | {SITE_ADMIN}
 
 
-def assignable_boards_by_member(team_ids, boards, *, stop_when_covered=False):
+def assignable_boards_by_member(team_ids, boards):
     """``{user_id: {board_id, ...}}``: the boards in ``boards`` each member can be assigned on.
 
     Same rule as ``boards.utils._get_assignable_member_ids`` (the card
@@ -136,9 +136,6 @@ def assignable_boards_by_member(team_ids, boards, *, stop_when_covered=False):
     so the cost follows the team size, which is capped, not the board count,
     which is not (#2211 perf-check). ``boards`` must carry
     ``GROUP_ANCESTOR_SELECT_RELATED``.
-
-    With ``stop_when_covered`` members are resolved in team order only until
-    every board has someone, which is all the first-eligible rule needs.
     """
     from accounts.models import User
     from boards.permissions import get_board_roles
@@ -149,35 +146,48 @@ def assignable_boards_by_member(team_ids, boards, *, stop_when_covered=False):
         return out
     users = User.objects.in_bulk(team_ids)
     allowed = _assignable_roles()
-    uncovered = {b.pk for b in boards}
     for uid in team_ids:
-        if stop_when_covered and not uncovered:
-            break
         user = users.get(uid)
         if user is None or not user.is_active:
             continue
         roles = get_board_roles(user, boards)
         out[uid] = {pk for pk, role in roles.items() if role in allowed}
-        uncovered -= out[uid]
     return out
 
 
-def default_assignees(team_ids, boards):
-    """``{board_id: first member of team_ids assignable there, or None}`` (#2211)."""
-    by_member = assignable_boards_by_member(team_ids, boards, stop_when_covered=True)
-    return {
-        b.pk: next((uid for uid in team_ids if b.pk in by_member[uid]), None)
-        for b in boards if b is not None
-    }
+def default_assignees(team_ids, boards, caller, roles):
+    """``{board_id: first of team_ids that caller may assign there, or None}`` (#2211).
+
+    Who *caller* may assign on a board is ``boards.utils.assignable_ids_for``,
+    read here for many boards at once: an active member the needs-reassignment
+    rule gives no reason for, as the caller sees it. *roles* is
+    ``{board_id: the caller's role}``; an absent caller or role gets the
+    narrowest answer (#1075). *boards* must carry ``GROUP_ANCESTOR_SELECT_RELATED``.
+    The query count is fixed, whatever the number of boards or members.
+    """
+    from boards.services.reassignment import AccessSnapshot, reader_role_for
+
+    boards = [b for b in boards if b is not None]
+    if not boards or not team_ids:
+        return {b.pk: None for b in boards}
+    snapshot = AccessSnapshot(boards, user_ids=team_ids)
+    active = [uid for uid in team_ids if uid not in snapshot.inactive_ids]
+    out = {}
+    for board in boards:
+        reader = reader_role_for(caller, roles.get(board.pk)) if caller is not None else None
+        out[board.pk] = next(
+            (uid for uid in active if snapshot.reason_for_reader(board.pk, uid, reader) is None), None,
+        )
+    return out
 
 
-def default_assignee_id(swimlane, target_board, lane_board=None):
+def default_assignee_id(swimlane, target_board, lane_board=None, *, caller=None, role=None):
     """The person a new card on ``target_board`` gets from ``swimlane``'s team, or None.
 
     The first team member, in team order, who is still a listed non-viewer
-    member of the lane's own board (``listed_team_ids``) and is active and
-    assignable on ``target_board`` (the card ``assignee_id`` rule, Rule 5:
-    active users only). ``target_board`` is the lane's own board for a card
+    member of the lane's own board (``listed_team_ids``) and whom ``caller``,
+    whose role there is ``role``, may assign on ``target_board`` (the card
+    ``assignee_id`` rule, Rule 5). ``target_board`` is the lane's own board for a card
     created in it, and the child board for Add child, so a member who can't be
     assigned there is skipped, not refused. ``lane_board`` defaults to
     ``swimlane.board``. Fails closed (#1075): no lane, no board or no team
@@ -188,7 +198,7 @@ def default_assignee_id(swimlane, target_board, lane_board=None):
     team = listed_team_ids(swimlane, lane_board if lane_board is not None else swimlane.board)
     if not team:
         return None
-    return default_assignees(team, [target_board])[target_board.pk]
+    return default_assignees(team, [target_board], caller, {target_board.pk: role})[target_board.pk]
 
 
 def team_access(swimlane, viewer):
