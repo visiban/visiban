@@ -23,6 +23,8 @@ export function emptyCustomFieldFilterValue(def: CustomFieldDefinition): CustomF
       return { kind: "choice", values: [] };
     case "multi_select":
       return { kind: "multi_choice", values: [] };
+    case "person":
+      return { kind: "choice", values: [], op: "in", operands: [] };
     case "text":
     case "url": // #1390 — a URL is matched as text ("contains"), like a text field
     default:

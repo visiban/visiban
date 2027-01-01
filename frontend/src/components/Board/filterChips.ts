@@ -8,6 +8,7 @@ import { formatCustomFieldValue } from "../../utils/customFieldValue";
 import { formatGroupedExact, parseFiniteExact } from "../../utils/exactNumber";
 import type { LaneValueFormatter } from "../../utils/laneFilter";
 import { customFieldFilterText } from "../../utils/customFieldFilter";
+import { buildPeople, personTokenLabel, type PeopleDirectory } from "../../utils/people";
 import { stageSubColumns } from "../../utils/stages";
 import { parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
 import { plannedFilterChipLabel } from "../../utils/plannedFilter";
@@ -28,11 +29,13 @@ export interface FilterChipItem {
 export function makeLaneValueFormatter(
   swimlaneDefs: (Parameters<typeof formatCustomFieldValue>[0] & { id: number })[] | undefined,
   userDateFormat: string,
+  people?: PeopleDirectory,
 ): LaneValueFormatter {
   return (field, raw) => {
     // A built-in field (#2336, string id) has no definition and shows as stored.
     const def = (swimlaneDefs ?? []).find((d) => d.id === field.id);
     if (!def) return raw;
+    if (def.field_type === "person") return personTokenLabel(people, raw);
     const shown = formatCustomFieldValue(def, raw, userDateFormat);
     // A number with no display format comes back as typed; group its
     // thousands so "Deal value 50,000 or more" reads at a glance.
@@ -244,7 +247,7 @@ export function buildFilterChips(
       continue;
     }
     // #1850 — the one formatter the panel row and the toolbar summary read too.
-    const displayValue = customFieldFilterText(def, v, userDateFormat);
+    const displayValue = customFieldFilterText(def, v, userDateFormat, buildPeople(board.members));
     chips.push({
       key: `cf:${def.id}`,
       label: `${def.name}: ${displayValue}`,

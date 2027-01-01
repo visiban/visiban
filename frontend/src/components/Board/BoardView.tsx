@@ -3620,8 +3620,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // mode decides which one is expanded. The focused lane always shows, even when it fails
   // the rules, so it is dropped from the hidden set (and from the "N lanes hidden" count).
   const laneRuleRejectedIds = useMemo(
-    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields),
-    [board.swimlanes, effectiveFilters.laneFilter, laneFields],
+    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields, people),
+    [board.swimlanes, effectiveFilters.laneFilter, laneFields, people],
   );
   const focusedLaneFailsRules = focusedSwimlaneId !== null && laneRuleRejectedIds.has(focusedSwimlaneId);
   const laneFilterHiddenIds = useMemo(() => {
@@ -3953,13 +3953,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!clientFiltersActive && searchMatchIds === null) return null;
     // #1849 — the server search sees title and description only; custom-field value
     // matches are added client-side, from the cards already loaded.
-    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat };
+    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat, people };
     const searchIds = unionSearchIds(searchMatchIds, board.cards, filters.search, cfCtx);
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
-  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
+    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment, people));
+  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment, people]);
 
   const chipFilteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
@@ -4245,6 +4245,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     shownCardIds: filteredCardIds,
     serverValues: laneSortServerValues,
     serverWholeLane: laneSortWholeLane,
+    people,
     searchParams,
     setSearchParams,
   });
@@ -6191,6 +6192,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // its chips are absent (#2370 fix A8). On phones View is its own labeled button now (#3126).
                 null
               ) : (
+              <PeopleContext.Provider value={people}>
               <FilterPanel
                 phoneOrder={isPhone}
                 currentUserId={currentUser?.id ?? null}
@@ -6219,6 +6221,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onSaveFilter={previewing ? undefined : (name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
               />
+              </PeopleContext.Provider>
               )}
     </>
   );

@@ -6,7 +6,7 @@ import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
 import type { EntryFilter } from "../../utils/entryFilter";
-import type { BoardFull, BoardUser, CustomFieldDefinition, Priority, User } from "../../types";
+import type { Card, BoardFull, BoardUser, CustomFieldDefinition, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import CheckboxDropdown from "../Common/CheckboxDropdown";
@@ -40,8 +40,10 @@ import {
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
 import type { NumberFilterValue } from "../../utils/numberFilter";
-import { customFieldFilterText, hasChoiceOperator, isLegacyOp, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
+import { customFieldFilterText, hasChoiceOperator, isLegacyOp, personFilterValue, type ChoiceFilterOpKeys, type DateFilterValue, type MultiFilterValue, type TextFilterValue } from "../../utils/customFieldFilter";
 import { cardJoinDimensionCount } from "../../utils/filterCards";
+import { usePeople } from "../../contexts/PeopleContext";
+import { personFilterOptions } from "../../utils/people";
 import { useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 // #371 — one filter value per custom field, keyed by field_definition id in
@@ -325,7 +327,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   const isBoardAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   const swimlaneDefs = board.swimlane_custom_field_definitions;
   const laneFields = useMemo(() => laneFilterFields(swimlaneDefs ?? [], isBoardAdmin, board.swimlanes), [swimlaneDefs, isBoardAdmin, board.swimlanes]);
-  const laneFmt: LaneValueFormatter = useMemo(() => makeLaneValueFormatter(swimlaneDefs, userDateFormat), [swimlaneDefs, userDateFormat]);
+  const people = usePeople();
+  const laneFmt: LaneValueFormatter = useMemo(() => makeLaneValueFormatter(swimlaneDefs, userDateFormat, people), [swimlaneDefs, userDateFormat, people]);
   // Memoized: chips and the summary are pure in these inputs, and the filter
   // strip re-renders on every keystroke in the search box (#2205 perf-check).
   const laneChips = useMemo(
@@ -781,6 +784,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             <CustomFieldFilterControl
               key={def.id}
               definition={def}
+              cards={board.cards}
               value={filters.customFields[def.id] ?? emptyCustomFieldFilterValue(def)}
               onChange={(v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: v } })}
               justAdded={justAddedFieldId === def.id}
@@ -887,6 +891,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 }
 
 interface CustomFieldFilterControlProps {
+  /** #1392 — the board's cards, so a person filter offers "Former member" only when one is stored. */
+  cards: readonly Card[];
   definition: CustomFieldDefinition;
   value: CustomFieldFilterValue;
   onChange: (value: CustomFieldFilterValue) => void;
@@ -954,7 +960,8 @@ function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
  * its `base` swatch when one is set, else the same deterministic hash dot as
  * the card-face chip. Multi-select options carry no dot.
  */
-function CustomFieldFilterControl({ definition, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY", onEdit, editing = false }: CustomFieldFilterControlProps) {
+function CustomFieldFilterControl({ definition, cards, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY", onEdit, editing = false }: CustomFieldFilterControlProps) {
+  const people = usePeople();
   // #2357, #1847 — the toolbar edits the legacy default operator only. With
   // another operator active (set in the Filter panel or a loaded saved filter)
   // it shows the filter read-only, from the same formatter as the chip: a
@@ -962,12 +969,28 @@ function CustomFieldFilterControl({ definition, value, onChange, justAdded = fal
   // silently drop the operator. An inactive entry stays an editable control,
   // since there is no filter to hide. A dimension's Resolution / Unassigned /
   // Stale (#2653) are shown the same way, below.
-  if (!isLegacyOp(value) && isCustomFieldFilterActive(value)) {
-    const text = customFieldFilterText(definition, value, userDateFormat);
+  const personAnyOf = definition.field_type === "person" && value.kind === "choice" && (value.op ?? "in") === "in";
+  if (!personAnyOf && !isLegacyOp(value) && isCustomFieldFilterActive(value)) {
+    const text = customFieldFilterText(definition, value, userDateFormat, people);
     return (
       <FieldLabel name={definition.name}>
         <ReadOnlyFilterBox definition={definition} text={text} onEdit={onEdit} editing={editing} />
       </FieldLabel>
+    );
+  }
+
+  // #1392 — a person field's "is any of" (an entry without operands is an unused one).
+  if (definition.field_type === "person" && value.kind === "choice") {
+    const picked = value.operands ?? [];
+    const stored = cards.flatMap((c) => c.custom_field_values.filter((v) => v.field_definition === definition.id).map((v) => v.value));
+    return (
+      <CheckboxDropdown
+        label={definition.name}
+        options={personFilterOptions(people, stored, picked)}
+        selected={picked}
+        onChange={(tokens) => onChange(personFilterValue("in", tokens))}
+        openOnMount={justAdded}
+      />
     );
   }
 

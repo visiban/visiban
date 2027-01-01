@@ -60,3 +60,35 @@ test('picks a person at 320px: rows are touch sized and nothing leaves the viewp
   await last.tap()
   await expect(page.getByRole('button', { name: 'Person 23, AE' })).toBeVisible()
 })
+
+// The same spec's file-level `test.use` sets a touch phone; the widths below cover a small phone, a
+// larger one and a tablet.
+for (const [width, height] of [[320, 640], [390, 844], [768, 1024]] as const) {
+  test(`filters cards to Me at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const mine = { ...CARD, custom_field_values: [{ field_definition: field.id, value: '1' }] }
+    const theirs = { ...CARD, id: CARD.id + 1000, uid: 'cardother001', title: 'Someone else owns this', custom_field_values: [{ field_definition: field.id, value: '500' }] }
+    const me = { id: 499, role: 'member', is_active: true, joined_at: '2026-01-01T00:00:00Z', user: { id: 1, username: 'testuser', display_name: 'Test User', avatar_url: null } }
+    await routeAuth(page)
+    await routeBoard(page, {
+      ...BOARD_FULL, members: [me, ...members], cards: [mine, theirs], custom_field_definitions: [field],
+    } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(theirs.title)).toBeVisible()
+
+    await page.getByRole('button', { name: /^Filters/ }).first().tap()
+    const panel = page.getByTestId('filter-panel')
+    await panel.getByRole('button', { name: /^Advanced/ }).tap()
+    await panel.getByRole('button', { name: /^AE/ }).tap()
+    const group = panel.getByRole('group', { name: 'AE', exact: true })
+    const meRow = group.locator('label', { hasText: /^Me/ })
+    await meRow.scrollIntoViewIfNeeded()
+    const box = (await meRow.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    await group.getByRole('checkbox', { name: 'Me', exact: true }).check()
+
+    await expect(page.getByText(theirs.title)).toBeHidden()
+    await expect(page.getByText(CARD.title).first()).toBeVisible()
+  })
+}

@@ -58,3 +58,47 @@ export function pickerPeople(people: PeopleDirectory): BoardUser[] {
     || userDisplayName(a).localeCompare(userDisplayName(b))
     || a.id - b.id);
 }
+
+/** Filter token for "the reader", stored as is so a saved filter or shared link means whoever opens it. */
+export const PERSON_ME = "me";
+/** Filter token for any stored value that names no active board person, so those are one row, not several. */
+export const PERSON_FORMER = "former";
+
+export function personTokenLabel(people: PeopleDirectory | undefined, pick: string): string {
+  return pick === PERSON_ME ? "Me" : personName(people, pick);
+}
+
+/**
+ * Whether a stored person value passes one filter token. With no directory or no
+ * reader, "former" and "me" match nothing rather than everything; an unknown
+ * token matches nothing.
+ */
+export function matchesPersonToken(people: PeopleDirectory | undefined, pick: string, value: string | undefined): boolean {
+  if (!value) return false;
+  if (pick === PERSON_ME) return people?.currentUserId != null && value === String(people.currentUserId);
+  if (pick === PERSON_FORMER) return !!people && people.byId.size > 0 && isPersonId(value) && !people.byId.has(value);
+  return value === pick;
+}
+
+/**
+ * The rows a person filter offers: Me, the board's people by name, then "Former
+ * member" when a loaded value names nobody (or it is already picked). A picked id
+ * that no longer resolves stays listed so it can be removed.
+ */
+export function personFilterOptions(
+  people: PeopleDirectory,
+  stored: readonly string[],
+  selected: readonly string[],
+): { value: string; label: string }[] {
+  const named = [...people.byId.entries()]
+    .map(([value, user]) => ({ value, label: userDisplayName(user) }))
+    .sort((a, b) => a.label.localeCompare(b.label) || Number(a.value) - Number(b.value));
+  const former = selected.includes(PERSON_FORMER) || stored.some((v) => matchesPersonToken(people, PERSON_FORMER, v));
+  const gone = selected.filter((t) => t !== PERSON_ME && t !== PERSON_FORMER && !people.byId.has(t));
+  return [
+    { value: PERSON_ME, label: "Me" },
+    ...named,
+    ...gone.map((value) => ({ value, label: FORMER_MEMBER })),
+    ...(former ? [{ value: PERSON_FORMER, label: FORMER_MEMBER }] : []),
+  ];
+}

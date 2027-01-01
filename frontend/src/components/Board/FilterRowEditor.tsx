@@ -14,9 +14,11 @@ import { TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue } fr
 import DimensionFilterEditor from "./DimensionFilterEditor";
 import NumberFilterEditor from "./NumberFilterEditor";
 import { DateFilterEditor, ListFilterEditor, TextFilterEditor } from "./CustomFieldOperatorEditor";
-import { listFilterChoices, switchChoiceFilterOp, switchMultiFilterOp, withListFilterChoices, type ChoiceFilterOp, type MultiFilterOp } from "../../utils/customFieldFilter";
+import { listFilterChoices, personFilterValue, switchChoiceFilterOp, switchMultiFilterOp, withListFilterChoices, type ChoiceFilterOp, type MultiFilterOp } from "../../utils/customFieldFilter";
 import { DueDateEditor } from "./DueDateEditor";
 import { JoinToggle } from "./LaneFilterPopover";
+import { usePeople } from "../../contexts/PeopleContext";
+import { matchesPersonToken, personFilterOptions } from "../../utils/people";
 import type { CustomFieldDefinition } from "../../types";
 import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 
@@ -109,6 +111,7 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
   const { assigneeUsers, subColumnOptions, counts, parentOptions, parentLaneOptions, customDefs } = useFilterOptions(board);
   // #3203 — board admins only: the count is the server's, the same predicate as the site page.
   const needsReassignment = useNeedsReassignment();
+  const people = usePeople();
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -145,6 +148,18 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
       return <DateFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} portalMenu={portalMenus} />;
     }
     if (v.kind !== "choice" && v.kind !== "multi_choice") return null;
+    if (def.field_type === "person" && v.kind === "choice") {
+      // #1392 — tokens live in `operands`; a collapsed inactive entry has none.
+      const op = v.op ?? "in";
+      const picked = v.operands ?? [];
+      const stored = board.cards.flatMap((c) => c.custom_field_values.filter((x) => x.field_definition === def.id).map((x) => x.value));
+      const list = checklist(def.name, personFilterOptions(people, stored, picked).map((o) => ({
+        key: o.value, label: o.label, checked: picked.includes(o.value),
+        onToggle: () => setCustom(def.id, personFilterValue(op, toggleIn(picked, o.value))),
+        count: stored.filter((x) => matchesPersonToken(people, o.value, x)).length,
+      })));
+      return <ListFilterEditor<ChoiceFilterOp> name={def.name} multi={false} op={op} onOpChange={(next) => setCustom(def.id, personFilterValue(next, picked))} portalMenu={portalMenus} checklist={list} />;
+    }
     // #1847 — the checklist edits whichever key the operator reads (values, or operands for none-of / all-of).
     const values = listFilterChoices(v);
     const choices = def.field_type === "checkbox" ? [{ value: "true", label: "Yes", color: undefined as string | undefined }, { value: "false", label: "No", color: undefined as string | undefined }] : def.choices.map((c) => {
