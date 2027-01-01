@@ -321,7 +321,7 @@ function sampleSentence(name: string, sample: { recorded: number; unrecorded: nu
  * and puts focus back on its row; the drawer's own Escape then closes the drawer.
  */
 function ExpandedRow({
-  id, rowId, columnUid, columnName, row, card, subNames, boardId, timeZone, columns, onCollapse, onOpenCard, onClose,
+  id, rowId, columnUid, columnName, row, card, subNames, boardId, timeZone, onCollapse, onOpenCard, onClose,
 }: {
   id: string;
   rowId: string;
@@ -332,7 +332,6 @@ function ExpandedRow({
   subNames: Map<string, string>;
   boardId: number;
   timeZone: string;
-  columns: StageColumns;
   onCollapse: () => void;
   onOpenCard?: (cardId: number) => void;
   onClose: () => void;
@@ -562,7 +561,6 @@ function ColumnBody({
                       subNames={subNames}
                       boardId={boardId}
                       timeZone={timeZone}
-                      columns={columns}
                       onCollapse={() => onChange({ ...selection, expanded: undefined })}
                       onOpenCard={onOpenCard}
                       onClose={onClose}
@@ -699,7 +697,7 @@ interface Props {
   onOpenCard?: (cardId: number) => void;
   /** The board zone transitions are dated in (#2051); UTC when unset or unknown to this browser. */
   timeZone?: string;
-  /** The board's columns (#2753): a split stage's sub-columns name its moves. Without them a move names columns only. */
+  /** The board's columns (#2753), to name sub-columns in the time-per-column split. Transitions do not read them. */
   columns?: StageColumns;
   /**
    * Copies a link to the open column drill, and the card expanded in it (#2765). Omitted where the
