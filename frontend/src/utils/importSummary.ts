@@ -55,6 +55,8 @@ export function formatImportSkipped(
     // setting (commitment column, rollup field) the file named but did not define.
     { n: skipped.team_members ?? 0, one: "default team member", many: "default team members" },
     { n: skipped.board_settings ?? 0, one: "board setting", many: "board settings" },
+    // #1392: a person field value whose user matched nobody on the board.
+    { n: skipped.person_values ?? 0, one: "person field value", many: "person field values" },
   ];
   const parts = items.filter(({ n }) => n > 0).map(({ n, one, many }) => `${n} ${n === 1 ? one : many}`);
   // Unmatched assignees (#2198) get their own sentence, ahead of the list: the

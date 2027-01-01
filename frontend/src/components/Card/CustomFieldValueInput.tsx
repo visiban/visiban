@@ -10,6 +10,7 @@ import { CUSTOM_FIELD_VALUE_MAX, URL_ERROR_COPY, isFormattedNumberField, isValid
 import GroupedNumberInput from "../Common/GroupedNumberInput";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectValueInput from "./MultiSelectValueInput";
+import PersonValueInput from "./PersonValueInput";
 import { isImeComposing } from "../../utils/imeComposition";
 import { buttonClasses } from "../Page/buttonClasses";
 
@@ -427,6 +428,22 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         onCommit={onCommit}
         disabled={disabled}
         escapePriority={escapePriority}
+      />
+    );
+  }
+
+  // #1392: the picker shows any stored value that is not a board person as "Former member", so it
+  // comes before the type-mismatch fallback and never shows the raw value.
+  if (definition.field_type === "person") {
+    return (
+      <PersonValueInput
+        definition={definition}
+        value={value}
+        onCommit={onCommit}
+        disabled={disabled}
+        escapePriority={escapePriority}
+        ariaDescribedBy={ariaDescribedBy}
+        dashedWhenEmpty={dashedWhenEmpty}
       />
     );
   }

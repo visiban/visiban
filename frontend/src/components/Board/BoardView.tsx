@@ -263,6 +263,8 @@ import { staleCountsByColumn } from "../../utils/columnStaleCount";
 import ColumnFilterChip from "./ColumnFilterChip";
 import type { ColumnFilterKind, ColumnQuickFilter } from "../../utils/columnQuickFilter";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
+import { PeopleContext } from "../../contexts/PeopleContext";
+import { buildPeople } from "../../utils/people";
 import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
@@ -911,6 +913,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  // #1392: the directory every person custom field value is named from.
+  const people = useMemo(() => buildPeople(board?.members, currentUser?.id ?? null), [board?.members, currentUser?.id]);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
   const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
   // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
@@ -5965,6 +5969,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
+    <PeopleContext.Provider value={people}>
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
@@ -5986,6 +5991,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </div>
       {boardWideOverlays}
     </div>
+    </PeopleContext.Provider>
   );
 
   // Lens view — read-only GitHub/GitLab issue mirror. If the tab disappears
@@ -6476,6 +6482,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   return (
+    <PeopleContext.Provider value={people}>
     <NeedsReassignmentContext.Provider value={needsReassignment}>
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
@@ -7784,5 +7791,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
     </NeedsReassignmentContext.Provider>
+    </PeopleContext.Provider>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { usePeople } from "../../contexts/PeopleContext";
 import { movementGateNote } from "../../utils/stages";
 import { movementKind, movementWording, type MovementKind } from "../../utils/movementText";
 import { getCardTimeline } from "../../api/cards";
@@ -188,6 +189,7 @@ export default function ActivityTabPanel({
   initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
   shownTypes, onShownTypesChange, commentCount, onOpenBoardHistory,
 }: ActivityTabPanelProps) {
+  const people = usePeople();
   const [entries, setEntries] = useState<CardTimelineEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [counts, setCounts] = useState<TimelineCounts | null>(initialPage?.counts ?? null);
@@ -581,7 +583,7 @@ export default function ActivityTabPanel({
             // Activity or gate entry (#2365); a gate has no column-dwell line.
             const description = timelineEntry.kind === "gate"
               ? gateTransitionLabel(timelineEntry.data as unknown as CardGateTransition)
-              : activityLabel(timelineEntry.event_type, timelineEntry.data, userDateFormat);
+              : activityLabel(timelineEntry.event_type, timelineEntry.data, userDateFormat, people);
             // #2594: the assigner tail stays visible; only the reason text truncates.
             const assignerSuffix = timelineEntry.kind === "gate"
               ? ""

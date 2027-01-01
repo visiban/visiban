@@ -6,6 +6,7 @@
  * contract (a stale dropdown choice, a value that no longer parses for its
  * field's current type, a missing value) lives in exactly one place.
  */
+import { isPersonId, personName, type PeopleDirectory } from "./people";
 import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../types";
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
@@ -139,6 +140,8 @@ export function isValidForType(definition: FieldDefinitionShape, value: string):
       return normalizeUrl(value).ok;
     case "multi_select":
       return isMultiSelectEncoding(value);
+    case "person":
+      return isPersonId(value);
     case "text":
     case "dropdown":
     default:
@@ -156,9 +159,13 @@ export function isValidForType(definition: FieldDefinitionShape, value: string):
 export function formatCustomFieldValue(
   definition: FieldDefinitionShape,
   value: string,
-  userDateFormat: string
+  userDateFormat: string,
+  /** Person fields (#1392): without it a person value reads "Former member", never the id. */
+  people?: PeopleDirectory
 ): string {
   switch (definition.field_type) {
+    case "person":
+      return value === "" ? "" : personName(people, value);
     case "date":
       return formatDateStr(value, userDateFormat);
     case "checkbox":

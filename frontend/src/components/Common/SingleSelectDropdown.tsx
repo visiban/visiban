@@ -26,7 +26,8 @@ export interface SingleSelectDropdownProps<T extends string | number> {
    * consecutive same-group options share a `role="group"` named by its
    * heading. Headings are not menu items: arrow keys, Home and End skip them.
    */
-  options: { value: T; label: string; description?: string; icon?: ReactNode; group?: string }[];
+  /** `leading` (#1392) is a decorative node before the label (a person's avatar); hidden from screen readers. */
+  options: { value: T; label: string; description?: string; icon?: ReactNode; group?: string; leading?: ReactNode }[];
   selected: T | null;
   onChange: (selected: T | null) => void;
   /**
@@ -147,6 +148,8 @@ export interface SingleSelectDropdownProps<T extends string | number> {
    * ArrowDown moves into the options and ArrowUp from the first option returns to it. Omitted, no box.
    */
   searchLabel?: string;
+  /** #1392 — what the menu says when there is no option to show. With `searchLabel` it defaults to "No matches". */
+  emptyText?: string;
 }
 
 const MIN_MENU_WIDTH = 140;
@@ -192,8 +195,8 @@ export default function SingleSelectDropdown<T extends string | number>({
   unselectedLabel,
   active,
   searchLabel,
+  emptyText,
 }: SingleSelectDropdownProps<T>) {
-  const actions = menuActions ?? [];
   // The search box's text (#2754): the options shown are the ones whose label contains it.
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -201,6 +204,8 @@ export default function SingleSelectDropdown<T extends string | number>({
   const options = searchLabel !== undefined && needle !== ""
     ? allOptions.filter((o) => o.label.toLocaleLowerCase().includes(needle))
     : allOptions;
+  // Commands are hidden while the search has text (#1392), so ArrowDown goes to a match, never to "Clear".
+  const actions = needle !== "" ? [] : menuActions ?? [];
   // Actions come first in the roving order, then the options (#1146).
   const itemCount = actions.length + options.length;
   const [open, setOpenState] = useState(false);
@@ -263,7 +268,8 @@ export default function SingleSelectDropdown<T extends string | number>({
   // until `top` is measured, and a browser ignores focus() on a hidden element.
   const placed = open && (!portalMenu || top !== null);
   useEffect(() => {
-    if (placed && searchLabel !== undefined) searchRef.current?.focus({ preventScroll: true });
+    // Not on a touch screen (#1392): the on-screen keyboard resizes the viewport, which closes a portaled menu.
+    if (placed && searchLabel !== undefined && !window.matchMedia?.("(pointer: coarse)").matches) searchRef.current?.focus({ preventScroll: true });
   }, [placed, searchLabel]);
 
   useEffect(() => {
@@ -377,6 +383,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             <span className="flex items-start gap-2">
               {/* Non-color selection cue (#2108). Reserves its width on every option so labels stay aligned. */}
               <SelectedCheck selected={selected === opt.value} testId="singleselect-selected-mark" slotClassName="w-3 h-5 shrink-0 flex items-center" />
+              {opt.leading && <span aria-hidden="true" className="shrink-0 flex items-center h-5">{opt.leading}</span>}
               {opt.description !== undefined ? (
                 <span className="min-w-0">
                   <span className="block">{opt.label}</span>
@@ -438,9 +445,11 @@ export default function SingleSelectDropdown<T extends string | number>({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") { itemRefs.current[0]?.focus(); e.preventDefault(); }
+              // Enter in the box must not submit the form around the dropdown (#1392).
+              else if (e.key === "Enter") e.preventDefault();
               else if (e.key === "Tab" && portalMenu) { setOpen(false); triggerRef.current?.focus(); }
             }}
-            className="min-h-11 sm:min-h-0 w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
+            className="min-h-11 sm:min-h-0 [@media(pointer:coarse)]:min-h-11 w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
           />
         </div>
       )}
@@ -472,8 +481,8 @@ export default function SingleSelectDropdown<T extends string | number>({
           </button>
         </div>
       ))}
-      {searchLabel !== undefined && options.length === 0 && (
-        <p role="status" className="px-3 py-1.5 text-sm text-fg-tertiary">No matches</p>
+      {(searchLabel !== undefined || emptyText !== undefined) && options.length === 0 && (
+        <p role="status" className="px-3 py-1.5 text-sm text-fg-tertiary">{emptyText ?? "No matches"}</p>
       )}
       {groupRuns.length === 0
         ? options.map((opt, optIndex) => renderOption(opt, optIndex, actions.length + optIndex > 0))

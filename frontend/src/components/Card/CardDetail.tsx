@@ -70,6 +70,7 @@ import ChildCardsPointer, { type ChildCardsPointerProps } from "./ChildCardsPoin
 import CardChildrenTab from "./CardChildrenTab";
 import { childrenCount, useCardChildren } from "./cardChildren";
 import { lastActivitySummary } from "../../utils/cardTimelineLabels";
+import { usePeople } from "../../contexts/PeopleContext";
 import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
@@ -325,6 +326,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
 }
 
 export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, extensionRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+  const people = usePeople();
   useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
@@ -4537,7 +4539,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   data-testid="card-last-activity"
                   className="max-sm:min-h-11 self-start max-w-full py-1 text-left text-xs text-fg-tertiary hover:text-fg underline decoration-dotted underline-offset-2 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
-                  Last activity: {lastActivitySummary(lastHistoryEntry, userDateFormat)} ·{" "}
+                  Last activity: {lastActivitySummary(lastHistoryEntry, userDateFormat, people)} ·{" "}
                   <time dateTime={lastHistoryEntry.ts} title={formatDateTimeUser(lastHistoryEntry.ts, currentUser)}>
                     {formatRelativeTime(lastHistoryEntry.ts)}
                   </time>

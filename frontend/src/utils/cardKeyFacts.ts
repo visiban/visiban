@@ -12,6 +12,7 @@
 import type { BoardFull, Card, CustomFieldDefinition } from "../types";
 import { isOverdue } from "./cardUrgency";
 import { userDisplayName } from "../types";
+import { buildPeople } from "./people";
 import { chipValueText, formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase } from "./customFieldValue";
 import type { ThresholdLevel } from "./customFieldValue";
 import type { ThresholdDirection } from "../types";
@@ -242,7 +243,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   for (const def of pinned) {
     const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
     if (!entry || entry.value === "") continue;
-    const shown = isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat) : entry.value;
+    const shown = isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat, buildPeople(board.members)) : entry.value;
     const shortValue = chipValueText(def, shown, 16);
     const visible = `${def.name} ${shortValue}`;
     // Same level and words as the card-face chip (#1122), so a threshold reads
