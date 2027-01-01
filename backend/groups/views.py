@@ -1478,6 +1478,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             )
 
         # Transfer: new owner gets owner role, previous owner becomes admin.
+        # ``require_active``: a deactivated admin cannot act for the group.
         # The rules live in ``transfer_group_ownership`` so the Django admin
         # action applies the same ones.
         from django.db import transaction
@@ -1486,6 +1487,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             try:
                 group = transfer_group_ownership(
                     group.pk, new_owner_id, expected_owner_id=request.user.id,
+                    require_active=True,
                 )
             except GroupGone:
                 # Queued on the row lock behind a delete of the group (#1719).

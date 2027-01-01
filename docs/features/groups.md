@@ -170,7 +170,7 @@ Board defaults are configured from the **Settings** tab on the group detail page
 
 ## Transferring group ownership
 
-Only the **current owner** of a group can transfer ownership, and only to an existing group **admin**. Confirm the transfer by typing the group name exactly as shown.
+Only the **current owner** of a group can transfer ownership, and only to an existing group **admin** whose account is active *(1.2.2+)*. Confirm the transfer by typing the group name exactly as shown.
 
 After transfer, the previous owner becomes a regular admin — not removed from the group.
 

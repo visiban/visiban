@@ -381,6 +381,9 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
     **Lower roles that are already stored stay as they are and still apply**, so nobody's access changes with the upgrade. To give such a person the group's role back, raise the stored role to `admin` or remove the direct membership on that board or subgroup; another admin of the group may have to do this for a board. If you used a lower board role to narrow one group admin's view, change their role in the group instead, or move the board to a group they don't administer.
 
+!!! note "Group ownership can be transferred only to an active account"
+    Since 1.2.2 `POST /api/v1/groups/{id}/transfer-ownership/` answers `400` when the new owner's account is deactivated. Transfers made before are not changed; a superuser can move such a group to another member from the Django admin (see [Transferring a group's ownership](django-admin.md#transferring-a-groups-ownership)).
+
 ### Upgrading to 1.2.1
 
 These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
