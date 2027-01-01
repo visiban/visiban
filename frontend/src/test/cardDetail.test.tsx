@@ -1038,6 +1038,13 @@ describe('CardDetail', () => {
     expect(screen.queryByText("Couldn't save")).not.toBeInTheDocument()
   })
 
+  it('steps a stored negative weight up to 1, never to another negative (#3673)', async () => {
+    const props = { ...defaultProps(), card: makeCard({ weight: -4 }) }
+    render(<CardDetail {...props} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Increase weight' }))
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { weight: 1 }))
+  })
+
   describe('a refused weight raise offers its override (#3663)', () => {
     const refusal = { response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'To Do', current_weight: 3, weight_limit: 4, card_weight: 2 } } }
     const me = { id: 7, username: 'sam', display_name: 'Sam', avatar_url: '' }

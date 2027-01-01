@@ -6292,6 +6292,16 @@ class CardSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(errors)
         return value
 
+    def validate_weight(self, value):
+        """Refuse a negative weight, unless it is the card's stored one (#3673).
+
+        A card saved before negatives were refused can still be sent back whole
+        (PUT, or a PATCH that echoes it) while another field is edited.
+        """
+        if value < 0 and (self.instance is None or value != self.instance.weight):
+            raise serializers.ValidationError("Weight must be 0 or more.")
+        return value
+
     def validate_notify_assignee(self, value):
         # For form-encoded input DRF fills an absent BooleanField with False
         # (``default_empty_html``) and still calls this validator, so absence

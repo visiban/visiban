@@ -66,7 +66,7 @@ from ..card_signals import signal_today, waiting_until_range
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.card_links import links_left_out_for_viewer
-from ..services.cards import active_wip_limit
+from ..services.cards import active_wip_limit, counted_weight
 from ..services.class_limits import active_class_limits
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
@@ -2337,6 +2337,21 @@ def _int_error(value, *, nullable=False):
     return None
 
 
+def _card_weight_error(value):
+    """``_int_error`` for a card's weight, which also lets a negative through.
+
+    Files exported before #3673 can hold one, and must stay importable: it is
+    imported as 0 with a warning instead of refusing the file.
+    """
+    if not isinstance(value, bool) and isinstance(value, int) and value < 0:
+        return None
+    return _int_error(value)
+
+
+def _negative_weights_warning(count):
+    return f"Negative card weights imported as 0: {count}."
+
+
 def _gate_index_error(value):
     """A gate transition ``from_index``/``to_index`` (#1102): 0..MAX_PER_COLUMN.
 
@@ -2462,7 +2477,7 @@ _nullable_int_error = functools.partial(_int_error, nullable=True)
 # Checkers whose keys get _coerce_text first. _optional_name_error is not one:
 # movement column/swimlane names must already be strings (#1451).
 _TEXT_CHECKS = (_text_error,)
-_UNQUOTED_CHECKS = (_int_error, _nullable_int_error)
+_UNQUOTED_CHECKS = (_int_error, _nullable_int_error, _card_weight_error)
 
 
 def _text(max_length=None):
@@ -2759,7 +2774,7 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     card_specs = (
         ("title", _text(_field_max_length(Card, "title"))),
         ("description", _text()),
-        ("weight", _int_error),
+        ("weight", _card_weight_error),
         ("position", _int_error),
         ("blocked_reason", _text(_field_max_length(Card, "blocked_reason"))),
         ("next_action", _text(_field_max_length(Card, "next_action"))),
@@ -4783,6 +4798,11 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
 
     # ``cards`` off imports structure (and labels) only; everything
     # below hangs off a card, so it is skipped with it (#119).
+    negative_weights = sum(
+        1 for c in (data.get("cards", []) if options["cards"] else []) if c.get("weight", 1) < 0
+    )
+    if negative_weights:
+        import_warnings.append(_negative_weights_warning(negative_weights))
     for card_data in (data.get("cards", []) if options["cards"] else []):
         # Validated above: every card's column/swimlane names a
         # definition in this payload, and the maps are keyed by exactly
@@ -4814,7 +4834,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             priority=priority,
             assignee=assignee,
             due_date=card_data.get("due_date") or None,
-            weight=card_data.get("weight", 1),
+            weight=counted_weight(card_data.get("weight", 1)),
             position=card_data.get("position", 0),
             # Range-checked against the column's sub-columns (#1102).
             gates_passed=card_data.get("gates_passed", 0),
@@ -6945,6 +6965,7 @@ class BoardImportExportMixin:
             # 5,000-card CSV (the cap since #3164) with weight/label metadata.
             cards_to_create = []
             valid_rows = []
+            negative_weights = 0
             # The export writes the assignee's username; resolve with the same
             # rule as the JSON importer so a CSV round trip keeps assignees (#1442).
             csv_user_map = _resolve_import_users(
@@ -6975,6 +6996,9 @@ class BoardImportExportMixin:
                     weight = int(weight_str)
                 except (ValueError, TypeError):
                     weight = 1
+                if weight < 0:
+                    negative_weights += 1
+                    weight = 0
 
                 archived_cell = _cell(row, "Archived")
                 archived = archived_cell.lower() in _CSV_TRUE_CELLS
@@ -7003,6 +7027,9 @@ class BoardImportExportMixin:
                     archived_at=imported_at if archived else None,
                 ))
                 valid_rows.append(row)
+
+            if negative_weights:
+                csv_warnings.append(_negative_weights_warning(negative_weights))
 
             _assign_cell_positions(cards_to_create)  # rows carry no position: row order (#2577)
             created_cards = Card.objects.bulk_create(cards_to_create)

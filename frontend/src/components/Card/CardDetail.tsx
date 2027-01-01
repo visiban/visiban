@@ -139,6 +139,7 @@ import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { ChevronDownIcon } from "../Layout/shellIcons";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
+import { countedWeight } from "../../utils/weight";
 
 /** How a save that fails after the sheet closed names its field (#3508). A custom field uses its own name. */
 const PATCH_FIELD_LABELS: Readonly<Record<string, string | undefined>> = {
@@ -2711,7 +2712,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Counted as the column header and placementVerdict count it: this card included. Shown only while the
   // column's own limits are enforced; a lane-only weight limit is not this column's limit.
   const weightPromptUsage = weightPromptStage?.weight_limit != null && columnLimitModes(board).weight !== null
-    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)
+    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + countedWeight(c.weight), 0)
       + (localCard.column === weightPromptStage.id && !localCard.archived_at ? localCard.weight : 0)} of ${weightPromptStage.weight_limit}`
     : null;
   const anchored = placement.mode === "anchored";
@@ -4107,7 +4108,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   <button type="button"
                     ref={increaseWeightRef}
                     onClick={() => {
-                      const w = localCard.weight + 1;
+                      const w = countedWeight(localCard.weight) + 1;
                       setLocalCard((c) => ({ ...c, weight: w }));
                       clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);

@@ -1,5 +1,6 @@
 import type { Card, CardMovement } from "../types";
 import { cardClass } from "./classLimits";
+import { countedWeight } from "./weight";
 
 /**
  * The last move this tab made of each card (#3651), so the surfaces that forecast a refusal do not mark, or hold back,
@@ -43,7 +44,7 @@ export function isOwnMoveBack(card: ReturningCard, columnId: number, laneId: num
     && m.to_column === card.column && m.to_swimlane === card.swimlane
     && (card.gates_passed === undefined || card.gates_passed === (then.gates_passed ?? 0))
     // Heavier, or another class, since: the server holds it to the limits again.
-    && (card.weight === undefined || card.weight <= then.weight)
+    && (card.weight === undefined || countedWeight(card.weight) <= countedWeight(then.weight))
     && (card.custom_field_values === undefined || cardClass(card, classField) === cardClass(then, classField));
 }
 
