@@ -56,7 +56,7 @@ Top to bottom the panel has:
 
 Fields open **inside their row** (1.3+). Press <kbd>Enter</kbd> or <kbd>→</kbd> on a row, or click it, to open its editor below it with focus on the first control; <kbd>←</kbd> or <kbd>Esc</kbd> closes it and returns focus to the row. Only one editor is open at a time.
 
-- A checklist field (Assignee, Label, Priority, dropdown and checkbox custom fields) lists its options with how many cards each matches, and each toggle applies at once; with more than eight options a **Search options** box narrows them.
+- A checklist field (Assignee, Label, Priority, and dropdown, checkbox and person custom fields) lists its options with how many cards each matches, and each toggle applies at once; with more than eight options a **Search options** box narrows them.
 - Number, date and text fields use their usual inputs.
 - **Blocked** is a switch that applies at once.
 - **Esc** closes the open editor first, then clears the search box, then closes the panel.
