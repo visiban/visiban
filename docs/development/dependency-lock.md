@@ -73,6 +73,8 @@ older pip, so:
   (hash-pinned, `pip>=26.2.2` in `requirements-build.in`) in the same step that
   installs the build backend, and assert the installed version before
   `pip wheel`.
+- The runtime stages install the same pip wheel, downloaded in the builder and
+  checked against `requirements-build.lock`, over the one in the base image.
 - CI jobs on `python:3.12-slim` run the `.pip-floor` step
   (`scripts/ensure-pip.sh`, hash-pinned in `scripts/pip-requirements.txt`)
   before their first `pip install`. The script fails the job if pip is older
