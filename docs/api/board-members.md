@@ -62,7 +62,8 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 
 - *(1.3+)* The members endpoints refuse to remove or demote the owner's membership (see below), so such a row can only be raised back to `admin`.
 - A row whose stored role is not one of `admin`, `member`, `collaborator` or `viewer` is listed as stored, so an admin can find and remove it; it grants no access, and the server refuses that user as a card assignee.
-- A client building an assignee picker should offer only rows with `role` `admin`, `member`, `collaborator` or `site_admin`, plus any row with `has_all_content_access: true`. The Visiban web app does this in every assignee picker since 1.3. What the server enforces is unchanged.
+- A client building an assignee picker should offer only rows with `role` `admin`, `member`, `collaborator` or `site_admin`, plus any row with `has_all_content_access: true`. The Visiban web app does this in every assignee picker since 1.3. For what the server accepts from each caller, see [Who you can assign](card-crud.md#who-you-can-assign).
+- *(1.3+)* `role` reflects the highest role the person holds in the board's group and its parent groups. A board membership normally decides over it, but an admin of any of those groups is listed (and acts) as `admin` even with a lower stored role; that row keeps its membership `id`.
 
 **`has_all_content_access` on member rows (since 1.3):** for a board `admin` or `site_admin` requester (board role `site_admin`, or an instance site admin on any board role), each row in the `members` array of `GET /api/v1/boards/{id}/full/` carries a boolean `has_all_content_access`.
 
@@ -350,7 +351,7 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
 - **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 
-Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it:
+Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it (*1.3+:* except for a group admin, who stays a board admin):
 
 - **No access** → you become a board member with the invite's role (`created: true`).
 - **Only a group-inherited role ranked below the invite's** (for example a group viewer redeeming a member invite) → an explicit membership with the invite's role is created (`created: true`).

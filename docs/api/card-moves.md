@@ -432,7 +432,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `owner_id` | integer / null | no | An assignable board member (viewers excluded). Default `null` |
+| `owner_id` | integer / null | no | Someone you may assign (see [Who you can assign](card-crud.md#who-you-can-assign)) or the current owner. Default `null` |
 | `next_action` | string | no | Up to 200 characters, trimmed. Default `""` |
 | `target_date` | string / null | no | `YYYY-MM-DD`. Default `null` |
 
@@ -444,7 +444,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 
 | Status | When |
 |---|---|
-| `400` | `owner_id` is not an assignable member; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
+| `400` | `owner_id` is not someone you may assign and is not the current owner; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
 | `403` | Viewer or collaborator, or a member planning another user's card |
 | `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board. A plan hidden because `is_dimension` was turned off cannot be read or changed until it is on again |
 
@@ -455,7 +455,7 @@ Changes only the parts named in the body; an omitted key keeps its stored value.
 - **Clearing a part:** send `null` for `owner_id` or `target_date`, and `""` for `next_action` (`null` there is a `400`). A plan left with all three empty is removed.
 - **Changing nothing:** a body that names one or two parts and repeats their stored values, or names none, answers `200` and leaves `version` alone.
 - **Overlapping requests:** the kept parts are read under the card's lock, so two requests that change different parts both take effect in either order.
-- **A kept owner is not checked again:** a stored owner who can no longer be assigned does not block a change to the other parts. Sending that `owner_id` is still a `400`.
+- **A kept owner is not checked again:** a stored owner who can no longer be assigned does not block a change to the other parts. *(1.3+)* Sending that same `owner_id` back is accepted too.
 
 ```json
 { "target_date": "2026-12-10" }

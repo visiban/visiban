@@ -112,7 +112,7 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 | `column`, `swimlane` | Yes | Ids on this board. |
 | `description` | No | At most 50,000 characters. |
 | `priority` | No | Default `medium`; see the board's `allowed_priorities`. |
-| `assignee_id` | No | User id of an assignable board member, or `null`. |
+| `assignee_id` | No | User id of someone you may assign (see [Who you can assign](#who-you-can-assign)), or `null`. |
 | `label_ids` | No | Label ids of this board. |
 | `due_date` | No | `YYYY-MM-DD`. |
 | `weight` | No | Integer, default `1`. |
@@ -151,6 +151,18 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 | `403 Forbidden` | Your role is viewer or collaborator, the token lacks the `write` scope, or you passed `?force=true` without the right to override. |
 | `404 Not Found` | No access to the board, or the board, column or swimlane was deleted during the request. |
 | `409 Conflict` | A WIP or weight limit, for example `{"code": "wip_limit_exceeded", "column_name": "QA", "current_count": 1, "wip_limit": 1}`. |
+
+### Who you can assign
+
+*Changed in 1.3.* This applies to card and checklist item assignees, dimension plan owners, [bulk reassignment](card-query.md#post-apiv1needs-reassignmentassign) and the [MCP tools](mcp-card-tools.md). "Assignable" means the role is `admin`, `member` or `collaborator`, never `viewer`.
+
+| Caller | May assign |
+|---|---|
+| Site admin who can access the board | Every assignable account, including users with all-content access who aren't on the board |
+| Board admin | Assignable people listed on the board (owner, board membership or group role). A listed user with all-content access counts whatever their stored role |
+| Anyone else with write access | People whose listed role on the board is assignable |
+
+Sending back the person a card or item already has is accepted, whoever they are. Any other id returns `400`, keyed by the field, for example `{"assignee_id": ["Invalid pk \"42\" - object does not exist."]}`.
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/`
 Get a single card. The response includes two read-only values:

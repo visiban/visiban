@@ -211,7 +211,7 @@ With `include_meta: true`, an object instead (and no in-band notice, since the d
 
 Creates a card, appended to the end of its column/swimlane cell (or inserted at `position` if given). Requires `admin` or `member` board role and the `mcp:write` scope.
 
-**Arguments:** `board_id`, `column_id`, `swimlane_id`, `title` (required); `description`, `priority` (default `"medium"`), `assignee` (username of any board member whose role is not `viewer`), `labels` (array of names), `due_date` (`YYYY-MM-DD`), `position` — all optional.
+**Arguments:** `board_id`, `column_id`, `swimlane_id`, `title` (required); `description`, `priority` (default `"medium"`), `assignee` (username of someone you may assign, see [Who you can assign](card-crud.md#who-you-can-assign)), `labels` (array of names), `due_date` (`YYYY-MM-DD`), `position` — all optional.
 
 **Returns:** the created card, same shape as one row of `list_cards`. Writes a `CardMovement` record with no "from" column (matching how the REST API records card creation) and broadcasts `card.created` on the board's WebSocket channel.
 
@@ -302,7 +302,7 @@ Changes a card's plan for one [dimension field](../features/dimension-fields.md#
 
 - `card_id` (required).
 - `field` (required): the dimension field's name on the card's board, matched exactly (field names are unique per board; a card's planned dimensions are listed by name in its `dimension_plans`).
-- `owner` (optional): the username of an assignable board member, matched case-insensitively like `assignee` (see [User fields](#user-fields)).
+- `owner` (optional): the username of someone you [may assign](card-crud.md#who-you-can-assign), or of the current owner, matched case-insensitively like `assignee` (see [User fields](#user-fields)).
 - `next_action` (optional, up to 200 characters).
 - `target_date` (optional, `YYYY-MM-DD`).
 
