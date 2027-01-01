@@ -435,7 +435,7 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
     - **An account with a blank email** can be reset only through an address confirmed on it. If there is none, set an email or a password for the person.
 
 !!! note "A reset through an unconfirmed account email keeps only that address"
-    Since 1.2.2, when a reset link was sent to an account's own email address and that address isn't confirmed, the reset disconnects the account's sign-in providers and removes its other addresses, confirmed or not. An email to the account's address names the disconnected providers, except for a never-used account with `EMAIL_VERIFICATION=mandatory`. A confirmed account, and a reset through another confirmed address, keep them.
+    Since 1.2.2, when a reset link was sent to an account's own email address and that address isn't confirmed, the reset disconnects the account's sign-in providers and removes its other addresses, confirmed or not. An email to the account's address names the disconnected providers, except for a never-used account with `EMAIL_VERIFICATION=mandatory`. An account whose own email address is confirmed keeps them, and so does a reset through another confirmed address.
 
     - **Who notices:** someone who never confirmed their email address and resets their password. They sign in with the new password and connect the provider or add the address again.
     - **To avoid it:** ask people to confirm their email address.
