@@ -40,17 +40,19 @@ for (const view of [{ width: 1440, height: 900, hasTouch: false }, { width: 768,
     test.use({ viewport: { width: view.width, height: view.height }, hasTouch: view.hasTouch })
 
     // `flush`: the column's left edge is scrolled to 60px short of the scroller's right edge, so a box hung from
-    // it would overhang.
-    for (const [name, column, flush] of [['first', first, false], ['last', last, false], ['last, partly scrolled', last, true]] as const) {
+    // it would overhang. `under`: the scroller is scrolled so the first column's left edge is under the board's
+    // left edge, so a box hung from it would start outside.
+    for (const [name, column, flush, under] of [['first', first, false, 0], ['first, partly scrolled', first, false, 200], ['last', last, false, 0], ['last, partly scrolled', last, true, 0]] as const) {
       test(`fits: ${name} column`, async ({ page }, info) => {
         await openBoard(page, 'dark')
         const scroller = page.locator('[data-board-scroll]')
         const header = page.getByTestId('column-header-line').filter({ hasText: column.name })
-        await header.evaluate((el, partly) => {
+        await header.evaluate((el, { partly, scrollLeft }) => {
           const s = el.closest('[data-board-scroll]')!
           if (partly) s.scrollLeft += el.getBoundingClientRect().left - (s.getBoundingClientRect().right - 60)
+          else if (scrollLeft) s.scrollLeft = scrollLeft
           else el.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-        }, flush)
+        }, { partly: flush, scrollLeft: under })
         const before = await scroller.evaluate((el) => ({ width: el.scrollWidth, left: el.scrollLeft }))
         // Focus without scrolling, so a partly visible column stays partly visible.
         await header.getByTestId('column-name').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
