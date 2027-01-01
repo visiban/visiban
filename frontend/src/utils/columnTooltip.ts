@@ -63,8 +63,9 @@ export function columnTooltipDetail(s: ColumnStats): ColumnTooltipLine[] {
   if (overWeight) add("alert", "Over weight budget");
   if (s.entryText) add("info", s.entryText);
   if (s.entryText && (s.entryUnmet ?? 0) > 0) {
-    const show = s.entryShowable ? `. Select the marker to show ${s.entryUnmet === 1 ? "it" : "them"}` : "";
-    add("alert", `${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them${show}`);
+    const unmet = `${s.entryUnmet} ${cardsWord(s.entryUnmet as number)} ${s.entryUnmet === 1 ? "doesn't" : "don't"} meet them`;
+    const show = `Select the marker to show ${s.entryUnmet === 1 ? "it" : "them"}`;
+    lines.push({ kind: "alert", sentences: s.entryShowable ? [`${unmet}.`, show] : [unmet] });
   }
   if (s.canRename) add("info", "Click to rename");
   if (s.showsSubColumns) add("help", SUB_COLUMNS_EXPLAINED, "Sub-columns");

@@ -12,7 +12,7 @@ import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import { BoardCountStatus, ToolbarShowChips } from '../components/Board/ShowChips'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { laneOrderToolbarLabel } from '../utils/laneSort'
-import { columnStatSentence, columnTooltipLines } from '../utils/columnTooltip'
+import { columnStatSentence, columnTooltipDetail, columnTooltipLines } from '../utils/columnTooltip'
 import { useLaneSort } from '../hooks/useLaneSort'
 import { useMinWidth } from '../hooks/useMinWidth'
 import { BOARD_TOOLBAR_WIDE_PX, TOOLBAR_SHOW_CHIP_ORDER, boardCountText, showChipAnnouncement, type ShowChipActive, type ShowChipFilter, type ShowChipKey } from '../utils/showChips'
@@ -228,6 +228,15 @@ describe('useMinWidth (#2926)', () => {
     expect(result.current).toBe(true)
     unmount()
     expect(mq.removeEventListener).toHaveBeenCalled()
+  })
+})
+
+describe('columnTooltipDetail sentence breaks', () => {
+  const stats = { name: 'Review', cardCount: 2, wipLimit: null, totalWeight: 0, weightLimit: null, entryText: 'Entry: Warn', entryUnmet: 2 }
+
+  it('gives the "select the marker" cue its own sentence, with the same joined text', () => {
+    expect(columnTooltipDetail({ ...stats, entryShowable: true }).at(-1)).toEqual({ kind: 'alert', sentences: ["2 cards don't meet them.", 'Select the marker to show them'] })
+    expect(columnTooltipLines({ ...stats, entryShowable: true }).at(-1)).toBe("2 cards don't meet them. Select the marker to show them")
   })
 })
 
