@@ -189,6 +189,8 @@ When the account has connected sign-in providers, they stay connected, and the a
 
 With email confirmation required, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
 
+*(Changed in 1.3)* When the link was sent to the account's own `email` and that address isn't confirmed, the reset keeps only that address: every other address on the account is removed, confirmed or not, and its sign-in providers are disconnected, whatever the email confirmation setting. The address stays unconfirmed. A link sent to another address confirmed on the account changes neither.
+
 *(1.3+)* While a password change is required (`must_change_password`), the new password must differ from the one in use. The same password answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes: the flag, the tokens and the reset link stay as they were.
 
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).

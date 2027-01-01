@@ -100,7 +100,10 @@ The templates are in `backend/templates/`. They are **not a stable extension poi
 
 **Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
-There is one exception. With [email confirmation required](#require-email-confirmation), setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
+There are two exceptions. In both, the owner can connect a provider again after signing in:
+
+- With [email confirmation required](#require-email-confirmation), setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address.
+- *(Changed in 1.3)* A reset link sent to the account's own email address, while that address isn't confirmed, disconnects the providers and removes every other address on the account, confirmed or not. This applies whether or not email confirmation is required. People who confirm their email address keep both.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 

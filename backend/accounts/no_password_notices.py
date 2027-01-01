@@ -217,6 +217,11 @@ def mark_reset_notice_handled(user) -> None:
     setattr(user, _RESET_PROVIDERS_ATTR, [])
 
 
+def reset_notice_handled(user) -> bool:
+    """Whether a reset route already finalized the reset *user* stands for."""
+    return hasattr(user, _RESET_PROVIDERS_ATTR)
+
+
 def reset_provider_names(user) -> list[str]:
     """The connected providers a reset of *user*'s password should name, once per user object.
 
@@ -225,7 +230,7 @@ def reset_provider_names(user) -> list[str]:
     """
     from .social_connect import linked_provider_names
 
-    if hasattr(user, _RESET_PROVIDERS_ATTR):
+    if reset_notice_handled(user):
         return []
     names = linked_provider_names(user)
     setattr(user, _RESET_PROVIDERS_ATTR, names)

@@ -42,8 +42,12 @@ class VisibanPasswordResetTokenGenerator(PasswordResetTokenGenerator):
     outstanding links for that account, which a re-request fixes. allauth's
     own hash already voids them on any address being added or removed.
 
-    Accounts with a usable password get *exactly* allauth's hash, so their
-    outstanding links are unaffected. ``user.password`` is part of Django's
+    Accounts with a usable password get *exactly* allauth's hash for a link to
+    the account email (``User.email``), so their outstanding links are
+    unaffected. A link to another address confirmed on the account also covers
+    that address (``AddressBoundTokenGenerator``), and ``check_token`` tries
+    each address confirmed now, so redemption can tell the two apart
+    (``link_went_to_account_email``). ``user.password`` is part of Django's
     base hash, so ``has_usable_password()`` cannot differ between when a token
     is made and when it is checked without the token failing anyway.
     """
@@ -60,6 +64,21 @@ class VisibanPasswordResetTokenGenerator(PasswordResetTokenGenerator):
         if user.has_usable_password():
             return value
         return value + verified_suffix(self._verified_addresses(user))
+
+    def _matches(self, user, token) -> bool:
+        """Django's own check, for the one hash this generator makes."""
+        return super().check_token(user, token)
+
+    def check_token(self, user, token):
+        if self._matches(user, token):
+            return True
+        if not user or not token or not user.has_usable_password():
+            return False
+        return any(
+            AddressBoundTokenGenerator(address)._matches(user, token)
+            for address in self._verified_addresses(user)
+            if address != _account_address(user)
+        )
 
     def _verified_addresses(self, user) -> list[str]:
         from allauth.account.models import EmailAddress
@@ -83,22 +102,47 @@ class AddressBoundTokenGenerator(VisibanPasswordResetTokenGenerator):
     Redemption uses the plain ``VisibanPasswordResetTokenGenerator`` (it does
     not know the address); for an address that *is* in the set both produce
     the same hash.
+
+    On an account with a usable password, the hash covers the address when it
+    is not the account email, and the plain generator accepts that link while
+    the address is still confirmed on the account.
     """
 
     def __init__(self, address: str):
         super().__init__()
-        self.address = (address or "").lower()
+        self.address = (address or "").strip().lower()
 
     def _make_hash_value(self, user, timestamp):
         value = super()._make_hash_value(user, timestamp)
         if user.has_usable_password():
-            return value
+            if self.address == _account_address(user):
+                return value
+            return value + "\x00sent-to:" + self.address
         # Recompute from the suffix just hashed, not a fresh query, so the check
         # and the hash cannot disagree.
         verified = json.loads(value.rsplit(_SUFFIX_SEPARATOR, 1)[1])
         if self.address not in verified:
             return value + "\x00unbound:" + secrets.token_hex(16)
         return value
+
+
+def _account_address(user) -> str:
+    return (user.email or "").strip().lower()
+
+
+def link_went_to_account_email(user, token) -> bool:
+    """Whether *token*, already found valid, is from a link sent to ``user.email``.
+
+    Ask before the new password is saved, which voids the token. Links made
+    before the address was part of the hash count as sent to the account email.
+
+    An account with no usable password is mailed a link only at a confirmed
+    address (``accounts.forms._ResetLinkGateMixin``), and its hash does not say
+    which one, so the answer there is whether the account email is confirmed.
+    """
+    if not user.has_usable_password():
+        return _account_address(user) in VisibanPasswordResetTokenGenerator()._verified_addresses(user)
+    return VisibanPasswordResetTokenGenerator()._matches(user, token)
 
 
 def verified_suffix(verified: list[str]) -> str:
