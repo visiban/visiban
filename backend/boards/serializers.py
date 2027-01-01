@@ -3882,6 +3882,28 @@ class CardBlockSerializer(serializers.ModelSerializer):
         return max(0, int((end - obj.blocked_at).total_seconds()))
 
 
+def _context_assignable_ids(context, board):
+    """The ids a write may assign, from the caller's ``_assignable_member_ids``.
+
+    A caller that passes none gets the narrowest pool (#1075): the people
+    whose listed role on the board is assignable.
+    """
+    from .utils import _get_assignable_member_ids
+
+    ids = context.get("_assignable_member_ids")
+    return set(_get_assignable_member_ids(board, site_admin_ids=()) if ids is None else ids)
+
+
+def _current_ids(instance, attr):
+    """``{id}`` of the person *instance* already names in *attr*, else an empty set.
+
+    Sending back the person a card or item already has is not an assignment, so
+    a form that saves every field keeps working whoever that person is.
+    """
+    current = getattr(instance, attr, None)
+    return set() if current is None else {current}
+
+
 class CardChecklistSerializer(serializers.ModelSerializer):
     # allow_null=True (#1139): created_by is a SET_NULL FK with null=True, and
     # rows predating its migration carry null outright — the view layer reads
@@ -3908,9 +3930,9 @@ class CardChecklistSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None and "assignee_id" in self.fields:
-            from .utils import _get_assignable_member_ids
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
 
     def validate(self, attrs):
@@ -4889,9 +4911,10 @@ class DimensionPlanWriteSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None:
-            from .utils import _get_assignable_member_ids
+            current = self.context.get("_current_owner_id")
             self.fields["owner_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=set() if current is None else {current})
             )
 
     def validate_next_action(self, value):
@@ -6090,13 +6113,11 @@ class CardSerializer(serializers.ModelSerializer):
         if board:
             labels_qs = self.context.get("_board_labels_qs") or Label.objects.filter(board=board)
             self.fields["label_ids"].child_relation.queryset = labels_qs
-            from .utils import _get_assignable_member_ids
-            # Use _assignable_member_ids if pre-computed (viewers excluded); fall
-            # back to computing it now.  _member_ids is NOT used here because it
+            # _assignable_member_ids is what the caller may assign
+            # (``assignable_ids_for``).  _member_ids is NOT used here because it
             # includes viewer-role users who must not appear as assignee options.
-            assignable_ids = self.context.get("_assignable_member_ids") or _get_assignable_member_ids(board)
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=assignable_ids
+                pk__in=_context_assignable_ids(self.context, board) | _current_ids(self.instance, "assignee_id")
             )
             self.fields["column"].queryset = Column.objects.filter(board=board)
             self.fields["swimlane"].queryset = Swimlane.objects.filter(board=board)

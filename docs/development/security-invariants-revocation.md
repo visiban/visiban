@@ -75,6 +75,7 @@ re-checks.
 - Bulk assign re-reads the caller's role and everyone's access once per board, after the board and card locks are held.
 - It compares each card's flagged assignee under its lock (`_assign_on_board`).
 - Every view that serves a reason passes the caller's role per board (`reader_roles`).
+- A board admin reads the full reason for people on the board's member list, and `no_access` for an assignee who isn't on it. A site admin reads the full reason for everyone (`reader_role_for`). Bulk assign and the daily digest use the same view.
 - `AccessSnapshot.reason_for_reader()` gives any reader who is not a board admin or site admin, or whose role is unknown, only the reason the board's member list implies: deactivation and instance-wide access never change it (`boards/tests/test_reassignment_reader_reasons.py`).
 - The group move preview count, over-cap count and stored keep-and-flag count follow the same rule (`groups/tests/test_group_move_reader_count_3271.py`). Numbers that report cards actually unassigned or restored are the count of writes.
 - The flag itself is derived from current membership (`boards/services/reassignment.py`), never stored, so a removal or demotion is reflected at once (`boards/tests/test_reassignment_3033.py`).

@@ -105,8 +105,10 @@ class ViewerAssigneeRejectionTests(TestCase):
 
     @patch(PATCH_BROADCAST)
     def test_all_content_user_without_membership_can_be_assigned(self, _):
-        """Intended assignable set (#1716): instance-wide content access keeps a
-        user assignable on any board."""
+        """Intended assignable set (#1716): a site admin may assign someone with
+        instance-wide content access on any board."""
+        User.objects.filter(pk=self.admin_user.pk).update(is_site_admin=True)
+        self.admin_user.refresh_from_db()
         all_content = User.objects.create_user(
             username="all_content_user", password="pass", can_access_all_content=True
         )

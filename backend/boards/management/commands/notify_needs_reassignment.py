@@ -46,7 +46,6 @@ from boards.notifications_email import (
 from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
 from boards.services.notifications import create_notifications
 from boards.services.reassignment import (
-    ALL_READERS_UNREDACTED,
     AccessSnapshot,
     cards_needing_reassignment,
 )
@@ -86,7 +85,9 @@ class Command(BaseCommand):
                 ).values("board_id")
             ).select_related(GROUP_ANCESTOR_SELECT_RELATED)
         )
-        flagged = cards_needing_reassignment(boards, reader_roles=ALL_READERS_UNREDACTED)
+        # What a board admin's queue lists; a site admin's is the part of it the
+        # full rule keeps, worked out below from the same rows.
+        flagged = cards_needing_reassignment(boards, reader_roles={b.pk: "admin" for b in boards})
         by_board = {}
         for row in flagged:
             by_board.setdefault(row.board_id, []).append(row)
@@ -102,18 +103,28 @@ class Command(BaseCommand):
         active = User.objects.in_bulk(
             list(User.objects.filter(pk__in=candidate_ids, is_active=True).values_list("pk", flat=True))
         )
+        full_by_board = {
+            board_id: [r for r in rows if snapshot.reason(board_id, r.assignee_id) is not None]
+            for board_id, rows in by_board.items()
+        }
+
+        def rows_for(uid, board_id):
+            user = active[uid]
+            sees_all = user.is_site_admin or user.can_access_all_content
+            return (full_by_board if sees_all else by_board)[board_id]
+
         desired = {
-            (uid, board_id): len(by_board[board_id])
+            (uid, board_id): len(rows_for(uid, board_id))
             for board_id, ids in admins_by_board.items()
             for uid in ids
-            if uid in active
+            if uid in active and rows_for(uid, board_id)
         }
 
         created, updated, deleted = self._sync_bell(desired)
         emailed = 0
         if not options["no_email"]:
             board_names = {b.pk: b.name for b in flagged_boards}
-            emailed = self._send_digests(desired, by_board, board_names, active)
+            emailed = self._send_digests(desired, rows_for, board_names, active)
         self.stdout.write(
             f"Needs reassignment: {len(flagged)} card(s) on {len(flagged_boards)} board(s); "
             f"bell {created} created, {updated} updated, {deleted} cleared; {emailed} digest(s) sent."
@@ -153,7 +164,7 @@ class Command(BaseCommand):
             create_notifications(new, context={"source": "needs_reassignment"})
         return len(new), len(to_update), deleted
 
-    def _send_digests(self, desired, by_board, board_names, active):
+    def _send_digests(self, desired, rows_for, board_names, active):
         # The master switch every notification email honors; the bell rows
         # above are still synced when it is off.
         if not notification_email_enabled():
@@ -186,13 +197,15 @@ class Command(BaseCommand):
 
         # Titles for only the cards a digest can list: the first PER_BOARD_CAP
         # per board. One query.
-        listed_ids = [r.card_id for rows in by_board.values() for r in rows[:PER_BOARD_CAP]]
+        listed_ids = {
+            r.card_id for uid in recipients for pk in boards_by_admin[uid] for r in rows_for(uid, pk)[:PER_BOARD_CAP]
+        }
         titles = dict(Card.objects.filter(pk__in=listed_ids).values_list("pk", "title"))
 
         messages = []
         for uid, user in recipients.items():
             board_ids = sorted(boards_by_admin[uid], key=lambda pk: board_names[pk].lower())
-            total = sum(len(by_board[pk]) for pk in board_ids)
+            total = sum(desired[uid, pk] for pk in board_ids)
             lines = [
                 f"{total} card(s) on boards you administer are assigned to someone "
                 "who can no longer be assigned there.",
@@ -200,7 +213,7 @@ class Command(BaseCommand):
             ]
             budget = TOTAL_CAP
             for pk in board_ids:
-                rows = by_board[pk]
+                rows = rows_for(uid, pk)
                 shown = rows[:min(PER_BOARD_CAP, budget)]
                 budget -= len(shown)
                 lines.append(f"{_flatten(board_names[pk])} ({len(rows)})")

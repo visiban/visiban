@@ -137,12 +137,14 @@ Most card, comment, attachment and checklist actions split into an "own" row (an
 
 ## All-content users in the assignee picker
 
-A user with all-content access can be assigned to a card on any board, because the server accepts them.
+Who can assign a user with all-content access follows the member list each person is shown.
 
-- The Members list and the assignee picker show that only to board admins and site admins.
+- A site admin can assign them on any board.
+- A board admin can assign them once they are on the board: with a direct role, a group role, or as the owner. To assign someone who isn't, add them to the board first.
+- Anyone else can assign them when the role listed for them on the board is assignable.
+- Someone already assigned to a card, a checklist item or a dimension plan stays assigned when other fields are saved.
 - For a reader below admin (member or collaborator), an all-content user whose explicit board row is `viewer` (or is not a recognized role) still shows the role stored on that row and stays out of the assignee picker.
-- Revealing it would tell every reader which accounts have instance-wide access. This is a deliberate privacy trade-off: the picker fails closed and nothing is refused.
-- A board admin sees the user as assignable and can assign them.
+- The API and the MCP tools apply the same rule as the picker.
 
 ## Group membership implies board access
 

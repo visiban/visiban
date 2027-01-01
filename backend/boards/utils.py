@@ -248,7 +248,7 @@ def _get_effective_member_ids(board, site_admin_ids=None):
     return eff_ids
 
 
-def _get_assignable_member_ids(board, site_admin_ids=None):
+def _get_assignable_member_ids(board, site_admin_ids=None, *, listed_only=False):
     """Return the set of user IDs that may be assigned to a card on this board.
 
     Viewers must not appear in card assignee dropdowns — assigning a viewer
@@ -263,6 +263,10 @@ def _get_assignable_member_ids(board, site_admin_ids=None):
     user with no explicit row is judged by the highest role in the group chain,
     as in ``get_board_role``.  The board
     owner and site admins are always included (implicit admin-level access).
+
+    ``listed_only`` includes a site admin only when the board's member list
+    shows them to a board admin: one with an explicit row or a group role here.
+    What one particular user may assign is ``assignable_ids_for``.
     """
     from accounts.models import User
     from boards.models import BoardMembership
@@ -277,16 +281,46 @@ def _get_assignable_member_ids(board, site_admin_ids=None):
         if explicit_board_role(role, inherited.get(uid)) not in (None, _VIEWER)
     }
     eff_ids.add(board.owner_id)
-    if site_admin_ids is not None:
-        eff_ids.update(site_admin_ids)
-    else:
-        eff_ids.update(User.objects.filter(can_access_all_content=True).values_list("id", flat=True))
     eff_ids.update(
         uid
         for uid, role in inherited.items()
         if uid not in explicit and role != _VIEWER
     )
+    if listed_only:
+        rest = (set(explicit) | set(inherited)) - eff_ids
+        if rest:
+            eff_ids.update(
+                User.objects.filter(pk__in=rest, can_access_all_content=True).values_list("id", flat=True)
+            )
+    elif site_admin_ids is not None:
+        eff_ids.update(site_admin_ids)
+    else:
+        eff_ids.update(User.objects.filter(can_access_all_content=True).values_list("id", flat=True))
     return eff_ids
+
+
+def assignable_ids_for(board, user, role):
+    """The user ids *user*, whose role on *board* is *role*, may assign work to there.
+
+    The people the board's member list shows that user as assignable, so every
+    path that takes an assignee gives the answer the picker gives:
+
+    - a site admin: every assignable account, on the board's list or not;
+    - a board admin: the people listed on the board, where a site admin counts
+      as assignable whatever role their row stores;
+    - everyone else, and an absent user or role (#1075): the people whose
+      listed role is assignable.
+
+    A card's or item's current assignee is kept by the serializers, not here.
+    """
+    from boards.models import BoardMembership
+    from boards.permissions import site_admin_roster_visible
+
+    if user is not None and site_admin_roster_visible(role, getattr(user, "is_site_admin", False)):
+        return _get_assignable_member_ids(board)
+    if user is not None and role == BoardMembership.Role.ADMIN:
+        return _get_assignable_member_ids(board, listed_only=True)
+    return _get_assignable_member_ids(board, site_admin_ids=())
 
 
 def notify_new_mentions(card, actor, old_text: str, new_text: str) -> None:

@@ -3617,12 +3617,10 @@ def _import_members(board, importer, group, entries, user_map, counts):
 
     ``user_map`` comes from ``_resolve_import_users``, so only people in the
     importer's pool (Rule 5) can be matched; anyone else, inactive or not on
-    the instance counts as ``unmatched`` alike, so ``unmatched`` is the
-    non-oracle count. ``skipped`` may reflect all-content access, the same
-    fact the assignable set already shows (Rule 5, #1716).
+    the instance counts as ``unmatched`` alike.
     Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
     importer, or for someone the board already gives that role or higher
-    (all-content access, or the group's role), the rule invite redemption
+    (the group's role, or, when a site admin imports, all-content access), the rule invite redemption
     applies (``invites._would_create_membership``): a direct row outranks the
     group role, so it would only ever lower or duplicate it. Each person added
     gets the ``board_invite`` notice an ordinary add sends (#2122).
@@ -3630,13 +3628,17 @@ def _import_members(board, importer, group, entries, user_map, counts):
     from ..invites import ROLE_RANK
 
     cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
+    # Only a site admin's import leaves these accounts out; for anyone else
+    # they get a row like every other matched person, as adding them on the
+    # Members tab does (#1706).
+    sees_all_content = importer.is_site_admin or importer.can_access_all_content
     candidates = []
     for name, role in entries:
         user = user_map.get(name)
         if user is None:
             counts["unmatched"] += 1
             continue
-        if user.pk == importer.pk or user.can_access_all_content:
+        if user.pk == importer.pk or (sees_all_content and user.can_access_all_content):
             counts["skipped"] += 1
             continue
         candidates.append((user, role))

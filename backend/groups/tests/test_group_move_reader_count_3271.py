@@ -1,8 +1,8 @@
 """The group move's card counts follow the reader's role on each board (#3271).
 
-In this tree the full rule counts one card (``plat``'s). The member-list view
-counts three: it also counts the deactivated assignee and the assignee with
-instance-wide access, whose listed role goes away with the move.
+In this tree the full rule counts one card (``plat``'s). A board admin's count
+is two: the assignee with instance-wide access leaves the member list with the
+move. The member-list view counts three: it also counts the deactivated one.
 """
 from unittest import mock
 
@@ -19,6 +19,7 @@ from groups.serializers import _PARENT_CHAIN_RELATED
 from groups.tests.test_group_move_ui_3031 import _Tree
 
 FULL = 1
+BOARD_ADMIN = 2
 LISTED = 3
 
 
@@ -53,13 +54,13 @@ class ReaderCountTests(_Tree, TestCase):
     def test_a_lower_board_row_does_not_change_a_group_admins_count(self):
         self.row.role = BoardMembership.Role.MEMBER
         self.row.save(update_fields=["role"])
-        self.assertEqual(self.count(self.gadmin), FULL)
+        self.assertEqual(self.count(self.gadmin), BOARD_ADMIN)
 
-    def test_board_owner_and_board_admin_get_the_full_count(self):
-        self.assertEqual(self.count(self.mover), FULL)
+    def test_board_owner_and_board_admin_get_the_board_admin_count(self):
+        self.assertEqual(self.count(self.mover), BOARD_ADMIN)
         self.row.role = BoardMembership.Role.ADMIN
         self.row.save(update_fields=["role"])
-        self.assertEqual(self.count(self.gadmin), FULL)
+        self.assertEqual(self.count(self.gadmin), BOARD_ADMIN)
 
     def test_site_admin_gets_the_full_count(self):
         self.gadmin.can_access_all_content = True
@@ -71,7 +72,7 @@ class ReaderCountTests(_Tree, TestCase):
         BoardMembership.objects.create(board=other, user=self.gadmin, role=BoardMembership.Role.ADMIN)
         for user in (self.plat, self.inactive, self.wide):
             _card(other, f"other {user.username}", assignee=user)
-        self.assertEqual(self.count(self.gadmin), LISTED + FULL)
+        self.assertEqual(self.count(self.gadmin), LISTED + BOARD_ADMIN)
 
     def test_without_a_reader_the_full_rule_is_not_used(self):
         diff = self.diff()
@@ -83,7 +84,7 @@ class ReaderCountTests(_Tree, TestCase):
 
     def test_over_cap_refusal_reports_the_actors_count(self):
         with mock.patch.object(access_diff, "UNASSIGN_MAX_CARDS", 0):
-            for user, expected in ((self.gadmin, LISTED), (self.mover, FULL)):
+            for user, expected in ((self.gadmin, LISTED), (self.mover, BOARD_ADMIN)):
                 response = self.move(self.backend.pk, user=user, card_assignment="unassign")
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(response.json()["count"], expected)

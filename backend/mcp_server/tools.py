@@ -73,7 +73,7 @@ from boards.services.errors import (
     BoardNotFound, CardNotFound, CardServiceError,
 )
 from boards.sub_column_split import wait_sub_column_index
-from boards.utils import _get_assignable_member_ids
+from boards.utils import assignable_ids_for
 from boards.views._helpers import (
     _count_subquery, card_payload_context, fetch_page_and_total, get_accessible_boards_queryset,
     render_card_payloads,
@@ -473,25 +473,25 @@ def _nul_errors(**values):
     return errors
 
 
-def _assignable_member_id(board, username):
+def _assignable_member_id(assignable_ids, username):
     """The pk of the assignable board member named ``username``, or ``None``.
 
     The one username rule every MCP tool that names a person shares (#512,
-    #1671): scoped to assignable board members first (viewers excluded, per
-    ``_get_assignable_member_ids``), THEN matched case-insensitively, so a
+    #1671): scoped first to *assignable_ids*, the people the caller may assign
+    (``assignable_ids_for``) and the card's current assignee, THEN matched case-insensitively, so a
     user with no assignable role on this board never resolves. ``len != 1``
     rather than ``== 0`` keeps the uniform error even if the case-insensitive
     uniqueness rule were ever relaxed. The caller refuses NUL bytes first.
     """
     matches = list(
         User.objects.filter(
-            pk__in=_get_assignable_member_ids(board), username__iexact=username,
+            pk__in=assignable_ids, username__iexact=username,
         ).values_list("pk", flat=True)[:2]
     )
     return matches[0] if len(matches) == 1 else None
 
 
-def _translate_card_fields(board, *, title=None, description=None, priority=None,
+def _translate_card_fields(board, assignable_ids, *, title=None, description=None, priority=None,
                             assignee=None, labels=None, due_date=None):
     """Build a CardSerializer-shaped dict from MCP-facing arguments.
 
@@ -529,7 +529,7 @@ def _translate_card_fields(board, *, title=None, description=None, priority=None
         if assignee == "":
             data["assignee_id"] = None
         else:
-            assignee_id = _assignable_member_id(board, assignee)
+            assignee_id = _assignable_member_id(assignable_ids, assignee)
             if assignee_id is not None:
                 data["assignee_id"] = assignee_id
             else:
@@ -1123,8 +1123,10 @@ def create_card(*, board_id, column_id, swimlane_id, title, description=None,
         # not write gets permission_denied whatever the other arguments name.
         # The service repeats the check; this one only fixes the ordering.
         card_services.require_mutation_role(actor=user, board=board, role=role)
+        assignable_ids = assignable_ids_for(board, user, role)
         data = _translate_card_fields(
             board,
+            assignable_ids,
             title=title,
             description=description if description is not None else "",
             priority=priority if priority is not None else Card.Priority.MEDIUM,
@@ -1135,7 +1137,9 @@ def create_card(*, board_id, column_id, swimlane_id, title, description=None,
         data["column"] = column_id
         data["swimlane"] = swimlane_id
 
-        serializer = CardSerializer(data=data, context={"board": board})
+        serializer = CardSerializer(
+            data=data, context={"board": board, "_assignable_member_ids": assignable_ids},
+        )
         serializer.is_valid(raise_exception=True)
 
         def save(position):
@@ -1251,11 +1255,15 @@ def update_card(*, card_id, title=None, description=None, priority=None,
         board, role, card = _resolve_board_for_card(user, card_id)
         # Same ordering as create_card: role before argument lookups.
         card_services.require_mutation_role(actor=user, board=board, role=role)
+        assignable_ids = assignable_ids_for(board, user, role) | ({card.assignee_id} - {None})
         submitted = _translate_card_fields(
-            board, title=title, description=description, priority=priority,
+            board, assignable_ids, title=title, description=description, priority=priority,
             assignee=assignee, labels=labels, due_date=due_date,
         )
-        serializer = CardSerializer(card, data=submitted, partial=True, context={"board": board})
+        serializer = CardSerializer(
+            card, data=submitted, partial=True,
+            context={"board": board, "_assignable_member_ids": assignable_ids},
+        )
         serializer.is_valid(raise_exception=True)
 
         def apply():
@@ -1335,12 +1343,14 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action=None, target_d
             raise card_services.ObjectNotFound()
         # Only what the agent sent; a key left out is kept (partial=True).
         submitted = {}
+        assignable_ids = assignable_ids_for(board, user, role)
+        current_owner_id = card_services.dimension_plan_owner_id(card_id, definition)
         if next_action is not None:
             submitted["next_action"] = next_action
         if owner == "":
             submitted["owner_id"] = None
         elif owner is not None:
-            owner_id = _assignable_member_id(board, owner)
+            owner_id = _assignable_member_id(assignable_ids | ({current_owner_id} - {None}), owner)
             if owner_id is None:
                 raise ValidationFailed({"owner": [_ASSIGNEE_NOT_FOUND]})
             submitted["owner_id"] = owner_id
@@ -1348,7 +1358,12 @@ def set_dimension_plan(*, card_id, field, owner=None, next_action=None, target_d
             # "" means "no date"; anything else, malformed included, still goes
             # to the serializer.
             submitted["target_date"] = target_date or None
-        body = DimensionPlanWriteSerializer(data=submitted, context={"board": board}, partial=True)
+        body = DimensionPlanWriteSerializer(
+            data=submitted, partial=True,
+            context={
+                "board": board, "_assignable_member_ids": assignable_ids, "_current_owner_id": current_owner_id,
+            },
+        )
         if not body.is_valid():
             # The serializer also refuses an inactive account; report it under
             # the argument the agent sent, with the same uniform message.

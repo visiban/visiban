@@ -29,7 +29,11 @@ G = GroupMembership.Role
 FULL_RULE_READERS = (R.ADMIN, SITE_ADMIN)
 LISTED_ROLE_READERS = (R.MEMBER, R.COLLABORATOR, R.VIEWER, None, "", "not-a-role")
 
-# assignee case -> (reason for board admins and site admins, reason for everyone else)
+# The one case where a board admin's reason differs from a site admin's: not on
+# the board's member list, so no access like any other account that is not.
+OFF_LIST = {"all_content_no_role": REASON_NO_ACCESS}
+
+# assignee case -> (reason for site admins, and board admins but for OFF_LIST; reason for everyone else)
 EXPECTED = {
     "owner": (None, None),
     "member": (None, None),
@@ -100,7 +104,8 @@ class ReaderRoleMatrixTests(_Fixture):
             self.assertEqual(snap.reason(self.board.pk, uid), full, name)
             for reader in FULL_RULE_READERS:
                 with self.subTest(assignee=name, reader=reader):
-                    self.assertEqual(snap.reason_for_reader(self.board.pk, uid, reader), full)
+                    want = OFF_LIST.get(name, full) if reader == R.ADMIN else full
+                    self.assertEqual(snap.reason_for_reader(self.board.pk, uid, reader), want)
             for reader in LISTED_ROLE_READERS:
                 with self.subTest(assignee=name, reader=reader):
                     self.assertEqual(snap.reason_for_reader(self.board.pk, uid, reader), listed)
@@ -161,7 +166,8 @@ class FlaggedCardsForReaderTests(_Fixture):
     def test_admin_reader_gets_the_full_rule(self):
         for role in FULL_RULE_READERS:
             with self.subTest(role=role):
-                self.assertEqual(self.flagged(reader_roles={self.board.pk: role}), self.expected(0))
+                want = {**self.expected(0), **(OFF_LIST if role == R.ADMIN else {})}
+                self.assertEqual(self.flagged(reader_roles={self.board.pk: role}), want)
 
     def test_other_readers_get_the_listed_role_reason(self):
         for role in (R.MEMBER, R.VIEWER):

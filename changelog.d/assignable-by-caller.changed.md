@@ -1,0 +1,1 @@
+- **Only a site admin can assign a user with all-content access who isn't on the board** — everyone else adds them to the board first, as the assignee picker already showed. This applies to cards, checklist items, dimension plans, bulk reassignment and the MCP tools. Existing assignments stay. Board admins see those cards under **Needs reassignment**.

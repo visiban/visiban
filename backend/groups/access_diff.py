@@ -126,7 +126,7 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     """
     from boards.models import Board, BoardMembership, Card
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles
-    from boards.services.reassignment import AccessSnapshot
+    from boards.services.reassignment import AccessSnapshot, reader_role_for
 
     old_chain = _chain_ids(group.parent)
     new_chain = _chain_ids(new_parent)
@@ -236,7 +236,9 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
             listed_count = shown_count(listed)
             reader_count = listed_count
             if reader is not None:
-                seen = judge_for(get_board_roles(reader, boards))
+                seen = judge_for({
+                    pk: reader_role_for(reader, role) for pk, role in get_board_roles(reader, boards).items()
+                })
                 if seen != listed:
                     reader_count = shown_count(seen)
 

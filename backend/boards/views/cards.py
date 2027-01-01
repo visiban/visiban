@@ -48,7 +48,7 @@ from ..services.notifications import (
 from ..services.errors import CardNotFound, CardServiceError
 from ..services.stage_history import stage_history
 from ..rich_text import comment_body_errors
-from ..utils import extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
+from ..utils import assignable_ids_for, extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
 from ..models import (
     BoardMembership, Card, CardActivity, CardAttachment, CardReference,
     CardChecklist, CardComment, CardGateTransition, CardMovement, CardParentLink, CardRelation, Label,
@@ -1023,11 +1023,11 @@ class CardViewSet(viewsets.ModelViewSet):
         same resolved sets.
         """
         if self._cached_board_ctx is None:
-            board = self._board()
+            board, role = self._board_and_role()
             self._cached_board_ctx = {
                 "board": board,
                 "member_ids": _get_effective_member_ids(board),
-                "assignable_ids": _get_assignable_member_ids(board),
+                "assignable_ids": assignable_ids_for(board, self.request.user, role),
                 "labels_qs": board.labels.all(),
             }
         return self._cached_board_ctx
@@ -1579,7 +1579,14 @@ class CardViewSet(viewsets.ModelViewSet):
             CustomFieldDefinition, pk=field_pk, board=board, is_dimension=True,
         )
         partial = request.method == "PATCH"
-        body = DimensionPlanWriteSerializer(data=request.data, context={"board": board}, partial=partial)
+        body = DimensionPlanWriteSerializer(
+            data=request.data, partial=partial,
+            context={
+                "board": board,
+                "_assignable_member_ids": assignable_ids_for(board, request.user, role),
+                "_current_owner_id": card_services.dimension_plan_owner_id(pk, field),
+            },
+        )
         body.is_valid(raise_exception=True)
         # A key the body leaves out is cleared by PUT and kept by PATCH.
         kept = card_services.UNCHANGED
@@ -3155,7 +3162,9 @@ class CardViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(_PERM_DENIED)
         # context["board"] scopes assignee_id to the board's assignable members
         # (#445, IDOR); without it the serializer rejects every assignee id.
-        serializer = CardChecklistSerializer(data=request.data, context={"board": board})
+        serializer = CardChecklistSerializer(data=request.data, context={
+            "board": board, "_assignable_member_ids": assignable_ids_for(board, request.user, role),
+        })
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
@@ -3253,7 +3262,9 @@ class CardViewSet(viewsets.ModelViewSet):
             old_checked = locked.is_checked
             old_assignee = locked.assignee
             old_due = locked.due_date
-            serializer = CardChecklistSerializer(locked, data=request.data, partial=True, context={"board": board})
+            serializer = CardChecklistSerializer(locked, data=request.data, partial=True, context={
+                "board": board, "_assignable_member_ids": assignable_ids_for(board, request.user, role),
+            })
             serializer.is_valid(raise_exception=True)
             item = serializer.save()
             if "is_checked" in request.data and request.data["is_checked"] != old_checked:

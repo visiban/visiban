@@ -1498,13 +1498,22 @@ class UpdateCardTests(CrudToolsTestCase):
         self.assertIsNone(card.assignee_id)
 
     def test_assignee_by_username_all_content_user_without_membership(self):
-        # Intended assignable set (#1716): instance-wide content access keeps
-        # a user assignable on any board; a plain non-member is refused.
+        # Intended assignable set (#1716): a site admin may assign someone with
+        # instance-wide content access on any board; anyone else gets the
+        # answer a plain non-member gets.
         all_content = _make_user("update-all-content", email="update-all@example.com")
         all_content.can_access_all_content = True
         all_content.save(update_fields=["can_access_all_content"])
         _make_user("update-outsider", email="update-outsider@example.com")
         card = _make_card(self.column, self.swimlane, title="Scope pin")
+        answers = [
+            self._call("update_card", self.write_token, card_id=card.id, assignee=name)
+            for name in ("update-all-content", "update-outsider")
+        ]
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual(answers[0]["error"]["code"], "validation_error")
+        self.user.is_site_admin = True
+        self.user.save(update_fields=["is_site_admin"])
         result = self._call(
             "update_card", self.write_token, card_id=card.id, assignee="update-all-content",
         )
