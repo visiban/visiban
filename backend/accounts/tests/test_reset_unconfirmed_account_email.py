@@ -215,6 +215,18 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         row = EmailAddress.objects.get(user=user)
         self.assertEqual((row.email, row.verified, row.primary), (ACCOUNT, False, True))
 
+    def test_two_rows_for_the_account_email_keep_the_primary_one_primary(self):
+        """Rows that differ in letter case can exist side by side; one may already be primary."""
+        user = self._account()
+        EmailAddress.objects.filter(user=user, email=ACCOUNT).delete()
+        EmailAddress.objects.create(user=user, email="Owner@One.Example", verified=False, primary=False)
+        EmailAddress.objects.create(user=user, email=ACCOUNT, verified=False, primary=True)
+        credentials.finalize_password_reset(user)
+        self.assertEqual(
+            list(EmailAddress.objects.filter(user=user, primary=True).values_list("email", flat=True)), [ACCOUNT]
+        )
+        self.assertFalse(EmailAddress.objects.filter(user=user, email=SECOND).exists())
+
     def test_an_address_only_the_database_calls_equal_does_not_count(self):
         # U+017F is matched by "s" in some case foldings and is another mailbox.
         user = self._account(email="sam@one.example")
