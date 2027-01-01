@@ -61,6 +61,11 @@ secret:
 postgresql:
   auth:
     password: "$(openssl rand -hex 32)"
+
+valkey:
+  auth:
+    enabled: true
+    password: "$(openssl rand -hex 32)"
 EOF
 )
 ```
@@ -82,7 +87,12 @@ backend:
     corsAllowedOrigins: https://boards.example.com
     frontendUrl: https://boards.example.com
     siteDomain: boards.example.com
+
+networkPolicy:
+  enabled: true
 ```
+
+**Keep the Valkey password and the network policies on.** The chart leaves both off by default so that an upgrade changes nothing for existing installs. Network policies need a CNI that enforces them, such as Calico or Cilium; without one they have no effect. See [Network policies](../administration/helm-operations.md#network-policies).
 
 **Email can wait.** Since 1.2, `backend.email.backend` defaults to `""` (unset) instead of `"smtp"`. You can install first, and a superuser can then configure SMTP from **Site admin → Email**, with no redeploy. To set it up now, add this under `backend:` in `values.secret.yaml`:
 
