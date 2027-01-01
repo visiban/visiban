@@ -128,6 +128,7 @@ The API reports the split as additive fields, and no existing number changes:
 - Each work-in-progress age sample's `dwell_by_column` entry for a split column carries the card's own `work_days`, `wait_days`, `unrecorded_days` and `sub_columns`, over its age window:
     - `work_days` and `wait_days` are null when none of its time there has a sub-column record
     - a sub-column in which the card had no time and no blocked time has no row in `sub_columns` (the totals still count every sub-column)
+    - `time_by_sub_column` is added when `sub_columns` names a part by position alone: the same time by the sub-column the card's movement recorded, or null when it cannot be named
 - each heatmap swimlane carries `throughput_wait_avg_days_per_column` (In period) and `age_wait_avg_days_per_column` (Age), keyed only by columns with sub-columns.
     - Beside them, `throughput_work_avg_days_per_column` and `age_work_avg_days_per_column` hold the work means of the same visits, so a work mean plus its wait mean is the mean of the visits with a sub-column record.
     - It also carries `sub_columns`, `throughput_sub_column_medians` and `age_sub_column_medians`, each swimlane's [per-sub-column medians](../api/board-analytics.md#get-apiv1boardsidanalytics).

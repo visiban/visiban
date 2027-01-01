@@ -1781,7 +1781,8 @@ _WIP_AGE_RESPONSE = inline_serializer(
                             "movement recorded. Present only when `sub_columns` names a part by position alone.",
                             fields={
                                 "sub_column_uid": serializers.CharField(
-                                    allow_null=True, help_text="Null when it no longer exists or was not recorded.",
+                                    allow_null=True,
+                                    help_text="Null when no current sub-column has the recorded name, or none was recorded.",
                                 ),
                                 "value_days": serializers.FloatField(),
                                 "blocked_days": serializers.FloatField(),

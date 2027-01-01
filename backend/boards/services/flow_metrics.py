@@ -1416,7 +1416,7 @@ def _sub_column_spans(visit, transitions, stage, entry, origin, now):
     """
     end = visit.end if visit.end is not None else now
     if end <= visit.start:
-        return [], {}
+        return [], None
     index, sub_uid = entry
     spans, tags, since = [], {}, visit.start
 
@@ -1437,7 +1437,7 @@ def _sub_column_spans(visit, transitions, stage, entry, origin, now):
         index, sub_uid, since, origin = g.to_index, g.sub_uid, g.at, None
     if end > since:
         stay(end)
-    return spans, tags
+    return spans, tags or None
 
 
 def _split(value, wait):
