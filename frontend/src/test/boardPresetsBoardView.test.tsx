@@ -1229,6 +1229,25 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     expect(scroller()).toHaveAttribute('data-header-variant', 'sub-line')
   })
 
+  // #3659: a mark in any open column puts a 44px line in the touch header, so the coarse row grows by 44px. The
+  // fine-pointer height never follows it.
+  it('the coarse header row grows for a touch line only while an open column has a mark', () => {
+    const pill = (board: ReturnType<typeof makeBoard>) => ({ ...board, columns: board.columns.map((c, i) => (i === 1 ? { ...c, staleness_source: 'never' as const } : c)) })
+    const plain = renderBoard(makeBoard())
+    expect(scroller()).not.toHaveAttribute('data-header-touch-line')
+    expect(scroller().className).toContain('[@media(pointer:coarse)]:[--board-header-h:60px]')
+    plain.unmount()
+    const split = renderBoard(withSubColumns())
+    expect(scroller().className).toContain('[@media(pointer:coarse)]:[--board-header-h:80px]')
+    split.unmount()
+    const marked = renderBoard(pill(makeBoard()))
+    expect(scroller()).toHaveAttribute('data-header-touch-line', 'true')
+    expect(scroller().className).toContain('[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:104px]')
+    marked.unmount()
+    renderBoard(pill(withSubColumns()))
+    expect(scroller().className).toContain('[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:124px]')
+  })
+
   const wideMatches = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     writable: true,

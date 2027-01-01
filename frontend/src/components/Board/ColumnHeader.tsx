@@ -10,6 +10,7 @@ import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } fr
 import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequirements";
 import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
 import { entryRequirementsSummary } from "../../utils/columnSettings";
+import { columnHeaderMarks } from "../../utils/columnHeaderMarks";
 import ColumnSettingsDialog, { type ColumnSettingsSection } from "./ColumnSettingsDialog";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
@@ -204,15 +205,19 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   // marker whenever cards in the column fail it ("2 unmet"); the bare rule with nothing unmet, and the pill,
   // only with Show column rules on (their own switch, or the board's lock: `resolveColumnRules`).
   const rulesShown = isAdmin || showColumnRules;
-  const entryMarkerShown = !!entryLine && (rulesShown || entryUnmet > 0);
+  const marks = columnHeaderMarks(column, { rulesShown, entryUnmet, hasStaleCount: !!staleCount, isCommitmentPoint });
+  const entryMarkerShown = marks.entryMarker;
   const staleStateLabel = staleCount ? `, ${staleCountLabel(staleCount)}` : "";
   // #2926: the split stage's sub-column line (none when the board hides sub-columns).
   const subCells = showSubColumns ? subColumnCounts(column, cards) : [];
   // #3174: a header with no sub-column line draws the stale count on a second line (the board row grows to
   // 56px for it, BoardView `headerWithStaleLine`), so a 160px header's name keeps its room. A split stage keeps
-  // it on line 1 (that header is wider, and its second line is taken); so does a coarse pointer, whose header
-  // follows the #2843 touch layout (the name has its 32px floor there).
+  // it on line 1 (that header is wider, and its second line is taken). A coarse pointer has its own line below.
   const staleOnOwnLine = !!staleCount && !coarse && subCells.length === 0;
+  // #3659: at a coarse pointer a 160px header has room for the kebab, the name, the count and "+" on line 1 and
+  // nothing else: one mark more pushed "+" out of the header. Every mark goes on a 44px second line instead, at
+  // every width and in a split stage too (the board row grows for it, BoardView `headerWithTouchLine`).
+  const touchLine = coarse && marks.any;
   const entryStateLabel = entryLine
     ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
     : "";
@@ -502,7 +507,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         data-focus-group={`column-${column.id}`}
         style={style}
         // #2926 — the strip fills the fixed-height header row (36px, 56px with a sub-column line; 60/80
-        // coarse), whose content box is only ~27px tall, so everything visible sits on ONE centered line
+        // coarse, 44px more with a touch line), whose content box is only ~27px tall, so everything visible sits on
+        // ONE centered line
         // inside the w-10 strip: the dot, the count and at most one status glyph (the warning icon when over, else the entry
         // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
         // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
@@ -571,6 +577,58 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       </>
     );
   }
+
+  // The header's marks, drawn on line 1 or, at a coarse pointer, on the touch line (#3659).
+  const staleButton = staleCount && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />;
+  const stalePill = marks.stalePill && boardStalenessDays !== undefined && (
+    <StalenessPill
+      focusGroup={`column-${column.id}`}
+      columnName={column.name}
+      days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
+      boardDays={boardStalenessDays}
+      isAdmin={isAdmin}
+      onChangeColumn={isAdmin ? () => setEditTab("limits") : undefined}
+      onEditAll={onOpenStalenessSetting}
+      onShowStale={onShowStale}
+      cardCount={cardCount}
+      staleCount={column.staleness_source === "column" ? staleCount?.total ?? 0 : undefined}
+      staleShown={staleCount?.shown}
+    />
+  );
+  const entryMark = entryMarkerShown && entryLine && (() => {
+    const cls = `relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`;
+    const mark = (
+      <>
+        <EntryModeGlyph mode={entryLine.mode} size={12} />
+        {entryUnmet > 0 && (
+          <span aria-hidden="true" data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-xs font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
+        )}
+      </>
+    );
+    // #3652: with cards to show, the mark is a button. With a mouse it is the 16px mark itself, so the name keeps
+    // its room. On the touch line the mark keeps its size inside a 44px box, button or not, so it does not move
+    // when the last unmet card is fixed.
+    const markClass = touchLine ? "ml-auto shrink-0 w-11 h-11 flex items-center justify-center rounded" : cls;
+    const drawn = touchLine ? <span className={cls}>{mark}</span> : mark;
+    return entryUnmet > 0 && onShowColumnUnmet ? (
+      <button
+        type="button"
+        data-testid="column-entry-line"
+        data-entry-mode={entryLine.mode}
+        data-focus-key={`column-entry-${column.id}`}
+        data-focus-group={`column-${column.id}`}
+        aria-label={entryUnmetShowLabel(column.name, entryUnmet)}
+        aria-pressed={unmetFilterOn}
+        onClick={(e) => { e.stopPropagation(); onShowColumnUnmet(); }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={`${markClass} cursor-pointer ${touchLine ? "focus:ring-inset" : "hover:ring-2 hover:ring-warning-emphasis"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+      >
+        {drawn}
+      </button>
+    ) : (
+      <span aria-hidden="true" data-testid="column-entry-line" data-entry-mode={entryLine.mode} className={markClass}>{drawn}</span>
+    );
+  })();
 
   return (
     <>
@@ -738,23 +796,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               </div>
             </div>
           )}
-          {isCommitmentPoint && commitmentButton(false)}
-          {staleCount && !staleOnOwnLine && <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />}
-          {rulesShown && boardStalenessDays !== undefined && (column.staleness_source === "column" || column.staleness_source === "never") && (
-            <StalenessPill
-              focusGroup={`column-${column.id}`}
-              columnName={column.name}
-              days={column.staleness_source === "never" ? null : column.effective_staleness_threshold_days ?? null}
-              boardDays={boardStalenessDays}
-              isAdmin={isAdmin}
-              onChangeColumn={isAdmin ? () => setEditTab("limits") : undefined}
-              onEditAll={onOpenStalenessSetting}
-              onShowStale={onShowStale}
-              cardCount={cardCount}
-              staleCount={column.staleness_source === "column" ? staleCount?.total ?? 0 : undefined}
-              staleShown={staleCount?.shown}
-            />
-          )}
+          {!touchLine && isCommitmentPoint && commitmentButton(false)}
+          {!touchLine && !staleOnOwnLine && staleButton}
+          {!touchLine && stalePill}
           {/* Stats (#2926): `12`, `13/23`, a warning or blocked icon then `8/6`, then ` · W 45/81`, then an entry marker. They never
               truncate; the name gives way. The visible text is aria-hidden: the sr-only sentence carries it. */}
           <span className="shrink-0 [@media(pointer:coarse)]:shrink [@media(pointer:coarse)]:min-w-0 flex items-center gap-1.5 text-xs tabular-nums text-fg-secondary" data-testid="column-stats">
@@ -777,38 +821,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
               </span>
             )}
-            {entryMarkerShown && entryLine && (() => {
-              const cls = `relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls} ${entryUnmet > 0 ? "ring-1 ring-warning-emphasis" : ""}`;
-              const mark = (
-                <>
-                  <EntryModeGlyph mode={entryLine.mode} size={12} />
-                  {entryUnmet > 0 && (
-                    <span aria-hidden="true" data-testid="column-entry-unmet" className="absolute -top-1.5 -right-2 min-w-3.5 h-3.5 px-0.5 rounded-full bg-surface text-xs font-semibold leading-[14px] text-center text-warning-on-tint ring-1 ring-warning-emphasis">{entryUnmet}</span>
-                  )}
-                </>
-              );
-              // #3652: with cards to show, the mark is a button. It stays 16px in the row (the name keeps its
-              // room); a coarse pointer's 44px target is a pseudo-element, so no height or width is added. It ends
-              // in the 4px gap before "+" (which paints above it), so it grows leftward.
-              return entryUnmet > 0 && onShowColumnUnmet ? (
-                <button
-                  type="button"
-                  data-testid="column-entry-line"
-                  data-entry-mode={entryLine.mode}
-                  data-focus-key={`column-entry-${column.id}`}
-                  data-focus-group={`column-${column.id}`}
-                  aria-label={entryUnmetShowLabel(column.name, entryUnmet)}
-                  aria-pressed={unmetFilterOn}
-                  onClick={(e) => { e.stopPropagation(); onShowColumnUnmet(); }}
-                  onDoubleClick={(e) => e.stopPropagation()}
-                  className={`${cls} cursor-pointer hover:ring-2 hover:ring-warning-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-4 [@media(pointer:coarse)]:before:w-11 [@media(pointer:coarse)]:before:right-[-5px] [@media(pointer:coarse)]:before:content-['']`}
-                >
-                  {mark}
-                </button>
-              ) : (
-                <span aria-hidden="true" data-testid="column-entry-line" data-entry-mode={entryLine.mode} className={cls}>{mark}</span>
-              );
-            })()}
+            {!touchLine && entryMark}
           </span>
           {/* Policy affordance (#1101). Visible at rest whenever the column has
               a policy, a recorded exception to hover-reveal (frontend/CLAUDE.md
@@ -937,7 +950,20 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             too) no letter. pl-3 plus the button's px-1 starts the text under the name. */}
         {staleCount && staleOnOwnLine && (
           <div data-testid="column-stale-line" className="mt-1 h-4 flex items-center min-w-0 pl-3">
-            <ColumnStaleCountButton columnName={column.name} count={staleCount} onShow={onShowColumnStale} />
+            {staleButton}
+          </div>
+        )}
+        {/* #3659: the touch line. It spans the whole header (negative margins over the 44px kebab padding and the
+            right padding), because three 44px targets need nearly all of a 160px header. The leading spacer puts the
+            first mark under the name and gives way first; the marker ends the line, under "+". The targets are the
+            buttons' own boxes and touch without overlapping. */}
+        {touchLine && (
+          <div data-testid="column-touch-line" className="-ml-11 -mr-2.5 h-11 flex items-center min-w-0">
+            <span aria-hidden="true" className="w-[54px] min-w-0 [flex-shrink:9999]" />
+            {isCommitmentPoint && commitmentButton(false)}
+            {staleButton}
+            {stalePill}
+            {entryMark}
           </div>
         )}
         {(() => {
