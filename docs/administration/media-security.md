@@ -1,6 +1,6 @@
 # Keep attachments private, on disk or in a bucket
 
-Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. Attachments are stored on a local or shared filesystem. Object storage is not built in, tested or supported.
+Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. Attachments are stored on a local or shared filesystem, or, since 1.3, in an [S3-compatible bucket](#external-object-storage-s3-compatible) (not yet verified on a live service).
 
 **Why it matters:** attachments hold sensitive user content.
 
