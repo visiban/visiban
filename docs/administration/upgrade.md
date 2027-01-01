@@ -368,6 +368,9 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
     - **Helm.** `helm upgrade` to the 1.2.2 images applies it. If you pin an older `frontend.image.tag`, run `kubectl rollout restart` on the frontend Deployment.
     - **Your own nginx config or reverse proxy.** The backend change works as it is. To match the bundled files, add `proxy_set_header Daphne-Root-Path "";` to every location that proxies to the backend.
 
+!!! warning "Helm: turn on network policies and a Valkey password"
+    The chart defaults do not change, so nothing happens on its own. With them, every pod in the cluster can reach the release. Set `networkPolicy.enabled=true` (it needs a CNI that enforces NetworkPolicy; first check that nothing but your ingress controller connects to the release) and give the bundled Valkey a password with `valkey.auth.enabled=true` and `valkey.auth.existingSecret`. The notes of `helm upgrade` end with a security warning while network policies are off. Compose installs need no change.
+
 !!! note "CSV import limits labels and total rows"
     Since 1.2.2 a CSV import is refused when the file names more than 1,000 distinct labels or would write more than 50,000 rows in total, as a JSON import already is. A board's own export is affected only if it averages about 90 or more labels and custom field values per card at the 500-card limit.
 
