@@ -20,7 +20,7 @@
  * it, and Django refuses it without the cookie, the token and a trusted Origin.
  */
 import { test } from '@playwright/test'
-import { connectProvider, seed, signIn } from './journeys'
+import { connectProvider, seed, signIn, startProviderSignIn } from './journeys'
 
 const API = `http://localhost:${Number(process.env.E2E_BACKEND_PORT) || 8111}`
 
@@ -28,4 +28,8 @@ test('connect a provider when the API is on another origin', async ({ page, base
   const data = seed()
   await signIn(page, data, 'member')
   await connectProvider(page, data, API, baseURL!)
+})
+
+test('sign in with a provider when the API is on another origin', async ({ page, baseURL }) => {
+  await startProviderSignIn(page, API, baseURL!)
 })

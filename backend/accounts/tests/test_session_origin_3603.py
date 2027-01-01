@@ -198,11 +198,14 @@ class RequestHeaderTests(SimpleTestCase):
 
 #: Anonymous POST views without ``SessionStartOriginMixin``, with the reason.
 ANONYMOUS_POST_REASONS = {
+    "accounts.views.ProviderSignInStartView": (
+        "Starts a provider sign-in and signs nobody in; requires the CSRF token (initial)."
+    ),
     "accounts.views.SocialSignupView": "Signs in; every write requires the CSRF token (_enforce_csrf).",
     "accounts.views.ThrottledPasswordResetView": "Sends mail only; no sign-in.",
     "accounts.views.ThrottledPasswordResetConfirmView": "Sets the password only; the person signs in next.",
     "accounts.views.VerifyEmailView": "Confirms an address only; no sign-in.",
-    "dj_rest_auth.registration.views.ResendEmailVerificationView": "Sends mail only; no sign-in.",
+    "accounts.views.ResendConfirmationView": "Sends mail only; no sign-in.",
     "dj_rest_auth.views.LogoutView": "Ends a session, never starts one.",
     "visiban.urls.ApiNotFoundView": "Always 404.",
 }

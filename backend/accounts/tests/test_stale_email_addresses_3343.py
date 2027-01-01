@@ -1,5 +1,7 @@
 """An address an account no longer uses keeps no ``EmailAddress`` row (#3343)."""
 import importlib
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
@@ -108,12 +110,13 @@ class MandatoryVerificationAdminEditTests(TestCase):
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
         self._admin_sets_email(NEW)
-        # The provider sign-in stops and mails the new address; the password
-        # sign-in is refused and mails nothing.
+        # Both sign-ins are refused, and each mails a link to the new address
+        # (at most one per cooldown, hence the clear between them).
         self.assertEqual(_provider_sign_in(self.user), (False, [[NEW]]))
         mail.outbox.clear()
+        cache.clear()
         self.assertEqual(_password_sign_in("ann_3343").status_code, 400)
-        self.assertEqual(mail.outbox, [])
+        self.assertEqual([m.to for m in mail.outbox], [[NEW]])
         _confirm(EmailAddress.objects.get(user=self.user, email=NEW))
         self.assertEqual(_provider_sign_in(self.user), (True, []))
         self.assertEqual(_password_sign_in("ann_3343").status_code, 200)
@@ -352,8 +355,37 @@ class StaleAddressMigrationTests(TestCase):
             )
         return user
 
+    def test_each_batch_commits_on_its_own(self):
+        # The previous release may still be serving, so row locks must not be
+        # held until the whole run ends: the migration is non-atomic and each
+        # batch opens its own transaction. A failure in the second batch
+        # therefore leaves the first one done, and a re-run finishes the rest.
+        self.assertIs(_migration.Migration.atomic, False)
+        first = self._user("batch1_3343", NEW, (OLD, True, True))
+        second = self._user("batch2_3343", "b@example.com", ("a@example.com", True, True))
+        deletes = 0
+
+        def fail_second_delete(execute, sql, params, many, context):
+            nonlocal deletes
+            if sql.startswith("DELETE") and "account_emailaddress" in sql:
+                deletes += 1
+                if deletes == 2:
+                    raise RuntimeError("second batch")
+            return execute(sql, params, many, context)
+
+        with mock.patch.object(_migration, "BATCH", 1):
+            with connection.execute_wrapper(fail_second_delete):
+                with self.assertRaisesMessage(RuntimeError, "second batch"):
+                    self._run()
+            self.assertEqual(_addresses(first), {(NEW, True, False)})
+            self.assertEqual(_addresses(second), {("a@example.com", True, True)})
+            self._run()
+        self.assertEqual(_addresses(second), {("b@example.com", True, False)})
+
     def _run(self):
-        _migration.remove_stale_email_addresses(_historical_apps(), None)
+        _migration.remove_stale_email_addresses(
+            _historical_apps(), SimpleNamespace(connection=connection)
+        )
 
     def test_out_of_date_primary_and_unconfirmed_rows_removed(self):
         user = self._user(
@@ -415,9 +447,10 @@ class StaleAddressMigrationTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.pending_email_address_id, pending.pk)
         self.assertEqual(_addresses(spaces), {("spaces@example.com", True, True)})
-        # The kept address still lets the person in through the provider and
-        # still resets the password; the password alone never signed them in.
-        self.assertEqual(_provider_sign_in(user), (True, []))
+        # The kept address still resets the password. Signing in, with the
+        # provider or the password, waits for an account email (#3649), and
+        # there is none to mail a link to.
+        self.assertEqual(_provider_sign_in(user), (False, []))
         self.assertEqual(_password_sign_in("blank_3343").status_code, 400)
         self.assertEqual(_reset_link_recipients(self, OLD), [[OLD]])
 
@@ -427,14 +460,15 @@ class StaleAddressMigrationTests(TestCase):
         kept = self._user(
             "kept_3343", "k@example.com", ("k-old@example.com", True, True), ("k2@example.com", False, True)
         )
-        self.assertEqual(_provider_sign_in(user), (True, []))
         self._run()
         self.assertEqual(_addresses(user), {(NEW, True, False)})
         # Sign-in waits for the current address, which gets the mail.
         self.assertEqual(_provider_sign_in(user), (False, [[NEW]]))
         _confirm(EmailAddress.objects.get(user=user, email=NEW))
         self.assertEqual(_provider_sign_in(user), (True, []))
-        # Any confirmed address on the account is enough for a provider sign-in.
+        # A provider sign-in asks for the account email too (#3649).
+        self.assertEqual(_provider_sign_in(kept), (False, [["k@example.com"]]))
+        _confirm(EmailAddress.objects.get(user=kept, email="k@example.com"))
         self.assertEqual(_provider_sign_in(kept), (True, []))
 
     def test_matching_accounts_untouched(self):

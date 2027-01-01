@@ -86,9 +86,15 @@ covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone. The notice says so, and adds that
 only a board admin can change the column's requirements.
 
-When you create, restore or add a child card into a column that refuses it, or
-move one with a child card's **Move**, the message lists what it needs and says
-that only a board admin can change the column's requirements.
+When you create or add a child card into a column that refuses it, or move one
+with a child card's **Move**, the message lists what it needs and says that only
+a board admin can change the column's requirements. A board admin is told to
+change them in **Column settings**.
+
+When you restore an archived card into a column that refuses it, the message in
+the **Archived** tab lists what it needs. On a **Block** column, whoever can
+move a card anyway gets **Unarchive anyway**, which asks for a reason. See
+[When a restore is refused](card-archiving.md#when-a-restore-is-refused).
 
 The card's own **Move** control and the card preview's **Move** behave the same
 way: when the move is refused they list what is still needed, **Fill in** opens
@@ -126,6 +132,11 @@ same column, moves between sub-columns of a column, or changes weight. A card
 already in the column is not affected when a requirement is added, and
 clearing a required field later is allowed.
 
+They also do not stop you when you
+[put back a card you just moved](board-column-limits.md#putting-a-card-back),
+even when that column is to the right or **Hard**: the card returns to where it
+was a moment ago. A **Warn** column still flags the card.
+
 These checks are the same in the web app, the [REST API](../api/card-moves.md#entry-requirements-since-13)
 and [MCP](mcp-server.md): an API client or an AI agent can't move a card
 past a column's requirements or WIP limits that a person in the web app
@@ -158,7 +169,7 @@ you save.
 
 ## On the board
 
-*Added in 1.3*. The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
+The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
 
 - **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. The dense layout shows "2 unmet".
     - A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead.
@@ -168,7 +179,12 @@ you save.
 - **Column header.** The header stays one stats line, with a marker when cards do not meet the rules.
     - Hover or focus the column name to read the rest in a tooltip: the mode and the swimlanes the rules cover ("Entry: Block · Enterprise, Mid-market") and "3 cards don't meet them". No swimlane names show when a rule covers every swimlane, and "· 3 lanes" shows beyond two. Screen readers hear the same detail.
     - A collapsed column shows the mode glyph and reads out the mode and the unmet count when cards in it do not meet the rules, and otherwise only for board admins or with **View › Show column rules** on. Without the glyph, its stale-card count can take the slot.
-    - For everyone else the tooltip and screen-reader detail follow the same rule (1.3+).
+    - For everyone else the tooltip and screen-reader detail follow the same rule.
+    - While cards in the column are unmet, the marker is a button for every role. Select it to show only that column's unmet cards, including ones your other filters hid. The first one is scrolled into view, and its swimlane is expanded if every match is in a collapsed one.
+    - A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
+    - An **Unmet entry in Commit** chip appears in the toolbar. Its × or Escape clears it, and so does selecting the marker again. It also clears itself when the last unmet card is fixed, or the column is deleted.
+    - Only one column filter is on at a time: it replaces a stale-card filter, and the reverse. It is not part of the URL or a saved filter, and it is held while Children, Matrix or Relations is shown.
+    - On a phone, the column header shows **1 unmet**, which opens the same filter and switches to the sub-column that holds the first match.
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.
     - Screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column).

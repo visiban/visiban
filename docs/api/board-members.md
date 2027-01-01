@@ -27,7 +27,7 @@ Branch on `code`, not on `detail`, which may be reworded. That covers naming a l
 
 Setting the owner to `admin` is accepted, and so is a request that names no `role` for an owner who already has a row (it keeps the stored role, so it is not a demotion). The owner holds `admin` through board ownership whatever the row says. The other `400`s from this endpoint carry `detail` only.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. Since 1.2 a `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too. An omitted `user_id` still answers `404`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too. An omitted `user_id` still answers `404`.
 
 **Request** `{ "user_id": 42, "role": "member", "is_moderator": true }`
 
@@ -342,7 +342,7 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 
 **Yes, but:**
 
-- **`403 Forbidden`, which addresses count:** under `EMAIL_VERIFICATION=mandatory` only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
+- **`403 Forbidden`, which addresses count:** with [email confirmation required](../administration/authentication.md#require-email-confirmation) only verified addresses count; under `optional` or `none` the account's `email` counts too. Matching ignores case and surrounding spaces.
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
 - **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 

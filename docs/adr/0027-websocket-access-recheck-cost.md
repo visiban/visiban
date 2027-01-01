@@ -16,7 +16,7 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 **What the code does:** `BoardConsumer._check_access` (`backend/boards/consumers.py`; `GroupConsumer` mirrors it) re-resolves access only when a frame arrives or a keepalive ping fires *and* the socket's window has lapsed: `ACCESS_RECHECK_SECONDS` (5 s) plus a per-socket jitter of up to `ACCESS_RECHECK_JITTER_SECONDS` (2 s), so about 7 s. A re-check runs `load_live_ws_user` (the user row and its handshake credential) and `_lookup_role` (the board with its group-ancestor chain, then `get_board_role`'s membership and possibly group reads): about 3-4 queries. N sockets on a board with steady writes therefore cost about N x 3-4 queries every ~7 s in the process that holds them, and N idle sockets the same every 30 s (`PING_INTERVAL`). Channels runs that work on one thread-sensitive executor per process, so under load the cost shows as frame latency, not as errors or query-count regressions.
 
-The window is the documented revocation bound: `docs/api/websockets.md` § Access re-check and eviction (and the "Watch out" notes under § Member events, which rely on it for group joins and role changes), and the WebSocket rows of Rule 2 in `docs/development/security-invariants.md`.
+The window is the documented revocation bound: `docs/api/websocket-delivery.md` § Access re-check and eviction (and the "Watch out" notes under § Member events in `docs/api/websocket-events-access.md`, which rely on it for group joins and role changes), and the WebSocket rows of Rule 2 in `docs/development/security-invariants.md`.
 
 ## Options
 

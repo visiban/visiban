@@ -10,6 +10,7 @@ baseline roll.
 import json
 from pathlib import Path
 
+import pytest
 from django.test import SimpleTestCase
 from drf_spectacular.generators import SchemaGenerator
 
@@ -57,6 +58,7 @@ class GeneratedSchemaNamesTests(SimpleTestCase):
             self.assertIn(new, ids)
             self.assertNotIn(old, ids)
 
+    @pytest.mark.repo_files
     def test_new_list_operations_are_not_named_retrieve(self):
         """Generic guard: a GET new since the GA baseline that returns a collection must
         not be ``*_retrieve``. The baseline is the one ``api-compat-check`` diffs

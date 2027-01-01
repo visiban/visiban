@@ -24,6 +24,7 @@ import EmailInviteForm from "../components/Common/EmailInviteForm";
 import BoardInvitesTab from "../components/Admin/BoardInvitesTab";
 import MaintenanceSchedule, { type MaintenanceWindowPatch } from "../components/Admin/MaintenanceSchedule";
 import LegacyTokensTab from "../components/Admin/LegacyTokensTab";
+import EmailConfirmationSection from "../components/Admin/EmailConfirmationSection";
 import EmailSettingsSection from "../components/Admin/EmailSettingsSection";
 import UserActionsSheet, { type SheetAction } from "../components/Admin/UserActionsSheet";
 import UsersActivityStrip from "../components/Admin/UsersActivityStrip";
@@ -745,7 +746,7 @@ const MAINTENANCE_CONFIRM = {
 /** Cancel schedule on a window that has started is turning maintenance off, and says so (#1128). */
 const CANCEL_STARTED_CONFIRM = "Cancel the schedule? Maintenance is on now, so this also turns it off.";
 
-function GeneralSection({ currentUser }: { currentUser: User }) {
+function GeneralSection({ currentUser, onOpenEmailSettings, onOpenProfile }: { currentUser: User; onOpenEmailSettings: () => void; onOpenProfile: () => void }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1002,6 +1003,18 @@ function GeneralSection({ currentUser }: { currentUser: User }) {
           ))}
         </div>
       </SettingsCard>
+
+      {settings && (
+        <EmailConfirmationSection
+          settings={settings}
+          email={currentUser.email}
+          // Only its own fields: a refetch must not undo another setting's save that is on its way.
+          onSettings={({ require_email_confirmation, email_confirmation_mode, email_confirmation_source }) =>
+            setSettings((s) => (s ? { ...s, require_email_confirmation, email_confirmation_mode, email_confirmation_source } : s))}
+          onOpenEmailSettings={onOpenEmailSettings}
+          onOpenProfile={onOpenProfile}
+        />
+      )}
 
       <SettingsCard title="Features">
         <SettingSwitchRow
@@ -1919,6 +1932,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
         help="admin.users"
         headingRef={headingRef}
         description="Add people, change roles, and deactivate accounts."
+        stackActionsWhenNarrow
         actions={
           <>
             <Button variant="secondary" onClick={() => setShowAddModal(true)}>Add user</Button>
@@ -2038,8 +2052,10 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                     <ListRow as="div">
                       {/* #3326: breakpoints measure the viewport, not this row (the settings nav takes part of it). The
                           pill and actions wrap below the identity when the row is narrow, and have fixed widths so
-                          every row wraps alike and the columns line up. Phones keep one line. */}
-                      <div className="min-w-0 flex-1 flex items-center gap-3 sm:flex-wrap sm:gap-y-1">
+                          every row wraps alike and the columns line up. Phones keep one line.
+                          #3482: wrapped, the pill starts in line with the name and email (84px: checkbox, avatar and
+                          gaps). 712px is where the wrap happens: 21rem identity + gap + pill and actions columns. */}
+                      <div className="min-w-0 flex-1 flex items-center gap-3 sm:flex-wrap sm:gap-y-1 sm:[container-type:inline-size]">
                         <div className="min-w-0 flex-1 flex items-center gap-3 sm:basis-[21rem]">
                           <label className="inline-flex items-center justify-center min-h-11 min-w-11 -ml-2 shrink-0" title={selectRefusal ?? undefined}>
                             <input
@@ -2104,9 +2120,9 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                             {isPhone && superuserNote}
                           </div>
                         </div>
-                        <div className="flex items-center gap-3 sm:ml-auto">
-                          {!isPhone && <span className="shrink-0 sm:w-24">{statusPill}</span>}
-                          <div className="flex items-center gap-1 sm:w-64 sm:justify-end">
+                        <div className="flex items-center gap-3 sm:ml-auto sm:[@container(max-width:711.98px)]:basis-full sm:[@container(max-width:711.98px)]:flex-wrap sm:[@container(max-width:711.98px)]:gap-x-2 sm:[@container(max-width:711.98px)]:gap-y-1 sm:[@container(max-width:711.98px)]:pl-[84px]">
+                          {!isPhone && <span className="shrink-0 sm:w-24 sm:[@container(max-width:711.98px)]:w-auto">{statusPill}</span>}
+                          <div className="flex items-center gap-1 sm:w-64 sm:justify-end sm:[@container(max-width:711.98px)]:w-auto sm:[@container(max-width:711.98px)]:ml-auto">
                             {!isPhone && (
                               <>
                                 {/* Deactivate / Reactivate and Make / Demote admin stay on the row (#1291). */}
@@ -2370,8 +2386,8 @@ export default function AdminPage({ user, onLogout, onUserUpdated }: Props) {
       id: "general",
       label: "General",
       group: "Instance",
-      keywords: ["registration", "uploads", "maintenance", "maintenance mode", "maintenance window", "schedule", "file uploads", "notice"],
-      render: () => <GeneralSection currentUser={user} />,
+      keywords: ["registration", "email confirmation", "confirm email", "verification", "uploads", "maintenance", "maintenance mode", "maintenance window", "schedule", "file uploads", "notice"],
+      render: () => <GeneralSection currentUser={user} onOpenEmailSettings={openEmailSettings} onOpenProfile={() => void navigate("/settings?tab=profile")} />,
     },
     {
       id: "email",

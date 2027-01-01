@@ -150,7 +150,7 @@ When someone comments on a card you are **watching**, you get a notification in 
 
 > "\{username\} commented on "\{card title\}""
 
-For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned (tracked in #229).
+For now, you are watching a card when you **created it** or **are assigned to it**. There is no separate watch or unwatch control yet, and commenting on a card does not make you a watcher. Explicit watch/unwatch is planned (tracked in [#229](https://gitlab.com/visiban/visiban/-/issues/229)).
 
 - **Off by default.** Turn on **Comment on a watched card** in **Settings → Notifications** to receive these.
 - **Never for your own comment.** Commenting on a card you created or are assigned to does not notify you.
@@ -267,7 +267,7 @@ Plain text only: no HTML part, no tracking, no images.
 - Users with no email address on their account
 - Deactivated users — their notification history is kept, their mail is not
 - Deactivated users also get no new notification row; none is created for them
-- Users whose address is unconfirmed, **when** the instance sets `EMAIL_VERIFICATION=mandatory`. Under the default `optional` policy unverified addresses are normal — the same instance already sends password-reset mail to them — so they still receive notification mail.
+- Users whose address is unconfirmed, **when** the instance [requires email confirmation](../administration/authentication.md#require-email-confirmation). Under the default `optional` policy unverified addresses are normal — the same instance already sends password-reset mail to them — so they still receive notification mail.
 
     Two things follow from that default, and they are the reason to consider
     `mandatory` on a public instance:
@@ -275,7 +275,7 @@ Plain text only: no HTML part, no tracking, no images.
     - Notification mail carries board content (board names, card titles) to whatever address the account holder last saved, proved or not.
     - Because a member can set their own address to anyone's, a member could point notifications at a third party who never asked for them, with card titles they chose.
 
-    Neither gives anybody access to a board they are not on, but `EMAIL_VERIFICATION=mandatory` closes both, and `NOTIFICATION_EMAIL_ENABLED=false` closes them outright.
+    Neither gives anybody access to a board they are not on, but requiring email confirmation closes both, and `NOTIFICATION_EMAIL_ENABLED=false` closes them outright.
 - Everybody, when `NOTIFICATION_EMAIL_ENABLED=false`
 
 ### When mail fails

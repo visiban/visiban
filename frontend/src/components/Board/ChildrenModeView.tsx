@@ -13,7 +13,8 @@ import {
 } from "../../utils/childrenMode";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { ChildMovePopover } from "../Card/CardChildrenTab";
-import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
+import { WRITE_ROLES, moveTargetState, type ClassBoardData } from "../Card/cardChildren";
+import type { ClassLimitRow } from "../../utils/classLimits";
 import { OTHER_ROW_CHIP, childCellId, childDragId, type ChildDragSource, type ChildDropTarget } from "../../utils/childDrag";
 import MoveBlockedToast from "./MoveBlockedToast";
 import { limitBlockedMessage } from "./moveBlockedMessages";
@@ -82,6 +83,8 @@ interface Props {
   movesPaused?: boolean;
   /** The host turns drag off while a card panel or summary is open, as the grid does (#2960). */
   dragDisabled?: boolean;
+  /** The board on the page, for the class limits of a child that lives on it (#3556). */
+  loadedBoard?: ClassBoardData | null;
 }
 
 
@@ -180,7 +183,7 @@ function BlockedRollup({ blocked, waiting = 0 }: { blocked: number; waiting?: nu
   );
 }
 
-export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false }: Props) {
+export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneId: focusProp = null, laneFocusRequest = null, onLaneFocusDone, options, onOptionsChange, onOpenParent, refreshKey = 0, phone = false, laneColors, boardName = "this board", onFocusLane, onEditLane, onEditFieldOrder, currentUserId = null, userTimezone = "", stalenessDays = 14, onBoardTotal, onLanes, movesPaused = false, dragDisabled = false, loadedBoard }: Props) {
   // A lane the server no longer finds (deleted since the board loaded) is treated as no lane: Children mode
   // renders with the default expansion, never an error, and a missing lane reads the same as a hidden one (#2370 item 1).
   const [goneLane, setGoneLane] = useState<number | null>(null);
@@ -499,6 +502,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   // Drag and drop (#2960): sensors disabled on phone, while the Move picker is open, or while moves are paused (the grid's gate).
   const drag = useChildrenDrag({
     boards,
+    loadedBoard,
     currentUserId,
     enabled: !phone && !moving && !movesPaused && !dragDisabled,
     onMoved: (child, col, rowId) => {
@@ -533,12 +537,12 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
     if (id != null) focusChildCard(id);
   };
   // Column change only, through the child board's move endpoint with that board's role, limits and reasons (item 11).
-  const doMove = async (col: CardChildrenColumn, reason?: string) => {
+  const doMove = async (col: CardChildrenColumn, reason?: string, classLimit?: ClassLimitRow | null) => {
     if (!moving) return;
     const { child, rowId, board } = moving;
     setMoveError(null);
     try {
-      const target = moveTargetState(col, board, { userId: currentUserId, child });
+      const target = moveTargetState(col, board, { userId: currentUserId, child }, classLimit);
       // No `swimlane_id`: the server keeps the child's current lane. The lane this view read can be stale (a lane
       // change on the child board sends this board nothing), and sending it would undo that change (#2370 audit).
       // 9999 lands it last: `card_count` is a count, not a slot, so a gap left by an archived card puts it higher (#3360).
@@ -946,7 +950,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                     {(dropRef) => (
                     <div role="gridcell" ref={dropRef} data-cell={`${row.id}:${col.id}`} {...(hovered ? { "data-drop-over": refusing ? "refuse" : "accept" } : {})} aria-label={cellName(row.title, col.name, count)} className={`relative flex flex-col gap-1.5 min-w-0 ${phone ? "" : `rounded-lg p-1.5 ${dropTone} transition-colors motion-reduce:transition-none`} ${doneFolded ? "items-center justify-center" : ""}`}>
                       {chip && (
-                        <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] truncate rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"><LimitMark hard={chip === OTHER_ROW_CHIP || !!board.enforce_wip_hard} size={12} className="mr-1" />{chip}</span>
+                        <span aria-hidden="true" data-testid="cell-drop-blocked" {...(hovered ? {} : { "data-forecast": "ahead" })} className="absolute left-2 top-1 z-[6] max-w-[calc(100%-1rem)] break-words rounded bg-canvas px-1.5 py-0.5 shadow text-xs font-medium text-warning-on-tint pointer-events-none"><LimitMark hard={chip === OTHER_ROW_CHIP || !!board.enforce_wip_hard} size={12} className="mr-1" />{chip}</span>
                       )}
                       {col.is_done && !options.showDone ? (
                         row.rollup.visible && row.rollup.done > 0 ? (
@@ -1026,6 +1030,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           boardName={(boards.get(moving.board.id) ?? moving.board).name}
           columns={(boards.get(moving.board.id) ?? moving.board).columns}
           board={boards.get(moving.board.id) ?? moving.board}
+          loadedBoard={loadedBoard}
           currentUserId={currentUserId}
           error={moveError}
           userTimezone={userTimezone}

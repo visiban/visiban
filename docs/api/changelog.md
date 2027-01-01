@@ -16,6 +16,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Columns and swimlanes:** [entry requirements](board-columns.md) with a preview endpoint; per-swimlane `wip_limit` and `weight_limit`; a combined `PUT /api/v1/boards/{id}/columns/{col_id}/configuration/`; swimlane health history.
 - **Linked boards:** [parent and child cards](card-relations.md) across boards, `POST .../cards/{id}/children/`, `default_child_board`, and `GET /api/v1/boards/{id}/children-view/`.
 - **Relations:** [`GET /api/v1/boards/{id}/relations/`](card-relations.md#get-apiv1boardsidrelations-since-13) lists every relation on a board in one call.
+- **Taking back a move:** the move endpoint and MCP `move_card` let you [take back your own last move](card-moves.md#taking-back-a-move) of a card within 5 minutes, past limits and entry requirements.
 - **Across boards:** [`GET /api/v1/cards/mine/`](card-query.md), your open checks at `/api/v1/cards/dimension-plans/mine/`, and the needs-reassignment queue at [`/api/v1/needs-reassignment/`](card-query.md#needs-reassignment-queue-since-13), paged with `offset` and `page_size`.
 - **Flow metrics:** [`metrics/*` endpoints](board-flow-metrics.md) on a board, the [dimension matrix](board-dimension-matrix.md), and [computed values](board-computed-values.md).
 - **My view:** [`/api/v1/boards/{id}/lane-view/`](board-lane-view.md), your own swimlane order on a board, and `lane-order-summary/` for board admins.
@@ -25,6 +26,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Groups:** paged `members/`, `boards/`, `subgroups/`, `labels/` and `invite-links/` lists, each under a `paged/` path.
 - **Admin:** last sign-in and a `status` filter on the user list, a token lifetime policy, and revoking another user's legacy token.
 - **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
+- **Provider sign-in:** [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) returns the provider's URL, and `GET /api/v1/auth/providers/` now sets the CSRF cookie it needs.
 - **Health and presets:** `health_status`, `effective_health_status` and `health_status_source` on boards and groups, and `default_preset` on [boards](board-crud.md).
 - **Lists:** optional `limit` and `offset` on card `activities/`, `comments/`, `attachments/` and `movements/`.
 
@@ -39,6 +41,8 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Validation order:** a caller whose role is too low now gets `403`, not `400` with field errors, on board, column, swimlane, label and field writes, card create and move, and group ownership transfer.
 - **Archived cards:** `POST` and `PATCH` on comments, attachments, checklist items, relations and links answer `404`, as do parent and Needed changes. Deleting them still works.
 - **Email confirmation:** confirming the first address of an account with a blank `email` answers `409` `email_in_use` when another account uses it. See [verify-email](auth-registration.md#post-apiv1authregistrationverify-email).
+- **Reactivating accounts:** `is_active: true` on an inactive account answers `409` `email_in_use` when another active account signs in with its email address or username, and `409` `account_changed` when either changed during the request. See [Manage users](admin-users.md#patch-apiv1adminusersid).
+- **Required password change:** while `must_change_password` is set, a new password equal to the current one answers `400` on both change endpoints and on reset confirm. See [Change password](auth-login.md#change-password).
 - **Stricter input (`400`):** colors must be `#RRGGBB` or `#RGB`, reorder `order` takes JSON integers only, and `all` on mark-read and `is_moderator` refuse unrecognized values.
 - **Card descriptions:** unsafe links, outside images and some raw HTML are refused with `400`.
 - **Caps:** 1000 comments, 500 checklist items and 100 attachments per card (`400`), with [other attachment quotas](../administration/limits-attachments.md#attachment-limits).
@@ -54,6 +58,9 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Import size:** native imports accept 25 MB by default instead of 10 MB.
 - **CSV export:** streamed, so the response has no `Content-Length`. Formula-like text gets a leading apostrophe.
 - **Sign-in and registration from a web page:** the page's origin must be the API's own or one in `CSRF_TRUSTED_ORIGINS`, or the answer is `403` `untrusted_origin`. Clients that send no browser headers are unchanged. See [Obtain a token](authentication.md#1-obtain-a-token).
+- **Sign-in with mandatory email verification:** `POST /api/v1/auth/login/` and provider sign-ins ask for the account's own email address to be confirmed. Another confirmed address on the account doesn't count. The API answers `400` and emails a confirmation link; a provider sign-in redirects with `auth_error=email_unverified`. The API's `400`, and the `201` of a registration that needs confirming, carry `code` `email_unverified`. See [Obtain a token](authentication.md#1-obtain-a-token) and [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
+- **Requiring email confirmation:** `/api/v1/admin/settings/` gains `require_email_confirmation`, `email_confirmation_mode` and `email_confirmation_source`. New: `GET /api/v1/admin/settings/email-confirmation/` and `POST /api/v1/admin/settings/email-confirmation/send-link/`. The admin action log gains two actions and the source `email_link`. See [Email confirmation](admin-settings.md#email-confirmation).
+- **Resending a confirmation link:** `POST /api/v1/auth/registration/resend-email/` ignores letter case and works for accounts an administrator created. An address is sent at most one link every 3 minutes and 5 an hour; the answer stays `200`. See [Registration](auth-registration.md#post-apiv1authregistrationresend-email).
 - **Reactivated accounts:** a session from before the deactivation stays signed out (`401`). The user signs in again.
 - **Subgroups:** moving a board out of one needs admin of a group that stays above the board, or of the top-level group when none does, as moving the subgroup does. Deleting one needs admin of the top-level group while it holds boards, else of any group above it. Otherwise `403`. See [Delete a group](group-crud.md#delete-apiv1groupsid) and [move-group](board-settings.md#post-apiv1boardsidmove-group).
 - **Public share links:** creating or rotating one (`POST /api/v1/boards/{id}/share/`) needs a signed-in browser session. A token gets `403` `session_required`; it can still turn a link off with `DELETE`. See [Board sharing](board-members.md#board-sharing).

@@ -24,7 +24,7 @@ from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -426,6 +426,31 @@ class ExemptPathTests(MaintenanceModeBaseTest):
         for path in ("/api/v1/auth/user", "/api/v1/auth/registration", "/api/v1/auth/loginx", "/api/v1/admin"):
             with self.subTest(path=path):
                 self.assertFalse(_is_exempt_path(path))
+
+    def test_starting_a_provider_sign_in_is_exempt_and_nothing_beside_it_is(self):
+        for provider in ("google", "github", "gitlab", "oidc"):
+            with self.subTest(provider=provider):
+                self.assertTrue(_is_exempt_path(f"/api/v1/auth/providers/{provider}/login/"))
+        for path in (
+            "/api/v1/auth/providers/",
+            "/api/v1/auth/providers/google/",
+            "/api/v1/auth/providers/google/login",
+            "/api/v1/auth/providers/google/login/extra/",
+            "/api/v1/auth/providers/google/x/login/",
+            "/api/v1/auth/providers//login/",
+            "/x/api/v1/auth/providers/google/login/",
+            "/api/v1/auth/providers/google/login/\n",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(_is_exempt_path(path))
+
+    @override_settings(SOCIALACCOUNT_PROVIDERS={"github": {"APP": {"client_id": "gh-id", "secret": "x"}}})
+    def test_signed_out_admin_can_start_a_provider_sign_in(self):
+        """An admin who only signs in with a provider has no other way back in."""
+        _set_maintenance(True)
+        response = APIClient().post("/api/v1/auth/providers/github/login/", {}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn("authorization_url", response.json())
 
     def test_no_slash_login_is_reachable_during_maintenance(self):
         _set_maintenance(True)

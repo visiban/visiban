@@ -88,7 +88,7 @@ Returns the authenticated user's profile.
     - When `true`, unsafe requests outside a small allowlist return `403` with `code: "demo_read_only"` — see [Hosted demo instance](../administration/demo-data.md#hosted-demo-instance).
     - Read-only. Added in 1.2. **Deprecated:** read it from [`site-config`](auth-registration.md#get-apiv1authsite-config).
 - **`demo_next_reset_at`:** `null` unless `demo_mode` is `true`. Read-only. Added in 1.2. **Deprecated:** read it from [`site-config`](auth-registration.md#get-apiv1authsite-config).
-- **`pending_email`:** only set on instances with `EMAIL_VERIFICATION=mandatory` — see [`PATCH /api/v1/auth/me/`](#patch-apiv1authme). While it is set, `email` still holds the current address. Read-only. Added in 1.2.
+- **`pending_email`:** only set on instances with [email confirmation required](../administration/authentication.md#require-email-confirmation) — see [`PATCH /api/v1/auth/me/`](#patch-apiv1authme). While it is set, `email` still holds the current address. Read-only. Added in 1.2.
 - **`pending_connect_provider`:**
     - See `account_exists` under [Auth error redirects](auth-login.md#auth-error-redirects). While set, the SPA offers once to connect it.
     - Expires after 10 minutes. It is also cleared by [`DELETE /api/v1/auth/me/pending-connect/`](#delete-apiv1authmepending-connect), by any connect attempt for that provider, or once the provider is connected.
@@ -101,7 +101,7 @@ Returns the authenticated user's profile.
 - **`advanced_filters_open`:**
     - Stored on the account, so it follows you across devices. `null` means the user has not chosen (new accounts, and the initial state).
     - The web client seeds it to `true` once, while it is `null`, when a saved filter or Recent filter uses an Advanced field, so seeding happens once per account rather than once per browser.
-    - Writable. Added in 1.3; nullable since 1.3 as an additive change.
+    - Writable. Added in 1.3.
 - **`dismissed_notices`:**
     - Each is one of `tip_sub_columns`, `tip_tracks`, `tip_entry_requirements`, `upgrade_line`, `upgrade_line_admin`, `moved_board_actions`, `moved_view`, `tip_compact_marks`, `tip_child_cards`, `tip_dimensions`, `tip_child_cards_use`; new values may be added in a minor release, so ignore ones you don't know.
     - Lists the notices you dismissed with [`POST /api/v1/auth/me/notices/{key}/dismiss/`](#post-apiv1authmenoticeskeydismiss), plus `upgrade_line`, `upgrade_line_admin`, `moved_board_actions` and `moved_view` whenever you are not eligible for them.
@@ -137,7 +137,7 @@ Update the authenticated user's profile. All fields are optional.
 
 **Permission:** Requires authentication.
 
-**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme`, `show_column_rules` (1.3+), `advanced_filters_open` (1.3+). The write-only `current_password` field (below) is accepted alongside them and is never returned.
+**Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme` and, since 1.3, `show_column_rules` and `advanced_filters_open`. The write-only `current_password` field (below) is accepted alongside them and is never returned.
 
 **Request body fields**
 
@@ -162,7 +162,7 @@ Update the authenticated user's profile. All fields are optional.
 - **`email`:**
     - A **new** address must not match another active account's email or any account's username, ignoring case (1.2+).
     - A request that changes `email` counts against the same per-user budget as a username change.
-    - On instances with `EMAIL_VERIFICATION=mandatory`, a new address doesn't take effect on this request (see below) and is checked against other accounts only when the link is confirmed (a collision then answers `409`, see below). Clearing an existing address is refused on these instances.
+    - On instances with email confirmation required, a new address doesn't take effect on this request (see below) and is checked against other accounts only when the link is confirmed (a collision then answers `409`, see below). Clearing an existing address is refused on these instances.
     - **Changed in 1.2:** changing `email` (including clearing it, or a case-only change) is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that changes it is refused with `403 Forbidden` and nothing in the request is applied, whatever the `EMAIL_VERIFICATION` setting.
     - Omitting `email`, or sending the current value unchanged, is not a change, so token clients can still update the other fields. On an account with a password, a change also needs `current_password` (below).
     - **Changed in 1.2:** on an account without a usable password (`has_usable_password: false`), a change instead needs the session to have signed in to the account through one of its connected sign-in providers within the last 5 minutes (allauth's `ACCOUNT_REAUTHENTICATION_TIMEOUT`, default 300 seconds), the same rule as setting a first password.
@@ -183,11 +183,11 @@ Update the authenticated user's profile. All fields are optional.
 
 A `default_board_id` the user is not a member of returns `400 Bad Request`, which prevents enumeration of boards the user has no access to. *(1.2+)* A membership whose stored role is not one of the four roles (`admin`, `member`, `collaborator`, `viewer`) does not count.
 
-> **Changed in 1.2** — `username` is now checked case-insensitively and rate-limited, and under `EMAIL_VERIFICATION=mandatory` a changed `email` needs confirmation before it takes effect. Both fields remain writable.
+> **Changed in 1.2** — `username` is now checked case-insensitively and rate-limited, and with email confirmation required a changed `email` needs confirmation before it takes effect. Both fields remain writable.
 
 **Notice to the previous address** (**added in 1.2**) — once an account's email changes to a different address, the previous address gets a short notice that the email changed.
 
-- "Actually changes" covers a direct change, a confirmed change under `EMAIL_VERIFICATION=mandatory`, or a change on the `/accounts/email/` page or in the Django admin.
+- "Actually changes" covers a direct change, a confirmed change with email confirmation required, or a change on the `/accounts/email/` page or in the Django admin.
 - The notice omits the new address.
 - A case-only change, or an account that had no address, sends nothing.
 - A failed send does not undo or fail the change.
@@ -196,12 +196,12 @@ A `default_board_id` the user is not a member of returns `400 Bad Request`, whic
 
 **Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), these events send short notices:
 
-- **Address added or confirmed** (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change under `EMAIL_VERIFICATION=mandatory`): a notice goes to the account's current email, never to the added address. At most one such notice is sent per account per hour. A confirmation that changes the account's email sends only the previous-address notice above.
+- **Address added or confirmed** (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change with email confirmation required): a notice goes to the account's current email, never to the added address. At most one such notice is sent per account per hour. A confirmation that changes the account's email sends only the previous-address notice above.
 - **First password set** (through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`): the account's email address and every verified address on the account (at most ten in all) receive a notice, one message each. When it was set from a reset link, the notice also names the connected sign-in providers (**added in 1.3**).
 
 Apart from those provider names, the notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice; after a [password reset](auth-login.md#forgot-password) they get one only if a sign-in provider is connected.
 
-**Changing `email` when verification is mandatory** — when the instance sets `EMAIL_VERIFICATION=mandatory` and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
+**Changing `email` when verification is mandatory** — when the instance requires email confirmation and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
 
 - `email` in the response (and on the account) is **unchanged**, so it's still the address used for login, password resets, and notification email.
 - `pending_email` in the response holds the new address, and a confirmation link is emailed to it.
@@ -242,8 +242,8 @@ PATCH /api/v1/auth/me/
 | `400 Bad Request` | `theme` is not one of `"system"`, `"dark"`, or `"light"` — response body contains `{"theme": ["..."]}`  |
 | `400 Bad Request` | `default_board_id` refers to a board the user is not a member of |
 | `400 Bad Request` | `username` is taken by another account, or is another active account's email (compared ignoring case) — `{"username": ["That username is already taken."]}` |
-| `400 Bad Request` | `email` changed to another active account's email or any account's username (compared ignoring case; under `EMAIL_VERIFICATION=mandatory` this is checked when the change is confirmed instead) — `{"email": ["That email address is already in use."]}` |
-| `400 Bad Request` | `email` is `""` on an account that has an address, when the instance sets `EMAIL_VERIFICATION=mandatory` — `{"email": ["An email address is required."]}` |
+| `400 Bad Request` | `email` changed to another active account's email or any account's username (compared ignoring case; with email confirmation required this is checked when the change is confirmed instead) — `{"email": ["That email address is already in use."]}` |
+| `400 Bad Request` | `email` is `""` on an account that has an address, when the instance requires email confirmation — `{"email": ["An email address is required."]}` |
 | `400 Bad Request` | The request changes `email` on an account with a password and omits `current_password` — `{"current_password": ["Enter your current password to change your email address."]}` |
 | `400 Bad Request` | The request changes `email` and `current_password` is wrong — `{"current_password": ["Your current password was entered incorrectly. Please enter it again."]}` |
 | `429 Too Many Requests` | The account's failed-attempt lockout is active (too many wrong passwords here, at login, or at a password-change endpoint) — `{"detail": "Too many failed attempts. Try again later."}` |

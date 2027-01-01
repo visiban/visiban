@@ -361,9 +361,12 @@ check_secret_rotation_reaches_migrate() {
 # The backward list is deliberately short and explicit rather than derived from
 # settings.py: most env vars settings.py reads are legitimately not chart-
 # exposed, so a derived list would be all false positives and would be silenced.
+#
+# EMAIL_VERIFICATION is not listed: the chart leaves it out unless the value is
+# set, and section 17c checks both that and the wiring (#3647).
 REQUIRED_ENV=(
   DJANGO_SECRET_KEY DATABASE_URL ALLOWED_HOSTS REDIS_URL REDIS_CACHE_URL
-  EMAIL_BACKEND DEFAULT_FROM_EMAIL EMAIL_VERIFICATION
+  EMAIL_BACKEND DEFAULT_FROM_EMAIL
   FRONTEND_URL SITE_DOMAIN
 )
 
@@ -625,7 +628,17 @@ check_spa_cache_policy() {
     fail "'location /' no longer falls back to /index.html — SPA deep links like /boards/1 would 404"
     bad=1
   fi
-  [ "$bad" -eq 0 ] && pass "nginx: /assets/ 404s, index.html is no-cache, hashed assets are immutable"
+  # The app's /admin page. Without an exact match nginx redirects it to the
+  # Django admin at /admin/ (#3668).
+  if ! awk '/location[[:space:]]*=[[:space:]]*\/admin[[:space:]]*\{/{f=1}
+            f&&/try_files[[:space:]]+\/index\.html[[:space:]]+=404;/{ok=1}
+            f&&/proxy_pass|return|rewrite/{no=1}
+            f&&/\}/{f=0}
+            END{exit !(ok && !no)}' <<< "$(sed 's/#.*//' <<< "$conf")"; then
+    fail "nginx has no 'location = /admin' serving /index.html — reloading Site admin redirects to the Django admin (#3668)"
+    bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "nginx: /assets/ 404s, index.html is no-cache, hashed assets are immutable, /admin is the SPA"
 }
 
 # Known limits: this is a conservative line scan, not an nginx parser. It can
@@ -1790,7 +1803,7 @@ check_legacy_redis_alias() {
     fail "NOTES.txt warns about the deprecated redis key although redis is not set"
     bad=1
   fi
-  # The 1.1 to 1.2 route the guard and docs/administration/upgrade/1.2.md describe,
+  # The 1.1 to 1.2 route the guard and docs/administration/upgrade/1.2-deployment.md describe,
   # run on the REAL 1.1 block (scripts/fixtures/helm-v1.1.0-redis-values.yaml,
   # verbatim from v1.1.0 because CI clones lack the tag). A blind rename is
   # wrong: redis.image.tag 7.4.3 would become the nonexistent
@@ -2511,6 +2524,31 @@ check_pat_refuse_legacy_tokens() {
   [ "$bad" -eq 0 ] && pass "PAT_REFUSE_LEGACY_TOKENS is absent when backend.settings.patRefuseLegacyTokens is null, and renders true or false in the backend container when set"
 }
 
+# 17c. An EMAIL_VERIFICATION variable makes the site admin switch "Require email
+# confirmation" read-only, so the default render must not have one (#3647). The
+# shipped production, development and demo values set the mode on purpose.
+check_email_verification() {
+  section "17c. EMAIL_VERIFICATION is absent by default and renders when set (#3647)"
+  local got bad=0 value
+  got="$(backend_env_value EMAIL_VERIFICATION)"
+  if [ -n "$got" ]; then
+    fail "EMAIL_VERIFICATION renders by default, which makes the site admin switch read-only: $got"; bad=1
+  fi
+  for value in optional mandatory none; do
+    got="$(backend_env_value EMAIL_VERIFICATION --set "backend.settings.emailVerification=$value")"
+    if ! grep -qE "^deployment/backend=$value\$" <<< "$got"; then
+      fail "backend.settings.emailVerification=$value: the backend container does not get EMAIL_VERIFICATION=$value: ${got:-<none>}"; bad=1
+    fi
+  done
+  for value in prod:mandatory dev:none demo:none; do
+    got="$(yq '.backend.settings.emailVerification' "$CHART_UNDER_TEST/values-${value%%:*}.yaml")"
+    if [ "$got" != "${value#*:}" ]; then
+      fail "values-${value%%:*}.yaml sets emailVerification to '$got', expected '${value#*:}'"; bad=1
+    fi
+  done
+  [ "$bad" -eq 0 ] && pass "EMAIL_VERIFICATION is absent by default, renders when backend.settings.emailVerification is set, and the shipped values files set it"
+}
+
 # ---------------------------------------------------------------------------
 # 17d. CSRF_COOKIE_DOMAIN passes through only when set (#3579).
 # ---------------------------------------------------------------------------
@@ -2780,6 +2818,7 @@ run_all_checks() {
   check_num_proxies_default
   check_feature_flags
   check_pat_refuse_legacy_tokens
+  check_email_verification
   check_csrf_cookie_domain
   check_secure_hsts_seconds
   check_db_pool
@@ -3376,6 +3415,8 @@ selftest_define_fixtures() {
     "spa_cache_policy|SPA theme-init.js not no-cache|templates/frontend-configmap.yaml|s/theme-init/theme-removed/"
     # 4c (#1633): the cache header stops being emitted.
     "spa_cache_policy|SPA cache header not applied|templates/frontend-configmap.yaml|s/add_header Cache-Control \$visiban_cache_control;/add_header X-Cache-Policy-Removed 1;/"
+    # #3668: without the exact match, /admin redirects to the Django admin.
+    "spa_cache_policy|bare /admin left to the Django redirect|templates/frontend-configmap.yaml|s#location = /admin {#location = /admin-removed {#"
     # 4f (#1952): the chart's frontend stops sending the CSP / reverts to SAMEORIGIN.
     "frontend_security_headers|frontend CSP header removed|templates/frontend-configmap.yaml|s/add_header Content-Security-Policy /add_header X-Policy-Removed /"
     "frontend_security_headers|frontend Referrer-Policy removed|templates/frontend-configmap.yaml|s/add_header Referrer-Policy /add_header X-Policy-Removed-RP /"

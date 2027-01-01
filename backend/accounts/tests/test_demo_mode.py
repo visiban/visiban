@@ -327,6 +327,7 @@ class DemoFenceTests(TestCase):
     def test_anonymous_registration_and_allauth_writes_are_refused(self):
         self.assertRefused(self.client.post("/api/v1/auth/registration/", {}, format="json"))
         self.assertRefused(self.client.post("/accounts/signup/", {}))
+        self.assertRefused(self.client.post("/api/v1/auth/providers/github/login/", {}, format="json"))
         self.assertRefused(self.client.post("/accounts/password/change/", {}))
         self.assertRefused(self.client.post("/accounts/email/", {}))
 

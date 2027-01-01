@@ -2,7 +2,6 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import TemplateView
-from dj_rest_auth.registration.views import ResendEmailVerificationView as DjRestAuthResendEmailVerificationView
 from dj_rest_auth.views import LogoutView as DjRestAuthLogoutView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -12,11 +11,13 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from accounts.permissions import TokenHasScope
 from accounts.views import (
     AdminPasswordChangeRedirectView,
+    ConnectionsRedirectView,
     EmailConfirmRedirectView,
     InviteRegisterView,
     PasswordResetKeyRedirectView,
     PasswordResetMalformedKeyRedirectView,
     PasswordResetRedirectView,
+    ResendConfirmationView,
     ResendEmailThrottle,
     SocialSignupRedirectView,
     ThrottledLoginView,
@@ -134,9 +135,8 @@ urlpatterns = [
     path("admin/password_change/done/", AdminPasswordChangeRedirectView.as_view()),
     path("admin/", admin.site.urls),
     # Safety-net: allauth's built-in confirm-email view at accounts/confirm-email/<key>/
-    # raises ImproperlyConfigured (TemplateResponseMixin has no template) because Visiban
-    # ships no allauth templates — it is a headless SPA. Registering this re_path BEFORE
-    # the allauth include ensures the redirect view wins and the SPA handles confirmation.
+    # is not a page Visiban serves: the SPA handles confirmation. Registering this
+    # re_path BEFORE the allauth include ensures the redirect view wins.
     # Same character class and length bound as the api/v1/auth/registration/ override above.
     re_path(
         r"^accounts/confirm-email/(?P<key>[\w:\-]{1,200})/$",
@@ -148,12 +148,10 @@ urlpatterns = [
     # EmailView has no hook for (#1312) — see accounts.views.VisibanEmailView.
     path("accounts/email/", VisibanEmailView.as_view(), name="account_email"),
     # Safety-net: allauth's socialaccount_signup view (accounts/3rdparty/signup/)
-    # renders allauth's own stock signup.html — Visiban ships no allauth
-    # templates, but APP_DIRS=True means allauth's bundled templates still
-    # resolve, unlike the confirm-email case above (#1321). Registered BEFORE
-    # the allauth include, same technique, so this redirect wins the match
-    # instead of the stock, unstyled form with an editable pre-filled email
-    # (a duplicate-account risk — see SocialSignupRedirectView's docstring).
+    # renders allauth's own signup.html, a form with an editable pre-filled
+    # email (#1321; a duplicate-account risk — see SocialSignupRedirectView's
+    # docstring). Registered BEFORE the allauth include, same technique, so this
+    # redirect wins the match.
     re_path(
         r"^accounts/3rdparty/signup/$",
         SocialSignupRedirectView.as_view(),
@@ -194,6 +192,9 @@ urlpatterns = [
         PasswordResetMalformedKeyRedirectView.as_view(),
         name="account_reset_password_from_key",
     ),
+    # Connected sign-in providers are managed on the Settings page (#3656). The
+    # name is allauth's: its legacy social/ redirect and reverse() use it.
+    path("accounts/3rdparty/", ConnectionsRedirectView.as_view(), name="socialaccount_connections"),
     path("accounts/", include("allauth.urls")),
     # All versioned API endpoints live under /api/v1/.
     # The v1 prefix is a literal path segment — not a captured kwarg — so view
@@ -207,7 +208,7 @@ urlpatterns = [
     # resolving to the stock view. Instead each route is registered once,
     # anchored, matching both slash forms (``/?$``), and pointing at the
     # project's view. Names are kept on the routes that still serve a stock
-    # view (logout, resend-email, the confirm-email placeholders) so reverse()
+    # view (logout, the confirm-email placeholders) and on resend-email, so reverse()
     # keeps working; the project overrides stay unnamed, as before, because
     # the demo-mode fence (visiban/demo.py) matches them by dotted view path.
     # accounts/tests/test_auth_routes.py pins every route under api/v1/auth/.
@@ -271,9 +272,11 @@ urlpatterns = [
         r"^api/v1/auth/registration/verify-email/?$",
         VerifyEmailView.as_view(throttle_classes=[VerifyEmailThrottle]),
     ),
+    # Resend: throttled, and the project's subclass answers before it looks the
+    # address up or sends anything (#3647).
     re_path(
         r"^api/v1/auth/registration/resend-email/?$",
-        DjRestAuthResendEmailVerificationView.as_view(throttle_classes=[ResendEmailThrottle]),
+        ResendConfirmationView.as_view(throttle_classes=[ResendEmailThrottle]),
         name="rest_resend_email",
     ),
     # dj-rest-auth's static placeholder, kept only so reverse() of the name

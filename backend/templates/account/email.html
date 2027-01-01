@@ -1,0 +1,53 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Email addresses{% endblock head_title %}
+{% block content %}
+<h1>Email addresses</h1>
+<p class="intro">Add an address, or choose which one Visiban uses.</p>
+{% for message in messages %}
+  <div class="alert alert-{{ message.level_tag }}"{% if forloop.first and not form.errors %} tabindex="-1" autofocus{% endif %}>{{ message }}</div>
+{% endfor %}
+{% url 'account_email' as email_url %}
+{% for address in emailaddresses %}
+  <div class="address">
+    <p>{{ address.email }}</p>
+    <p class="badges">
+      {% if address.primary %}<span class="badge">Primary</span>{% endif %}
+      {% if address.verified %}<span class="badge badge-success">Verified</span>{% else %}<span class="badge badge-error">Not verified</span>{% endif %}
+    </p>
+    {% if not address.primary or not address.verified %}
+      <form method="post" action="{{ email_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="email" value="{{ address.email }}">
+        {% if not address.primary %}<button class="btn btn-secondary" type="submit" name="action_primary">Make primary<span class="sr-only">, {{ address.email }}</span></button>{% endif %}
+        {% if not address.verified %}<button class="btn btn-secondary" type="submit" name="action_send">Send confirmation email<span class="sr-only">, {{ address.email }}</span></button>{% endif %}
+      </form>
+    {% endif %}
+    {% if not address.primary %}
+      <details>
+        <summary>Remove<span class="sr-only">, {{ address.email }}</span></summary>
+        <p>Remove {{ address.email }} from your account?</p>
+        <form method="post" action="{{ email_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="email" value="{{ address.email }}">
+          <button class="btn btn-danger" type="submit" name="action_remove">Remove address<span class="sr-only">, {{ address.email }}</span></button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+{% empty %}
+  <p>You have no email address yet. Add one so you can reset your password and get notifications.</p>
+{% endfor %}
+{% if can_add_email %}
+  <h2>Add an email address</h2>
+  <form method="post" action="{{ email_url }}">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-error" tabindex="-1" autofocus>{% for error in form.non_field_errors %}{{ error }} {% endfor %}</div>{% endif %}
+    {% with first_invalid=form|first_invalid_field %}
+      {% include "allauth/visiban/field.html" with field=form.email label="Email address" %}
+    {% endwith %}
+    <button class="btn btn-primary" type="submit" name="action_add">Add address</button>
+  </form>
+{% endif %}
+{% endblock content %}
+{% block back %}<a class="btn btn-quiet" href="{% app_url '/settings?tab=profile' %}">Back to settings</a>{% endblock back %}

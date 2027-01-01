@@ -16,7 +16,8 @@ vi.mock('../api/notifications', () => ({
 vi.mock('../api/auth', () => ({
   getAdminLegacyTokens: vi.fn(() => Promise.resolve({ count: 0, offset: 0, page_size: 50, results: [] })),
   getVersion: vi.fn().mockResolvedValue('0.3.0'),
-  getAdminSettings: vi.fn().mockResolvedValue({ registration_mode: 'open', uploads_enabled: true, maintenance_mode: false, maintenance_message: '' }),
+  getAdminSettings: vi.fn().mockResolvedValue({ registration_mode: 'open', uploads_enabled: true, maintenance_mode: false, maintenance_message: '', require_email_confirmation: false, email_confirmation_mode: 'optional', email_confirmation_source: 'stored' }),
+  getEmailConfirmationStatus: vi.fn().mockResolvedValue({ own_email_confirmed: true, mail_available: true, link_requested: false, unconfirmed_active_users: 0, unconfirmed_site_admins: 0, active_users_without_email: 0, blocked_reason: null }),
   patchAdminSettings: (...a: unknown[]) => mockPatch(...a),
   createAdminInviteLink: (...a: unknown[]) => mockCreateLink(...a),
   getAdminUsers: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),

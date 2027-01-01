@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.repo_files
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 CI_FILE = BACKEND_DIR.parent / ".gitlab-ci.yml"
 PG_MATRIX_SCRIPT = BACKEND_DIR.parent / "scripts" / "pg-matrix-check.sh"

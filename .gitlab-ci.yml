@@ -1332,6 +1332,55 @@ backend-test-slow:
     when: always
     expire_in: 1 day
 
+# The tests that read a file outside backend/ (#3540): docs pages, the chart,
+# nginx templates, scripts, sample boards and a few frontend files. backend-test
+# is path-gated on backend/**, so without this an MR editing only such a file
+# first failed on main. This runs just those tests (`-m repo_files`) in one job
+# rather than the eight shards. MR pipelines only: every other pipeline that
+# needs them runs the whole suite. Not instrumented and not in
+# backend-test-coverage's needs: it runs no test the shards do not.
+# boards/tests/test_repo_file_triggers_3540.py fails when a test reads a path
+# that is not listed here.
+backend-repo-files:
+  extends: .pip-cache
+  stage: test
+  timeout: 30m
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/python:3.12-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - docs/**/*
+        - helm/**/*
+        - nginx/**/*
+        - scripts/**/*
+        - sample-boards/**/*
+        - docker-compose.prod.yml
+        - frontend/Dockerfile
+        - frontend/Dockerfile.prod
+        - frontend/nginx.default.conf
+        - frontend/src/types/index.ts
+        - frontend/src/constants/choiceColors.ts
+        - frontend/src/utils/columnRulesCases.json
+        - frontend/src/components/Card/parseCardExtensionSections.ts
+        - frontend/src/test/fixtures/entry-requirements-cases.json
+        - .gitlab-ci.yml
+  services: *backend-test-services
+  variables: *backend-test-variables
+  cache: *backend-test-cache
+  before_script: *backend-test-before-script
+  script:
+    - cd backend
+    - python -m pytest -m "repo_files and not slow and not migrations"
+        --strict-markers --nomigrations
+        --junitxml=test-results/junit-repo-files.xml
+        -q
+  artifacts:
+    reports:
+      junit: backend/test-results/junit-repo-files.xml
+    when: always
+    expire_in: 1 day
+
 # Combines the .coverage.* artifacts produced by the parallel backend-test
 # shards *and by every feature-flagged test job* and enforces the 90% threshold.
 # Each producer runs with --parallel so coverage.py treats its data file as a
@@ -2621,7 +2670,7 @@ backend-schema-fuzz-git-lens:
 # Schedule-only (MUTATION_TEST=true on the Weekly mutation testing schedule,
 # 4485984, Sundays 01:45 America/New_York); it cannot
 # run on an MR or a main push, its only rule is the schedule rule. Targets: every
-# module with a manual baseline in docs/development/mutation-testing.md:
+# module with a manual baseline in docs/development/mutation-testing-baseline.md:
 # boards/permissions.py, boards/services/cards.py, the CardMovement class of
 # boards/models.py, and boards/views/import_export.py (whole module). The list,
 # each target's test files and its shard count live in ONE place,
@@ -7478,7 +7527,7 @@ nightly-load-test:
     # defaults and is unchanged. Set LOAD_TEST_EXIT_RUN=true (with LOAD_TEST_AGED_GENERATIONS=12
     # and LOAD_TEST_SCALE=100 for the 3-year, 12k-card stress fixture) to serve with daphne
     # and DEBUG=False and run the absolute-bar checks instead of the budget run. See "Exit run"
-    # in docs/development/nightly-load-test.md.
+    # in docs/development/nightly-load-test-exit-run.md.
     LOAD_TEST_EXIT_RUN: "false"
     # Exit-run only. "daphne" is accepted only with LOAD_TEST_EXIT_RUN=true (which serves with
     # daphne anyway); on its own the job fails at once, because the budget run is not supported

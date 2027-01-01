@@ -5,7 +5,8 @@ suites let survive: the audit-trail row written on create, the
 column/swimlane/position bypass guard that protects the movement record, the
 weight-limit boundary on an empty column, the role-hint rejection warning, and
 the restore ownership message. See ``docs/development/mutation-testing.md`` for
-how the baseline is produced and which survivors were judged equivalent.
+how the baseline is produced, and ``docs/development/mutation-testing-baseline.md``
+for which survivors were judged equivalent.
 """
 from unittest.mock import patch
 

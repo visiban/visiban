@@ -4,6 +4,7 @@ import tempfile
 from io import StringIO
 from unittest.mock import patch
 
+import pytest
 from django.core.management import call_command, CommandError
 from django.test import TestCase
 
@@ -454,6 +455,7 @@ class ChangePasswordCommandTests(TestCase):
             snippets.append(textwrap.dedent(m.group(1)) if m else code)
         return snippets
 
+    @pytest.mark.repo_files
     def test_documented_shell_snippets_revoke_credentials(self):
         """Run each copy-paste recovery snippet from docs/getting-started/first-boot.md."""
         snippets = self._documented_snippets()

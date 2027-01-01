@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, childBoardFull } from './fixtures/board'
 
 // Planned children follow-ups (#2550, #2553 third edge case), at a phone and a wide window, light and dark:
 // - the parent's Children tab reads a planned child with a passed date as "passed while planned", never Overdue;
@@ -28,6 +28,10 @@ const children = {
 async function setup(page: Page) {
   await routeAuth(page)
   await routeBoard(page, BOARD as typeof BOARD_FULL)
+  // The Move picker reads the child board for its class limits (#3556).
+  await page.route(/\/api\/v1\/boards\/7\/full\/$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(childBoardFull(columns)) }),
+  )
   await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )

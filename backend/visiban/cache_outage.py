@@ -12,8 +12,8 @@ every REST request:
   toggle on their own paths).
 
 With a plain ``RedisCache`` both raise ``redis.exceptions.ConnectionError``
-and the request becomes a 500. This module makes exactly those two consumers
-tolerate an outage, and nothing else.
+and the request becomes a 500. This module makes those two consumers tolerate
+an outage, plus one named scope (``provider_sign_in``, below), and nothing else.
 
 WHY this is NOT a fail-open cache backend. A ``RedisCache`` subclass that
 swallowed errors would be simpler, but it would change the outage behavior of
@@ -34,6 +34,11 @@ OPEN (an outage briefly lifts the generous 300/hour anon and 5000/hour user
 ceilings), the ``SiteSetting`` reads fall through to the database (the
 correct value, merely uncached), and every named security limiter keeps
 failing CLOSED (those endpoints error until the cache returns).
+
+The exception among the named scopes is ``provider_sign_in`` (#3655), which
+fails OPEN. Starting a provider sign-in proves nothing and grants nothing, so
+the limit guards cost, not credentials; failing closed would lock out an admin
+who can only sign in with a provider while the cache is down.
 """
 
 import logging
@@ -79,26 +84,27 @@ def log_cache_outage(consumer: str, exc: BaseException) -> None:
     )
 
 
-class _FailOpenOnCacheOutageMixin:
+class FailOpenOnCacheOutageMixin:
     """Allow the request when the throttle's cache cannot be reached.
 
-    Applied ONLY to the two global default throttles below. Named-scope
-    throttles subclass DRF's ``AnonRateThrottle``/``UserRateThrottle`` (or
-    ``SimpleRateThrottle``) directly, not these classes, so they keep failing
-    closed during an outage. See the module docstring for why.
+    Applied to the two global default throttles below and to one named scope,
+    ``provider_sign_in`` (``accounts.views.ProviderSignInThrottle``). Every
+    other named-scope throttle subclasses DRF's ``AnonRateThrottle``/
+    ``UserRateThrottle`` (or ``SimpleRateThrottle``) directly, so it keeps
+    failing closed during an outage. See the module docstring for why.
     """
 
     def allow_request(self, request, view):
         try:
             return super().allow_request(request, view)
         except CACHE_OUTAGE_ERRORS as exc:
-            log_cache_outage(f"the global {self.scope!r} throttle", exc)
+            log_cache_outage(f"the {self.scope!r} throttle", exc)
             return True
 
 
-class FailOpenAnonRateThrottle(_FailOpenOnCacheOutageMixin, AnonRateThrottle):
+class FailOpenAnonRateThrottle(FailOpenOnCacheOutageMixin, AnonRateThrottle):
     """DRF's ``AnonRateThrottle`` (scope ``anon``), open during a cache outage."""
 
 
-class FailOpenUserRateThrottle(_FailOpenOnCacheOutageMixin, UserRateThrottle):
+class FailOpenUserRateThrottle(FailOpenOnCacheOutageMixin, UserRateThrottle):
     """DRF's ``UserRateThrottle`` (scope ``user``), open during a cache outage."""

@@ -1,0 +1,26 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% load socialaccount %}
+{% block head_title %}Sign in to Visiban{% endblock head_title %}
+{% block content %}
+<h1>Sign in to Visiban</h1>
+<form method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {% include "allauth/visiban/fields.html" %}
+  {{ redirect_field }}
+  <button class="btn btn-primary" type="submit">Sign in</button>
+</form>
+{% get_providers as all_providers %}
+{% with providers=all_providers|with_credentials %}
+{% if providers %}
+  <p class="or">or</p>
+  <ul class="providers">
+    {% for provider in providers %}
+      {% provider_login_url provider process="login" as href %}
+      <li><a class="btn btn-secondary" href="{{ href }}">Continue with {{ provider.name }}</a></li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endwith %}
+{% endblock content %}
+{% block back %}<a class="btn btn-quiet" href="{% app_url '/' %}">Back to Visiban</a>{% endblock back %}

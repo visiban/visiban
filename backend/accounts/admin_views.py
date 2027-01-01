@@ -31,7 +31,9 @@ from visiban.invite_email import (
     InviteEmailErrorSerializer,
     InviteEmailField,
 )
-from .adapter import clear_login_lockout
+from . import credentials, email_confirmation_setting
+from .adapter import account_mail_timeout, clear_login_lockout
+from .email_confirmation import EMAIL_VERIFICATION_MODES, MANDATORY
 from visiban.mail import (
     SMTP_HOST_NOT_ALLOWED_DETAIL,
     smtp_host_refused,
@@ -44,6 +46,7 @@ from visiban.mail import (
     ERROR_TLS_FAILURE,
     ERROR_UNKNOWN,
     EmailConfigUnusable,
+    account_mail_available,
     build_smtp_backend,
     classify_smtp_error,
     env_email_config,
@@ -75,11 +78,16 @@ from .models import (
     snapshot_email_setting,
     snapshot_site_setting,
 )
+from .confirmation_mail import account_address, claim_admin_link, confirmed_elsewhere, send_link
+from .sign_in_confirmation import account_email_is_confirmed
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
 from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .signup_lock import lock_signup_email
 from .validators import (
     UsernameFormatValidator,
-    email_collides_with_identifier,
+    reactivation_conflict,
+    reactivation_conflict_message,
+    registration_email_in_use,
     username_collides_with_email,
 )
 from visiban.permissions import (
@@ -170,6 +178,33 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         max_length=DOCS_BASE_URL_MAX_LENGTH,
         trim_whitespace=True,
     )
+    # Not nullable: null (never decided) is read as false and cannot be written
+    # back (#3647). ``email_confirmation_source`` tells the two apart.
+    require_email_confirmation = drf_serializers.BooleanField(
+        required=False,
+        help_text=(
+            "Whether people must confirm their email address before signing in. Reads the value in "
+            "effect. Turning it on is refused with 400 while the caller's own address is "
+            "unconfirmed or email is not set up. Added in 1.3 (#3647)."
+        ),
+    )
+    email_confirmation_mode = drf_serializers.SerializerMethodField(
+        help_text="The confirmation mode in effect. Read-only. Added in 1.3 (#3647).",
+    )
+    email_confirmation_source = drf_serializers.SerializerMethodField(
+        help_text=(
+            "Where the mode comes from: the EMAIL_VERIFICATION environment variable, the stored "
+            "setting, or the default because nobody has decided. Read-only. Added in 1.3 (#3647)."
+        ),
+    )
+
+    @extend_schema_field(drf_serializers.ChoiceField(choices=EMAIL_VERIFICATION_MODES))
+    def get_email_confirmation_mode(self, instance) -> str:
+        return email_confirmation_setting.mode_for(instance)
+
+    @extend_schema_field(drf_serializers.ChoiceField(choices=email_confirmation_setting.SOURCES))
+    def get_email_confirmation_source(self, instance) -> str:
+        return email_confirmation_setting.source_for(instance)
 
     def __init__(self, *args, **kwargs):
         # The stored row, so validate() judges the state a partial PATCH would
@@ -179,6 +214,9 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         # kwarg is required for a write: without it validate() would compare
         # against nothing and pass, so the view always supplies it.
         self.current = kwargs.pop("current", None)
+        # Who is changing the settings. Without one, turning email confirmation
+        # on is refused.
+        self.actor = kwargs.pop("actor", None)
         super().__init__(*args, **kwargs)
 
     def to_representation(self, instance):
@@ -187,7 +225,19 @@ class SiteSettingSerializer(drf_serializers.Serializer):
         # false here would show the switch as off (#1128).
         data = super().to_representation(instance)
         data["maintenance_mode"] = instance.maintenance_in_effect()
+        # The value in effect, for the same reason (#3647). Judged from the row
+        # itself, not from what this request read before a PATCH changed it.
+        data["require_email_confirmation"] = data["email_confirmation_mode"] == MANDATORY
         return data
+
+    def validate_require_email_confirmation(self, value):
+        if self.current is None:
+            # Fail closed, as in validate() below.
+            raise drf_serializers.ValidationError("Site settings could not be validated.")
+        refusal = email_confirmation_setting.change_refusal(self.actor, value, self.current)
+        if refusal:
+            raise drf_serializers.ValidationError(refusal)
+        return value
 
     def validate_docs_base_url(self, value):
         # Validated here, at the API boundary, with the same rule the model
@@ -809,7 +859,9 @@ class AdminCreateUserSerializer(drf_serializers.Serializer):
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
             raise drf_serializers.ValidationError("A user with that email already exists.")
-        if email_collides_with_identifier(value):
+        # The registration rule, which also counts an address another account
+        # has confirmed. The view holds the address lock while this runs.
+        if registration_email_in_use(value):
             raise drf_serializers.ValidationError(
                 "That email address is already another user's username or email."
             )
@@ -996,7 +1048,9 @@ class AdminSettingsView(APIView):
         # on a first-boot instance where the row is absent, and the stored
         # state the serializer validates the merged PATCH against (#1572).
         stored = SiteSetting.get()
-        serializer = SiteSettingSerializer(data=request.data, partial=True, current=stored)
+        serializer = SiteSettingSerializer(
+            data=request.data, partial=True, current=stored, actor=request.user
+        )
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1053,6 +1107,20 @@ class AdminSettingsView(APIView):
                     setattr(setting, field, validated[field])
                     update_fields.append(field)
 
+            # Asked again of the locked row: another request may have changed the
+            # setting since the serializer judged it (#3647).
+            if "require_email_confirmation" in validated:
+                value = validated["require_email_confirmation"]
+                refusal = email_confirmation_setting.change_refusal(request.user, value, setting)
+                if refusal:
+                    return Response(
+                        {"require_email_confirmation": [refusal]},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if email_confirmation_setting.should_store(value, setting):
+                    setting.require_email_confirmation = value
+                    update_fields.append("require_email_confirmation")
+
             # Off cancels a scheduled window too, active or future (#1128).
             if validated.get("maintenance_mode") is False:
                 update_fields = list(dict.fromkeys(update_fields + setting.end_maintenance()))
@@ -1098,6 +1166,178 @@ class AdminSettingsView(APIView):
                 )
 
         return Response(SiteSettingSerializer(setting).data)
+
+
+class AdminEmailConfirmationView(APIView):
+    """GET /api/v1/admin/settings/email-confirmation/ — what turning the setting on would do (#3647).
+
+    Everything the settings page shows next to "Require email confirmation":
+    whether the caller may turn it on, and how many active accounts would have
+    to confirm an address first. Kept apart from ``GET /admin/settings/`` because
+    of the counts, which that endpoint's other readers don't need. The counts say
+    how many accounts, never which.
+    """
+
+    permission_classes = _ADMIN_PERMISSIONS
+
+    @extend_schema(
+        operation_id="api_v1_admin_settings_email_confirmation_retrieve",
+        responses=inline_serializer(
+            name="AdminEmailConfirmationStatus",
+            fields={
+                "own_email_confirmed": drf_serializers.BooleanField(
+                    help_text="Whether the caller's own account email is confirmed.",
+                ),
+                "mail_available": drf_serializers.BooleanField(
+                    help_text="Whether email is set up. The mail server is not contacted.",
+                ),
+                "link_requested": drf_serializers.BooleanField(
+                    help_text=(
+                        "Whether opening the link the caller asked for will turn the setting on."
+                    ),
+                ),
+                "unconfirmed_active_users": drf_serializers.IntegerField(
+                    help_text="Active accounts with an address that is not confirmed.",
+                ),
+                "unconfirmed_site_admins": drf_serializers.IntegerField(
+                    help_text="The site admins among unconfirmed_active_users.",
+                ),
+                "active_users_without_email": drf_serializers.IntegerField(
+                    help_text="Active accounts with no address, counted apart.",
+                ),
+                "blocked_reason": drf_serializers.ChoiceField(
+                    choices=list(email_confirmation_setting.BLOCKED_MESSAGES),
+                    allow_null=True,
+                    help_text="Why the caller can't turn the setting on now, or null.",
+                ),
+            },
+        ),
+    )
+    def get(self, request):
+        own_confirmed = account_email_is_confirmed(request.user)
+        return Response({
+            "own_email_confirmed": own_confirmed,
+            "mail_available": account_mail_available(),
+            "link_requested": not own_confirmed
+            and email_confirmation_setting.link_requested_by(request.user, SiteSetting.get()),
+            **email_confirmation_setting.confirmation_counts(),
+            "blocked_reason": email_confirmation_setting.blocked_reason(request.user),
+        })
+
+
+# ``code`` values of the send-link endpoint, with the text for each.
+LINK_ALREADY_CONFIRMED = "already_confirmed"
+LINK_NO_EMAIL = "no_email"
+LINK_MAIL_UNAVAILABLE = "mail_unavailable"
+LINK_EMAIL_IN_USE = "email_in_use"
+LINK_COOLDOWN = "cooldown"
+LINK_SEND_FAILED = "send_failed"
+CONFIRMATION_LINK_DETAILS = {
+    LINK_ALREADY_CONFIRMED: "Your email address is already confirmed.",
+    LINK_NO_EMAIL: "Your account has no email address. Add one in your profile first.",
+    LINK_MAIL_UNAVAILABLE: "Visiban can't send email yet. Set up email first.",
+    LINK_EMAIL_IN_USE: "Another account has confirmed this email address.",
+    LINK_COOLDOWN: "A link was sent a short while ago. Wait a few minutes, then try again.",
+    LINK_SEND_FAILED: "The confirmation link could not be sent. Check the email settings.",
+}
+
+
+def _confirmation_link_refusal(code, http_status, **kwargs) -> Response:
+    return Response(
+        {"code": code, "detail": CONFIRMATION_LINK_DETAILS[code]}, status=http_status, **kwargs
+    )
+
+
+class AdminEmailConfirmationLinkView(APIView):
+    """POST /api/v1/admin/settings/email-confirmation/send-link/ — confirm the caller's own address (#3647).
+
+    The first admin of an install is created on the server and is never mailed a
+    link, so there has to be a way to ask for one. While nobody has decided the
+    setting, asking also records the caller, and opening the link turns the
+    setting on (``email_confirmation_setting.turn_on_after_link``): it proves that
+    mail arrives. Once the setting has been decided the link only confirms the
+    address.
+
+    The address is always the caller's own account email, never taken from the
+    request, so this cannot be pointed at another inbox. Interactive session
+    only, like the other endpoints that mail a link for an account's address.
+    """
+
+    permission_classes = _ADMIN_PERMISSIONS
+
+    @extend_schema(
+        operation_id="api_v1_admin_settings_email_confirmation_send_link",
+        request=None,
+        # Session only: advertise the cookie scheme, not tokenAuth.
+        auth=[{"cookieAuth": []}],
+        responses={
+            200: inline_serializer(
+                name="AdminEmailConfirmationLinkSent",
+                fields={
+                    "detail": drf_serializers.CharField(),
+                    "turns_on_setting": drf_serializers.BooleanField(
+                        help_text="Whether opening the link turns the setting on.",
+                    ),
+                },
+            ),
+            403: OpenApiResponse(
+                description="Not a site admin, or authenticated with a token rather than an interactive session."
+            ),
+            (409, "application/json"): inline_serializer(
+                name="AdminEmailConfirmationLinkRefusal",
+                fields={
+                    "code": drf_serializers.CharField(
+                        help_text="One of: " + ", ".join(CONFIRMATION_LINK_DETAILS) + ".",
+                    ),
+                    "detail": drf_serializers.CharField(),
+                },
+            ),
+            429: OpenApiResponse(
+                description="A link was sent a short while ago. Retry-After holds the seconds to wait."
+            ),
+            502: OpenApiResponse(description="The mail server did not accept the message."),
+        },
+    )
+    def post(self, request):
+        if not credentials.request_is_interactive_session(request):
+            return Response(
+                {"detail": "Sending a confirmation link is available from an interactive session only."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        user = request.user
+        if account_email_is_confirmed(user):
+            return _confirmation_link_refusal(LINK_ALREADY_CONFIRMED, status.HTTP_409_CONFLICT)
+        if not (user.email or "").strip():
+            return _confirmation_link_refusal(LINK_NO_EMAIL, status.HTTP_409_CONFLICT)
+        if not account_mail_available():
+            return _confirmation_link_refusal(LINK_MAIL_UNAVAILABLE, status.HTTP_409_CONFLICT)
+        address = account_address(user)
+        if address is None or confirmed_elsewhere(address):
+            # The link could not be used, so it isn't sent.
+            return _confirmation_link_refusal(LINK_EMAIL_IN_USE, status.HTTP_409_CONFLICT)
+        wait = claim_admin_link(address.email)
+        if wait:
+            return _confirmation_link_refusal(
+                LINK_COOLDOWN, status.HTTP_429_TOO_MANY_REQUESTS, headers={"Retry-After": str(wait)}
+            )
+        # Before the mail goes out, so a link opened at once finds the request.
+        previous = email_confirmation_setting.recorded_link_request()
+        turns_on = email_confirmation_setting.record_link_request(user)
+        try:
+            with account_mail_timeout(getattr(settings, "NOTIFICATION_EMAIL_TIMEOUT", 10)):
+                send_link(request, address)
+        except Exception as exc:  # noqa: BLE001 - answered with a fixed message
+            # Only the class: a mail server's reply can hold protocol lines.
+            logger.warning(
+                "email_confirmation.link_failed user_id=%s exc=%s", user.pk, type(exc).__name__
+            )
+            if turns_on:
+                email_confirmation_setting.withdraw_link_request(user, previous)
+            return _confirmation_link_refusal(LINK_SEND_FAILED, status.HTTP_502_BAD_GATEWAY)
+        return Response({
+            "detail": "We sent a confirmation link to your email address.",
+            "turns_on_setting": turns_on,
+        })
 
 
 class AdminActionLogView(APIView):
@@ -1798,6 +2038,11 @@ def demotion_refusal(target, actor):
     return None
 
 
+REACTIVATION_RETRY_MESSAGE = (
+    "This account was changed by another request, so it was not reactivated. Try again."
+)
+
+
 class AdminUserDetailView(APIView):
     """PATCH /api/admin/users/{id}/ — update is_active, is_site_admin, must_change_password."""
     permission_classes = _ADMIN_PERMISSIONS
@@ -1879,6 +2124,10 @@ class AdminUserDetailView(APIView):
             deactivating = validated.get("is_active") is False
             demoting = validated.get("is_site_admin") is False
             with transaction.atomic():
+                if validated.get("is_active") is True:
+                    # Before any row lock (see ``signup_lock``), so the names
+                    # come from the unlocked read; compared again below.
+                    lock_signup_email(target.email, target.username)
                 if deactivating or demoting:
                     # The guards above ran on unlocked reads. Lock the target,
                     # the actor and every active administrator first, in pk
@@ -1929,6 +2178,21 @@ class AdminUserDetailView(APIView):
                     )
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
+                if validated.get("is_active") is True and not locked.is_active:
+                    if (locked.email, locked.username) != (target.email, target.username):
+                        return Response(
+                            {"detail": REACTIVATION_RETRY_MESSAGE, "code": "account_changed"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    conflict = reactivation_conflict(locked)
+                    if conflict is not None:
+                        return Response(
+                            {
+                                "detail": reactivation_conflict_message(conflict),
+                                "code": "email_in_use",
+                            },
+                            status=status.HTTP_409_CONFLICT,
+                        )
                 # All-content access reads and writes every board and group,
                 # which is far more than the admin panel gives. A site admin
                 # who could set it would hold that access at will, on their own

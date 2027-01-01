@@ -11,6 +11,7 @@ import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Column, User } from '../types'
 import { updateQuietDefaultsPrefs } from '../api/auth'
 import { getLensConnection } from '../api/gitLens'
+import { serializeLaneFilterParam, withLaneItems } from '../utils/laneFilter'
 import { OPEN_ADVANCED_FILTERS_EVENT, TOGGLE_COLUMN_RULES_EVENT, useAdvancedFiltersBoardId, useColumnRulesSwitchSnapshot } from '../utils/columnRulesSwitchStore'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -90,8 +91,12 @@ vi.mock('../components/Board/AnalyticsView', () => ({
 }))
 // SwimlaneRow double: exposes the card set BoardView hands the grid ("none" when nothing filters).
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, filteredCardIds }: { swimlane: { id: number }; filteredCardIds: Set<number> | null }) => (
-    <div data-testid={`swim-${swimlane.id}`} data-filtered={filteredCardIds ? [...filteredCardIds].sort((x, y) => x - y).join(',') : 'none'} />
+  default: ({ swimlane, filteredCardIds, collapsed, onToggleCollapse }: { swimlane: { id: number }; filteredCardIds: Set<number> | null; collapsed: boolean; onToggleCollapse: () => void }) => (
+    <div data-testid={`swim-${swimlane.id}`} data-collapsed={String(collapsed)} data-filtered={filteredCardIds ? [...filteredCardIds].sort((x, y) => x - y).join(',') : 'none'}>
+      <button onClick={onToggleCollapse}>{`Toggle lane ${swimlane.id}`}</button>
+      {/* One cell per lane, so the reveal of a column filter's first match (#3652) has a card to find. */}
+      <div data-board-cell>{!collapsed && filteredCardIds && [...filteredCardIds].map((id) => <div key={id} data-card-id={id} />)}</div>
+    </div>
   ),
 }))
 // FilterPanel double: exposes the open request BoardView sends it (the "Matching any" chip's path). A test that
@@ -116,7 +121,12 @@ vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn().mockResolvedValue(
 vi.mock('../components/Board/Lens/LensView', () => ({ default: () => <div data-testid="lens-view" /> }))
 vi.mock('../components/Board/Lens/LensToolbar', () => ({ default: () => null }))
 vi.mock('../components/Board/ChildrenModeView', () => ({ default: () => <div data-testid="children-mode-stub" /> }))
-vi.mock('../components/Board/DimensionMatrixView', () => ({ default: () => <div data-testid="matrix-stub" /> }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: ({ ignoredFilters }: { ignoredFilters?: string[] }) => <div data-testid="matrix-stub">{ignoredFilters?.join(', ')}</div>,
+}))
+vi.mock('../components/Board/RelationsView', () => ({
+  default: ({ ignoredNote }: { ignoredNote: string | null }) => <div data-testid="relations-stub">{ignoredNote}</div>,
+}))
 vi.mock('../api/auth', async (orig) => ({
   ...(await orig<typeof import('../api/auth')>()),
   updateQuietDefaultsPrefs: vi.fn(),
@@ -347,6 +357,21 @@ describe('BoardView — column stale quick filter (#3174)', () => {
     expect(shownSet()).toBe('none')
   })
 
+  it('shows a hidden lane while it holds a stale match, and hides it again on clear (#3652)', async () => {
+    localStorage.setItem('board:1:view-prefs', JSON.stringify({ hiddenSwimlaneIds: [21] }))
+    const lane = makeBoard().swimlanes[0]
+    const user = userEvent.setup()
+    renderBoard({
+      swimlanes: [lane, { ...lane, id: 21, uid: 'laneuid00021', name: 'Customer B', position: 1 }],
+      cards: CARDS.map((c) => (c.id === 1 ? { ...c, swimlane: 21 } : c)),
+    })
+    expect(screen.queryByTestId('swim-21')).toBeNull()
+    await user.click(countButton('Col 10'))
+    expect(screen.getByTestId('swim-21')).toHaveAttribute('data-filtered', '1,2')
+    await user.click(screen.getByRole('button', { name: 'Clear filter: stale cards in Col 10' }))
+    expect(screen.queryByTestId('swim-21')).toBeNull()
+  })
+
   it('drops the quick filter when its column no longer exists, and does not bring it back', async () => {
     const user = userEvent.setup()
     const view = renderBoard()
@@ -381,6 +406,195 @@ describe('BoardView — column stale quick filter (#3174)', () => {
     expect(screen.getByTestId('column-stale-chip')).toBeInTheDocument()
     expect(shownSet()).toBe('1,2')
   })
+})
+
+// #3652: Col 10 needs a number on 'Amount'. Cards 1 and 3 have none; card 2 does. Card 4 is in Col 11.
+const AMOUNT = { id: 1, uid: 'amt', name: 'Amount', field_type: 'number', field_set: null, choices: [], position: 0 } as never
+const RULE = { entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: 'amt', field_set_uid: null, operator: 'gt', operand: '5', position: 0 }] } as Partial<Column>
+const ENTRY_COLUMNS: Column[] = [col(10, 0, { ...RULE, staleness_threshold_days: 14, staleness_source: 'column' }), col(11, 1)]
+const filled = (c: ReturnType<typeof card>, value: string) => ({ ...c, custom_field_values: [{ field_definition: 1, value }] }) as typeof c
+const ENTRY_CARDS = [card(1, 10, true), filled(card(2, 10, true), '10'), card(3, 10, false), card(4, 11, true)]
+const entryBoard = (cards = ENTRY_CARDS, columns = ENTRY_COLUMNS) => makeBoard({ columns, cards, custom_field_definitions: [AMOUNT] })
+const marker = (n = '2 cards in Col 10 don\'t meet entry requirements. Show them') => screen.getByRole('button', { name: n })
+
+function renderEntry(board = entryBoard()) {
+  mockBoardContextValue = defaultContext({ board })
+  return render(<BoardView />)
+}
+
+describe('BoardView — column unmet-entry quick filter (#3652)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  it('shows only that column\'s unmet cards, hidden ones included, with a chip and "Your view"; clears by chip, Escape and a second select', async () => {
+    mockSearchParams = new URLSearchParams('show=overdue')
+    const user = userEvent.setup()
+    renderEntry()
+    expect(shownSet()).toBe('')
+    await user.click(marker())
+    expect(shownSet()).toBe('1,3')
+    expect(screen.getByTestId('column-entry-chip')).toHaveTextContent('Unmet entry in Col 10')
+    expect(marker()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('your-view-reasons')).toHaveTextContent('Unmet entry in Col 10')
+    await user.click(screen.getByRole('button', { name: 'Clear filter: unmet entry in Col 10' }))
+    expect(shownSet()).toBe('')
+    await user.click(marker())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+    await user.click(marker())
+    await user.click(marker())
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+  })
+
+  it('"Your view" clear also clears the column filter', async () => {
+    const user = userEvent.setup()
+    renderEntry()
+    await user.click(marker())
+    await user.click(screen.getByTestId('your-view').querySelector('button')!)
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+  })
+
+  it('keeps one column filter at a time, both ways', async () => {
+    const user = userEvent.setup()
+    renderEntry()
+    await user.click(countButton('Col 10'))
+    await user.click(marker())
+    expect(screen.queryByTestId('column-stale-chip')).toBeNull()
+    expect(shownSet()).toBe('1,3')
+    await user.click(countButton('Col 10'))
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+    expect(shownSet()).toBe('1,2')
+  })
+
+  it('clears itself when the last unmet card is fixed, and stays cleared', async () => {
+    const user = userEvent.setup()
+    const view = renderEntry()
+    await user.click(marker())
+    mockBoardContextValue = defaultContext({ board: entryBoard(ENTRY_CARDS.map((c) => (c.column === 10 ? filled(c, '10') : c))) })
+    view.rerender(<BoardView />)
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+    expect(shownSet()).toBe('none')
+    mockBoardContextValue = defaultContext({ board: entryBoard() })
+    view.rerender(<BoardView />)
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+  })
+
+  it('goes with its column', async () => {
+    const user = userEvent.setup()
+    const view = renderEntry()
+    await user.click(marker())
+    mockBoardContextValue = defaultContext({ board: entryBoard([ENTRY_CARDS[3]], [ENTRY_COLUMNS[1]]) })
+    view.rerender(<BoardView />)
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+    expect(shownSet()).toBe('none')
+  })
+
+  it.each([
+    ['Matrix', 'layout=matrix', 'matrix-stub'],
+    ['Children', 'show=children', 'children-mode-stub'],
+  ])('is held over %s and returns with Cards', async (_name, search, stub) => {
+    const user = userEvent.setup()
+    renderEntry(makeBoard({ columns: ENTRY_COLUMNS, cards: ENTRY_CARDS, cards_can_have_children: true, custom_field_definitions: [AMOUNT, { id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 1 }] as never }))
+    await user.click(marker())
+    act(() => navigateTo(search))
+    expect(await screen.findByTestId(stub)).toBeInTheDocument()
+    expect(screen.queryByTestId('column-entry-chip')).toBeNull()
+    act(() => navigateTo(''))
+    await waitFor(() => expect(screen.getByTestId('swim-20')).toBeInTheDocument())
+    expect(screen.getByTestId('column-entry-chip')).toBeInTheDocument()
+    expect(shownSet()).toBe('1,3')
+  })
+
+  it.each([
+    ['entry', () => marker()],
+    ['stale', () => countButton('Col 10')],
+  ])('the %s filter expands the first match\'s collapsed lane and scrolls the card into view', async (_kind, button) => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      // A lane the board stores as collapsed starts collapsed.
+      const base = entryBoard()
+      const user = userEvent.setup()
+      renderEntry({ ...base, swimlanes: [{ ...base.swimlanes[0], is_collapsed: true }] })
+      await waitFor(() => expect(screen.getByTestId('swim-20')).toHaveAttribute('data-collapsed', 'true'))
+      await user.click(button())
+      await waitFor(() => expect(screen.getByTestId('swim-20')).toHaveAttribute('data-collapsed', 'false'))
+      expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it.each([
+    ['Children', 'show=children', 'children-ignored-filters'],
+    ['Matrix', 'layout=matrix', 'matrix-stub'],
+    ['Relations', 'layout=relations', 'relations-stub'],
+  ])('%s view says the unmet filter is not applied', async (_name, search, note) => {
+    const user = userEvent.setup()
+    renderEntry(makeBoard({ columns: ENTRY_COLUMNS, cards: ENTRY_CARDS, cards_can_have_children: true, custom_field_definitions: [AMOUNT, { id: 7, uid: 'cfu7', name: 'Review', field_type: 'dropdown', is_dimension: true, choices: [], position: 1 }] as never }))
+    await user.click(marker())
+    act(() => navigateTo(search))
+    await waitFor(() => expect(screen.getByTestId(note)).toHaveTextContent('unmet entry in Col 10'))
+  })
+
+  // Every match (cards 1 and 3) sits in lane 21, which the board is not drawing open.
+  const twoLaneBoard = () => {
+    const base = entryBoard(ENTRY_CARDS.map((c) => (c.column === 10 && c.id !== 2 ? { ...c, swimlane: 21 } : c)))
+    return { ...base, swimlanes: [base.swimlanes[0], { ...base.swimlanes[0], id: 21, uid: 'laneuid00021', name: 'Customer B', position: 1 }] }
+  }
+  const PREFS_KEY = 'board:1:view-prefs'
+  const savedLanes = () => JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as { hiddenSwimlaneIds?: number[]; collapsedSwimlaneIds?: number[] }
+  const lane21 = () => screen.queryByTestId('swim-21')
+
+  it.each([
+    ['View', () => localStorage.setItem(PREFS_KEY, JSON.stringify({ hiddenSwimlaneIds: [21] }))],
+    ['the swimlane filter', () => { mockSearchParams = new URLSearchParams({ f_lanes: serializeLaneFilterParam(withLaneItems(undefined, [{ kind: 'rule', id: 1, join: 'and', field: 'lane', op: 'is', value: '20' }]))! }) }],
+  ])('shows a lane hidden by %s while it holds a match, and hides it again on clear', async (_by, hide) => {
+    hide()
+    const user = userEvent.setup()
+    renderEntry(twoLaneBoard())
+    expect(lane21()).toBeNull()
+    const before = savedLanes().hiddenSwimlaneIds
+    await user.click(marker())
+    expect(lane21()).toHaveAttribute('data-filtered', '1,3')
+    await user.click(marker())
+    expect(lane21()).toBeNull()
+    expect(savedLanes().hiddenSwimlaneIds).toEqual(before)
+  })
+
+  it('under Focus opens the lane holding the matches, keeps focus, and closes it again on clear', async () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ collapsedSwimlaneIds: [21] }))
+    mockSearchParams = new URLSearchParams('focus=20')
+    const user = userEvent.setup()
+    renderEntry(twoLaneBoard())
+    expect(lane21()).toHaveAttribute('data-collapsed', 'true')
+    await user.click(marker())
+    expect(lane21()).toHaveAttribute('data-collapsed', 'false')
+    expect(screen.getByRole('button', { name: /exit focus|all lanes/i })).toBeInTheDocument()
+    expect(savedLanes().collapsedSwimlaneIds).toEqual([21])
+    // The viewer can still close and reopen it, without touching the saved state.
+    await user.click(screen.getByRole('button', { name: 'Toggle lane 21' }))
+    expect(lane21()).toHaveAttribute('data-collapsed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Toggle lane 21' }))
+    expect(lane21()).toHaveAttribute('data-collapsed', 'false')
+    expect(savedLanes().collapsedSwimlaneIds).toEqual([21])
+    await user.click(marker())
+    expect(lane21()).toHaveAttribute('data-collapsed', 'true')
+  })
+
+  it('the column header "+" opens a collapsed lane', async () => {
+    const base = entryBoard()
+    const user = userEvent.setup()
+    renderEntry({ ...base, swimlanes: [{ ...base.swimlanes[0], is_collapsed: true }] })
+    await waitFor(() => expect(screen.getByTestId('swim-20')).toHaveAttribute('data-collapsed', 'true'))
+    await user.click(screen.getByRole('button', { name: 'Add card to Col 10' }))
+    expect(screen.getByTestId('swim-20')).toHaveAttribute('data-collapsed', 'false')
+  })
+
 })
 
 function SwitchProbe() {

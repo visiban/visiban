@@ -1,6 +1,6 @@
 """Pin the documented anonymous-request contract (#1771, docs: #1745).
 
-``docs/api/authentication.md`` promises that an unauthenticated request gets
+``docs/api/index.md`` promises that an unauthenticated request gets
 ``401`` with ``WWW-Authenticate: Token``. DRF only emits 401 (rather than 403)
 when the *first* authentication class returns an ``authenticate_header``;
 ``PATAuthentication`` is first in ``DEFAULT_AUTHENTICATION_CLASSES`` for exactly

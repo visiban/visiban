@@ -18,7 +18,7 @@
 # Additive for API clients: one new optional field on both definition
 # serializers, defaulting to {} — every existing choice renders with its
 # automatic (hash) dot exactly as before. ``choices`` stays a plain string list
-# (docs/api/boards.md#choice-colors).
+# (docs/api/board-custom-fields.md#choice-colors).
 
 from django.db import migrations, models
 

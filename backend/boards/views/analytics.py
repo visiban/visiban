@@ -3758,7 +3758,7 @@ class BoardAnalyticsMixin:
             # total order, and bulk moves and imports write many rows at the
             # same instant. Served by movement_board_moved_id_idx, which carries
             # the tie-break, so the plan stays a plain index scan with its early
-            # exit (docs/development/nightly-load-test.md, "Movements history
+            # exit (docs/development/nightly-load-test-query-plans.md, "Movements history
             # plans"). The enterprise export hook below receives this queryset.
             .order_by("-moved_at", "-id")
         )

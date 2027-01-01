@@ -74,7 +74,7 @@ Column objects returned by all endpoints include the following fields:
 
 > When `allow_card_creation` is `false`, posting a new card to that column returns `400 Bad Request` with `{"column": "Card creation is not allowed in this column."}`.
 >
-> WIP and weight limits are enforced when `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board. A card move, create, or restore into an over-limit column (or a PATCH raising a card's `weight` past the weight limit) returns `409 Conflict`; see the move endpoint in the [Cards API](cards.md) for the full error schema and the `?force=true` admin override. When enforcement is disabled, limits are displayed but not enforced.
+> WIP and weight limits are enforced when `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board. A card move, create, or restore into an over-limit column (or a PATCH raising a card's `weight` past the weight limit) returns `409 Conflict`; see the move endpoint in the [Cards API](cards.md) for the full error schema and the `?force=true` admin override. [Taking back your own move](card-moves.md#taking-back-a-move) is not checked (since 1.3). When enforcement is disabled, limits are displayed but not enforced.
 >
 > *(1.3+)* A column `wip_limit` of `0` is never a limit: a REST write of `0` or a negative value is stored as `null` (JSON import converts `0` the same way and rejects a negative with `400`), and a `0` stored before 1.3 is not enforced.
 >
@@ -114,7 +114,7 @@ Column objects returned by all endpoints include the following fields:
 ### `PUT /api/v1/boards/{id}/columns/{col_id}/` / `PATCH /api/v1/boards/{id}/columns/{col_id}/`
 Update a column. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), `policy` (object or `null`, since 1.3), `staleness_threshold_days` (integer or `null`, since 1.3), `never_stale` (boolean, since 1.3), `last_sub_column_is_work` (boolean, since 1.3), `class_wip_limits` (object or `null`, since 1.3)
+**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean), and, since 1.3, `policy` (object or `null`), `staleness_threshold_days` (integer or `null`), `never_stale` (boolean), `last_sub_column_is_work` (boolean), `class_wip_limits` (object or `null`)
 
 `PUT` and `PATCH` are both accepted. `PATCH` changes only the fields you send.
 
@@ -169,7 +169,7 @@ A board can name one of its dropdown card fields as its class of service ([`clas
 
 - **What is counted:** the active cards in the column, in every swimlane, whose value for that field is the class. A card with no class is never counted and never refused.
 - **As well as `wip_limit`, never instead of it.** An Expedite card is refused by a full column even when its class has room.
-- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
+- **How strict it is** follows the board: with `enforce_wip_limits` on the write is refused and a board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13)) can override it, with `enforce_wip_hard` on nobody can, and with both off the limit is shown and not enforced. [Taking back your own move](card-moves.md#taking-back-a-move) is not checked. The refusal bodies are in the [Cards API](card-moves.md#class-limits).
 - **`field`** must be the board's current `class_of_service_field`, and each key of `limits` one of its choices, spelled exactly. The limits apply only while `field` is the board's class field: after the board names another field they are inactive, and they apply again if it names this one again. An inactive value still reads back, and sending it back unchanged is accepted.
 - **Values** are whole numbers. `null`, `0` or a negative number means no limit for that class and is not stored, and a value with no limits left is stored as `null`. Anything else is a `400` keyed `class_wip_limits`.
 - **Renaming a class** with [`choice_renames`](board-custom-fields.md#renaming-a-dimensions-choice) moves its limit to the new name. Removing a choice removes its limit, and so does changing the field away from `dropdown`. Each changed column gets a `column.updated` event.
@@ -219,12 +219,12 @@ Delete a column. Requires board admin.
 
 Since 1.2, if cards keep being created in, or moved into, the column during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry. A create or move targeting the column mid-delete waits for the delete, then returns `404`.
 
-*(1.3+)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. *(1.3+)* Deleting any column of a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children view drops the column. See [WebSockets](websockets.md).
+*(1.3+)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. Deleting any column of a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children view drops the column. See [WebSockets](websockets.md).
 
 ### `POST /api/v1/boards/{id}/columns/reorder/`
 Reorder columns. Requires board admin.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. Since 1.2 an entry beyond the 64-bit integer range is a `400`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and an entry beyond the 64-bit integer range is a `400`.
 
 Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
@@ -235,7 +235,7 @@ rule as checklist-item reorder.)*
 
 *(1.3+)* A reorder also releases each [planned child](../features/child-cards.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.
 
-*(1.3+)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column. A reorder that keeps the first column sends no listed ids. *(1.3+)* Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there). This way Children view shows the new order. See [WebSockets](websockets.md).
+*(1.3+)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column. A reorder that keeps the first column sends no listed ids. Any reorder of a child board's columns sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it (none when the frame above already went there). This way Children view shows the new order. See [WebSockets](websockets.md).
 
 ---
 

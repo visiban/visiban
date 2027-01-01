@@ -10,7 +10,7 @@ To delete one, use the **Saved** dropdown in the filter bar.
 
 Presets are stored server-side, so they follow you across devices and browsers.
 
-**By the numbers:** a preset captures search text, assignee, labels, priority, due-date selection, custom-field filters (1.3+: including each field's operator, see [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators)), (1.3+) the **Match filters with** And / Or setting ([Match all or any](filter-sharing.md#match-all-or-any)), (1.3+) the Label filter's **All / Any** choice ([Labels: all or any](filter-sharing.md#labels-all-or-any)), (1.3+) [lane filters](lane-filters.md#lane-filters), and (1.3+) [sub-column and column-check filters](sub-columns.md#filtering-by-sub-column-and-track-state). Presets are private to you, and every board role, including Viewer, can create, load, and delete their own.
+**By the numbers:** a preset captures search text, assignee, labels, priority, due-date selection, and custom-field filters. From 1.3 it also captures each field's operator (see [Number filter operators](custom-fields.md#number-filter-operators) and [Filter operators](custom-fields.md#filter-operators)), the **Match filters with** And / Or setting ([Match all or any](filter-sharing.md#match-all-or-any)), the Label filter's **All / Any** choice ([Labels: all or any](filter-sharing.md#labels-all-or-any)), [lane filters](lane-filters.md#lane-filters), and [sub-column and column-check filters](sub-columns.md#filtering-by-sub-column-and-track-state). Presets are private to you, and every board role, including Viewer, can create, load, and delete their own.
 
 ## Saving a filter
 

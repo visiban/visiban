@@ -11,6 +11,7 @@ from unittest import mock
 from pathlib import Path
 
 import jsonschema
+import pytest
 from django.conf import settings
 from django.db import connection
 from django.test import TestCase
@@ -105,6 +106,7 @@ class FlowFixture(TestCase):
 
 
 class DefinitionTests(TestCase):
+    @pytest.mark.repo_files
     def test_docs_quote_every_definition_verbatim(self):
         """ADR "Changes handed to #448" item 11: the record, the docs and the API say one thing."""
         docs = Path(settings.BASE_DIR).parent / "docs"

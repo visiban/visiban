@@ -99,6 +99,11 @@
    "key": "REMOVED_PARAMETER GET /api/v1/groups/{id}/subgroups/ query:ordering",
    "issue": "#1757",
    "reason": "documentation correction, no runtime change: the schema listed ?ordering= on a non-list action that never applies OrderingFilter to the rows it returns (it runs at most on get_object()'s single-row lookup), so the parameter never changed the response; drop at the next baseline roll"
+  },
+  {
+   "key": "REMOVED_RESPONSE_FIELD POST /api/v1/auth/registration/ response 201 application/json .key",
+   "issue": "#3647",
+   "reason": "documentation correction, no runtime change: registration has always answered {key} or, when email confirmation is required, {detail}. The schema showed only the body of the mode it was generated under; it now lists both, as a oneOf, because the mode can change while the server runs; drop at the next baseline roll"
   }
  ]
 }

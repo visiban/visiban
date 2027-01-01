@@ -3,7 +3,7 @@ from .views import (
     AuthProvidersView, ChangePasswordView, ChooseUsernameView,
     ConnectedAccountDetailView, ConnectedAccountStartView, ConnectedAccountsView, CurrentUserView,
     NoticeDismissView,
-    ProviderReauthStartView,
+    ProviderReauthStartView, ProviderSignInStartView,
     PendingConnectView, PendingEmailResendView, PendingEmailView,
     PersonalAccessTokenDeleteView, PersonalAccessTokenListCreateView, PersonalAccessTokenPolicyView,
     SiteConfigView, SocialSignupView, UserSearchView, WSTicketView,
@@ -11,6 +11,7 @@ from .views import (
 from .admin_views import (
     AdminActionLogView, AdminLegacyTokenListView, AdminLegacyTokenRevokeView, AdminSettingsView, AdminUsersView, AdminUserDetailView,
     AdminEmailSettingsView, AdminEmailTestView,
+    AdminEmailConfirmationLinkView, AdminEmailConfirmationView,
     AdminInviteLinkListCreateView,
     AdminInviteLinkSendView,
     AdminInviteLinkRevokeView,
@@ -21,6 +22,11 @@ from .admin_views import (
 
 urlpatterns = [
     path("auth/providers/", AuthProvidersView.as_view()),
+    # #3655: start signing in with a provider; the SPA navigates to the answer.
+    re_path(
+        r"^auth/providers/(?P<provider>[a-z0-9_-]{1,64})/login/$",
+        ProviderSignInStartView.as_view(),
+    ),
     path("auth/site-config/", SiteConfigView.as_view()),
     path("auth/change-password/", ChangePasswordView.as_view()),
     path("auth/choose-username/", ChooseUsernameView.as_view()),
@@ -57,6 +63,10 @@ urlpatterns = [
     path("users/", UserSearchView.as_view()),
     # Admin API — all gated by IsSiteAdmin
     path("admin/settings/", AdminSettingsView.as_view()),
+    # #3647: what turning "Require email confirmation" on would do, and the
+    # link that confirms the caller's own address.
+    path("admin/settings/email-confirmation/", AdminEmailConfirmationView.as_view()),
+    path("admin/settings/email-confirmation/send-link/", AdminEmailConfirmationLinkView.as_view()),
     path("admin/email-settings/", AdminEmailSettingsView.as_view()),
     path("admin/email-settings/test/", AdminEmailTestView.as_view()),
     path("admin/action-log/", AdminActionLogView.as_view()),

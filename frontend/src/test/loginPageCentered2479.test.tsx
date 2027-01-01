@@ -11,6 +11,7 @@ vi.mock('../api/auth', () => ({
   getCurrentUser: vi.fn(),
   getAuthProviders: vi.fn(),
   getSiteConfig: vi.fn(),
+  startProviderSignIn: vi.fn(),
 }))
 
 import { getAuthProviders, getSiteConfig } from '../api/auth'
@@ -83,10 +84,10 @@ describe('LoginPage on the Centered layout (#2479)', () => {
   it('puts only the enabled providers above an "or" divider, OIDC first with its configured name', async () => {
     mockProviders.mockResolvedValue({ google: true, github: false, gitlab: true, oidc: true, oidc_name: 'Keycloak' })
     renderAt()
-    const keycloak = await screen.findByRole('link', { name: 'Continue with Keycloak' })
-    const links = screen.getAllByRole('link').map((a) => a.textContent)
-    expect(links).toEqual(['Continue with Keycloak', 'Continue with Google', 'Continue with GitLab'])
-    expect(screen.queryByRole('link', { name: /GitHub/ })).toBeNull()
+    const keycloak = await screen.findByRole('button', { name: 'Continue with Keycloak' })
+    const buttons = screen.getAllByRole('button', { name: /^Continue with/ }).map((b) => b.textContent)
+    expect(buttons).toEqual(['Continue with Keycloak', 'Continue with Google', 'Continue with GitLab'])
+    expect(screen.queryByRole('button', { name: /GitHub/ })).toBeNull()
     const divider = screen.getByRole('separator', { name: 'or' })
     // Providers come before the divider, the form after it.
     expect(keycloak.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

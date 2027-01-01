@@ -2,35 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockStartConnectedAccount = vi.fn()
 const mockStartReauth = vi.fn()
+const mockStartSignIn = vi.fn()
 vi.mock('../api/auth', () => ({
+  startProviderSignIn: (...args: unknown[]) => mockStartSignIn(...args),
   startProviderReauthentication: (...args: unknown[]) => mockStartReauth(...args),
   startConnectedAccount: (...args: unknown[]) => mockStartConnectedAccount(...args),
 }))
 
-import { providerLoginPath, providerLoginUrl, startProviderConnect, startProviderReauth } from '../utils/oauth'
-
-const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-
-describe('providerLoginPath (#1988)', () => {
-  it('special-cases oidc to allauth\'s oidc/<provider_id> prefix', () => {
-    expect(providerLoginPath('oidc')).toBe('/accounts/oidc/oidc/login/')
-  })
-
-  it('uses /accounts/<provider>/login/ for other providers', () => {
-    expect(providerLoginPath('github')).toBe('/accounts/github/login/')
-  })
-
-  it('applies encodeURIComponent to the provider id', () => {
-    expect(providerLoginPath('a/b c')).toBe('/accounts/a%2Fb%20c/login/')
-  })
-})
-
-describe('providerLoginUrl (#1988)', () => {
-  it('is an absolute URL with process=login', () => {
-    expect(providerLoginUrl('github')).toBe(`${API}/accounts/github/login/?process=login`)
-    expect(providerLoginUrl('oidc')).toBe(`${API}/accounts/oidc/oidc/login/?process=login`)
-  })
-})
+import { startProviderConnect, startProviderLogin, startProviderReauth } from '../utils/oauth'
 
 describe('startProviderConnect (#2233)', () => {
   const originalLocation = window.location
@@ -96,6 +75,19 @@ describe('startProviderConnect (#2233)', () => {
   it('does not navigate when the re-authentication is no longer wanted (#2065)', async () => {
     mockStartReauth.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=r' })
     await startProviderReauth('github', '/boards/3', () => false)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('navigates to the sign-in URL and passes the invite along (#3655)', async () => {
+    mockStartSignIn.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=s' })
+    await startProviderLogin('github', 'vbnl_abc', () => true)
+    expect(mockStartSignIn).toHaveBeenCalledWith('github', 'vbnl_abc')
+    expect(assign).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?state=s')
+  })
+
+  it('does not navigate when the sign-in is no longer wanted (#3655)', async () => {
+    mockStartSignIn.mockResolvedValue({ authorization_url: 'https://github.com/login/oauth/authorize?state=s' })
+    await startProviderLogin('github', undefined, () => false)
     expect(assign).not.toHaveBeenCalled()
   })
 })

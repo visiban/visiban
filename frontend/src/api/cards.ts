@@ -1,5 +1,6 @@
 import client from "./client";
 import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardAttachmentSource, CardReference, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardStageHistory, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem, BlockCategory, MyCardsPage, MyChecksPage, CardExtensionSection, CardExtensionSectionList, CardExtensionUpdate, CardExtensionUpdateResult } from "../types";
+import { forgetOwnMoves, recordOwnMove } from "../utils/ownMoves";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 import { cardOrder, patchInOrder, saveInOrder, storedOrder } from "./saveOrder";
 
@@ -55,10 +56,19 @@ export const createCard = (boardId: number, data: {
 }) => client.post<Card>(`/api/v1/boards/${boardId}/cards/`, data).then((r) => r.data);
 
 /** Two saves of the same field go out in turn, so the last one wins (#3509). A custom field counts as its own field. */
-export const updateCard = (boardId: number, cardId: number, data: CardPatch) => saveInOrder(
+/** Go past a soft limit or a Block entry requirement (`?force=true`, #3663). The server decides who may. */
+export interface CardOverrideRequest {
+  /** Required by the server for an assignee, and for anyone past entry requirements. */
+  reason?: string;
+}
+const overrideBody = (override: CardOverrideRequest) => (override.reason ? { override_reason: override.reason } : {});
+
+export const updateCard = (boardId: number, cardId: number, data: CardPatch, override?: CardOverrideRequest) => saveInOrder(
   Object.keys(data).flatMap((field) => (field === "custom_field_values" && data.custom_field_values
     ? data.custom_field_values.map((v) => `${cardId}:value:${v.field_definition}`) : `${cardId}:${field}`)),
-  patchInOrder<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
+  override
+    ? patchInOrder<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/?force=true`, { ...data, ...overrideBody(override) })
+    : patchInOrder<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data),
   cardOrder(() => getCard(boardId, cardId), (card) => Object.keys(data).map((field) => {
     if (field === "assignee_id") return card.assignee?.id ?? null;
     if (field === "label_ids") return card.labels.map((l) => l.id).sort((a, b) => a - b);
@@ -103,7 +113,14 @@ export const moveCard = (boardId: number, cardId: number, data: {
   override_reason?: string;
 }, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo; entry_unmet?: EntryUnmetItem[] }>(
   `/api/v1/boards/${boardId}/cards/${cardId}/move/${force ? "?force=true" : ""}`, data
-).then((r) => r.data);
+).then((r) => {
+  recordOwnMove(cardId, r.data);
+  return r.data;
+}, (err: unknown) => {
+  // #3651: a refusal is the server's own answer to "is this a move back", so the forecast and the override return.
+  if ((err as { response?: { status?: number } } | null)?.response?.status === 409) forgetOwnMoves(cardId);
+  throw err;
+});
 
 /** The card's stays per stage and its blocked spans, oldest first (#1388). */
 export const getCardStageHistory = (boardId: number, cardId: number) =>
@@ -191,8 +208,10 @@ export const deleteCardReference = (boardId: number, cardId: number, referenceId
 export const archiveCard = (boardId: number, cardId: number) =>
   client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/archive/`).then((r) => r.data);
 
-export const unarchiveCard = (boardId: number, cardId: number) =>
-  client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/unarchive/`).then((r) => r.data);
+export const unarchiveCard = (boardId: number, cardId: number, override?: CardOverrideRequest) =>
+  (override
+    ? client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/unarchive/?force=true`, overrideBody(override))
+    : client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/unarchive/`)).then((r) => r.data);
 
 /** Block a card with a required reason (#1149). Resolves to the updated card. */
 export const blockCard = (boardId: number, cardId: number, reason: string, category: BlockCategory | null = null, until: string | null = null) =>

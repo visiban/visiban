@@ -213,12 +213,21 @@ When two related numeric inputs belong to the same conceptual setting (e.g. thre
 - **An omitted row action the actor would otherwise expect may leave a one-line reason (#1644).** On an admin surface, when the actor holds the role for this kind of action but the server refuses it on this row (a site admin on a superuser row), omit the controls and render one `text-xs text-fg-tertiary` sentence in their place, naming who can act. Visible text, never a `title` or tooltip, so keyboard and screen-reader users reach it without hover. Tell the two cases apart by whether the reader has a remedy: this one does (ask a superuser). A reader who lacks the role altogether gets silent omission, as above.
 - **A server-omitted value is omitted, not explained (#1140).** `is_admin_only` on a swimlane custom field strips the value from the payload a member or viewer receives; the frontend has nothing to hide, because it was never sent. Do **not** render a placeholder chip, a count of hidden fields, or a "some fields are only visible to admins" note on the board for that user. It is a dead end with no remedy, and it advertises that structured entity data exists on a row whose contact details the same visibility split already hides. This is the permission+load-error rule above, applied to data the client never received. The admin-side signal for the same fact belongs in Board Settings → Swimlane fields — a surface only admins can open, where it has context and an action attached.
 
+## Settings the server can pin or block (#3647)
+
+An instance setting can be fixed by an environment variable, or can be refused until something else is in order. Reference: `EmailConfirmationSection.tsx`.
+
+- **Pinned** (an environment variable decides): show the value as text ("On" / "Off", `text-sm font-medium text-fg`) where the switch would be, and a note that names the variable with its value and says what to remove to manage it here. No switch, not even a disabled one: nothing on this page can change it. Decide this before any loading or failed state.
+- **Blocked** (it could be turned on, but not yet): the switch stays, with `ariaDisabled` and never `disabled`, so keyboard and screen reader users reach it. `aria-describedby` points at a note that gives the reason **and** the next step, with that step as a `secondary` button under it. Show one reason, the first the admin has to fix.
+- **A block on turning on never stops turning off.** While the setting is on, the switch works, whatever blocks it or could not be checked. If the reason also breaks the setting while it is on (no mail to send links with), show it as a warning note.
+- **Nothing here is optimistic.** Read the blocking state again when the switch is selected, move the switch only after the save succeeds, and when the server refuses, read the state again and say "Nothing was changed."
+
 ## Externally-sourced URLs (#1087)
 
 - **Every externally-sourced URL is gated by `isSafeHttpUrl()` (`utils/safeUrl.ts`) before it reaches an `href` or `window.open`.** "Externally sourced" means anything a third party influenced: lens/provider JSON, imports, integration payloads, other API-sourced links. `href` is an XSS sink, so `javascript:`, `data:`, `vbscript:`, relative and garbage values must never be bound; the helper allows `http:`/`https:` only and rejects surrounding whitespace and control characters.
 - **Fail closed, render text.** When the check fails, render the value as plain text (no `<a>`, no `href`) or make the handler a no-op. Never fall back to the raw value, and never show an error for it.
 - **Precedence:** use `isHttpUrl` (`externalRef.ts`: also a length cap, no credentials) where it already applies (card external refs, URL custom fields, extension panel links); `isSafeHttpUrl` is the minimum for everything else. Both enforce http(s) only and no embedded credentials; `isHttpUrl` adds a length cap. Either satisfies this rule.
-- **Exempt:** server-constructed same-origin URLs (attachments, export endpoints, `oauthUrl`) are not externally sourced.
+- **Exempt:** server-constructed same-origin URLs (attachments, export endpoints) are not externally sourced. A provider's `authorization_url` is not exempt: `utils/oauth.ts` navigates to it only when it is http(s).
 - A new `<a href={...}>` or `window.open(...)` bound to API data without one of these guards is a review finding.
 
 ## Long URL display fields
@@ -266,7 +275,7 @@ Every switch (`Toggle`, `Page/parts` `Switch`, the Child cards row, the filter b
 
 ## User preference persistence
 
-**Instance-level flags** never go on the TS `User` / `CurrentUserSerializer` (frozen, #1664) — add them to `SiteConfig` (`/auth/site-config/`); see `docs/api/authentication.md#frozen-instance-flags-on-authuser`.
+**Instance-level flags** never go on the TS `User` / `CurrentUserSerializer` (frozen, #1664) — add them to `SiteConfig` (`/auth/site-config/`); see `docs/api/auth-profile.md#frozen-instance-flags-on-authuser`.
 
 **User-scoped UI preferences** (toggles reflecting a reading habit or display style not tied to a specific board) use a single flat localStorage key in the format `user:prefs:{preference-name}`. Do not embed a board ID. Do not extend `useViewPrefs`. Create a dedicated hook following the try/catch + fallback pattern in `useViewPrefs.ts`. Never store UI-only preferences in the backend `UserSerializer` unless cross-device sync is an explicit requirement.
 
@@ -359,7 +368,7 @@ Site admin → General → Maintenance → Schedule (`MaintenanceSchedule.tsx`).
 ## Blocked rows in pickers (#1692)
 
 - A picker row the caller may not choose (e.g. a group they cannot place boards in) stays visible and focusable, whether or not it has selectable descendants: the user sees why a group they know about is unavailable, and in a tree picker the row is also the path to its children. This is the named exception to the *Permission-gated and context-gated* hiding rule above. Block it with `aria-disabled="true"` (never native `disabled`), no `onClick`, `cursor-not-allowed`, and the label in `text-fg-muted`.
-- The reason is always visible inline as `text-xs text-fg-tertiary` and tied to the row with `aria-describedby`; do not duplicate it in `title` (put `title` on the truncated label instead).
+- The reason is always visible inline as `text-xs text-fg-tertiary` and tied to the row with `aria-describedby`; do not duplicate it in `title`. The row label wraps (#2747).
 - A row that would be blocked but is the current value keeps its selected styling and says "Current ..." instead of the block reason. It stays selectable, because choosing it again means "leave it where it is" and sends no request.
 - Ancestors of selectable or selected rows start expanded.
 - Every tree-toggle chevron carries an `aria-label` (`Expand|Collapse <name>`), `aria-expanded` and the standard focus ring. Leaf rows render a non-focusable spacer (`<span className="w-5 shrink-0" />`), never an invisible button.
@@ -440,7 +449,7 @@ Established by the Trello import wizard (`components/Board/TrelloImportModal.tsx
 
 ## Site admin on the Settings layout (#2476)
 
-- `SettingsSection` takes `group` (a nav heading shared by a run of sections: Instance, People) and `count` (right of the nav label; omit until loaded). `SaveBar` takes `saveLabel` and `saveRef`; `FilterPill` may omit `count` only when the server cannot supply one (never show a count the page did not load); `PageHeading` takes `headingRef` to make the `h2` focusable for a focus-return after a row is removed.
+- `SettingsSection` takes `group` (a nav heading shared by a run of sections: Instance, People) and `count` (right of the nav label; omit until loaded). `SaveBar` takes `saveLabel` and `saveRef`; `FilterPill` may omit `count` only when the server cannot supply one (never show a count the page did not load); `PageHeading` takes `headingRef` to make the `h2` focusable for a focus-return after a row is removed. A heading with two or more labeled action buttons and a long description passes `stackActionsWhenNarrow`, so the actions drop below the text on phones instead of squeezing it (#3482).
 - Site admin row confirmations are `InlineConfirm` under the row, never a modal (the group page's typed-name confirmations, Delete group and Transfer ownership, are the exception: they need an input). Dismissing one returns focus to the control that opened it (a menu item's kebab, or the inline button). A confirm whose action only opens a dialog (Transfer boards…) uses the same box.
 - Admin lists use `ListWell` rows (Users, Invite links); a read-only table that needs columns sits inside `ListWell`, which scrolls it sideways, so nothing else on the page does. A table whose rows carry an action follows the next rule instead.
 - **A nav count that only flags work to do is hidden at zero (#3071).** Admin → Legacy tokens passes `count: undefined` when none remain; counts that size a list (Users, Invite links, Board invites) still show 0.

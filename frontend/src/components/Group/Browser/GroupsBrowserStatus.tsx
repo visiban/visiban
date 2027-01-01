@@ -38,7 +38,11 @@ export function GroupTreeSkeleton() {
 }
 
 /** First run: the viewer is in no groups. Creating a top-level group is open to every signed-in user. */
-export function GroupsEmptyState({ onCreate }: { onCreate: () => void }) {
+export function GroupsEmptyState({ onCreate, importAction }: {
+  onCreate: () => void;
+  /** The page's Import button (#3441): a group export creates a first group too. */
+  importAction?: ReactNode;
+}) {
   return (
     <EmptyState
       testId="groups-empty"
@@ -55,6 +59,7 @@ export function GroupsEmptyState({ onCreate }: { onCreate: () => void }) {
         <div className="flex flex-col items-center gap-3">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Button variant="primary" onClick={onCreate}>+ Create your first group</Button>
+            {importAction}
             <a
               href={docsUrl("groups")}
               target="_blank"

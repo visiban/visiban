@@ -1225,6 +1225,8 @@ async function routeGroup(page: Page) {
   // An unmocked group socket closes on auth and signs the app out; a stub that only says connected keeps the page up.
   await page.routeWebSocket('**/ws/groups/7/', (ws) => { ws.send(JSON.stringify({ event: 'connected', data: {} })) })
   await page.route('**/api/v1/groups/7/**', ok([]))
+  // The Delete group dialog reads the subtree's board count (#3669).
+  await page.route('**/api/v1/groups/7/descendant-boards/paged/**', ok({ count: 1, offset: 0, page_size: 1, results: [] }))
   await page.route('**/api/v1/groups/7/', ok(GROUP_2407))
   await page.route('**/api/v1/groups/7/members/', ok([{ id: 1, user: GROUP_OWNER, role: 'admin', joined_at: '2024-01-01T00:00:00Z' }]))
   await page.route('**/api/v1/groups/7/boards/', ok([{ ...BOARD_FULL, cards: undefined, owner: GROUP_OWNER, group: 7, card_count: 3, archived_card_count: 0 }]))

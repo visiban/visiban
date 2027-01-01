@@ -55,7 +55,44 @@ If the user passed `--security`, add it to every `release.sh --line` command fro
 python3 scripts/patch-line.py candidates <X.Y>
 ```
 
-It needs a full clone and refuses a shallow one. The list has four parts. **Every row needs a decision:**
+It needs a full clone and refuses a shallow one. It lists what is **new** since the last patch and says how
+many candidates it leaves out, and why:
+
+- **Passed over by an earlier patch.** `scripts/patch-records.json` on `main` names the line's last patch and the
+  commit of `main` that it was judged against. A candidate with nothing new since then is not listed. A commit
+  that reached `main` later and names the issue brings it back, and so does a security issue that was closed or
+  labeled since, or a security issue that no commit names. A record that is malformed or names a commit that is
+  not on `main` stops the run.
+- **On the line already**, by a cherry-pick trailer, an equal patch, the locked versions or **the line's own release
+  notes**. The locked versions count when the commits change no shipped file but lock files and their manifests, and
+  the last stable tag has every version they moved to, or a newer one of the same minor version or one that `main` has
+  now. What cannot be read or compared is listed. For the notes, the dated sections of its patches count as evidence, by the issue number in
+  parentheses at the end of an entry or after its bold title, advisory id, name of the changelog fragment or opening
+  text. A number elsewhere in an entry is a mention, and an advisory in a sentence that says that it is unfixed or not
+  relevant does not count. A commit that came to `main` after that release and names the issue brings it back. A
+  trailer that says that only a part came, or a revert on the line, outweighs the notes, and so does a security
+  fragment on `main` for an issue that the notes have only as an ordinary fix. The notes say that an issue was fixed,
+  not that every commit under it came along: without a record, a commit that came to `main` before the release commit
+  was made counts as part of it.
+
+**The check line.** When the output has a line that starts with `Check these against the code on the line`, act on it. It
+names the issues that count as on the line, but not beyond doubt, with the reason:
+
+- `the security text on main differs from the release notes`: the text is often only reworded for the line, but `main` may
+  also have fixed more than the release did. Read both texts, then look for the difference in the code on the line.
+- `closed after the release`: normal for a security issue, which is closed when its advisory is published. It can also
+  mean that a later commit that names no issue finished the fix. Look for one.
+
+If a part is missing on the line, treat it as a candidate. **Tell the user what you checked and what you found.**
+
+Open security issues are always listed. `--all` lists the rest too, with the reason, and `--json` has it for
+each row. **Tell the user the counts.** Without a record for the line, everything that is not on it is listed, and
+the output says that there is no record. To add one for a patch that has none, open a normal merge request into
+`main` that adds `"X.Y": {"patch": "X.Y.Z", "main": "<full SHA>"}` to that file. **That is the user's decision**: it says
+that everything on `main` up to that commit was judged. Never add it yourself, and put nothing else in the file:
+it is public, and what a supported release lacks is not to be published.
+
+The list has four parts. **Every row needs a decision:**
 
 1. **Security candidates.** Four signals find them, and each row shows which ones did: the `security` and
    `security::deferred` labels on issues and on merged merge requests, security changelog fragments,
@@ -74,9 +111,11 @@ Each candidate has one of three states:
 |---|---|
 | `not on the line` | No trace of it there |
 | `cannot tell` | No commit names it, only some of its commits are there, a trailer says that only a part came, or a commit on the line names it without proof. **Look at the code on the line.** Never read this as "already there" |
-| `on the line` | Every commit is there, by cherry-pick trailer or equal patch |
+| `on the line` | Every commit is there by cherry-pick trailer or equal patch, the locked versions are, or the line's release notes name the fix. The notes do not prove that every commit came along; the check line names the doubtful ones |
 
-The commits under an issue are all those that mention it, so check which ones are the fix. Candidates that
+A row shows the commits that look like the fix, and those that brought it back, and counts the others that
+mention the issue. That is a guess from the subject, the files and the fragments, so check which ones are the fix
+(`--all` shows every commit). Candidates that
 changed only CI, tests, docs or tooling, and Sonar fixes, are under headings of their own. Read each of those
 groups once, take out what matters to the patch (Step 4 needs some CI changes), and leave out the rest as a
 group with one reason. A security-labeled issue is never in the first of those groups: when no commit
@@ -117,7 +156,7 @@ without it.
 
 **Outdated dependencies.** In the same worktree, compare with the newest version that the line's
 declared constraints allow: `npm outdated` in `frontend/`, and the lock rebuild in Step 4 for the
-backend. `npm update` never moves an exact pin or an entry in `overrides` (`frontend/package.json`), and the
+backend. The update in Step 4 never moves an exact pin or an entry in `overrides` (`frontend/package.json`), and the
 backend rebuild never moves an `==` in `requirements.txt`. Check each of those by hand for an advisory.
 
 ## Step 3 — Let the user choose
@@ -130,7 +169,10 @@ with a reason. Ask which to include. A patch has no new features, no removed or 
 and as few migrations as possible. A changed behavior is allowed when a security or bug fix needs it: it gets
 a `changed` fragment and an upgrade note.
 
-- **Compatible updates** (patch and minor, within the declared constraints): all of them go in.
+- **Compatible updates** (patch and minor, within the declared constraints): all of them go in, for what
+  ships. A development-only package (`dev` or `devOptional` in `frontend/package-lock.json`) stays where it
+  is, because it is not in the images: updating it can break the line's checks and fixes nothing an operator
+  runs. Move one only when an advisory names it and the user agrees.
 - **A major version:** only when an advisory needs it, and only after asking the user about that one.
 
 A dependency-only patch still changes behavior. It gets the same tests as a code fix.
@@ -165,18 +207,69 @@ its worktree, and check what it holds against the chosen list.
 5. **Migrations.** A backported migration depends only on migrations that the line has, never on `main`'s.
    It must also be idempotent: `main` has the same change under another name, and an install that upgrades
    later runs both. Test that path, from the patch to `main`, and check for a second leaf node.
-6. **Update dependencies.** Frontend: `npm update` in `frontend/`. Backend: empty
-   `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves every
-   dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
-   that predates that script is updated the way its own docs say. Then list what moved:
+6. **Update dependencies.** Frontend: from the worktree root, drop what ships from the lock and let npm resolve it
+   again within `package.json`. Development-only entries stay and keep their versions. `npm update` is not
+   this: it moves development tools, with `--omit=dev` too, and `npm update <names>` can leave two copies of
+   a package that must be single.
+
+   ```bash
+   (
+   cd frontend
+   node -e 'const fs = require("fs"), file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
+   for (const [path, p] of Object.entries(lock.packages)) if (path && !p.dev && !p.devOptional) delete lock.packages[path];
+   fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");'
+   npm install --package-lock-only --ignore-scripts
+   )
+   ```
+
+   For a development-only package that the user agreed to, `npm update <name> --package-lock-only`. Never
+   move `@playwright/test` away from the version of the Playwright image in the line's `.gitlab-ci.yml`:
+   the browsers in that image only work with their own version.
+
+   A shipped package can cross a major version here too, because a newer version of a package that uses it
+   asks for the new one. It shows as a `MAJOR` or `minor of a 0.x version` row under `frontend, shipped` in
+   the report below. **Name the package that asks for it** (the lock entry whose `dependencies` or
+   `peerDependencies` has the new range) **and ask the user.** A major goes in only for an advisory. To hold
+   it back, give the old lock entries back to the package that asks, to the moved package, and to what either
+   depends on that moved or went away with them, and let npm resolve again. For example, on the v1.2.1 lock
+   a newer `hast-util-to-jsx-runtime` asks for `style-to-object` 2:
+
+   ```bash
+   (
+   cd frontend
+   node -e 'const fs = require("fs"), {execFileSync} = require("child_process"), [tag, ...names] = process.argv.slice(1);
+   const old = JSON.parse(execFileSync("git", ["show", tag + ":frontend/package-lock.json"], {maxBuffer: 1 << 26}));
+   const file = "package-lock.json", lock = JSON.parse(fs.readFileSync(file));
+   const named = ([path]) => names.includes(path.split("node_modules/").pop());
+   const kept = Object.entries(lock.packages).filter((e) => !named(e));
+   lock.packages = Object.fromEntries([...kept, ...Object.entries(old.packages).filter(named)]);
+   fs.writeFileSync(file, JSON.stringify(lock, null, 2) + "\n");' v<X.Y.(Z-1)> \
+     hast-util-to-jsx-runtime style-to-object style-to-js inline-style-parser
+   npm install --package-lock-only --ignore-scripts
+   )
+   ```
+
+   Then run the report again. A `@types/*` row that goes down a major while a nested copy of the same name is
+   listed under `removed` is that copy moving up, because nothing asks for the newer one anymore. It is types
+   only: do not hold it back or ask about it. The type checks below cover it.
+
+   Backend: empty `backend/requirements.lock` and run `scripts/lock-backend-requirements.sh`, which resolves
+   every dependency again within `requirements.txt`; with the old lock in place it keeps the old pins. A line
+   that predates that script is updated the way its own docs say. Then list what moved in both lock files:
 
    ```bash
    python3 <main checkout>/scripts/patch-line.py lock-changes v<X.Y.(Z-1)>
    ```
 
+   It stops without a report when `@playwright/test` and the CI image differ. A development-only package in
+   it is either one that a shipped package needs or one that the user agreed to.
+
    An emptied lock also lets packages that `requirements.txt` does not name jump a major version. **Hold
    those back** unless an advisory needs the new one: empty the lock again, put one `name==<old version>`
    line in it for each, and run the script again, which keeps a pin it finds there.
+
+   Then run lint and the type checks, before any image is built. Take the commands from the line's own CI,
+   `grep -nE 'npm run lint|tsc ' .gitlab-ci.yml`, after an `npm ci --ignore-scripts` in `frontend/`.
 7. **Images.** Move a base image when the scan or an end of life asks for it. Change the Dockerfile that the
    release builds, `grep -nE 'dockerfile=|--file .*Dockerfile' .gitlab-ci.yml` (`backend/Dockerfile` and
    `frontend/Dockerfile`, not the `.prod` ones), and keep the `.prod` ones, the compose files and the chart
@@ -230,11 +323,13 @@ its worktree, and check what it holds against the chosen list.
 
 When the branch is complete and its tests have run, record that, so that `release.sh --line --status`
 knows. A commit added later makes the record stale, on purpose. Record also the `main` that the choice
-was made against (the one that `candidates` named), so that `--status` can say when `main` has moved on.
+was made against (the full SHA that `candidates` named), so that `--status` can say when `main` has moved on.
+After the release, `--docs` writes that commit to the record on `main`, and the next patch does not list again
+what this one left out. So record it only when every candidate up to that commit was judged.
 
 ```bash
 git config branch.chore/release-<X.Y.Z>.visibanPatchReady "$(git rev-parse chore/release-<X.Y.Z>)"
-git config branch.chore/release-<X.Y.Z>.visibanPatchMain <the main SHA that candidates named>
+git config branch.chore/release-<X.Y.Z>.visibanPatchMain <the full main SHA that candidates named>
 ```
 
 Report:

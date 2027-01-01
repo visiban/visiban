@@ -15,14 +15,21 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.utils.dateparse import parse_datetime
-from allauth.account import app_settings as allauth_account_settings
 from allauth.account.adapter import get_adapter
-from allauth.account.app_settings import EMAIL_VERIFICATION, EmailVerificationMethod
 from allauth.account.views import EmailView as AllauthEmailView
 from allauth.account.views import SignupView as AllauthSignupView
 from dj_rest_auth.registration.views import RegisterView
+from dj_rest_auth.registration.views import (
+    ResendEmailVerificationView as DjRestAuthResendEmailVerificationView,
+)
 from dj_rest_auth.registration.views import VerifyEmailView as DjRestAuthVerifyEmailView
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    PolymorphicProxySerializer,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers
 from dj_rest_auth.views import LoginView as DjRestAuthLoginView
 from dj_rest_auth.views import PasswordResetView as DjRestAuthPasswordResetView
@@ -38,6 +45,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from visiban.authorization import principal_is_active
+from visiban.cache_outage import FailOpenOnCacheOutageMixin
 from visiban.demo import demo_reset_schedule
 from visiban.import_limits import native_import_max_bytes
 from visiban.permissions import (
@@ -48,6 +56,7 @@ from visiban.exceptions import INVALID_QUERY_PARAM_SCHEMA
 from visiban.request_shape import query_text, require_json_object
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
+from .email_confirmation import effective_email_verification, email_confirmation_required
 from .permissions import TokenHasScope
 from .models import (
     PAT_DEFAULT_SCOPES,
@@ -84,6 +93,7 @@ from .serializers import (
     PersonalAccessTokenCreateSerializer,
     PersonalAccessTokenPolicySerializer,
     PersonalAccessTokenSerializer,
+    ProviderSignInStartSerializer,
     pat_expiry_policy_error,
     PublicUserSerializer,
     SocialSignupRefusalSerializer,
@@ -92,6 +102,7 @@ from .serializers import (
     UserSerializer,
 )
 from .session_origin import SessionStartOriginMixin
+from .sign_in_confirmation import EMAIL_UNVERIFIED_CODE
 from .ws_auth import credential_for_request, issue_ws_ticket
 from visiban.invite_email import invite_email_available
 
@@ -193,6 +204,18 @@ class ThrottledPasswordResetConfirmView(DjRestAuthPasswordResetConfirmView):
         return super().post(request, *args, **kwargs)
 
 
+# The body of a refused sign-in: field errors as DRF writes them, plus ``code``
+# when there is something for the person to do.
+LOGIN_REFUSED_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "non_field_errors": {"type": "array", "items": {"type": "string"}},
+        "code": {"type": "string", "enum": [EMAIL_UNVERIFIED_CODE]},
+    },
+    "additionalProperties": True,
+}
+
+
 class LoginRateThrottle(SimpleRateThrottle):
     """Defense-in-depth rate limit for the login endpoint, keyed on IP (#924).
 
@@ -245,9 +268,32 @@ class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
 
     throttle_classes = [LoginRateThrottle]
 
-    @extend_schema(responses={200: DjRestAuthTokenSerializer})
+    @extend_schema(
+        responses={
+            200: DjRestAuthTokenSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "The credentials were refused, or the account email has to be confirmed "
+                    "first (`code` is then `email_unverified`)."
+                ),
+                response=LOGIN_REFUSED_SCHEMA,
+            ),
+        }
+    )
     def post(self, request, *args, **kwargs):
-        return super().post(request, *args, **kwargs)
+        """dj-rest-auth's sign-in, naming the unconfirmed-address refusal with a ``code`` (#3647).
+
+        The body is completed here because DRF wraps every value of an error
+        raised inside ``validate()`` in a list, and clients compare ``code`` as
+        a string.
+        """
+        try:
+            return super().post(request, *args, **kwargs)
+        except drf_serializers.ValidationError as exc:
+            errors = exc.detail.get("non_field_errors", []) if isinstance(exc.detail, dict) else []
+            if any(getattr(error, "code", None) == EMAIL_UNVERIFIED_CODE for error in errors):
+                exc.detail = {**exc.detail, "code": EMAIL_UNVERIFIED_CODE}
+            raise
 
     def login(self):
         """Issue the login credentials under the user-row lock (#1586).
@@ -307,6 +353,37 @@ class ResendEmailThrottle(SimpleRateThrottle):
         }
 
 
+class ResendConfirmationView(DjRestAuthResendEmailVerificationView):
+    """``POST /auth/registration/resend-email/``: send a confirmation link again (#3647).
+
+    Every valid address gets the same ``200 {"detail": "ok"}``. What the request
+    is about (an account waiting for confirmation, one an administrator created,
+    or nothing at all), the limits per address and the mail itself are handled
+    after the answer, by ``confirmation_mail.queue_resend``. The limit per
+    client IP is the throttle, and its ``429`` carries ``Retry-After``.
+    """
+
+    throttle_classes = [ResendEmailThrottle]
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="ResendEmailVerificationResponse", fields={"detail": serializers.CharField()}
+            ),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+    def create(self, request, *args, **kwargs):
+        from .confirmation_mail import queue_resend
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        queue_resend(serializer.validated_data.get("email", ""))
+        return Response({"detail": gettext_lazy("ok")})
+
+
 class EmailConfirmRedirectThrottle(AnonRateThrottle):
     """Rate limit for the email-confirm redirect endpoint.
 
@@ -329,6 +406,35 @@ class SocialSignupRedirectThrottle(AnonRateThrottle):
     """
 
     scope = "socialaccount_signup_redirect"
+
+
+class ProviderSignInThrottle(FailOpenOnCacheOutageMixin, SimpleRateThrottle):
+    """Per-IP limit on starting a provider sign-in (#3655).
+
+    Each start can fetch the OIDC discovery document and writes a session, so
+    it is bounded; 20 a minute fits an office behind one address. Keyed on the
+    IP for everyone, like ``LoginRateThrottle``.
+
+    Unlike the other named scopes it lets the request through when the cache
+    can't be reached. A start proves nothing, so there is no guessing to stop,
+    and refusing it would lock out an admin who can only sign in with a
+    provider in the middle of an outage.
+    """
+
+    scope = "provider_sign_in"
+
+    def allow_request(self, request, view):
+        # Only a start (POST) spends the allowance. DRF runs throttles before it
+        # answers 405, so other methods would otherwise count against it.
+        if request.method != "POST":
+            return True
+        return super().allow_request(request, view)
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
 
 
 class UserSearchView(APIView):
@@ -394,9 +500,18 @@ class AuthProvidersView(APIView):
     Used by the frontend to conditionally render login buttons. OIDC is
     reported separately from the pre-configured providers so the frontend
     can display a generic "SSO" button with the configured provider name.
+
+    The sign-in and invite pages load this before they show a provider button,
+    so it also gives the browser the CSRF cookie that starting a sign-in needs
+    (``ProviderSignInStartView``). ``never_cache`` keeps a shared cache from
+    storing one visitor's cookie.
     """
 
     permission_classes = [AllowAny]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
 
     # Declared (#1793): the body is built by hand, so drf-spectacular had
     # published a bodiless 200. Every key is always present; ``oidc_name`` is
@@ -416,6 +531,7 @@ class AuthProvidersView(APIView):
         },
     )
     def get(self, request):
+        get_token(request._request)
         providers = settings.SOCIALACCOUNT_PROVIDERS
         oidc_apps = providers.get("openid_connect", {}).get("APPS", [])
         oidc_app = oidc_apps[0] if oidc_apps else {}
@@ -810,11 +926,9 @@ class ConnectedAccountStartView(APIView):
         },
     )
     def post(self, request, provider):
-        from allauth.core.exceptions import ImmediateHttpResponse
-        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.providers.base.constants import AuthProcess
 
-        from .social_connect import configured_provider_ids
+        from .social_connect import configured_provider_ids, start_provider_redirect
 
         if not credentials.request_is_interactive_session(request):
             return Response(
@@ -830,23 +944,12 @@ class ConnectedAccountStartView(APIView):
             )
         # allauth wants the underlying HttpRequest (its session holds the
         # state); DRF's authentication has already set its .user.
-        django_request = request._request
-        try:
-            prov = get_social_adapter().get_provider(django_request, provider)
-            response = prov.redirect(django_request, process=AuthProcess.CONNECT)
-        except (ImmediateHttpResponse, OSError):
-            # An unreachable OIDC discovery document (allauth fetches it while
-            # building the URL) is a requests.RequestException, a subclass of
-            # OSError: a 502, not a 500. Caught as OSError so this module does
-            # not import a network client (the outbound TLS guard, #3001).
-            response = None
-        # allauth answers an error page instead of a redirect when it can't
-        # build the authorization URL (an OAuth2Error, for example).
-        if not isinstance(response, HttpResponseRedirect):
+        authorization_url = start_provider_redirect(request._request, provider, AuthProcess.CONNECT)
+        if authorization_url is None:
             return Response(
                 {"detail": CONNECT_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
             )
-        return Response({"authorization_url": response["Location"]})
+        return Response({"authorization_url": authorization_url})
 
 
 REAUTH_PROVIDER_NOT_AVAILABLE_MESSAGE = "That sign-in provider isn't connected to your account."
@@ -892,12 +995,15 @@ class ProviderReauthStartView(APIView):
         },
     )
     def post(self, request, provider):
-        from allauth.core.exceptions import ImmediateHttpResponse
-        from allauth.socialaccount.adapter import get_adapter as get_social_adapter
         from allauth.socialaccount.models import SocialAccount
         from allauth.socialaccount.providers.base.constants import AuthProcess
 
-        from .social_connect import REAUTH_STATE_KEY, configured_provider_ids, safe_return_path
+        from .social_connect import (
+            REAUTH_STATE_KEY,
+            configured_provider_ids,
+            safe_return_path,
+            start_provider_redirect,
+        )
 
         if not credentials.request_is_interactive_session(request):
             return Response(
@@ -918,24 +1024,92 @@ class ProviderReauthStartView(APIView):
             return Response(
                 {"return_to": [REAUTH_RETURN_TO_MESSAGE]}, status=status.HTTP_400_BAD_REQUEST
             )
-        django_request = request._request
-        try:
-            prov = get_social_adapter().get_provider(django_request, provider)
-            response = prov.redirect(
-                django_request,
-                process=AuthProcess.REDIRECT,
-                next_url=settings.FRONTEND_URL.rstrip("/") + return_to,
-                data={REAUTH_STATE_KEY: True},
-            )
-        except (ImmediateHttpResponse, OSError):
-            # As in ConnectedAccountStartView: an unreachable discovery
-            # document is a 502, not a 500.
-            response = None
-        if not isinstance(response, HttpResponseRedirect):
+        authorization_url = start_provider_redirect(
+            request._request,
+            provider,
+            AuthProcess.REDIRECT,
+            next_url=settings.FRONTEND_URL.rstrip("/") + return_to,
+            data={REAUTH_STATE_KEY: True},
+        )
+        if authorization_url is None:
             return Response(
                 {"detail": REAUTH_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
             )
-        return Response({"authorization_url": response["Location"]})
+        return Response({"authorization_url": authorization_url})
+
+
+class ProviderSignInStartView(APIView):
+    """Start signing in with a provider, for a signed-out browser (#3655, ADR 0041).
+
+    ``POST /auth/providers/<provider>/login/`` with an optional
+    ``{"invite_token": "vbnl_..."}``. Answers ``{"authorization_url": ...}``;
+    the SPA navigates there with a top-level GET. It takes the place of
+    allauth's Continue page at ``/accounts/<provider>/login/``, which stays
+    mounted, and the callback is the same.
+
+    Public, because nobody is signed in yet. ``authentication_classes`` is
+    empty, so DRF would skip its CSRF check: ``initial`` makes it, before the
+    throttle and before anything touches the session, so a refused request
+    counts against nobody and leaves no trace. The token is required of every
+    caller. A script has no use for this endpoint, since only the browser whose
+    session holds the state can finish the round trip.
+
+    Starting proves nothing and grants nothing. The registration mode, the
+    invite and the account's state are all checked at the callback, so an
+    invite that no longer works is not reported here.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ProviderSignInThrottle]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def initial(self, request, *args, **kwargs):
+        # POST only, so any other method keeps its 405.
+        if request.method == "POST":
+            SessionAuthentication().enforce_csrf(request)
+        super().initial(request, *args, **kwargs)
+
+    @extend_schema(
+        auth=[],
+        request=ProviderSignInStartSerializer,
+        responses={
+            200: inline_serializer(
+                name="ProviderSignInStart",
+                fields={"authorization_url": drf_serializers.URLField()},
+            ),
+            400: OpenApiResponse(description="`invite_token` is not a string, or is too long."),
+            403: OpenApiResponse(description="The CSRF token is missing or wrong, or the site is a read-only demo."),
+            404: OpenApiResponse(description="No such provider is configured on this instance."),
+            429: OpenApiResponse(description="Too many starts from this address."),
+            502: OpenApiResponse(description="The provider round trip couldn't be started."),
+        },
+    )
+    def post(self, request, provider):
+        from allauth.socialaccount.providers.base.constants import AuthProcess
+
+        from .adapter import set_pending_invite
+        from .social_connect import configured_provider_ids, start_provider_redirect
+
+        # The same list the sign-in page renders, so an unknown and an
+        # unconfigured provider look the same.
+        if provider not in configured_provider_ids():
+            return Response(
+                {"detail": CONNECT_PROVIDER_NOT_AVAILABLE_MESSAGE}, status=status.HTTP_404_NOT_FOUND
+            )
+        body = ProviderSignInStartSerializer(data=require_json_object(request))
+        body.is_valid(raise_exception=True)
+        authorization_url = start_provider_redirect(request._request, provider, AuthProcess.LOGIN)
+        if authorization_url is None:
+            return Response(
+                {"detail": REAUTH_START_FAILED_MESSAGE}, status=status.HTTP_502_BAD_GATEWAY
+            )
+        # After the start, so one that failed leaves the pending invite alone.
+        set_pending_invite(request._request, body.validated_data.get("invite_token"))
+        return Response({"authorization_url": authorization_url})
 
 
 EMAIL_IN_USE_MESSAGE = (
@@ -1186,6 +1360,11 @@ class ChangePasswordView(APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 password_attempts.current_password_accepted(attempt)
+            if credentials.forced_change_repeats_password(user, new_password):
+                return Response(
+                    {"detail": credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             user.set_password(new_password)
             user.save(update_fields=["password"])
             finalize_password_change(user, first_password=first_password)
@@ -1337,11 +1516,24 @@ class ChooseUsernameView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        from .signup_lock import lock_signup_email
+
         # The DB functional index (unique_username_ci) is the ultimate guard
         # against concurrent races — catch IntegrityError so a TOCTOU
         # collision returns a clean 400 instead of an unhandled 500.
         try:
             with transaction.atomic():
+                if username != request.user.username:
+                    # Before the user row: see ``signup_lock`` for the order.
+                    lock_signup_email(username)
+                    current = credentials.lock_user_row(request.user).username or ""
+                    if username.lower() != current.lower() and username_collides_with_email(
+                        username, exclude_pk=request.user.pk
+                    ):
+                        return Response(
+                            {"detail": USERNAME_TAKEN_MESSAGE},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                 request.user.username = username
                 request.user.must_change_username = False
                 request.user.save(update_fields=["username", "must_change_username"])
@@ -1878,12 +2070,11 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     not subclass, so it never applies to this subclass. Without the override
     below, the generated schema documents the 201 response using
     REGISTER_SERIALIZER's request-only fields (username/email/password1/
-    password2) instead of the real body. Mirrors RestAuthRegisterView's own
-    branching on RegisterView.get_response_data(): EMAIL_VERIFICATION ==
-    MANDATORY returns {"detail": ...}; otherwise (Visiban pins
-    REST_AUTH["USE_JWT"] = False with the default TOKEN_MODEL) the real
-    runtime response is {"key": "<token>"} — confirmed against a live
-    request, matching ThrottledLoginView's fix above.
+    password2) instead of the real body. RegisterView.get_response_data()
+    returns {"detail": ..., "code": "email_unverified"} when email confirmation is required; otherwise
+    (Visiban pins REST_AUTH["USE_JWT"] = False with the default TOKEN_MODEL)
+    the real runtime response is {"key": "<token>"}. The schema documents both,
+    because a site admin can change the mode while the server runs (#3647).
     """
 
     # Declared at the class level to override the parent RegisterView (which
@@ -1892,12 +2083,16 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
 
     @extend_schema(
         responses={
-            201: (
-                inline_serializer(
-                    name="InviteRegisterResponse", fields={"detail": serializers.CharField()}
-                )
-                if EMAIL_VERIFICATION == EmailVerificationMethod.MANDATORY
-                else DjRestAuthTokenSerializer
+            201: PolymorphicProxySerializer(
+                component_name="RegistrationResponse",
+                resource_type_field_name=None,
+                serializers=[
+                    DjRestAuthTokenSerializer,
+                    inline_serializer(
+                        name="InviteRegisterResponse",
+                        fields={"detail": serializers.CharField(), "code": serializers.CharField()},
+                    ),
+                ],
             ),
         },
     )
@@ -1973,6 +2168,17 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
                 request.session.modified = False
                 return Response({"invite_token": [exc.detail]}, status=status.HTTP_409_CONFLICT)
         return response
+
+    def get_response_data(self, user):
+        """dj-rest-auth's body, with the login API's ``code`` when there is no session (#3647).
+
+        Does not read *user*, which is None for an address in use: both answers
+        have to be the same (#1877).
+        """
+        data = super().get_response_data(user)
+        if email_confirmation_required():
+            return {**data, "code": EMAIL_UNVERIFIED_CODE}
+        return data
 
     def perform_create(self, serializer):
         # An emailed site, group or board invite is bound to the address it was sent to
@@ -2097,7 +2303,7 @@ class SocialSignupView(APIView):
                 "name": suggested_name(pending),
                 "username": suggested_username(pending),
                 "email": pending.email,
-                "email_verification": EmailVerificationMethod(allauth_account_settings.EMAIL_VERIFICATION).value,
+                "email_verification": effective_email_verification(),
             }).data
         )
 
@@ -2139,7 +2345,12 @@ class SocialSignupView(APIView):
 
         from visiban.invite_recipient import MISMATCH_CODE, REGISTRATION_MISMATCH_DETAIL, signup_address_admits
 
-        from .adapter import SignupAddressInUse, SignupRefused, account_mail_deferred_to_commit
+        from .adapter import (
+            SignupAddressInUse,
+            SignupRefused,
+            SignupUsernameTaken,
+            account_mail_deferred_to_commit,
+        )
         from .social_signup import clear_pending_social_signup, load_pending_social_signup
 
         self._enforce_csrf(request)
@@ -2183,6 +2394,8 @@ class SocialSignupView(APIView):
         def check_address():
             if registration_email_in_use(email):
                 raise SignupAddressInUse
+            if username_collides_with_email(username):
+                raise SignupUsernameTaken
 
         try:
             social_adapter.create_account(request._request, sociallogin, check_address=check_address)
@@ -2194,9 +2407,10 @@ class SocialSignupView(APIView):
             return self._address_in_use(request, pending, email)
         except SignupRefused as exc:
             return self._refuse_signup(request, pending, exc)
-        except IntegrityError:
-            # Lost a race on a unique row: this identity (answered 410 by
-            # _refuse) or the username.
+        except (SignupUsernameTaken, IntegrityError):
+            # The username is another account's email by now, or a unique row
+            # was taken: this identity (answered 410 by _refuse) or the
+            # username. The pending signup stays, so another name can be sent.
             return self._invalid(request, pending, {"username": [USERNAME_TAKEN_MESSAGE]})
 
         clear_pending_social_signup(request)
@@ -2297,6 +2511,18 @@ class AdminPasswordChangeRedirectView(View):
         return HttpResponseRedirect(f"{settings.FRONTEND_URL.rstrip('/')}/settings")
 
 
+class ConnectionsRedirectView(View):
+    """Send allauth's connected-accounts page to the SPA's Settings page (#3656).
+
+    Mounted over ``/accounts/3rdparty/`` ahead of the allauth include
+    (``visiban/urls.py``). The Security tab does the same job. Every method
+    redirects and nothing is read from the request, so a POST changes nothing.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        return HttpResponseRedirect(f"{settings.FRONTEND_URL.rstrip('/')}/settings?tab=security")
+
+
 @method_decorator(never_cache, name="dispatch")
 class PasswordResetRedirectView(View):
     """Send allauth's server-rendered password-reset pages to the SPA (#1554).
@@ -2352,7 +2578,7 @@ class VisibanSignupView(AllauthSignupView):
 
     ``RegistrationAdapter.is_open_for_signup`` returns ``False`` in CLOSED and
     INVITE_ONLY modes, and allauth's ``CloseableSignupMixin.dispatch`` (GET and
-    POST alike) then renders its stock, unstyled ``account/signup_closed.html``
+    POST alike) then renders its stock ``account/signup_closed.html``
     in-process: a dead-end in a SPA-only product. Same class as #1321/#1323,
     which the OAuth adapter fixes by raising from ``is_open_for_signup``.
 
@@ -2403,7 +2629,7 @@ class SocialSignupRedirectView(APIView):
     is NOT a crash: allauth 65.23.4 ships its own
     ``socialaccount/signup.html`` and Visiban's ``TEMPLATES`` has
     ``APP_DIRS=True``, so ``GET /accounts/3rdparty/signup/`` renders
-    allauth's stock, unstyled signup form instead of raising
+    allauth's stock signup form instead of raising
     ImproperlyConfigured. That form pre-fills the OAuth-provided email in a
     plain, editable ``forms.EmailField`` (``allauth.socialaccount.forms.
     SignupForm`` / ``allauth.account.forms.BaseSignupForm``) —

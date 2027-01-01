@@ -202,7 +202,7 @@ class StringNamedHookListTests(TestCase):
 class BoardCapabilitiesContractTests(TestCase):
     """``capabilities`` on the board payload is an additive-only contract (#1897).
 
-    Adding a key means updating ``docs/api/boards.md`` and this test.
+    Adding a key means updating ``docs/api/board-crud.md`` and this test.
     """
 
     def test_capabilities_keys_are_pinned(self):

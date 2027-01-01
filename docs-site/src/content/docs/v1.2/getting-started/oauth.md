@@ -87,4 +87,4 @@ The first `oidc` is allauth's `OPENID_CONNECT_URL_PREFIX` (its default); the sec
 docker compose -f docker-compose.yml -f docker-compose.oidc.yml up
 ```
 
-Log in at http://localhost:5173 with the **Keycloak** SSO button using `testuser` / `testpassword`. The Keycloak admin console is at http://localhost:8080 (`admin` / `admin`).
+Log in at http://localhost:5173 with the **Keycloak** SSO button using `testuser` / `testpassword`. The Keycloak admin console is at http://localhost:8080 (`admin` / `admin`), on this machine only unless you set [`DEV_BIND_ADDRESS`](/v1.2/getting-started/installation/#dev-bind-address).

@@ -95,7 +95,7 @@ The recent-authentication rule above still applies at the callback. An account w
 | `401 Unauthorized` | Request is not authenticated |
 | `403 Forbidden` | Authenticated with a token rather than an interactive session: `{"detail": "Connecting a sign-in provider is available from an interactive session only."}`. |
 | `404 Not Found` | No such provider, or it isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
-| `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched): `{"detail": "Couldn't start connecting that account. Please try again."}` |
+| `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched or is missing an endpoint): `{"detail": "Couldn't start connecting that account. Please try again."}` |
 
 Limits and exceptions:
 
@@ -153,7 +153,7 @@ None of these records anything.
 | `403 Forbidden` | Authenticated with a token rather than an interactive session: `{"detail": "Connecting a sign-in provider is available from an interactive session only."}`. |
 | `404 Not Found` | The provider isn't configured, or isn't connected to this account: `{"detail": "That sign-in provider isn't connected to your account."}` |
 | `429 Too Many Requests` | The general per-user API rate limit (5000 requests per hour by default) is used up |
-| `502 Bad Gateway` | The authorization URL couldn't be built: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
+| `502 Bad Gateway` | The authorization URL couldn't be built (for example, the OIDC discovery document couldn't be fetched or is missing an endpoint): `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
 Limits and exceptions:
 
@@ -179,5 +179,5 @@ Disconnect a provider from the caller's account. Added in 1.2.
 
 **Yes, but:**
 
-- **No way to sign in:** that means no password and no other provider, or — under `EMAIL_VERIFICATION=mandatory` — no verified email.
+- **No way to sign in:** that means no password and no other provider, or — with [email confirmation required](../administration/authentication.md#require-email-confirmation) — no verified email.
 - **Token caller:** checked before the provider is looked up, so the answer is the same whether or not it is connected.

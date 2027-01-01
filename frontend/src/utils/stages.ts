@@ -1,6 +1,7 @@
 import type { Card, Column, CustomFieldDefinition, SubColumn, Swimlane } from "../types";
 import { activityActorName } from "../types";
 import type { ToastInput } from "./toastQueue";
+import { MOVE_BACK_OFFER_MS } from "./ownMoves";
 import { ownResolution } from "./choiceResolution";
 
 /**
@@ -142,7 +143,8 @@ export function notifyLeaveWarning<T extends Pick<Card, "gates_passed" | "column
   // Only for a one-card move: the title names no card, so in a bulk move it could not say which goes back.
   if (moveBack && cards.length === 1 && left.length === 1) {
     // `undo` gives the 12 s life and the 5 s guard: the toast holds the only one-click way back.
-    notify({ ...base, action: { label: "Move back", pendingLabel: "Moving back…", undo: true, onAction: () => moveBack(left[0], toColumnId) } });
+    // `maxAgeMs` (#3651): the server takes a move back only for a few minutes, and hover or a hidden tab pauses the 12 s.
+    notify({ ...base, maxAgeMs: MOVE_BACK_OFFER_MS, action: { label: "Move back", pendingLabel: "Moving back…", undo: true, onAction: () => moveBack(left[0], toColumnId) } });
   } else {
     notify({ ...base, durationMs: 6000 });
   }
@@ -317,7 +319,7 @@ export function movementGateNote(m: { from_gates_open?: number | null; to_gates_
 
 /**
  * The activity drawer row for a `card.moved` frame. A move inside a split
- * stage and a reorder carry no `movement` (docs/api/websockets.md), so the
+ * stage and a reorder carry no `movement` (docs/api/websocket-events-cards.md), so the
  * sub-column comes from `gate_transitions` (the last one is where the card
  * landed; `actor` is a username). Never a blank detail.
  */

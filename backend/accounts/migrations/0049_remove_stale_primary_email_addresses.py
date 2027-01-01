@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.db import migrations
+from django.db import migrations, transaction
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Upper
 
@@ -33,7 +33,10 @@ def remove_stale_email_addresses(apps, schema_editor):
 
     Addresses are compared in Python, ignoring case: SQLite's ``UPPER`` folds
     ASCII only. The query just narrows the candidates. Each batch is read under
-    its user-row locks, because the previous release may still be serving.
+    its user-row locks, because the previous release may still be serving. The
+    migration is not atomic, and each batch is its own transaction, so a batch's
+    locks are released when it commits and a login or email change on an account
+    in an earlier batch never waits for the whole run.
 
     Data only and idempotent; the reverse is a no-op because deleted rows
     cannot be restored.
@@ -57,39 +60,44 @@ def remove_stale_email_addresses(apps, schema_editor):
         .distinct()
     )
     for start in range(0, len(user_ids), BATCH):
-        # FOR NO KEY UPDATE: waits for email changes, not for inserts that only
-        # reference the user.
-        users = list(
-            User.objects.select_for_update(no_key=True)
-            .filter(pk__in=user_ids[start : start + BATCH])
-            .order_by("pk")
-            .values_list("pk", "email")
-        )
-        for user_id, email in users:
-            current = (email or "").strip().lower()
-            if skip_blank and not current:
-                continue
-            matching, stale = [], []
-            for row in EmailAddress.objects.filter(user_id=user_id).order_by("-verified", "pk"):
-                if current and row.email.strip().lower() == current:
-                    matching.append(row)
-                elif row.primary or not row.verified:
-                    stale.append(row.pk)
-            if any(row.primary for row in matching):
-                continue
-            User.objects.filter(pk=user_id, pending_email_address_id__in=stale).update(
-                pending_email_address=None
+        with transaction.atomic(using=schema_editor.connection.alias):
+            # FOR NO KEY UPDATE: waits for email changes, not for inserts that only
+            # reference the user.
+            users = list(
+                User.objects.select_for_update(no_key=True)
+                .filter(pk__in=user_ids[start : start + BATCH])
+                .order_by("pk")
+                .values_list("pk", "email")
             )
-            EmailAddress.objects.filter(pk__in=stale).delete()
-            if matching:
-                EmailAddress.objects.filter(pk=matching[0].pk).update(primary=True)
-            elif current:
-                EmailAddress.objects.create(
-                    user_id=user_id, email=current, primary=True, verified=False
+            for user_id, email in users:
+                current = (email or "").strip().lower()
+                if skip_blank and not current:
+                    continue
+                matching, stale = [], []
+                for row in EmailAddress.objects.filter(user_id=user_id).order_by("-verified", "pk"):
+                    if current and row.email.strip().lower() == current:
+                        matching.append(row)
+                    elif row.primary or not row.verified:
+                        stale.append(row.pk)
+                if any(row.primary for row in matching):
+                    continue
+                User.objects.filter(pk=user_id, pending_email_address_id__in=stale).update(
+                    pending_email_address=None
                 )
+                EmailAddress.objects.filter(pk__in=stale).delete()
+                if matching:
+                    EmailAddress.objects.filter(pk=matching[0].pk).update(primary=True)
+                elif current:
+                    EmailAddress.objects.create(
+                        user_id=user_id, email=current, primary=True, verified=False
+                    )
 
 
 class Migration(migrations.Migration):
+
+    # Each batch commits on its own (see the function docstring). Data only, so
+    # there is no schema change to roll back together.
+    atomic = False
 
     dependencies = [
         ("accounts", "0048_maintenance_window"),

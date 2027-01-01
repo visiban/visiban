@@ -59,7 +59,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 | Field | Type | Description |
 |---|---|---|
 | `archived_at` | string or `null` | ISO 8601 timestamp, or `null` if the card is not archived. |
-| `movements` | array | `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username}` objects |
+| `movements` | array | `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username, entry_unmet}` objects |
 | `movements_truncated` | boolean | Since 1.3: `true` when the card has more than 200 movements and the oldest were left out |
 | `checklist_items` | array | `{id, text, is_checked, position, created_by, assignee, due_date}` objects (`assignee` is a nested user or `null`; `due_date` is `YYYY-MM-DD` or `null`; the three fields after `position` since 1.3). |
 | `activities` | array | `{id, event_type, from_value, to_value, actor, created_at, imported_from_username, item_text, assigned_by, column_name}` objects, newest first |
@@ -71,7 +71,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 
 **Yes, but:**
 
-- **`movements`:** same shape as [`move_card`](mcp-card-tools.md#move_card)'s `movement` (the `*_uid` keys since 1.3). Since 1.3, at most the 200 newest, newest first.
+- **`movements`:** same shape as [`move_card`](mcp-card-tools.md#move_card)'s `movement`. Since 1.3 it carries the `*_uid` keys and holds at most the 200 newest, newest first.
 - **`movements_truncated`:** page through all of them with REST `GET /api/v1/boards/{board_id}/cards/{id}/movements/?limit=&offset=`.
 - **`activities`:** `imported_from_username` works as on `movements`. Since 1.3, at most the 200 newest.
 - **`activities`, `item_text`:** (since 1.3) the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, and the custom field's name on `custom_field_changed` entries.

@@ -104,3 +104,25 @@ export function decodeKeptDraft(raw: string): KeptDescriptionDraft {
   } catch { /* not JSON: the earlier plain-string format */ }
   return { draft: raw, base: null };
 }
+
+/** The draft kept for this card in this tab, or null. */
+export function readKeptDraft(draftKey: string): KeptDescriptionDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey);
+    return raw === null ? null : decodeKeptDraft(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function writeKeptDraft(draftKey: string, draft: string, base: string, remove: number[] = []): void {
+  try {
+    sessionStorage.setItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey, encodeKeptDraft(draft, base, remove));
+  } catch { /* storage full or blocked: the draft lives only as long as the editor */ }
+}
+
+export function forgetKeptDraft(draftKey: string): void {
+  try {
+    sessionStorage.removeItem(DESCRIPTION_DRAFT_STORAGE_PREFIX + draftKey);
+  } catch { /* storage blocked: nothing was kept */ }
+}

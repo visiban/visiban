@@ -116,6 +116,34 @@ function renderHeader(over: Partial<React.ComponentProps<typeof ColumnHeader>> =
 }
 
 describe('column header', () => {
+  it('#3652: the marker is a button only while cards are unmet, and its click stays on the marker', () => {
+    const show = vi.fn()
+    const parentClick = vi.fn()
+    const parentDouble = vi.fn()
+    const view = (entryUnmet: number) => (
+      <div role="presentation" onClick={parentClick} onDoubleClick={parentDouble}>
+        <ColumnHeader column={proposal()} cards={[]} boardId={1} isAdmin={false} onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed={false}
+          onToggleCollapse={vi.fn()} swimlanes={lanes} customFieldDefinitions={[amount]} customFieldSets={[]} showColumnRules entryUnmet={entryUnmet} onShowColumnUnmet={show} />
+      </div>
+    )
+    const { rerender } = render(view(1))
+    const one = screen.getByRole('button', { name: "1 card in Proposal doesn't meet entry requirements. Show it" })
+    expect(one).toHaveAttribute('data-testid', 'column-entry-line')
+    fireEvent.mouseEnter(screen.getByTestId('column-header-line'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent("1 card doesn't meet them. Select the marker to show it")
+    fireEvent.click(one)
+    fireEvent.doubleClick(one)
+    expect(show).toHaveBeenCalledTimes(1)
+    expect(parentClick).not.toHaveBeenCalled()
+    expect(parentDouble).not.toHaveBeenCalled()
+    rerender(view(3))
+    expect(screen.getByRole('button', { name: "3 cards in Proposal don't meet entry requirements. Show them" })).toBeInTheDocument()
+    rerender(view(0))
+    const plain = screen.getByTestId('column-entry-line')
+    expect(plain.tagName).toBe('SPAN')
+    expect(plain).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('adds "N unmet" to the count line and an "Entry: Block" line with the mode marker', () => {
     renderHeader()
     // Card 1 fails both; card 2 (5) fails "more than 50000": both unmet.

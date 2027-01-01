@@ -58,7 +58,9 @@ SiteSetting  (accounts app — singleton, pk=1)
  ├── maintenance_mode (bool, default false)
  ├── maintenance_message (text, max 1000 chars)
  ├── maintenance_scheduled_start_at / maintenance_expected_end_at (datetimes or null — a planned window; 1.3+, #1128)
- └── quiet_defaults_upgraded_at (datetime or null — when the install upgraded to 1.3's quiet defaults; set by migration only; 1.3+, #3174)
+ ├── quiet_defaults_upgraded_at (datetime or null — when the install upgraded to 1.3's quiet defaults; set by migration only; 1.3+, #3174)
+ ├── require_email_confirmation (bool or null, default null — null means never decided; 1.3+, #3647)
+ └── email_confirmation_requested_by (int or null — a plain user id, set by the server; not in the API; 1.3+, #3647)
 
 SiteEmailSetting  (accounts app — singleton, pk=1)
  ├── config_source (str — env | database; default env)
@@ -255,6 +257,7 @@ Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, 
 Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log (the SMTP password) cannot live next to values that always do.
 
 - `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. Both are read on nearly every request through a 60-second cache invalidated on write.
+- *Since 1.3 (#3647)* `SiteSetting.require_email_confirmation` stores whether people must confirm their email address before signing in. It has three states: `NULL` means never decided (a new install) and behaves as `False`. The upgrade stores `False` on an install already in use. `EMAIL_VERIFICATION` wins when set; read the result with `accounts.email_confirmation`. `email_confirmation_requested_by` is a plain user id, not a foreign key.
     - *(1.3+)* Maintenance is in effect when `maintenance_mode` is set (turned on by hand) or `maintenance_scheduled_start_at` has passed; the second is worked out on read, never written back.
     - `maintenance_expected_end_at` is display only.
 - `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
@@ -273,7 +276,7 @@ Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a va
 
 ### Board
 
-- **`enforce_wip_limits`** (default true) blocks moving, creating, or restoring a card into a column at or over its WIP limit with a 409 (board import is exempt). Board admins can override with `?force=true`; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves. When `enforce_wip_hard` is also true, the limit is a hard stop for all roles including admins, with no override.
+- **`enforce_wip_limits`** (default true) blocks moving, creating, or restoring a card into a column at or over its WIP limit with a 409 (board import is exempt). Board admins can override with `?force=true`; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves. When `enforce_wip_hard` is also true, the limit is a hard stop for all roles including admins, with no override. The one exception (1.3+) is a person [taking back their own last move](../api/card-moves.md#taking-back-a-move).
 - **`enforce_weight_limits`** (default true) blocks moving, creating, or restoring a card into a column that would exceed its weight budget, and raising a card's weight past it. Board admins can override unless hard mode is active; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves.
 - **`allow_assignee_override`** (default false, 1.3+, #1923) lets a card's assignee (board role member) force past a Block WIP or weight limit with a reason, unless they assigned the card to themselves or the assigner is unknown. Hard limits stop everyone. See [Force overrides](../api/card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13).
 
@@ -396,7 +399,7 @@ Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `Boar
 **Grants:**
 
 - An invite can grant only `member`, `collaborator` or `viewer` (`BoardInviteLink.GRANTABLE_ROLES`, enforced by `generate()` and again at redemption). Never `admin`, the moderator flag, or group membership.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite used to register with a not-yet-verified address records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting. The membership is granted, and the invite consumed, when that account confirms the invited address.
+- With [email confirmation required](../administration/authentication.md#require-email-confirmation), a group or board invite used to register with a not-yet-verified address records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting. The membership is granted, and the invite consumed, when that account confirms the invited address.
 
 **Redemption:**
 

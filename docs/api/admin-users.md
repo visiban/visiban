@@ -130,7 +130,7 @@ Create a new local account. Site admin only.
 | Field | Required | Notes |
 |---|---|---|
 | `username` | Yes | Must be unique on the instance (case-insensitive), and since 1.2 can't be another active user's email address |
-| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case |
+| `email` | Yes | Must be unique on the instance, and since 1.2 can't be another active user's email or any user's username, compared ignoring case. Since 1.3 it also can't be an address another account has confirmed |
 | `password` | Yes | Minimum 12 characters |
 | `force_password_reset` | No | Default `true` — the user must set a new password on first login |
 
@@ -147,7 +147,7 @@ Update a user's account flags. Site admin only.
 
 | Field | Type | Notes |
 |---|---|---|
-| `is_active` | boolean | `false` deactivates the account (blocks login without deleting data). |
+| `is_active` | boolean | `false` deactivates the account (blocks login without deleting data). `true` reactivates it; *(1.3+)* see the `409` errors below. |
 | `is_site_admin` | boolean | Grant or revoke admin panel access. |
 | `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. |
 | `has_completed_tour` | boolean | Reset (`false`) to re-show the onboarding tour to this user on next login |
@@ -196,12 +196,17 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 | `400 Bad Request` | `{"can_access_all_content": ["Only a superuser can grant all-content access."], "detail": "Only a superuser can grant all-content access."}` | *(1.3+)* A non-superuser tried to grant `can_access_all_content`. |
 | `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
 | `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller tried to deactivate a user who owns one or more boards. |
+| `409 Conflict` | `{"detail": "The active account \"<username>\" already signs in with this account's email address or username. Change one of the two accounts or deactivate the other one, then try again.", "code": "email_in_use"}` | *(1.3+)* `is_active: true` on an inactive account while another active account signs in with its email address or username. |
+| `409 Conflict` | `{"detail": "This account was changed by another request, so it was not reactivated. Try again.", "code": "account_changed"}` | *(1.3+)* `is_active: true` on an inactive account whose email address or username changed while the request ran. |
 
 Limits and exceptions:
 
 - **`400` grant refused:** this is a caller who is not an active superuser setting `can_access_all_content: true` on an account that does not have it. Nothing in the request is applied.
 - **`403`:** *(1.3+)* a demotion (`is_site_admin: false`) or deactivation (`is_active: false`) verifies the caller's access again when the change is applied; if it no longer holds, this response is returned and nothing is changed.
-- **`409`:** raised by setting `is_active: false`. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation.
+- **`409` `owned_boards`:** raised by setting `is_active: false`. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation.
+- **`409` `email_in_use` and `account_changed`:** *(1.3+)* raised by setting `is_active: true` on an inactive account. Nothing in the request is applied.
+    - `email_in_use`: the `detail` names the other account by username. Inactive accounts never block, and a `PATCH` on an account that is already active is not checked. To resolve it, see [Reactivating an account whose address is in use](../administration/admin-panel.md#reactivating-an-account-whose-address-is-in-use).
+    - `account_changed`: send the request again.
 
 ### `POST /api/v1/admin/users/{id}/deactivate/`
 

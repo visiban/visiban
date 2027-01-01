@@ -1,6 +1,6 @@
 """Exact-value assertions for ``boards/views/import_export.py`` (#1453).
 
-The scoped mutation run in #1443 (``docs/development/mutation-testing.md``)
+The scoped mutation run in #1443 (``docs/development/mutation-testing-baseline.md``)
 found the import/export suites asserted status codes and counts but not the
 error bodies, JSON keys, ordering or limit boundaries, so most mutants of
 message strings, defaults and ``>`` vs ``>=`` on the import caps survived.

@@ -65,7 +65,7 @@ Swimlane response objects include the following fields:
 **Yes, but:**
 
 - **`limit_enforcement`, `"block"`:** refused with `409`; board admins (or the card's assignee, when enabled) can override with `?force=true`.
-- **`limit_enforcement`, `"hard"`:** the WIP limit admits no override for any role; the weight limit stays a block.
+- **`limit_enforcement`, `"hard"`:** the WIP limit admits no override for any role; the weight limit stays a block. Neither is checked when you [take back your own move](card-moves.md#taking-back-a-move).
 - **`limit_enforcement`, `null`:** inherits the board's `enforce_wip_limits`, `enforce_wip_hard` and `enforce_weight_limits`, exactly as a column does. A write of `""` is accepted and stored as `null`, so it is never returned.
 - **`limit_enforcement`, own value:** a swimlane with its own `limit_enforcement` enforces its `weight_limit` even when `enforce_weight_limits` is off, unless the board's `weight_limits_suspended` is `true` and `enforce_weight_limits` is `false` (*since 1.3*): then its weight limit is not enforced (its WIP limit still is).
 - **`health_status`, inheritance:** `null` means no status; it never inherits the board's value.
@@ -186,7 +186,7 @@ History is never imported or exported. These endpoints and fields follow the 1.0
 ### `PUT /api/v1/boards/{id}/swimlanes/{swimlane_id}/` / `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
 Update a swimlane. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2), `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids`, `custom_field_order` (since 1.3), `health_status` (since 1.3), `default_team` (since 1.3)
+**Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2), `wip_limit`, `weight_limit`, `limit_enforcement`, `limit_column_ids` and, since 1.3, `custom_field_order`, `health_status` and `default_team`
 
 A `limit_column_ids` entry that is not a column of this board, whether it exists on another board or not at all, returns `400 Bad Request` with the same message either way. So does one deleted while the request was in flight.
 
@@ -210,8 +210,6 @@ At most one entry per `field_definition` per request; a `field_definition` id fr
     See [WebSockets](websocket-events-fields.md#swimlane-field-events-since-12) for the full contract.
 
 ### Swimlane limits (since 1.3)
-
-> **Added in 1.3**
 
 A swimlane can carry its own `wip_limit` and `weight_limit`, enforced on the same card write paths as a column's: a move, a card create, a restore from archive, and (weight only) a `PATCH` that raises a card's `weight`. Only cards in the swimlane's counted columns (`limit_column_ids`) count, and archived cards never do.
 
@@ -259,7 +257,7 @@ A `swimlane.updated` WebSocket event is broadcast to all connected board clients
 ### `POST /api/v1/boards/{id}/swimlanes/reorder/`
 Reorder swimlanes. Requires board admin.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and so does an entry beyond the 64-bit integer range.
 
 Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 
@@ -344,7 +342,7 @@ same board.
 Definition objects include a `uid` field — stable across renames, read-only.
 
 **Limits:** at most **30** definitions per board *(changed in 1.3)*, and at most **8** with `show_on_row:
-true` (the flag has no effect on the board since 1.3). The caps are set separately from the card-level field's 30/2; do not assume they track each other.
+true` (the flag has no effect on the board). The caps are set separately from the card-level field's 30/2; do not assume they track each other.
 
 | Field | Type | Read-only | Description |
 |---|---|---|---|
@@ -358,11 +356,11 @@ true` (the flag has no effect on the board since 1.3). The caps are set separate
 | `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members |
 | `is_required` | boolean | no | **Deprecated:** has no effect and is kept only for API compatibility |
 | `help_text` | string | no | Hint shown next to the input |
-| `number_prefix` | string | no | Display-only text before a number value; `""` (default) for none (*Since 1.2*) |
-| `number_suffix` | string | no | Display-only text after a number value; `""` (default) for none (*Since 1.2*) |
-| `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed (*Since 1.2*) |
+| `number_prefix` | string | no | Display-only text before a number value; `""` (default) for none |
+| `number_suffix` | string | no | Display-only text after a number value; `""` (default) for none |
+| `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed |
 | `number_style` | string | no | Format preset: `"plain"` (default), `"percent"` or `"currency"` (*Since 1.3*) |
-| `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none (*Since 1.2*) |
+| `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none |
 | `band_visibility` | string \| null | no | Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position) (*Since 1.3*) |
 | `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
 | `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
@@ -519,9 +517,9 @@ deleted with it.**
 ### `POST /api/v1/boards/{id}/swimlane-custom-fields/reorder/`
 Reorder definitions. Requires board admin.
 
-`POST` only, like the column, swimlane, and card-custom-field reorder actions; since 1.2 `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
+`POST` only, like the column, swimlane, and card-custom-field reorder actions; `PUT` returns `405 Method Not Allowed`.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range.
+A request body that is not a JSON object returns `400 Bad Request`, and so does an entry beyond the 64-bit integer range.
 
 Since 1.3, every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400`, and so is `1e999`.
 

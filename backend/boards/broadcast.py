@@ -464,7 +464,7 @@ def broadcast_board_event(
 
     What a dropped frame costs depends on the frame. A *data* frame is
     recoverable: its feed row is durable, so the client gets the change on its
-    next resync or from the change feed (see docs/api/websockets.md). The
+    next resync or from the change feed (see docs/api/websocket-delivery.md). The
     change feed does not cover a frame the consumer acts on itself rather than
     only forwarding, and the one such frame, ``member.removed``, closes a
     removed user's socket. Eviction therefore does not depend on it: the

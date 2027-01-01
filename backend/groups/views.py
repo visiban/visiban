@@ -374,7 +374,7 @@ _EVICTION_CHUNK_SIZE = 50
 # row and one channel-layer publish per board, so a subtree with thousands of
 # boards would hold the request for thousands of writes. Past the cap the
 # remaining boards (by id) are not told: the removed user's sockets on them
-# close at the consumer's periodic access re-check (docs/api/websockets.md,
+# close at the consumer's periodic access re-check (docs/api/websocket-delivery.md,
 # "Access re-check and eviction"), and other viewers' rosters converge on
 # their next refetch. The skip is logged so an operator can see it.
 BOARD_EVICTION_FANOUT_MAX = 500
@@ -2603,7 +2603,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         board between pages mid-walk, duplicating or skipping it, while boards
         created in the subtree append at the end of an ascending ``id`` order.
         Moves into or out of the subtree and access changes still shift the
-        window, as with any offset pagination (docs/api/groups.md).
+        window, as with any offset pagination (docs/api/group-boards.md).
         """
         from boards.serializers import BoardSerializer
 
@@ -3435,7 +3435,10 @@ class JoinGroupView(APIView):
                 {"detail": "This invite link has already been used."},
                 status=status.HTTP_410_GONE,
             )
-        if link.is_expired:
+        # Expiry limits who may still join. A member whose registration or
+        # confirmation used the link up has joined, so it still opens the group
+        # for them, as a board invite does (#3647).
+        if link.is_expired and not (link.single_use and is_member_of_used):
             logger.info(
                 "Invite token lookup failed: expired. token=%s ip=%s",
                 link.prefix,
@@ -3575,7 +3578,8 @@ class JoinGroupView(APIView):
                 )
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
-            if link.is_expired:
+            # As in the preview: nothing is granted to a member who used it up.
+            if link.is_expired and not (link.single_use and link.used_at is not None and already_member):
                 logger.info(
                     "Invite token redemption failed: expired. token=%s user_id=%s ip=%s outcome=failure",
                     link.prefix,

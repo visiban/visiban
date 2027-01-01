@@ -129,7 +129,7 @@ When `registration_mode` is `"open"`, no invite token is required.
 
 The returned `key` is an API token that can be used immediately in the `Authorization: Token <key>` header.
 
-With `EMAIL_VERIFICATION=mandatory` the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent."}`; the account can log in once its address is confirmed.
+With [email confirmation required](../administration/authentication.md#require-email-confirmation) the new account is not signed in, and the response is instead `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`; the account can log in once its address is confirmed. The `code` is *1.3+*.
 
 The confirmation email is sent after the account is saved. If it can't be sent, the account still exists and the response is the same `201 Created`; ask for the email again with [`POST /api/v1/auth/registration/resend-email/`](#post-apiv1authregistrationresend-email).
 
@@ -137,15 +137,15 @@ The confirmation email is sent after the account is saved. If it can't be sent, 
 
 > **Changed in 1.2**
 
-What a registration for an address that another account already uses gets depends on `EMAIL_VERIFICATION`:
+What a registration for an address that another account already uses gets depends on the [email confirmation mode](../administration/authentication.md#require-email-confirmation):
 
-- **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent."}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
+- **`mandatory`** — *(Changed in 1.2)* the same response as any other registration: `201 Created` with `{"detail": "Verification e-mail sent.", "code": "email_unverified"}`, after the same form checks (password rules, matching passwords, a `403` when registration is closed).
     - No account is created and the existing account is left unchanged.
-    - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password.
+    - Instead of a confirmation link, the address receives an email saying an account already exists, with a link to reset its password. *(Changed in 1.3)* These emails and [resent confirmation links](#post-apiv1authregistrationresend-email) share one limit of 5 an hour per address.
     - The same applies in invite-only mode, where the invite stays unused, and to the server-rendered `/accounts/signup/` form.
 - **`optional`** or **`none`** (the default is `optional`) — `400 Bad Request` with `{"email": ["User is already registered with this e-mail address."]}`. In these modes a new registration is signed in immediately and receives a token, which a registration that creates no account cannot match, so the existing response is kept.
 
-"In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, set `EMAIL_VERIFICATION=mandatory` (see [Configuration](../administration/configuration-env-vars.md#environment-variables)).
+"In use" means another active account's email, an address another account has verified, or another account's username, compared ignoring case. Registration is rate-limited per IP address (`register` scope, 10 requests per minute) in every mode. To make registration answer every address the same way, [require email confirmation](../administration/authentication.md#require-email-confirmation).
 
 #### Invite-only mode
 
@@ -170,7 +170,7 @@ Refusals:
 On success:
 
 - The new account is added to that group with the invite's role, and the invite is consumed, in the same transaction as the account creation.
-- With `EMAIL_VERIFICATION=mandatory` and the invited address not yet verified, the invite is held for the account in that transaction instead. The membership is granted and the invite consumed when the address is confirmed.
+- With email confirmation required and the invited address not yet verified, the invite is held for the account in that transaction instead. The membership is granted and the invite consumed when the address is confirmed.
 - A failed registration leaves the invite unused, and two registrations racing on one invite create one account.
 
 Any other group link (`delivery: "link"`, single-use or not), and an emailed invite from a sender who is not a site admin, is refused. In `"open"` mode the field is ignored; in `"closed"` mode no token creates an account.
@@ -183,11 +183,11 @@ An **emailed board invite** (a `vbnb_` token from `POST /api/v1/boards/{id}/invi
 
 What happens:
 
-- The new account becomes a board member with the invite's role, in the same transaction. With `EMAIL_VERIFICATION=mandatory` and the invited address not yet verified, that happens when the address is confirmed instead.
+- The new account becomes a board member with the invite's role, in the same transaction. With email confirmation required and the invited address not yet verified, that happens when the address is confirmed instead.
 - A board admin who is not a site admin can invite only people who already have an account (`invite_not_for_registration`).
 - A **shareable board invite link** (`delivery: "link"`, from `POST /api/v1/boards/{id}/invite-links/`) never creates an account in `"invite_only"` mode, whoever created it (`invite_not_for_registration`).
 
-**OAuth sign-up** accepts `vbnb_` the same way (`?invite_token=` on the provider login URL).
+**OAuth sign-up** accepts `vbnb_` the same way: `invite_token` in the body of [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) (1.3+), or `?invite_token=` on the provider login URL.
 
 - The account is created and the invite redeemed in one transaction, so when several sign-ups race on one single-use invite (site, group or board) exactly one account is created; the others are redirected with an `auth_error` such as `invite_invalid` and leave no account behind.
 - A sign-up refused at invite redemption clears the pending invite from the session, so the person needs a fresh invite link to try again.
@@ -200,7 +200,7 @@ What happens:
 - Matching ignores case and surrounding spaces.
 - For OAuth sign-up, the provider's address must match; otherwise the account is rolled back and the browser is redirected with `auth_error=invite_recipient_mismatch`.
     - *(1.3+)* when the provider did not verify the address, the person can correct it first (see [Finish a provider sign-up](#finish-a-provider-sign-up)).
-- The new account still follows the normal email-verification setting. With `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
+- The new account still follows the normal email-verification setting. With email confirmation required, a group or board invite whose address is not yet verified on the new account grants its membership when that address is confirmed, not at registration; the `201` response is the usual verify-email answer.
 - Shareable invite links and emailed invites sent before upgrading to 1.2 are not bound to an address.
 
 **Request body**
@@ -221,7 +221,7 @@ What happens:
 }
 ```
 
-**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent."}` with `EMAIL_VERIFICATION=mandatory`, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
+**Response** `201 Created` — same shape as open mode: `{ "key": "<token>" }`, or `{"detail": "Verification e-mail sent.", "code": "email_unverified"}` with email confirmation required, including for an address that is already in use (see [above](#an-address-that-is-already-in-use)).
 
 **Errors**
 
@@ -231,7 +231,7 @@ What happens:
 | `400 Bad Request` | `invite_token` is unknown, revoked or already used (`code: "invite_invalid"`, `"Invalid or expired invite link."`) |
 | `400 Bad Request` | The invite link has expired (`code: "invite_expired"`, `"This invite link has expired."`) — the only invite-token failure with its own distinct code |
 | `400 Bad Request` | `invite_token` is a group or board invite that cannot create accounts |
-| `400 Bad Request` | Email already registered (only with `EMAIL_VERIFICATION` `optional` or `none`, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
+| `400 Bad Request` | Email already registered (only with email confirmation not required, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
 | `403 Forbidden` | Registration is `"closed"` — no new accounts can be created |
 | `403 Forbidden` *(1.3+)* | A web page on an origin the instance does not trust sent the request (`code: "untrusted_origin"`) |
 | `409 Conflict` (`invite_already_redeemed`, 1.1+) | The same email previously redeemed this multi-use invite link |
@@ -399,13 +399,20 @@ Send the confirmation email again for an address awaiting verification.
 
 **Permission:** None — public endpoint. Throttled per IP for both authenticated and anonymous callers (`resend_email` scope, 10 requests per hour by default).
 
-**Request body:** `{ "email": "<address>" }`
+**Request body:** `{ "email": "<address>" }`. Capital letters make no difference.
 
-**Response** `200 OK` — `{ "detail": "ok" }`. The response is the same whether or not the address belongs to an account.
+**Response** `200 OK` — `{ "detail": "ok" }`. The response is the same whether or not the address belongs to an account, and whether or not an email was sent.
 
 | Status | Reason |
 |---|---|
 | `400 Bad Request` | The `email` value is not a valid address |
-| `429 Too Many Requests` | Too many requests from this IP (`resend_email` throttle scope) |
+| `429 Too Many Requests` | Too many requests from this IP (`resend_email` throttle scope). `Retry-After` gives the seconds to wait |
+
+**Yes, but:** *(Changed in 1.3)*
+
+- **When an email is sent:** when an active account uses the address and has not confirmed it. That includes an account an administrator created. An address that is confirmed, unknown, or on a deactivated account is sent nothing.
+- **How often:** at most one email every 3 minutes and 5 an hour per address. A request above that still answers `200`, and links sent earlier keep working. A client should wait 180 seconds before offering another one.
+- **Signing in has its own allowance:** the link sent after a correct password doesn't count toward this limit, or the other way round.
+- **The email is sent after the response.** If it can't be sent, the reason is in the server log, not in the response.
 
 > **Added in 1.2** — scoped rate limit for this endpoint.

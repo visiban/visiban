@@ -450,7 +450,7 @@ describe('opening at Move to… (V on a focused board card, #3139)', () => {
 
 describe('Move submenu marks refused destinations (#2946)', () => {
   const wip: TrippedLimit = { scope: 'column', kind: 'wip', mode: 'block', name: 'Doing', current: 5, limit: 5, cardWeight: 1 }
-  const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>, extra: { moveCanOverride?: boolean } = { moveCanOverride: true }) => {
+  const open = (moveRefusals?: ReadonlyMap<number, TrippedLimit>, extra: { moveCanOverride?: boolean; columnRules?: ReadonlyMap<number, string> } = { moveCanOverride: true }) => {
     const utils = renderMenu([makeCard()], member, { moveRefusals, ...extra })
     fireEvent.keyDown(item(/Move to…/), { key: 'ArrowRight' })
     return { ...utils, sub: screen.getByRole('menu', { name: 'Move to column' }) }
@@ -493,6 +493,23 @@ describe('Move submenu marks refused destinations (#2946)', () => {
     const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
     expect(within(doing).getByTestId('move-refusal').querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(doing).toHaveAccessibleName(/Doing\s*Will refuse: /)
+  })
+
+  // #3665: beside the name, a long warning squeezed the name to zero width and the rule to a letter a line.
+  // jsdom has no layout, so this pins the order and the wrapping; e2e/move-menu-layout-3665.spec.ts measures it.
+  it('stacks the full name, the rule and the warning, all wrapping', () => {
+    const entry: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Doing', current: 1, limit: 1, cardWeight: 1, fields: ['Design review sign-off'] }
+    const { sub } = open(new Map([[11, entry]]), { moveCanOverride: true, columnRules: new Map([[11, 'Needs Design review sign-off']]) })
+    const doing = within(sub).getByRole('menuitem', { name: /Doing/ })
+    const name = within(doing).getByText('Doing')
+    const lines = [name, within(doing).getByTestId('move-rules'), within(doing).getByTestId('move-refusal')]
+    expect(lines.map((el) => el.textContent)).toEqual(['Doing', 'Needs Design review sign-off', 'Will refuse unless overridden: needs Design review sign-off'])
+    for (const el of lines) {
+      expect(el).toHaveClass('block', 'break-words')
+      expect(el).not.toHaveClass('truncate')
+      expect(el.parentElement).toBe(name.parentElement)
+    }
+    expect(doing).toHaveAccessibleDescription('Needs Design review sign-off')
   })
 
   it('marks nothing for open destinations, and nothing without a forecast', () => {

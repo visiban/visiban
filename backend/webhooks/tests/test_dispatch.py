@@ -11,6 +11,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from allauth.account.models import EmailAddress
+import pytest
 from django.core import mail
 from django.core.management import call_command
 from django.db import connection
@@ -404,6 +405,7 @@ class RedactionParityTests(DispatcherBase):
         self.assertNotIn("7319.58", sent)
 
 
+@pytest.mark.repo_files
 class SubscribableTypesTests(TestCase):
     def test_allow_list_is_the_feed_coverage_minus_private_and_admin_rows(self):
         import pathlib

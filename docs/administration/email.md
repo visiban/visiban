@@ -41,7 +41,7 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
     - Set it to `true` if your relay runs on this host.
     - `EMAIL_HOST` and the other variables above are your own configuration and are never checked.
 - **`EMAIL_USE_SSL`:** mutually exclusive with `EMAIL_USE_TLS`.
-- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (tracked in #3003). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
+- **Behind a TLS-inspecting proxy:** set `OUTBOUND_TLS_EXTRA_CA_FILE` to add the proxy's root CA to the roots the SMTP connection trusts. It applies to the default backend only, not to an explicit `EMAIL_BACKEND` (tracked in [#3003](https://gitlab.com/visiban/visiban/-/issues/3003)). See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`NOTIFICATION_EMAIL_ENABLED`:** set it to `false` to stop notification mail instance-wide without touching per-user preferences. Password resets and email verification are unaffected, because silencing notifications must not lock anyone out of account recovery.
 - **`NOTIFICATION_EMAIL_TIMEOUT`:** notification mail is sent from the card-mutation path, so an unreachable SMTP host would otherwise hang a worker. It applies only when neither `EMAIL_TIMEOUT` nor the admin-UI timeout is set, so a timeout you configured is never overridden.
 - **`NOTIFICATION_EMAIL_ASYNC`:** the background thread keeps a slow or unreachable SMTP host from making card actions appear to hang, but delivery is best-effort: recycling a worker mid-send drops that batch. Set it to `false` to send inline.
@@ -104,11 +104,13 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 ## Email verification
 
 !!! note
-    The default value of `EMAIL_VERIFICATION` is `optional`, which sends a verification email on signup but allows login without verifying. SMTP should be configured so that verification emails are delivered.
+    By default Visiban sends a verification email on signup but allows login without verifying. *(1.3+)* A site admin can [require email confirmation](authentication.md#require-email-confirmation) without a restart, unless `EMAIL_VERIFICATION` is set on the server. SMTP should be configured so that verification emails are delivered.
 
     Set `EMAIL_VERIFICATION=none` to disable verification emails entirely (no SMTP needed). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1: only `EMAIL_VERIFICATION` is read.
 
-    *(Changed in 1.2)* With `EMAIL_VERIFICATION=mandatory`, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. With `optional` or `none` it is refused with an error, because a new registration is signed in straight away in those modes. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
+    *(Changed in 1.2)* With confirmation required, a registration for an address that is already in use gets the same response as any other registration, and the address is emailed a notice instead of a confirmation link. Otherwise it is refused with an error, because a new registration is then signed in straight away. See [Registration](../api/auth-registration.md#an-address-that-is-already-in-use).
+
+    *(Changed in 1.3)* With confirmation required, every sign-in route asks for the account's own email address to be confirmed, and a refused sign-in emails the link. See [which address must be confirmed](authentication.md#which-address-must-be-confirmed).
 
 ## Configuring SMTP from the admin UI
 

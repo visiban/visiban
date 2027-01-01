@@ -223,6 +223,7 @@ Two further OSS tables each record a *fixed, enumerable* set of privileged actio
     - *(1.3+)* It also records changes to the docs address for the in-app help links (#2604).
     - *(1.3+)* It also records account deactivation and reactivation, and the creation and revocation of site invite links (#1129). Board and group invite links are board and group lifecycle, not instance control plane, and are not recorded.
     - *(1.3+)* It also records a site admin revoking another user's legacy (pre-1.2, unscoped) personal access token from the Legacy tokens tab (#3045, part of the #1571 sunset). The row names the token by id and display prefix and its owner by id and username, never the token value or hash. A user revoking their own token is not recorded.
+    - *(1.3+)* It also records an operator confirming an account's email address with the `confirm_account_email` command (#3647). The row names the account, never the address. A person opening a confirmation link, or a provider confirming an address at sign-in, is not recorded.
 - **`BoardExportLog`** records successful board exports for a single board: actor, role held at export time, export format, row count, and timestamp.
     - Since 1.3 it also records a CSV download that is interrupted partway, with the board's card count as the row count.
     - It is read-only via `GET /api/v1/boards/{id}/export-history/`, restricted to board admins (and site admins).

@@ -1,6 +1,6 @@
 # Sign-in, invite and token rules
 
-This page holds 6 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens and where a session may be started from.
+This page holds 7 rules of the [Security Invariants Registry](security-invariants.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens, where a session may be started from and which address a sign-in needs confirmed.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -28,6 +28,7 @@ write the same data over MCP, a socket, an invite link or an import.
 | Notification producers | Signals, daily commands, comment mentions, assignment and board invite (listed below) | Membership per producer; active status centrally in `boards/services/notifications.py` `create_notifications` |
 | JSON, CSV and Trello import | `boards/views/import_export.py` `BoardImportExportMixin.import_board`, `import_trello` | Served by `BoardViewSet`, so its explicit permission list |
 | OAuth signup and connect | `accounts/adapter.py` `SocialRegistrationAdapter.pre_social_login`, `is_auto_signup_allowed`, `create_account`; `accounts/views.py` `SocialSignupView` (the Welcome step, #1318) | `visiban.authorization.principal_is_active` and `account_state_denial` |
+| Provider sign-in start | `accounts/views.py` `ProviderSignInStartView` (#3655) | No gate: the caller is signed out, and starting grants nothing. The account's state is checked at the callback, in the row above |
 | allauth session views | `/accounts/` (`visiban/urls.py`, allauth's urlconf and the project's overrides) | `visiban/middleware.py` `PendingAccountActionMiddleware` |
 | Django admin | `/admin/` (`django.contrib.admin.site`); `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardMembershipAdmin` | Django's `AdminSite` active-staff check and `PendingAccountActionMiddleware` |
 | Django admin (email, login identity and API token models) | `accounts/admin.py` `SuperuserOnlyAdminMixin`; admins for allauth `EmailAddress`, `SocialAccount`, `SocialToken`, `SocialApp` and DRF `TokenProxy` | Each stock admin is re-registered with the mixin, so view, add, change, delete and the module entry are limited to active superusers regardless of the model permissions a staff account holds (`accounts/tests/test_admin_third_party_restrictions.py`) |
@@ -40,7 +41,7 @@ write the same data over MCP, a socket, an invite link or an import.
 - Each permission class delegates to its shared gate (`visiban.authorization.PENDING_PASSWORD_CHANGE`, `PENDING_USERNAME_CHANGE`).
 - Documented exceptions declare their own `permission_classes` so a forced-change user can reach them: `CurrentUserView`, `ChangePasswordView`, `ChooseUsernameView`, `/auth/user/` and `/auth/password/change/` (`visiban/urls.py`).
 - Every `/api/v1/auth/` route is registered explicitly and anchored in `visiban/urls.py`, matching both slash forms.
-- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout, resend-email).
+- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout).
 - dj-rest-auth's urlconfs aren't included (`accounts/tests/test_auth_routes.py`).
 - The OpenAPI schema views (`visiban/urls.py`) declare `IsAuthenticated, TokenHasScope`.
 - `boards/views/boards.py` `BoardViewSet` and `accounts/views.py` `WSTicketView` declare an explicit list that includes both gates.
@@ -114,7 +115,7 @@ write the same data over MCP, a socket, an invite link or an import.
 
 **OAuth signup and connect:**
 
-- Signup creates the account in the same flow only when the provider verified the address (`is_auto_signup_allowed`; for any provider, `email_verified` as `true`, the boolean or the text). Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
+- Signup creates the account in the same flow only when the provider verified the address (`is_auto_signup_allowed`; for any provider, `email_verified` as `true`, the boolean or the text). allauth's GitLab provider reads no such claim, so for a new GitLab identity in the `login` process `_read_gitlab_email_verification` reads `/oauth/userinfo` first and marks the address verified only when `sub` and `email` match the sign-in; any failure leaves it unverified (#3646, `accounts/tests/test_gitlab_email_verified_3646.py`). Existing-account matching in `_handle_email_collision` considers active users only (`visiban.authorization.principal_is_active`).
 - Any other signup, invited or not, waits on the Welcome step (#1318). `SocialSignupView` (`/api/v1/auth/social-signup/`) is public and acts only on the attempt stashed in the caller's session:
     - no `authentication_classes`, so `POST` and `DELETE` call `SessionAuthentication().enforce_csrf` themselves
     - the provider and its account id come from the session, never from the request, and the submitted address is always saved unverified
@@ -125,10 +126,26 @@ write the same data over MCP, a socket, an invite link or an import.
     - REST and invite registration (`InviteRegisterView.create`), the HTML form (`VisibanSignupView.post`), the provider callback and the Welcome step (`SocialRegistrationAdapter.create_account`), and `POST /api/v1/admin/users/`
     - a user's own email change takes the same lock and runs the address check again under it, with its usual answer: the profile API (`accounts/serializers.py` `UserSerializer.update`), a switch to an address the account has confirmed (`accounts/email_change.py` `request_email_change`), a confirmation link, for a pending change and for the first address of an account without one (`settle_confirmed_address`, #3629), and "Make Primary" on `/accounts/email/` (`VisibanEmailView._action_primary`)
     - a confirmation checks the address and writes the account in one short transaction, before allauth sends `email_confirmed`. An address in use answers `409` and writes nothing: a pending change stays pending, its link keeps working, and no receiver runs
-    - lock order: the address, then the invite row or the user row. A new path that creates an account or changes its address takes the address lock first
+    - a change of address on the Django admin user form runs the registration check (`validators.registration_email_in_use`, excluding the edited account: the profile API's `email_collides_with_identifier`, plus an address another account has confirmed, active or not) as a form error, and again under the address lock in `accounts/admin.py` `VisibanUserAdmin.save_model`, before the user rows are locked (#3638). A save that leaves the address alone is not checked. The form checks under `mandatory` verification too, because it writes `User.email` directly. The add-user page has no address field
+    - reactivating an account applies the rule to the names it signs in with (`validators.reactivation_conflict`): refused while another active account has this email as its email or username, or this username as its email. An inactive holder never blocks, and only an inactive-to-active change is checked, so an account that already shares an address can still be edited
+        - `PATCH /api/v1/admin/users/{id}/` (`AdminUserDetailView.patch`, `409` with `email_in_use`), which the web app also sends once per account for the bulk action
+        - the Django admin user form: `VisibanUserChangeForm.clean` as a form error, and again in `VisibanUserAdmin.save_model`
+        - the `PATCH` and the Django admin form lock the email and the username before the user row, and refuse when the locked row has other names than the ones locked. A new route that sets `is_active` does the same
+        - `manage.py find_shared_email_accounts` lists active accounts that share an address
+    - a username may be an address, so these routes lock it too, in the same `lock_signup_email` call as the address, and compare it with active accounts' emails under the lock (`validators.username_collides_with_email`):
+        - registration (REST and HTML) and `POST /api/v1/admin/users/` lock the submitted username
+        - a provider sign-up locks it in `SocialRegistrationAdapter.create_account`. The Welcome step answers `400` on `username` and keeps the pending sign-up; the callback drops the provider's username and allauth generates one
+        - the Django admin add-user page: `VisibanUserCreationForm.clean_username` as a form error, and again in `VisibanUserAdmin.save_model`
+        - a rename: `ChooseUsernameView`, `UserSerializer.update` and the Django admin user form (`VisibanUserChangeForm.clean_username` as a form error, and again in `VisibanUserAdmin.save_model`). A change of case is not compared, and an unchanged username takes no lock on the first two
+    - the operator commands (`createsuperuser`, `ensure_site_admin`) are exempt on purpose: they need shell access and are the recovery route, so an existing row must not refuse them
+    - lock order: the address and the username, then the invite row or the user row. A new path that creates an account or changes its address or username takes this lock first
     - a second callback for a provider identity that was just linked, or one whose generated username was just taken, redirects with `oauth_failed`; signing in again works
-    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_oauth_signup_atomicity.py`
+    - tests: `accounts/tests/test_signup_address_lock_3555.py`, `accounts/tests/test_confirmation_settles_address_3629.py`, `accounts/tests/test_admin_user_email_in_use_3638.py`, `accounts/tests/test_reactivation_address_check.py`, `accounts/tests/test_oauth_signup_atomicity.py`
 - A `process=connect` callback for an inactive account, or one with a forced change pending, is refused (`visiban.authorization.account_state_denial`) before anything is linked, with a redirect to the SPA.
+- The SPA starts a sign-in with `accounts/views.py` `ProviderSignInStartView` (`POST /api/v1/auth/providers/<provider>/login/`, #3655, [ADR 0041](../adr/0041-provider-sign-in-via-api.md)):
+    - public, with no `authentication_classes`, so `initial` calls `SessionAuthentication().enforce_csrf` itself
+    - configured providers only, and nothing is read from the query string
+    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` does the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
     - refused for a forced change pending by the default permission classes
@@ -216,7 +233,7 @@ canonical wording.
 - `redeem_group_registration_token` re-takes it and refuses a group deleted since validation. The conditional `used_at` update is checked by row count.
 - An emailed invite's recipient binding (`visiban/invite_recipient.py` `require_recipient`, #1678) is checked on the locked row before the stamp, so a mismatch consumes nothing.
 - A stored role outside the group membership roles is refused.
-- Under `EMAIL_VERIFICATION=mandatory` with the invited address not yet verified (`grant_awaits_verification`, #1704), the stamp is replaced by a conditional reservation (`reserved_for` set where `used_at` and `reserved_for` are NULL and the link is active, checked by row count): no membership, no `used_at`, and a second sign-up that would wait is refused.
+- With email confirmation required with the invited address not yet verified (`grant_awaits_verification`, #1704), the stamp is replaced by a conditional reservation (`reserved_for` set where `used_at` and `reserved_for` are NULL and the link is active, checked by row count): no membership, no `used_at`, and a second sign-up that would wait is refused.
 - A sign-up that doesn't wait claims the invite with one conditional update on `used_at IS NULL` that also clears any other account's `reserved_for`, checked by row count, so consume-once holds across a takeover.
 
 **Board invite (join):**
@@ -235,7 +252,7 @@ canonical wording.
 
 - `select_for_update()` on validation, after the board row lock (`lock_invite_board`, #1631).
 - The claim is a conditional update on `used_at IS NULL, revoked_at IS NULL` checked by row count. The recipient binding (`require_recipient`, #1678) is checked before the claim.
-- Under `EMAIL_VERIFICATION=mandatory` with the invited address not yet verified (#1704), the claim sets `reserved_for` instead (also conditional on `reserved_for IS NULL`, checked by row count), granting nothing.
+- With email confirmation required with the invited address not yet verified (#1704), the claim sets `reserved_for` instead (also conditional on `reserved_for IS NULL`, checked by row count), granting nothing.
 - A sign-up that doesn't wait claims the invite in the same conditional update that clears another account's `reserved_for`, checked by row count.
 
 **Group and board invite (grant at email confirmation):** the redeem functions and locks.
@@ -264,14 +281,14 @@ canonical wording.
 
 - It runs in `transaction.atomic`, and validates and redeems through `registration_token_kind`.
 - A submitted address that doesn't match an emailed site, group or board invite's binding (`InviteRegisterView.perform_create` through `signup_address_admits`, #1678, #1703) is refused with `400` after the form validates and before the account is created. Redemption re-checks it on the created account.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
+- With email confirmation required, a group or board invite whose address isn't yet verified is reserved for the account and granted at confirmation (#1704, rows above). A site invite admits the account itself and is consumed at registration in every mode.
 - In OPEN and INVITE_ONLY mode the signup mail is sent only after the transaction commits, never under the address lock (#3555) or the invite row locks (#1639) registration holds.
-- A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). Under `EMAIL_VERIFICATION=mandatory` the `201` body still reads "Verification e-mail sent.".
+- A send that fails after the commit is logged and the account stands (`201`), and the user asks again through `POST /api/v1/auth/registration/resend-email/` (`ResendEmailThrottle`). With email confirmation required the `201` body still reads "Verification e-mail sent.".
 
 **OAuth signup:**
 
 - A recipient-binding mismatch at redemption (#1678, #1703; site invites through `consume_invite_token`) rolls the account back and redirects with `auth_error=invite_recipient_mismatch`.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite is granted at sign-up only when the provider reported the invited address as verified. Otherwise it's reserved and granted at confirmation (#1704).
+- With email confirmation required, a group or board invite is granted at sign-up only when the provider reported the invited address as verified. Otherwise it's reserved and granted at confirmation (#1704).
 
 **Welcome submit:**
 
@@ -430,6 +447,7 @@ endpoints and read the API token from the response.
 | REST login | `accounts/views.py` `ThrottledLoginView` | `accounts/session_origin.py` `SessionStartOriginMixin` |
 | REST registration, invites included | `accounts/views.py` `InviteRegisterView` | `SessionStartOriginMixin` |
 | Welcome step of a provider sign-up | `accounts/views.py` `SocialSignupView` | The CSRF token on every write (`_enforce_csrf`) |
+| Provider sign-in start (#3655) | `accounts/views.py` `ProviderSignInStartView` | The CSRF token, checked in `initial` before the throttle and the session; signs nobody in (`accounts/tests/test_provider_sign_in_start_3655.py`) |
 | allauth's pages and the Django admin's sign-in | `/accounts/`, `/admin/login/` | Django's `CsrfViewMiddleware` |
 | Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
 | Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field |
@@ -446,3 +464,78 @@ doesn't need it in the test's list.
 
 Coverage: `accounts/tests/test_session_origin_3603.py`, which finds every
 anonymous `POST` route and compares the origin rule with Django's own.
+
+## Rule 33: Every sign-in route asks for the account's own email to be confirmed
+
+*Since 1.3 (#3649).* With email confirmation required, a sign-in succeeds only
+when the account's own email (`User.email`) is a confirmed address of that
+account, ignoring case. The refusal emails the confirmation link to that address.
+
+Why: mail, notices and password resets go to the account email, so that is the
+address the person has to have confirmed. The rule lives in one helper,
+`accounts/sign_in_confirmation.py`, so every route gives the same answer.
+
+Whether confirmation is required has one source too, `accounts/email_confirmation.py`
+(#3647): the `EMAIL_VERIFICATION` environment variable when set, then
+`SiteSetting.require_email_confirmation`, then `optional`.
+
+- Call `email_confirmation_required()` or `effective_email_verification()`. Don't read
+  `settings.ACCOUNT_EMAIL_VERIFICATION` (`None` when the variable is unset) or allauth's
+  `app_settings.EMAIL_VERIFICATION` (`mandatory` outside a request, so that system
+  checks never query the database).
+- allauth and dj-rest-auth follow through `ALLAUTH_SETTING_GETTER`. A request reads the
+  stored value once and keeps it, so a change cannot split one sign-up in two.
+- A mistyped `EMAIL_VERIFICATION` stops startup.
+- The stored value changes only through `accounts/email_confirmation_setting.py`:
+  `change_refusal` for the admin API and the Django admin form (asked before the row
+  lock and again on the locked row), and `turn_on_after_link`. A new writer calls one
+  of them. Turning it on needs an administrator whose own address is confirmed, mail
+  that can be delivered (`visiban.mail.account_mail_available`) and no demo mode.
+- `turn_on_after_link` is called from `RegistrationAdapter.confirm_email` only, never
+  from the `email_confirmed` signal, which provider and operator confirmations send
+  too. It replaces a null and nothing else, for the site admin who asked for the link.
+- A change of that admin's account email drops their request (`forget_link_request`, from the
+  `User` save receiver after the commit), so a link to the new address confirms it and no more.
+- `accounts/tests/test_email_confirmation_mode_3647.py` fails on any new raw read.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| REST login, the demo account included | `accounts/views.py` `ThrottledLoginView` | `accounts/serializers.py` `LoginSerializer.validate_email_verification_status` calls `sign_in_needs_confirmation` |
+| allauth's sign-in page, by username or email | `/accounts/login/` | `accounts/adapter.py` `RegistrationAdapter.pre_login` calls `sign_in_needs_confirmation` |
+| Returning provider sign-in: Google (one-tap included), GitHub, GitLab, OIDC, and an extension's allauth provider | allauth's callbacks | `RegistrationAdapter.pre_login`. Before it, `SocialRegistrationAdapter._confirm_account_email` confirms the account email when the linked provider reports that same address as verified |
+| REST, HTML and provider sign-up, invites included | `InviteRegisterView`, `VisibanSignupView`, `SocialSignupView`, `SocialRegistrationAdapter` | allauth's own verification step: a new account's email is its confirmed address when it has one. `pre_login` leaves a sign-up alone, so its answer stays the same as for an address in use (#1877) |
+| Accounts an administrator or a command created | `AdminUsersView.post`, `/admin/accounts/user/add/`, `createsuperuser`, `ensure_site_admin` | Nothing at creation, which starts no session: the address starts unconfirmed, and the first sign-in goes through a route above |
+| Django admin's sign-in | `/admin/login/` | Exempt on purpose: staff can still reach the admin when no mail can be sent |
+| Password reset, address confirmation, connecting a provider, provider re-authentication | `ThrottledPasswordResetConfirmView`, `VerifyEmailView`, `SocialRegistrationAdapter.pre_social_login` | Sign nobody in |
+| MCP, WebSocket, personal access tokens, DRF token | `mcp_server/auth.py`, `accounts/ws_auth.py`, `accounts/authentication.py` | Accept credentials an earlier sign-in created; the address is not checked again |
+
+**Absent input:** an account with a blank email is refused and no link is sent,
+whatever other addresses it has. Otherwise the link is sent only after the
+credentials were accepted, and a mail failure doesn't change the answer.
+
+**Sending and confirming** (#3647):
+
+- `accounts/confirmation_mail.py` holds the limits per address. A sign-in link has
+  an allowance only accepted credentials spend. What anyone can ask for (the resend
+  endpoint, a registration for an address in use) shares another. A signed-in site
+  admin asking for a link to their own address (`claim_admin_link`) counts as a sign-in. Don't send a
+  link for one under the other's claim.
+- `ResendConfirmationView` answers before it looks the address up, so every valid
+  address gets one answer.
+- `confirm_account_email` in `accounts/sign_in_confirmation.py` is the one way to
+  confirm an account email without a link. Its callers are the provider sign-in above
+  and `manage.py confirm_account_email`, which is written to the admin action log. It
+  doesn't call `RegistrationAdapter.confirm_email`, so it never stands for a link
+  somebody opened.
+
+A new route that signs someone in goes through allauth's login flow, or calls the
+helper itself.
+
+Coverage: `accounts/tests/test_every_sign_up_path_3647.py` (one table row for each way an
+account is created; add a row with a new one),
+`accounts/tests/test_sign_in_confirmed_account_email_3649.py`,
+`accounts/tests/test_confirmation_resend_3647.py`,
+`accounts/tests/test_confirm_account_email_3647.py`,
+`accounts/tests/test_require_email_confirmation_setting_3647.py`,
+`accounts/tests/test_email_confirmation_turn_on_3647.py`, and the
+call sites pinned in `accounts/tests/test_auth_entry_points.py`.

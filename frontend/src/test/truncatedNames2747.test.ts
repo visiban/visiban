@@ -91,7 +91,7 @@ const ALLOWED: Record<string, number> = {
   'components/Common/SelectDropdown.tsx': 1, // title is the disabled reason, not the selected label
   // Not user-authored names.
   'components/Board/BoardCell.tsx': 4, // aria-hidden drag and empty-cell hints (2); the drop-forecast chips (2, #3174), whose full wording is the context menu's sr-only line, Card detail's reason and the refusal note a refused move shows
-  'components/Board/ColumnStaleChip.tsx': 1, // the stale quick-filter chip (#3174); the full column name is in the Clear button's accessible name and on the column header
+  'components/Board/ColumnFilterChip.tsx': 1, // the column quick-filter chip (#3174, #3652); the full column name is in the Clear button's accessible name and on the column header
   'components/Board/Lens/LensProvenanceBanner.tsx': 1,
   'components/Board/SampleGallery.tsx': 1, // built-in sample titles
   'components/Board/flowMetrics/FlowRow.tsx': 1,
@@ -181,10 +181,10 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/AttentionStrip.tsx': 3, // the item's title and reason, both in full in the button's own `title` and in the list; the phone button is app copy (#1358)
   'components/Board/BoardCell.tsx': 1, // aria-hidden hint
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
-  'components/Board/ChildrenModeView.tsx': 2, // drag overlay, transient
+  'components/Board/ChildrenModeView.tsx': 1, // drag overlay, transient
   'components/Board/ColumnHeader.tsx': 5, // per-pointer header clips with the focus tooltip, and app copy
   'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
-  'components/Board/ColumnStaleChip.tsx': 1, // the column header shows the full column name
+  'components/Board/ColumnFilterChip.tsx': 1, // the column header shows the full column name
   'components/Board/FilterChip.tsx': 1, // chip; the Filter panel lists each filter in full
   'components/Board/FilterResultCount.tsx': 1, // result-count preset name; the panel lists it
   'components/Board/LaneOrderControl.tsx': 2, // toolbar trigger summary; the popover lists each lane
@@ -192,7 +192,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/Lens/LensIssueCard.tsx': 1, // external issue title, not a name to act on by its tail
   'components/Board/Lens/LensProvenanceBanner.tsx': 1, // provider identity, app copy
   'components/Card/CardChildrenRollup.tsx': 4, // aria-hidden under a labeled group
-  'components/Card/CardContextMenu.tsx': 2, // menu entries, app copy
+  'components/Card/CardContextMenu.tsx': 1, // menu entries, app copy
   'components/Card/CardDetail.tsx': 6, // the title input in landscape (#3561: an input, so it scrolls to the rest and is whole when focused), back-to-parent title (#3219: two lines, whole on keyboard focus; the Card tab's Parent row wraps it in full), move trigger (aria-label carries the column; its popover lists columns) and the latest-comment preview (the Activity tab shows it in full)
   'components/Card/CardItem.tsx': 4, // card face (#2906, #2910)
   'components/Card/CardKeyFacts.tsx': 1, // key-fact chip text, app copy

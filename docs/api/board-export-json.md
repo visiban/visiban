@@ -40,7 +40,7 @@ Import restores them, validated as the board `PATCH` validates them: a value out
 
 Each card also carries `movements` (`{from_column, to_column, from_swimlane, to_swimlane, moved_by, moved_at, notes, movement_type}`, one per `CardMovement`) and `activities` (`{event_type, from_value, to_value, actor, created_at}`, one per `CardActivity`) arrays, mirroring the [movements](cards.md#history) and [activities](cards.md#history) endpoints. `moved_by`/`actor` are usernames, not user objects, and `null` once the acting user is deleted. All keys added below are additive; `schema_version` stays `2`.
 
-- **`imported_from_username`** (since 1.2): on both movements and activities; `null` for history recorded on the board, and the source username for a row that came from an earlier import. Each card's `comments` (`{author, body, created_at}`) carry it too since 1.2, with the same meaning.
+- **`imported_from_username`** (since 1.2): on both movements and activities; `null` for history recorded on the board, and the source username for a row that came from an earlier import. Each card's `comments` (`{author, body, created_at}`) carry it too, with the same meaning.
 - **`edited_at`** (since 1.3): on each comment, `null` if never edited. On import a missing `edited_at` is `null`; a present one must be `null` or a string naming a real date or time, otherwise the import fails with `400`.
 - **`body_format`** (since 1.3): on each comment, `"plain"` or `"markdown"`. On import a missing or `null` `body_format` is `"plain"` and any other value than those two fails the import with `400`. A `"markdown"` body that breaks the [rich comment rules](cards.md#rich-comments) is kept word for word but stored as `"plain"`, so nothing in it renders.
 - **`item_text`** (since 1.3): on each activity; `null` except as follows. It holds the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, the custom field's name on `custom_field_changed` entries and on the dimension plan entries, and the other card's title on `relation_added` and `relation_removed` entries. On import a missing `item_text` is `null`; a present one must be `null` or a string of at most 500 characters, otherwise the import fails with `400`.
@@ -386,7 +386,7 @@ Limits and exceptions:
 - **`attachments[].id`:** it exists so inline `attachment:<id>` images in descriptions and comments can be rewritten on import.
 - **`attachments[].source`:** see [Import with files](board-import.md#import-with-files-since-13) for how an import treats `description` and `comment`.
 
-The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment as "File not included". Use the zip below to carry the bytes.
+The JSON export lists files but does not carry their bytes; a plain import shows an inline image of one in a comment or a card description as "File not included". Use the zip below to carry the bytes.
 
 ## `GET /api/v1/boards/{id}/export/?format=zip`
 <span class="vb-version" title="Added in 1.3">1.3+</span>

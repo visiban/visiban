@@ -1,0 +1,34 @@
+{% load visiban_pages %}<!DOCTYPE html>
+{% comment %}
+The one layout for the server-rendered pages under /accounts/ (#3656): the
+centered card of the app's sign-in screen. Self-contained on purpose (inline
+style, data: images, no script), so an error page cannot fail on a missing
+static file and the pages work when the app is on another origin. Block names
+are allauth's, so a template extending this one still renders.
+{% endcomment %}
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>{% if form.errors %}Error: {% endif %}{% block head_title %}{% endblock head_title %} - Visiban</title>
+    {% include "allauth/visiban/favicon.html" %}
+    {% include "allauth/visiban/style.html" %}
+    {% block extra_head %}{% endblock extra_head %}
+  </head>
+  <body data-layout="centered">
+    {% block body %}
+      <main>
+        <div class="card">
+          {% include "allauth/visiban/logo.html" %}
+          {% block mark %}{% endblock mark %}
+          {% block content %}{% endblock content %}
+          <div class="back">
+            {% block back %}{% include "allauth/visiban/back.html" %}{% endblock back %}
+          </div>
+        </div>
+      </main>
+    {% endblock body %}
+    {% block extra_body %}{% endblock extra_body %}
+  </body>
+</html>

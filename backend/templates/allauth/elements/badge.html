@@ -1,0 +1,1 @@
+{% load allauth %}<span class="badge{% if 'success' in attrs.tags %} badge-success{% elif 'warning' in attrs.tags or 'danger' in attrs.tags %} badge-error{% endif %}"{% if attrs.title %} title="{{ attrs.title }}"{% endif %}>{% slot %}{% endslot %}</span>

@@ -1,8 +1,11 @@
 import { overrideEligibility } from "../../utils/forceOverride";
+import { isOwnMoveBack } from "../../utils/ownMoves";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { cardClass, classFieldOf, classLimitRows, type ClassLimitRow } from "../../utils/classLimits";
 import { useCallback, useEffect, useState } from "react";
 import { getCardChildren } from "../../api/cards";
-import type { BoardOrSiteRole, CardChildRow, CardChildrenColumn, CardChildrenRead } from "../../types";
+import { getBoardFull } from "../../api/boards";
+import type { BoardFull, BoardOrSiteRole, CardChildRow, CardChildrenColumn, CardChildrenRead } from "../../types";
 import { PARENT_PICKER_ESCAPE_PRIORITY } from "./ParentCardPicker";
 
 /**
@@ -126,6 +129,58 @@ export function describeChildrenChange(prev: CardChildrenRead | null, next: Card
   return `Children updated. ${tally}`;
 }
 
+/** The parts of a board a class limit forecast reads. */
+export type ClassBoardData = Pick<BoardFull, "id" | "columns" | "cards" | "class_of_service_field" | "custom_field_definitions">;
+
+/**
+ * The child board, read for its class of service limits (#3556): the children reads carry only each column's card
+ * count. Read when a Move picker opens or a drag starts, never on load. `board` is null until it answers, and after a
+ * failed read: the forecast then names no class limit (nothing is guessed) and the server still refuses the move.
+ * `status` says which of the two it is; "none" is no board asked for, or one the page already holds.
+ * `loaded` is a board the page already holds: when it is the child board it is used as is, and nothing is read.
+ */
+export function useChildClassRead(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): {
+  board: ClassBoardData | null;
+  status: "none" | "loading" | "failed" | "read";
+} {
+  const [read, setRead] = useState<{ id: number; board: BoardFull | null } | null>(null);
+  const held = boardId != null && loaded?.id === boardId && loaded.columns && loaded.cards ? (loaded as ClassBoardData) : null;
+  const wanted = held ? null : boardId;
+  useEffect(() => {
+    if (wanted == null) return;
+    let live = true;
+    Promise.resolve()
+      .then(() => getBoardFull(wanted))
+      .then((board) => { if (live) setRead({ id: wanted, board }); })
+      .catch(() => { if (live) setRead({ id: wanted, board: null }); });
+    return () => { live = false; setRead(null); };
+  }, [wanted]);
+  if (held) return { board: held, status: "none" };
+  if (wanted == null) return { board: null, status: "none" };
+  if (!read || read.id !== wanted) return { board: null, status: "loading" };
+  return read.board?.id === wanted ? { board: read.board, status: "read" } : { board: null, status: "failed" };
+}
+
+/** `useChildClassRead`'s board alone. */
+export function useChildClassBoard(boardId: number | null | undefined, loaded?: Partial<ClassBoardData> | null): ClassBoardData | null {
+  return useChildClassRead(boardId, loaded).board;
+}
+
+/**
+ * The limit of the child's class of service in `columnId` when a move there would exceed it, else null. The count
+ * is `classLimitRows`' over the column's cards without the child, as the server counts. An unread board, a board
+ * with no class field, a child not on the read or one with no class is null.
+ */
+export function childClassLimit(classBoard: ClassBoardData | null | undefined, columnId: number, childId: number): ClassLimitRow | null {
+  const field = classFieldOf(classBoard);
+  const column = classBoard?.columns.find((c) => c.id === columnId);
+  const child = classBoard?.cards.find((c) => c.id === childId);
+  if (!classBoard || !field || !column || !child) return null;
+  const name = cardClass(child, field.id);
+  const row = classLimitRows(column, field, classBoard.cards.filter((c) => c.id !== childId)).find((r) => r.name === name);
+  return row && row.state !== "under" ? row : null;
+}
+
 export interface MoveTargetState {
   /** The row cannot be chosen; `reason` says why. */
   disabled: boolean;
@@ -139,21 +194,30 @@ export interface MoveTargetState {
 
 /**
  * What the in-sheet Move picker does with a column (#2209: the picker honors the child board's WIP mode).
- * It mirrors the move endpoint's column WIP limit for this viewer, not every refusal: a class limit is not forecast
- * here (#3556), so an enabled row can still be refused by one. For the WIP limit:
+ * It mirrors the move endpoint's column WIP limit and, when `classLimit` is given (`childClassLimit`, #3556), the
+ * column's limit for the child's class, for this viewer. Not every refusal is forecast. Both limits follow the same
+ * modes; when both are full the column's is named, as the server reports it. For each:
  * advisory limits (neither flag) never block; enforced limits block every role but a board admin (and, with
  * the board's switch on, the card's assignee, who gives a reason; #1923), who move with `?force=true`;
- * a hard limit blocks every role. A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.
+ * a hard limit blocks every role. None of it holds for taking back your own last move of the card (#3651). A `wip_limit` of 0 is no limit (#3245), as the server enforces it and the board's header shows it.
  * The server still re-checks; its refusal is shown as the picker's error line.
  */
 export function moveTargetState(
   col: CardChildrenColumn,
   board: { role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean },
-  mover?: { userId: number | null | undefined; child: Pick<CardChildRow, "assignee" | "assigned_by"> },
+  mover?: { userId: number | null | undefined; child: Pick<CardChildRow, "assignee" | "assigned_by"> & Partial<Pick<CardChildRow, "id" | "column_id" | "swimlane_id">> },
+  classLimit?: ClassLimitRow | null,
 ): MoveTargetState {
   const limit = activeWipLimit(col.wip_limit);
-  if (limit === null || col.card_count < limit) return { disabled: false, reason: "", force: false };
-  if (board.enforce_wip_hard) return { disabled: true, reason: `At its limit of ${limit}`, force: false };
+  const full = limit !== null && col.card_count >= limit
+    ? `At its limit of ${limit}`
+    : classLimit ? `${classLimit.name} at its limit of ${classLimit.limit}` : null;
+  if (full === null) return { disabled: false, reason: "", force: false };
+  // #3651: back where this person just moved it from, in the same lane, is let in past any limit without an override.
+  const c = mover?.child;
+  if (c?.id !== undefined && c.column_id !== undefined && c.swimlane_id !== undefined
+    && isOwnMoveBack({ id: c.id, column: c.column_id, swimlane: c.swimlane_id }, col.id, c.swimlane_id)) return { disabled: false, reason: "", force: false };
+  if (board.enforce_wip_hard) return { disabled: true, reason: full, force: false };
   if (board.enforce_wip_limits) {
     // Fails closed: no mover is no assignee override.
     const { kind } = overrideEligibility({
@@ -162,9 +226,9 @@ export function moveTargetState(
       allowAssigneeOverride: board.allow_assignee_override,
       card: mover ? { assignee: mover.child.assignee, assigned_by: mover.child.assigned_by ?? null } : null,
     });
-    if (kind === "admin") return { disabled: false, reason: `At its limit of ${limit} · admin override`, force: true };
-    if (kind === "assignee") return { disabled: false, reason: `At its limit of ${limit} · assignee override`, force: true, needsReason: true };
-    return { disabled: true, reason: `At its limit of ${limit}`, force: false };
+    if (kind === "admin") return { disabled: false, reason: `${full} · admin override`, force: true };
+    if (kind === "assignee") return { disabled: false, reason: `${full} · assignee override`, force: true, needsReason: true };
+    return { disabled: true, reason: full, force: false };
   }
-  return { disabled: false, reason: `At its limit of ${limit} · not enforced`, force: false };
+  return { disabled: false, reason: `${full} · not enforced`, force: false };
 }

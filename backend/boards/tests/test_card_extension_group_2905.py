@@ -21,6 +21,8 @@ from boards.services import card_extensions
 from boards.services.card_extensions import DEFAULT_GROUP, SECTION_GROUPS, sections_for_card
 from boards.tests.test_card_detail_extensions_2212 import _Base, _Ext
 
+import pytest
+
 Role = BoardMembership.Role
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
@@ -88,12 +90,14 @@ class SectionGroupPinnedTests(_Base):
         self.assertEqual(SECTION_GROUPS, ("about", "progress", "connected"))
         self.assertEqual(DEFAULT_GROUP, "about")
 
+    @pytest.mark.repo_files
     def test_browser_parser_holds_the_same_set(self):
         src = (REPO / "frontend/src/components/Card/parseCardExtensionSections.ts").read_text()
         match = re.search(r"CARD_EXTENSION_GROUPS[^=]*=\s*\[([^\]]*)\]", src)
         self.assertIsNotNone(match, "CARD_EXTENSION_GROUPS not found in the browser parser")
         self.assertEqual(tuple(re.findall(r'"([a-z]+)"', match.group(1))), SECTION_GROUPS)
 
+    @pytest.mark.repo_files
     def test_docs_name_every_group(self):
         for doc in ("docs/architecture/open-core-boundary-extension-points.md", "docs/development/card-detail-extensions.md", "docs/api/card-relations.md"):
             text = (REPO / doc).read_text()

@@ -56,7 +56,7 @@ export default function CommentEditForm({
   // "Keep editing" (button or Escape) returns focus to the editor, where the person was typing.
   useEffect(() => {
     if (wasConfirming.current && !confirmDiscard) {
-      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+      rootRef.current?.querySelector<HTMLElement>('[contenteditable="true"], textarea')?.focus();
     }
     wasConfirming.current = confirmDiscard;
   }, [confirmDiscard]);

@@ -9,6 +9,7 @@ import { SHOW_CHIP_LABEL, type ShowChipFilter } from "./showChips";
 
 const QUICK_PREFIX = "quick filters (";
 const STALE_PREFIX = "stale cards in ";
+const UNMET_PREFIX = "unmet entry in ";
 
 export interface ViewFilterInput {
   filters: FilterState;
@@ -18,6 +19,8 @@ export interface ViewFilterInput {
   quickFilters: readonly ShowChipFilter[];
   /** The column of the column header's stale quick filter (#3174), or null. */
   staleColumnName: string | null;
+  /** The column of the header marker's unmet-entry quick filter (#3652), or null. */
+  unmetColumnName?: string | null;
 }
 
 /** Every Filter panel row that is on; same activity tests as `countActiveFilters`. */
@@ -48,21 +51,22 @@ function activeRowNames(f: FilterState): string[] {
  */
 export function ignoredFilterNames(view: BoardShowMode, input: ViewFilterInput): string[] {
   if (view === "cards") return [];
-  const { filters, defs, laneFilterApplied, quickFilters, staleColumnName } = input;
+  const { filters, defs, laneFilterApplied, quickFilters, staleColumnName, unmetColumnName = null } = input;
   const out = view === "matrix"
     ? matrixIgnoredFilterNames(filters, defs, { laneFilterApplied })
     : activeRowNames(filters);
   if (quickFilters.length > 0) out.push(`${QUICK_PREFIX}${quickFilters.map((k) => SHOW_CHIP_LABEL[k]).join(", ")})`);
   if (staleColumnName !== null) out.push(`${STALE_PREFIX}${staleColumnName}`);
+  if (unmetColumnName !== null) out.push(`${UNMET_PREFIX}${unmetColumnName}`);
   return out;
 }
 
-/** A quick filter or the column stale filter: they only narrow Cards view, so a view without them shows more. */
-export const isQuickFilterName = (name: string): boolean => name.startsWith(QUICK_PREFIX) || name.startsWith(STALE_PREFIX);
+/** A quick filter or a column header filter: they only narrow Cards view, so a view without them shows more. */
+export const isQuickFilterName = (name: string): boolean => name.startsWith(QUICK_PREFIX) || name.startsWith(STALE_PREFIX) || name.startsWith(UNMET_PREFIX);
 
 /** The Show as wording of a name: no reason in brackets. A column's name is kept whole. */
 export function shortFilterName(name: string): string {
-  if (name.startsWith(STALE_PREFIX)) return name;
+  if (name.startsWith(STALE_PREFIX) || name.startsWith(UNMET_PREFIX)) return name;
   if (name.startsWith("card fields (")) return "some card field conditions";
   return name.split(" (")[0];
 }

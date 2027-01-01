@@ -115,8 +115,8 @@ name throughout.
 helm upgrade visiban helm/visiban \
   --namespace visiban \
   -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.2.0 \
-  --set frontend.image.tag=v1.2.0
+  --set backend.image.tag=v1.2.1 \
+  --set frontend.image.tag=v1.2.1
 ```
 
 Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a

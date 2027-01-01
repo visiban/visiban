@@ -190,6 +190,11 @@ class CanonicalizeMigrationTests(TestCase):
         )
         self.assertEqual(lane_row.value, "2026-01-05")
 
+    def test_each_row_commits_on_its_own(self):
+        # The previous release may still be serving: an atomic run would hold
+        # every rewritten row locked until the end.
+        self.assertIs(migration.Migration.atomic, False)
+
     def test_is_idempotent_and_conditional_on_the_value_read(self):
         row = self._value(self.cards[0], self.date, "20260105")
         self._run()

@@ -33,13 +33,13 @@ from django.core.cache.backends.locmem import LocMemCache
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from accounts.middleware import _STASHABLE_PREFIXES
 from accounts.models import (
     PersonalAccessToken,
     SiteSetting,
     User,
     invalidate_maintenance_mode_cache,
 )
+from accounts.registration_tokens import STASHABLE_PREFIXES
 from django.contrib.sessions.backends.cache import KEY_PREFIX as SESSION_CACHE_KEY_PREFIX
 from accounts.tests.ws_cache_engine import OWN_CACHE
 from accounts.tests.ws_cache_engine import SessionStore as OwnCacheSessionStore
@@ -299,8 +299,8 @@ class OutageWithOtherGatesTests(_CacheSessionBase):
         with _session_only_outage(), self.assertLogs("visiban.sessions", "WARNING"), self.assertLogs(
             "django.request", "ERROR"
         ):
-            response = self.client.get(
-                f"/accounts/github/login/?invite_token={_STASHABLE_PREFIXES[0]}abc"
+            response = self.client.post(
+                f"/accounts/github/login/?invite_token={STASHABLE_PREFIXES[0]}abc"
             )
         self.assertEqual(response.status_code, 503)
         self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)

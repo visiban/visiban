@@ -2,20 +2,26 @@
 """Facts about a release line, for `/patch` and `scripts/release.sh --line` (#3640).
 
 Read-only against the forge: every GitLab call is a `glab api` GET. The only
-command that writes is `port`, and it edits two files in the working tree.
+command that writes is `port`, and it edits three files in the working tree.
 
     patch-line.py next <X.Y>                 previous tag and next version, tab-separated
-    patch-line.py candidates <X.Y> [--json]  what a patch could contain
+    patch-line.py candidates <X.Y> [--all] [--json]
+                                             what a patch could contain, without what an earlier one
+                                             had or passed over; --all lists that too
     patch-line.py release-branch <X.Y> <prev-tag>
                                              check the branch and tag; print the branch tip
     patch-line.py public-refs                refuse confidential issue numbers in stdin
     patch-line.py docs-deploy-check          refuse a .gitlab-ci.yml that deploys docs on a tag
     patch-line.py tag-jobs                   the CI jobs that a tag runs, here against main
-    patch-line.py lock-changes <tag>         backend lock changes since the tag, major jumps first
+    patch-line.py lock-changes <tag>         both lock files' changes since the tag; refuses a Playwright
+                                             that does not match the CI image
     patch-line.py status <X.Y>               which stage of the patch comes next; writes nothing
     patch-line.py open-mr <X.Y> <version>    the open release merge request's number, or nothing
     patch-line.py mr-ready <tag> <head>      the merged, green release merge request's number
-    patch-line.py port <X.Y> <tag>           docs-versions.mjs and CHANGELOG.md, on a main branch
+    patch-line.py judged <X.Y> <tag> <sha>   the full, checked main commit that a patch was judged
+                                             against; an empty <sha> means the one /patch recorded
+    patch-line.py port <X.Y> <tag> <sha>     docs-versions.mjs, CHANGELOG.md and the record of <sha>,
+                                             on a main branch
     patch-line.py --self-test
 
 Fail closed: a git or tracker error, an answer of the wrong shape, or a local
@@ -27,6 +33,7 @@ read from it with `git ls-remote`, because a clone does not know what it lacks.
 """
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import json
 import os
@@ -74,6 +81,15 @@ def run(cmd: list[str], *, stdin: str | None = None, ok: tuple = (0,)) -> str:
 
 def git(*args: str, **kw) -> str:
     return run(["git", *args], **kw)
+
+
+def when(value: object) -> datetime.datetime:
+    """A time as git or GitLab writes it. Anything else stops the run."""
+    try:
+        at = datetime.datetime.fromisoformat(re.sub(r"Z$", "+00:00", value))
+    except (TypeError, ValueError):
+        raise Stop(f"{value!r} is not a time") from None
+    return at if at.tzinfo else at.replace(tzinfo=datetime.timezone.utc)
 
 
 def api(path: str) -> object:
@@ -263,6 +279,22 @@ def group(found: dict[str, dict]) -> str | None:
 _IMAGE_FILE = re.compile(r"(?:.*/)?Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|helm/visiban/values[^/]*\.yaml")
 
 
+def repository_tags(text: str) -> set[str]:
+    """`repository:tag` for each chart image: `tag:` is the next key, at the same indent.
+
+    Line by line, not one regex: the optional blank and comment lines between the two backtracked exponentially.
+    """
+    out, pending = set(), None
+    for line in text.split("\n"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key = re.match(r"( *)(repository|tag):\s*[\"']?([^\s\"'#]*)", line)
+        if key and key[2] == "tag" and pending and pending[0] == key[1]:
+            out.add(f"{pending[1]}:{key[3]}")
+        pending = (key[1], key[3]) if key and key[2] == "repository" and key[3] else None
+    return out
+
+
 def image_refs(name: str, text: str) -> set[str]:
     """The images that a Dockerfile, compose file or values file uses, without this project's own."""
     out, stages = set(), {"scratch"}
@@ -274,9 +306,7 @@ def image_refs(name: str, text: str) -> set[str]:
         out |= {ref for ref in re.findall(r"^COPY\s.*?--from=(\S+)", text, re.M | re.I) if ":" in ref}
     else:
         out |= set(re.findall(r"^ *(?:- )?image: *[\"']?([^\s\"'#]+)", text, re.M))
-        pairs = re.findall(r"^( *)repository:\s*[\"']?([^\s\"'#]+).*\n(?:\1(?: *#.*)?\n|\1 *#.*\n|\s*\n)*\1tag:\s*[\"']?([^\s\"'#]*)",
-                           text, re.M)
-        out |= {f"{repository}:{tag}" for _, repository, tag in pairs}
+        out |= repository_tags(text)
     # ${BASE_REGISTRY}/ is the same registry on both sides.
     out = {re.sub(r"^\$\{?\w+\}?/", "", ref) for ref in out}
     return {ref for ref in out if "visiban/visiban/" not in ref}
@@ -304,16 +334,71 @@ def base_images(line_rev: str, main_rev: str) -> list[dict]:
             for (f, i), t in sorted(seen.items())]
 
 
-def security_entries(changelog: str) -> list[str]:
-    out, inside = [], False
+def entries(changelog: str, heading: str | None = None) -> list[str]:
+    """The entries under every heading, or under one, each on one line."""
+    out, inside = [], heading is None
     for row in changelog.splitlines():
         if row.startswith("#"):
-            inside = row.strip() == "### Security"
+            inside = heading in (None, row.strip())
         elif inside and row.startswith("- "):
             out.append(row[2:].strip())
-        elif inside and row.strip() and out:
+        elif inside and row.strip() not in ("", "---") and out:
             out[-1] += " " + row.strip()
     return out
+
+
+def security_entries(changelog: str) -> list[str]:
+    return entries(changelog, "### Security")
+
+
+def fragment_entries(text: str) -> list[str]:
+    """The entries of a changelog fragment, whose first line may lack its dash, as the notes have them."""
+    return entries(text if text.startswith("- ") else f"- {text}")
+
+
+# Issue numbers in parentheses, "(#12, #13)". They say what an entry is about only at its end or right after
+# its bold title. Anywhere else, "the rest (#14) comes later", they may be a mention.
+_NUMBERS = r"\s*\((?:#\d+(?:,?\s+)?)+\)"
+_ABOUT = re.compile(_NUMBERS)
+_ABOUT_ENTRY = re.compile(rf"^\*\*[^*]+\*\*(?:{_NUMBERS})+|(?:{_NUMBERS})+[\s.]*$")
+# A sentence that names an advisory and does not say that it is fixed.
+_UNFIXED_WORDS = (r"(?: \w+){0,2} (?:affect(?:ed|s)?|appl(?:y|icable)|fix(?:ed)?|patch(?:ed)?|address(?:ed)?|resolved?"
+                  r"|reach(?:ed|able)?|exploitable|vulnerable|included?|cover(?:ed)?)\b")
+_UNFIXED = re.compile(
+    r"\b(?:still|yet|un(?:fixed|affected|patched|resolved)|remain(?:s|ing)?|await(?:s|ing)?|pending|planned|accepted|but not"
+    r"|false positive|will be|waits? for)\b|\b(?:no|without an?)(?: \w+){0,2} (?:fix|patch|update|release)\b"
+    rf"|(?:\b(?:not|cannot)|n['\u2019]t){_UNFIXED_WORDS}", re.I)
+
+
+def unfixed_in(sentence: str) -> set[str]:
+    """The advisories of a sentence that says that they are not fixed, or do not matter."""
+    return {a.upper() for a in _ADVISORY.findall(sentence)} if _UNFIXED.search(sentence) else set()
+
+
+def sentences(entry: str) -> list[str]:
+    return re.split(r"(?<=[.;!?])\s+", entry.strip())
+
+
+def about(entry: str) -> set[int]:
+    """The issues that an entry of the release notes says it fixes."""
+    found = " ".join(m[0] for m in _ABOUT_ENTRY.finditer(entry))
+    return set() if unfixed_in(sentences(entry)[-1]) else refs_in(found)
+
+
+def advisories(found: list[str]) -> set[str]:
+    """The advisories that the entries name, without those that any of them calls unfixed."""
+    unfixed = set().union(*(unfixed_in(s) for e in found for s in sentences(e)))
+    return {a.upper() for e in found for a in _ADVISORY.findall(e)} - unfixed
+
+
+def plain(entry: str) -> str:
+    """An entry without its issue numbers, which a line's notes may leave out."""
+    return " ".join(_ABOUT.sub("", entry).split()).rstrip(".")
+
+
+def opening(entry: str) -> str:
+    """What two versions of an entry are compared by. The end is often reworded for the line."""
+    return plain(entry)[:100]
 
 
 def issue_facts(numbers) -> dict[int, dict]:
@@ -328,11 +413,18 @@ def issue_facts(numbers) -> dict[int, dict]:
     return out
 
 
+NO_TRACE = "no trace of it on the line"
+
+
 def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, dict],
-                  ids: dict[str, str], line_ids: dict[str, str]) -> tuple[str, str]:
-    """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`."""
+                  ids: dict[str, str], line_ids: dict[str, str], noted: str = "") -> tuple[str, str]:
+    """Whether a fix is on the line, and the evidence. Without proof it is never `on the line`.
+
+    `noted` says which released notes of the line have it. That is proof too, because a backport
+    made by hand leaves no other, but not against a trailer or a revert that says otherwise.
+    """
     if not found:
-        return CANNOT_TELL, "no commit on main names it"
+        return (ON_LINE, noted) if noted else (CANNOT_TELL, "no commit on main names it")
     trailers = [(p, whole, on) for on, c in line.items() for p, whole in picked_from(c["body"]).items()]
     reverts = {r.lower() for c in line.values() for r in _REVERTS.findall(c["body"])}
     titles = {t for c in line.values() for t in re.findall(r'^Revert "(.*)"$', c["subject"])}
@@ -356,12 +448,281 @@ def on_line_state(found: dict[str, dict], number: int | None, line: dict[str, di
         return ON_LINE, ", ".join(sorted(set(proof.values())))
     if part:
         return CANNOT_TELL, "a cherry-pick trailer names it with a restriction, so only a part of it may be on the line"
+    subjects = {c["subject"] for c in found.values()}
+    named = {on: c for on, c in line.items() if c["subject"] in subjects or (number and number in refs_in(c["body"]))}
+    if noted:
+        if any(undone(on, c) for on, c in named.items()):
+            return CANNOT_TELL, "a commit on the line reverts it, so look whether it is still there"
+        return ON_LINE, noted
     if proof:
         return CANNOT_TELL, f"{len(proof)} of {len(found)} commits are on the line"
-    subjects = {c["subject"] for c in found.values()}
-    if any(c["subject"] in subjects or (number and number in refs_in(c["body"])) for c in line.values()):
+    if named:
         return CANNOT_TELL, "a commit on the line names it, with no cherry-pick trailer or equal patch"
-    return NOT_ON_LINE, "no trace of it on the line"
+    return NOT_ON_LINE, NO_TRACE
+
+
+# ─── Dependency versions that the line already has ───────────────────────────
+
+_LOCK = re.compile(r"(?:.*/)?(?:package-lock\.json|requirements[\w-]*\.lock)")
+# What a manifest asks for shows in the lock file next to it. A manifest without one cannot be judged.
+_LOCK_OF = {"package.json": "package-lock.json", "requirements.txt": "requirements.lock"}
+_DEPENDENCIES = {"dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides"}
+
+
+def lock_versions(name: str, text: str) -> dict[str, str]:
+    """Every package of a lock file -> its version. npm's are by install path. Stops on a line that is no pin."""
+    out: dict[str, str] = {}
+    if name.endswith(".json"):
+        for path, entry in npm_packages(text).items():
+            source = str(entry.get("resolved") or "")
+            # A copy from elsewhere may differ under the same number, so its source is a part of its version.
+            out[path] = str(entry["version"]) + ("" if source.startswith("https://registry.npmjs.org/") or not source else f" from {source}")
+    else:
+        for row in text.splitlines():
+            if row[:1].strip() and row[0] != "#":
+                pin = lock_pins(row)
+                if not pin:
+                    raise Stop(f"{name} has a line that is not a pinned version")
+                for package, version in pin.items():
+                    # Two pins of one package, for different platforms, are equal or cannot be compared.
+                    out[package] = f"{out[package]} and {version}" if package in out else version
+    if not out:
+        raise Stop(f"{name} has no versions in it")
+    return out
+
+
+def same_or_newer(version: str, wanted: str, shipped: str | None = None) -> bool:
+    """False when it cannot be told, also for a newer minor version: a fix may be in 1.21.1 and not in a 1.22.0
+    that was cut before it. `shipped` is what main has now, which counts in any release series.
+    """
+    if version == wanted:
+        return True
+    if not all(re.fullmatch(r"\d+(?:\.\d+)*", v) for v in (version, wanted)):
+        return False
+    have, want = ([int(n) for n in v.split(".")] for v in (version, wanted))
+    size = max(len(have), len(want), 2)
+    have, want = (v + [0] * (size - len(v)) for v in (have, want))
+    return have >= want and (have[:2] == want[:2] or version == shipped)
+
+
+def behind(before: dict[str, str], after: dict[str, str], line: dict[str, str], tip: dict[str, str]) -> str:
+    """Why the line may lack what a change of a lock file did, or "" when it has all of it.
+
+    Every copy of a changed package on the line counts, also one that main has at another path or removed.
+    """
+    package = lambda path: path.rpartition("node_modules/")[2]  # noqa: E731
+    changed = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    if not changed:
+        return "a lock file changed without a change of version"
+    for name in sorted(set(map(package, changed))):
+        wanted = [after[p] for p in changed if package(p) == name and p in after]
+        here = {p: v for p, v in line.items() if package(p) == name}
+        if wanted and not here:
+            return f"the release has no {name} to compare with"
+        for path, version in here.items():
+            targets = [after[path]] if path in after else wanted
+            if not targets or not all(same_or_newer(version, t, tip.get(path)) for t in targets):
+                return f"the release has {name} {version}, and main {' and '.join(sorted(set(targets))) or 'removed it'}"
+    return ""
+
+
+def tip_versions(name: str, main: str) -> dict[str, str]:
+    """A lock file as main has it now. One that cannot be read vouches for no version."""
+    try:
+        return lock_versions(name, git("show", f"{main}:{name}", ok=(0, 128)))
+    except (Stop, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def lock_state(found: dict[str, dict], tag: str, main: str, tag_files: set[str]) -> tuple[bool, str]:
+    """Whether `tag` has every version that these commits moved to, and the reason either way.
+
+    Commits that also change other shipped files are never held. The reason then names one of those files
+    when the versions are there, and is empty when they are not.
+    Versions at the tag are what was released, so no trailer or revert can say otherwise.
+    """
+    shipped = {sha: files for sha, c in found.items() if (files := [f for f in c["files"] if not _NOT_SHIPPED.match(f)])}
+    in_dir = lambda name, other: name[:-len(Path(name).name)] + other  # noqa: E731
+    locks = {sha: {f for f in files if _LOCK.fullmatch(f)} for sha, files in shipped.items()}
+    if not any(locks.values()):
+        return False, ""
+    others = sorted({f for sha, files in shipped.items() for f in files
+                     if f not in locks[sha] and in_dir(f, _LOCK_OF.get(Path(f).name, "")) not in locks[sha]})
+    compared = False
+    try:
+        for sha, files in shipped.items():
+            for name in (f for f in files if f not in others):
+                # A part of the project that the release does not have at all has nothing to fix there.
+                if not any(f.startswith(in_dir(name, "")) for f in tag_files):
+                    continue
+                before, after = (git("show", f"{rev}:{name}", ok=(0, 128)) for rev in (f"{sha}^", sha))
+                if name in locks[sha]:
+                    why = behind(*(lock_versions(name, text) for text in (before, after, git("show", f"{tag}:{name}", ok=(0, 128)))),
+                                 tip_versions(name, main))
+                    if why:
+                        return False, "" if others else why
+                    compared = True
+                elif name.endswith("package.json") and len({json.dumps({k: v for k, v in json.loads(text).items() if k not in _DEPENDENCIES},
+                                                                       sort_keys=True) for text in (before, after)}) > 1:
+                    return False, f"{name} has changes other than dependencies"
+    except (Stop, ValueError, AttributeError, TypeError) as exc:
+        return False, "" if others else f"versions could not be compared: {exc}"
+    if not compared:
+        return False, ""
+    has = f"{tag} has these dependency versions or newer ones"
+    if others:
+        more = f" and {len(others) - 1} more file(s)" if len(others) > 1 else ""
+        return False, f"{has}, and the {'commit also changes' if len(shipped) == 1 else 'commits also change'} {others[0]}{more}"
+    return True, has
+
+
+# ─── What earlier patches had and passed over ────────────────────────────────
+
+# On main: line -> its last patch, and the main commit that /patch judged for it. The repository
+# is public, so nothing else may be in it: what a supported release lacks is not to be published.
+RECORDS = "scripts/patch-records.json"
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def parse_records(text: str) -> dict[str, dict[str, str]]:
+    def once(pairs: list) -> dict:
+        if len(dict(pairs)) != len(pairs):
+            raise Stop(f"{RECORDS} has the same key twice")
+        return dict(pairs)
+
+    def good(line: str, record: object) -> bool:
+        if not (isinstance(record, dict) and record.keys() == {"patch", "main"} and all(isinstance(v, str) for v in record.values())):
+            return False
+        m = _STABLE.fullmatch("v" + record["patch"])
+        return bool(m and f"{m[1]}.{m[2]}" == line and m[3] != "0" and _SHA.fullmatch(record["main"]))
+
+    try:
+        records = json.loads(text, object_pairs_hook=once)
+    except ValueError:
+        raise Stop(f"{RECORDS} is not JSON") from None
+    if not isinstance(records, dict) or not all(good(*item) for item in records.items()):
+        raise Stop(f'{RECORDS} is malformed. Each entry is "X.Y": {{"patch": "X.Y.Z", "main": "<full SHA>"}} and nothing else')
+    return records
+
+
+def commit_time(rev: str) -> datetime.datetime:
+    return when(git("log", "-1", "--format=%cI", rev).strip())
+
+
+def check_judged(sha: str, tag: str, main: str) -> None:
+    """Stop unless `sha` can be what the patch `tag` was judged against: it would hide fixes otherwise."""
+    if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True).returncode or not is_ancestor(sha, main):
+        raise Stop(f"{sha}, which {tag} is said to have been judged against, is not on main")
+    if commit_time(sha) > commit_time(f"refs/tags/{tag}"):
+        raise Stop(f"{sha[:9]} on main is newer than {tag}, so {tag} cannot have been judged against it")
+
+
+def record_of(line: str, prev: str, main: str) -> dict[str, str] | None:
+    """The record of the line as main has it. Only a line that has none gives None."""
+    if not git("ls-tree", "--full-tree", "--name-only", main, "--", RECORDS).strip():
+        return None
+    record = parse_records(git("show", f"{main}:{RECORDS}")).get(line)
+    if record is None:
+        return None
+    if int(record["patch"].rsplit(".", 1)[1]) > int(prev.rsplit(".", 1)[1]):
+        raise Stop(f"{RECORDS} names {record['patch']}, and the last stable tag of {line} is {prev}")
+    check_judged(record["main"], f"v{record['patch']}", main)
+    return record
+
+
+def assembled(start: str, end: str) -> set[str]:
+    """The changelog fragments that a release turned into its notes.
+
+    Their names tie an entry to an issue when the entry itself has no number. A fragment that was
+    withdrawn goes in a commit that leaves CHANGELOG.md alone.
+    """
+    out = set()
+    log = git("log", "--no-merges", "--no-renames", "--name-status", "--format=%x1e", f"{start}..{end}", "--", "changelog.d/", "CHANGELOG.md")
+    for chunk in log.split("\x1e"):
+        rows = [row.split("\t") for row in chunk.splitlines() if "\t" in row]
+        if any(r[-1] == "CHANGELOG.md" for r in rows):
+            out |= {r[-1] for r in rows if r[0] == "D"}
+    return out
+
+
+def released_notes(line: str, prev: str, main: str, record: dict[str, str] | None) -> list[dict]:
+    """What the notes of each patch of the line name, newest first, and the commits on main since it was cut.
+
+    The cut is main as it was when the tagged commit was made, or the judged commit when that is
+    recorded. Reachability from there decides, so a branch that was merged later counts as later.
+    """
+    out, changelog = [], git("show", f"{prev}:CHANGELOG.md")
+    for patch in range(int(prev.rsplit(".", 1)[1]), 0, -1):
+        version = f"{line}.{patch}"
+        text = section(changelog, version)
+        found = entries(text)
+        if not found:
+            continue
+        cut = record["main"] if record and record["patch"] == version else git(
+            "rev-list", "-1", "--first-parent", f"--before={commit_time(f'refs/tags/v{version}').isoformat()}", main).strip()
+        if not cut:
+            raise Stop(f"main has no commit from before v{version}")
+        fragments = assembled(f"v{line}.{patch - 1}", f"v{version}")
+        out.append({"version": version, "numbers": set().union(*map(about, found), *map(refs_in, fragments)),
+                    "security": set().union(*map(about, security_entries(text)),
+                                            *(refs_in(f) for f in fragments if f.endswith(".security.md"))),
+                    "names": fragments | advisories(found),
+                    "texts": set(map(opening, found)), "whole": set(map(plain, found)), "at": commit_time(f"refs/tags/v{version}"), "later": set(git("rev-list", main, f"^{cut}").split())})
+    return out
+
+
+def noted_in(note: dict) -> str:
+    return f"the {note['version']} release notes have it"
+
+
+def in_notes(notes: list[dict], key: str, number: int | None, texts: list[str], shas, security: bool) -> tuple[str, str]:
+    """Which released notes have a candidate, or why the ones that have it are not enough.
+
+    `security` says that main's changelog has it as a security fix. Notes that name the number only
+    under another heading can then be about another part of the issue.
+    """
+    for n in notes:
+        text = key in n["names"] or (bool(texts) and n["texts"].issuperset(map(opening, texts)))
+        if text or number in n["numbers"]:
+            but = "a commit came to main later" if not n["later"].isdisjoint(shas) else (
+                "not as a security fix, which it is on main" if security and not text and number not in n["security"] else "")
+            what = noted_in(n)
+            return ("", f". T{what[1:]}, but {but}") if but else (what, "")
+    return "", ""
+
+
+DIFFERS, CLOSED_LATER = "the security text on main differs from the release notes", "closed after the release"
+
+
+def to_check(notes: list[dict], by_notes: str, released: datetime.datetime, texts: list[str], issue: dict | None) -> list[str]:
+    """Why the evidence that a candidate is on the line may not cover all of it.
+
+    Such a candidate is not new, so it is not listed. It is not left out in silence either. `by_notes`
+    is the evidence when it is the release notes, and `texts` is what main says about a security fix.
+    """
+    out = []
+    if by_notes:
+        released = next(n["at"] for n in notes if by_notes == noted_in(n))
+        if not set().union(*(n["whole"] for n in notes)).issuperset(map(plain, texts)):
+            out.append(DIFFERS)
+    if issue and issue.get("state") == "closed" and (not issue.get("closed_at") or when(issue["closed_at"]) > released):
+        out.append(CLOSED_LATER)
+    return out
+
+
+def labeled_since(kind: str, item: dict, time: datetime.datetime) -> bool:
+    """Whether a security label was put on after `time`. Triage can come long after the fix."""
+    if item.get("updated_at") and when(item["updated_at"]) < time:
+        return False
+    return any(e.get("action") == "add" and (e.get("label") or {}).get("name") in SECURITY_LABELS and when(e.get("created_at")) >= time
+               for e in api_list(f"projects/:id/{kind}/{item['iid']}/resource_label_events?per_page=100"))
+
+
+def likely_fix(commit: dict) -> bool:
+    """Whether a commit looks like the fix, and not like one that only mentions the issue. For display only."""
+    return not all(_NOT_SHIPPED.match(f) for f in commit["files"]) and bool(
+        commit["fragments"] or commit["fixed"] or _ADVISORY.search(commit["body"])
+        or re.match(r"(?:fix|security|revert)\b", commit["subject"], re.I))
 
 
 def collect(line: str) -> dict:
@@ -381,11 +742,18 @@ def collect(line: str) -> dict:
     since = git("log", "-1", "--format=%cI", base).strip()
     on_main = commits(main, "--not", *tips)
     on_branch = commits(*tips, "--not", main)
+    record = record_of(line, prev, main)
+    notes = released_notes(line, prev, main, record)
+    # By reachability: a commit written before the recorded one and merged after it is new.
+    unseen = set(git("rev-list", main, f"^{record['main']}").split()) if record else set()
+    # Earlier than any judging of that commit, so a doubt about a date ends in listing.
+    judged_at = commit_time(record["main"]) if record else None
 
     found: dict[str, dict] = {}
 
     def add(key: str, signal: str, number: int | None = None, shas=(), text: str = "") -> None:
-        c = found.setdefault(key, {"number": number, "signals": [], "commits": set(), "text": text})
+        c = found.setdefault(key, {"number": number, "signals": [], "commits": set(), "text": text,
+                                   "new": False, "labels": [], "entries": [], "undated": False})
         if signal not in c["signals"]:
             c["signals"].append(signal)
         c["commits"].update(shas)
@@ -401,9 +769,14 @@ def collect(line: str) -> dict:
         for issue in api_list(f"projects/:id/issues?scope=all&state=all&labels={label}&updated_after={cut}&per_page=100"):
             if issue.get("state") == "closed" and (issue.get("closed_at") or "9") >= since[:10]:
                 add_numbers([issue["iid"]], f"label {label} on a closed issue")
+                c = found[f"#{issue['iid']}"]
+                c["labels"].append(("issues", issue))
+                c["undated"] = True
+                c["new"] |= bool(record) and (not issue.get("closed_at") or when(issue["closed_at"]) >= judged_at)
         for issue in api_list(f"projects/:id/issues?scope=all&state=opened&labels={label}&per_page=100"):
             open_issues.append(issue["iid"])
             add_numbers([issue["iid"]], f"label {label} on an open issue")
+            found[f"#{issue['iid']}"]["labels"].append(("issues", issue))
     for mr in api_list("projects/:id/merge_requests?scope=all&state=merged&target_branch=main&labels=security"
                        f"&updated_after={cut}&per_page=100"):
         merge = mr.get("merge_commit_sha") or mr.get("squash_commit_sha") or mr.get("sha")
@@ -418,8 +791,17 @@ def collect(line: str) -> dict:
             add_numbers(closes, "label security on a merge request", shas)
         else:
             add(f"!{mr['iid']}", "label security on a merge request", None, shas)
+        for key in [f"#{n}" for n in closes] or [f"!{mr['iid']}"]:
+            found[key]["labels"].append(("merge_requests", mr))
+            found[key]["new"] |= merge in unseen
 
     # 2. Security fragments added on main, and 3. `### Security` entries the line does not have.
+    seen_entries = set()
+    if record:
+        names = git("ls-tree", "-r", "--full-tree", "--name-only", record["main"], "--", "changelog.d/").splitlines()
+        old = [git("show", f"{record['main']}:{n}").strip() for n in names if n.endswith(".security.md")]
+        seen_entries = {plain(e) for text in old for e in fragment_entries(text)}
+        seen_entries |= set(map(plain, security_entries(git("show", f"{record['main']}:CHANGELOG.md"))))
     fragment_text = []
     for sha, c in on_main.items():
         for path in c["fragments"]:
@@ -430,6 +812,8 @@ def collect(line: str) -> dict:
                 add_numbers(numbers, "security changelog fragment", [sha])
             else:
                 add(path, "security changelog fragment", None, [sha])
+            for key in [f"#{n}" for n in numbers] or [path]:
+                found[key]["entries"] += fragment_entries(text)
         # 4. An advisory named in the commit message.
         for advisory in _ADVISORY.findall(c["body"]):
             numbers = refs_in(c["body"])
@@ -443,9 +827,15 @@ def collect(line: str) -> dict:
             continue
         numbers = sorted(refs_in(entry))
         if numbers:
+            key = f"#{numbers[0]}"
             add_numbers(numbers[:1], "Security entry in CHANGELOG.md")
         elif entry[:60] not in fragment_text:
-            add(f"entry: {entry[:60]}", "Security entry in CHANGELOG.md", None, (), entry)
+            key = f"entry: {entry[:60]}"
+            add(key, "Security entry in CHANGELOG.md", None, (), entry)
+        else:
+            continue
+        found[key]["entries"].append(entry)
+        found[key]["new"] |= bool(record) and plain(entry) not in seen_entries
 
     # 5. Ordinary bug fixes: not a security signal, so they are listed apart from the rest.
     security = set(found)
@@ -457,6 +847,8 @@ def collect(line: str) -> dict:
                 add(path, "bug fix changelog fragment", None, [sha], text.split("\n")[0][:100])
             for n in numbers:
                 add(f"#{n}", "bug fix changelog fragment", n, [sha])
+            for key in [f"#{n}" for n in numbers] or [path]:
+                found[key]["entries"] += fragment_entries(text)
 
     # Every commit on main that names a candidate issue belongs to it.
     for sha, c in on_main.items():
@@ -469,18 +861,39 @@ def collect(line: str) -> dict:
     named = {s: refs_in(on_main[s]["body"]) for c in found.values() for s in c["commits"] if s in on_main}
     facts = issue_facts({c["number"] for c in found.values() if c["number"]}.union(*named.values()))
     public = {n for n, issue in facts.items() if not issue["confidential"]}
+    tag_files, tagged = set(git("ls-tree", "-r", "--full-tree", "--name-only", prev).splitlines()), commit_time(f"refs/tags/{prev}")
     rows = []
     for key, c in found.items():
         shas = {s: on_main[s] for s in on_main if s in c["commits"]}
-        state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids)
+        noted, later = in_notes(notes, key, c["number"], c["entries"], shas,
+                                bool({"security changelog fragment", "Security entry in CHANGELOG.md"}.intersection(c["signals"])))
+        state, why = on_line_state(shas, c["number"], on_branch, ids, line_ids, noted)
+        why += later
+        if state != ON_LINE:
+            held, versions = lock_state(shas, prev, main, tag_files)
+            if held:
+                state, why = ON_LINE, versions
+            elif versions.startswith(f"{prev} has ") and why.startswith(NO_TRACE):
+                why = versions + why[len(NO_TRACE):]  # the versions are a trace
+            elif versions:
+                why += f". {versions[0].upper()}{versions[1:]}"
         dismiss = group(shas)
-        if dismiss == NO_SHIPPED_FILE and any(s.startswith("label security") for s in c["signals"]):
+        if dismiss == NO_SHIPPED_FILE and not (noted and state == ON_LINE) and any(s.startswith("label security") for s in c["signals"]):
             # The commit that fixes it may name no issue, so its test must not stand in for it.
             dismiss, state = None, CANNOT_TELL
-            why = "it has a security label and no commit that names it changes a shipped file, so the fix may name no issue"
+            why = ("it has a security label and no commit that names it changes a shipped file, so the fix may name no issue. "
+                   f"{why[0].upper()}{why[1:]}")
+        is_open = c["number"] in open_issues
+        # An open issue is listed whatever this says. With no commit on main there is nothing to patch, so it is not new.
+        new = not record or c["new"] or not unseen.isdisjoint(shas) or (state != ON_LINE and bool(shas or not is_open) and (
+            (c["undated"] and not shas) or any(labeled_since(kind, item, judged_at) for kind, item in c["labels"])))
+        listed = is_open or (new and state != ON_LINE)
         row = {"id": key, "kind": "security" if key in security else "bug fix", "state": state, "why": why,
-               "open": c["number"] in open_issues, "group": dismiss, "signals": sorted(c["signals"])}
+               "open": is_open, "new": new, "listed": listed, "passed_over": not listed and state != ON_LINE,
+               "group": dismiss, "signals": sorted(c["signals"])}
         issue = facts.get(c["number"]) if c["number"] else None
+        row["check"] = to_check(notes, noted if why == noted else "", tagged, c["entries"] if key in security else [], issue
+                                ) if state == ON_LINE and not listed else []
         if c["number"] and (issue is None or issue["confidential"]):
             # Number only: no title, and no commit subject that would stand in for one.
             row["visibility"] = "confidential" if issue else "visibility unknown, treat as confidential"
@@ -492,11 +905,14 @@ def collect(line: str) -> dict:
             # A commit that also names an issue that is not known to be public shows no subject.
             row["commits"] = [{"sha": s, "subject": v["subject"]} if named[s] <= public else {"sha": s}
                               for s, v in shas.items()]
+        for commit in row["commits"]:
+            commit |= {"likely_fix": likely_fix(on_main[commit["sha"]]), "since_record": commit["sha"] in unseen}
+        row["commits"].sort(key=lambda commit: (not commit["likely_fix"], not commit["since_record"]))
         rows.append(row)
     order = {NOT_ON_LINE: 0, CANNOT_TELL: 1, ON_LINE: 2}
     rows.sort(key=lambda r: (order[r["state"]], r["id"]))
     return {
-        "line": line, "previous_tag": prev, "main": main, "since": base,
+        "line": line, "previous_tag": prev, "main": main, "since": base, "record": record,
         "release_branch": refs.get(branch_ref), "candidates": rows, "base_images": base_images(tips[-1], main),
     }
 
@@ -515,24 +931,56 @@ def merged_before(merge: str, base: str) -> bool:
     return r.returncode == 0
 
 
-def cmd_candidates(line: str, as_json: bool) -> str:
+def record_note(data: dict) -> str:
+    """Which record the list goes by, and how many candidates it leaves out."""
+    record, line, prev = data["record"], data["line"], data["previous_tag"]
+    count = lambda kind: sum(r["passed_over"] and r["kind"] == kind for r in data["candidates"])  # noqa: E731
+    if record:
+        out = (f"{record['patch']} was judged against main at {record['main'][:9]}. Nothing is new since then for "
+               f"{count('security')} security candidate(s) and {count('bug fix')} bug fix(es), which earlier patches passed over.")
+        if prev != f"v{record['patch']}":
+            out += f" There is no record of {prev} yet, so what only that one passed over counts as new."
+    else:
+        out = f"There is no record of what an earlier patch of {line} was judged against, so what it passed over counts as new."
+    done = sum(r["state"] == ON_LINE and not r["open"] for r in data["candidates"])
+    return f"{out} {done} more are on the line already, by its release notes, a cherry-pick trailer, an equal patch or its locked versions."
+
+
+def check_note(data: dict) -> list[str]:
+    """One line with the ids that count as on the line, but not beyond doubt. Numbers only, so none needs hiding."""
+    parts = [f"{' '.join(ids)} ({why})" for why in (DIFFERS, CLOSED_LATER)
+             if (ids := [r["id"] for r in data["candidates"] if why in r["check"]])]
+    return ["Check these against the code on the line. They count as on it, but it may lack a part of what main has: " + "; ".join(parts)] if parts else []
+
+
+def cmd_candidates(line: str, *flags: str) -> str:
     data = collect(line)
-    if as_json:
+    if "--json" in flags:
         return json.dumps(data, indent=2)
-    rows = data["candidates"]
+    everything = "--all" in flags
+    rows = [r for r in data["candidates"] if everything or r["listed"]]
     unfixed = [r for r in rows if r["open"] and not r["commits"]]
     bugs = [r for r in rows if r["kind"] == "bug fix"]
     fixes = [r for r in rows if r["kind"] == "security" and r not in unfixed]
-    out = [f"Line {line}: last stable tag {data['previous_tag']}, main at {data['main'][:9]}, "
+    out = [f"Line {line}: last stable tag {data['previous_tag']}, main at {data['main']}, "
            f"release/{line} {'at ' + data['release_branch'][:9] if data['release_branch'] else 'does not exist yet'}",
-           f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision."]
+           f"{len(fixes) + len(unfixed)} security candidate(s), {len(bugs)} bug fix(es). Every one needs a decision"
+           + (", but not those marked as passed over or on the line." if everything else "."),
+           record_note(data) + (" --all lists those too." if not everything and len(rows) < len(data["candidates"]) else ""),
+           *check_note(data)]
 
     def label(r: dict) -> str:
         text = r["title"] or ("" if r["visibility"] == "public" else f"({r['visibility']})")
-        return f"- {r['id']} {text}".rstrip()
+        return f"- {r['id']} {text}".rstrip() + (" (passed over)" if r["passed_over"] else "")
+
+    def shown(r: dict) -> list[dict]:
+        """The commits that look like the fix or brought the row back. All of them when none does."""
+        return (not everything and [c for c in r["commits"] if c["likely_fix"] or c["since_record"]]) or r["commits"]
 
     def short(r: dict) -> str:
-        return f"{label(r)}  [{r['state']}] {' '.join(c['sha'][:9] for c in r['commits'][:4])}".rstrip()
+        shas = [c["sha"][:9] for c in shown(r)[:4]]
+        more = [f"+{len(r['commits']) - len(shas)}"] if len(r["commits"]) > len(shas) else []
+        return f"{label(r)}  [{r['state']}] {' '.join(shas + more)}".rstrip()
 
     for state in (NOT_ON_LINE, CANNOT_TELL, ON_LINE):
         here = [r for r in fixes if r["state"] == state]
@@ -540,7 +988,9 @@ def cmd_candidates(line: str, as_json: bool) -> str:
         for r in (r for r in here if not r["group"]):
             out.append(label(r))
             out.append(f"    found by: {'; '.join(r['signals'])}. {r['why']}")
-            out += [f"    {c['sha'][:9]} {c.get('subject', '')}".rstrip() for c in r["commits"]]
+            out += [f"    {c['sha'][:9]} {c.get('subject', '')}".rstrip() for c in shown(r)]
+            if len(shown(r)) < len(r["commits"]):
+                out.append(f"    and {len(r['commits']) - len(shown(r))} more commit(s) that only mention it")
         out += in_groups(here, short)
     out += ["", f"## open security issues with no commit on main since the release ({len(unfixed)})",
             "Each one needs a decision too: its fix may already be on main, under another number."]
@@ -802,6 +1252,32 @@ def tag_pipeline(tag: str, commit: str) -> tuple[int, str, list] | None:
     return run_id, state, [j.get("status") for j in jobs if j.get("name") == _GUARD]
 
 
+PIPELINE_LIMIT = datetime.timedelta(minutes=15)
+
+
+def no_pipeline(tag: str) -> tuple[str, str]:
+    """GitLab makes the pipeline a moment after the tag. Whether it is late or never came is told by the tag's age.
+
+    A lightweight tag has no time of its own and its commit is older, so the time of the GitLab
+    Release counts too, which --tag creates right after the push.
+    """
+    what = f"GitLab lists no tag pipeline for {tag}"
+    made = [api_object(f"projects/:id/repository/tags/{urllib.parse.quote(tag, safe='')}").get("created_at")]
+    made += [r.get("created_at") for r in api_list("projects/:id/releases?per_page=100") if r.get("tag_name") == tag]
+    times = [when(t) for t in made if t]
+    age = datetime.datetime.now(datetime.timezone.utc) - max(times) if times else None
+    # A clock that is a little off is fine. A time further ahead says nothing about the age.
+    if age is None or age < -PIPELINE_LIMIT:
+        raise Stop(f"{what}, and no usable time for the tag, so it cannot be told whether the pipeline is late or never came, nor "
+                   f"whether {tag} was published. Look under Build > Pipelines, and run this again once it is there")
+    if age <= PIPELINE_LIMIT:
+        return "tag-pipeline", f"{what} yet, and the tag is new. Wait a minute and ask again"
+    raise Stop(f"{what}, {int(age.total_seconds() // 60)} minutes after it was made, so it cannot be told whether it was published. "
+               "Likely causes: the .gitlab-ci.yml of the tagged commit is not valid, its message has [skip ci], more than "
+               "three tags were pushed at once, or GitLab has an incident. See docs/maintainers/known-ci-failures.md, "
+               '"A release tag has no pipeline"')
+
+
 def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     """What the newest tag of the line still lacks, or None when it is finished.
 
@@ -810,7 +1286,7 @@ def unfinished(line: str, tag: str) -> tuple[str, str] | None:
     commit = git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}").strip()
     found = tag_pipeline(tag, commit)
     if not found:
-        raise Stop(f"GitLab lists no tag pipeline for {tag}, so it cannot be told whether it was published")
+        return no_pipeline(tag)
     run_id, state, guard = found
     failed = state in ("failed", "canceled")
     if guard and (guard[0] in ("failed", "canceled") or (failed and guard[0] != "success")):
@@ -890,11 +1366,15 @@ def branch_stage(line: str, prev: str, version: str) -> tuple[str, str]:
         if there:
             raise Stop(f"{branch} is on {remote()} and not in this clone; run: git fetch {remote()} {branch}:{branch}")
         merged_without_branch(line, prev, version)
-        rows = [r for r in collect(line)["candidates"] if r["state"] != ON_LINE]
+        data = collect(line)
+        # An open issue needs no patch until something on main can fix it. Without a record, nothing says when that came.
+        rows = [r for r in data["candidates"] if r["new"] and r["state"] != ON_LINE]
+        note = "\n".join(["", record_note(data), *check_note(data), ""]) + f"{sum(r['open'] for r in data['candidates'])} security issue(s) are open."
         if not rows:
-            return "done", (f"{prev} is finished and main has no fix that the line lacks. Image and lock file scans "
-                            "are not part of this; /patch runs them")
-        return "patch", f"there is no {branch}; {len(rows)} candidate(s) are not on the line, which /patch lists"
+            return "done", (f"{prev} is finished and main has no {'new ' if data['record'] else ''}fix that the line lacks. Image and "
+                            f"lock file scans are not part of this; /patch runs them{note}")
+        return "patch", (f"there is no {branch}; {len(rows)} {'new ' if data['record'] else ''}candidate(s) are not on the line, "
+                         f"which /patch lists{note}")
     tip = cmd_release_branch(line, prev)
     if not is_ancestor(prev, head):
         raise Stop(f"{branch} is not built on {prev}")
@@ -990,7 +1470,7 @@ def cmd_mr_ready(tag: str, head: str) -> str:
     return str(pipeline["ref"]).split("/")[2]
 
 
-# ─── The rebuilt backend lock ────────────────────────────────────────────────
+# ─── The rebuilt lock files ──────────────────────────────────────────────────
 
 
 def lock_pins(text: str) -> dict[str, str]:
@@ -1009,22 +1489,77 @@ def lock_report(old_lock: str, new_lock: str, requirements: str) -> str:
     if not old or not new:
         raise Stop("a backend/requirements.lock has no pins in it")
     direct = {m.lower().replace("_", "-") for m in re.findall(r"^([A-Za-z0-9][\w.-]*)", requirements, re.M)}
+    major, zero, compatible, added, removed = compare_pins(old, new)
+    row = lambda n: f"  {n} {old[n]} -> {new[n]}"  # noqa: E731
+    return grouped(("MAJOR, transitive: hold back unless an advisory needs it", [row(n) for n in major if n not in direct]),
+                   ("MAJOR, in requirements.txt: ask the user", [row(n) for n in major if n in direct]),
+                   ("minor of a 0.x version: goes in, but read its release notes", [row(n) for n in zero]),
+                   ("compatible", [row(n) for n in compatible]),
+                   ("added", [f"  {n} {new[n]}" for n in added]),
+                   ("removed", [f"  {n} {old[n]}" for n in removed]))
+
+
+def compare_pins(old: dict[str, str], new: dict[str, str]) -> tuple[list[str], ...]:
+    """The names that are major, minor-of-0.x and compatible changes, added and removed."""
     changed = [n for n in sorted(old.keys() & new.keys()) if old[n] != new[n]]
     major = [n for n in changed if is_major(old[n], new[n])]
     zero = [n for n in changed if n not in major and old[n].startswith("0.") and old[n].split(".")[1] != new[n].split(".")[1]]
-    row = lambda n: f"  {n} {old[n]} -> {new[n]}"  # noqa: E731
-    groups = (("MAJOR, transitive: hold back unless an advisory needs it", [row(n) for n in major if n not in direct]),
-              ("MAJOR, in requirements.txt: ask the user", [row(n) for n in major if n in direct]),
-              ("minor of a 0.x version: goes in, but read its release notes", [row(n) for n in zero]),
-              ("compatible", [row(n) for n in changed if n not in major + zero]),
-              ("added", [f"  {n} {new[n]}" for n in sorted(new.keys() - old.keys())]),
-              ("removed", [f"  {n} {old[n]}" for n in sorted(old.keys() - new.keys())]))
+    return (major, zero, [n for n in changed if n not in major + zero],
+            sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys()))
+
+
+def grouped(*groups: tuple[str, list[str]]) -> str:
     return "\n".join(part for name, rows in groups for part in (f"{name} ({len(rows)})", *rows))
 
 
+def npm_packages(lock: str) -> dict[str, dict]:
+    try:
+        packages = json.loads(lock)["packages"]
+        return {path: entry for path, entry in packages.items() if path and "version" in entry}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop("a frontend/package-lock.json cannot be read") from None
+
+
+def npm_lock_report(old_lock: str, new_lock: str) -> str:
+    """By install path, because nested copies of a package move on their own. What ships is apart from
+    what only development installs, which a patch has no reason to move."""
+    old, new = npm_packages(old_lock), npm_packages(new_lock)
+    if not old or not new:
+        raise Stop("a frontend/package-lock.json has no packages in it")
+    out = []
+    for kind, dev in (("shipped", False), ("development-only", True)):
+        was, now = ({path.removeprefix("node_modules/"): e["version"] for path, e in packages.items()
+                     if bool(e.get("dev") or e.get("devOptional")) is dev} for packages in (old, new))
+        major, zero, compatible, added, removed = compare_pins(was, now)
+        row = lambda n: f"  {n} {was[n]} -> {now[n]}"  # noqa: E731
+        out.append(f"frontend, {kind}\n" + grouped(
+            ("MAJOR", [row(n) for n in major]), ("minor of a 0.x version", [row(n) for n in zero]),
+            ("compatible", [row(n) for n in compatible]), ("added", [f"  {n} {now[n]}" for n in added]),
+            ("removed", [f"  {n} {was[n]}" for n in removed])))
+    return "\n".join(out)
+
+
+def check_playwright(lock: str, ci: str) -> None:
+    """The browsers in the CI image only work with their own version of @playwright/test."""
+    locked = npm_packages(lock).get("node_modules/@playwright/test", {}).get("version")
+    if not locked:
+        raise Stop("frontend/package-lock.json has no @playwright/test version")
+    tags = re.findall(r"^[^#\n]*mcr\.microsoft\.com/playwright:([^\s\"']*)", ci, re.M)
+    found = [re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-\w+)?", tag) for tag in tags]
+    if not found or not all(found):
+        raise Stop("cannot read the version of the Playwright image in .gitlab-ci.yml")
+    images = sorted({m[1] for m in found})
+    if images != [locked]:
+        raise Stop(f"@playwright/test is {locked} in frontend/package-lock.json and the Playwright image "
+                   f"in .gitlab-ci.yml is {' and '.join(images)}; they must be the same")
+
+
 def cmd_lock_changes(tag: str) -> str:
-    lock = "backend/requirements.lock"
-    return lock_report(git("show", f"{tag}:{lock}"), Path(lock).read_text(), Path("backend/requirements.txt").read_text())
+    lock, npm = "backend/requirements.lock", "frontend/package-lock.json"
+    new_npm = Path(npm).read_text()
+    check_playwright(new_npm, Path(".gitlab-ci.yml").read_text())
+    backend = lock_report(git("show", f"{tag}:{lock}"), Path(lock).read_text(), Path("backend/requirements.txt").read_text())
+    return backend + "\n" + npm_lock_report(git("show", f"{tag}:{npm}"), new_npm)
 
 
 # ─── The step on main after the tag ──────────────────────────────────────────
@@ -1035,11 +1570,32 @@ def section(changelog: str, version: str) -> str:
     return m[0] if m else ""
 
 
-def cmd_port(line: str, tag: str, root: Path = Path(".")) -> str:
-    """Point the docs version at the patch tag and copy its dated changelog section to main."""
+def cmd_judged(line: str, tag: str, given: str) -> str:
+    """The commit on main that a patch was judged against, as given or as /patch recorded it. Never a guess."""
     m = _STABLE.fullmatch(tag)
     if not m or f"{m[1]}.{m[2]}" != check_line(line) or int(m[3]) < 1:
         raise Stop(f"{tag} is not a patch of {line}")
+    judged = given or git("config", "--get", f"branch.chore/release-{tag[1:]}.visibanPatchMain", ok=(0, 1)).strip()
+    if not judged:
+        raise Stop(f"it is not known which commit of main {tag} was judged against: this clone has no visibanPatchMain for "
+                   f"chore/release-{tag[1:]}. Give the one that `patch-line.py candidates` named: --docs --judged <SHA>")
+    sha = git("rev-parse", "--verify", "--quiet", f"{judged}^{{commit}}", ok=(0, 1)).strip() if re.fullmatch(r"[0-9a-f]{7,40}", judged) else ""
+    if not sha.startswith(judged):
+        raise Stop(f"{judged!r}, given as the commit of main that {tag} was judged against, is not a commit in this clone")
+    main = remote_refs("refs/heads/main").get("refs/heads/main")
+    if not main:
+        raise Stop(f"no main branch on {remote()}")
+    check_judged(sha, tag, main)
+    return sha
+
+
+def cmd_port(line: str, tag: str, judged: str, root: Path = Path(".")) -> str:
+    """Bring a patch to main: the docs version, the dated changelog section, and what it was judged against."""
+    sha = cmd_judged(line, tag, judged)
+    m = _STABLE.fullmatch(tag)
+    record = root / RECORDS
+    records = parse_records(record.read_text()) if record.exists() else {}
+    records[line] = {"patch": tag[1:], "main": sha}
     versions, changelog = root / "docs-site/docs-versions.mjs", root / "CHANGELOG.md"
     old = versions.read_text()
     new, n = re.subn(rf"(\{{ slug: 'v{re.escape(line)}',[^}}\n]*tag: ')v[^']*(')", rf"\g<1>{tag}\g<2>", old)
@@ -1054,7 +1610,9 @@ def cmd_port(line: str, tag: str, root: Path = Path(".")) -> str:
             raise Stop(f"cannot place the {version} section: {'no ' + before + ' heading on main' if ported else 'the tag has none'}")
         changelog.write_text(text[:at.start()] + ported.rstrip() + "\n\n" + text[at.start():])
     versions.write_text(new)
-    out = f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section."
+    record.write_text(json.dumps(dict(sorted(records.items(), key=lambda r: [int(n) for n in r[0].split(".")])), indent=2) + "\n")
+    out = (f"docs-versions.mjs: v{line} is {tag}. CHANGELOG.md has the {version} section. {RECORDS}: {version} was judged "
+           f"against {sha}.")
     broken = broken_links(section(changelog.read_text(), version), root)
     if broken:
         out += "\nLinks in that section that do not resolve here. Retarget them before `npm run check`:"
@@ -1180,6 +1738,11 @@ def _self_test() -> int:
     check("and from compose and chart values", image_refs("values.yaml",
           'image: "db:1"\nx:\n  image:\n    repository: ghcr.io/visiban/visiban/backend\n    tag: "v1"\n  y:\n    repository: a/b\n'
           '    # why\n    tag: "2"\n') == {"db:1", "a/b:2"})
+    check("blank and comment lines between a repository and its tag do not part them", image_refs("values.yaml",
+          '  repository: a\n\n   \n# at the margin\n      # deeper\n  tag: "1"\n  repository: b\n  tag:\n') == {"a:1", "b:"})
+    check("another indent or a key in between parts them, without backtracking", not any(image_refs("values.yaml", t) for t in (
+        "  repository: a\n    tag: 1\n", "  repository: a\n  pullPolicy: x\n  tag: 1\n",
+        '  repository: ""\n  tag: 1\n', "  repository: a\n" + "  \n" * 2000 + "  zzz\n")))
     check("an image tag is not a registry port", [split_image(i) for i in ("r:5000/a/b:1", "r:5000/a", "n:1@sha256:0")]
           == [("r:5000/a/b", "1"), ("r:5000/a", "(no tag)"), ("n", "1@sha256:0")])
     tag, main_only = "    - if: '$CI_COMMIT_TAG =~ /^v/'\n", "    - if: '$CI_COMMIT_BRANCH == \"main\"'\n"
@@ -1211,6 +1774,34 @@ def _self_test() -> int:
         "minor of a 0.x version: goes in, but read its release notes (1)\n  b-c 0.4.1 -> 0.5.0\n"
         "compatible (2)\n  cal 2026.3 -> 2027.1\n  e 1.0 -> 1.4\n"
         "added (1)\n  extra 1\nremoved (1)\n  gone 1"))
+    npm = lambda **pins: json.dumps({"packages": {"": {"version": "1"}, **{  # noqa: E731
+        f"node_modules/{n.replace('__', '/node_modules/')}": {"version": v.lstrip("+?"), **({"dev": True} if v.startswith("+") else {"devOptional": True} if v.startswith("?") else {})}
+        for n, v in pins.items()}}})
+    report = npm_lock_report(npm(a="1.0.0", b__a="1.0.0", z="0.1.0", gone="1.0.0", t="+1.0.0", moved="+1.0.0", opt="?1.0.0"),
+                             npm(a="2.0.0", b__a="1.1.0", z="0.2.0", new="1.0.0", t="+2.0.0", moved="1.0.0", opt="?1.1.0"))
+    check("frontend changes are listed by path, shipped and development-only apart", report == (
+        "frontend, shipped\nMAJOR (1)\n  a 1.0.0 -> 2.0.0\nminor of a 0.x version (1)\n  z 0.1.0 -> 0.2.0\n"
+        "compatible (1)\n  b/node_modules/a 1.0.0 -> 1.1.0\nadded (2)\n  moved 1.0.0\n  new 1.0.0\nremoved (1)\n  gone 1.0.0\n"
+        "frontend, development-only\nMAJOR (1)\n  t 1.0.0 -> 2.0.0\nminor of a 0.x version (0)\ncompatible (1)\n  opt 1.0.0 -> 1.1.0\n"
+        "added (0)\nremoved (1)\n  moved 1.0.0"))
+
+    def refused(lock: str, ci: str) -> str:
+        try:
+            check_playwright(lock, ci)
+        except Stop as exc:
+            return str(exc)
+        return ""
+
+    pw = json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.2.3", "dev": True}}})
+    image = "  image: mcr.microsoft.com/playwright:v{}-noble\n".format
+    check("Playwright in the lock and the CI image agree",
+          not refused(pw, image("1.2.3") + "# mcr.microsoft.com/playwright:v9.9.9\n" + image("1.2.3")))
+    check("a different image, or two images that disagree, is refused",
+          all("must be the same" in refused(pw, ci) for ci in (image("1.2.4"), image("1.2.3") + image("1.2.4"))))
+    check("an image version that cannot be read is refused", all("cannot read" in refused(pw, ci) for ci in (
+        "", "  image: mcr.microsoft.com/playwright:latest\n", image("1.2.3") + "  image: mcr.microsoft.com/playwright:$PW\n")))
+    check("a lock without a readable Playwright version is refused", all(
+        refused(lock, image("1.2.3")) for lock in ("{", "[]", '{"packages": {}}')))
     check("Security entries are read with their continuation lines, and only those",
           security_entries("### Security\n- one\n  more\n- two\n### Fixed\n- three\n") == ["one more", "two"])
     check("heading ids are made both ways, outside code fences", anchors(
@@ -1224,21 +1815,106 @@ def _self_test() -> int:
         check("a link to a missing page or anchor is named, with where the anchor went", broken_links(
             "[x](docs/a.md#log-format) [y](docs/b.md#log-format) [z](docs/c.md) [w](https://x.invalid/docs/a.md#n)", Path(tmp))
             == ["docs/a.md#log-format: no such anchor; the anchor is in docs/b.md", "docs/c.md: no such page"])
+    check("released entries are compared without their numbers, dash or line breaks", [plain(e) for e in fragment_entries(
+        "Closes a\n  hole (#5, #6).\n- Two (see #7)\n")] == ["Closes a hole", "Two (see #7)"])
+    noted = lambda line, found=fix: on_line_state(found, 5, line, {}, {}, "in the notes")  # noqa: E731
+    hand, d = {"subject": "fix: z", "body": "fix: z (#5)"}, "d" * 40
+    check("released notes prove it, with a hand-made backport, no trace or no commit on main",
+          [noted({b: hand}), noted({}), noted({}, {})] == [(ON_LINE, "in the notes")] * 3)
+    check("but not against a restricted trailer or a revert on the line", [noted(line)[0] for line in (
+        {b: {"subject": "s", "body": f"(cherry picked from commit {a}, one part)"}},
+        {b: hand, d: {"subject": "s", "body": f"This reverts commit {b}."}},
+        {b: pick, d: {"subject": 'Revert "fix: x"', "body": ""}})] == [CANNOT_TELL] * 3)
+    check("an entry is about the numbers that end it or follow its bold title", [about(e) for e in (
+        "Drags (#5, #6)", "Drags (#7 #8) (#9).", "**Upgraded x** (#5). What you may notice: - a", "**Drags** again (#5) and (#6)")]
+        == [{5, 6}, {7, 8, 9}, {5}, {6}])
+    check("not about those that it mentions", not any(map(about, (
+        "Drags. The rest (#5) comes later", "The rest is in #5", "Drags (see #5)", "**Drags** and **drops** (#5) are open"))))
+    unfixed = ("The image still has CVE-2026-1111, which has no fix yet", "CVE-2026-1111 does not affect this image",
+               "Visiban isn\u2019t affected by CVE-2026-1111", "CVE-2026-1111 is not yet fixed", "Unaffected: CVE-2026-1111")
+    check("an advisory that the notes call unfixed or harmless is not one that they fix", not any(advisories([e]) for e in unfixed)
+          and not any(about(e + " (#5)") for e in unfixed) and not advisories(["Fixes CVE-2026-1111 in one image", unfixed[0]]))
+    check("another sentence does not take a fix away", advisories(
+        ["Fixes CVE-2026-2222; the image still has CVE-2026-1111.", "Fixes ghsa-aaaa-bbbb-cccc. Compose installs are not affected"])
+        == {"CVE-2026-2222", "GHSA-AAAA-BBBB-CCCC"} and about("A file over the limit is refused; a small one is not affected (#5)") == {5})
+    old = {"version": "9.8.1", "numbers": {5, 7}, "security": {7}, "names": {"changelog.d/x.fixed.md"}, "texts": {"One", "Two"}, "later": {b}}
+    hit = lambda *args, security=False: in_notes([old], *args, security)[0] != ""  # noqa: E731
+    check("a candidate is in the notes by number, fragment name or all of its text", [
+        hit("#5", 5, [], [a]), hit("changelog.d/x.fixed.md", None, [], []), hit("#6", 6, ["One (#6)", "Two."], [a]),
+        hit("#6", 6, ["One", "Three"], [a]), hit("#6", 6, [], [a]), hit("#5", 5, [], [a, b])] == [True] * 3 + [False] * 3)
+    check("a security fix needs notes that have it as one, or its text", [hit(*args, [a], security=True) for args in (
+        ("#7", 7, []), ("#5", 5, ["One"]), ("#5", 5, []), ("#5", 5, ["Three"]))] == [True, True, False, False])
+    lock = "# made by a tool\na==1.2 \\\n    --hash=x\nb==2.0 ; x\nb==1.0 ; y\n"
+    check("a requirements lock is read, with two pins of one package as one", lock_versions("r.lock", lock) == {"a": "1.2", "b": "2.0 and 1.0"})
+    npm_lock = json.dumps({"packages": {"": {"version": "9"}, "node_modules/a": {"version": "1.0.0", "resolved": "https://registry.npmjs.org/a"},
+                                        "node_modules/a/node_modules/b": {"version": "2.0.0", "resolved": "git+ssh://x"}}})
+    check("an npm lock is read by path, and a package from elsewhere has its source", lock_versions("x/package-lock.json", npm_lock) == {
+        "node_modules/a": "1.0.0", "node_modules/a/node_modules/b": "2.0.0 from git+ssh://x"})
+
+    def unreadable(name: str, text: str) -> bool:
+        try:
+            lock_versions(name, text)
+        except Stop:
+            return True
+        return False
+
+    check("a lock that cannot be read in full is refused", all(unreadable(*bad) for bad in (
+        ("r.lock", ""), ("r.lock", "a==1\nb @ git+https://x\n"), ("package-lock.json", ""), ("package-lock.json", '{"packages": {}}'))))
+    check("equal versions and newer ones of a release series are enough", all(same_or_newer(*v) for v in (
+        ("1.2", "1.2"), ("1.2.10", "1.2.9"), ("1.2.0", "1.2"), ("1.2", "1.2.0"), ("1.2rc1", "1.2rc1"))))
+    check("a newer minor or major version is enough only when main has it now",
+          not any(same_or_newer(*v) for v in (("7.8.0", "7.7.1"), ("7.8.0", "7.7.1", "7.9.0"), ("0.9.0", "0.8.2"), ("8.0", "7.7")))
+          and all(same_or_newer(v, w, v) for v, w in (("7.8.0", "7.7.1"), ("8.0", "7.7")))
+          and not same_or_newer("7.6.0", "7.7.1", "7.6.0"))
+    check("older ones, another major version and what is no plain number are not", not any(same_or_newer(*v) for v in (
+        ("1.2.9", "1.2.10"), ("1.2", "1.2.1"), ("3.0", "2.4"), ("1.2rc2", "1.2"), ("1.2.1", "1.2.post1"), ("2.0 and 1.0", "1.0"))))
+    n, deep = "node_modules/p", "node_modules/q/node_modules/p"
+    check("a line with every changed version has the change", not any(behind({n: "1.0", "node_modules/z": "5"}, {n: "1.1", "node_modules/z": "5"}, on, {})
+                                                                     for on in ({n: "1.1"}, {n: "1.1.3", "node_modules/z": "4"}, {n: "1.1", deep: "1.1"})))
+    check("a newer minor version of a package is behind, unless main has it",
+          behind({n: "1.0"}, {n: "1.1"}, {n: "1.2"}, {n: "1.3"}) != "" and behind({n: "1.0"}, {n: "1.1"}, {n: "1.2"}, {n: "1.2"}) == "")
+    check("a line with an older copy, a copy that main removed, or none is behind", all((
+        behind({n: "1.0"}, {n: "1.1"}, {n: "1.0"}, {}), behind({n: "1.0"}, {n: "1.1"}, {n: "1.1", deep: "1.0"}, {}),
+        behind({n: "1.0"}, {}, {n: "1.0"}, {}), behind({n: "1.0"}, {n: "1.1"}, {"node_modules/z": "1"}, {}), behind({n: "1.0"}, {n: "1.0"}, {n: "1.0"}, {}))))
+    at = datetime.datetime(2000, 1, 2, tzinfo=datetime.timezone.utc)
+    part = [{**old, "whole": {"One hole", "Two"}, "at": at}]
+    doubt = lambda texts=(), by=noted_in(old), **issue: to_check(part, by, at, list(texts), issue)  # noqa: E731
+    check("a security text that the notes do not have in full is to be checked", [doubt(["One hole (#5)."]), doubt(["One hole, and a log (#5)"]),
+          doubt(["Another"], by="")] == [[], [DIFFERS], []])
+    check("so is an issue closed after the release, or closed with no date", [doubt(state="closed", closed_at=t) for t in (
+        "2000-01-01T00:00:00Z", "2000-01-03T00:00:00Z", None)] == [[], [CLOSED_LATER], [CLOSED_LATER]] and not doubt(state="opened"))
+
+    def refused(text: str) -> bool:
+        try:
+            parse_records(text)
+        except Stop:
+            return True
+        return False
+
+    entry = lambda line="9.8", patch="9.8.2", main=a, more="": f'"{line}": {{"patch": "{patch}", "main": "{main}"{more}}}'  # noqa: E731
+    check("a record is a line, its patch and a full SHA", parse_records("{" + entry() + "}") == {"9.8": {"patch": "9.8.2", "main": a}}
+          and parse_records("{}") == {})
+    check("anything else in the file is refused", all(map(refused, (
+        "", "[]", "null", "{" + entry() + ", " + entry() + "}", '{"9.8": null}', '{"9.8": {"patch": "9.8.2"}}', *("{" + e + "}" for e in (
+            entry(line="9"), entry(patch="9.9.2"), entry(patch="9.8.0"), entry(patch="9.8.2-rc.1"), entry(main=a[:12]),
+            entry(main="main"), entry(more=', "note": "x"')))))))
+    if (Path(__file__).parent / "patch-records.json").exists():
+        check("the record file next to this script is well-formed", not refused((Path(__file__).parent / "patch-records.json").read_text()))
     print("patch-line: self-test " + ("FAILED" if failures else "passed."))
     return 1 if failures else 0
 
 
 def main(argv: list[str]) -> int:
     commands = {"next": (cmd_next, 1), "status": (cmd_status, 1), "release-branch": (cmd_release_branch, 2), "open-mr": (cmd_open_mr, 2),
-                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 2), "docs-deploy-check": (cmd_docs_deploy_check, 0),
+                "mr-ready": (cmd_mr_ready, 2), "port": (cmd_port, 3), "judged": (cmd_judged, 3), "docs-deploy-check": (cmd_docs_deploy_check, 0),
                 "tag-jobs": (cmd_tag_jobs, 0), "lock-changes": (cmd_lock_changes, 1)}
     try:
         if argv == ["--self-test"]:
             return _self_test()
         if argv == ["public-refs"]:
             out = cmd_public_refs(sys.stdin.buffer.read().decode(errors="replace"))
-        elif argv[:1] == ["candidates"] and len(argv) in (2, 3) and argv[2:] in ([], ["--json"]):
-            out = cmd_candidates(argv[1], bool(argv[2:]))
+        elif argv[:1] == ["candidates"] and len(argv) > 1 and set(argv[2:]) <= {"--all", "--json"}:
+            out = cmd_candidates(*argv[1:])
         elif argv and argv[0] in commands and len(argv) == commands[argv[0]][1] + 1:
             out = commands[argv[0]][0](*argv[1:])
         else:

@@ -58,6 +58,7 @@ vi.mock('../api/auth', () => ({
   revokeAdminLegacyToken: vi.fn(() => Promise.resolve()),
   getAdminSettings: (...args: unknown[]) => mockGetAdminSettings(...args),
   patchAdminSettings: (...args: unknown[]) => mockPatchAdminSettings(...args),
+  getEmailConfirmationStatus: () => Promise.resolve({ own_email_confirmed: true, mail_available: true, link_requested: false, unconfirmed_active_users: 0, unconfirmed_site_admins: 0, active_users_without_email: 0, blocked_reason: null }),
   getAdminUsers: (...args: unknown[]) => mockGetAdminUsers(...args),
   createAdminUser: (...args: unknown[]) => mockCreateAdminUser(...args),
   patchAdminUser: (...args: unknown[]) => mockPatchAdminUser(...args),
@@ -136,6 +137,9 @@ const fakeSettings: SiteSettings = {
   pat_max_lifetime_days: null,
   pat_default_lifetime_days: null,
   docs_base_url: null,
+  require_email_confirmation: false,
+  email_confirmation_mode: 'optional',
+  email_confirmation_source: 'stored',
 }
 
 const fakeEmailSettings: SiteEmailSettings = {
@@ -308,6 +312,21 @@ describe('AdminPage — General section', () => {
     await waitFor(() => {
       expect(mockPatchAdminSettings).toHaveBeenCalledWith({ registration_mode: 'closed' })
     })
+  })
+
+  it('has the Email confirmation card right after Registration, and keeps other settings on its save (#3647)', async () => {
+    mockGetAdminSettings.mockResolvedValue({ ...fakeSettings, require_email_confirmation: true, email_confirmation_mode: 'mandatory' })
+    // An answer that is behind on another setting: only the card's own fields are taken from it.
+    mockPatchAdminSettings.mockResolvedValue({ ...fakeSettings, registration_mode: 'closed' })
+    await renderAdminPageSettled(adminUser, 'general')
+    const confirmation = await screen.findByRole('region', { name: 'Email confirmation' })
+    expect(confirmation.previousElementSibling).toBe(screen.getByRole('region', { name: 'Registration' }))
+    const toggle = within(confirmation).getByRole('switch', { name: 'Require email confirmation' })
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
+    expect(mockPatchAdminSettings).toHaveBeenCalledWith({ require_email_confirmation: false })
+    expect(screen.getByRole('radio', { name: /Closed/ })).not.toBeChecked()
   })
 
   it('shows error when settings fail to load', async () => {
@@ -647,6 +666,23 @@ describe('AdminPage — Users section', () => {
       expect(mockPatchAdminUser).toHaveBeenCalledWith(3, { can_access_all_content: false })
       expect(screen.getByText(message)).toBeInTheDocument()
     })
+  })
+
+  it('shows why the server refused to reactivate an account and leaves the row inactive', async () => {
+    const inactive: AdminUser = {
+      ...fakeAdminUsers[1], id: 5, username: 'cara', display_name: 'Cara', is_active: false,
+    }
+    const detail = 'The active account "bob" already signs in with this account\'s email address or username.'
+    mockPatchAdminUser.mockRejectedValue({ response: { status: 409, data: { detail, code: 'email_in_use' } } })
+    mockGetAdminUsers.mockResolvedValue({
+      count: 2, offset: 0, page_size: 50, results: [fakeAdminUsers[0], inactive],
+    })
+    await renderAdminPageSettled(superuserActor, 'users')
+    fireEvent.click(screen.getByRole('button', { name: /^Users\b/ }))
+    await waitFor(() => screen.getByText('@cara'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate Cara' }))
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reactivate Cara' })).toBeInTheDocument()
   })
 
   it('runs the inline Demote admin and Reactivate buttons on a row (#3326)', async () => {

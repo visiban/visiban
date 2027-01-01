@@ -59,3 +59,25 @@ export function overrideHint(e: OverrideEligibility): string | null {
   if (e.kind === "other_member") return `Ask ${e.assigneeName} (the card's assignee) or a board admin to move it anyway.`;
   return null;
 }
+
+/** The overrides that are not a move (#3663): restoring an archived card, and raising a card's weight to `to`. */
+export type InlineOverrideAction = { kind: "unarchive" } | { kind: "weight"; to: number };
+
+/** Their control's label, and its text while the request runs. */
+export function inlineOverrideCopy(action: InlineOverrideAction): { label: string; pending: string } {
+  return action.kind === "unarchive"
+    ? { label: "Unarchive anyway", pending: "Unarchiving anyway…" }
+    : { label: `Raise to ${action.to} anyway`, pending: "Raising anyway…" };
+}
+
+/**
+ * Who can override instead, for a viewer who cannot, or null. Unlike `overrideHint` it never names the assignee:
+ * restoring a card and editing its weight also need the right to edit the card, which an assignee may not have.
+ */
+export function inlineOverrideHint(e: OverrideEligibility, kind: InlineOverrideAction["kind"]): string | null {
+  if (canOverride(e)) return null;
+  const what = kind === "unarchive" ? "unarchive it" : "raise the weight";
+  return e.kind === "self_assigned"
+    ? `You assigned this card to yourself, so a board admin needs to ${what} anyway.`
+    : `A board admin can ${what} anyway.`;
+}

@@ -277,6 +277,32 @@ class SocialSignupRefusalSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class InviteTokenField(serializers.CharField):
+    """An invite token: text only.
+
+    ``CharField`` turns a JSON number into text, which would read as a token of
+    no known kind instead of as the malformed request it is.
+    """
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class ProviderSignInStartSerializer(serializers.Serializer):
+    """What starting a provider sign-in accepts (#3655)."""
+
+    # Shape only. Whether the invite is good is decided at the callback; an
+    # answer here would tell a signed-out caller which tokens exist.
+    invite_token = InviteTokenField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="The raw token from an invite link, to use if this sign-in creates an account.",
+    )
+
+
 class LoginSerializer(DjRestAuthLoginSerializer):
     """Authenticate through allauth's adapter instead of bare Django auth (#1199).
 
@@ -334,29 +360,29 @@ class LoginSerializer(DjRestAuthLoginSerializer):
             return django_authenticate(request, **kwargs)
         return get_adapter(request).authenticate(request, **kwargs)
 
-    @staticmethod
-    def validate_email_verification_status(user, email=None):
-        """Under mandatory verification, refuse a user whose address is not verified (#3449).
+    def validate_email_verification_status(self, user, email=None):
+        """Under mandatory verification, refuse until the account email is confirmed (#3449, #3649).
 
-        dj-rest-auth's own check matches ``EmailAddress.email`` to
-        ``user.email`` case-sensitively. allauth stores the ``EmailAddress``
-        row lowercased while ``User.email`` keeps the case it was typed with,
-        so an account whose stored email has capital letters was refused
-        even after the address was confirmed. Email addresses are matched
-        case-insensitively everywhere else here (``EmailBackend``,
-        ``forms._has_verified_email``); the rule is otherwise unchanged:
-        the user's own address must be a verified ``EmailAddress`` of theirs.
+        dj-rest-auth calls this after the credentials were accepted. The rule
+        is ``sign_in_confirmation.sign_in_needs_confirmation``, shared with
+        allauth's sign-in page and every provider; it replaces dj-rest-auth's
+        own check, which compared addresses case-sensitively. The refusal
+        sends the confirmation link, as the other routes do.
         """
-        from allauth.account import app_settings as allauth_account_settings
-        from allauth.account.models import EmailAddress
+        from .sign_in_confirmation import (
+            EMAIL_UNVERIFIED_CODE,
+            send_sign_in_confirmation,
+            sign_in_needs_confirmation,
+        )
 
-        if allauth_account_settings.EMAIL_VERIFICATION != allauth_account_settings.EmailVerificationMethod.MANDATORY:
+        if not sign_in_needs_confirmation(user):
             return
-        if not user.email or not EmailAddress.objects.filter(
-            user=user, email__iexact=user.email, verified=True,
-        ).exists():
-            # dj-rest-auth's message, so a client matching on it keeps working.
-            raise serializers.ValidationError("E-mail is not verified.")
+        # allauth expects Django's request, not DRF's wrapper around it.
+        request = self.context["request"]
+        send_sign_in_confirmation(getattr(request, "_request", request), user)
+        # dj-rest-auth's message, so a client matching on it keeps working. The
+        # code reaches the body through ``ThrottledLoginView.post``.
+        raise serializers.ValidationError("E-mail is not verified.", code=EMAIL_UNVERIFIED_CODE)
 
     @staticmethod
     def _is_demo_account(credentials, request=None):
@@ -466,6 +492,12 @@ class VisibanPasswordResetConfirmSerializer(DjRestAuthPasswordResetConfirmSerial
                 raise DRFValidationError({"token": ["Invalid value"]}) from None
             if not reset_link_still_valid(locked, self._reset_token):
                 raise DRFValidationError({"token": ["Invalid value"]})
+            if credentials_module.forced_change_repeats_password(
+                locked, self.set_password_form.cleaned_data.get("new_password1")
+            ):
+                raise DRFValidationError(
+                    {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+                )
             # Read before the save: a first password gets its own notice.
             first_password = not locked.has_usable_password()
             original = self.user
@@ -579,7 +611,13 @@ class VisibanPasswordChangeSerializer(DjRestAuthPasswordChangeSerializer):
                     "code": credentials_module.RECENT_LOGIN_REQUIRED_CODE,
                 }
             )
-        return super().validate(attrs)
+        attrs = super().validate(attrs)
+        # Runs only once ``validate_old_password`` has accepted the current one.
+        if credentials_module.forced_change_repeats_password(self.user, attrs.get("new_password1")):
+            raise serializers.ValidationError(
+                {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+            )
+        return attrs
 
     def save(self):
         """dj-rest-auth's ``save``, writing only the password column (#1619).
@@ -948,13 +986,15 @@ class UserSerializer(serializers.ModelSerializer):
 
         verified_hash = getattr(self, "_verified_password_hash", None)
         requested_email = pending_email or validated_data.get("email")
+        renamed_to = new_username if new_username != instance.username else None
         # One transaction from the locks to the last write, so the password
         # that was accepted is still the stored one when the address changes,
-        # and the address is still free.
-        with transaction.atomic() if verified_hash is not None or requested_email else nullcontext():
-            if requested_email:
-                # Before the user row: see ``signup_lock`` for the order (#3555).
-                lock_signup_email(requested_email)
+        # and the address and the username are still free.
+        with transaction.atomic() if verified_hash is not None or requested_email or renamed_to else nullcontext():
+            if requested_email or renamed_to:
+                # Before the user row, and both names in one call: see
+                # ``signup_lock`` for the order (#3555).
+                lock_signup_email(requested_email, renamed_to)
             if verified_hash is not None:
                 # #1711: the current password was checked against the copy of
                 # the row loaded when the request started. Re-read the row
@@ -971,6 +1011,8 @@ class UserSerializer(serializers.ModelSerializer):
                     )
             if validated_data.get("email"):
                 self._recheck_email_is_free(instance, validated_data["email"])
+            if renamed_to:
+                self._recheck_username_is_free(instance, renamed_to)
             try:
                 with transaction.atomic():
                     instance = self._save_changed_fields(instance, validated_data)
@@ -1012,6 +1054,23 @@ class UserSerializer(serializers.ModelSerializer):
             return
         if email_collides_with_identifier(new_email, exclude_pk=instance.pk):
             raise serializers.ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
+
+    @staticmethod
+    def _recheck_username_is_free(instance, new_username):
+        """``validate_username``'s email comparison again, under the lock of the name.
+
+        The username side of ``_recheck_email_is_free``: the same 400, and a
+        re-casing of the name the locked row has is not a change. Another
+        account's username needs no second look, because the database index on
+        usernames refuses it.
+        """
+        from . import credentials as credentials_module
+
+        current = credentials_module.lock_user_row(instance).username or ""
+        if new_username.lower() == current.lower():
+            return
+        if username_collides_with_email(new_username, exclude_pk=instance.pk):
+            raise serializers.ValidationError({"username": [USERNAME_TAKEN_MESSAGE]})
 
     @staticmethod
     def _save_changed_fields(instance, validated_data):
@@ -1099,7 +1158,7 @@ class CurrentUserSerializer(UserSerializer):
 
     # FROZEN (#1664): the instance-wide flags below (uploads_enabled .. demo_next_reset_at)
     # are a closed list. New instance flags go on SiteConfig (/auth/site-config/), not here;
-    # see docs/api/authentication.md#frozen-instance-flags-on-authuser. The "lives here
+    # see docs/api/auth-profile.md#frozen-instance-flags-on-authuser. The "lives here
     # for the same reason" notes below explain history, not a pattern to repeat.
     uploads_enabled = serializers.SerializerMethodField()
     # Surfaces the Issue Board Lens experiment flag to the SPA so it can show or

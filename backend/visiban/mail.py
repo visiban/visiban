@@ -30,6 +30,8 @@ that exactly:
 Without that split, a development install running the console backend could
 silently start sending real mail.
 """
+import contextlib
+import contextvars
 import functools
 import logging
 import smtplib
@@ -39,7 +41,7 @@ import ssl
 from django.conf import settings
 from django.utils.functional import cached_property
 from django.views.decorators.debug import sensitive_variables
-from django.db import OperationalError, ProgrammingError
+from django.db import OperationalError, ProgrammingError, connections
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.mail.backends.console import EmailBackend as ConsoleEmailBackend
 from django.core.mail.backends.smtp import EmailBackend as SMTPEmailBackend
@@ -237,6 +239,41 @@ def sender_is_placeholder(from_email: str) -> bool:
     """
     lowered = (from_email or "").lower()
     return any(domain in lowered for domain in PLACEHOLDER_FROM_DOMAINS)
+
+
+# Backends that accept a message and deliver it to nobody.
+_NON_DELIVERING_BACKENDS = frozenset(
+    f"django.core.mail.backends.{name}.EmailBackend" for name in ("console", "dummy", "filebased")
+)
+_DATABASE_AWARE_BACKEND = "visiban.mail.DatabaseAwareEmailBackend"
+_SMTP_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+
+
+def account_mail_available() -> bool:
+    """Whether mail to people's own addresses can plausibly be delivered (#3647).
+
+    Stricter than ``invite_email.invite_email_available``, which also accepts a
+    console backend so the flow can be tried in development: here a wrong yes
+    locks people out, because they could never open a confirmation link. It
+    reads the configuration only and opens no connection, so it cannot promise
+    that the mail server accepts the message. A third-party backend cannot be
+    inspected and counts as working.
+    """
+    backend = getattr(settings, "EMAIL_BACKEND", "") or ""
+    if not backend or backend in _NON_DELIVERING_BACKENDS:
+        return False
+    if backend == _SMTP_BACKEND:
+        config = env_email_config()
+    elif backend == _DATABASE_AWARE_BACKEND:
+        try:
+            config = resolve_email_config(need_password=False)
+        except EmailConfigUnusable:
+            return False
+        if config.source == "env" and settings.DEBUG:
+            return False  # DatabaseAwareEmailBackend prints it to the console.
+    else:
+        return True
+    return bool(config.host and config.from_email) and not sender_is_placeholder(config.from_email)
 
 
 @sensitive_variables("password")
@@ -469,6 +506,24 @@ def classify_smtp_error(exc: BaseException) -> str:
     return ERROR_UNKNOWN
 
 
+_release_database: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "visiban_release_database_while_sending", default=False
+)
+
+
+@contextlib.contextmanager
+def database_released_while_sending():
+    """Hold no database connection while mail sent in this block talks to the server (#3647).
+
+    For sends outside a request. A connection inside a transaction is kept.
+    """
+    token = _release_database.set(True)
+    try:
+        yield
+    finally:
+        _release_database.reset(token)
+
+
 class DatabaseAwareEmailBackend(BaseEmailBackend):
     """Default ``EMAIL_BACKEND`` — delegates to whichever source is in effect.
 
@@ -520,5 +575,11 @@ class DatabaseAwareEmailBackend(BaseEmailBackend):
             for message in email_messages:
                 if not message.from_email or message.from_email == settings.DEFAULT_FROM_EMAIL:
                     message.from_email = config.from_email
+
+        if _release_database.get():
+            # After the configuration was read. Django reconnects on the next query.
+            for connection in connections.all(initialized_only=True):
+                if not connection.in_atomic_block:
+                    connection.close()
 
         return backend.send_messages(email_messages)

@@ -25,6 +25,14 @@ async function openGeneral(page: Page, width: number, startsInHours: number) {
         registration_mode: 'open', uploads_enabled: true, maintenance_mode: false, maintenance_message: '',
         maintenance_scheduled_start_at: starts_at, maintenance_expected_end_at: expected_end_at,
         pat_max_lifetime_days: null, pat_default_lifetime_days: null, docs_base_url: null,
+        require_email_confirmation: false, email_confirmation_mode: 'optional', email_confirmation_source: 'stored',
+      },
+    }))
+  await page.route('**/api/v1/admin/settings/email-confirmation/', (route) =>
+    route.fulfill({
+      json: {
+        own_email_confirmed: true, mail_available: true, link_requested: false, unconfirmed_active_users: 0,
+        unconfirmed_site_admins: 0, active_users_without_email: 0, blocked_reason: null,
       },
     }))
   await page.goto('/admin?tab=general')

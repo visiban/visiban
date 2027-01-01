@@ -24,16 +24,16 @@ const FIELD = {
 /** The owner (avatar or unassigned circle): the last item right of the metadata row. */
 const OWNER = '[data-testid="card-metadata-row"] ~ :last-child'
 
-type Opts = { card?: Record<string, unknown> & { id: number }; fields?: unknown[]; reassign?: boolean; weightLimit?: boolean }
+type Opts = { card?: Record<string, unknown> & { id: number }; fields?: unknown[]; reassign?: boolean; weightLimit?: boolean; height?: number; column?: Record<string, unknown> }
 async function openDense(page: import('@playwright/test').Page, width: number, extraColumns: number, cardWidth: number, opts: Opts = {}) {
   const theCard = opts.card ?? CARD_3314
-  await page.setViewportSize({ width, height: 900 })
+  await page.setViewportSize({ width, height: opts.height ?? 900 })
   await routeAuth(page)
   const flagged = opts.reassign === false ? [] : [{ card_id: theCard.id, reason: 'no_access' }]
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/needs-reassignment/`, (route) =>
     route.fulfill({ json: { board: BOARD_FULL.id, count: flagged.length, cards: flagged } }))
   const extra = Array.from({ length: extraColumns }, (_, i) => ({ ...COLUMN_TODO, id: 20 + i, uid: `colextra${i}x`, name: `Extra ${i + 1}`, position: 5 + i }))
-  const columns = BOARD_FULL.columns.map((c) => (opts.weightLimit ? { ...c, weight_limit: 500 } : c)) // the face shows weight only under an enforced limit
+  const columns = BOARD_FULL.columns.map((c) => ({ ...c, ...(opts.weightLimit && { weight_limit: 500 }), ...(c.id === theCard.column && opts.column) })) // the face shows weight only under an enforced limit
   await routeBoard(page, { ...BOARD_FULL, card_density: 'dense', enforce_weight_limits: !!opts.weightLimit, columns: [...columns, ...extra], cards: [theCard], custom_field_definitions: opts.fields ?? [FIELD] } as unknown as typeof BOARD_FULL)
   await page.goto(`/boards/${BOARD_FULL.id}`)
   const card = page.locator(`[data-card-id="${theCard.id}"]`)
@@ -224,6 +224,48 @@ test('a Blocked, overdue and stale lead keeps the +1 at 255 px, with a plan that
     expect(mutations, `${w}px`).toBe(0)
   }
 })
+
+// #3641: a planned lead has no glyph, and the `+1` caps its text. While the fit counted the capped box, the field and the
+// `+1` undid each other forever on some card widths, and React's loop guard replaced the grid with "failed to load".
+const PLANNED_SHORT = { ...CARD, title: CARD_3314.title, due_date: null, assignee: BOARD_USER,
+  planned: true, parent: { hidden: false, column_name: 'In Delivery' }, needed_at_column: 5, needed_at_column_name: 'In Delivery',
+  custom_field_values: [{ field_definition: 940, value: '7' }] }
+
+test('a board of planned Dense cards loads at 1440x839 (#3641)', async ({ page }) => {
+  for (const extraColumns of [1, 2, 3, 4, 5, 6]) {
+    const card = await openDense(page, 1440, extraColumns, 0, { card: PLANNED_SHORT, reassign: false, height: 839 })
+    await expect(card.getByTestId('card-status-line')).toContainText('Planned')
+    await expect(page.getByText(/failed to load/)).toHaveCount(0)
+  }
+})
+
+// The entry lead carries spoken-only words, which must not count as drawn width.
+const AMOUNT = { ...FIELD, id: 501, uid: 'fld0000501a', name: 'Amount', field_type: 'number', position: 1, show_on_card: false }
+const NEEDS_AMOUNT = { entry_enforcement: 'block', entry_requirements: [{ uid: 'req000000001', field_uid: AMOUNT.uid, field_set_uid: null, operator: 'gt', operand: '50000', position: 0 }] }
+const ENTRY_SHORT = { ...PLANNED_SHORT, planned: false, parent: null, needed_at_column: null, needed_at_column_name: null }
+for (const [name, theCard, opts] of [
+  ['planned', PLANNED_SHORT, {}],
+  ['planned, with the Reassign chip', PLANNED_SHORT, { reassign: true }],
+  ['entry requirements', ENTRY_SHORT, { fields: [FIELD, AMOUNT], column: NEEDS_AMOUNT }],
+  ['overridden entry requirements', { ...ENTRY_SHORT, entry_override_at: '2026-03-01T00:00:00Z' }, { fields: [FIELD, AMOUNT], column: NEEDS_AMOUNT }],
+] as [string, Opts['card'] & object, Opts][]) {
+  test(`a text lead and a short value settle at every card width (#3641): ${name}`, async ({ page }) => {
+    test.setTimeout(90_000)
+    const card = await openDense(page, 1440, 0, 420, { card: theCard, reassign: false, ...opts })
+    await expect(card.locator('[data-drop-text]')).toHaveCount(1)
+    const seen = new Set<string>()
+    for (let w = 420; w >= 120; w -= 2) {
+      await setWidth(card, w)
+      await expect(page.getByText(/failed to load/), `${w}px`).toHaveCount(0)
+      const res = await card.getByTestId('card-dense-row').evaluate(measure, 0)
+      // The lead and the field's name ellipsize by design; anything else is a defect.
+      expect(res.issues.filter((i) => !/^(card-status-line|card-entry-unmet)/.test(i) && i !== 'card-dense-field: text overflows its box'), `${w}px`).toEqual([])
+      for (const id of res.shown) seen.add(id)
+    }
+    // The sweep crossed the width where the field turns into its `+1`.
+    expect([...seen]).toEqual(expect.arrayContaining(['card-dense-field', 'card-dense-field-more']))
+  })
+}
 
 /**
  * The narrowest card that has room for the `+1`: the ruled minimums and fixed sizes, plus the widths of the text drawn.

@@ -32,8 +32,7 @@ from boards.models import (
 from boards.views.import_export import BoardImportThrottle
 
 SAMPLE_DIR = Path(__file__).resolve().parents[1] / "sample_boards"
-CSV_DIR = Path(__file__).resolve().parents[3] / "sample-boards"
-REPO_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 MANIFEST = json.loads((SAMPLE_DIR / "manifest.json").read_text(encoding="utf-8"))
 TEMPLATES = sorted(p for p in SAMPLE_DIR.glob("*.json") if p.name != "manifest.json")
 
@@ -160,7 +159,7 @@ class SampleManifestTests(SimpleTestCase):
 
     def test_samples_ship_inside_the_backend_build_context(self):
         """Compose, CI and Helm build the backend image with ``backend/`` as context."""
-        backend = REPO_ROOT / "backend"
+        backend = BACKEND_DIR
         self.assertTrue(SAMPLE_DIR.is_relative_to(backend))
         ignored = (backend / ".dockerignore").read_text(encoding="utf-8").splitlines()
         self.assertFalse(any(line.strip() in {"sample_boards", "sample_boards/", "*.json"} for line in ignored))

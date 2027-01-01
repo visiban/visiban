@@ -20,7 +20,7 @@ Copy `.env.example` to `.env` in the repository root and fill in the values belo
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth — leave blank to disable | *optional* |
 | `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` | GitLab OAuth — leave blank to disable | *optional* |
 | `ALLOWED_HOSTS` | Comma-separated list of hostnames the backend will accept. Defaults to `localhost,127.0.0.1`. Must include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address. | `localhost,127.0.0.1` |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. | `http://localhost:5173` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. Since 1.2.1 the `CSRF_TRUSTED_ORIGINS` list also decides which web pages may sign in or register through the API. | `http://localhost:5173` |
 | `VITE_API_URL` | Frontend env var for `npm run dev` — create `frontend/.env.local` (gitignored) and set to `http://localhost:8000`. Leave empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`. | `http://localhost:8000` |
 
 Valkey has no authentication in development — no variable needed.
@@ -51,7 +51,7 @@ Add these in **Settings → CI/CD → Variables**. The pipeline will fail or pro
 | `GHCR_USER` | Same | No | `visiban` |
 | `GITHUB_TOKEN` | `github-release` | Yes | GitHub PAT, `repo` scope |
 | `DOCS_DEPLOY_TOKEN` | `docs-deploy` | Yes | GitLab project access token, `write_repository` scope |
-| `GITLAB_API_TOKEN` | `release-main-pipeline-guard` (release tags; **required**, every `v*` tag pipeline refuses to publish without it), `schedule-config-check`, `suppressions-check` | Yes | GitLab personal access token, `read_api` scope, owner Reporter or higher (Maintainer for `schedule-config-check`). Mark it **protected**. See [Tokens and Rotation](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md#gitlab_api_token-and-the-release-guard) |
+| `GITLAB_API_TOKEN` | `release-main-pipeline-guard` (release tags; **required**, every `v*` tag pipeline refuses to publish without it), `schedule-config-check`, `suppressions-check` | Yes | GitLab personal access token, `read_api` scope, owner Reporter or higher (Maintainer for `schedule-config-check`). Mark it **protected**. See [Tokens and Rotation](https://gitlab.com/visiban/visiban/-/blob/v1.2.1/docs/maintainers/tokens-and-rotation.md#gitlab_api_token-and-the-release-guard) |
 | `MINIO_ENDPOINT` | Cache warm jobs | No | MinIO S3-compatible cache endpoint |
 | `MINIO_ACCESS_KEY` | Cache warm jobs | Yes | |
 | `MINIO_SECRET_KEY` | Cache warm jobs | Yes | |
@@ -76,7 +76,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 
 | Variable | Description |
 |---|---|
-| `APP_VERSION` | Image tag to pull, e.g. `v1.1.0`. **Required** — the compose file fails to start if unset; it no longer falls back to the mutable `latest` tag (see [Container image retention](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md)). `.env.example` ships a pinned value. The backend strips only a leading `v` before serving it back — `GET /api/v1/version/` reports bare semver (e.g. `1.1.0`) when `APP_VERSION` is pinned to a release tag; a non-release value such as `latest` or `dev` is served back verbatim (see [Version API](/v1.2/api/version/)). |
+| `APP_VERSION` | Image tag to pull, e.g. `v1.1.0`. **Required** — the compose file fails to start if unset; it no longer falls back to the mutable `latest` tag (see [Container image retention](https://gitlab.com/visiban/visiban/-/blob/v1.2.1/docs/administration/container-image-retention.md)). `.env.example` ships a pinned value. The backend strips only a leading `v` before serving it back — `GET /api/v1/version/` reports bare semver (e.g. `1.1.0`) when `APP_VERSION` is pinned to a release tag; a non-release value such as `latest` or `dev` is served back verbatim (see [Version API](/v1.2/api/version/)). |
 | `DB_PASSWORD` | PostgreSQL password — required, no default; the compose file will error on startup if missing |
 | `REDIS_PASSWORD` | Valkey authentication password — required in production; the Valkey service starts with `--requirepass` and `REDIS_URL`/`REDIS_CACHE_URL` are built from this value. Generate with: `openssl rand -hex 32` (base64 output can contain `/`, which breaks the URL) |
 | `REDIS_URL_PASSWORD` | Not set under Compose: Compose puts the password into `REDIS_URL`/`REDIS_CACHE_URL` itself (from `REDIS_PASSWORD`). Set by the Helm chart from a Secret when `valkey.auth.enabled` is true, or when `externalRedis.existingSecret` is set. The backend percent-encodes it into both URLs, so any character is safe. A username in the URL (`redis://user@host:6379/0`, a Redis ACL user) is kept. The backend refuses to start if a URL already carries a password as well, because the two would be competing sources. |
@@ -267,7 +267,7 @@ The default value of `EMAIL_VERIFICATION` is `optional`, which sends a verificat
 
 > **Added in 1.2**
 
-Site admins can configure outbound email from **Admin → Settings → Email** without shell
+*(1.2.1+)* A superuser can configure outbound email from **Admin → Settings → Email** without shell
 access or a container restart — useful on managed and cloud deployments.
 
 1. Fill in the server, port, sender address, and credentials.
@@ -347,6 +347,27 @@ When `DEMO_MODE` is on, `DEMO_LOGIN_USERNAME` and `DEMO_LOGIN_PASSWORD` are retu
 :::
 
 See [Demo data](/v1.2/administration/demo-data/#hosted-demo-instance) for seeding, and [Public demo mode](/v1.2/administration/demo-data/#public-demo-mode-helm) for the Helm deployment that sets all of these.
+
+## Request log format
+
+Since 1.2.1, nginx and the backend each write one line per request, with the method, a route-shaped path, the status and the size. A route-shaped path keeps the fixed words and numeric ids of a URL, writes `*` for any other part, and leaves out the query string.
+
+| Process | Line |
+|---|---|
+| Backend, HTTP | `203.0.113.7:51234 - - [26/Dec/2026:14:05:09] "GET /api/v1/boards/12/cards/" 200 5120` |
+| Backend, WebSocket | `203.0.113.7:51234 - - [26/Dec/2026:14:05:10] "WSCONNECT /ws/boards/12/" - -` |
+| nginx | `203.0.113.7 - - [26/Dec/2026:14:05:09 +0000] "GET /api/v1/boards/12/* HTTP/1.1" 200 5120 "-" "Mozilla/5.0" "-" 0.042 "10.0.0.5:8000" "200"` |
+
+- **nginx** keeps only the start of the path. Look up the full route in the backend line for the same time.
+- **After the user agent,** nginx writes the `X-Forwarded-For` header, the request time in seconds, the backend's address and the backend's status.
+- **A failed proxy request** is a `502` or `504` line whose last fields name the backend that was tried. A request nginx refuses itself, such as `/admin` from an address that is not allowed (deeper pages are written as `/admin/*`), is a `403` line with `"-"` as the backend's status. A `503` under `/admin` can be the admin rate limit. nginx writes no separate error line for one request. Startup and worker errors still go to standard error.
+- **Backend warnings** such as `Not Found: /api/v1/boards/12/` use the same paths. So do paths and URLs in the tracebacks of those warnings and errors.
+
+**Watch out:** a log parser that reads the full URL, the referrer or nginx's error lines needs a change. The fields up to the user agent keep the order of nginx's `combined` format, and the referrer field is always `-`.
+
+A proxy, ingress or load balancer you run in front of Visiban writes its own log in its own format.
+
+Treat request logs, including your copies of them, like other operational data: limit who can read them and set a retention period.
 
 ## Health check endpoints
 

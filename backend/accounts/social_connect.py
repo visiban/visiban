@@ -1,7 +1,7 @@
-"""Connected sign-in providers: the email-collision landing path and the
-"Connect {Provider}?" prompt that follows it (#1314).
+"""Connected sign-in providers: the email-collision landing path, the
+"Connect {Provider}?" prompt that follows it (#1314), and the provider start.
 
-Three pieces live here so the adapter, the serializer and the views share one
+These pieces live here so the adapter, the serializer and the views share one
 definition of each:
 
 - ``find_accounts_for_email`` — the collision lookup ``SocialRegistrationAdapter.
@@ -9,15 +9,21 @@ definition of each:
   ``account_exists_provider`` and the generic ``oauth_failed``.
 - the pending-connect session stash — what the post-login prompt reads.
 - ``configured_provider_ids`` — which providers this instance can connect.
+- ``start_provider_redirect`` — allauth's own start of a round trip, for the
+  API views that answer the provider's URL (#2233, #2065, #3655).
 """
 from __future__ import annotations
 
+import logging
 import time
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.http import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
+
+logger = logging.getLogger(__name__)
 
 # Session key holding the provider a collided OAuth attempt tried to use.
 # Server-owned on purpose: the prompt it drives is "shown once", and only a
@@ -58,6 +64,47 @@ def configured_provider_ids() -> list[str]:
     if oidc_apps and oidc_apps[0].get("client_id"):
         ids.append(oidc_apps[0].get("provider_id", "oidc"))
     return ids
+
+
+def start_provider_redirect(request, provider: str, process: str, **kwargs) -> str | None:
+    """The provider URL that starts a round trip, or None when it can't start.
+
+    Runs allauth's own ``provider.redirect()``, which stores the state (and
+    PKCE verifier) in *request*'s session, so only this browser can finish the
+    round trip. *request* is the Django request, not DRF's wrapper. ``kwargs``
+    go to ``redirect()`` as given.
+
+    Never ``redirect_from_request()``: that one reads ``process``, ``next``,
+    ``scope`` and ``auth_params`` from the query string, and these starts take
+    nothing from the caller but the provider.
+
+    Shared by the sign-in, connect and re-authentication starts so a provider
+    that can't be reached reads the same on each. Who may start which round
+    trip differs, and stays in the views. Call it only for an id in
+    ``configured_provider_ids()``.
+    """
+    from allauth.core.exceptions import ImmediateHttpResponse
+    from allauth.socialaccount.adapter import get_adapter
+
+    try:
+        response = get_adapter().get_provider(request, provider).redirect(request, process=process, **kwargs)
+    except (ImmediateHttpResponse, OSError, KeyError) as exc:
+        # allauth fetches the OIDC discovery document while it builds the URL.
+        # An unreachable or unreadable document is a requests.RequestException,
+        # a subclass of OSError (caught as OSError so this module does not
+        # import a network client; the outbound TLS guard, #3001). A document
+        # without the endpoint it needs is a KeyError. Class only: the message
+        # can hold the provider's address.
+        logger.warning(
+            "social_connect.start_failed provider=%s process=%s exc=%s", provider, process, type(exc).__name__
+        )
+        return None
+    # allauth answers an error page instead of a redirect when it can't build
+    # the authorization URL (an OAuth2Error, for example).
+    if not isinstance(response, HttpResponseRedirect):
+        logger.warning("social_connect.start_failed provider=%s process=%s exc=none", provider, process)
+        return None
+    return response["Location"]
 
 
 # Marks an allauth ``redirect``-process round trip as a re-authentication

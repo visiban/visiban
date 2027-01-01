@@ -170,7 +170,7 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 
 ## Force overrides: assignee basis, reasons and audit (since 1.3)
 
-`?force=true` on move, create, restore (`POST .../unarchive/`) and a weight-raising `PATCH` overrides a **Block** WIP or weight limit, and since 1.3 a [class limit](card-moves.md#class-limits), also on a `PATCH` that changes the card's class of service. Hard WIP still refuses every role.
+`?force=true` on move, create, restore (`POST .../unarchive/`) and a weight-raising `PATCH` overrides a **Block** WIP or weight limit, and a [class limit](card-moves.md#class-limits), also on a `PATCH` that changes the card's class of service. Hard WIP still refuses every role. The one exception is [taking back your own move](card-moves.md#taking-back-a-move), which needs no `force`.
 
 - **Who:** board admins and site admins. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
 - **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`.

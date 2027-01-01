@@ -126,6 +126,13 @@ def reset_link_still_valid(user, token) -> bool:
     return default_token_generator.check_token(user, token) and password_reset_still_allowed(user)
 
 
+def _refuse_repeated_password(form):
+    """The required-change rule as a form error; ``RegistrationAdapter.set_password`` repeats it under the lock."""
+    password = form.cleaned_data.get("password1")
+    if password and credentials.forced_change_repeats_password(form.user, password):
+        form.add_error("password1", credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE)
+
+
 class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
     """allauth's HTML set-new-password form, with the #1314 use-time re-check.
 
@@ -140,6 +147,7 @@ class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
             raise forms.ValidationError(
                 "This password reset link is no longer valid. Request a new one."
             )
+        _refuse_repeated_password(self)
         return cleaned
 
     def save(self):
@@ -177,6 +185,12 @@ class VisibanChangePasswordForm(ChangePasswordForm):
     (``accounts.credentials.finalize_password_change``) in one transaction
     (#1551), so the two commit or roll back together.
     """
+
+    def clean(self):
+        cleaned = super().clean()
+        if "oldpassword" in self.cleaned_data:  # only once the current one is proved
+            _refuse_repeated_password(self)
+        return cleaned
 
     def save(self):
         with transaction.atomic():

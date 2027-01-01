@@ -73,6 +73,23 @@ describe('ForceChangePasswordModal', () => {
     expect(mockChangePassword).not.toHaveBeenCalled()
   })
 
+  it('shows the refusal of a repeated password on the new password field', async () => {
+    const user = userEvent.setup({ delay: null })
+    const detail = 'Choose a new password that is different from the one you use now.'
+    mockChangePassword.mockRejectedValue({ response: { status: 400, data: { detail } } })
+    render(<ForceChangePasswordModal user={baseUser} onChanged={onChanged} />)
+
+    await user.type(screen.getByLabelText(/^temporary password/i), 'oldpassword123')
+    await user.type(screen.getByLabelText(/^new password/i), 'oldpassword123')
+    await user.type(screen.getByLabelText(/^confirm/i), 'oldpassword123')
+    await user.click(screen.getByRole('button', { name: /set new password/i }))
+
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^new password/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/^temporary password/i)).not.toHaveAttribute('aria-invalid', 'true')
+    expect(onChanged).not.toHaveBeenCalled()
+  }, 10000)
+
   it('calls changePassword and invokes onChanged on success', async () => {
     const user = userEvent.setup({ delay: null })
     const updatedUser = { ...baseUser, must_change_password: false }

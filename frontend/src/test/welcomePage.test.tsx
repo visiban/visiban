@@ -9,9 +9,10 @@ vi.mock('../api/auth', () => ({
   dropPendingSocialSignup: vi.fn(),
   getCurrentUser: vi.fn(),
   getAuthProviders: vi.fn(),
+  resendRegistrationEmail: vi.fn(),
 }))
 
-import { dropPendingSocialSignup, getAuthProviders, getCurrentUser, getPendingSocialSignup, submitSocialSignup } from '../api/auth'
+import { dropPendingSocialSignup, getAuthProviders, getCurrentUser, getPendingSocialSignup, resendRegistrationEmail, submitSocialSignup } from '../api/auth'
 import WelcomePage from '../pages/WelcomePage'
 import { ToastProvider } from '../contexts/ToastContext'
 import type { PendingSocialSignup, User } from '../types'
@@ -21,6 +22,7 @@ const submit = vi.mocked(submitSocialSignup)
 const drop = vi.mocked(dropPendingSocialSignup)
 const currentUser = vi.mocked(getCurrentUser)
 const providers = vi.mocked(getAuthProviders)
+const resend = vi.mocked(resendRegistrationEmail)
 
 const PENDING: PendingSocialSignup = {
   signup_id: 'sig-a', provider: 'gitlab', name: 'Maya Reyes', username: 'maya',
@@ -145,12 +147,24 @@ describe('WelcomePage submit (#1318)', () => {
     await user.click(createAccount())
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Check your email' })).toHaveFocus())
     expect(screen.getByText(
-      "If maya@example.com can be used for a new account, we've sent a link to it. Open the link, then sign in with GitLab. If nothing arrives, ask your admin.",
+      "If maya@example.com can be used for a new account, we've sent a link to it. Open the link, then sign in with GitLab.",
     )).toBeInTheDocument()
     expect(onLogin).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('invite_token')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Back to sign in' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/')
+  })
+
+  it('"Check your email" can send a new link to the address entered, after a wait (#3647)', async () => {
+    const { user } = await renderForm({ email_verification: 'mandatory' })
+    submit.mockResolvedValue({ status: 'verify_email' })
+    await user.click(createAccount())
+    await screen.findByRole('heading', { name: 'Check your email' })
+    const again = screen.getByRole('button', { name: 'Send a new link' })
+    expect(again).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument()
+    await user.click(again)
+    expect(resend).not.toHaveBeenCalled()
   })
 
   it('shows a field error, focuses that field and keeps what was typed', async () => {
@@ -229,8 +243,11 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
     await reload()
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
     expect(screen.getByText(
-      "If the address you entered can be used for a new account, we've sent a link to it. Open the link, then sign in the same way. If nothing arrives, ask your admin.",
+      "If the address you entered can be used for a new account, we've sent a link to it. Open the link, then sign in the same way.",
     )).toBeInTheDocument()
+    // The address isn't stored, so a new link asks for it.
+    expect(screen.getByLabelText('Email address')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Send a new link' })).toBeInTheDocument()
   })
 
   it('a reload after a lost answer does not promise that no account exists outright', async () => {
@@ -261,11 +278,13 @@ describe('WelcomePage when the sign-up is gone (#1318)', () => {
 
   it('an expired sign-up does not leave its invite or link to the next person', async () => {
     sessionStorage.setItem('pendingJoinToken', 'vbng_tok')
+    sessionStorage.setItem('invite_token', 'vbng_tok')
     sessionStorage.setItem('returnTo', '/boards/5')
     get.mockRejectedValue(httpError(410))
     renderPage()
     await screen.findByRole('heading', { name: 'This sign-up has expired' })
     expect(sessionStorage.getItem('pendingJoinToken')).toBeNull()
+    expect(sessionStorage.getItem('invite_token')).toBeNull()
     expect(sessionStorage.getItem('returnTo')).toBeNull()
   })
 

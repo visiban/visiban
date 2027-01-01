@@ -1,4 +1,5 @@
 import type { MoveOutcome } from '../hooks/useBoard'
+import { OUTSIDE_MOVE_EVENT } from '../utils/outsideMove'
 import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode, useState } from 'react'
@@ -1035,6 +1036,112 @@ describe('CardDetail', () => {
     })
     expect(screen.queryByText('Saving…')).not.toBeInTheDocument()
     expect(screen.queryByText("Couldn't save")).not.toBeInTheDocument()
+  })
+
+  describe('a refused weight raise offers its override (#3663)', () => {
+    const refusal = { response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'To Do', current_weight: 3, weight_limit: 4, card_weight: 2 } } }
+    const me = { id: 7, username: 'sam', display_name: 'Sam', avatar_url: '' }
+    const raise = () => screen.queryByRole('button', { name: /^Raise to 2 anyway/ })
+    async function refuse(board: Partial<BoardFull> = {}, card: Partial<Card> = {}) {
+      mockUpdateCard.mockRejectedValueOnce(refusal)
+      const props = { ...defaultProps(), board: { ...makeBoard(), ...board } as BoardFull, card: makeCard({ created_by: me, ...card }), currentUser: me as never }
+      const view = render(<CardDetail {...props} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Increase weight' }))
+      await screen.findByText(/^Weight limit reached/)
+      return { user, props, ...view }
+    }
+
+    it('admin: raises it anyway, and focus stays on the weight', async () => {
+      const { user } = await refuse()
+      expect(screen.queryByText(/board admin/)).not.toBeInTheDocument()
+      await user.click(raise()!)
+      expect(mockUpdateCard).toHaveBeenLastCalledWith(1, 1, { weight: 2 }, { reason: undefined })
+      await waitFor(() => expect(raise()).toBeNull())
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Increase weight' })).toHaveFocus()
+    })
+
+    it('admin: a failed override says so and can be tried again', async () => {
+      const { user } = await refuse()
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      expect(await screen.findByText(/^Couldn't raise the weight\. Check your connection/)).toBeInTheDocument()
+      expect(raise()).toBeInTheDocument()
+    })
+
+    // A live region stays silent when its text does not change, so the message must leave while the retry runs.
+    function holdNextSave() {
+      let fail!: () => void
+      mockUpdateCard.mockImplementationOnce(() => new Promise<never>((_, reject) => { fail = () => reject(new Error('offline')) }))
+      return () => fail()
+    }
+
+    it('admin: the same failure a second time is announced again', async () => {
+      const { user } = await refuse()
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      expect(await screen.findByText(/^Couldn't raise the weight/)).toBeInTheDocument()
+      const fail = holdNextSave()
+      await user.click(raise()!)
+      expect(screen.queryByText(/^Couldn't raise the weight/)).not.toBeInTheDocument()
+      fail()
+      expect(await screen.findByText(/^Couldn't raise the weight/)).toBeInTheDocument()
+    })
+
+    it('admin, from the Set weight hint: the same failure a second time is announced again', async () => {
+      mockUpdateCard.mockRejectedValueOnce(refusal)
+      const base = makeBoard({ enforce_weight_limits: true, cards: [makeCard({ id: 2, weight: 2 })] })
+      const board = { ...base, columns: [{ ...base.columns[0], weight_limit: 4 }] }
+      render(<CardDetail {...defaultProps()} board={board} card={makeCard({ created_by: me })} currentUser={me as never} />)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: 'Set weight' }))
+      await user.click(screen.getByRole('button', { name: 'Suggested 2, use it' }))
+      const alert = screen.getByTestId('card-weight-prompt').querySelector('[role="alert"]')!
+      await waitFor(() => expect(alert).toHaveTextContent('Weight limit reached'))
+      mockUpdateCard.mockRejectedValueOnce(new Error('offline'))
+      await user.click(raise()!)
+      await waitFor(() => expect(alert).toHaveTextContent("Couldn't raise the weight"))
+      const fail = holdNextSave()
+      await user.click(raise()!)
+      expect(alert).not.toHaveTextContent("Couldn't raise the weight")
+      fail()
+      await waitFor(() => expect(alert).toHaveTextContent("Couldn't raise the weight"))
+    })
+
+    it('member: no override, and who to ask', async () => {
+      await refuse({ current_user_role: 'member' })
+      expect(screen.getByText('A board admin can raise the weight anyway.')).toBeInTheDocument()
+      expect(raise()).toBeNull()
+    })
+
+    it('eligible assignee: gives a reason first; Escape closes only the box', async () => {
+      const { user, props } = await refuse({ current_user_role: 'member', allow_assignee_override: true }, { assignee: me as never, assigned_by: 3 })
+      await user.click(screen.getByRole('button', { name: 'Raise to 2 anyway (assignee override)' }))
+      await user.keyboard('{Escape}')
+      expect(props.onClose).not.toHaveBeenCalled()
+      expect(raise()).toHaveFocus()
+      await user.click(raise()!)
+      await user.type(screen.getByRole('textbox', { name: 'Reason (required)' }), 'Bigger than thought')
+      await user.click(screen.getByRole('button', { name: 'Raise to 2 anyway' }))
+      expect(mockUpdateCard).toHaveBeenLastCalledWith(1, 1, { weight: 2 }, { reason: 'Bigger than thought' })
+    })
+
+    it('goes when the card moves: the refusal was about another column', async () => {
+      const { props, rerender } = await refuse()
+      expect(raise()).toBeInTheDocument()
+      rerender(<CardDetail {...props} card={makeCard({ created_by: me, column: 11, version: 9 })} />)
+      await waitFor(() => expect(raise()).toBeNull())
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+    })
+
+    it('goes when the weight is stepped again, or has been raised elsewhere', async () => {
+      const { user, props, rerender } = await refuse()
+      rerender(<CardDetail {...props} card={makeCard({ created_by: me, weight: 5, version: 9 })} />)
+      await waitFor(() => expect(raise()).toBeNull())
+      await user.click(screen.getByRole('button', { name: 'Decrease weight' }))
+      expect(screen.queryByText(/^Weight limit reached/)).not.toBeInTheDocument()
+    })
   })
 
   it('keeps the generic indicator and shows no reason for other weight failures', async () => {
@@ -3439,6 +3546,18 @@ describe('CardDetail', () => {
       // Move button disabled — card is already in the pre-selected column/swimlane
       const moveBtn = screen.getByRole('button', { name: 'Move' })
       expect(moveBtn).toBeDisabled()
+    })
+
+    // #3664: a sub-column move from outside changes no column, lane or version, so only this closes the popover.
+    it('a move from outside closes the popover and keeps focus on the Move button', async () => {
+      render(<CardDetail {...defaultProps()} board={makeBoardWithTwoCols()} onMoveCard={vi.fn()} />)
+      const move = screen.getByRole('button', { name: /^Move card: in / })
+      await userEvent.setup().click(move)
+      const picker = within(document.querySelector<HTMLElement>('[data-move-popover]')!).getAllByRole('combobox')[0]
+      act(() => picker.focus())
+      act(() => { window.dispatchEvent(new Event(OUTSIDE_MOVE_EVENT)) })
+      expect(screen.queryByText('Move to')).not.toBeInTheDocument()
+      expect(move).toHaveFocus()
     })
 
     it('clicking Cancel closes the popover', async () => {

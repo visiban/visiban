@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, CARD } from './fixtures/board'
+import { BOARD_FULL, CARD, childBoardFull } from './fixtures/board'
 
 // The Children tab (#2209 row 14): every state at three viewport widths (880, 540 and 390px), in light and
 // dark. The card sheet is 540px at every viewport above the phone, so the tab never reaches the 800px that the
@@ -96,6 +96,10 @@ type Mode = 'populated' | 'empty' | 'hidden' | 'error' | 'loading'
 async function setup(page: Page, mode: () => Mode) {
   await routeAuth(page)
   await routeBoard(page, PARENT_BOARD as typeof BOARD_FULL)
+  // The Move picker reads the child board for its class limits (#3556).
+  await page.route(/\/api\/v1\/boards\/7\/full\/$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(childBoardFull(columns)) }),
+  )
   await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/(comments|attachments|checklist|relations|activity|blocks|movements)\/(\?.*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )

@@ -13,6 +13,7 @@ vi.mock('../api/groups', () => ({
 vi.mock('../api/auth', () => ({
   getAuthProviders: vi.fn(),
   logout: vi.fn(() => Promise.resolve()),
+  startProviderSignIn: vi.fn(() => new Promise(() => {})),
 }))
 
 vi.mock('../api/boards', () => ({
@@ -21,7 +22,7 @@ vi.mock('../api/boards', () => ({
 }))
 
 import { resolveJoinToken, joinGroup } from '../api/groups'
-import { getAuthProviders, logout } from '../api/auth'
+import { getAuthProviders, logout, startProviderSignIn } from '../api/auth'
 import { commentDraftKey } from '../components/Card/commentDraft'
 import { DESCRIPTION_DRAFT_STORAGE_PREFIX } from '../components/Card/descriptionDraftGuard'
 import { resolveBoardJoinToken, joinBoard } from '../api/boards'
@@ -204,19 +205,13 @@ describe('JoinPage', () => {
     expect(sessionStorage.getItem('invite_token')).toBeNull()
   })
 
-  it('passes the group invite to the OAuth login URL (#1445)', async () => {
-    const original = window.location
-    Object.defineProperty(window, 'location', { value: { ...original, href: '' }, writable: true, configurable: true })
-    try {
-      mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
-      mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
-      renderJoinPage(null, 'vbng_emailed')
-      fireEvent.click(await screen.findByText('Continue with Google'))
-      expect(window.location.href).toMatch(/\/accounts\/google\/login\/\?process=login&invite_token=vbng_emailed$/)
-      expect(sessionStorage.getItem('pendingJoinToken')).toBe('vbng_emailed')
-    } finally {
-      Object.defineProperty(window, 'location', { value: original, writable: true, configurable: true })
-    }
+  it('sends the group invite with a provider sign-in (#1445)', async () => {
+    mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
+    mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
+    renderJoinPage(null, 'vbng_emailed')
+    fireEvent.click(await screen.findByText('Continue with Google'))
+    expect(startProviderSignIn).toHaveBeenCalledExactlyOnceWith('google', 'vbng_emailed')
+    expect(sessionStorage.getItem('pendingJoinToken')).toBe('vbng_emailed')
   })
 
   it('shows countdown redirect on invalid invite', async () => {

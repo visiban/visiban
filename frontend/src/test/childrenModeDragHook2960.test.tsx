@@ -16,6 +16,8 @@ import type { ChildDragSource, ChildDropTarget } from '../utils/childDrag'
 const moveCard = vi.fn()
 const getChildrenView = vi.fn()
 vi.mock('../api/cards', () => ({ moveCard: (...a: unknown[]) => moveCard(...a), getChildrenView: (...a: unknown[]) => getChildrenView(...a) }))
+// #3556: a Move picker or a drag start reads the child board for its class limits; it never answers here.
+vi.mock('../api/boards', () => ({ getBoardFull: vi.fn(() => new Promise(() => {})) }))
 
 const child = { id: 5, title: 'Scope', column_id: 30, swimlane_id: 12, position: 0, state: 'todo' as const, assignee: null, blocked: false, blocked_at: null, blocked_reason: null, planned: false }
 const makeBoard = (over: Partial<ChildrenViewBoard> = {}): ChildrenViewBoard => ({

@@ -32,6 +32,51 @@ Returns the configured OAuth providers. No authentication required. The login pa
 - `oidc` — `true` if a generic OIDC provider is configured.
 - `oidc_name` — display name for the SSO button (e.g. `"Okta"`), or `null` when `oidc` is `false`.
 
+*(1.3+)* The response also sets the CSRF cookie that starting a sign-in needs, and is never cached.
+
+### `POST /api/v1/auth/providers/{provider}/login/`
+
+> **Added in 1.3**
+
+Starts a sign-in with a provider and returns the provider's URL. Navigate the browser there; the provider sends it back to the backend's callback, which signs the person in. No authentication required.
+
+**Why it matters:** the browser goes straight to the provider, without the **Continue** page at `/accounts/<provider>/login/`.
+
+**CSRF:** the `X-CSRFToken` header is required, although the caller is signed out. `GET /api/v1/auth/providers/` sets the `csrftoken` cookie (`csrftoken_shared` when [`CSRF_COOKIE_DOMAIN`](../administration/configuration-env-vars.md#split-origin-hostnames) is set). An API token doesn't replace it.
+
+`{provider}` is `google`, `github`, `gitlab` or `oidc`.
+
+**Request body** (optional)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `invite_token` | string | No | The raw token from an invite link (up to 255 characters), used if this sign-in creates an account. |
+
+```json
+{ "invite_token": "vbnl_kT2vNa8f3b1c9e2d7f4a0b5c6d8e1f2a" }
+```
+
+**Response** `200 OK`
+```json
+{ "authorization_url": "https://github.com/login/oauth/authorize?client_id=...&state=..." }
+```
+
+| Status | Meaning |
+|---|---|
+| `400 Bad Request` | `invite_token` is not a string or is too long (the error is keyed `invite_token`), or the body is not a JSON object (`detail`) |
+| `403 Forbidden` | The CSRF token is missing or wrong, the origin isn't trusted, or the site is a read-only demo (`code: "demo_read_only"`) |
+| `404 Not Found` | The provider is unknown, or isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
+| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope) |
+| `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC discovery document couldn't be fetched or is missing an endpoint: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
+
+**Yes, but:**
+
+- **The invite isn't checked here.** An unknown, used or expired token still answers `200`. The callback decides, and redirects with an [`auth_error`](#auth-error-redirects).
+- **The pending invite follows the sign-in that is starting.** A start without `invite_token` leaves no invite pending. A start that is refused or fails leaves the pending invite as it was.
+- **Only the same browser can finish.** The sign-in state is kept in its session, so send the request with credentials (cookies).
+- **During maintenance mode** this endpoint keeps working, so an admin who only signs in with a provider can get back in.
+- `/accounts/<provider>/login/` stays available, and the callback URLs registered with your providers don't change.
+
 ### Auth error redirects
 
 A failed OAuth (or invite-gated registration) flow redirects the browser to the frontend with an `?auth_error=<code>` query parameter instead of rendering anything server-side. The SPA's login page shows a message, then strips the parameter from the URL.
@@ -68,7 +113,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
     - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
-- **`email_unverified`:** only with `EMAIL_VERIFICATION=mandatory`, when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's address. A new confirmation link is sent, subject to its rate limit.
+- **`email_unverified`:** only with [email confirmation required](../administration/authentication.md#require-email-confirmation), when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. Not sent when the provider itself reports the account's own address as verified: that sign-in confirms it. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
 
 #### A first sign-in with a provider
 
@@ -140,7 +185,9 @@ Set a new password using the token from the reset email. **No authentication req
 
 When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
-With `EMAIL_VERIFICATION=mandatory`, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+With email confirmation required, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+
+*(1.3+)* While a password change is required (`must_change_password`), the new password must differ from the one in use. The same password answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes: the flag, the tokens and the reset link stay as they were.
 
 A reset link is accepted once; later use is refused as invalid (this endpoint responds `400` with the invalid-token body, allauth's HTML page shows its invalid-link page, and a submit that overlaps another is refused).
 
@@ -178,6 +225,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request`, and a non
     - Accounts that already have a password are unaffected; they prove `current_password` instead.
 - Minimum 12 characters; standard Django complexity rules apply
 - If `must_change_password` was set, it is cleared on success
+- *(1.3+)* While `must_change_password` is set, `new_password` must differ from the current one. The current password is checked first; the same password then answers `400` `{"detail": "Choose a new password that is different from the one you use now."}` and nothing changes (the flag and the tokens stay as they were). An ordinary change may keep the same password.
 - The API token issued by `POST /api/v1/auth/login/` is revoked on success; a caller that authenticated with that token receives a replacement in the response's optional `key` field — see [API token on password change](#api-token-on-password-change) below
 
 **Response** `200 OK { "detail": "Password changed successfully." }` on success. Errors:
@@ -263,6 +311,7 @@ It otherwise behaves as `/auth/change-password/` does:
 - All of the user's [Personal Access Tokens](auth-tokens.md#personal-access-tokens) are revoked.
 - The login API token is revoked, and a caller that authenticated with it receives a replacement in the optional `key` field ([API token on password change](#api-token-on-password-change)).
 - `must_change_password` is cleared (changed in 1.2), so either endpoint satisfies a forced password change.
+- *(1.3+)* While `must_change_password` is set, the new password must differ from the current one. `old_password` is checked first; the same password then answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes. An ordinary change may keep the same password.
 
 **Response** `200 OK { "detail": "New password has been saved." }` on success,
 plus `key` when the request was authenticated with the login API token.
@@ -278,7 +327,7 @@ Validation errors use DRF's per-field shape, not `/auth/change-password/`'s
 
 | Status | Reason |
 |---|---|
-| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check |
+| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check; *(1.3+)* the same password while a change is required |
 | `401 Unauthorized` | Request is not authenticated |
 | `429 Too Many Requests` | Per-user request limit or per-account attempt limit reached — see [Rate limits for password change](#rate-limits-for-password-change) |
 

@@ -61,6 +61,7 @@ function dispatch(e: KeyboardEvent): void {
  *        input (CardDetail, #3363): revert to the saved value; false unless the input has focus
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036, and the block-category menus (CardBlockSection, #3020; above the 42 form; register only while open, so they never contend with the title input or the mention popup)
  *   42 — card-detail block, change-date (#1842) and unblock form (CardBlockSection, #1149)
+ *   41.6 — the reason box of "Raise to n anyway" in the Set weight hint (CardWeightPrompt, #3663), above the hint's own 41
  *   41.5 — Board Settings "Off track at N flagged cards" input (HealthOffTrackInput, #2826): reverts; false unless focused and edited
  *   41 — above a host at 40: the card-detail custom-field value dropdown (CustomFieldEditRow, #1478), the
  *        Board Settings Find search (BoardSettingsModal; false when the query is empty), the Child cards
@@ -94,6 +95,7 @@ function dispatch(e: KeyboardEvent): void {
  *   32 — card-face custom-field quick-edit popover (CustomFieldQuickEditPopover, #1856)
  *   31 — RichTextEditor edit-mode cancel
  *   30.7 — the Children tab's child board preview well (ChildBoardPreview, #2826): false unless focus is inside it
+ *   30.6 — the reason box of "Raise to n anyway" under the Weight field (InlineOverride, #3663): mounted only while open
  *   30.5 — field set Maximize layer (FieldSetBlocks, #2570)
  *   30.4 — the Children tab's scoped board (CardChildrenTab, #2209, #2370)
  *   30.2 — a card row expanded in place in the Analytics column drawer (FlowDrillDrawer, #2765): collapses it, focus back on its row
@@ -114,11 +116,13 @@ function dispatch(e: KeyboardEvent): void {
  *   20 — inline confirmation dialogs (bulk delete confirm), the navigation drawer (NavDrawer)
  *        and the connection status popover
  *   19.5 — Activity drawer filter popover (BoardActivityDrawer, #2316): returns false unless open
+ *   19.4 — the reason box of "Unarchive anyway" in the drawer's Archived tab (InlineOverride, #3663): mounted only while open
  *   19 — Activity drawer, Recent and Archived tabs (BoardActivityDrawer, #2274): non-modal from lg up, so below dropdowns, the View menu, inline fields and the bulk-delete confirm
  *   18 — movement-history slide-in (above the view-toggle's 15, below menus and dropdowns at 25)
  *   16 — a one-time "Moved here" note (MovedHereNote, #3127): dismisses it; below every open menu, drawer and dialog, above the view toggle
  *   15 — view-toggle navigation (analytics → summary → board)
  *   14 — Children mode grid on the board (ChildrenModeView, #2370): leaves the grid, below the View menu's 25
+ *   13 — a column header's quick filter (ColumnFilterChip, #3174, #3652): clears it; false while focus is in a menu, dialog or field
  *   12 — focus mode (single-swimlane focus — above selection-clear, below view-toggle)
  *   10 — selection state (multi-card selection)
  *    0 — page-level navigation (board → referrer, group → referrer)

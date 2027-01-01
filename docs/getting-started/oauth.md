@@ -15,7 +15,7 @@ In context:
 
 **Watch out:** The callback URLs below use `http://localhost:8000` for local development. In production, replace it with your public domain in every callback URL.
 
-**Changed in 1.3:** the first time someone signs in, a provider that doesn't confirm their email address sends them to a **Welcome** page to check their name, username and email. GitLab always does; the others only sometimes. See [First sign-in with a provider](../administration/authentication.md#first-sign-in-with-a-provider).
+**Changed in 1.3:** the first time someone signs in, a provider that doesn't confirm their email address sends them to a **Welcome** page to check their name, username and email. Google, GitHub and GitLab do so only when the address isn't confirmed. See [First sign-in with a provider](../administration/authentication.md#first-sign-in-with-a-provider).
 
 ## Google
 
@@ -66,7 +66,7 @@ Replace `http://localhost:8000` with your public domain in every callback URL.
 !!! info "Validated against Keycloak; community feedback welcome for other providers"
     The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job (`docker-compose.oidc.yml`). Other providers — Okta, Authentik, Dex, and others — have not been tested end-to-end. You may encounter issues with token exchange, scope mapping, or callback handling specific to your IdP.
 
-    If you test this against a non-Keycloak provider, report findings on [the OIDC support issue](https://gitlab.com/visiban/visiban/-/issues/349).
+    If you test this against a non-Keycloak provider, [open an issue](https://gitlab.com/visiban/visiban/-/issues/new) with your findings.
 
 !!! note "Keycloak default port"
     Keycloak's default HTTP port is **8080** and Visiban's development backend uses **8000**, so there is no conflict. The local OIDC dev stack (`docker compose -f docker-compose.yml -f docker-compose.oidc.yml up`) serves Keycloak at `http://localhost:8080`, the frontend at `http://localhost:5173` and the API at `http://localhost:8000`.

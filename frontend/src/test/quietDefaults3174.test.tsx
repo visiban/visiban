@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import ColumnHeader from '../components/Board/ColumnHeader'
-import ColumnStaleChip from '../components/Board/ColumnStaleChip'
+import ColumnFilterChip from '../components/Board/ColumnFilterChip'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 import BoardViewMenu from '../components/Board/BoardViewMenu'
 import { staleCountLabel, staleCountsByColumn, staleHiddenLine } from '../utils/columnStaleCount'
 import { useColumnRulesSwitch } from '../hooks/useColumnRulesSwitch'
@@ -162,7 +163,7 @@ describe('column stale count (#3174)', () => {
 
   it('the quick filter chip clears with its x and with Escape, not with an Escape a field took', () => {
     const clear = vi.fn()
-    render(<><input aria-label="Search" /><ColumnStaleChip columnName="Review" onClear={clear} /></>)
+    render(<><input aria-label="Search" /><ColumnFilterChip kind="stale" columnName="Review" onClear={clear} /></>)
     expect(screen.getByTestId('column-stale-chip')).toHaveTextContent('Stale in Review')
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter: stale cards in Review' }))
     expect(clear).toHaveBeenCalledTimes(1)
@@ -310,5 +311,18 @@ describe('Rules & limits › Always show column rules (#3174)', () => {
     expect(save).toHaveBeenCalledTimes(1)
     await act(async () => { resolve() })
     expect(box).not.toHaveAttribute('aria-disabled')
+  })
+})
+
+describe('ColumnFilterChip Escape (#3652)', () => {
+  function Page({ back }: { back: () => void }) {
+    useEscapeStack(() => { back() }, 0)
+    return <ColumnFilterChip kind="entry" columnName="Commit" onClear={() => {}} />
+  }
+  it('takes the key, so the page does not also navigate back', () => {
+    const back = vi.fn()
+    render(<Page back={back} />)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(back).not.toHaveBeenCalled()
   })
 })

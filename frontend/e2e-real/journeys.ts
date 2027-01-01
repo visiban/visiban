@@ -158,3 +158,35 @@ export async function connectProvider(page: Page, data: Seed, api: string, app: 
   await expect(row.getByText('Connected', { exact: true })).toBeVisible()
   await expect(row.getByText(/^stub-[0-9a-f]+@example\.com$/)).toBeVisible()
 }
+
+/**
+ * Start a provider sign-in from the login page, signed out (#3655): the button
+ * goes to the provider with no page of the backend's in between.
+ */
+export async function startProviderSignIn(page: Page, api: string, app: string) {
+  const idp = `http://localhost:${Number(process.env.E2E_IDP_PORT) || 8112}`
+  const visits: string[] = []
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) visits.push(request.url())
+  })
+  await page.goto('/')
+  const button = page.getByRole('button', { name: /^Continue with / })
+  await expect(button).toBeVisible()
+  visits.length = 0
+
+  const started = page.waitForResponse(
+    (r) => r.url() === `${api}/api/v1/auth/providers/oidc/login/` && r.request().method() === 'POST',
+  )
+  await button.click()
+  const response = await started
+  const sent = await response.request().allHeaders()
+  expect(sent.origin).toBe(app)
+  expect(sent['x-csrftoken']).toBeTruthy()
+  expect(response.status()).toBe(200)
+
+  // A new identity signs up, and the browser ends on the web app, signed in.
+  await page.waitForURL((url) => url.origin === app)
+  await expect(page.getByRole('heading', { name: 'Sign in to Visiban' })).toHaveCount(0)
+  expect(visits[0]).toContain(`${idp}/authorize?`)
+  expect(visits[1]).toContain(`${api}/accounts/oidc/oidc/login/callback/?`)
+}

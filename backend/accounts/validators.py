@@ -123,9 +123,9 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
 
     - Another ACTIVE account holding the same email makes it ambiguous, and
       the resolver fails closed on an ambiguous email — so writing a
-      duplicate would switch off the existing holder's email login (or, if
-      that holder is later reactivated, both). Inactive holders are ignored,
-      exactly as the resolver ignores them.
+      duplicate would switch off the existing holder's email login. Inactive
+      holders are ignored, exactly as the resolver ignores them; reactivating
+      one is checked then (``reactivation_conflict``).
     - Another account's username equal to this email always wins in the
       resolver (rule 1 checks usernames of every account, active or not), so
       this address could never log in *this* account either. Rejecting it
@@ -151,25 +151,80 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
     )
 
 
+def reactivation_conflict(user):
+    """The active account that stops *user* from being reactivated, or ``None``.
+
+    An account becomes active under the rule sign-up applies: emails and
+    usernames of active accounts are one namespace, compared the way
+    ``accounts.backends.resolve_login_user`` compares them. The other account
+    counts when its email is this email, its username is this email, or its
+    email is this username. Case and outer spaces are ignored, a blank email
+    never matches, and an inactive account never counts.
+
+    Every route that sets ``is_active`` on a stored account calls this for an
+    inactive-to-active change, after ``signup_lock.lock_signup_email`` and with
+    the values about to be stored.
+    """
+    from django.db.models import CharField, Q, Value
+    from django.db.models.functions import Lower
+
+    email = (user.email or "").strip()
+    username = (user.username or "").strip()
+    match = Q(pk__in=[])
+    if email:
+        match |= Q(email__iexact=email) | Q(
+            username_lower=Lower(Value(email, output_field=CharField()))
+        )
+    if username:
+        match |= Q(email__iexact=username)
+    return (
+        _other_accounts(user.pk)
+        .filter(is_active=True)
+        .annotate(username_lower=Lower("username"))
+        .filter(match)
+        .order_by("pk")
+        .first()
+    )
+
+
+def reactivation_conflict_message(conflict, *, name_account=True) -> str:
+    """What the administrator is told; the other account's email is never shown."""
+    who = f'The active account "{conflict.username}"' if name_account else "Another active account"
+    return (
+        f"{who} already signs in with this account's email address or username. "
+        "Change one of the two accounts or deactivate the other one, then try again."
+    )
+
+
 #: dj-rest-auth's own message, kept so every registration surface reads the same.
 REGISTRATION_EMAIL_IN_USE_MESSAGE = "User is already registered with this e-mail address."
 
 
-def registration_email_in_use(email) -> bool:
+def registration_email_in_use(email, exclude_pk=None) -> bool:
     """Whether a new account may not use ``email`` because another one answers to it.
 
     The one rule for every API that registers an account: an address some
     account has *verified* (dj-rest-auth's own check), or one that
-    ``email_collides_with_identifier`` matches. What the caller answers then
+    ``email_collides_with_identifier`` matches. What a registration answers then
     depends on ``answers_in_use_address_as_new``.
+
+    The Django admin user form applies the same rule to a changed address, with
+    ``exclude_pk`` naming the account being changed. A confirmed address counts
+    whether or not its holder is active, as it does for allauth's confirmation.
     """
     from allauth.account import app_settings as allauth_account_settings
     from allauth.account.models import EmailAddress
 
-    return bool(email) and (
-        (allauth_account_settings.UNIQUE_EMAIL and EmailAddress.objects.is_verified(email))
-        or email_collides_with_identifier(email)
-    )
+    if not email:
+        return False
+    if allauth_account_settings.UNIQUE_EMAIL:
+        # allauth stores every address in lowercase.
+        confirmed = EmailAddress.objects.filter(email=email.lower(), verified=True)
+        if exclude_pk is not None:
+            confirmed = confirmed.exclude(user_id=exclude_pk)
+        if confirmed.exists():
+            return True
+    return email_collides_with_identifier(email, exclude_pk=exclude_pk)
 
 
 def answers_in_use_address_as_new() -> bool:
@@ -184,12 +239,9 @@ def answers_in_use_address_as_new() -> bool:
     existing 400 is kept. This matches allauth's own signup form, which
     only takes this path under mandatory verification as well.
     """
-    from allauth.account import app_settings as allauth_account_settings
+    from .email_confirmation import email_confirmation_required
 
-    return (
-        allauth_account_settings.EMAIL_VERIFICATION
-        == allauth_account_settings.EmailVerificationMethod.MANDATORY
-    )
+    return email_confirmation_required()
 
 
 class UsernameFormatValidator:

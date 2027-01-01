@@ -551,12 +551,12 @@ Delete a definition. Requires board admin.
 *(1.3+)* Deleting the board's [class of service field](board-columns.md#class-limits-since-13) sets `class_of_service_field` to `null`, so no class limit applies afterward.
 
 *(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
-with it.** *(since 1.3)* So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
+with it.** So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
 
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin.
 
-`POST` only, like the column and swimlane reorder actions; `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
+`POST` only, like the column and swimlane reorder actions; `PUT` returns `405 Method Not Allowed`.
 
 A request body that is not a JSON object returns `400 Bad Request`, and so does an entry beyond the 64-bit integer range.
 

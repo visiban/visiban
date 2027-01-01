@@ -98,6 +98,18 @@ A test marked `@pytest.mark.slow` (registered in `backend/setup.cfg`) leaves the
 - **Marking a test.** Mark a test (or its class) only when the class's seed costs about 10 s or more on Postgres CI, read from the JUnit time of its first test (`setUpTestData` is paid by whichever test runs first; `backend/.test_durations` can understate or omit it), and prefer a cheaper test that proves the same thing (the title-corpus test runs at scale 3 instead of 20 for that reason). Slow tests must not be the only coverage of a rule an MR can break outside the paths above.
 - **Release guard.** `backend-test-slow` is in `ALWAYS_REQUIRED` in `scripts/wait-for-main-pipeline.py`, so a release tag needs all four shards green on the tagged main commit. A patch release is judged by its merge request's pipeline, so the job also runs in every MR into a `release/X.Y` branch.
 
+### Tests that read files outside `backend/`
+
+A test that reads a docs page, the chart, an nginx template, a script, a sample board or a frontend file carries `@pytest.mark.repo_files`. The `backend-test` shards are path-gated on `backend/**`, so on merge requests the `backend-repo-files` job runs just the marked tests (`-m "repo_files and not slow and not migrations"`) when one of those files changes.
+
+`boards/tests/test_repo_file_triggers_3540.py` holds the list of test modules that reach outside `backend/`, what each reads and which job runs it. A new one fails there until you:
+
+1. mark the reading test `repo_files`;
+2. add the module and its paths to `REGISTRY`;
+3. add any new path to the `changes:` list of `backend-repo-files` in `.gitlab-ci.yml` (GitLab allows 50 entries).
+
+A marked test must skip or pass without the feature flags: the job sets none.
+
 ### Serializer fallback guard *(1.3+, #1731)*
 
 Several serializer method fields (`BoardSerializer` and `GroupSerializer` counts and `is_starred`, `BoardFullSerializer.archived_card_count`, `AdminUserSerializer.owned_boards`, `GroupInviteLinkSerializer.created_by_username`, `GroupDetailSerializer.ancestors`) read an annotation or prefetch from the endpoint's queryset and fall back to a live query without it.

@@ -53,6 +53,7 @@ import { isImeComposing } from "../utils/imeComposition";
 import { LOCKED_MEMBERSHIP_NOTE } from "../constants/membership";
 import OverflowMenu from "../components/Layout/OverflowMenu";
 import BoardDeleteImpactNotice from "../components/Board/BoardDeleteImpact";
+import GroupDeleteImpact from "../components/Group/GroupDeleteImpact";
 import GroupPageTabs, { type GroupPageTab } from "../components/Group/GroupPageTabs";
 import GroupHistoryTab from "../components/Group/History/GroupHistoryTab";
 import MoveGroupDialog from "../components/Group/MoveGroupDialog";
@@ -2591,7 +2592,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         title={`Delete "${group?.name}"?`}
         maxWidth="max-w-sm"
       >
-        <p className="text-fg-tertiary text-sm mb-4">This will permanently delete the group and all its boards. This cannot be undone.</p>
+        <GroupDeleteImpact
+          groupId={groupId}
+          isSubgroup={group?.parent != null}
+          hasSubgroups={(group?.subgroup_count ?? 0) > 0 || subgroups.length > 0}
+          mayLoseAccess={user.can_access_all_content !== true}
+        />
         <div className="mb-5">
           <label htmlFor="group-delete-confirm" className="text-fg-tertiary text-sm block mb-1">Type the group&apos;s name to confirm.</label>
           <input

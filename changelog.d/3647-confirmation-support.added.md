@@ -1,0 +1,2 @@
+- The `confirm_account_email` management command confirms an account's email address when a confirmation link can't reach the person. Each use is recorded in the admin action log. (#3647)
+- A refused sign-in (`POST /api/v1/auth/login/`) and a registration that has to be confirmed first now carry `"code": "email_unverified"`. (#3647)

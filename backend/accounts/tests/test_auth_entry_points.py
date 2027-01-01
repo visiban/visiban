@@ -152,6 +152,11 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
     "accounts.views.AuthProvidersView": _allow(
         "Public: login page lists configured providers.", "api/v1/auth/providers/"
     ),
+    "accounts.views.ProviderSignInStartView": _allow(
+        "Public: starts a provider sign-in for a signed-out browser. It grants nothing; the account's state is "
+        "checked at the provider callback. CSRF is enforced explicitly.",
+        r"api/v1/^auth/providers/(?P<provider>[a-z0-9_-]{1,64})/login/$",
+    ),
     "accounts.views.SiteConfigView": _allow("Public: pre-login site configuration.", "api/v1/auth/site-config/"),
     "accounts.views.ThrottledLoginView": _allow(
         "Public: login. Inactive accounts are refused by the auth backends.", "^api/v1/auth/login/?$"
@@ -186,7 +191,7 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
         "has nothing to end without one.",
         "^api/v1/auth/logout/?$",
     ),
-    "dj_rest_auth.registration.views.ResendEmailVerificationView": _allow(
+    "accounts.views.ResendConfirmationView": _allow(
         "Public: resend confirmation email.", "^api/v1/auth/registration/resend-email/?$"
     ),
     "boards.views.health.LivenessView": _allow(
@@ -250,6 +255,10 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
         "accounts/password/change/",
         "accounts/password/set/",
     ),
+    "accounts.views.ConnectionsRedirectView": _allow(
+        "Redirect to the SPA Settings page for every method, reads nothing (#3656).",
+        "accounts/3rdparty/",
+    ),
     "allauth.account.views._account.AccountInactiveView": _allow(_ALLAUTH_SESSION, "accounts/inactive/"),
     "allauth.account.views._email_verification.ConfirmEmailView": _allow(_ALLAUTH_SESSION, r"accounts/^confirm-email/(?P<key>[-:\w]+)/$"),
     "allauth.account.views._login.ConfirmLoginCodeView": _allow(_ALLAUTH_SESSION, "accounts/login/code/confirm/"),
@@ -278,6 +287,7 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
     ),
     "allauth.account.views._signup.SignupView": _allow(_ALLAUTH_SESSION, "accounts/signup/"),
     "allauth.account.views._email_verification.email_verification_sent": _allow(_ALLAUTH_SESSION, "accounts/confirm-email/"),
+    # Shadowed by the project's redirect to Settings (#3656).
     "allauth.socialaccount.views.ConnectionsView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/"),
     "allauth.socialaccount.views.LoginCancelledView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/cancelled/"),
     "allauth.socialaccount.views.LoginErrorView": _allow(_ALLAUTH_OAUTH, "accounts/3rdparty/login/error/"),
@@ -1971,6 +1981,16 @@ REQUIRED_SHARED_CALLS: dict[str, frozenset] = {
         {"sender_may_admit_accounts", "invite_creator_is_valid"}
     ),
     "accounts.adapter.SocialRegistrationAdapter._handle_email_collision": frozenset({"principal_is_active"}),
+    # Rule 33: the login API, and allauth's sign-in page with every provider.
+    "accounts.serializers.LoginSerializer.validate_email_verification_status": frozenset(
+        {"sign_in_needs_confirmation", "send_sign_in_confirmation"}
+    ),
+    "accounts.adapter.RegistrationAdapter.pre_login": frozenset(
+        {"sign_in_needs_confirmation", "send_sign_in_confirmation"}
+    ),
+    "accounts.adapter.SocialRegistrationAdapter._confirm_account_email": frozenset(
+        {"principal_is_active", "sign_in_needs_confirmation", "idp_email_is_verified"}
+    ),
     "accounts.invite_utils.validate_invite_token": frozenset({"invite_creator_is_valid"}),
     "accounts.invite_utils.site_invite_creator_admits": frozenset({"sender_may_admit_accounts"}),
 }

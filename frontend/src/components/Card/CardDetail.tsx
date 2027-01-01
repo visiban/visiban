@@ -32,6 +32,7 @@ import LinksAndFiles from "./LinksAndFiles";
 import { InlineRenameContext, type InlineRename } from "./RichInline";
 import CardPinnedStrip from "./CardPinnedStrip";
 import CardWeightPrompt from "./CardWeightPrompt";
+import InlineOverride from "../Board/InlineOverride";
 import type { LinkItem } from "./linksAndFilesItems";
 import type { LinksCommand } from "./LinksAndFiles";
 import { useCardUploads } from "./useCardUploads";
@@ -47,7 +48,7 @@ import { useMountedRef } from "../../hooks/useMountedRef";
 import { hiddenAttachmentIds, useLinkRemoval } from "./useLinkRemoval";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, editComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadOptions } from "../../api/cards";
-import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
+import type { AttachmentUploadDetails, CardOverrideRequest, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, currentStopIndex, isGatedStage, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
@@ -72,6 +73,7 @@ import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, isPlausibleDateInput, onPageHide, todayInTimezone } from "../../utils/date";
 import { ChangedElsewhereError, fieldSaveFailureReason, lateActionFailureToast, lateSaveFailureToast, removalRefusalReason, type ReportActionFailure } from "../../utils/fieldSaveFailure";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
 import CardNeededField from "./CardNeededField";
@@ -110,7 +112,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { openNativeDatePicker } from "../../utils/nativeDatePicker";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
-import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import { canOverride, inlineOverrideHint, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds, entryMode, entryNeedLabel } from "../../utils/entryRequirements";
 import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
@@ -534,6 +536,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // #3175: the chip row shows only when the Card tab's content is taller than
   // the body. Measured with the body shadows below, on the same observer.
   const [chipsNeeded, setChipsNeeded] = useState(false);
+  // #3536: once the About disclosure has been used it stays for this card, so it
+  // never vanishes from under the focus or the finger (reopening it, say).
+  const [aboutHeadingUsed, setAboutHeadingUsed] = useState(false);
+  // The row the About heading takes (its height and the gap under it), read while shown.
+  const aboutHeadingRowPx = useRef(0);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
@@ -765,6 +772,15 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     }
     moveOpenerRef.current = null;
   };
+  // A move from the palette or a menu closes the popover, so its refusal is reported by the board (#3664).
+  // Focus inside the popover goes back to its opener. The command palette holds focus during its own move and
+  // restores it to the removed picker afterwards: the focus marks on the popover and the Move button send that
+  // restore to the button (useFocusTrap).
+  useEffect(() => {
+    const close = () => closeMovePopover(movePopoverRef.current?.contains(document.activeElement) === true);
+    window.addEventListener(OUTSIDE_MOVE_EVENT, close);
+    return () => window.removeEventListener(OUTSIDE_MOVE_EVENT, close);
+  }, []);
   // The socket dropping while the popover is open hides it (the render is gated on
   // !movesPaused); close it for real so Escape and focus are not left pointing at a popover
   // that is not there, and hand focus back to the Move button (#2325).
@@ -885,6 +901,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       const cs = getComputedStyle(bar);
       const gap = bar.parentElement ? parseFloat(getComputedStyle(bar.parentElement).rowGap) || 0 : 0;
       added = bar.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) + gap;
+    }
+    // #3536: the About heading is hidden while the row shows. Count it as shown
+    // either way, or hiding it could make the card fit and flip the row back.
+    const about = sectionRefs.current.about;
+    const aboutHeading = about?.querySelector<HTMLElement>(":scope > h3");
+    if (aboutHeading) {
+      if (aboutHeading.classList.contains("sr-only")) added -= aboutHeadingRowPx.current;
+      else aboutHeadingRowPx.current = aboutHeading.offsetHeight + (parseFloat(getComputedStyle(about!).rowGap) || 0);
     }
     const content = el.scrollHeight - added;
     // Never remove the row while a chip holds focus (rule #2575): focus would
@@ -1264,13 +1288,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // field whose save is still in flight (#3491).
   const toast = useToast();
   const mountedRef = useMountedRef();
-  const save = async (patch: CardPatch) => {
+  const save = async (patch: CardPatch, override?: CardOverrideRequest) => {
     // Snapshot pre-save state so we can roll back if the API call fails.
     const prev = localCard;
     ownSavesRef.current.push(patch);
     const forgetSent = noteSent(patch);
     try {
-      const updated = await updateCard(board.id, localCard.id, patch);
+      const updated = await (override ? updateCard(board.id, localCard.id, patch, override) : updateCard(board.id, localCard.id, patch));
       adoptSaved(updated, patch);
       onUpdated(updated);
     } catch (err) {
@@ -1290,6 +1314,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // #1103: a limit refusal points an admin, site admins included, at the setting instead of at "a board admin".
   const viewerIsAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
+  const descriptionFailure = (err: unknown) => `Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`;
   // The field or action the header alert is about, when its next success should clear it (#3508, #3528); else null.
   const lateFailureOf = useRef<string | null>(null);
   const showFieldSaveError = (subject: string, err: unknown) => {
@@ -1421,20 +1446,59 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   // The sentences of a failed description and weight save, for the header when the Card tab is not open (#3528).
   const [descFailure, setDescFailure] = useState<string | null>(null);
+  const clearDescFailure = useCallback(() => setDescFailure(null), []);
   const [weightFailure, setWeightFailure] = useState<string | null>(null);
-  const saveWeight = async (weight: number) => {
+  // #3663: the weight a soft limit refused, which who may can raise to anyway.
+  const [weightOverrideTo, setWeightOverrideTo] = useState<number | null>(null);
+  const [weightForcing, setWeightForcing] = useState(false);
+  const [weightReasonOpen, setWeightReasonOpen] = useState(false);
+  const clearWeightRefusal = () => { setWeightLimitReason(null); setWeightOverrideTo(null); };
+  // A refusal names the limit of the place the card was in; past a move, forcing would pass one never shown.
+  useEffect(() => {
+    setWeightLimitReason(null);
+    setWeightOverrideTo(null);
+    setWeightPromptError(null);
+  }, [localCard.column, localCard.swimlane]);
+  const saveWeight = async (weight: number, override?: CardOverrideRequest) => {
     setWeightLimitRefused(false);
+    // Kept while an override runs: its reason box must survive a failure.
+    if (!override) setWeightOverrideTo(null);
     try {
-      await save({ weight });
-      setWeightLimitReason(null);
+      await save({ weight }, override);
+      clearWeightRefusal();
     } catch (err) {
       // save() has already rolled the weight back. Only a limit refusal gets
       // a reason; any other failure keeps the indicator's "Couldn't save".
-      const reason = limitBlockedMessage(err, board.custom_field_definitions, false);
+      const refusal = limitRefusal(err);
+      const reason = limitBlockedMessage(err, board.custom_field_definitions, false)
+        ?? (override ? `Couldn't raise the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}` : null);
+      if (refusal) setWeightOverrideTo(isHardLimit(refusal.code) ? null : weight);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
       setWeightFailure(`Couldn't save the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
       throw err;
+    }
+  };
+
+  const increaseWeightRef = useRef<HTMLButtonElement>(null);
+  const forceWeight = async (weight: number, reason?: string) => {
+    setWeightForcing(true);
+    // Emptied, so that the same answer again is announced again. "" keeps the hint's override in place.
+    setWeightLimitReason(null);
+    setWeightPromptError((shown) => (shown === null ? null : ""));
+    setLocalCard((c) => ({ ...c, weight }));
+    const saved = saveWeight(weight, { reason });
+    void weightRunSave(saved);
+    try {
+      await saved;
+      // The control leaves with the refusal: focus goes to a named one, never <body>.
+      const hadFocus = document.activeElement?.closest("[data-inline-override]") != null;
+      if (weightPromptOpen) { setWeightPromptOpen(false); setWeightPromptError(null); if (hadFocus) focusFact("weight"); }
+      else if (hadFocus) increaseWeightRef.current?.focus();
+    } catch (err) {
+      if (weightPromptOpen) setWeightPromptError(limitBlockedMessage(err, board.custom_field_definitions, false) ?? `Couldn't raise the weight. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`);
+    } finally {
+      setWeightForcing(false);
     }
   };
 
@@ -2126,6 +2190,20 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const firstUnmetFieldId = moveEntryRefusal && canEdit
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
+  // #3663: raising a weight past a soft limit. Gone once the card has that weight from elsewhere.
+  const weightOverridable = weightOverrideTo !== null && (weightForcing || weightOverrideTo > localCard.weight);
+  const weightOverrideHint = weightOverridable ? inlineOverrideHint(eligibility, "weight") : null;
+  const weightOverride = (describedBy: string, escapePriority: number) => weightOverridable && canEditContent && (
+    <InlineOverride
+      action={{ kind: "weight", to: weightOverrideTo }}
+      eligibility={eligibility}
+      busy={weightForcing}
+      onForce={(reason) => void forceWeight(weightOverrideTo, reason)}
+      describedBy={describedBy}
+      escapePriority={escapePriority}
+      onReasonOpenChange={setWeightReasonOpen}
+    />
+  );
   const canManageLabels = role === "site_admin" || role === "admin";
   const canComment = roleCanComment(role);
   // Hosted demo (#1179): the server fence refuses comments and uploads, so
@@ -2468,6 +2546,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       ? [{ key: "connected" as const, label: "Connected", count: connectedCount === null ? undefined : String(connectedCount) }]
       : []),
   ];
+  const showSectionChips = chipsNeeded && !keyboardUp;
+  // #3536: the chip says "About" already. A collapsed About keeps its heading (the only way to
+  // reopen it), and so does a failed extension read, whose Retry hands focus to that button.
+  const aboutHeadingHidden = showSectionChips && isSectionOpen("about") && !aboutHeadingUsed && !extensionsFailed;
   const jumpToSection = (key: CardTabSectionKey) => {
     setActiveSection(key);
     // The scroll this starts must not hand aria-current back to the section
@@ -2624,6 +2706,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   const reviewButton = moveAccess.kind === "can" && column ? (
     <button
       ref={moveButtonRef}
+      data-focus-fallback={`card-detail-move-${card.id}`}
       type="button"
       data-testid="card-move-button"
       // Pressing opens the existing Move list; the list is not a dialog of its own, so aria-haspopup stays generic.
@@ -3436,7 +3519,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   stageName={weightPromptStage?.name ?? null}
                   usage={weightPromptUsage}
                   suggested={suggestedWeight(board.cards)}
-                  error={weightPromptError}
+                  reasonOpen={weightReasonOpen}
+                  error={weightPromptError && [weightPromptError, weightOverrideHint].filter(Boolean).join(" ")}
+                  override={weightPromptError !== null ? weightOverride("card-weight-prompt-error", 41.6) : null}
                   onAccept={(w) => {
                     setLocalCard((c) => ({ ...c, weight: w }));
                     setWeightPromptError(null);
@@ -3685,7 +3770,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
               {/* Section chips (#2905): sticky under the tabs, one per section below; ← → move between them.
                   Only when the content is taller than the body (#3175): a short card needs no navigation. */}
-              {chipsNeeded && !keyboardUp && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
+              {showSectionChips && <CardSectionChips chips={sectionChips} active={activeSection} onJump={jumpToSection} onFocusLeave={() => setTimeout(updateBodyShadows, 0)} />}
 
               <section
                 ref={(el) => { sectionRefs.current.about = el; }}
@@ -3693,7 +3778,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 aria-labelledby={`card-section-about-${card.id}`}
                 className="flex flex-col gap-6 pt-3"
               >
-                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} held={forcedOpenSection("about")} onToggle={() => toggleSection("about")} />
+                <CardSectionHeading sectionKey="about" id={`card-section-about-${card.id}`} bodyId={`card-section-about-body-${card.id}`} label="About" open={isSectionOpen("about")} held={forcedOpenSection("about")} onToggle={() => toggleSection("about")} screenReaderOnly={aboutHeadingHidden} onUse={() => setAboutHeadingUsed(true)} />
               {/* #3175: the body stays mounted while collapsed (`hidden`), so its fetches, counts and drafts keep running.
                   The `hidden` class goes with the attribute: a `flex` class would otherwise override it and show the body. */}
               <div id={`card-section-about-body-${card.id}`} data-card-section-body="about" hidden={!isSectionOpen("about")} className={`${isSectionOpen("about") ? "flex" : "hidden"} flex-col gap-6`}>
@@ -3709,16 +3794,18 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   hiddenKeys={linkRemoval.hidden}
                   onRemoveFiles={canEditContent && !demoMode ? removeInlineFiles : undefined}
                   onSave={(md) => {
-                    setLocalCard((c) => ({ ...c, description: md }));
+                    // Not shown as saved before it is (#3662): the editor keeps the text until this settles.
                     // void: runSave awaits the passed promise in its own
                     // try/catch and drives descStatus/AutosaveIndicator to
                     // "error" on failure — it never rejects itself.
                     const saved = save({ description: md });
                     void descRunSave(saved);
-                    saved.catch((err: unknown) => setDescFailure(`Couldn't save the description. ${fieldSaveFailureReason(err, "card", viewerIsAdmin)}`));
+                    saved.catch((err: unknown) => setDescFailure(descriptionFailure(err)));
                     // The editor removes "Remove file" images only once this resolves (#3309).
                     return saved;
                   }}
+                  describeSaveError={descriptionFailure}
+                  onDraftDropped={clearDescFailure}
                   readOnly={!canEditContent}
                   showActions={canEditContent}
                   // Scoped by user (#3128): a draft kept in this tab is never restored to another account.
@@ -3727,7 +3814,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   minHeight="min-h-32"
                   members={board.members}
                 />
-                <AutosaveIndicator status={descStatus} fadingOut={descFadingOut} />
+                {/* The editor says why a save failed, beside the text it kept (#3662). */}
+                <AutosaveIndicator status={descStatus === "error" ? "idle" : descStatus} fadingOut={descFadingOut} />
               </div>
 
               {/* Priority and Labels side by side in landscape (#3561). */}
@@ -3963,7 +4051,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     onClick={() => {
                       const w = Math.max(1, localCard.weight - 1);
                       setLocalCard((c) => ({ ...c, weight: w }));
-                      setWeightLimitReason(null);
+                      clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);
                       weightSaveTimer.current = setTimeout(() => { weightSaveTimer.current = null; void weightRunSave(saveWeight(w)); }, 600);
                     }}
@@ -3973,10 +4061,11 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   >−</button>
                   <span className="text-sm font-semibold text-fg w-6 text-center">{localCard.weight}</span>
                   <button type="button"
+                    ref={increaseWeightRef}
                     onClick={() => {
                       const w = localCard.weight + 1;
                       setLocalCard((c) => ({ ...c, weight: w }));
-                      setWeightLimitReason(null);
+                      clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);
                       weightSaveTimer.current = setTimeout(() => { weightSaveTimer.current = null; void weightRunSave(saveWeight(w)); }, 600);
                     }}
@@ -3989,9 +4078,12 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   status={weightLimitRefused ? "idle" : weightStatus}
                   fadingOut={weightFadingOut}
                 />
-                <p className="text-xs min-h-4" role="status" aria-live="polite" aria-atomic="true">
+                <p id={`card-weight-refusal-${card.id}`} className="text-xs min-h-4" role="status" aria-live="polite" aria-atomic="true">
                   <span className="text-danger">{weightLimitReason}</span>
+                  {weightLimitReason && weightOverrideHint && <span className="text-fg-tertiary"> {weightOverrideHint}</span>}
                 </p>
+                {/* The Set weight hint shows the same refusal with its own override. */}
+                {!(weightPromptOpen && weightPromptError !== null) && weightOverride(`card-weight-refusal-${card.id}`, 30.6)}
               </div>
               )}
 
@@ -4682,6 +4774,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             // Owns the inline role="alert" for a refused move, so the shared
             // toast mirrors it silently (MoveBlockedToast, frontend/CLAUDE.md § Toasts).
             data-move-popover=""
+            data-focus-group={`card-detail-move-${card.id}`}
             className="fixed w-64 overflow-y-auto bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"
             style={{ top: movePopoverAnchor.top, left: movePopoverAnchor.left, maxHeight: visibleMaxHeight(movePopoverAnchor.top + POPOVER_VIEWPORT_MARGIN) }}
           >

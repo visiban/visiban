@@ -131,7 +131,7 @@ WARNING: backend.settings.allowedHosts contains {{ $unsafeHosts }}
   The frontend nginx forwards any client Host header, so any client that
   reaches the frontend Service directly is accepted under that Host, which
   allows password-reset link and cache-key poisoning. Remove the entry and
-  allowUnsafeHosts once you no longer need it. See docs/administration/upgrade/1.2.md.
+  allowUnsafeHosts once you no longer need it. See docs/administration/upgrade/1.2-deployment.md.
 {{- end }}
 
 {{- /* The HPA owns the count while enabled, so backendReplicaCount alone misses it (#1466). */}}

@@ -1,6 +1,7 @@
 """Tests for #211/#212: site admin API endpoints."""
 from datetime import timedelta
 
+from allauth.account.models import EmailAddress
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
@@ -259,6 +260,20 @@ class AdminCreateUserTests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
         u = User.objects.get(username="newuser3")
         self.assertTrue(u.must_change_password)
+
+    def test_address_confirmed_by_another_account_rejected(self):
+        EmailAddress.objects.create(user=self.admin, email="second@example.com", verified=True)
+        response = self.client.post(
+            "/api/v1/admin/users/",
+            {"username": "newperson", "email": "Second@example.com", "password": "longenoughpassword1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data,
+            {"email": ["That email address is already another user's username or email."]},
+        )
+        self.assertFalse(User.objects.filter(username="newperson").exists())
 
     def test_duplicate_username_rejected(self):
         make_user(username="existing")

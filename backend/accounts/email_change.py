@@ -40,9 +40,12 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from .email_confirmation import email_confirmation_required
+
 
 def email_verification_mandatory() -> bool:
-    return getattr(settings, "ACCOUNT_EMAIL_VERIFICATION", "optional") == "mandatory"
+    """Whether addresses must be confirmed; the name most callers import (#3647)."""
+    return email_confirmation_required()
 
 
 def _set_pending_pointer(user, address) -> None:

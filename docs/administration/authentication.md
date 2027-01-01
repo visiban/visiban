@@ -67,11 +67,38 @@ Users with a password-based account can reset their own password from the login 
 - *Changed in 1.3.* Also mounted: `reauthenticate/code/` and its confirm page, `reauthenticate/code/confirm/` (both answer `403 Forbidden` to a signed-in user and redirect a signed-out visitor to `/accounts/login/`), and, when generic OIDC is configured, `oidc/<provider_id>/logout/`, `oidc/<provider_id>/logout/callback/` and `oidc/<provider_id>/logout/backchannel/`.
 - *Changed in 1.3.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before. The generic OIDC logout routes differ: `GET` on `oidc/<provider_id>/logout/` gets `405` with `Allow: POST`, `POST` on `oidc/<provider_id>/logout/callback/` gets `405` with `Allow: GET, HEAD, OPTIONS`, and `oidc/<provider_id>/logout/backchannel/` answers `400 Bad Request` to `GET`, `HEAD` and `POST`.
 
+- *Changed in 1.3.* The login page and invite links no longer use `/accounts/<provider>/login/`: they start the sign-in through the API and go straight to the provider. A link to that address still works and shows a **Continue** page first.
+
 Nothing changes for SSO sign-in or the reset email sent from the app.
+
+### Pages the server renders under /accounts/
+
+*Changed in 1.3.* The pages under `/accounts/` that are not redirected to the app now look like its sign-in screen: one centered card with no menu and a link back to the app (built from `FRONTEND_URL`). They follow the device's light or dark setting, not the theme chosen inside Visiban, use no JavaScript and need no collected static files.
+
+| URL under `/accounts/` | What it does | Way back |
+|---|---|---|
+| `reauthenticate/` | Page: confirm your password | Settings (Security) |
+| `<provider>/login/`, `oidc/<provider_id>/login/` | Page: **Continue** to the provider | Settings if signed in, else the app |
+| `3rdparty/login/cancelled/` | Page: sign-in canceled | Settings if signed in, else sign-in |
+| `3rdparty/login/error/`, and in place at `<provider>/login/callback/` and `google/login/token/` | Page: sign-in failed (`401`) | Settings if signed in, else sign-in |
+| `email/` | Page: manage email addresses (signed in) | Settings (Profile) |
+| `login/` | Page: sign in | The app |
+| `signup/` | Page while registration is open; otherwise redirects to the app | The app |
+| `logout/` | Page: confirm sign-out (signed in) | The app |
+| `inactive/` | Page: account deactivated | Sign-in |
+| `confirm-email/` | Page: check your email | Sign-in |
+| Too many attempts on any of these | Page (`429`) | Settings if signed in, else sign-in |
+| `3rdparty/` | Redirects to **Settings → Security** for every method | |
+| `social/*` | Redirects to the `3rdparty/` address | |
+| `3rdparty/signup/`, `confirm-email/<key>/`, `password/change/`, `password/set/`, `password/reset/...` | Redirects to the app | |
+| `reauthenticate/code/`, `reauthenticate/code/confirm/` | `403` when signed in (the method is off) | |
+| `login/code/confirm/` | Redirects to `login/` | |
+
+The templates are in `backend/templates/`. They are **not a stable extension point**: their names, blocks and markup can change in any release. That directory is searched before any app's templates, so an enterprise or custom override must add its own directory to `TEMPLATES[0]["DIRS"]` ahead of it (prepend the entry); a template in an app's `templates/` folder is no longer picked up for a page listed here.
 
 **Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
-There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
+There is one exception. With [email confirmation required](#require-email-confirmation), setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address. Its owner can connect a provider again after signing in.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 
@@ -86,6 +113,93 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py changepa
 This revokes the account's personal access tokens and API auth token, so credentials issued under the old password stop working. It also withdraws an email change that was never confirmed (changed in 1.3). It does not change whether the account must choose a new password.
 
 For API details, see [Authentication API — Forgot password](../api/auth-login.md#forgot-password).
+
+## Require email confirmation
+
+> **Added in 1.3**
+
+A site admin decides whether people must confirm their email address before they sign in. The setting is `require_email_confirmation` on [`PATCH /api/v1/admin/settings/`](../api/admin-settings.md#patch-apiv1adminsettings), and **Require email confirmation** under **Site admin → General**. The [Django admin](django-admin.md) has it too. It starts off, and a change applies to the next request without a restart.
+
+| `EMAIL_VERIFICATION` | Who decides |
+|---|---|
+| Not set or blank | The site admin setting. On works like `mandatory`, off works like `optional` |
+| `mandatory`, `optional` or `none` | The environment variable. The setting is read-only |
+
+**Before you turn it on:**
+
+- Your own address must be confirmed, or you could not sign in again.
+- [Email](email.md) must be set up, or nobody could get a link. A console, dummy or file backend doesn't count, and neither does the `example.com` sender address. Visiban checks the settings only, so [send a test email](email.md) too.
+- Check who is affected. [`GET /api/v1/admin/settings/email-confirmation/`](../api/admin-settings.md#email-confirmation) counts the active accounts whose address isn't confirmed, and those with no address.
+
+Visiban refuses to turn it on while either of the first two is missing, and in demo mode. Turning it off is always allowed.
+
+**What changes when it is on:**
+
+- Existing sessions, API tokens and personal access tokens keep working. Visiban asks at the next sign-in. See [which address must be confirmed](#which-address-must-be-confirmed).
+- Someone whose address isn't confirmed gets a link when they try to sign in.
+- Setting a password for an account that has never signed in and has no confirmed address also disconnects its sign-in providers. See [Forgot password](#forgot-password-self-service-password-reset).
+- Staff can still sign in at `/admin/login/` without a confirmed address. That page accepts only the addresses in `DJANGO_ADMIN_ALLOWED_IPS`, and only the server itself by default. On Kubernetes, use `kubectl port-forward` (see [Django admin access](helm-operations.md#django-admin-access)).
+
+### New installs: turn it on with a confirmation link
+
+The first site admin is created on the server and is never mailed a link. They can ask for one with **Send me a confirmation link** under **Site admin → General → Email confirmation**, or with [`POST /api/v1/admin/settings/email-confirmation/send-link/`](../api/admin-settings.md#email-confirmation).
+
+On a new install where nobody has decided yet, opening that link confirms the address **and turns the setting on**, because it proves that email arrives. This happens only when all of these are true:
+
+- The site admin asked for the link that way. A link from a sign-up or an email change of someone who never asked does nothing here. If they change their account's address after asking, they have to ask again.
+- Nobody has turned the setting on or off. Turning it off, even before it was ever on, ends the automatic turn-on for good.
+- The person is still an active site admin, and the confirmed address is still their account's address.
+- `EMAIL_VERIFICATION` is not set, email is set up, and the install isn't in demo mode.
+
+A site admin whose address was confirmed by Google, GitHub, GitLab or OIDC uses the setting itself. That sign-in says nothing about whether Visiban can send email.
+
+An install that was already in use when it was upgraded to 1.3 counts as decided: off.
+
+Each change is recorded in the [action log](../api/admin-action-log.md#action-log) as `require_email_confirmation.enabled` or `require_email_confirmation.disabled`. For an automatic turn-on, the `source` is `email_link`.
+
+## Which address must be confirmed
+
+> **Changed in 1.3**
+
+With email confirmation required (the [site admin setting](#require-email-confirmation), or `EMAIL_VERIFICATION=mandatory`), every sign-in route asks the same question: is the account's own email address confirmed? That is the address in **Settings → Profile**, and **Email address** on the user in the Django admin. Another confirmed address on the account doesn't count. Capital letters make no difference.
+
+| Sign-in route | Asks for a confirmed account email |
+|---|---|
+| Sign-in page and `POST /api/v1/auth/login/` | Yes |
+| `/accounts/login/` | Yes |
+| Google, GitHub, GitLab and generic OIDC | Yes, unless the provider reports that address as verified |
+| Django admin (`/admin/login/`) | No. Staff can still sign in there |
+
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+
+The page then has **Send a new link**, which can be used again after 3 minutes. The page of an expired link has it too, as does **Check your email** after finishing a provider sign-up (after a reload of that page, it asks for the address). The answer is the same for every address, so it never tells whether an account exists.
+
+When someone signs in with a provider already linked to the account, and the provider reports the account's own email address as verified, that confirms the address. No link is needed.
+
+**Yes, but:**
+
+- **Existing sessions and tokens** keep working. The check runs when someone signs in.
+- **An account with no email address** can't sign in, because there is no address to confirm. Set one in the Django admin.
+- **Without working email** no link arrives. [Confirm the address without a link](#confirm-an-address-without-a-link).
+- If another account has already confirmed the same address, it can't be confirmed here. Set a different **Email address** on this account, or remove the address from the other account under **Email addresses**. If it is the other account's own **Email address**, change it there too, or that account can't confirm it again.
+- **When confirmation isn't required**, no route asks.
+
+### Confirm an address without a link
+
+> **Added in 1.3**
+
+When a link can't reach someone, an operator can confirm the account's email address. Do this only when you know the address belongs to that person.
+
+```bash
+python manage.py confirm_account_email <username>
+```
+
+- It confirms the address in **Settings → Profile** and no other address of the account.
+- Group and board invites waiting for that address are granted, as they are when a link is opened.
+- Each use is recorded in the [action log](../api/admin-action-log.md#action-log) as `user.email_confirmed`.
+- It is refused when the account has no email address, or when another account has confirmed the same one.
+
+A superuser can do the same in the Django admin, under **Email addresses**, with the action **Mark selected email addresses as verified**. An address without a row there needs the command.
 
 ## OAuth (Google, GitHub, GitLab)
 
@@ -104,12 +218,14 @@ What happens the first time someone signs in with a provider depends on whether 
 |---|---|
 | Google | Only when Google reports the address as unverified |
 | GitHub | Only when the primary address is unverified, or GitHub shares none |
-| GitLab | Always: GitLab sign-ins never report a verified address to Visiban |
+| GitLab | Only when GitLab doesn't confirm the address, or Visiban can't ask it |
 | Generic OIDC | Unless the provider sends `email_verified` as `true` (the boolean or the text) |
+
+For GitLab, Visiban reads `email_verified` from the instance's `/oauth/userinfo` with the sign-in's access token, using the `openid` and `email` scopes. The claim counts only when it names the same account and address as the sign-in. If the request fails or the answer doesn't match, the person gets the Welcome page and the sign-in carries on.
 
 To let your OIDC users skip the page, have the provider send `email_verified: true`. The text `"true"` counts too; a missing claim or any other value does not.
 
-An address entered on the Welcome page is saved as unverified. What follows is set by `EMAIL_VERIFICATION`:
+An address entered on the Welcome page is saved as unverified. What follows depends on the [email confirmation mode](#require-email-confirmation):
 
 - **`none`:** the person is signed in, and no email is sent.
 - **`optional`** (default): the person is signed in and receives a confirmation link.
@@ -142,7 +258,7 @@ Users manage providers in **Settings → Security → Connected accounts**: conn
 
 A user who has a password must enter it again before a new provider is connected, unless they confirmed it, or signed in with a provider, in the last five minutes. Signing in with a username and password does not count as a recent confirmation, so a user who just did so is still asked once.
 
-In the app this takes three steps on unbranded pages served by the backend:
+In the app this takes three steps on pages served by the backend:
 
 1. Confirm the password.
 2. Click **Continue** on the next page.

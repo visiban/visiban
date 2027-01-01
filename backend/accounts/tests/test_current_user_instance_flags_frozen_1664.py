@@ -21,7 +21,7 @@ from accounts.serializers import CurrentUserSerializer, UserSerializer
 
 GUIDANCE = (
     "New instance-level flags go on SiteConfig - see "
-    "docs/api/authentication.md#frozen-instance-flags-on-authuser; adding a "
+    "docs/api/auth-profile.md#frozen-instance-flags-on-authuser; adding a "
     "per-user field requires updating this pin deliberately."
 )
 

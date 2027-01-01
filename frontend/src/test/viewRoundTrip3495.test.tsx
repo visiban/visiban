@@ -305,10 +305,17 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     expect(shownSet()).toBe('1,2')
     return user
   }
-  const expectAllStillOn = async () => {
+  const expectAllStillOn = async ({ viewMenuOpen = false } = {}) => {
     await waitFor(() => expect(screen.getByTestId('swim-20')).toBeInTheDocument())
     expect(shownSet()).toBe('1,2')
     expect(screen.getByTestId('column-stale-chip')).toHaveTextContent('Stale in Col 10')
+    // One Escape closes one layer (#3652): with the View menu still open, the first closes only the menu.
+    if (viewMenuOpen) {
+      expect(screen.getByRole('group', { name: 'Show as' })).toBeInTheDocument()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(screen.queryByRole('group', { name: 'Show as' })).toBeNull()
+      expect(shownSet()).toBe('1,2')
+    }
     // Clearing the column chip leaves the quick filter that was on underneath it.
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(shownSet()).toBe('1,2,4')
@@ -335,7 +342,7 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     await user.click(showAs().getByRole('button', { name }))
     expect(await screen.findByTestId(stub)).toBeInTheDocument()
     await user.click(showAs().getByRole('button', { name: 'Cards' }))
-    await expectAllStillOn()
+    await expectAllStillOn({ viewMenuOpen: true })
   })
 
   // The column chip is not drawn in Matrix view, so a Clear there must not drop it unseen.
@@ -354,7 +361,7 @@ describe('BoardView — filters survive a trip through Children and Matrix views
     const user = await setUp()
     await user.click(screen.getByRole('button', { name: /^View/ }))
     await user.click(within(screen.getByRole('group', { name: 'Show as' })).getByRole('button', { name: 'Cards' }))
-    await expectAllStillOn()
+    await expectAllStillOn({ viewMenuOpen: true })
   })
 
   it('a link into Children view, as on the card sheet, keeps the quick filters', async () => {

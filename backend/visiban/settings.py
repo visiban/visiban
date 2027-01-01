@@ -7,6 +7,7 @@ import environ
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
 
+from accounts.email_confirmation import parse_email_verification as _parse_email_verification
 from visiban import metrics_listener as _metrics_listener
 from visiban.cookie_domain import DEFAULT_CSRF_COOKIE_NAME as _DEFAULT_CSRF_COOKIE_NAME
 from visiban.cookie_domain import SHARED_CSRF_COOKIE_NAME as _SHARED_CSRF_COOKIE_NAME
@@ -485,8 +486,9 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
-    # Stash invite tokens in the Django session before OAuth redirects so that
-    # the SocialRegistrationAdapter can validate them on the callback.
+    # Carry an invite token into a provider sign-in started at allauth's own
+    # login URL, so the SocialRegistrationAdapter can validate it on the
+    # callback. After CsrfViewMiddleware: a refused request starts nothing.
     "accounts.middleware.OAuthInviteTokenMiddleware",
     # Deprecation and Link headers on responses to a pre-1.2 (unscoped) personal
     # access token (#1571). Only reads a flag PATAuthentication sets.
@@ -498,7 +500,9 @@ ROOT_URLCONF = "visiban.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # Visiban's own allauth pages and 429.html (#3656). DIRS rather than an
+        # app's templates/ because allauth is listed before the project's apps.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -1037,7 +1041,8 @@ REST_FRAMEWORK = {
         # operator-level observability and consistency with the rest of the auth surface.
         "verify_email": "9999/hour" if DEBUG else "20/hour",
         # Resend verification email (#1552): each call can send a message, so
-        # the ceiling sits between password_reset and verify_email.
+        # the ceiling sits between password_reset and verify_email. The limits
+        # per address are in accounts/confirmation_mail.py (#3647).
         "resend_email": "9999/hour" if DEBUG else "10/hour",
         # Login: defense-in-depth ceiling applied alongside the allauth
         # ACCOUNT_RATE_LIMITS gate below — itself two rates: 10 failed
@@ -1050,6 +1055,10 @@ REST_FRAMEWORK = {
         # 20/hour matches the verify_email pattern and prevents an attacker from
         # rotating across many usernames within the global anon throttle (#924).
         "login": "9999/hour" if DEBUG else "20/hour",
+        # Starting a provider sign-in (#3655): each start can fetch the OIDC
+        # discovery document. Open during a cache outage, unlike the other
+        # named scopes (accounts.views.ProviderSignInThrottle).
+        "provider_sign_in": "9999/hour" if DEBUG else "20/min",
         # Email-confirm SPA redirect: no token validation happens at this endpoint,
         # so the ceiling is generous — the limit exists to prevent log flooding and
         # cache-layer exhaustion, not token enumeration (#754).
@@ -1276,6 +1285,10 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 
 # django-allauth
+# Django messages (the admin's, and allauth's /accounts/email/ page) are kept
+# in the session.
+MESSAGE_STORAGE = "visiban.message_storage.MessageStorage"
+
 ACCOUNT_ADAPTER = "accounts.adapter.RegistrationAdapter"
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # HTML signup form (/accounts/signup/) with the #1221/#1312 email collision
@@ -1319,7 +1332,13 @@ ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "accounts.tokens.VisibanPasswordResetTo
 # Warn operators still setting the pre-1.1 ACCOUNT_EMAIL_VERIFICATION alias —
 # it is no longer read, so it silently has no effect (#894, #1047).
 _warn_deprecated_env_alias("ACCOUNT_EMAIL_VERIFICATION", "EMAIL_VERIFICATION", removed=True)
-ACCOUNT_EMAIL_VERIFICATION = env("EMAIL_VERIFICATION", default="optional")
+# None (unset or blank) means the "Require email confirmation" site setting
+# decides (#3647). Read the mode with accounts.email_confirmation, never from
+# here; allauth and dj-rest-auth go through the getter below.
+ACCOUNT_EMAIL_VERIFICATION = _parse_email_verification(
+    env("EMAIL_VERIFICATION", default=""), name="EMAIL_VERIFICATION"
+)
+ALLAUTH_SETTING_GETTER = "accounts.email_confirmation.allauth_setting"
 ACCOUNT_LOGIN_METHODS = {"username", "email"}
 # Password login accepts a username or an email address (#1206) — the SPA form
 # has always said "Username or email". ModelBackend stays first and stays listed:
@@ -1856,6 +1875,10 @@ try:
 except ModuleNotFoundError as exc:
     if not enterprise_module_missing(exc, "enterprise.settings"):
         raise
+
+# Checked again after the enterprise import, which may set it: a mistyped value
+# stops startup whoever set it.
+ACCOUNT_EMAIL_VERIFICATION = _parse_email_verification(ACCOUNT_EMAIL_VERIFICATION)
 
 # After the enterprise import, so a replaced LOGGING still gets the operator's
 # chosen format. With LOG_FORMAT=text this returns LOGGING itself.

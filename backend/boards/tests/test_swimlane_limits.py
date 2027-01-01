@@ -937,9 +937,11 @@ class RoleBoundaryTests(_RowFixture):
         self.assertEqual(self._move(self.site_admin, mover, self.backlog, self.beta, force=True).status_code, 200)
         self._limit(self.alpha, wip=1, mode="hard")
         self._card(self.doing, self.alpha)
-        back = self._move(self.site_admin, mover, self.backlog, self.alpha, force=True)
-        self.assertEqual(back.status_code, 409, back.content)
-        self.assertEqual(back.json()["code"], "swimlane_wip_hard_blocked")
+        # Another card: ``mover`` came from this row, so its return is a move back (#3651).
+        other = self._card(self.backlog, self.beta)
+        refused = self._move(self.site_admin, other, self.backlog, self.alpha, force=True)
+        self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(refused.json()["code"], "swimlane_wip_hard_blocked")
 
     def test_viewer_and_collaborator_are_refused_before_any_limit(self):
         self._limit(self.beta, wip=1, mode="hard")

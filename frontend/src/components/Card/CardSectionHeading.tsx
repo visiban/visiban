@@ -22,6 +22,14 @@ interface Props {
    */
   held?: boolean;
   onToggle: () => void;
+  /**
+   * #3536: the chip row already shows this label, so the heading is for screen
+   * readers only: a plain h3 with no disclosure button, so nothing invisible
+   * takes focus. The caller never sets it on a collapsed section.
+   */
+  screenReaderOnly?: boolean;
+  /** The disclosure took focus or was pressed. */
+  onUse?: () => void;
 }
 
 /** Why a held-open heading does not collapse: its `title` and accessible description. */
@@ -35,11 +43,18 @@ const SECTION_HELD_REASON = "Stays open while something here needs attention";
  * cue (fg-tertiary, at least 3:1); the count, "Label (N)", stays visible while collapsed, which is when it matters most.
  * The count rises to fg-secondary while the row is hovered: fg-tertiary on bg-surface-hover is 4.04:1 in dark, under AA.
  */
-export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, summary, open, held = false, onToggle }: Props) {
+export default function CardSectionHeading({ sectionKey, id, bodyId, label, count, summary, open, held = false, onToggle, screenReaderOnly = false, onUse }: Props) {
   const reasonId = `${id}-held`;
   const summaryId = `${id}-summary`;
   const showSummary = !open && !!summary;
   const describedBy = [held ? reasonId : "", showSummary ? summaryId : ""].filter(Boolean).join(" ") || undefined;
+  if (screenReaderOnly) {
+    return (
+      <h3 className="sr-only" data-testid={`card-section-heading-hidden-${sectionKey}`}>
+        <span id={id}>{label}</span>
+      </h3>
+    );
+  }
   return (
     <h3 className="text-sm font-semibold text-fg">
       <button
@@ -49,7 +64,8 @@ export default function CardSectionHeading({ sectionKey, id, bodyId, label, coun
         aria-disabled={held || undefined}
         aria-describedby={describedBy}
         title={held ? SECTION_HELD_REASON : undefined}
-        onClick={() => { if (!held) onToggle(); }}
+        onFocus={onUse}
+        onClick={() => { onUse?.(); if (!held) onToggle(); }}
         data-testid={`card-section-toggle-${sectionKey}`}
         className="group/section max-sm:min-h-11 -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-1.5 rounded px-1 py-0.5 text-left transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:cursor-default"
       >

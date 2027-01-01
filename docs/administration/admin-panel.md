@@ -1,6 +1,7 @@
 # Run your instance from one panel
 
 The admin panel at `/admin` is where site admins manage users, registration, invites, and instance settings.
+You can reload or bookmark it. `/admin/`, with the trailing slash, is a different page: the Django admin, which the bundled nginx configs [limit to listed addresses](secret-rotation.md#admin-interface-access).
 
 **Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
 
@@ -28,6 +29,20 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 | **Closed** | Nobody — all self-registration disabled |
 
 **Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.
+
+### Email confirmation
+
+> **Added in 1.3**
+
+**Require email confirmation** makes people confirm their email address before they can sign in. It is off on a new install.
+
+- **Turning it on** asks first, and shows how many active people haven't confirmed yet, how many of them are site admins, and how many have no email address.
+- **If the switch can't be used,** the note under it says why and what to do next.
+- **On a new install,** select **Send me a confirmation link**. Opening the link confirms your address and turns the setting on. **Keep it off** ends that.
+- **If `EMAIL_VERIFICATION` is set on the server,** the page shows **On** or **Off** and no switch.
+- **Turning it off** is always possible and asks nothing.
+
+See [Require email confirmation](authentication.md#require-email-confirmation) for who is affected and what they have to do.
 
 ### Features
 
@@ -136,7 +151,7 @@ Only site admins see the card. It does not show when the last backup ran, becaus
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address are recorded with the admin who made them and when.
+Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address and to [whether email confirmation is required](authentication.md#require-email-confirmation) are recorded with the admin who made them and when.
 
 **Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](../api/admin-action-log.md#action-log). See [Who turned it on?](maintenance-mode.md#who-turned-it-on-the-action-log) for the incident-retro walkthrough.
 
@@ -260,6 +275,21 @@ Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to 
 
 - You cannot deactivate your own account from this panel.
 - On a superuser account, **Deactivate** and **Reactivate** are available to, and shown to, superusers only.
+
+<a id="reactivating-an-account-whose-address-is-in-use"></a>
+
+**Reactivating an account whose address is in use** *(1.3+)*. Reactivation applies the same address rule as sign-up: an account can't be reactivated while another active account signs in with its email address or username. The refusal names the other account. **Reactivate** on a row, the bulk action, the API and Django admin all apply it, and the bulk summary shows the reason next to each account it skipped. To resolve it, do one of these and then reactivate again:
+
+- change the email address of one of the two accounts (in Django admin, or the account's owner does it in **Settings**)
+- deactivate the other account
+
+To list active accounts that already share an email address, run the read-only finder. It prints ids and usernames, not the email field:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend python manage.py find_shared_email_accounts [--format json]
+```
+
+On Helm, run it with `kubectl exec deploy/<fullname>-backend -c backend -- python manage.py find_shared_email_accounts`. People on a shared address sign in with their username until you change one address or deactivate one account.
 
 **If the user owns any boards**, deactivation first opens a **Transfer boards & deactivate** dialog, because you cannot deactivate a board owner without reassigning ownership. Search for a new owner per board (any existing member counts, direct or through group membership) and confirm. Deactivation and the transfers happen together, atomically.
 
@@ -434,6 +464,12 @@ python manage.py set_site_admin <username> --revoke   # refused for a superuser;
 
 # Create the initial site admin (run once on first boot)
 python manage.py ensure_site_admin
+
+# List active accounts that share an email address (read-only, 1.3+)
+python manage.py find_shared_email_accounts
+
+# Confirm an account's email address without a link (1.3+)
+python manage.py confirm_account_email <username>
 ```
 
 For Docker:

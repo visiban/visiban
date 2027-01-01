@@ -14,8 +14,7 @@ Every board mutation is appended to a durable, ordered feed. A consumer outside 
 
 See [the endpoint](#get-apiv1boardsidevents), [stability guarantees](#stability-and-versioning) (the last section), [what each reader sees](#fields-that-depend-on-who-is-reading).
 
-!!! info "Since 1.2"
-    The change feed is new in Visiban 1.2.
+*Since 1.2.*
 
 The feed completes, not replaces, the [WebSocket API](websockets.md): the socket reports a change *now*, the feed what happened while you were not listening. Both carry the same payloads, so one handler serves both.
 

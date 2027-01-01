@@ -381,11 +381,11 @@ class ActionSchemaDeclarationTests(TestCase):
 
     def test_resend_email_documents_200_detail(self):
         path = "/api/v1/auth/registration/resend-email/"
-        # dj-rest-auth's view answers 200; the bundled extension left the
-        # CreateAPIView default of 201 in the schema.
+        # The view answers 200, not the CreateAPIView default of 201.
         self.assertEqual(self._success_statuses("post", path), ["200"])
         self.assertTrue(self._request_schema("post", path)["$ref"].endswith("/ResendEmailVerificationRequest"))
-        resp = APIClient().post(path, {"email": "nobody-1783@example.com"}, format="json")
+        with self.settings(NOTIFICATION_EMAIL_ASYNC=False):
+            resp = APIClient().post(path, {"email": "nobody-1783@example.com"}, format="json")
         self.assertEqual(resp.status_code, 200)
         self._assert_matches("post", path, 200, resp.json())
 

@@ -1,0 +1,13 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}Sign out of Visiban?{% endblock head_title %}
+{% block content %}
+<h1>Sign out of Visiban?</h1>
+<p class="intro">You'll need to sign in again to use Visiban.</p>
+<form method="post" action="{% url 'account_logout' %}">
+  {% csrf_token %}
+  {{ redirect_field }}
+  <button class="btn btn-primary" type="submit">Sign out</button>
+</form>
+{% endblock content %}
+{% block back %}<a class="btn btn-quiet" href="{% app_url '/' %}">Cancel</a>{% endblock back %}

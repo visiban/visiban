@@ -11,7 +11,8 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 **Rich comments <span class="vb-version" title="Added in 1.3">1.3+</span>:** the comment box and **Edit** on your own comment use a rich editor.
 
 - Type `@` to mention someone, use **Insert link** (`http`, `https` or `mailto` only; a typed address stays text), and use **Insert image**, a paste or a drop onto the box for an image.
-- An image uploads at once and also appears under **Links and files**; the toast's **Undo** (one per image) removes the file and takes it out of the comment you are writing or editing. Other pasted or dropped files are added to **Links and files**.
+- A comment that holds Markdown the editor can't keep, such as a table you paste (from a spreadsheet or web page too), is written in a plain Markdown field instead ([details](card-descriptions.md#tables-and-other-markdown-the-toolbar-cant-edit)).
+- An image uploads at once and also appears under **Links and files**; the toast's **Undo** (one per image) removes the file and takes it out of the comment you are writing or editing. Other pasted or dropped files are added to **Links and files**. Text copied together with a picture of it, such as spreadsheet cells, is pasted as text and the picture is not uploaded.
 - While an image uploads, the box says "Uploading image…"; the image goes where you dropped it, and **Post** and **Save** wait until it finishes.
 - If an image's file is removed some other way while you edit, saving says "Images can only show a file attached to this card."; delete the image and save again.
 - Canceling an edit that added images asks "Discard the draft and its 2 images?" (with the count), as does closing the card, opening another card from the board, or emptying the box while an unposted comment holds images you added. **Keep editing** is the default (Escape too); **Discard** deletes those images.
@@ -22,6 +23,7 @@ After posting, the line above the box reads "Posted · You, just now" with a lin
 **Links and images in the description <span class="vb-version" title="Added in 1.3">1.3+</span>:** while you edit a description, the toolbar has **Insert link** and **Insert image** (hidden on the public demo; **Insert image** also when uploads are off). A link is `http`, `https` or `mailto`; a typed address stays text.
 
 - A pasted or dropped image uploads at once, appears under **Links and files** as "In description", and the toast's **Undo** removes the file and takes the image out of the draft. Other pasted or dropped files go to **Links and files**.
+- An image in the description follows the same rules as one in a comment: it shows only on its own card, and an imported board shows **File not included** where the import brought no file.
 - Deleting an image from the description asks "Also remove the file from Links and files?"; **Keep file** is the default (Escape keeps it). **Remove file** takes effect on **Save**: the file leaves the list, "Removed image" shows wherever else it is referenced, and the toast's **Undo** restores the file (not the image in the description).
 - **Cancel**, or a save that fails, keeps both the saved description and the file. Deleting a comment never removes its files.
 - Under an inline image the caption reads "&lt;name&gt; · also in Links and files · Rename" when you may edit the file; **Rename** changes the file's title.

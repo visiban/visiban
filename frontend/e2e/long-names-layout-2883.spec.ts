@@ -779,4 +779,70 @@ test('the rules a member reads in Board settings name the class and rollup field
   await dialog.getByRole('tab', { name: /^Rules/ }).click()
   await fitsAt(page, dialog.getByText(`Class of service: ${named(5)}`))
   await fitsAt(page, dialog.getByText(`Swimlane rollup: ${named(6)}`))
+  // The member's read-only column policy list names each column.
+  await fitsAt(page, dialog.getByRole('listitem').filter({ hasText: LONG }).first())
 })
+
+// The nav drawer and Settings were wrapped by the first #2883 passes and only pinned by their classes.
+for (const width of WIDTHS) {
+  test(`nav drawer boards, downstream board and group at ${width}px (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await routeAuth(page)
+    const group = { ...top, id: 5, name: named(5) }
+    const boards = [
+      { ...BOARD_LIST_ITEM, name: LONG, group: 5, group_name: group.name, is_starred: true },
+      { ...BOARD_LIST_ITEM, id: 777, name: named(7), group: 5, group_name: group.name, is_starred: false },
+    ]
+    await page.route('**/api/v1/auth/user/', (r) => r.fulfill({ json: PERSON }))
+    await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ json: { count: 2, next: null, previous: null, results: r.request().url().includes('starred=true') ? [boards[0]] : boards } }))
+    await page.route(/\/api\/v1\/groups\/(\?[^/]*)?$/, (r) => r.fulfill({ json: { count: 1, results: [group] } }))
+    await page.route('**/api/v1/boards/flows/', (r) => r.fulfill({ json: { links: [{ upstream: boards[0].id, downstream: 777 }] } }))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Main navigation' })
+    await drawer.getByRole('button', { name: new RegExp(`downstream board of ${LONG}`) }).first().click()
+    await expect(drawer.getByText(named(7)).first()).toBeVisible()
+    // The starred and grouped rows and the group row are all on screen too.
+    for (const name of [LONG, named(5)]) await expect(drawer.getByText(name, { exact: true }).first()).toBeVisible()
+    await fits(drawer)
+  })
+
+  test(`Settings profile name, access token and connected account at ${width}px (#2883)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await routeAuth(page)
+    const me = { ...BOARD_USER, display_name: LONG, username: named(9), email: `${LONG}@example.com` }
+    await page.route(/\/api\/v1\/auth\/(user|me)\/$/, (r) => r.fulfill({ json: me }))
+    await page.route('**/api/v1/auth/providers/', (r) => r.fulfill({ json: { google: true, github: false, gitlab: false, oidc: false, oidc_name: null } }))
+    await page.route('**/api/v1/auth/me/connected-accounts/', (r) => r.fulfill({ json: [{ provider: 'google', connected: true, email: me.email, connected_at: '2026-12-01T00:00:00Z' }] }))
+    const token = { id: 1, name: LONG, prefix: 'vbn_0000', scopes: ['read'], created_at: '2026-12-01T00:00:00Z', last_used_at: null, expires_at: null }
+    await page.route('**/api/v1/auth/tokens/', (r) => r.fulfill({ json: [token] }))
+    await page.route('**/api/v1/auth/tokens/policy/', (r) => r.fulfill({ json: { max_lifetime_days: null, default_lifetime_days: null, hard_max_lifetime_days: 365, max_tokens: 10 } }))
+    await page.goto('/settings')
+    await fits(page.getByText(`@${named(9)}`).locator('..'))
+    await page.goto('/settings?tab=security')
+    await fits(page.getByTestId('connected-account-google'))
+    await page.goto('/settings?tab=access-tokens')
+    await fits(page.getByTestId('token-row-1'))
+    await page.getByRole('button', { name: `Revoke ${LONG}` }).click()
+    await expect(page.getByTestId('confirm-revoke-1')).toBeVisible()
+    await fits(page.locator('#main-content'))
+  })
+}
+
+for (const width of WIDTHS) {
+  test(`filter bar menu rows at ${width}px (#2883)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, { ...ADMIN, custom_field_definitions: [def()] })
+    await expect(page.getByText(CARD.title).first()).toBeVisible()
+    await page.keyboard.press('f')
+    const add = page.getByRole('search', { name: 'Board filters' }).getByRole('button', { name: '+ Custom fields' })
+    await add.scrollIntoViewIfNeeded()
+    // A menu closes when its panel scrolls, so the scroll settles before the click.
+    await add.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await add.click()
+    const box = page.getByRole('checkbox', { name: LONG })
+    await expect(box).toBeVisible()
+    await fits(page.locator('label').filter({ has: box }))
+  })
+}

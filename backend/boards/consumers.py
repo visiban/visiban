@@ -66,7 +66,7 @@ ACCESS_RECHECK_SECONDS = 5
 # ACCESS_RECHECK_JITTER_SECONDS (about 7 s) after its last successful check.
 ACCESS_RECHECK_JITTER_SECONDS = 2
 
-# Close codes for a frame-path access re-check (docs/api/websockets.md). 4003
+# Close codes for a frame-path access re-check (docs/api/websocket-connecting.md). 4003
 # means the check completed and found no access: the client treats it as final.
 # 4503 means the check itself raised, a database outage for example: the
 # client reconnects (the web app after its fixed 3 s reconnect delay;

@@ -1,0 +1,14 @@
+{% load allauth %}
+<div class="field{% if attrs.type == 'checkbox' or attrs.type == 'radio' %} check{% endif %}">
+  {% if attrs.errors %}<div class="field-error" id="{{ attrs.id }}_error">{{ attrs.errors }}</div>{% endif %}
+  {% if attrs.type == "checkbox" or attrs.type == "radio" %}
+    <label for="{{ attrs.id }}"><input type="{{ attrs.type }}" id="{{ attrs.id }}"{% if attrs.name %} name="{{ attrs.name }}"{% endif %}{% if attrs.value is not None %} value="{{ attrs.value }}"{% endif %}{% if attrs.checked %} checked{% endif %}{% if attrs.required %} required{% endif %}{% if attrs.disabled %} disabled{% endif %}>{% slot label %}{% endslot %}</label>
+  {% elif attrs.type == "textarea" %}
+    <label for="{{ attrs.id }}">{% slot label %}{% endslot %}</label>
+    <textarea id="{{ attrs.id }}"{% if attrs.name %} name="{{ attrs.name }}"{% endif %}{% if attrs.rows %} rows="{{ attrs.rows }}"{% endif %}{% if attrs.required %} required{% endif %}{% if attrs.disabled %} disabled{% endif %}{% if attrs.readonly %} readonly{% endif %}>{% slot value %}{% endslot %}</textarea>
+  {% else %}
+    <label for="{{ attrs.id }}">{% slot label %}{% endslot %}</label>
+    <input type="{{ attrs.type }}" id="{{ attrs.id }}"{% if attrs.name %} name="{{ attrs.name }}"{% endif %}{% if attrs.autocomplete %} autocomplete="{{ attrs.autocomplete }}"{% endif %}{% if attrs.type != "password" and attrs.value is not None %} value="{{ attrs.value }}"{% endif %}{% if attrs.required %} required{% endif %}{% if attrs.disabled %} disabled{% endif %}{% if attrs.readonly %} readonly{% endif %}>
+  {% endif %}
+  {% if slots.help_text %}<div class="help">{% slot help_text %}{% endslot %}</div>{% endif %}
+</div>

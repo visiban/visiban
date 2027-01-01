@@ -328,14 +328,22 @@ describe('BoardView — first-meet tips wiring (#3201)', () => {
   })
 
   it('a card-menu move between a stage\'s steps retires the sub-columns tip; a move to another column does not', async () => {
+    // One card moves through onMoveCard (#3664); its bulk twin is the next test.
     renderBoard('member')
-    mockMoveCards.mockResolvedValueOnce({ done: [{ ...CARD, gates_passed: 1 }], held: [], failureMessage: null })
     await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500], action: 'move', value: 'stop:11:1' } })) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))
     mockDismiss.mockClear()
-    mockMoveCards.mockResolvedValueOnce({ done: [{ ...CARD, column: 12 }], held: [], failureMessage: null })
     await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500], action: 'move', value: 12 } })) })
     expect(mockDismiss).not.toHaveBeenCalled()
+    expect(mockMoveCards).not.toHaveBeenCalled()
+  })
+
+  it('a card-menu move of several cards between a stage\'s steps retires it too', async () => {
+    const other = { ...CARD, id: 501 } as Card
+    renderBoard('member', { cards: [CARD, other] })
+    mockMoveCards.mockResolvedValueOnce({ done: [CARD, other].map((c) => ({ ...c, gates_passed: 1 })), held: [], failureMessage: null })
+    await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500, 501], action: 'move', value: 'stop:11:1' } })) })
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_sub_columns'))
   })
 
   it('a move between a stage\'s steps through onMoveCard retires the tip; a same-column reorder without a step does not', async () => {
@@ -402,11 +410,12 @@ describe('BoardView — using tracks or entry requirements retires their tip (#3
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
   })
 
-  it('a card-menu move into a column with entry requirements retires it too', async () => {
-    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards: [{ ...CARD, column: 10 } as Card] }) })
+  it.each([[[500]], [[500, 501]]])('a card-menu move into a column with entry requirements retires it too (cards %j)', async (cardIds) => {
+    const cards = cardIds.map((id) => ({ ...CARD, id, column: 10 }) as Card)
+    mockBoardContextValue = defaultContext({ board: makeBoard({ columns: [...COLUMNS, ENTRY], current_user_role: 'member', cards }) })
     render(<BoardView currentUser={member()} />)
-    mockMoveCards.mockResolvedValueOnce({ done: [{ ...CARD, column: 13 }], held: [], failureMessage: null })
-    await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [500], action: 'move', value: 13 } })) })
+    mockMoveCards.mockResolvedValueOnce({ done: cards.map((c) => ({ ...c, column: 13 })), held: [], failureMessage: null })
+    await act(async () => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds, action: 'move', value: 13 } })) })
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_entry_requirements'))
   })
 })

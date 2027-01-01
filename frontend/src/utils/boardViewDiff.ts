@@ -35,7 +35,7 @@ export function linkedView(params: URLSearchParams, location: { key?: string }):
   return { sort: params.has(LANE_SORT_PARAMS.key), filters: hasFilterParams(params), quick: parseShowChips(params.get("show")).length > 0 };
 }
 
-export type BoardViewReasonKind = "sort" | "filters" | "saved" | "lanes" | "quick" | "stale" | "count";
+export type BoardViewReasonKind = "sort" | "filters" | "saved" | "lanes" | "quick" | "stale" | "unmet" | "count";
 
 export interface BoardViewReason {
   kind: BoardViewReasonKind;
@@ -69,6 +69,8 @@ interface Args {
   savedFilter?: { name: string; changed: boolean } | null;
   quickFilters: readonly ShowChipFilter[];
   staleColumnName?: string | null;
+  /** The column of the unmet-entry quick filter (#3652). */
+  unmetColumnName?: string | null;
   /** Phones only: the desktop shows this count beside Filters. */
   phoneCount?: { shown: number; total: number } | null;
   linked?: LinkedView;
@@ -77,7 +79,7 @@ interface Args {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Null when this viewer sees the board as everyone does. */
-export function describeBoardView({ sort, sortOptions, frozenTime = null, filters, savedFilter = null, quickFilters, staleColumnName = null, phoneCount = null, linked = NOT_LINKED }: Args): BoardViewDiff | null {
+export function describeBoardView({ sort, sortOptions, frozenTime = null, filters, savedFilter = null, quickFilters, staleColumnName = null, unmetColumnName = null, phoneCount = null, linked = NOT_LINKED }: Args): BoardViewDiff | null {
   const reasons: BoardViewReason[] = [];
   const phrase = sort ? laneSortPhrase(sort, sortOptions) : "";
   if (phrase) reasons.push({ kind: "sort", text: `sorted by ${phrase}${frozenTime ? `, order from ${frozenTime}` : ""}` });
@@ -94,6 +96,7 @@ export function describeBoardView({ sort, sortOptions, frozenTime = null, filter
     reasons.push({ kind: "quick", text: quickFilters.length <= 2 ? quickFilters.map((k) => SHOW_CHIP_LABEL[k]).join(", ") : `${quickFilters.length} quick filters` });
   }
   if (staleColumnName) reasons.push({ kind: "stale", text: `Stale in ${staleColumnName}`, name: staleColumnName });
+  if (unmetColumnName) reasons.push({ kind: "unmet", text: `Unmet entry in ${unmetColumnName}`, name: unmetColumnName });
   if (reasons.length === 0) return null;
 
   const spoken = reasons.map((r) => r.text).join(", ");
@@ -103,7 +106,7 @@ export function describeBoardView({ sort, sortOptions, frozenTime = null, filter
   if (phoneCount && cardFilters > 0) reasons.push({ kind: "count", text: `${phoneCount.shown} of ${plural(phoneCount.total, "card")}` });
 
   const sorted = has("sort");
-  const cleared = cardFilters + laneRules + quickFilters.length + (staleColumnName ? 1 : 0);
+  const cleared = cardFilters + laneRules + quickFilters.length + (staleColumnName ? 1 : 0) + (unmetColumnName ? 1 : 0);
   return {
     reasons,
     fromLink,

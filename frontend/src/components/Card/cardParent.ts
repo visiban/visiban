@@ -35,7 +35,7 @@ export function candidateDisabledReason(c: ParentCandidate): string | null {
 }
 
 /**
- * The link write's 400 codes as copy (docs/api/cards.md § Parent and
+ * The link write's 400 codes as copy (docs/api/card-relations.md § Parent and
  * children). The picker filters out what it can, so these are the backstop
  * for a concurrent change. Branch on `code`, never on `detail`.
  */

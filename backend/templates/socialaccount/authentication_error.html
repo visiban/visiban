@@ -1,0 +1,15 @@
+{% extends "allauth/layouts/base.html" %}
+{% load visiban_pages %}
+{% block head_title %}{% if not user.is_authenticated %}Couldn't sign you in{% elif auth_error.provider.name %}Couldn't finish with {{ auth_error.provider.name }}{% else %}Couldn't finish connecting{% endif %}{% endblock head_title %}
+{% block mark %}<span class="mark mark-danger" aria-hidden="true">!</span>{% endblock mark %}
+{% block content %}
+{% comment %}The error code and exception allauth passes are never shown.{% endcomment %}
+{% if user.is_authenticated %}
+  <h1>{% if auth_error.provider.name %}Couldn't finish with {{ auth_error.provider.name }}{% else %}Couldn't finish connecting{% endif %}</h1>
+  <p class="intro">You're still signed in, and nothing changed. Try again from Settings. If it keeps happening, ask your admin.</p>
+{% else %}
+  <h1>Couldn't sign you in</h1>
+  <p class="intro">The sign-in with {{ auth_error.provider.name|default:"the provider" }} didn't finish, or it took too long and expired. Go back and try again, or choose another way to sign in. If it keeps happening, ask your admin.</p>
+{% endif %}
+{% endblock content %}
+{% block back %}{% include "allauth/visiban/back.html" with kind="btn-primary" %}{% endblock back %}

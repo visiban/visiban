@@ -20,7 +20,7 @@ third to a half of the step. #1807 attributed the rest: mostly the per-value
 client-side binding of large prefetch ``IN`` lists in Python, and extra
 garbage collection, which is inferred to come from that binding.
 The query count and SQL did not change, so only a latency measurement can see this.
-See ``docs/development/nightly-load-test.md``.
+See ``docs/development/nightly-load-test-history.md``.
 
 Django fixed this upstream in 6.1 (commit 994fa77). The fix stops inheriting from
 the Python loader. It instead wraps whatever loader psycopg registered by default

@@ -124,3 +124,26 @@ for (const width of [390, 320]) {
     }
   })
 }
+
+// #3482 — the two cosmetic leftovers: the wrapped pill's alignment and the section header on phones.
+test('the wrapped status pill lines up with the identity text at 768px (#3482)', async ({ page }) => {
+  await openUsers(page, 768)
+  const items = page.getByRole('list', { name: 'Users' }).locator(':scope > li')
+  for (const li of await items.all()) {
+    const email = (await li.locator('span[title*="@"]').boundingBox())!
+    const pill = (await li.locator('[data-tone]').boundingBox())!
+    // The row has wrapped (the pill is below the email), and the two share a left edge.
+    expect(pill.y).toBeGreaterThanOrEqual(email.y + email.height)
+    expect(Math.abs(pill.x - email.x)).toBeLessThanOrEqual(1)
+  }
+})
+
+test('the Users header buttons drop below the description at 320px (#3482)', async ({ page }) => {
+  await openUsers(page, 320)
+  const description = (await page.getByText('Add people, change roles, and deactivate accounts.').boundingBox())!
+  for (const name of ['Add user', 'Invite people']) {
+    const button = (await page.getByRole('button', { name }).boundingBox())!
+    expect(button.y, name).toBeGreaterThanOrEqual(description.y + description.height)
+  }
+  expect(description.width).toBeGreaterThanOrEqual(192)
+})

@@ -48,10 +48,16 @@ file() { if [ -e "$ST/$1" ]; then cat "$ST/$1"; else echo '[]'; fi; }
 case "$1" in
   */repository/branches/release%2F9.8) cat "$ST/branch.json" ;;
   */repository/tags/v9.8.1) cat "$ST/tag.json" ;;
+  */repository/tags/v9.8.2) cat "$ST/new_tag.json" ;;
+  */resource_label_events*) file label_events.json ;;
   *"iids[]="*) python3 - "$1" "$ST" <<'PY'
 import json, re, sys
 known = lambda f: set(open(f"{sys.argv[2]}/{f}").read().split())
-print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "title": f"title of {n}"}
+try:
+    closed = {str(i["iid"]): {k: i.get(k) for k in ("state", "closed_at")} for i in json.load(open(f"{sys.argv[2]}/issues_security.json"))}
+except OSError:
+    closed = {}
+print(json.dumps([{"iid": int(n), "confidential": n in known("confidential"), "title": f"title of {n}", **closed.get(n, {})}
                   for n in re.findall(r"iids\[\]=(\d+)", sys.argv[1]) if n not in known("unknown")]))
 PY
     ;;
@@ -149,7 +155,7 @@ git init -q "$SRC"; git -C "$SRC" symbolic-ref HEAD refs/heads/main
   printf '%s\n' 'export const versions = [' "  { slug: 'v9.9', label: 'v9.9', tag: 'v9.9.0' }," \
     "  { slug: 'v9.8', label: 'v9.8', tag: 'v9.8.0' }," ']' > docs-site/docs-versions.mjs
 )
-g add -A; g commit -qm "chore: release v9.8.1"
+echo '{}' > "$SRC/scripts/patch-records.json"; g add -A; g commit -qm "chore: release v9.8.1"
 for t in v9.8.0 v9.8.1 v9.8.2-rc.1 v9.7.0-rc.1; do g tag "$t"; done
 g branch release/9.8
 echo one > "$SRC/one"; echo "Closes a hole (#101)" > "$SRC/changelog.d/101.security.md"
@@ -173,6 +179,7 @@ new() { # a fresh origin, clone and stub state
   git clone -q "$W/origin.git" "$W/repo"; R="$W/repo"
   git -C "$R" config user.email t@t; git -C "$R" config user.name t; git -C "$R" config commit.gpgsign false
   : > "$ST/calls"; echo 102 105 > "$ST/confidential"; echo 103 > "$ST/unknown"
+  echo '{"created_at":null}' > "$ST/new_tag.json"  # as GitLab answers for a lightweight tag
   BASE="$(g rev-parse 'v9.8.1^{commit}')"
   branch_json true false false
   echo "{\"name\":\"v9.8.1\",\"protected\":true,\"commit\":{\"id\":\"$BASE\"}}" > "$ST/tag.json"
@@ -496,10 +503,24 @@ tool candidates 9.8; ok "candidates stops when git cannot read the remote" faile
 
 new; echo "$labeled" > "$ST/issues_security.json"
 g checkout -q -b side origin/release/9.8; g cherry-pick -x "$FIX" >/dev/null; g push -q origin side:release/9.8
-tool candidates 9.8; ok "a cherry-pick is on the line" says "cherry-pick trailer"
+tool candidates 9.8 --all; ok "a cherry-pick is on the line" says "cherry-pick trailer"
+tool candidates 9.8; ok "so it is counted and not listed" says "1 more are on the line already"
+ok "and --all is named" says "--all lists those too"; ok "with no row" silent "- #101"
 new; patch; tool tag-jobs
 ok "tag-jobs names a job that differs from main" says "differ from main (1): github-release"
 ok "and a safeguard that the line lacks" says "missing here: github-release: --verify-tag"
+new; patch; mkdir -p "$R/backend"
+echo 'a==1.0' > "$R/backend/requirements.lock"; echo a > "$R/backend/requirements.txt"
+pins() { echo "{\"packages\":{\"node_modules/s\":{\"version\":\"$1\"},\"node_modules/@playwright/test\":{\"version\":\"1.2.3\",\"dev\":true}}}"; }
+pins 1.0.0 > "$R/frontend/package-lock.json"; echo '  image: mcr.microsoft.com/playwright:v1.2.3-noble' >> "$R/.gitlab-ci.yml"
+g add -A; g commit -qm locks; g tag locks; pins 1.1.0 > "$R/frontend/package-lock.json"
+tool lock-changes locks
+ok "lock-changes reports both lock files" says "compatible (0)"
+ok "with the frontend's shipped packages" says "  s 1.0.0 -> 1.1.0"
+sed 's/playwright:v1.2.3/playwright:v1.2.4/' "$R/.gitlab-ci.yml" > "$TMP/ci-pw"; cp "$TMP/ci-pw" "$R/.gitlab-ci.yml"
+tool lock-changes locks
+ok "lock-changes refuses a Playwright that does not match the CI image" failed
+ok "and prints no report" silent "frontend, shipped"
 new; echo "$labeled" > "$ST/issues_security.json"
 g checkout -q -b hand origin/release/9.8; echo other > "$R/x"; g add -A; g commit -qm "fix: by hand (#101)"; g push -q origin hand:release/9.8
 tool candidates 9.8; ok "a hand-made backport cannot be judged; it is not called done" says "with no cherry-pick trailer or equal patch"
@@ -511,6 +532,186 @@ g push -q origin later:main; tool candidates 9.8
 ok "a security-labeled issue with only a test commit cannot be judged" says "so the fix may name no issue"
 ok "it is listed as cannot tell" grep -q '#110' <<<"$(sed -n '/^## cannot tell/,/^## open/p' <<<"$OUT")"
 ok "and is not in a group that may be left out" silent "- #110 title of 110  ["
+g checkout -q -b part origin/release/9.8; echo part > "$R/part"; g add -A
+g commit -qm "test: a part" -m "(cherry picked from commit $(g rev-parse later), one part)"; g push -q origin part:release/9.8
+tool candidates 9.8; ok "the earlier reason stays with it" says "so the fix may name no issue. A cherry-pick trailer names it with a restriction"
+
+# ─── What earlier patches had and passed over ────────────────────────────────
+# Dates far ahead, so that v9.8.2 is newer than the fixture's main and older than what follows it.
+dated() { local d="$1"; shift; GIT_AUTHOR_DATE="2000-01-01T00:00:00Z" GIT_COMMITTER_DATE="${d}T00:00:00Z" g "$@"; }
+released() { # <entry...>  — v9.8.2 with these release notes, on what is checked out
+  local e; { echo '## [9.8.2] — 2099-01-01'; echo; echo "### ${HEADING:-Security}"; for e; do echo "- $e"; done; echo; } > "$W/notes"
+  awk -v f="$W/notes" '/^## \[9.8.1\]/{while ((getline l < f) > 0) print l} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"
+  g add -A; dated 2099-01-01 commit -qm "chore: release v9.8.2"; g tag v9.8.2; g push -q origin v9.8.2 "HEAD:refs/heads/release/9.8"; g checkout -q main
+}
+on_line() { g checkout -q -B cut v9.8.1; }
+later() { # <message> [file]  — on main after v9.8.2
+  g checkout -q -B later origin/main; mkdir -p "$(dirname "$R/${2:-later}")"; echo "$1" >> "$R/${2:-later}"; g add -A
+  dated 2099-02-01 commit -qm "$1"; g push -q origin later:main; g checkout -q main
+}
+merged_later() { # <message>  — written before v9.8.2 was cut, merged after it
+  g checkout -q -B side origin/main; echo x > "$R/side"; g add -A; dated 2001-01-01 commit -qm "$1"
+  g checkout -q -B later origin/main; dated 2099-02-01 merge -q --no-ff -m "merge" side; g push -q origin later:main; g checkout -q main
+}
+raw_record() { g checkout -q -B record origin/main; echo "$1" > "$R/scripts/patch-records.json"; g add -A; dated 2099-01-02 commit -qm "record"
+  g push -q origin record:main; g checkout -q main; }
+record() { raw_record "{\"9.8\": {\"patch\": \"$1\", \"main\": \"$2\"}}"; }
+closed() { echo "[{\"iid\":$1,\"state\":\"closed\",\"closed_at\":\"$2\"${3:-}}]" > "$ST/issues_security.json"; }
+row() { grep -q -- "^- $1\( \|\$\)" <<<"$OUT"; }
+no_row() { ! row "$1"; }
+field() { # <id> <field> <JSON value>  — in the --json output
+  python3 -c 'import json, sys
+r = [r for r in json.loads(sys.argv[1])["candidates"] if r["id"] == sys.argv[2]]
+sys.exit(not (len(r) == 1 and r[0][sys.argv[3]] == json.loads(sys.argv[4])))' "$OUT" "$@"; }
+
+# The line's own release notes, without any record.
+new; closed 101 2999-01-01; on_line; released "Holes are shut (#101)" "A fix without a number" "Drags again (#107)" "A file is gone, for CVE-2026-0001"; BEFORE="$(refs)"; tool candidates 9.8
+ok "notes: the list works" worked
+ok "notes: a security issue that they name is not listed" no_row "#101"
+ok "notes: nor a bug fix that they name" no_row "#107"
+ok "notes: nor a fragment without a number whose text they have" no_row changelog.d/plain.security.md
+ok "notes: nor an advisory that they name" no_row CVE-2026-0001
+ok "notes: they are counted" says "4 more are on the line already, by its release notes"
+ok "notes: what they do not name is listed" row changelog.d/loose.fixed.md
+ok "notes: and that there is no record is said" says "There is no record of what an earlier patch of 9.8 was judged against"
+ok "notes: nothing is written" no_writes
+tool candidates 9.8 --all; ok "notes: --all lists them" row "#101"
+ok "notes: with the reason" says "the 9.8.2 release notes have it"
+ok "notes: also the bug fix" says "- #107 title of 107  [on the line]"
+echo '[{"iid":101,"state":"opened"}]' > "$ST/issues_open.json"; tool candidates 9.8; rm "$ST/issues_open.json"
+ok "notes: an open issue is listed all the same" row "#101"
+later "fix: more of it (#107)"; tool candidates 9.8
+ok "notes: a later commit on main brings an issue back" row "#107"
+merged_later "fix: the rest (#101)"; tool candidates 9.8
+ok "notes: so does one that was written before the release and merged after it" row "#101"
+ok "notes: and why is said" says "The 9.8.2 release notes have it, but a commit came to main later"
+new; on_line; echo x > "$R/x"; g add -A; g commit -qm "fix: a part" -m "(cherry picked from commit $FIX, the import part only)"
+released "Holes are shut (#101)"; tool candidates 9.8
+ok "notes: a trailer for a part outweighs them" row "#101"; ok "notes: as cannot tell" says "only a part of it may be on the line"
+new; on_line; echo x > "$R/x"; g add -A; g commit -qm "fix: by hand (#101)"; g revert --no-edit HEAD >/dev/null; released "Holes are shut (#101)"
+tool candidates 9.8; ok "notes: so does a revert on the line" row "#101"
+new; on_line; echo "Reworded" > "$R/changelog.d/101.security.md"; echo x > "$R/changelog.d/107.fixed.md"; g add -A; g commit -qm "fix: by hand"
+g rm -q changelog.d/107.fixed.md; g commit -qm "withdraw it"; g rm -q changelog.d/101.security.md; released "Reworded again"; tool candidates 9.8
+ok "notes: the fragment they were made from names the issue" no_row "#101"
+ok "notes: a fragment that was withdrawn does not" row "#107"
+
+new; on_line; released "Something else, and the rest is tracked in #107"; tool candidates 9.8
+ok "notes: an issue that they only mention is listed" row "#107"
+new; on_line; released "Part of it is gone, the rest (#107) comes later"; tool candidates 9.8
+ok "notes: also one in parentheses before the end of an entry" row "#107"
+new; on_line; released "**Drags again** (#107). What you may notice: nothing"; tool candidates 9.8
+ok "notes: a number after the bold title of an entry counts" no_row "#107"
+new; on_line; released "The image still has CVE-2026-0001, which has no fix yet"; tool candidates 9.8
+ok "notes: an advisory that they call unfixed is listed" row CVE-2026-0001
+new; on_line; HEADING=Fixed released "An error is gone (#101)" "Drags again (#107)"; tool candidates 9.8
+ok "notes: a security fix that they name only as an ordinary one is listed" row "#101"
+ok "notes: with the reason" says "but not as a security fix, which it is on main"
+ok "notes: an ordinary fix is not" no_row "#107"
+
+new; JUDGED="$(g rev-parse origin/main)"; g checkout -q -B later origin/main; dated 2050-01-01 commit -q --allow-empty -m "fix: more of it (#107)"
+g push -q origin later:main; on_line; released "Drags again (#107)"; tool candidates 9.8
+ok "notes: without a record, what came to main before the release counts as in it" no_row "#107"
+record 9.8.2 "$JUDGED"; tool candidates 9.8
+ok "notes: with one, a commit that came after the judging brings the issue back" row "#107"
+
+# What the notes name is not new, but they do not prove that all of it came along.
+new; closed 101 2000-01-01; on_line; released "Closes a hole (#101)" "Another text (#107)"; tool candidates 9.8
+ok "check: the same security text and an issue closed before the release need no check" silent "Check these"
+new; closed 101 2000-01-01; on_line; released "Closes a part of a hole (#101)"; tool candidates 9.8
+ok "check: an issue whose security text on main differs is not listed" no_row "#101"
+ok "check: but named" says "a part of what main has: #101 (the security text on main differs from the release notes)"
+ok "check: on one line" [ "$(grep -c '#101' <<<"$OUT")" -eq 1 ]
+tool candidates 9.8 --json; ok "check: also in --json" field "#101" check '["the security text on main differs from the release notes"]'
+new; closed 101 2999-01-01; on_line; released "Closes a hole (#101)"; tool candidates 9.8
+ok "check: an issue closed after the release is not listed" no_row "#101"
+ok "check: but named, with that reason" says "a part of what main has: #101 (closed after the release)"
+echo 101 > "$ST/confidential"; tool candidates 9.8; ok "check: a confidential one by number only" silent "title of 101"
+
+# Dependency fixes are judged by the versions in the lock files at the release tag.
+bump() { # <message> <lock line> [file]  — on main after v9.8.2
+  g checkout -q -B later origin/main; mkdir -p "$R/backend"; echo "$2" > "$R/backend/requirements.lock"
+  [ -z "${3:-}" ] || { mkdir -p "$(dirname "$R/$3")"; echo '{"packages":{"node_modules/p":{"version":"1.0.0"}}}' > "$R/$3"; }
+  g add -A; dated 2099-02-01 commit -qm "$1"; g push -q origin later:main; g checkout -q main
+}
+new; on_line; mkdir -p "$R/backend"; echo 'a==1.2.1' > "$R/backend/requirements.lock"; released "Something else"
+bump "chore: a lock" "a==1.0"
+bump "fix(deps): a, CVE-2026-1001" "a==1.2.0"; bump "fix(deps): a, CVE-2026-1002" "a==1.2.1"
+bump "fix(deps): a, CVE-2026-1003" "a==1.3"; bump "fix(deps): a, CVE-2026-1004" "a==1.2.0" src/app.py
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1008" "a==1.1"
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1005" "a==1.2.0" frontend/package-lock.json
+bump "chore: back" "a==1.0"; bump "fix(deps): a, CVE-2026-1006" "a==1.2.0" sdk/package-lock.json
+bump "fix(deps): a, CVE-2026-1007" "a @ git+https://x.invalid/a"; tool candidates 9.8
+ok "versions: a newer one on the line counts as the fix" no_row CVE-2026-1001
+ok "versions: so does an equal one" no_row CVE-2026-1002
+ok "versions: an older one does not" row CVE-2026-1003
+ok "versions: with both versions" says "The release has a 1.2.1, and main 1.3"
+ok "versions: a newer minor version that main does not have now is listed" row CVE-2026-1008
+ok "versions: a commit that changes other shipped files is listed" row CVE-2026-1004
+ok "versions: with what is there and what else it changes" says "v9.8.2 has these dependency versions or newer ones, and the commit also changes src/app.py"
+ok "versions: so is one with a lock file that the release lacks" row CVE-2026-1005
+ok "versions: a part of the project that the release does not have needs nothing" no_row CVE-2026-1006
+ok "versions: a lock file that cannot be read is listed" row CVE-2026-1007
+ok "versions: with the reason" says "Versions could not be compared: backend/requirements.lock has a line that is not a pinned version"
+tool candidates 9.8 --all; ok "versions: --all gives them as the reason" says "v9.8.2 has these dependency versions or newer ones"
+
+# With a record, on a line whose notes name none of the candidates.
+recorded() { new; on_line; released "Something else"; g fetch -q origin; JUDGED="$(g rev-parse origin/main)"; record 9.8.2 "$JUDGED"; }
+recorded; echo '[{"iid":109,"state":"opened"}]' > "$ST/issues_open.json"; tool candidates 9.8
+ok "record: the list works" worked
+for id in "#101" "#107" changelog.d/plain.security.md changelog.d/loose.fixed.md CVE-2026-0001; do ok "record: $id was passed over" no_row "$id"; done
+ok "record: an open security issue is listed" row "#109"
+ok "record: what is left out is counted by kind" says "for 5 security candidate(s) and 3 bug fix(es), which earlier patches passed over"
+ok "record: the list counts what it shows" says "1 security candidate(s), 0 bug fix(es)."
+tool candidates 9.8 --all; ok "record: --all lists it" says "- #101 title of 101 (passed over)"
+ok "record: bug fixes too" says "- #107 title of 107 (passed over)"
+tool candidates 9.8 --json; ok "record: --json has a passed over row" field "#101" passed_over true
+ok "record: and an open one, which is not" field "#109" passed_over false
+later "docs: mention it (#107)"; merged_later "fix: the rest (#101)"; tool candidates 9.8
+ok "record: a new commit that names an old issue brings it back" row "#107"
+ok "record: also one written before the judged commit and merged after it" row "#101"
+ok "record: and nothing else" no_row changelog.d/loose.fixed.md
+ok "record: with the commit that did it" says "fix: the rest (#101)"
+tool candidates 9.8 --json; ok "record: which --json calls new" field "#101" new true
+recorded; closed 101 2999-01-01; tool candidates 9.8; ok "record: a security issue closed since then is listed" row "#101"
+closed 101 2000-01-01; TODAY="$(g log -1 --format=%cI "$BASE" | cut -c1-10)"
+closed 104 "$TODAY"; tool candidates 9.8; ok "record: a closed security issue that no commit dates is listed" row "#104"
+closed 101 "$TODAY"; echo '[{"action":"add","created_at":"2000-01-01","label":{"name":"security"}}]' > "$ST/label_events.json"
+tool candidates 9.8; ok "record: a label from before does not make an issue new" no_row "#101"
+echo '[{"action":"add","created_at":"2999-01-01","label":{"name":"security"}}]' > "$ST/label_events.json"
+tool candidates 9.8; ok "record: a security label put on since then does" row "#101"
+closed 101 "$TODAY" ',"updated_at":"2000-01-01"'; : > "$ST/calls"; tool candidates 9.8
+ok "record: an issue not touched since then is not asked about" [ "$(grep -c resource_label_events "$ST/calls")" -eq 0 ]
+echo '[{"iid":107,"state":"opened"},{"iid":109,"state":"opened"}]' > "$ST/issues_open.json"; tool candidates 9.8 --json
+ok "record: a fix passed over is new once its open issue gets the label" field "#107" new true
+ok "record: an open issue without a commit is not" field "#109" new false; rm "$ST/issues_open.json"
+echo "[{\"iid\":9,\"merge_commit_sha\":\"$JUDGED\",\"description\":\"\"}]" > "$ST/mrs_labeled.json"; tool candidates 9.8
+ok "record: a labeled merge request is judged by the label too" row "!9"
+rm "$ST/mrs_labeled.json" "$ST/issues_security.json"
+entry() { g checkout -q -B later origin/main; awk -v e="$1" '/^---/{print "### Security\n- " e "\n"} {print}' "$R/CHANGELOG.md" > "$W/c"
+  cp "$W/c" "$R/CHANGELOG.md"; dated 2099-02-01 commit -qam "notes"; g push -q origin later:main; g checkout -q main; }
+entry "Closes a hole (#101)"; tool candidates 9.8; ok "record: a judged fragment that became an entry is not new" no_row "#101"
+entry "Another hole (#107)"; tool candidates 9.8; ok "record: a new Security entry is" row "#107"
+recorded; record 9.8.1 "$BASE"; tool candidates 9.8; ok "record: an earlier patch's record leaves the later one's items in" row "#101"
+ok "record: which is said" says "There is no record of v9.8.2 yet"
+OTHER="$(g rev-parse 'v9.8.2^{commit}')"; later "after the tag"; AFTER="$(g rev-parse origin/main)"
+bad_record() { # <description> <expected text>
+  tool candidates 9.8; ok "record: $1 stops the run" failed; ok "record: $1 is named" says "$2"; ok "record: $1 gives no list" silent "## "
+}
+raw_record 'oops'; bad_record "a file that is not JSON" "is not JSON"
+raw_record "{\"9.8\": {\"patch\": \"9.8.2\", \"main\": \"${JUDGED:0:12}\"}}"; bad_record "a short SHA" "is malformed"
+raw_record "{\"9.7\": {\"patch\": \"9.8.2\", \"main\": \"$JUDGED\"}}"; bad_record "a mistake in another line's record" "is malformed"
+record 9.8.2 "$OTHER"; bad_record "a commit that is not on main" "is not on main"
+record 9.8.2 "$(printf 'a%.0s' {1..40})"; bad_record "a commit that does not exist" "is not on main"
+record 9.8.2 "$AFTER"; bad_record "a commit newer than the patch" "cannot have been judged against it"
+record 9.8.3 "$JUDGED"; bad_record "a patch that is not released" "the last stable tag of 9.8 is v9.8.2"
+
+# A row shows the commits that look like the fix and counts the rest.
+new; later "docs: write about it (#101)" docs/x.md; later "test: cover it (#101)" backend/tests/test_x.py; tool candidates 9.8
+ok "a row shows its fix" says "fix: close a hole (#101)"; ok "not what only mentions the issue" silent "docs: write about it"
+ok "which it counts" says "and 2 more commit(s) that only mention it"
+tool candidates 9.8 --all; ok "--all shows every commit" says "docs: write about it (#101)"
+closed 110 2999-01-01; later "docs: only this (#110)" docs/x.md; tool candidates 9.8
+ok "a row where none looks like the fix shows them all" says "docs: only this (#110)"
 
 # ─── Status: which stage comes next ──────────────────────────────────────────
 status_is() { # <description> <stage>  — and it writes nothing, not even a fetch
@@ -599,13 +800,34 @@ tagged v9.8.2 failed success; status_is "a publish job that failed" tag-failed
 tagged v9.8.2 success success; status_is "no GitLab Release" release
 finished v9.8.2; status_is "published, not ported" docs
 ok "of the patch just tagged, although its branch is still there" says "previous: v9.8.2"
-echo '[]' > "$ST/tag_pipelines.json"; line --status; ok "status: a tag with no pipeline stops it" says "lists no tag pipeline"
-ok "with no stage (tag)" silent "stage: "
+# GitLab makes the pipeline a moment after the tag.
+ago() { python3 -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=int(sys.argv[1]))).isoformat().replace("+00:00", "Z"))' "$1"; }
+made() { echo "[{\"tag_name\":\"v9.8.2\",\"created_at\":\"$(ago "$1")\"},{\"tag_name\":\"v9.8.1\",\"created_at\":\"$(ago 0)\"}]" > "$ST/releases.json"; }
+no_pipeline() { # <description> <expected text>
+  line --status; ok "status: $1 stops it" failed; ok "status: $1 says so" says "$2"; ok "with no stage ($1)" silent "stage: "
+}
+echo '[]' > "$ST/tag_pipelines.json"; made 1; status_is "a tag just made, with no pipeline yet" tag-pipeline
+ok "which is not called published" says "GitLab lists no tag pipeline for v9.8.2 yet"
+made 60; no_pipeline "a tag that never got a pipeline" "Likely causes:"
+echo "{\"created_at\":\"$(ago 2)\"}" > "$ST/new_tag.json"; rm "$ST/releases.json"; status_is "an annotated tag just made, with no release" tag-pipeline
+echo '{"created_at":null}' > "$ST/new_tag.json"; no_pipeline "a tag of unknown age" "no usable time for the tag"
+made -600; no_pipeline "a time that is still to come" "no usable time for the tag"
 finished v9.8.2; touch "$ST/fail_on"; echo releases > "$ST/fail_on"; line --status; rm "$ST/fail_on"
 ok "status: releases that cannot be read stop it" failed
 g branch -q -D chore/release-9.8.2
 port v9.8.2 origin/main; status_is "finished, with fixes still only on main" patch
+ok "and no record, which is said" says "There is no record of what an earlier patch of 9.8 was judged against"
+new; on_line; released "Something else"; finished v9.8.2; JUDGED="$(g rev-parse origin/main)"; port v9.8.2 origin/main
+record 9.8.2 "$JUDGED"; status_is "nothing new since the recorded commit" done
+ok "with what was passed over" says "for 5 security candidate(s) and 3 bug fix(es), which earlier patches passed over"
+ok "and no open issue" says "0 security issue(s) are open"
+echo '[{"iid":109,"state":"opened"}]' > "$ST/issues_open.json"; status_is "an open security issue alone" done
+ok "which is mentioned" says "1 security issue(s) are open"
+later "fix: more of it (#107)"; status_is "something new" patch
+ok "counting only that" says "1 new candidate(s) are not on the line"
+ok "and still the open issue" says "1 security issue(s) are open"
 # main holds nothing but the line and its port.
+rm "$ST/issues_open.json"
 g checkout -q -B clean v9.8.2; git -C "$W/origin.git" update-ref refs/heads/main "$(g rev-parse v9.8.2)"; g fetch -q origin
 port v9.8.2 v9.8.2; status_is "finished, with nothing new to patch" done
 
@@ -623,7 +845,15 @@ line; g tag v9.8.2; g push -q origin v9.8.2; g checkout -q -b docs/port origin/m
 # main has moved on: a newer line's section sits above this line's.
 awk '/^## \[9.8.1\]/{print "## [9.9.0] — 2000-01-03\n\n- Newer.\n"} {print}' "$R/CHANGELOG.md" > "$W/c"; cp "$W/c" "$R/CHANGELOG.md"
 echo 'A correction by hand' >> "$R/docs-site/src/content/docs/v9.8/index.md"
-g commit -qam "newer section"; HEADS="$(origin_refs)"
+g commit -qam "newer section"; HEADS="$(origin_refs)"; : > "$ST/node"; JUDGED="$(g rev-parse origin/main)"
+unported() { ok "the port refuses $1" failed; ok "and says why ($1)" says "$2"; ok "before it changes anything ($1)" [ -z "$(cat "$ST/node"; g status --porcelain)" ]; }
+line --docs; unported "an unknown judged commit" "it is not known which commit of main v9.8.2 was judged against"
+ok "and names the argument" says "--docs --judged <SHA>"
+line --docs --judged origin/main; unported "a judged commit that is not a SHA" "is not a commit in this clone"
+line --docs --judged="$(g rev-parse 'v9.8.2^{commit}')"; unported "a judged commit that is not on main" "is not on main"
+line --push --judged "$JUDGED"; ok "--judged is for --docs alone" [ "$RC" -eq 2 ]
+line --docs --judged=; ok "and needs a value" [ "$RC" -eq 2 ]
+g config branch.chore/release-9.8.2.visibanPatchMain "${JUDGED:0:12}"
 touch "$ST/stale"; line --docs; rm "$ST/stale"
 ok "a snapshot that still pins the old release is refused" says "does not say 'APP_VERSION=v9.8.2'"
 g checkout -q -- .; touch "$ST/stale_upgrade"; line --docs; rm "$ST/stale_upgrade"
@@ -639,6 +869,8 @@ ok "docs-versions.mjs has the patch tag for that line only" \
   [ "$(grep -o "tag: 'v[^']*'" "$R/docs-site/docs-versions.mjs" | tr '\n' ' ')" = "tag: 'v9.9.0' tag: 'v9.8.2' " ]
 ok "the changelog section lands above the previous patch" \
   [ "$(grep -o '^## \[[^]]*' "$R/CHANGELOG.md" | tr '\n' ' ')" = "## [Unreleased ## [9.9.0 ## [9.8.2 ## [9.8.1 " ]
+ok "the record is the version and the full SHA, and nothing else" \
+  [ "$(tr -d ' \n' < "$R/scripts/patch-records.json")" = "{\"9.8\":{\"patch\":\"9.8.2\",\"main\":\"$JUDGED\"}}" ]
 ok "the port commits and pushes nothing" [ "$(origin_refs)" = "$HEADS" ]
 line --docs; ok "the port refuses a dirty tree" says "working tree is not clean"
 git clone -q --depth 1 --no-single-branch "file://$W/origin.git" "$W/shallow"; git -C "$W/shallow" fetch -q --depth 1 --tags
@@ -646,6 +878,10 @@ git -C "$W/shallow" checkout -q -b docs/port origin/main; KEEP="$R"; R="$W/shall
 line --docs; ok "the port refuses a shallow clone" says "this clone is shallow"
 ok "before it rebuilds anything" [ ! -s "$ST/node" ]
 R="$KEEP"
+g checkout -q -- .; g config --unset branch.chore/release-9.8.2.visibanPatchMain
+echo "{\"9.10\": {\"patch\": \"9.10.1\", \"main\": \"$BASE\"}}" > "$R/scripts/patch-records.json"; g add -A; g commit -qm "another line"
+line --docs --judged "$JUDGED"; ok "the port takes the judged commit as an argument" worked
+ok "and keeps the other lines' records" [ "$(grep -c '"main": ' "$R/scripts/patch-records.json")" -eq 2 ]
 g add -A; g commit -qm port; g checkout -q main; line --docs; ok "the port refuses to run on main" says "run this on a new branch"
 
 echo "release-line.test.sh: ${pass} passed, ${fail} failed"

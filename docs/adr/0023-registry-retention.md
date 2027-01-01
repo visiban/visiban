@@ -14,7 +14,7 @@ The current policy and procedures are in [Container image retention](../maintain
 
 An audit of another project found a GitLab cleanup policy that matched every tag and protected none. Its daily sweep deleted released images weeks after release, so neither a pinned install nor a rollback was possible. The publish jobs had passed, and nothing in the repository recorded the policy. The same audit found a production Compose file defaulting to the mutable `latest` tag, which cannot be verified against a signature or rolled back.
 
-So Visiban records its policy in the repository, checks that released images still pull (`check-release-images`), signs release digests, and makes `APP_VERSION` [required](../administration/upgrade/1.2.md).
+So Visiban records its policy in the repository, checks that released images still pull (`check-release-images`), signs release digests, and makes `APP_VERSION` [required](../administration/upgrade/1.2-deployment.md).
 
 ## What the keep-regex protects
 

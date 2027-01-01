@@ -110,7 +110,7 @@ new number is wrong.
 
 The JSON's `cost` object (and the text report's `## Cost` section) reads the cost ledger
 lines `/wave` writes in `## Gates` (`subagent-tokens:`, `orchestrator-tokens:`,
-`est-cost-usd:`, or `cost-ledger: off`; #2128, `docs/maintainers/cost-ledger.md`). **Per-MR
+`est-cost-usd:`, or `cost-ledger: off`; #2128, `docs/maintainers/cost-ledger-reporting.md`). **Per-MR
 cost is not the `## Gates` `est-cost-usd:`** (#2154): that is a go-ahead snapshot whose
 orchestrator share every MR of a wave repeats. The script sums the MR's
 `## Cost of this MR` records that state `Window: S to U`, posted by the token user or the MR

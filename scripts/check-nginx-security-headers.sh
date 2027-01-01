@@ -32,6 +32,9 @@
 #        render-nginx-hsts.sh --check allows exactly one), which is the point:
 #        put per-path headers in a `map` + one server-level add_header, as the
 #        Cache-Control map already does.
+#     D. `location = /admin` serves the SPA (`try_files /index.html`, no
+#        proxy_pass). Without it nginx redirects the app's Site admin page to
+#        the Django admin at /admin/ (#3668). --runtime requests it too.
 #     C. The two templates' server-level header sets are identical, apart from
 #        HSTS (HTTPS-only by design) and the ws:// vs wss:// scheme in the CSP
 #        connect-src.
@@ -162,6 +165,18 @@ server_header() {
   awk -F'\t' -v s="$2" -v n="$3" '$1 == "S" && $2 == s && tolower($4) == tolower(n) { print $5; exit }' <<< "$1"
 }
 
+# Succeeds when $1 has a `location = /admin` block that serves index.html
+# itself and proxies nothing (#3668).
+serves_bare_admin() {
+  awk '
+    { sub(/#.*/, "") }
+    /^[ \t]*location[ \t]*=[ \t]*\/admin[ \t]*\{/ { inloc = 1 }
+    inloc && /try_files[ \t]+\/index\.html[ \t]/ { spa = 1 }
+    inloc && /proxy_pass|return|rewrite/ { other = 1 }
+    inloc && /\}/ { inloc = 0 }
+    END { exit !(spa && !other) }' "$1"
+}
+
 # ---------------------------------------------------------------------------
 # Static check of one TLS and one plain-HTTP template. Prints every violation;
 # returns 1 if there was any.
@@ -196,6 +211,10 @@ check_static() {
       [ -n "$(server_header "$recs" "$srv" Strict-Transport-Security)" ] \
         || { echo "FAIL $f: TLS server sends no Strict-Transport-Security (or its __HSTS_HEADER_PLACEHOLDER__)"; bad=1; }
     fi
+
+    # D. The app's /admin page is not left to the /admin/ redirect.
+    serves_bare_admin "$f" \
+      || { echo "FAIL $f: 'location = /admin' must serve the SPA with 'try_files /index.html =404;' (#3668)"; bad=1; }
 
     # B. A location with any add_header re-declares every server-level
     # security header (nginx drops the inherited ones otherwise).
@@ -299,6 +318,12 @@ self_test() {
 
   mutate "$TLS_TEMPLATE" "$tmp/tls-nohsts.conf" '!/__HSTS_HEADER_PLACEHOLDER__/'
   expect fail "HSTS placeholder removed from the TLS template" "$tmp/tls-nohsts.conf" "$tmp/http.conf"
+
+  mutate "$HTTP_TEMPLATE" "$tmp/http-noadmin.conf" '/^[ \t]*location = \/admin \{/ { skip = 1 } !skip { print } skip && /\}/ { skip = 0 }'
+  expect fail "'location = /admin' removed from the plain-HTTP template" "$tmp/tls.conf" "$tmp/http-noadmin.conf"
+
+  mutate "$TLS_TEMPLATE" "$tmp/tls-adminproxy.conf" '{ print } /^[ \t]*location = \/admin \{/ { print "        proxy_pass http://backend:8000;" }'
+  expect fail "'location = /admin' proxying to the backend in the TLS template" "$tmp/tls-adminproxy.conf" "$tmp/http.conf"
 
   # A location that re-declares the whole set is allowed (plain-HTTP template:
   # no HSTS to re-declare).
@@ -420,7 +445,7 @@ EOF
   # still carries the `always` headers) cannot pass vacuously.
   local -a paths curl_args
   local app_paths=(/=200 /boards/1=200 /assets/app-1073.js=200 /assets/missing-1073.js=404
-    /api/v1/health/=200 /accounts/login/=200 /admin/=200 /static/admin/x.css=200 /media/x=200 /mcp=200)
+    /api/v1/health/=200 /accounts/login/=200 /admin=200 /admin/=200 /static/admin/x.css=200 /media/x=200 /mcp=200)
   case "$kind" in
     tls)
       base="https://localhost"
@@ -449,6 +474,14 @@ EOF
     want Content-Security-Policy ".*default-src 'self'.*frame-ancestors 'none'"
     [ "$kind" = tls ] && want Strict-Transport-Security 'max-age=[0-9]+'
   done
+
+  # /admin is the SPA (not the stub, not a redirect to /admin/) and is
+  # revalidated like index.html (#3668).
+  if [ "$kind" != image ]; then
+    hdrs="$(curl -sS -D - --max-time 5 "${curl_args[@]+"${curl_args[@]}"}" "$base/admin" | tr -d '\r')"
+    grep -q '<title>t</title>' <<< "$hdrs" && grep -qiE '^Cache-Control:[[:space:]]*no-cache$' <<< "$hdrs" \
+      || { echo "FAIL $src /admin: not the SPA's index.html with Cache-Control: no-cache"; bad=1; }
+  fi
 
   # The request log: a planted value in the path, query and Referer of requests
   # that succeed, miss a file and fail upstream appears in neither log file.

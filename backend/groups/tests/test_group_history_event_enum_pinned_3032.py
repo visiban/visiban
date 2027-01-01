@@ -5,7 +5,7 @@ set* of events, the same class as the group health history. A growing, "record
 everything" vocabulary, arbitrary diffs, retention settings or an export are
 the Enterprise compliance log. This test makes every change to the enum a
 deliberate one: run ``enterprise-check`` on an addition first, then add it here
-and to ``docs/api/groups.md``. Never remove or rename a value: stored rows keep
+and to ``docs/api/group-move-history.md``. Never remove or rename a value: stored rows keep
 it verbatim and ``GET /api/v1/groups/{id}/history/`` returns it.
 """
 from django.test import SimpleTestCase

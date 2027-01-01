@@ -214,6 +214,14 @@ data:
             proxy_buffering off;
         }
 
+        # The app's Site admin page, /admin without a slash (#3668). Without this exact
+        # match nginx redirects it to /admin/, the Django admin below. Serves the SPA
+        # like `location /` does: try_files makes $uri /index.html, so it gets the
+        # no-cache and security headers. No add_header here.
+        location = /admin {
+            try_files /index.html =404;
+        }
+
         # Django admin — restricted to loopback by default. Operators can grant
         # access from additional CIDRs/IPs via backend.settings.adminAllowedIPs.
         # Defense-in-depth: the same allowlist is enforced by Django middleware.

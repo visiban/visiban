@@ -213,7 +213,7 @@ _IMPORT_EXPORT_TESTS = (
     # #3277: suites outside the import/export names whose tests run lines of import_export.py
     # that no file above runs (a coverage run with per-test contexts over every test file
     # that names the import or export endpoints or the module; the table in
-    # docs/development/mutation-testing.md lists what was left out and why).
+    # docs/development/mutation-testing-history.md lists what was left out and why).
     "test_import_input_limits.py",
     "test_comment_edit_history_3136.py",
     "test_computed_value_widgets_2664.py",
@@ -257,7 +257,7 @@ _IMPORT_EXPORT_TESTS = (
     "test_import_export_schema_mutation_gaps.py",
 )
 
-# Shard counts come from the per-mutant cost in docs/development/mutation-testing.md
+# Shard counts come from the per-mutant cost in docs/development/mutation-testing-ci-job.md
 # (weekly CI job, "Shard arithmetic"): each shard is sized to finish well inside the job's
 # `timeout:`. Changing a count means changing `parallel:` on backend-mutation too;
 # `self-test --ci-file` fails the MR until both agree.

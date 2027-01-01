@@ -1,14 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { login as apiLogin, register as apiRegister, getCurrentUser, getAuthProviders, getSiteConfig } from "../../api/auth";
 import type { User } from "../../types";
 import { formatClockTime } from "../../utils/date";
 import { DEMO_RESET_NOTICE_KEY } from "../../utils/demoReset";
-import { providerLoginUrl } from "../../utils/oauth";
-import { PROVIDER_META, ProviderIcon, isProviderId, providerLabel } from "../Common/ProviderIcons";
+import { isProviderId, providerLabel } from "../Common/ProviderIcons";
 import { Button, CenteredHeader, CenteredLayout, Field, OrDivider, buttonClasses } from "../Page";
+import CheckEmailCard from "./CheckEmailCard";
 import ProviderButtons from "./ProviderButtons";
-import { enabledProviders, type AuthProviders } from "./providers";
+import { enabledProviders, type AuthProviders, type ProviderId } from "./providers";
+import { useProviderStart } from "./useProviderStart";
 
 /**
  * User-facing error messages keyed by backend auth_error codes.
@@ -27,22 +28,30 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
   demo_read_only: "This demo doesn't create new accounts.",
-  email_unverified: "Confirm your email address first. We sent a link to the address on your account.",
 };
 
 /**
- * Build an OAuth redirect URL, optionally appending the invite token.
- * In register mode with a valid invite token, the token is passed as a query
- * param so the backend middleware can stash it in the Django session before
- * redirecting to the IdP.
+ * The address has to be confirmed before signing in (#3647): the code of a refused sign-in, of a
+ * registration that made no session, and of `?auth_error=` after a provider sign-in. Each shows
+ * CheckEmailCard, so the code has no entry in AUTH_ERROR_MESSAGES.
  */
-function oauthUrl(provider: string, mode: "login" | "register", hasToken: boolean): string {
-  const base = providerLoginUrl(provider);
-  if (mode === "register" && hasToken) {
-    const token = sessionStorage.getItem("invite_token");
-    if (token) return `${base}&invite_token=${encodeURIComponent(token)}`;
-  }
-  return base;
+const EMAIL_UNVERIFIED = "email_unverified";
+
+interface CheckEmailState {
+  reason: "signup" | "refused";
+  email: string | null;
+  hasInvite: boolean;
+}
+
+/** Whether the visitor came from an invite. A group or board link keeps its token as `pendingJoinToken`. */
+function cameFromInvite(): boolean {
+  return !!(sessionStorage.getItem("invite_token") || sessionStorage.getItem("pendingJoinToken"));
+}
+
+/** A sign-in the server refused only because the address isn't confirmed. */
+function isUnverifiedRefusal(err: unknown): boolean {
+  const response = (err as { response?: { status?: number; data?: { code?: unknown } } })?.response;
+  return response?.status === 400 && response.data?.code === EMAIL_UNVERIFIED;
 }
 
 interface Props {
@@ -58,8 +67,8 @@ interface Props {
  * AUTH_ERROR_MESSAGES map and the bottom-of-form slot.
  */
 type LoginBanner =
-  | { kind: "account_exists"; provider: string }
-  | { kind: "account_exists_provider"; via: string; provider: string };
+  | { kind: "account_exists"; provider: ProviderId }
+  | { kind: "account_exists_provider"; via: ProviderId; provider: ProviderId };
 
 /** First human-readable message from an auth error response, or a generic fallback. */
 function loginErrorMessage(err: unknown): string {
@@ -82,8 +91,8 @@ export default function LoginPage({ onLogin }: Props) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // An OAuth callback failure (?auth_error=) shows as an alert above the form (#2479); a
-  // submit failure stays in the form, next to the button that caused it.
+  // An OAuth callback failure (?auth_error=) shows as an alert above the form (#2479), and so
+  // does a provider sign-in that didn't start (#3655); a submit failure stays in the form, next to the button that caused it.
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [providers, setProviders] = useState<AuthProviders | null>(null);
@@ -111,6 +120,16 @@ export default function LoginPage({ onLogin }: Props) {
   });
   const [hasInviteToken, setHasInviteToken] = useState(() => !!sessionStorage.getItem("invite_token"));
   const [banner, setBanner] = useState<LoginBanner | null>(null);
+  const providerStart = useProviderStart(providers?.oidc_name);
+  // Replaces the whole page. In memory only: a reload shows the sign-in form again.
+  const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const returnedFromCheckEmail = useRef(false);
+  useEffect(() => {
+    if (checkEmail || !returnedFromCheckEmail.current) return;
+    returnedFromCheckEmail.current = false;
+    usernameRef.current?.focus();
+  }, [checkEmail]);
 
   useEffect(() => {
     try {
@@ -166,6 +185,9 @@ export default function LoginPage({ onLogin }: Props) {
         provider: knownProvider("provider")!,
       });
       void navigate("/", { replace: true });
+    } else if (authError === EMAIL_UNVERIFIED) {
+      setCheckEmail({ reason: "refused", email: null, hasInvite: cameFromInvite() });
+      void navigate("/", { replace: true });
     } else if (authError) {
       setOauthError(AUTH_ERROR_MESSAGES[authError] ?? AUTH_ERROR_FALLBACK);
       // Clear dead invite tokens on token-specific errors.
@@ -178,16 +200,31 @@ export default function LoginPage({ onLogin }: Props) {
     }
   }, [navigate, searchParams]);
 
+  const showCheckEmail = (state: CheckEmailState) => {
+    setPassword("");
+    setConfirm("");
+    setCheckEmail(state);
+  };
+
   const handleForgotPassword = () => navigate("/forgot-password");
 
   const labelFor = (id: string) => providerLabel(id, providers?.oidc_name);
 
-  const startOAuth = (provider: string) => {
-    window.location.href = oauthUrl(provider, "login", false);
+  // Whatever invite this tab holds goes along, on either form: a canceled or failed first try comes
+  // back to Sign in, and a start without it would leave none pending. An existing account never uses it.
+  const startOAuth = (provider: ProviderId) => {
+    setError(null);
+    setOauthError(null);
+    setDemoError(null);
+    // "I already have an account" on the invite page keeps a group or board invite as
+    // pendingJoinToken only, and comes here without a page load.
+    const inviteToken = sessionStorage.getItem("invite_token") || sessionStorage.getItem("pendingJoinToken");
+    providerStart.start(provider, inviteToken || undefined);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    providerStart.cancel();
     setError(null);
     setOauthError(null);
 
@@ -203,12 +240,25 @@ export default function LoginPage({ onLogin }: Props) {
         await performLogin(loginField, password);
       } else {
         const inviteToken = sessionStorage.getItem("invite_token") || undefined;
-        await apiRegister(loginField, password, confirm, inviteToken);
+        // Read before the token goes: the card tells an invited person where their invite is.
+        const hasInvite = cameFromInvite();
+        const result = await apiRegister(loginField, password, confirm, inviteToken);
         sessionStorage.removeItem("invite_token");
         setHasInviteToken(false);
+        if (result?.code === EMAIL_UNVERIFIED) {
+          // No session yet. Asking for the current user would answer 401, which clears the
+          // remembered invite and return path (auth:sessionExpired).
+          showCheckEmail({ reason: "signup", email: loginField.trim(), hasInvite });
+          return;
+        }
         onLogin(await getCurrentUser());
       }
     } catch (err: unknown) {
+      if (mode === "login" && isUnverifiedRefusal(err)) {
+        const typed = loginField.trim();
+        showCheckEmail({ reason: "refused", email: typed.includes("@") ? typed : null, hasInvite: cameFromInvite() });
+        return;
+      }
       setError(loginErrorMessage(err));
       // An invite_token rejection (invalid, expired, used, or a shareable
       // group link that can't create accounts, #1445) means the stored token
@@ -241,6 +291,7 @@ export default function LoginPage({ onLogin }: Props) {
 
   const handleExploreDemo = async () => {
     if (!demoLogin || submittingDemo) return;
+    providerStart.cancel();
     setDemoError(null);
     setSubmittingDemo(true);
     try {
@@ -267,8 +318,24 @@ export default function LoginPage({ onLogin }: Props) {
   const completingInvite = mode === "register" && !registrationOpen && hasInviteToken;
   const title = mode === "login" ? "Sign in to Visiban" : completingInvite ? "Complete your registration" : "Create your account";
   const hasProviders = enabledProviders(providers).length > 0;
-  const switchMode = () => { setMode(mode === "login" ? "register" : "login"); setError(null); };
+  const authAlert = oauthError ?? providerStart.error;
+  const switchMode = () => { providerStart.cancel(); setMode(mode === "login" ? "register" : "login"); setError(null); };
   const linkClass = "text-info hover:underline font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded";
+
+  if (checkEmail) {
+    return (
+      <CenteredLayout testId="login-page">
+        <CheckEmailCard
+          {...checkEmail}
+          onBack={() => {
+            returnedFromCheckEmail.current = true;
+            setMode("login");
+            setCheckEmail(null);
+          }}
+        />
+      </CenteredLayout>
+    );
+  }
 
   return (
     <CenteredLayout testId="login-page">
@@ -343,24 +410,19 @@ export default function LoginPage({ onLogin }: Props) {
         ) : null}
       </div>
 
-      <div role="alert" data-testid={oauthError ? "auth-error" : undefined} className={oauthError ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint" : "sr-only"}>
-        {oauthError}
+      <div role="alert" data-testid={authAlert ? "auth-error" : undefined} className={authAlert ? "mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm text-danger-on-tint [overflow-wrap:anywhere]" : "sr-only"}>
+        {authAlert}
       </div>
 
       {banner?.kind === "account_exists_provider" ? (
         <div className="flex flex-col gap-3">
-          {/* The via provider's own brand colors: this starts a real
-              redirect to that provider and must read as its button. */}
-          <button
-            type="button"
-            onClick={() => startOAuth(banner.via)}
-            className={`flex w-full items-center justify-center gap-3 h-9 max-sm:h-12 px-4 rounded text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-              isProviderId(banner.via) ? PROVIDER_META[banner.via].buttonClassName : PROVIDER_META.oidc.buttonClassName
-            }`}
-          >
-            <ProviderIcon id={banner.via} className="w-5 h-5" />
-            Continue with {labelFor(banner.via)}
-          </button>
+          {/* The via provider's own brand button: this starts a real sign-in with it. */}
+          <ProviderButtons
+            providers={providers}
+            only={banner.via}
+            pendingId={providerStart.pendingId}
+            onSelect={startOAuth}
+          />
           <Button variant="quiet" size="lg" fullWidth onClick={handleForgotPassword}>
             Can&apos;t access {labelFor(banner.via)}? Reset your password instead
           </Button>
@@ -370,7 +432,7 @@ export default function LoginPage({ onLogin }: Props) {
           {/* Providers first (#2479), only those this instance turned on; OIDC leads. */}
           {hasProviders && (
             <div className="mb-4 flex flex-col gap-4">
-              <ProviderButtons providers={providers} hrefFor={(id) => oauthUrl(id, mode, hasInviteToken)} />
+              <ProviderButtons providers={providers} pendingId={providerStart.pendingId} onSelect={startOAuth} />
               <OrDivider />
             </div>
           )}
@@ -381,6 +443,7 @@ export default function LoginPage({ onLogin }: Props) {
               type="text"
               autoComplete={mode === "login" ? "username" : "email"}
               required
+              inputRef={usernameRef}
               value={loginField}
               onChange={(e) => setLoginField(e.target.value)}
             />

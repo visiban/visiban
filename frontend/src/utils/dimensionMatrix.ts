@@ -164,6 +164,8 @@ export interface CellLabelParts {
   cell: DimensionMatrixCell;
   days: number | null;
   stale: boolean;
+  /** The initials the cell shows for its owner; null when it shows "Unassigned". */
+  ownerInitials: string | null;
   owner: string | null;
   blocksColumn: string | null;
   card: string;
@@ -176,16 +178,23 @@ export function cellStateName(cell: DimensionMatrixCell): string {
   return cell.value;
 }
 
-/** Name order (#1924 "Keyboard and screen reader"): dimension, state, resolution, age, stale, owner, what it blocks, card. */
-export function cellLabel({ dimension, cell, days, stale, owner, blocksColumn, card }: CellLabelParts): string {
-  const parts = [dimension, cellStateName(cell)];
-  if (cell.lane_rule) parts.push("lane rule");
-  else {
-    if (!(cell.resolution === "not_set" && cellStateName(cell) === "Not set")) parts.push(RESOLUTION_WORD[cell.resolution]);
-    parts.push(days == null ? "age unknown" : days === 0 ? "today" : `${days} ${days === 1 ? "day" : "days"}`);
+/**
+ * Name order (#1924 "Keyboard and screen reader"): dimension, state, age or "Lane rule", owner initials, resolution,
+ * age in words, stale, owner, what it blocks, card. State, age and initials are exactly what the cell shows, in that
+ * order, so the name contains the visible text (WCAG 2.5.3, #3313). A word the two readings share is said once.
+ */
+export function cellLabel({ dimension, cell, days, stale, ownerInitials, owner, blocksColumn, card }: CellLabelParts): string {
+  const state = cellStateName(cell);
+  const showsOwner = cellShowsOwner(cell) && !cell.lane_rule;
+  const parts = [dimension, state, cell.lane_rule ? "Lane rule" : ageText(days)];
+  if (showsOwner) parts.push(ownerInitials ?? "Unassigned");
+  if (!cell.lane_rule) {
+    if (!(cell.resolution === "not_set" && state === "Not set")) parts.push(RESOLUTION_WORD[cell.resolution]);
+    // "Today" and "Age unknown" already read in words; "3 d" gets spelled out.
+    if (days != null && days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
   }
   if (stale) parts.push("stale");
-  if (cellShowsOwner(cell) && !cell.lane_rule) parts.push(owner ?? "Unassigned");
+  if (showsOwner && owner) parts.push(owner);
   if (blocksColumn && cellLocks(cell)) parts.push(`blocks entry to ${blocksColumn}`);
   parts.push(card);
   return parts.join(", ");

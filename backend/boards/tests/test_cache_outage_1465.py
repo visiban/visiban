@@ -97,6 +97,16 @@ class RestTrafficDuringCacheOutageTests(TestCase):
         response = client.post("/api/v1/boards/", {"name": "x"}, format="json")
         self.assertEqual(response.status_code, 503)
 
+    def test_starting_a_provider_sign_in_is_not_refused(self):
+        # The one named scope that opens (#3655): the start grants nothing, and
+        # an admin who only signs in with a provider has no other way in.
+        from accounts.views import ProviderSignInThrottle
+
+        request = Request(RequestFactory().post("/", REMOTE_ADDR="203.0.113.9"))
+        with self.assertLogs("visiban.cache_outage", level="WARNING") as logs:
+            self.assertTrue(ProviderSignInThrottle().allow_request(request, view=None))
+        self.assertIn("'provider_sign_in' throttle", logs.output[0])
+
     def test_named_security_throttles_still_fail_closed(self):
         # The login/user-search/... throttles subclass DRF's classes directly,
         # not the fail-open ones, so an outage must still raise rather than
@@ -145,8 +155,8 @@ class FailOpenThrottleUnitTests(TestCase):
     def test_warning_is_rate_limited_and_omits_the_error_message(self):
         exc = redis.exceptions.ConnectionError("Error 111 connecting to valkey.internal:6379")
         with self.assertLogs("visiban.cache_outage", level="WARNING") as logs:
-            cache_outage.log_cache_outage("the global 'anon' throttle", exc)
-            cache_outage.log_cache_outage("the global 'anon' throttle", exc)
+            cache_outage.log_cache_outage("the 'anon' throttle", exc)
+            cache_outage.log_cache_outage("the 'anon' throttle", exc)
             cache_outage.log_cache_outage("the SiteSetting cache", exc)
         self.assertEqual(len(logs.records), 2)
         joined = "\n".join(logs.output)
@@ -233,6 +243,35 @@ def _network_drops_blackhole_traffic() -> bool:
     return False  # something answered: not a black hole
 
 
+# Far above one socket timeout plus scheduling noise, and below the 6+ seconds an
+# unbounded connect was measured to hang for. Only a backstop: see _record_connects.
+_HANG_CEILING_SECONDS = 4
+
+
+def _record_connects(testcase):
+    """Record the connect timeout of every socket connect redis-py attempts.
+
+    The probe budget is "connect attempts x timeout each", so the tests pin those
+    two numbers. They used to require the whole call to finish inside 0.9 s of
+    wall time, which also charged the view for whatever else the test process did
+    in that window. All three PostgreSQL matrix legs of one pipeline failed that
+    way at 1.2 to 1.4 s; replays of the same test order took one 0.5 s connect and
+    passed. Patched at ``_connect``, below redis-py's retry loop, so a retry counts
+    as another attempt.
+    """
+    timeouts = []
+    real_connect = redis.connection.Connection._connect
+
+    def recording_connect(connection):
+        timeouts.append(connection.socket_connect_timeout)
+        return real_connect(connection)
+
+    patcher = mock.patch.object(redis.connection.Connection, "_connect", recording_connect)
+    patcher.start()
+    testcase.addCleanup(patcher.stop)
+    return timeouts
+
+
 @override_settings(
     CACHES={
         "default": {
@@ -251,6 +290,13 @@ class ReadinessAgainstBlackholedValkeyTests(TestCase):
             self.skipTest(f"this network does not drop traffic to {_BLACKHOLE_HOST}; nothing to time")
         _reset_outage_log()
         self.addCleanup(_reset_outage_log)
+        self.connect_timeouts = _record_connects(self)
+
+    def assert_one_connect_inside_the_probe_timeout(self):
+        self.assertEqual(len(self.connect_timeouts), 1, "more than one connect attempt")
+        self.assertIsNotNone(self.connect_timeouts[0], "the connect is unbounded")
+        # Kubernetes' default readiness timeoutSeconds is 1.
+        self.assertLess(self.connect_timeouts[0], 0.9)
 
     def test_readiness_answers_degraded_inside_the_probe_timeout(self):
         start = time.monotonic()
@@ -259,11 +305,13 @@ class ReadinessAgainstBlackholedValkeyTests(TestCase):
         elapsed = time.monotonic() - start
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "degraded"})
-        # Kubernetes' default readiness timeoutSeconds is 1.
-        self.assertLess(elapsed, 0.9)
+        self.assert_one_connect_inside_the_probe_timeout()
+        self.assertLess(elapsed, _HANG_CEILING_SECONDS)
 
     def test_a_black_holed_cache_read_raises_a_cache_outage_error(self):
         start = time.monotonic()
         with self.assertRaises(cache_outage.CACHE_OUTAGE_ERRORS):
             cache.get("anything")
-        self.assertLess(time.monotonic() - start, 0.9)
+        elapsed = time.monotonic() - start
+        self.assert_one_connect_inside_the_probe_timeout()
+        self.assertLess(elapsed, _HANG_CEILING_SECONDS)

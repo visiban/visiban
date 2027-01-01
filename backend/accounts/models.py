@@ -484,6 +484,31 @@ class SiteSetting(models.Model):
         ),
     )
 
+    # Whether people must confirm their email address before signing in (#3647).
+    # Read it with accounts.email_confirmation, which lets the
+    # EMAIL_VERIFICATION environment variable win. Three states: null is "never
+    # decided", which only a new install has (migration 0053 stores False on an
+    # existing one) and which behaves as False. A write path that does not mean
+    # to decide must leave null alone. Nullable, no index: a zero-downtime AddField.
+    require_email_confirmation = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text=(
+            "Whether people must confirm their email address before signing in. The "
+            "EMAIL_VERIFICATION environment variable wins when set. Null means never decided, "
+            "which behaves as False."
+        ),
+    )
+    # The id of the user who asked for confirmation to be turned on. A plain id
+    # rather than a foreign key: it is a note about a past request, and deleting
+    # that user must neither fail nor touch this row.
+    email_confirmation_requested_by = models.BigIntegerField(
+        null=True,
+        blank=True,
+        help_text="Id of the user who asked to require email confirmation. Set by the server.",
+    )
+
     class Meta:
         db_table = "site_settings"
 
@@ -1360,6 +1385,7 @@ AUDITED_SITE_SETTING_FIELDS = (
     "pat_max_lifetime_days",
     "pat_default_lifetime_days",
     "docs_base_url",
+    "require_email_confirmation",
 )
 
 
@@ -1413,11 +1439,11 @@ class AdminActionLog(models.Model):
 
     This is a deliberate divergence from how the rest of the codebase treats a
     departed user: invite links and group ownership report ``null`` for an
-    anonymized creator (see ``docs/api/groups.md``), and that is correct for a
+    anonymized creator (see ``docs/api/group-invites.md``), and that is correct for a
     convenience attribution field. It is not correct for a security audit
     record of a privileged instance-wide action — a retrospective that cannot
     name the actor has no value. The retention consequence is real and is
-    documented for operators in ``docs/api/admin.md``; do not "fix" this to
+    documented for operators in ``docs/api/admin-action-log.md``; do not "fix" this to
     match the anonymization pattern without replacing it with something that
     still answers the question.
 
@@ -1427,7 +1453,7 @@ class AdminActionLog(models.Model):
     every board mutation; this table records deliberate admin actions (instance
     settings, administrator-set account passwords, operator card-history
     purges, ``card_history.purged``, access-flag changes, account deactivation
-    and reactivation, and site invite link creation and revocation) and grows slowly, so a retention job would be machinery with
+    and reactivation, account emails an operator confirmed, and site invite link creation and revocation) and grows slowly, so a retention job would be machinery with
     nothing to do. Retention *policy* tooling is an enterprise concern per the
     open-core boundary — if volume ever justifies pruning (e.g. once #785 adds
     impersonation events), that is the point to revisit, not before.
@@ -1481,6 +1507,16 @@ class AdminActionLog(models.Model):
         # Runtime docs base URL for the in-app help links (#2604). Metadata is
         # {"from": url|null, "to": url|null}; null means unset.
         DOCS_BASE_URL_CHANGED = "docs_base_url.changed", "Docs address changed"
+        # The "Require email confirmation" setting (#3647). Metadata is
+        # {"from": bool|null, "to": bool|null}; null means nobody had decided.
+        EMAIL_CONFIRMATION_ENABLED = (
+            "require_email_confirmation.enabled",
+            "Email confirmation required",
+        )
+        EMAIL_CONFIRMATION_DISABLED = (
+            "require_email_confirmation.disabled",
+            "Email confirmation not required",
+        )
         # Outbound email configuration (#306). Host, port and the TLS flags are
         # not secrets and carry from/to so a retrospective can read the actual
         # transition. The username and password deliberately do NOT: SMTP
@@ -1528,6 +1564,11 @@ class AdminActionLog(models.Model):
         # recorded here (docs/architecture/open-core-boundary.md).
         INVITE_LINK_CREATED = "invite_link.created", "Site invite link created"
         INVITE_LINK_REVOKED = "invite_link.revoked", "Site invite link revoked"
+        # An operator confirmed an account's email address without a link, with
+        # the confirm_account_email command (#3647), by
+        # record_account_email_confirmed. The metadata names the target
+        # account: never the address.
+        USER_EMAIL_CONFIRMED = "user.email_confirmed", "Email address confirmed by an administrator"
         # A site admin revoked another user's legacy (pre-1.2, unscoped)
         # personal access token (#3045), by record_legacy_token_revoked. The
         # metadata names the token by id and display prefix and its owner by id
@@ -1540,6 +1581,9 @@ class AdminActionLog(models.Model):
         ADMIN_API = "admin_api", "Admin REST API"
         DJANGO_ADMIN = "django_admin", "Django admin site"
         CLI = "cli", "Management command"
+        # Not a request to change anything: an administrator opened the
+        # confirmation link they had asked for (#3647).
+        EMAIL_LINK = "email_link", "Confirmation link opened by an administrator"
 
     action = models.CharField(
         max_length=64,
@@ -1702,6 +1746,20 @@ def record_account_state_change(
         source=source,
         actor=actor,
         metadata=metadata,
+    )
+
+
+def record_account_email_confirmed(target, *, actor=None, source) -> "AdminActionLog":
+    """Append a ``user.email_confirmed`` row for *target* (#3647).
+
+    Call in the transaction that confirms the address. Only the target's id and
+    username are stored: the address is personal data.
+    """
+    return AdminActionLog.record(
+        action=AdminActionLog.Action.USER_EMAIL_CONFIRMED,
+        source=source,
+        actor=actor,
+        metadata={"target_id": target.pk, "target_username": target.username},
     )
 
 
@@ -1882,6 +1940,18 @@ def record_site_setting_changes(*, before: dict, after, actor, source, now=None)
         pending.append((
             Action.DOCS_BASE_URL_CHANGED,
             {"from": docs_before, "to": docs_after},
+        ))
+
+    # Three states, all safe to persist. Null to False is recorded although sign-in
+    # does not change: it is the decision that ends the automatic turn-on (#3647).
+    confirm_before = before["require_email_confirmation"]
+    confirm_after = after.require_email_confirmation
+    if confirm_before is not confirm_after:
+        pending.append((
+            Action.EMAIL_CONFIRMATION_ENABLED
+            if confirm_after
+            else Action.EMAIL_CONFIRMATION_DISABLED,
+            {"from": confirm_before, "to": confirm_after},
         ))
 
     return [

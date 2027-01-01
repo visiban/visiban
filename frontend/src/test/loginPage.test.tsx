@@ -11,9 +11,10 @@ vi.mock('../api/auth', () => ({
   getCurrentUser: vi.fn(),
   getAuthProviders: vi.fn(),
   getSiteConfig: vi.fn(),
+  startProviderSignIn: vi.fn(() => new Promise(() => {})),
 }))
 
-import { login, register, getCurrentUser, getAuthProviders, getSiteConfig } from '../api/auth'
+import { login, register, getCurrentUser, getAuthProviders, getSiteConfig, startProviderSignIn } from '../api/auth'
 import { filledAlert, findFilledAlert } from './findAlert'
 
 const mockLogin = login as ReturnType<typeof vi.fn>
@@ -316,35 +317,20 @@ describe('LoginPage', () => {
   // OAuth invite token flow
   // ---------------------------------------------------------------------------
 
-  describe('OAuth invite token in URLs', () => {
-    it('includes invite_token in OAuth URLs in register mode with token', async () => {
-      mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
-      mockGetSiteConfig.mockResolvedValue({ registration_open: false, invite_email_available: false })
-      sessionStorage.setItem('invite_token', 'vbnl_test_token_123')
-      renderLoginPage({ authMode: 'register' })
+  describe('invite token on a provider sign-in (#3655)', () => {
+    const google = { google: true, github: false, gitlab: false, oidc: false, oidc_name: null }
 
-      const googleLink = await screen.findByText('Continue with Google')
-      const href = googleLink.closest('a')?.getAttribute('href') ?? ''
-      expect(href).toContain('invite_token=vbnl_test_token_123')
-    })
-
-    it('excludes invite_token from OAuth URLs in login mode', async () => {
-      mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
-      sessionStorage.setItem('invite_token', 'vbnl_test_token_123')
-      renderLoginPage()
-
-      const googleLink = await screen.findByText('Continue with Google')
-      const href = googleLink.closest('a')?.getAttribute('href') ?? ''
-      expect(href).not.toContain('invite_token')
-    })
-
-    it('excludes invite_token when no token in sessionStorage', async () => {
-      mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
-      renderLoginPage({ authMode: 'register' })
-
-      const googleLink = await screen.findByText('Continue with Google')
-      const href = googleLink.closest('a')?.getAttribute('href') ?? ''
-      expect(href).not.toContain('invite_token')
+    it.each([
+      ['sends the invite in register mode', { authMode: 'register' }, 'vbnl_test_token_123', 'vbnl_test_token_123'],
+      ['sends the invite in login mode too', undefined, 'vbnl_test_token_123', 'vbnl_test_token_123'],
+      ['sends none when there is no invite', { authMode: 'register' }, null, undefined],
+    ])('%s', async (_name, state, stored, sent) => {
+      mockGetAuthProviders.mockResolvedValue(google)
+      if (stored) sessionStorage.setItem('invite_token', stored)
+      const user = userEvent.setup({ delay: null })
+      renderLoginPage(state)
+      await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+      expect(startProviderSignIn).toHaveBeenCalledExactlyOnceWith('google', sent)
     })
   })
 
@@ -463,16 +449,6 @@ describe('LoginPage', () => {
       expect(await screen.findByText("This demo doesn't create new accounts.")).toBeInTheDocument()
     })
 
-    it('tells a provider sign-in with an unconfirmed address what to do (#1318)', async () => {
-      render(
-        <MemoryRouter initialEntries={['/?auth_error=email_unverified']}>
-          <LoginPage onLogin={vi.fn()} />
-        </MemoryRouter>
-      )
-
-      expect(await screen.findByText('Confirm your email address first. We sent a link to the address on your account.')).toBeInTheDocument()
-    })
-
     it('shows generic error for unknown auth_error codes', async () => {
       render(
         <MemoryRouter initialEntries={['/?auth_error=unknown_code']}>
@@ -577,11 +553,12 @@ describe('LoginPage', () => {
     })
   })
 
-  it('points the SSO button at allauth\'s nested OIDC login path', async () => {
+  it('starts generic OIDC by its provider id', async () => {
     mockGetAuthProviders.mockResolvedValue({ google: false, github: false, gitlab: false, oidc: true, oidc_name: 'Okta' })
+    const user = userEvent.setup({ delay: null })
     renderLoginPage()
-    const link = await screen.findByText('Continue with Okta')
-    expect(link.closest('a')?.getAttribute('href')).toContain('/accounts/oidc/oidc/login/?process=login')
+    await user.click(await screen.findByRole('button', { name: 'Continue with Okta' }))
+    expect(startProviderSignIn).toHaveBeenCalledExactlyOnceWith('oidc', undefined)
   })
 
   // ── Demo banner (#1034) ────────────────────────────────────────────────────

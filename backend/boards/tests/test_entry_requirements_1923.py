@@ -20,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection
 from django.test import TestCase
@@ -48,6 +49,7 @@ FIXTURE = (
 )
 
 
+@pytest.mark.repo_files
 class SharedFixtureCiTriggerTests(TestCase):
     """The fixture lives under frontend/, outside ``backend/**``: a change to
     only that file must still run the pytest jobs that read it."""
@@ -63,6 +65,7 @@ class SharedFixtureCiTriggerTests(TestCase):
             self.assertIn(f"- {rel}", body, f"{job} must run when {rel} changes")
 
 
+@pytest.mark.repo_files
 class SharedCaseTableTests(TestCase):
     """#2582: one table, asserted here and (MR C) by the client's vitest."""
 

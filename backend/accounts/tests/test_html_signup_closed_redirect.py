@@ -1,7 +1,7 @@
 """Regression tests for #1324: /accounts/signup/ must redirect, not render allauth's page.
 
 In CLOSED and INVITE_ONLY modes ``RegistrationAdapter.is_open_for_signup``
-returns False, which made allauth's signup view render its stock, unstyled
+returns False, which made allauth's signup view render its stock
 ``account/signup_closed.html``. ``VisibanSignupView`` redirects to the SPA
 with an ``auth_error`` code instead, for GET and POST alike. The adapter
 itself must keep returning a plain boolean for its other callers.

@@ -25,6 +25,6 @@ Migrated from the former single log, [Technology Decisions](../architecture/deci
 
 **Yes, but:** a script written against a 1.3 alpha that sends a filled `equals` with a number `op` now gets a `400` and must send `""`. No upgrade-guide row was added: the guide is for 1.2.x installs, which had no number operators. The changelog fragment `changelog.d/3051.changed.md` covers alpha testers. The rule is in [Saved Filters](../api/board-saved-filters.md#saved-filters).
 
-**If the owner prefers option (b), documenting the gap as accepted:** revert the check in `_validate_number_operator` and its tests, and restore the "not checked this way" note in `docs/api/boards.md`.
+**If the owner prefers option (b), documenting the gap as accepted:** revert the check in `_validate_number_operator` and its tests, and restore the "not checked this way" note in `docs/api/board-saved-filters.md`.
 
 **2026-12-16:** owner accepted the recommended option (a, enforce the rule); #3051 closed.
