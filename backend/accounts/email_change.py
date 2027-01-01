@@ -158,6 +158,24 @@ def withdraw_unconfirmed_addresses(user) -> None:
         unconfirmed.delete()
 
 
+def keep_only_account_email(user_id: int, email: str) -> None:
+    """Delete every address row of the account but the one for *email*, its account email.
+
+    The row for *email* stays as it is, or is added unverified, and is the
+    primary one. The caller holds the user-row lock.
+    """
+    from allauth.account.models import EmailAddress
+
+    from .forms import same_address
+
+    others = [
+        pk for pk, address in EmailAddress.objects.filter(user_id=user_id).values_list("pk", "email")
+        if not same_address(address, email)
+    ]
+    EmailAddress.objects.filter(pk__in=others).delete()
+    _make_primary_row(user_id, email)
+
+
 def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     """Drop the address rows a direct write of ``User.email`` left behind (#3343).
 

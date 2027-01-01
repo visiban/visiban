@@ -13,7 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
-| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. The API answers in JSON only. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. The API answers in JSON only. Read [Upgrading to 1.2.2](#upgrading-to-122) first. A password reset through an unconfirmed account email keeps only that address. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -433,6 +433,13 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
     - **Who notices:** someone who asks for a reset with an address they added and never confirmed. They should use the account's own email address.
     - **An account with a blank email** can be reset only through an address confirmed on it. If there is none, set an email or a password for the person.
+
+!!! note "A reset through an unconfirmed account email keeps only that address"
+    Since 1.2.2, when a reset link was sent to an account's own email address and that address isn't confirmed, the reset disconnects the account's sign-in providers and removes its other addresses, confirmed or not. An email to the account's address names the disconnected providers, except for a never-used account with `EMAIL_VERIFICATION=mandatory`. A confirmed account, and a reset through another confirmed address, keep them.
+
+    - **Who notices:** someone who never confirmed their email address and resets their password. They sign in with the new password and connect the provider or add the address again.
+    - **To avoid it:** ask people to confirm their email address.
+    - **Reset links sent before the upgrade** count as sent to the account's own address, whichever address they went to. A link works for 3 days.
 
 ### Upgrading to 1.2.1
 

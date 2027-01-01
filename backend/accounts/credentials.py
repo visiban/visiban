@@ -31,7 +31,7 @@ from django.db import transaction
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
-from .email_change import withdraw_unconfirmed_addresses
+from .email_change import keep_only_account_email, withdraw_unconfirmed_addresses
 from .models import MCP_SCOPES
 
 logger = logging.getLogger(__name__)
@@ -565,7 +565,41 @@ def disconnect_providers_of_unused_account(user) -> None:
         SocialAccount.objects.filter(user_id=user.pk).delete()
 
 
-def finalize_password_reset(user, *, first_password=False):
+def keep_only_unconfirmed_account_email(user) -> list[str]:
+    """Start the sign-in methods over after a reset through an account email not confirmed yet.
+
+    The account email and the new password are what remains. Other addresses,
+    confirmed or not, and connected providers are removed; the person can sign
+    in with the new password and add them again. Once the account email is
+    confirmed, a reset leaves both in place. The reset itself does not confirm
+    the address.
+
+    Returns the display names of the providers it removed, read before the
+    removal, so the owner can be told. Nothing happens when the account has no
+    email: no link went to it.
+    """
+    from allauth.account.models import EmailAddress
+    from allauth.socialaccount.models import SocialAccount
+
+    from .forms import same_address
+    from .social_connect import linked_provider_names
+
+    with transaction.atomic():
+        # Read from the locked row: *user* may predate a confirmation.
+        email = (lock_user_row(user).email or "").strip()
+        if not email:
+            return []
+        confirmed = EmailAddress.objects.filter(user_id=user.pk, verified=True)
+        # Compared as the reset forms do, not with the database's case folding.
+        if any(same_address(row, email) for row in confirmed.values_list("email", flat=True)):
+            return []
+        keep_only_account_email(user.pk, email)
+        removed = linked_provider_names(user)
+        SocialAccount.objects.filter(user_id=user.pk).delete()
+        return removed
+
+
+def finalize_password_reset(user, *, first_password=False, through_account_email=True):
     """Side effects of a completed password reset (REST and HTML).
 
     A reset is a password change by whoever holds the reset link, so it gets
@@ -573,17 +607,25 @@ def finalize_password_reset(user, *, first_password=False):
     revocation. No ``Token`` is reissued: the reset caller is not signed in.
 
     Connected sign-in providers are kept: they are the owner's own ways in, and
-    may be the only one left if the new password is lost. The exception is an
+    may be the only one left if the new password is lost. The exceptions are an
     account that was never confirmed or used
-    (``disconnect_providers_of_unused_account``). The owner is told
+    (``disconnect_providers_of_unused_account``) and a reset through an account
+    email that is not confirmed yet, which also removes the other addresses
+    (``keep_only_unconfirmed_account_email``); providers that rule removes are
+    named to the account email. The owner is told
     which ones are connected and where to disconnect one, once per reset,
     whichever route or signal finalizes it. An account with none gets no such
     notice.
 
     *first_password* is as for ``finalize_password_change``, which sends that
     notice; after a reset it names the providers too, so one message covers both.
+
+    *through_account_email* is false when the link went to another address
+    confirmed on the account (``accounts.tokens.link_went_to_account_email``,
+    asked before the save). A caller that cannot tell leaves it true.
     """
     from .no_password_notices import (
+        notify_account_email_of_removed_providers,
         notify_addresses_of_reset_with_providers,
         reset_provider_names,
     )
@@ -591,6 +633,8 @@ def finalize_password_reset(user, *, first_password=False):
     with transaction.atomic():
         lock_user_row(user)
         disconnect_providers_of_unused_account(user)
+        if through_account_email:
+            notify_account_email_of_removed_providers(user, keep_only_unconfirmed_account_email(user))
         provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
         if not first_password:
