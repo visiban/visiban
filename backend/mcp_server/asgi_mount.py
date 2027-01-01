@@ -17,8 +17,8 @@ from visiban.client_disconnect import ClientDisconnectSignal
 
 logger = logging.getLogger(__name__)
 
-# Mount path for the Streamable HTTP transport (MCP spec rev 2025-03-26).
-# Both this and the SSE backward-compatibility endpoint live under it.
+# Mount path for the Streamable HTTP transport (MCP spec rev 2025-03-26),
+# the only transport served.
 MCP_BASE_PATH = "/mcp"
 
 # Request/response headers a Streamable HTTP MCP client needs, beyond the
@@ -32,6 +32,9 @@ MCP_BASE_PATH = "/mcp"
 # the former back, so both need to be allowed AND exposed.
 _CORS_ALLOWED_HEADERS = "authorization, content-type, accept, mcp-session-id, mcp-protocol-version"
 _CORS_EXPOSED_HEADERS = "mcp-session-id"
+# GET stays listed although it answers 405: a Streamable HTTP client asks for an
+# event stream with headers that need a preflight, and it can only read the 405
+# if that preflight passes.
 _CORS_ALLOWED_METHODS = "GET, POST, OPTIONS"
 # Browsers cache a preflight result for this long, so a change to the origin
 # allowlist takes up to this long to reach an already-cached client — kept
@@ -152,6 +155,35 @@ class MCPCorsMiddleware:
         await send({"type": "http.response.body", "body": b""})
 
 
+class MCPPostOnlyMiddleware:
+    """Answer every HTTP method but ``POST`` with ``405 Method Not Allowed``.
+
+    The server is stateless and has no server-initiated messages, so there is
+    no event stream for ``GET`` to open and no session for ``DELETE`` to end.
+    The SDK would still answer ``GET`` with a stream that stays open until the
+    client leaves. The Streamable HTTP spec lets a server that offers no stream
+    answer ``GET`` with 405, and a session-ending ``DELETE`` likewise.
+
+    Sits inside :class:`MCPCorsMiddleware`, which answers ``OPTIONS`` itself and
+    adds the CORS headers to this response, and outside authentication: the
+    answer is the same for every caller, so it needs no token lookup.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] == "POST":
+            await self.app(scope, receive, send)
+            return
+        await send({
+            "type": "http.response.start",
+            "status": 405,
+            "headers": [(b"allow", b"POST, OPTIONS"), (b"content-length", b"0")],
+        })
+        await send({"type": "http.response.body", "body": b""})
+
+
 def _close_request_connections():
     """Close every DB connection the current (per-request) thread opened."""
     connections.close_all()
@@ -230,7 +262,9 @@ class MCPRequestThreadMiddleware:
     request: the thread count follows the number of in-flight requests.
     Failed authentication attempts per IP are limited by #1679, authenticated
     request rates by the per-token throttles (#1177) and heavy analytics work
-    by the #2428 gate. With ``DATABASE_POOL`` on, database connections are
+    by the #2428 gate. Only ``POST`` reaches any sync work, and no method holds
+    a response open to wait for server events (see
+    :class:`MCPPostOnlyMiddleware`). With ``DATABASE_POOL`` on, database connections are
     capped by the pool's ``max_size`` (#1958); a thread waiting on a full
     pool still holds its thread until the pool's timeout.
 
@@ -373,7 +407,7 @@ class _LazySessionManagerApp:
 
 
 def build_mcp_asgi_app():
-    """Return the MCP ASGI app wrapped in CORS handling and Bearer authentication.
+    """Return the MCP ASGI app wrapped in CORS handling, the method check and auth.
 
     The SDK and auth imports are deliberately function-local: an install with
     MCP_SERVER_ENABLED off must not pay the cost of importing the MCP SDK on
@@ -382,6 +416,7 @@ def build_mcp_asgi_app():
     ``MCPCorsMiddleware`` wraps ``BearerAuthMiddleware`` from the outside —
     see its own docstring for why the order cannot be reversed (a preflight
     carries no Authorization header, so authentication must not run first).
+    ``MCPPostOnlyMiddleware`` is between the two (see its docstring).
     ``MCPRequestThreadMiddleware`` is outermost so the auth, throttle and
     tool work of one request all run inside its executor context (#2586).
     """
@@ -404,7 +439,9 @@ def build_mcp_asgi_app():
         return app, mcp.session_manager
 
     return MCPRequestThreadMiddleware(
-        MCPCorsMiddleware(BearerAuthMiddleware(_LazySessionManagerApp(_factory)))
+        MCPCorsMiddleware(
+            MCPPostOnlyMiddleware(BearerAuthMiddleware(_LazySessionManagerApp(_factory)))
+        )
     )
 
 
