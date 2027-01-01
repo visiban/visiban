@@ -12,6 +12,7 @@ from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.forms import AllAuthPasswordResetForm
 
 from . import credentials
+from .confirmation_mail import claim_reset_mail
 from .social_connect import PROVIDER_LABELS
 from .no_password_notices import mark_reset_notice_handled
 from .tokens import AddressBoundTokenGenerator
@@ -322,7 +323,7 @@ class _ResetLinkGateMixin:
         link_users = []
         for user in self.users:
             recipient = _stored_address(user, email)
-            if recipient is None:
+            if recipient is None or not claim_reset_mail(recipient):
                 continue
             if user.has_usable_password() or _has_verified_email(user, email):
                 link_users.append((user, recipient))

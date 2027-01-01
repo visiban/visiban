@@ -107,6 +107,7 @@ from .session_origin import SessionStartOriginMixin
 from .sign_in_confirmation import EMAIL_UNVERIFIED_CODE
 from .ws_auth import credential_for_request, issue_ws_ticket
 from visiban.invite_email import invite_email_available
+from visiban.utils import NetworkIdentThrottleMixin
 
 User = get_user_model()
 
@@ -123,7 +124,7 @@ class UserSearchRateThrottle(UserRateThrottle):
     scope = "user_search"
 
 
-class PasswordResetThrottle(SimpleRateThrottle):
+class PasswordResetThrottle(NetworkIdentThrottleMixin, SimpleRateThrottle):
     """Rate-limit password reset requests by IP, authenticated or not.
 
     AnonRateThrottle skips authenticated users; SimpleRateThrottle keyed on IP
@@ -164,7 +165,7 @@ class ThrottledPasswordResetView(DjRestAuthPasswordResetView):
         return super().post(request, *args, **kwargs)
 
 
-class PasswordResetConfirmThrottle(SimpleRateThrottle):
+class PasswordResetConfirmThrottle(NetworkIdentThrottleMixin, SimpleRateThrottle):
     """Rate-limit password reset confirm requests by IP, authenticated or not.
 
     Prevents automated token-stuffing against the confirm endpoint. Keyed on IP
@@ -218,7 +219,7 @@ LOGIN_REFUSED_SCHEMA = {
 }
 
 
-class LoginRateThrottle(SimpleRateThrottle):
+class LoginRateThrottle(NetworkIdentThrottleMixin, SimpleRateThrottle):
     """Defense-in-depth rate limit for the login endpoint, keyed on IP (#924).
 
     This is the per-IP layer only. The allauth ``ACCOUNT_RATE_LIMITS`` setting
@@ -366,7 +367,7 @@ class LogoutView(DjRestAuthLogoutView):
         return super().post(request, *args, **kwargs)
 
 
-class VerifyEmailThrottle(AnonRateThrottle):
+class VerifyEmailThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Rate limit for the verify-email endpoint.
 
     HMAC-SHA256 keys are not brute-forceable, so the ceiling is generous.
@@ -377,7 +378,7 @@ class VerifyEmailThrottle(AnonRateThrottle):
     scope = "verify_email"
 
 
-class ResendEmailThrottle(SimpleRateThrottle):
+class ResendEmailThrottle(NetworkIdentThrottleMixin, SimpleRateThrottle):
     """Scoped rate limit for the resend verification email endpoint (#1552).
 
     Keyed on client IP for authenticated and anonymous callers alike
@@ -424,7 +425,7 @@ class ResendConfirmationView(DjRestAuthResendEmailVerificationView):
         return Response({"detail": gettext_lazy("ok")})
 
 
-class EmailConfirmRedirectThrottle(AnonRateThrottle):
+class EmailConfirmRedirectThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Rate limit for the email-confirm redirect endpoint.
 
     The view only issues a 302 redirect (no token validation or DB access),
@@ -437,7 +438,7 @@ class EmailConfirmRedirectThrottle(AnonRateThrottle):
     scope = "email_confirm_redirect"
 
 
-class SocialSignupRedirectThrottle(AnonRateThrottle):
+class SocialSignupRedirectThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Rate limit for the socialaccount-signup safety-net redirect endpoint.
 
     Like EmailConfirmRedirectThrottle above, this view only pops a session key
@@ -448,7 +449,9 @@ class SocialSignupRedirectThrottle(AnonRateThrottle):
     scope = "socialaccount_signup_redirect"
 
 
-class ProviderSignInThrottle(FailOpenOnCacheOutageMixin, SimpleRateThrottle):
+class ProviderSignInThrottle(
+    FailOpenOnCacheOutageMixin, NetworkIdentThrottleMixin, SimpleRateThrottle
+):
     """Per-IP limit on starting a provider sign-in (#3655).
 
     Each start can fetch the OIDC discovery document and writes a session, so
@@ -2079,7 +2082,7 @@ class WSTicketView(APIView):
         )
 
 
-class RegisterAnonThrottle(AnonRateThrottle):
+class RegisterAnonThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Per-IP rate limit for the registration endpoint.
 
     The endpoint is unauthenticated, so invite token brute-force attempts are

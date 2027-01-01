@@ -159,6 +159,7 @@ Request a password reset email. **No authentication required.**
     - The server-rendered pages at `/accounts/password/reset/` and `/accounts/password/reset/key/<uid>-<token>/` redirect to the app's `/forgot-password` and `/reset-password/<uid>/<token>` pages (*1.2*); a URL-mounted allauth view applies the same rules.
 - If the email belongs to an OAuth-only account whose address was never verified, an alternate email is sent directing the user back to their OAuth provider instead, and no reset token is issued.
 - **Rate limited** — 5 requests per hour per IP in production (raised to 9999/hour in debug mode, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass). Exceeding the limit returns `429 Too Many Requests`.
+- *(1.3+)* Each recipient gets at most 5 reset mails an hour, whatever address the requests come from. Past that the response stays `200 OK` and no mail is sent; links already sent still work.
 
 **Response** `200 OK { "detail": "Password reset e-mail has been sent." }`
 

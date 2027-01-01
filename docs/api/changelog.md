@@ -83,6 +83,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Custom field values:** dates and numbers are stored in a canonical form, including values written earlier.
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
 - **Display names:** a new `display_name` (profile, or `name` on the Welcome step) with control characters or line breaks is refused with `400`.
+- **Rate limits:** addresses in one IPv6 /64 count as one client, and `POST /api/v1/auth/password/reset/` sends a recipient at most 5 mails an hour (the response doesn't change).
 
 ### Deprecated in 1.3
 

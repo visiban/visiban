@@ -27,7 +27,7 @@ from visiban.request_shape import (
     require_json_object,
 )
 from visiban.parsers import LimitedMultiPartParser
-from visiban.utils import get_client_ip
+from visiban.utils import NetworkIdentThrottleMixin, get_client_ip
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
@@ -3392,7 +3392,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         return Response({"starred": True}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
-class JoinGroupRateThrottle(AnonRateThrottle):
+class JoinGroupRateThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Shared rate limit for invite-link redemption attempts.
 
     Applied to both the anonymous GET (token preview) and authenticated POST

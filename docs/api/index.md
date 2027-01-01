@@ -221,6 +221,8 @@ Some endpoints have their own scope. This table lists every one; paths are under
 
 Each endpoint's page lists its own scope and rate. These are the production defaults; development (`DEBUG`) mode raises most of them to 9999/hour. Nothing here applies to [`/mcp`](mcp.md#rate-limiting), which has its own limiter.
 
+**IPv6 clients** *(1.3+)*. Where a limit is keyed on the client IP, all addresses in one IPv6 /64 count as one client. IPv4 addresses, including IPv4-mapped IPv6 ones, count one by one.
+
 **Cross-origin clients** *(1.3+)*. From an origin listed in `CORS_ALLOWED_ORIGINS`, browser code can read these response headers: `Retry-After`, `Content-Disposition` (the file name of a download), `X-Total-Count` and `X-Truncated`.
 
 ### Pagination
