@@ -159,7 +159,7 @@ A full-width band replaces the left label panel. Left to right:
     - Until #2356 ships, the toggle sits after the name and health pill and renders only when eligible fields exceed the two inline ones. The truncated-slot rule and the fixed-x-on-every-lane rule arrive with #2356 (fixed left zone, K slots, toggle track).
 - at the right: overdue count (danger text), stale count (warning text), lane WIP "WIP 9 / 10" (warning text and the word "over" when over), and the number rollup "$413k open".
 
-The band is tinted with the lane color and wraps to a second line when it runs out of room, except on a lane showing more than two Band fields (#2663), which keeps to one line. Overdue and stale counts are omitted when zero.
+The band is tinted with the lane color and wraps to a second line when it runs out of room, except on a lane showing more than two Band fields (#2663), which keeps to one line. Overdue and stale counts are omitted when zero. Each counts every match, so a card that is both is in both counts (#3708).
 
 Lane WIP and the rollup shipped with #2275: the lane WIP line uses the existing swimlane `wip_limit` (#1150), and the rollup sums the card number field chosen in `Board.swimlane_rollup_field` (Board settings → Rules & limits → Swimlane rollup); each is omitted when unset. The band ends at the rollup, as in `board-dark.png`: the card count was removed in #2328 (owner ruling 2026-11-16).
 
@@ -219,7 +219,7 @@ For a board this tall, Collapse all lanes (#2308) is the overview: a collapsed b
 
 *(Desktop: superseded by #2926. The band is one fixed-height line that never wraps (since #1851 one exception: a band showing swimlane values grows when they wrap), the toggle reads Details, and the Band fields stay inline on the band up to the `bandSlots` fit, and the ones that did not fit are first in Details, #2940.)*
 
-**Collapsed:** the cells are replaced by one strip aligned to the column grid. Each strip cell shows the card count (an en dash when zero) and one 10px square per card: danger for overdue, warning for stale, primary tint otherwise. A split column shows two counts with the dashed divider.
+**Collapsed:** the cells are replaced by one strip aligned to the column grid. Each strip cell shows the card count (an en dash when zero) and one 10px square per card: danger for overdue, warning for stale, primary tint otherwise (one square per card, overdue first; the spoken counts take every match, #3708). A split column shows two counts with the dashed divider.
 
 ## Cells
 

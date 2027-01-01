@@ -1,3 +1,4 @@
+import { countsAsStale } from "./columnStaleCount";
 import type { Card, Column } from "../types";
 import { classifyCardUrgency } from "./cardUrgency";
 import { activeDueDate, type CardPlannedFields } from "./plannedFields";
@@ -96,8 +97,8 @@ export function cardShowChips(
   )?.kind;
   const chips: ShowChipFilter[] = [];
   if (kind === "overdue") chips.push("overdue");
-  // Server `is_stale`, the same read as the column header counts (`staleCountsByColumn`).
-  if (card.is_stale && !inDoneColumn) chips.push("stale");
+  // The same rule as the column header and lane counts.
+  if (countsAsStale(card, inDoneColumn)) chips.push("stale");
   if (kind === "due-soon") chips.push("due_soon");
   return chips;
 }

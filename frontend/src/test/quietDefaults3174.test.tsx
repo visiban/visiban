@@ -115,7 +115,7 @@ describe('column stale count (#3174)', () => {
     expect(screen.getByTestId('column-header-line')).not.toContainElement(button)
   })
 
-  it('stays on the name\'s line in a split stage (its second line holds the sub-columns) and at a coarse pointer', () => {
+  it('stays on the name\'s line in a split stage (its second line holds the sub-columns); a coarse pointer has the touch line (#3659)', () => {
     const split = review({ sub_columns: [{ id: 1, uid: 's1', name: 'Doing', position: 0 }, { id: 2, uid: 's2', name: 'Done', position: 1 }] } as Partial<Column>)
     const { unmount } = header({ column: split, staleCount: { total: 3, shown: 3 } })
     expect(screen.getByTestId('column-header-line')).toContainElement(screen.getByTestId('column-stale-count-button'))
@@ -127,8 +127,8 @@ describe('column stale count (#3174)', () => {
       addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
     })) as unknown as typeof window.matchMedia
     try {
-      header({ staleCount: { total: 3, shown: 3 } })
-      expect(screen.getByTestId('column-header-line')).toContainElement(screen.getByTestId('column-stale-count-button'))
+      header({ column: split, staleCount: { total: 3, shown: 3 } })
+      expect(screen.getByTestId('column-touch-line')).toContainElement(screen.getByTestId('column-stale-count-button'))
       expect(screen.queryByTestId('column-stale-line')).not.toBeInTheDocument()
     } finally {
       window.matchMedia = matchMedia

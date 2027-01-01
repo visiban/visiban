@@ -990,7 +990,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             // status. A filter shows only the matching cards, and a match pulses.
             const shown = filteredCardIds ? cellCards.filter((c) => filteredCardIds.has(c.id)) : cellCards;
             const hasMatch = !!filteredCardIds && shown.length > 0;
-            const tally = (st: CardBoardStatus) => shown.filter((c) => statusOf(c) === st).length;
+            // The spoken counts are the band's (every stale card, #3708); each square shows one status.
+            const tally = laneStatusCounts(shown, columns);
             // A split stage shows one count and square row per sub-column, with
             // the dashed divider between them (spec § Lanes, Collapsed).
             const subs = showSubColumns ? stageSubColumns(col) : [];
@@ -999,8 +1000,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             const summary = shown.length === 0
               ? `${col.name}: no cards`
               : subs.length > 0
-                ? `${col.name}: ${groups.map((g, i) => `${subs[i].name} ${cardsWord(g.length)}`).join(", ")}, ${tally("overdue")} overdue, ${tally("stale")} stale`
-                : `${col.name}: ${cardsWord(shown.length)}, ${tally("overdue")} overdue, ${tally("stale")} stale`;
+                ? `${col.name}: ${groups.map((g, i) => `${subs[i].name} ${cardsWord(g.length)}`).join(", ")}, ${tally.overdue} overdue, ${tally.stale} stale`
+                : `${col.name}: ${cardsWord(shown.length)}, ${tally.overdue} overdue, ${tally.stale} stale`;
             return (
               <div key={col.id} className="contents">
                 {sep}

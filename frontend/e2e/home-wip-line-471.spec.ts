@@ -47,10 +47,18 @@ for (const width of [320, 360, 390, 768, 1024, 1440]) {
         const range = document.createRange()
         range.selectNodeContents(el)
         const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1)
-        return { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) }
+        return {
+          left: Math.min(...rects.map((r) => r.left)),
+          right: Math.max(...rects.map((r) => r.right)),
+          bottom: Math.max(...rects.map((r) => r.bottom)),
+        }
       })
-      expect(ink.right).toBeLessThanOrEqual(updated.x + 0.5)
-      expect(ink.left).toBeGreaterThanOrEqual((await row.boundingBox())!.x)
+      // The status column sits beside the name column, or on the line below it where the name would
+      // drop under its minimum width (#2883). Which one depends on font metrics, so allow both.
+      expect(ink.right <= updated.x + 0.5 || ink.bottom <= updated.y + 0.5).toBe(true)
+      const box = (await row.boundingBox())!
+      expect(ink.left).toBeGreaterThanOrEqual(box.x)
+      expect(ink.right).toBeLessThanOrEqual(box.x + box.width)
     }
     const tile = page.getByRole('region', { name: 'Jump back in' }).getByRole('listitem')
     const spill = await tile.getByText(/12 columns over WIP limit/).evaluate((el) => {

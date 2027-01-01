@@ -185,6 +185,7 @@ The board shows which cards don't meet their column's requirements, computed in 
     - A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
     - An **Unmet entry in Commit** chip appears in the toolbar. Its × or Escape clears it, and so does selecting the marker again. It also clears itself when the last unmet card is fixed, or the column is deleted.
     - Only one column filter is on at a time: it replaces a stale-card filter, and the reverse. It is not part of the URL or a saved filter, and it is held while Children, Matrix or Relations is shown.
+    - On a tablet or other touch screen, the marker is on a second line of the column header, with the stale count and the stale threshold pill, so each is easy to tap.
     - On a phone, the column header shows **1 unmet**, which opens the same filter and switches to the sub-column that holds the first match.
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.

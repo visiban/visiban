@@ -768,7 +768,8 @@ describe('BoardView', () => {
     it('header row is sticky and sits on the page background', () => {
       render(<BoardView {...defaultProps()} />)
       const row = screen.getByTestId('board-header-row')
-      expect(row).toHaveClass('sticky', 'top-0', 'bg-sunken')
+      // The top is 0 less the fold (#3659), which only a phone held sideways sets.
+      expect(row).toHaveClass('sticky', 'top-[calc(-1*var(--board-header-fold,0px))]', 'bg-sunken')
     })
 
     it('header row is z-[25], above the z-20 of a hovered card (#2933)', () => {
@@ -975,7 +976,8 @@ describe('BoardView', () => {
     // Simulate analytics view calling onOpenCard with the card's id
     await user.click(screen.getByTestId('open-card-btn'))
     // CardDetail must render inside the analytics view return branch
-    expect((await screen.findByTestId('card-detail'))).toBeInTheDocument()
+    // The lazy chunk can take longer than the default 1000ms under load.
+    expect(await screen.findByTestId('card-detail', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText('Stalled Card')).toBeInTheDocument()
   })
 

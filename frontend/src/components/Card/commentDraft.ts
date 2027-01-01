@@ -2,6 +2,9 @@
  * The unsent comment on a card, kept in this tab only (#3135): closing the sheet or opening another
  * card never loses it. Keyed by account and card, so another account signing in to this tab never
  * sees it. Dropped when the comment posts, when the box is emptied and on logout.
+ *
+ * An unsaved edit of a posted comment (#3700) is kept under the same prefix, by comment id, so the
+ * same logout cleanup drops it.
  */
 const PREFIX = "visiban:comment-draft:";
 
@@ -22,6 +25,55 @@ export function writeCommentDraft(key: string, body: string): void {
     if (body) sessionStorage.setItem(key, body);
     else sessionStorage.removeItem(key);
   } catch { /* storage full or blocked: the draft lives only as long as the sheet */ }
+}
+
+/**
+ * `base` is the stored body the edit began from, so a restore can tell that the comment changed since.
+ * `uploads` are the images this edit uploaded, so Cancel still asks about them after a reopen.
+ */
+export interface EditDraft { draft: string; base: string; uploads: number[] }
+
+export function editDraftKey(userId: number | undefined, cardId: number, commentId: number): string | undefined {
+  // No account to scope it to: keep nothing, rather than under a key anyone could read back.
+  return userId === undefined ? undefined : `${commentDraftKey(userId, cardId)}:edit-${commentId}`;
+}
+
+export function readEditDraft(key: string | undefined): EditDraft | null {
+  if (!key) return null;
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<EditDraft> | null;
+    if (typeof parsed?.draft !== "string" || typeof parsed.base !== "string") return null;
+    return { draft: parsed.draft, base: parsed.base, uploads: Array.isArray(parsed.uploads) ? parsed.uploads : [] };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The attachment ids these texts reference (`attachment:<id>`). An image a saved comment uses is
+ * never a draft's to discard (#3700). Matching too much only keeps a file.
+ */
+export function attachmentIdsIn(...bodies: string[]): Set<number> {
+  const ids = new Set<number>();
+  for (const body of bodies) for (const m of body.matchAll(/attachment:(\d+)/g)) ids.add(Number(m[1]));
+  return ids;
+}
+
+/** `ids` without the ones any of `bodies` references. */
+export function unusedBy(ids: number[], ...bodies: string[]): number[] {
+  const used = attachmentIdsIn(...bodies);
+  return ids.filter((id) => !used.has(id));
+}
+
+/** A failed send that may still have been stored: no answer, or a server error. A 4xx refused it. */
+export function mayHaveSaved(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } } | null)?.response?.status;
+  return status === undefined || status >= 500;
+}
+
+/** `null` forgets it. */
+export function writeEditDraft(key: string | undefined, value: EditDraft | null): void {
+  if (key) writeCommentDraft(key, value ? JSON.stringify(value) : "");
 }
 
 // A post outlives the sheet that sent it: a sheet reopened before the answer restores the same
