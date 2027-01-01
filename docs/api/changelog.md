@@ -24,6 +24,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Integrations:** [outbound webhooks](webhooks.md) with secret rotation, and Python and TypeScript change-feed clients (experimental).
 - **Import and export:** [group export and import](group-export-import.md), ZIP export with files, and [sample boards](board-crud.md) that import with their child board.
 - **Groups:** paged `members/`, `boards/`, `subgroups/`, `labels/` and `invite-links/` lists, each under a `paged/` path.
+- **Group ownership:** [transfer-ownership](group-members.md#transfer-ownership) accepts an admin whose role comes from a parent group and adds them to the group as a direct admin, with `member.added` or `member.updated` on the [group channel](websocket-group-channel.md#group-channel-since-11). For the group owner, `members/` and `members/paged/` carry `is_active` and `inherited_role_group`.
 - **Admin:** last sign-in and a `status` filter on the user list, a token lifetime policy, and revoking another user's legacy token.
 - **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
 - **Provider sign-in:** [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) returns the provider's URL, and `GET /api/v1/auth/providers/` now sets the CSRF cookie it needs.

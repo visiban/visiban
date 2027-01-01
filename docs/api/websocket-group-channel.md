@@ -38,7 +38,7 @@ The server checks that the user is a member of the group or one of its ancestors
 | `group.label.created` | Group shared label created | Full [group label object](group-crud.md#get-apiv1groupsidlabels) |
 | `group.label.updated` | Group shared label renamed or recolored | Full group label object |
 | `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
-| `member.added` | User joined this group via an invite link, or *(1.3+)* an admin of a parent group received its ownership | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
+| `member.added` | User joined this group via an invite link, or *(1.3+)* an admin of a parent group with no direct membership here received its ownership | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
 | `member.updated` | Group membership role changed | Full group membership object; *(1.3+)* for an inherited row, `id` is `null` |
 | `member.removed` | User removed from this group | `{ "user_id": <int> }` |
 | `invite_link.created` | An invite link for this group was emailed to someone (new in 1.2) | `{ "id": <int> }` |

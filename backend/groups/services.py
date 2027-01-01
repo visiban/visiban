@@ -219,8 +219,12 @@ def transfer_group_ownership(
     ``transaction.on_commit`` callback inside their own ``atomic`` block.
     Raises ``GroupGone`` (a ``GroupTransferError``) when the group no longer
     exists, e.g. a transfer that queued on the row lock behind a delete of
-    the group (#1719); the REST view answers it with 404.
+    the group (#1719); the REST view answers it with 404. ``actor`` is a
+    ``User`` or ``groups.moves.SYSTEM``; ``None`` raises ``ValueError``, as in
+    ``set_member_role``.
     """
+    if actor is None:
+        raise ValueError("transfer_group_ownership needs an actor: a User or groups.moves.SYSTEM.")
     with transaction.atomic():
         # The new owner's account row before the group row, the lock order
         # recorded above ``lock_member_accounts`` (#1814). This lookup used

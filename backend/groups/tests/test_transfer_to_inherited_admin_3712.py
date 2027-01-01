@@ -146,6 +146,18 @@ class TransferToInheritedAdminTests(_Tree):
         with self.assertRaisesMessage(GroupTransferError, NOT_A_MEMBER):
             transfer_group_ownership(self.child.pk, None, require_active=True, actor=self.owner)
 
+    def test_absent_actor_is_refused(self):
+        with self.assertRaises(ValueError):
+            transfer_group_ownership(self.child.pk, self.heir.pk, require_active=True, actor=None)
+        self.assertEqual(_roles(self.child, self.heir), [])
+
+    def test_site_admin_row_is_raised_like_any_other(self):
+        """The refusal to change a site admin's row does not cover a transfer to them."""
+        User.objects.filter(pk=self.heir.pk).update(is_site_admin=True)
+        GroupMembership.objects.create(group=self.child, user=self.heir, role=Role.VIEWER)
+        self.assertEqual(_post_transfer(self, self.heir).status_code, 200)
+        self.assertEqual(_roles(self.child, self.heir), [Role.ADMIN])
+
     def test_administrator_route_still_needs_a_direct_row(self):
         with self.assertRaisesMessage(GroupTransferError, NOT_A_MEMBER):
             transfer_group_ownership(
@@ -212,6 +224,17 @@ class OwnerMemberRowsTests(_Tree):
                 self.assertNotIn("inherited_role_group", rows[plain.pk])
                 # Not someone who can receive ownership, so nothing about the account.
                 self.assertNotIn("is_active", rows[inherited_member.pk])
+
+    def test_row_built_without_the_owner_flag_has_neither_key(self):
+        from groups.views import _group_member_row
+
+        row = _group_member_row(
+            GroupMembership.objects.get(group=self.child, user=self.owner), source=None,
+            include_site_admin=False, include_all_content=False,
+            inherited_role=Role.ADMIN, inherited_role_group=(self.root.pk, "Root"),
+        )
+        self.assertNotIn("is_active", row)
+        self.assertNotIn("inherited_role_group", row)
 
     def test_other_readers_get_neither_key(self):
         for path in ("members", "members/paged"):

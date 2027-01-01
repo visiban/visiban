@@ -1753,8 +1753,6 @@ class GroupViewSet(viewsets.ModelViewSet):
         direct = list(group.memberships.select_related("user"))
         seen_user_ids = {m.user_id for m in direct}
 
-        result = []
-
         # Inherited memberships from ancestor groups (ancestors() returns
         # nearest-first; the highest role wins, see groups.roles).
         # Collect ancestor PKs in a single traversal (uses the prefetched chain,
