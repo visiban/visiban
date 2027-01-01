@@ -826,4 +826,13 @@ describe('MovementHistoryView — detail panel wording (#3674)', () => {
     })
     expect(within(panel).getByText('From').parentElement?.textContent).toBe('From —')
   })
+
+  it.each([['archived', 'Archived', 'italic'], ['unarchived', 'Restored', 'text-accent-violet']] as const)(
+    'draws a %s row under Other movements as the table does', async (type, word, cls) => {
+      mockGetMovements.mockResolvedValue({ results: [makeMovement(), makeMovement({ id: 2, movement_type: type })], count: 2 })
+      renderView()
+      fireEvent.click((await screen.findAllByTestId('history-row'))[0])
+      const panel = screen.getByRole('complementary', { name: 'Movement detail' })
+      expect(within(panel).getByText(word)).toHaveClass(cls)
+    })
 })

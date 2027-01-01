@@ -212,7 +212,13 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
                 <li key={m.id} className="text-xs text-fg-tertiary space-y-0.5">
                   <p className="text-fg-muted tabular-nums">{formatTs(m.moved_at)}</p>
                   <p>
-                    <span className="text-fg">{["archived", "restored"].includes(movementKind(m)) ? movementWording(m).text : movementWording(m).to}</span>
+                    {movementKind(m) === "archived" ? (
+                      <span className="italic">{movementWording(m).text}</span>
+                    ) : movementKind(m) === "restored" ? (
+                      <span className="text-accent-violet">{movementWording(m).text}</span>
+                    ) : (
+                      <span className="text-fg">{movementWording(m).to}</span>
+                    )}
                     {m.to_swimlane_name && (
                       <span className="text-fg-muted"> · {m.to_swimlane_name}</span>
                     )}
