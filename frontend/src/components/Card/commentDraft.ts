@@ -49,6 +49,28 @@ export function readEditDraft(key: string | undefined): EditDraft | null {
   }
 }
 
+/**
+ * The attachment ids these texts reference (`attachment:<id>`). An image a saved comment uses is
+ * never a draft's to discard (#3700). Matching too much only keeps a file.
+ */
+export function attachmentIdsIn(...bodies: string[]): Set<number> {
+  const ids = new Set<number>();
+  for (const body of bodies) for (const m of body.matchAll(/attachment:(\d+)/g)) ids.add(Number(m[1]));
+  return ids;
+}
+
+/** `ids` without the ones any of `bodies` references. */
+export function unusedBy(ids: number[], ...bodies: string[]): number[] {
+  const used = attachmentIdsIn(...bodies);
+  return ids.filter((id) => !used.has(id));
+}
+
+/** A failed send that may still have been stored: no answer, or a server error. A 4xx refused it. */
+export function mayHaveSaved(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } } | null)?.response?.status;
+  return status === undefined || status >= 500;
+}
+
 /** `null` forgets it. */
 export function writeEditDraft(key: string | undefined, value: EditDraft | null): void {
   if (key) writeCommentDraft(key, value ? JSON.stringify(value) : "");

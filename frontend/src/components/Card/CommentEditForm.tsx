@@ -3,7 +3,7 @@ import type { CardAttachment, CardComment, EffectiveBoardMember } from "../../ty
 import RichCommentEditor from "./RichCommentEditor";
 import DiscardDraftQuestion from "./DiscardDraftQuestion";
 import { plainToMarkdown } from "../../utils/richComment";
-import { readEditDraft, writeEditDraft } from "./commentDraft";
+import { mayHaveSaved, readEditDraft, unusedBy, writeEditDraft } from "./commentDraft";
 import CommentBody from "./CommentBody";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
 import { useLateFailure } from "../../hooks/useLateFailure";
@@ -60,6 +60,8 @@ export default function CommentEditForm({
   // #3297: uploads still in flight. They count in the discard question, Save waits for them, and
   // one that lands after Discard is deleted, never left orphaned in Links and files.
   const [inFlight, setInFlight] = useState(0);
+  // The ones still only this draft's: never one the saved comment uses (#3700).
+  const ownUploads = () => unusedBy(uploaded.current, initialBody);
   const discarded = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const wasConfirming = useRef(false);
@@ -83,8 +85,9 @@ export default function CommentEditForm({
   }, [initialBody, movedOn, saving, draft, base]);
   // Written as it is typed: a session that ends or a card that closes asks nothing.
   useEffect(() => {
-    writeEditDraft(draftKey, dirty || uploaded.current.length ? { draft, base, uploads: uploaded.current } : null);
-  }, [draftKey, draft, base, dirty]);
+    const uploads = unusedBy(uploaded.current, initialBody);
+    writeEditDraft(draftKey, dirty || uploads.length ? { draft, base, uploads } : null);
+  }, [draftKey, draft, base, dirty, initialBody]);
   const restored = kept !== null && kept.draft.trim() !== asMarkdown(initialBody).trim();
   const note = changedElsewhere
     ? "This comment changed elsewhere since you began editing. Save replaces it; Cancel keeps theirs."
@@ -103,13 +106,15 @@ export default function CommentEditForm({
     try {
       await send(draft);
     } catch (err) {
+      // The answer was lost: the comment may hold the images now, so they are no longer discarded.
+      if (mayHaveSaved(err)) uploaded.current = unusedBy(uploaded.current, draft);
       // A refused body says why (an image whose file was removed since): retrying would not help.
       setError(bodyRefusal(err) ?? "Couldn't save your edit. Please try again.");
       setSaving(false);
     }
   };
   const cancel = () => {
-    if ((uploaded.current.length || uploading) && !confirmDiscard) {
+    if ((ownUploads().length || uploading) && !confirmDiscard) {
       setConfirmDiscard(true);
       return;
     }
@@ -118,12 +123,12 @@ export default function CommentEditForm({
   };
   const discard = () => {
     discarded.current = true;
-    onDiscardImages?.(uploaded.current);
+    onDiscardImages?.(ownUploads());
     uploaded.current = [];
     writeEditDraft(draftKey, null);
     onCancel();
   };
-  const count = uploaded.current.length + inFlight;
+  const count = ownUploads().length + inFlight;
 
   return (
     <div

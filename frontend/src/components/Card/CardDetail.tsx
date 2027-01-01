@@ -84,7 +84,7 @@ import { carryReadOnlyParts, keepUnsaved, undoRefusedPatch, useLiveCardFields } 
 import { buttonClasses } from "../Page/buttonClasses";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
-import { beginCommentPost, commentDraftKey, editDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, readEditDraft, writeCommentDraft, writeEditDraft } from "./commentDraft";
+import { beginCommentPost, commentDraftKey, editDraftKey, finishCommentPost, mayHaveSaved, onCommentPosted, readCommentDraft, readEditDraft, unusedBy, writeCommentDraft, writeEditDraft } from "./commentDraft";
 import KeptCommentText from "./KeptCommentText";
 import { plainToMarkdown } from "../../utils/richComment";
 import Avatar from "../Common/Avatar";
@@ -1827,6 +1827,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       });
     } catch (err) {
       finishCommentPost(commentKey, commentBody, false);
+      // A lost answer may have posted it: its images are no longer the draft's to discard (#3700).
+      if (mayHaveSaved(err)) composerUploads.current = unusedBy(composerUploads.current, commentBody);
       // Typed text is kept so the user can retry without retyping. A refusal
       // that says why (the card's comment cap, #2376) is shown as sent.
       // With the sheet closed (#3528) the draft is still stored for this card: only the message is missing.
@@ -2308,11 +2310,19 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     !demoMode && c.author !== null && currentUser !== null && c.author.id === currentUser.id;
 
   const handleEditComment = async (commentId: number, body: string) => {
-    const updated = await editComment(board.id, card.id, commentId, body, "markdown");
-    // Also with the sheet closed (#3700). Text typed on while it saved stays, as an edit of what was just stored.
     const key = editDraftKey(currentUser?.id, card.id, commentId);
+    let updated: CardComment;
+    try {
+      updated = await editComment(board.id, card.id, commentId, body, "markdown");
+    } catch (err) {
+      // Also with the sheet closed: a lost answer may have stored `body`, so its images stay (#3700).
+      const sent = readEditDraft(key);
+      if (sent && mayHaveSaved(err)) writeEditDraft(key, { ...sent, uploads: unusedBy(sent.uploads, body) });
+      throw err;
+    }
+    // Also with the sheet closed (#3700). Text typed on while it saved stays, as an edit of what was just stored.
     const kept = readEditDraft(key);
-    if (kept) writeEditDraft(key, kept.draft === body ? null : { ...kept, base: updated.body });
+    if (kept) writeEditDraft(key, kept.draft === body ? null : { ...kept, base: updated.body, uploads: unusedBy(kept.uploads, updated.body) });
     setComments((prev) => prev.map((x) => (x.id === commentId ? updated : x)));
     setEditingCommentId(null);
   };
@@ -2835,11 +2845,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setFileAnsweredIds((prev) => new Set([...prev, ...atts.map((a) => a.id)]));
     linkRemoval.remove(...atts.map((att) => ({ key: `a${att.id}`, type: "attachment" as const, att })));
   };
+  // The one place a draft's images are deleted: never one a saved comment or the description uses (#3700).
+  const savedBodies = () => [...comments.map((c) => c.body), localCard.description ?? ""];
   const discardInline = (ids: number[]) => {
-    for (const id of ids) void handleDeleteAttachment(id).catch(() => {});
+    for (const id of unusedBy(ids, ...savedBodies())) void handleDeleteAttachment(id).catch(() => {});
   };
   // The new-comment draft's own uploads (#3268), minus any whose Undo already deleted them.
-  const composerImageIds = () => composerUploads.current.filter((id) => !removedInlineIds.has(id));
+  const composerImageIds = () => unusedBy(composerUploads.current, ...savedBodies()).filter((id) => !removedInlineIds.has(id));
   // Never held without a composer to ask in (#3700): a viewer's close would wait on a question nobody sees.
   const composerHeld = () => canComment && composerImageIds().length > 0 && commentBody.trim() !== "";
   composerDraftHeldRef.current = composerHeld;

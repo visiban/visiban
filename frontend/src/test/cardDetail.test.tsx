@@ -3159,6 +3159,59 @@ describe('CardDetail', () => {
       expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument()
     })
 
+    // An edit that uploaded image 9, as the upload would have left it stored.
+    async function openWithUpload(saved = comment) {
+      const api = await import('../api/cards')
+      vi.mocked(api.deleteCardAttachment).mockReset().mockResolvedValue(undefined as never)
+      const key = `visiban:comment-draft:user-${fakeUser.id}:card-${defaultProps().card.id}:edit-1`
+      sessionStorage.setItem(key, JSON.stringify({ draft: 'Hello there ![a](attachment:9)', base: 'Helo world', uploads: [9] }))
+      vi.mocked(api.getCardComments).mockResolvedValue([saved] as never)
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Resume editing' }))
+      return { api, uploads: () => JSON.parse(sessionStorage.getItem(key)!).uploads as number[] }
+    }
+    async function cancelAndDiscardIfAsked() {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      const discard = screen.queryByRole('button', { name: 'Discard' })
+      if (discard) await act(async () => { fireEvent.click(discard) })
+      return discard !== null
+    }
+
+    it.each([
+      ['saved, with text typed during the save', true],
+      ['the answer was lost', false],
+    ])('never discards an image the sent comment uses: %s', async (_, answered) => {
+      const { api, uploads } = await openWithUpload()
+      let resolve!: (v: unknown) => void
+      let reject!: (e: unknown) => void
+      vi.mocked(api.editComment).mockImplementation(() => new Promise((res, rej) => { resolve = res; reject = rej }) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Edit comment' }), { target: { value: 'Hello there ![a](attachment:9), more' } })
+      await act(async () => {
+        if (answered) resolve({ ...comment, body: 'Hello there ![a](attachment:9)' })
+        else reject(new Error('Network Error'))
+      })
+      if (answered) fireEvent.click(screen.getByRole('button', { name: 'Resume editing' }))
+      expect(uploads()).toEqual([])
+      expect(await cancelAndDiscardIfAsked()).toBe(false)
+      expect(api.deleteCardAttachment).not.toHaveBeenCalled()
+    })
+
+    it('never discards an image the saved comment already uses when a kept edit is restored', async () => {
+      const { api } = await openWithUpload({ ...comment, body: 'Saved ![a](attachment:9)' })
+      expect(await cancelAndDiscardIfAsked()).toBe(false)
+      expect(api.deleteCardAttachment).not.toHaveBeenCalled()
+    })
+
+    it('a refused save stored nothing: Cancel still asks and deletes the upload', async () => {
+      const { api, uploads } = await openWithUpload()
+      vi.mocked(api.editComment).mockRejectedValue({ response: { status: 400, data: {} } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+      expect(uploads()).toEqual([9])
+      expect(await cancelAndDiscardIfAsked()).toBe(true)
+      expect(api.deleteCardAttachment).toHaveBeenCalledTimes(1)
+    })
+
     it('clears the kept edit when the comment is deleted', async () => {
       const { deleteComment } = await import('../api/cards')
       vi.mocked(deleteComment).mockResolvedValue(undefined as never)
@@ -6883,6 +6936,26 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
     expect(deleteCardAttachment.mock.calls.map((c) => c[2]).sort()).toEqual([21, 22])
     expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a lost answer may have posted it: closing deletes nothing', new Error('Network Error'), false],
+    ['a refusal posted nothing: closing still asks', { response: { status: 400, data: {} } }, true],
+  ])('a new comment whose post failed, %s (#3700)', async (_, failure, asks) => {
+    const { props, deleteCardAttachment } = await composerWithTwoImages()
+    const { addCardComment } = await import('../api/cards')
+    vi.mocked(addCardComment).mockRejectedValueOnce(failure)
+    const composer = screen.getByTestId('comment-composer-pinned')
+    await act(async () => { fireEvent.keyDown(within(composer).getByTestId('mention-textarea'), { key: 'Enter', ctrlKey: true }) })
+    await act(async () => {
+      const post = within(composer).queryByRole('button', { name: /^(Post|Comment)$/ })
+      if (post && !vi.mocked(addCardComment).mock.calls.length) fireEvent.click(post)
+    })
+    await screen.findAllByText('Could not post comment.')
+    fireEvent.click(screen.getByTitle('Close'))
+    expect(screen.queryByText('Discard the draft and its 2 images?') !== null).toBe(asks)
+    expect(vi.mocked(props.onClose).mock.calls.length).toBe(asks ? 0 : 1)
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
   })
 
   it('a card swap holds on a composer draft that uploaded images: proceed runs only after Discard (#3297)', async () => {
