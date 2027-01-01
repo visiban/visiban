@@ -4,9 +4,10 @@ import asyncio
 from channels.testing import WebsocketCommunicator
 from django.core.cache import cache
 from django.conf import settings
-from django.test import TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TransactionTestCase, override_settings
 
 from accounts.models import User
+from accounts.ws_origin import origin_allowed
 from accounts.tests.ws_helpers import handshake, login_session, session_ticket
 from boards.models import Board, BoardMembership
 
@@ -312,3 +313,11 @@ class WSOwnOriginTests(TransactionTestCase):
     def test_ticket_handshake_follows_the_same_rule(self):
         self.assertConnects("https://app.example.com", "app.example.com", cookie=False)
         self.assertRefused("https://app.example.com:8443", "app.example.com", cookie=False)
+
+
+class MalformedOriginTests(SimpleTestCase):
+    def test_an_unreadable_origin_is_refused(self):
+        scope = {"type": "websocket", "path": "/ws/", "headers": [(b"host", b"testserver")]}
+        for origin in ("http://[abc", "http://abc]", "https://[::1", "//["):
+            with self.subTest(origin=origin):
+                self.assertFalse(origin_allowed(origin, scope))

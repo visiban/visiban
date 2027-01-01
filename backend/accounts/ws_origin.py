@@ -96,7 +96,10 @@ def _handshake_request(scope):
 
 def origin_allowed(origin, scope):
     """Return True when *origin* is acceptable for the handshake in *scope*."""
-    parts = urlsplit(origin)
+    try:
+        parts = urlsplit(origin)
+    except ValueError:  # e.g. an unclosed "[" around the host
+        return False
     # A valid Origin is scheme://host[:port] only: no userinfo, path, query
     # or fragment.
     if parts.username is not None or parts.password is not None:

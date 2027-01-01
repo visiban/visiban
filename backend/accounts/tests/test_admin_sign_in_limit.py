@@ -4,6 +4,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from accounts.adapter import clear_login_lockout
+from accounts.admin_sign_in import UNAVAILABLE_MESSAGE
 from accounts.models import User
 
 LOGIN_URL = "/admin/login/?next=/admin/"
@@ -91,3 +92,25 @@ class AdminLoginLimitTests(TestCase):
         User.objects.create(username="plain", password=make_password(PASSWORD))
         self.assertEqual(self._admin(PASSWORD, username="plain").status_code, 200)
         self.assertFalse(self._signed_in())
+
+
+@_PLAIN_STATIC
+@override_settings(
+    # Port 1 is closed, so every cache call fails at once.
+    CACHES={
+        "default": {
+            "BACKEND": "visiban.cache_format.JSONRedisCache",
+            "LOCATION": "redis://127.0.0.1:1/1",
+            "OPTIONS": {"socket_connect_timeout": 0.5, "socket_timeout": 0.5},
+        }
+    },
+    ACCOUNT_RATE_LIMITS={"login_failed": "100/m/ip,5/300s/key"},
+)
+class AdminLoginDuringCacheOutageTests(TestCase):
+    def test_the_attempt_is_refused_with_a_form_error(self):
+        _staff()
+        for password in (PASSWORD, "wrong"):
+            with self.subTest(password=password):
+                response = self.client.post(LOGIN_URL, {"username": "root", "password": password})
+                self.assertContains(response, UNAVAILABLE_MESSAGE)
+                self.assertNotIn("_auth_user_id", self.client.session)

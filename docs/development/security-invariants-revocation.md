@@ -519,7 +519,7 @@ access described in Rule 2.
 - It applies in every `EMAIL_VERIFICATION` mode (`accounts/tests/test_no_password_account_notices.py`).
 - The reset gate (`accounts/forms.py` `_ResetLinkGateMixin`) is the same in every `EMAIL_VERIFICATION` mode: reset mail goes only to `User.email`, confirmed or not, or to an address confirmed on the account, compared without regard to letter case. `EMAIL_VERIFICATION=none` installs therefore keep password reset (`accounts/tests/test_email_change_reauth.py`, `accounts/tests/test_password_reset_addresses.py`).
 - A reset mail that can't be sent is logged by exception class only, and the request answers as it does for an address no account uses (`_reset_mail_failure_logged`).
-- Reset mail has an allowance per recipient (`accounts/confirmation_mail.py` `claim_reset_mail`), claimed in the same gate for both forms. A request over it answers like any other.
+- Reset mail has an allowance per recipient (`accounts/confirmation_mail.py` `claim_reset_mail`), claimed in the same gate for both forms, and by allauth's notice for an address no account uses. A request over it answers like any other.
 - A limit keyed on the client address counts an IPv6 /64 as one client (`visiban/utils.py` `rate_limit_ident`): DRF throttles take `NetworkIdentThrottleMixin`, the MCP failed-lookup limiter calls the helper, and allauth does the same itself. Allowlists and logs keep the exact address.
 
 **Account email change:** the `/accounts/email/` page.

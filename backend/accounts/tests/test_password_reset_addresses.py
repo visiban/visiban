@@ -118,6 +118,20 @@ class UnconfirmedAddressTests(ResetAddressTestCase):
         row.save()
         self.assertLinkWorks(OTHER, user)
 
+    @override_settings(
+        ROOT_URLCONF="accounts.tests.allauth_reset_urls",
+        ACCOUNT_RATE_LIMITS={"reset_password": False},  # allauth's own per-minute limit
+    )
+    def test_the_no_account_notice_has_the_hourly_allowance(self):
+        answers = {
+            (response.status_code, response.get("Location"))
+            for response in (
+                Client().post("/accounts/password/reset/", {"email": "nobody@example.com"}) for _ in range(8)
+            )
+        }
+        self.assertEqual(len(answers), 1, answers)
+        self.assertEqual(len(mail.outbox), 5)
+
     @override_settings(ROOT_URLCONF="accounts.tests.allauth_reset_urls")
     def test_a_mounted_allauth_page_applies_the_same_rule(self):
         user = self.member()

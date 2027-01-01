@@ -387,9 +387,11 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
             self._add_account_email_matches(email)
         original_users = self.users
         if not original_users:
-            # Nobody to mail: allauth's "no account with this address" notice.
-            with _reset_mail_failure_logged():
-                super().save(request, **kwargs)
+            # Nobody to mail: allauth's "no account with this address" notice,
+            # under the same per-address allowance as a reset link.
+            if claim_reset_mail(email):
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
             return email
         # If every matching account got the alternate email, nothing is left
         # to send, and allauth's unknown-account mail must not go out.
