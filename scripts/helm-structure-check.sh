@@ -1650,6 +1650,7 @@ check_valkey_unprotected_notes() {
     "defaults|WARNING: The bundled Valkey is unprotected|--set networkPolicy.enabled=false" \
     "networkPolicy only|NOTE: The bundled Valkey has no password|--set networkPolicy.enabled=true" \
     "password only||--set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
+    "password, no networkPolicy||--set networkPolicy.enabled=false --set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
     "external Valkey||--set valkey.enabled=false --set externalRedis.url=redis://h:6379/0 --set externalRedis.cacheUrl=redis://h:6379/1"; do
     label="${case%%|*}"; want="${case#*|}"; flags="${want#*|}"; want="${want%%|*}"
     # shellcheck disable=SC2086
@@ -1661,6 +1662,11 @@ check_valkey_unprotected_notes() {
     elif grep -qF 'The bundled Valkey' <<< "$notes"; then
       fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
     fi
+    # The closing warning follows networkPolicy.enabled alone (#3727).
+    local open_want=1 open_got=0
+    case "$flags" in *networkPolicy.enabled=true*) open_want=0 ;; *networkPolicy.enabled=false*) ;; *) continue ;; esac
+    if grep -qF 'SECURITY WARNING' <<< "$notes"; then open_got=1; fi
+    [ "$open_got" = "$open_want" ] || { fail "$label: NOTES.txt shows the closing network warning ${open_got} times, want ${open_want}"; bad=1; }
   done
   rm -f "$err"
   [ "$bad" -eq 0 ] && pass "NOTES.txt warns when the bundled Valkey has no password and no NetworkPolicy, notes the missing password with a NetworkPolicy, and is silent otherwise"
@@ -3495,6 +3501,7 @@ selftest_define_fixtures() {
     # 11b2 (#1130): the eviction policy stops rendering.
     "valkey_maxmemory|11b2 valkey maxmemory-policy line not rendered|templates/valkey.yaml|s/^    maxmemory-policy /    # policy-removed /"
     # 11b3 (#3346): the warning about an unprotected Valkey disappears.
+    "valkey_unprotected_notes|11b3 closing network warning removed|templates/NOTES.txt|s/SECURITY WARNING/NOTE/"
     "valkey_unprotected_notes|11b3 unprotected Valkey warning removed|templates/NOTES.txt|s/WARNING: The bundled Valkey is unprotected/The bundled Valkey/"
     # 11b: the server starts without --requirepass while clients present one.
     "valkey_auth|11b valkey server started without requirepass|templates/valkey.yaml|s/ --requirepass \"\$REDISCLI_AUTH\"'/'/"

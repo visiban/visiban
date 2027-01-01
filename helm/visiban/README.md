@@ -262,7 +262,9 @@ due-date or staleness notification is ever sent. See `scheduledJobs` in
 
 `networkPolicy.enabled=true` restricts pod-to-pod traffic to the paths Visiban
 actually needs. It requires a CNI that **enforces** NetworkPolicy — Calico,
-Cilium, or a managed equivalent.
+Cilium, or a managed equivalent. Turn it on for every new install. It is off by
+default so that an upgrade changes nothing, and the install notes end with a
+warning until it is on.
 
 kind's default CNI (kindnetd) does not implement NetworkPolicy at all: the
 objects are admitted, reported by `kubectl get netpol`, and ignored. A clean
