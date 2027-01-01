@@ -6406,6 +6406,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     staleCounts.has(c.id) && !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && !(showSubColumns && stageSubColumns(c).length > 0));
   // #3659 — at a coarse pointer an open column's marks (stale count, threshold pill, entry marker, commitment glyph)
   // take a 44px second line (ColumnHeader `touchLine`, the same `columnHeaderMarks`), so the row grows by 44px there.
+  // A phone held sideways has no height for that: there the line is in the row's top 49px (`--board-header-fold`: the
+  // line, plus the row's padding and the header's border above it) and scrolls away with the board. `--board-header-h` is always the part that stays stuck, which is what every reader
+  // of it (lane bands, scroll padding, lane jump, end space) needs.
   const headerWithTouchLine = !isPhone && board.columns.some((c) =>
     !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && columnHeaderMarks(c, {
       rulesShown: isAdmin || columnRules.show,
@@ -6416,7 +6419,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const headerHeightClass = `${headerWithSubLine || headerWithStaleLine ? "[--board-header-h:56px]" : "[--board-header-h:36px]"} ${
     headerWithTouchLine
       ? headerWithSubLine ? "[@media(pointer:coarse)]:[--board-header-h:124px]" : "[@media(pointer:coarse)]:[--board-header-h:104px]"
-      : headerWithSubLine ? "[@media(pointer:coarse)]:[--board-header-h:80px]" : "[@media(pointer:coarse)]:[--board-header-h:60px]"}`;
+      : headerWithSubLine ? "[@media(pointer:coarse)]:[--board-header-h:80px]" : "[@media(pointer:coarse)]:[--board-header-h:60px]"}${
+    headerWithTouchLine ? ` ${headerWithSubLine ? "phone-land:![--board-header-h:80px]" : "phone-land:![--board-header-h:60px]"} phone-land:[--board-header-fold:49px]` : ""}`;
   // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in every other view.
   const quickFiltersShown = board.columns.length > 0 && cardsShown;
   // #3026 — the always-visible "+ Add swimlane" after the last lane: desktop grid only, and only once there is a
@@ -7027,8 +7031,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               fallbackFocus={() => scrollEl}
             />
           )}
-          {/* Header row — sticky to the top of the scroll container */}
-          <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
+          {/* Header row: sticky to the top of the scroll container, less the fold (#3659). Keyboard focus on a mark in
+              the fold brings it back. */}
+          <div className="grid sticky top-[calc(-1*var(--board-header-fold,0px))] has-[[data-testid=column-touch-line]_:focus-visible]:top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[calc(var(--board-header-h)+var(--board-header-fold,0px))]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
             <ColumnSeparator
               isAdmin={isAdmin}

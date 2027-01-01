@@ -512,7 +512,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         // inside the w-10 strip: the dot, the count and at most one status glyph (the warning icon when over, else the entry
         // glyph, else the calm "=" cue). The column name (or its abbreviation), every other state and the
         // expand verb are in the Expand button's title and accessible name, so no value is lost (AC4).
-        className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 border-r border-line bg-surface hover:bg-surface-hover transition motion-reduce:transition-none overflow-hidden ${accentClass}`}
+        className={`relative w-10 shrink-0 flex items-center justify-center gap-0.5 pt-[var(--board-header-fold,0px)] border-r border-line bg-surface hover:bg-surface-hover transition motion-reduce:transition-none overflow-hidden ${accentClass}`}
         data-no-pan
         data-testid="collapsed-column-header"
       >
@@ -640,8 +640,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
         // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
         // #2926 — always compact: it fills the fixed-height header row (36px, 56px with a sub-column line),
-        // so it stretches (no self-start) and centers its lines; nothing in it may wrap.
-        className="relative min-w-0 box-border [container-type:inline-size] px-2.5 [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition motion-reduce:transition-none flex flex-col justify-center"
+        // so it stretches (no self-start) and centers its lines; nothing in it may wrap. The fold (#3659) is the part
+        // of the row that scrolls away on a phone held sideways: every header keeps its lines out of it.
+        className="relative min-w-0 box-border [container-type:inline-size] px-2.5 pt-[var(--board-header-fold,0px)] [@media(pointer:coarse)]:pl-11 bg-surface border border-line rounded-lg group/col transition motion-reduce:transition-none flex flex-col justify-center"
         data-no-pan
         // #975: the tour's Column menu step spotlights the whole header, which holds the ⋮ both where a mouse reveals
         // it on hover (end of the name) and where a touch screen draws it (the left padding, outside the name line).
@@ -956,9 +957,10 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {/* #3659: the touch line. It spans the whole header (negative margins over the 44px kebab padding and the
             right padding), because three 44px targets need nearly all of a 160px header. The leading spacer puts the
             first mark under the name and gives way first; the marker ends the line, under "+". The targets are the
-            buttons' own boxes and touch without overlapping. */}
+            buttons' own boxes and touch without overlapping. On a phone held sideways it sits in the fold, above
+            line 1, and scrolls away with the board (BoardView `--board-header-fold`). */}
         {touchLine && (
-          <div data-testid="column-touch-line" className="-ml-11 -mr-2.5 h-11 flex items-center min-w-0">
+          <div data-testid="column-touch-line" className="-ml-11 -mr-2.5 h-11 flex items-center min-w-0 phone-land:absolute phone-land:top-0 phone-land:inset-x-0 phone-land:mx-0">
             <span aria-hidden="true" className="w-[54px] min-w-0 [flex-shrink:9999]" />
             {isCommitmentPoint && commitmentButton(false)}
             {staleButton}

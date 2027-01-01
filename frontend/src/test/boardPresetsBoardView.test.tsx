@@ -1235,6 +1235,7 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     const pill = (board: ReturnType<typeof makeBoard>) => ({ ...board, columns: board.columns.map((c, i) => (i === 1 ? { ...c, staleness_source: 'never' as const } : c)) })
     const plain = renderBoard(makeBoard())
     expect(scroller()).not.toHaveAttribute('data-header-touch-line')
+    expect(scroller().className).not.toContain('--board-header-fold:')
     expect(scroller().className).toContain('[@media(pointer:coarse)]:[--board-header-h:60px]')
     plain.unmount()
     const split = renderBoard(withSubColumns())
@@ -1243,9 +1244,12 @@ describe('BoardView — chrome header variant and tab order (#2926)', () => {
     const marked = renderBoard(pill(makeBoard()))
     expect(scroller()).toHaveAttribute('data-header-touch-line', 'true')
     expect(scroller().className).toContain('[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:104px]')
+    // On a phone held sideways the line folds away: the height every reader uses stays what it was without one.
+    expect(scroller().className).toContain('phone-land:![--board-header-h:60px] phone-land:[--board-header-fold:49px]')
     marked.unmount()
     renderBoard(pill(withSubColumns()))
     expect(scroller().className).toContain('[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:124px]')
+    expect(scroller().className).toContain('phone-land:![--board-header-h:80px] phone-land:[--board-header-fold:49px]')
   })
 
   const wideMatches = (wide: boolean) => Object.defineProperty(window, 'matchMedia', {

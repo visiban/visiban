@@ -163,3 +163,72 @@ test.describe('touch column header controls beyond 160px (#3659)', () => {
     await expect(page.getByPlaceholder(/card title/i).first()).toBeVisible()
   })
 })
+
+// A phone held sideways gets the desktop grid in about 217px of height, so the touch line folds away with the first
+// 49px of scroll and only line 1 stays stuck: the cards keep the height they had before the line existed.
+for (const viewport of [{ width: 667, height: 375 }, { width: 844, height: 390 }]) {
+  test.describe(`touch line on a phone held sideways, ${viewport.width}x${viewport.height} (#3659)`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport })
+
+    const geometry = (page: Page) => page.evaluate(() => {
+      const scroller = document.querySelector('[data-board-scroll]')!
+      const s = scroller.getBoundingClientRect()
+      const row = document.querySelector('[data-testid="board-header-row"]')!.getBoundingClientRect()
+      const band = document.querySelector('[data-lane-row] [data-lane-jump-target]')!.closest('.sticky')!.getBoundingClientRect()
+      return { top: s.top, view: scroller.clientHeight, headerBottom: row.bottom - s.top, bandTop: band.top - s.top, cardSpace: scroller.clientHeight - (band.bottom - s.top) }
+    })
+    const scrollTo = (page: Page, top: number) => page.locator('[data-board-scroll]').evaluate((el, y) => new Promise((done) => {
+      el.scrollTop = y
+      requestAnimationFrame(() => requestAnimationFrame(done))
+    }), top)
+    /** Every control of a header, each on its own target inside the header. */
+    const check = async (page: Page, column: string, expected: string[], stuckTop?: number) => {
+      const m = await measure(page, column)
+      expect(m.controls.map((c) => c.id), `${column} controls`).toEqual(EXPECTED[column].admin)
+      const shown = m.controls.filter((c) => expected.includes(c.id))
+      for (const c of shown) {
+        expect.soft(c.lost, `${column} ${c.id}: points that reach something else`).toEqual([])
+        expect.soft(c.box.top, `${column} ${c.id} top`).toBeGreaterThanOrEqual(stuckTop ?? m.header.top)
+        expect.soft(c.box.bottom, `${column} ${c.id} bottom`).toBeLessThanOrEqual(m.header.bottom)
+        expect.soft(c.box.left, `${column} ${c.id} left`).toBeGreaterThanOrEqual(m.header.left)
+        expect.soft(c.box.right, `${column} ${c.id} right`).toBeLessThanOrEqual(m.header.right)
+        expect.soft(c.box.width, `${column} ${c.id} width`).toBeGreaterThanOrEqual(c.id === 'commitment' ? 25.5 : c.id === 'name' ? 32 : 44)
+        expect.soft(c.box.height, `${column} ${c.id} height`).toBeGreaterThanOrEqual(43.5)
+      }
+      for (const [i, a] of shown.entries()) for (const b of shown.slice(i + 1)) expect.soft(overlap(a.box, b.box), `${column}: ${a.id} overlaps ${b.id}`).toBe(false)
+    }
+
+    test('every mark has its target at the top of the board, and scrolling gives the line back to the cards', async ({ page }) => {
+      await open(page, 'admin')
+      const rest = await geometry(page)
+      expect(rest.headerBottom).toBeCloseTo(109, 0)
+      for (const [column, expected] of Object.entries(EXPECTED)) await check(page, column, expected.admin)
+
+      await scrollTo(page, 120)
+      const stuck = await geometry(page)
+      // 60px of header and a 46px band that starts on the header's border: what it was before the touch line.
+      expect(stuck.headerBottom).toBeCloseTo(60, 0)
+      expect(stuck.bandTop).toBeCloseTo(59, 0)
+      expect(stuck.cardSpace).toBeGreaterThanOrEqual(stuck.view - 106)
+      const marksBottom = await page.getByTestId('column-touch-line').evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().bottom)))
+      expect(marksBottom, 'no sliver of a mark is left showing').toBeLessThanOrEqual(stuck.top + 0.5)
+      for (const column of Object.keys(EXPECTED)) await check(page, column, ['kebab', 'name', 'add'], stuck.top)
+
+      await scrollTo(page, 0)
+      await page.locator('.group\\/col').filter({ has: page.getByRole('button', { name: 'Actions for column "Everything"' }) }).getByTestId('column-stale-count-button').tap()
+      await expect(page.getByTestId('column-stale-chip')).toContainText('Stale in Everything')
+    })
+
+    test('keyboard focus on a mark that scrolled away brings the line back', async ({ page }) => {
+      await open(page, 'admin')
+      await scrollTo(page, 120)
+      const header = page.locator('.group\\/col').filter({ has: page.getByRole('button', { name: 'Actions for column "Stale"' }) })
+      await header.getByTestId('column-add-card').focus()
+      await page.keyboard.press('Tab')
+      const mark = header.getByTestId('column-stale-count-button')
+      await expect(mark).toBeFocused()
+      const top = await page.locator('[data-board-scroll]').evaluate((el) => el.getBoundingClientRect().top)
+      expect((await mark.boundingBox())!.y).toBeGreaterThanOrEqual(top)
+    })
+  })
+}
