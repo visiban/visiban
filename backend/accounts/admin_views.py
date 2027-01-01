@@ -1754,6 +1754,9 @@ class AdminUsersView(APIView):
 
         # The serializer checks that the address is free (#3555).
         lock_submitted_signup_email(request.data)
+        refusal = actor_standing_refusal(request.user)
+        if refusal is not None:
+            return Response(refusal.body, status=refusal.status)
         serializer = AdminCreateUserSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -1906,16 +1909,29 @@ def lock_admin_accounts(*pks):
     )
 
 
+def current_site_admin(actor):
+    """*actor*'s account row as stored now, or ``None`` unless it is an active site admin."""
+    return User.objects.filter(
+        pk=getattr(actor, "pk", None), is_active=True, is_site_admin=True
+    ).first()
+
+
+def _not_a_site_admin():
+    return GuardRefusal(status.HTTP_403_FORBIDDEN, {"detail": IsSiteAdmin.message})
+
+
 def actor_standing_refusal(actor):
     """``403`` unless *actor* is, on a fresh read, still an active site admin.
 
-    The permission check judged the account as loaded at authentication; a
-    caller holding :func:`lock_admin_accounts` reads it again so a change
-    committed meanwhile is seen. The body is the permission check's own.
+    The permission check judged the account as loaded at authentication. Every
+    admin write that can wait for a lock (an account change, a site invite, a
+    board invite revoke) asks again here once it holds its lock, so a change
+    committed meanwhile is seen (security invariants, Rule 35). Under
+    :func:`lock_admin_accounts` the answer cannot change until the transaction
+    ends; under any other lock a later change is ordered after the write. The
+    body is the permission check's own.
     """
-    if not User.objects.filter(pk=actor.pk, is_active=True, is_site_admin=True).exists():
-        return GuardRefusal(status.HTTP_403_FORBIDDEN, {"detail": IsSiteAdmin.message})
-    return None
+    return _not_a_site_admin() if current_site_admin(actor) is None else None
 
 
 def site_admin_floor_refusal(locked_target, actor, *, deactivating=False, demoting=False):
@@ -2145,6 +2161,16 @@ class AdminUserDetailView(APIView):
                 # lock invite and board rows, never a group row, so the lock
                 # order (account rows before group rows) holds.
                 locked = lock_user_row(target.pk)
+                # The caller, judged again on a fresh row for every change,
+                # raising ones included (Rule 35). When the target is the
+                # caller's own account, the row just locked is the one read,
+                # so a demotion or deactivation this request waited for counts.
+                # Otherwise nothing more is locked: a second account row here
+                # would not be in pk order.
+                actor = current_site_admin(request.user)
+                if actor is None:
+                    refusal = _not_a_site_admin()
+                    return Response(refusal.body, status=refusal.status)
                 # Re-check on the locked row: the serializer saw an unlocked
                 # read, and superuser status may have been granted since.
                 if locked.is_superuser and validated.get("is_site_admin") is False:
@@ -2169,7 +2195,7 @@ class AdminUserDetailView(APIView):
                     or "must_change_password" in validated
                 ):
                     # Same rule as above, on the locked row.
-                    refusal = superuser_target_refusal(locked, request.user)
+                    refusal = superuser_target_refusal(locked, actor)
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
                 if deactivating or demoting:
@@ -2205,9 +2231,7 @@ class AdminUserDetailView(APIView):
                 if (
                     validated.get("can_access_all_content") is True
                     and not locked.can_access_all_content
-                    and not User.objects.filter(
-                        pk=request.user.pk, is_superuser=True, is_active=True
-                    ).exists()
+                    and not actor.is_superuser
                 ):
                     return Response(
                         {
@@ -2312,6 +2336,9 @@ class AdminInviteLinkListCreateView(APIView):
         # get_or_create ensures the singleton exists before acquiring the lock.
         SiteSetting.objects.get_or_create(pk=1)
         SiteSetting.objects.select_for_update().get(pk=1)
+        refusal = actor_standing_refusal(request.user)
+        if refusal is not None:
+            return Response(refusal.body, status=refusal.status)
 
         # Soft cap: prevent token flood from a compromised admin account.
         # Emailed links (#731) are excluded — they have their own cap in
@@ -2404,6 +2431,9 @@ class AdminInviteLinkSendView(APIView):
             # read a count below the emailed cap and overshoot it.
             SiteSetting.objects.get_or_create(pk=1)
             SiteSetting.objects.select_for_update().get(pk=1)
+            refusal = actor_standing_refusal(request.user)
+            if refusal is not None:
+                return Response(refusal.body, status=refusal.status)
             pending_emailed = live_site_invite_count(delivery=InviteLink.Delivery.EMAIL)
             if pending_emailed >= MAX_PENDING_EMAILED_INVITE_LINKS:
                 return Response(
@@ -2523,6 +2553,10 @@ class AdminInviteLinkRevokeView(APIView):
             )
         except InviteLink.DoesNotExist:
             return Response({"detail": "Invite link not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        refusal = actor_standing_refusal(request.user)
+        if refusal is not None:
+            return Response(refusal.body, status=refusal.status)
 
         if link.revoked_at or link.used_at:
             return Response(
@@ -2669,6 +2703,9 @@ class AdminBoardInviteLinkRevokeView(APIView):
             link = BoardInviteLink.objects.select_for_update().filter(pk=pk, revoked_at__isnull=True).first()
             if link is None:
                 return Response({"detail": "Invite not found."}, status=status.HTTP_404_NOT_FOUND)
+            refusal = actor_standing_refusal(request.user)
+            if refusal is not None:
+                return Response(refusal.body, status=refusal.status)
             # Revoking a consumed invite would flip "used" to "revoked" and lose
             # the record that it was redeemed.
             if link.used_at is not None:
@@ -2835,8 +2872,9 @@ class AdminUserDeactivateView(APIView):
             # standing is judged first, before anything about the target is
             # answered; the get below re-reads the already-held target row.
             lock_admin_accounts(pk, request.user.pk)
-            refusal = actor_standing_refusal(request.user)
-            if refusal is not None:
+            actor = current_site_admin(request.user)
+            if actor is None:
+                refusal = _not_a_site_admin()
                 return Response(refusal.body, status=refusal.status)
             target = User.objects.select_for_update(no_key=True).get(pk=pk)
         except User.DoesNotExist:
@@ -2848,7 +2886,7 @@ class AdminUserDeactivateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        refusal = superuser_target_refusal(target, request.user)
+        refusal = superuser_target_refusal(target, actor)
         if refusal is not None:
             return Response(refusal.body, status=refusal.status)
 

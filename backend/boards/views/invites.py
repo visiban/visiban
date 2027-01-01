@@ -51,7 +51,7 @@ from ..serializers import (
     BoardInviteLinkEmailSerializer,
     BoardInviteLinkSerializer,
 )
-from ._helpers import get_board_for_user, lock_board_row_or_404
+from ._helpers import get_board_for_user, lock_board_row_or_404, require_board_admin_reread
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +77,13 @@ _GoneSerializer = inline_serializer(
 )
 
 
+_INVITES_NEED_ADMIN = "You must be a board admin to manage invites."
+
+
 def _require_board_admin(pk, user):
     board, role = get_board_for_user(pk, user, slim=True)
     if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
-        raise PermissionDenied("You must be a board admin to manage invites.")
+        raise PermissionDenied(_INVITES_NEED_ADMIN)
     return board
 
 
@@ -160,6 +163,7 @@ class BoardInviteLinksMixin:
 
         with transaction.atomic():
             lock_board_row_or_404(board)
+            require_board_admin_reread(request.user, board, message=_INVITES_NEED_ADMIN)
             active = _invites.live_invite_count(board, delivery=BoardInviteLink.Delivery.LINK)
             if active >= BOARD_MAX_ACTIVE_SHAREABLE_LINKS:
                 return Response(
@@ -251,6 +255,7 @@ class BoardInviteLinksMixin:
         with transaction.atomic():
             # Lock the board row so two concurrent sends cannot both read 49.
             lock_board_row_or_404(board)
+            require_board_admin_reread(request.user, board, message=_INVITES_NEED_ADMIN)
             # Invites whose sender was deleted or is no longer a board admin
             # are dead (they list as revoked) and must not hold cap slots.
             pending = _invites.live_invite_count(board, delivery=BoardInviteLink.Delivery.EMAIL)
@@ -335,6 +340,7 @@ class BoardInviteLinksMixin:
                 BoardInviteLink.objects.select_for_update(),
                 pk=link_id, board=board, revoked_at__isnull=True,
             )
+            require_board_admin_reread(request.user, board, message=_INVITES_NEED_ADMIN)
             # Revoking a consumed invite would flip its status from "used" to
             # "revoked" and lose the record that it was redeemed.
             if link.used_at is not None:

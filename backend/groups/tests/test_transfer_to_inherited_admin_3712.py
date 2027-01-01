@@ -159,6 +159,8 @@ class TransferToInheritedAdminTests(_Tree):
         self.assertEqual(_roles(self.child, self.heir), [Role.ADMIN])
 
     def test_administrator_route_still_needs_a_direct_row(self):
+        # The administrator route acts for a superuser only.
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_superuser=True)
         with self.assertRaisesMessage(GroupTransferError, NOT_A_MEMBER):
             transfer_group_ownership(
                 self.child.pk, self.heir.pk, require_admin_role=False, require_active=True, actor=self.owner,

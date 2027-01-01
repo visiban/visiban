@@ -41,6 +41,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Groups:** deleting or transferring one needs an admin membership on it, and ownership can't go to a deactivated user (`400`).
 - **Boards out of groups:** moving one needs group admin or all-content access (`403`).
 - **Owners and group admins:** removing or demoting a board owner answers `400` `board_owner_protected`. A board role below the one an admin holds through the group answers `400` `group_admin_role_floor`.
+- **Requests that wait:** a request to change members, roles, invites, a board's group or an account is checked again when its turn comes. A caller who lost the needed role or was deactivated in the meantime gets `403`, and nothing is written. See [1.3 behavior changes](../administration/upgrade/1.3-behavior.md).
 - **Validation order:** a caller whose role is too low now gets `403`, not `400` with field errors, on board, column, swimlane, label and field writes, card create and move, and group ownership transfer.
 - **Archived cards:** `POST` and `PATCH` on comments, attachments, checklist items, relations and links answer `404`, as do parent and Needed changes. Deleting them still works.
 - **Email confirmation:** confirming the first address of an account with a blank `email` answers `409` `email_in_use` when another account uses it. See [verify-email](auth-registration.md#post-apiv1authregistrationverify-email).

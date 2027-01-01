@@ -177,7 +177,7 @@ re-checks.
 - Under it the actor's standing is read again (still active and a site admin, else `403` with the permission check's `detail`).
 - The target is refused when it is the last active site admin (`400`, the same `detail` the unlocked check returns).
 - Changes are applied one at a time, each judged against the state the previous one committed (`accounts/tests/test_admin_site_admin_floor_1956.py`, whose interleaving cases run on PostgreSQL).
-- A change that can't lower the count (granting, `must_change_password`) keeps the single-row `lock_user_row`.
+- A change that can't lower the count (granting, `must_change_password`) keeps the single-row `lock_user_row`. The actor's standing is read again under that lock too ([Rule 35](security-invariants-roles.md#rule-35-an-access-write-judges-the-caller-under-its-lock)).
 - `set_site_admin --revoke` is the break-glass route and isn't guarded.
 
 **Superuser status change (model save):**
@@ -195,7 +195,7 @@ re-checks.
 - The last-active-site-admin refusal on deactivation, and the last-active-superuser and last-active-site-admin refusals on removing superuser status, are specific to the form.
 - The API path doesn't use those branches: the API judges its own last-active-site-admin floor under the same lock set (see the "Admin API (last active site admin)" row).
 - The guards run on an active-to-inactive or superuser-to-non-superuser transition only, so saving an already-inactive account isn't refused (an intentional difference from the API, which evaluates every `is_active=false` request).
-- `save_model` repeats the checks under one pk-ordered lock on the target and the active site-admin and superuser rows.
+- `save_model` repeats the checks under one pk-ordered lock on the target, the actor and the active site-admin and superuser rows, and reads the actor's staff access and permission again there.
 - The shell and management commands are the only unguarded routes.
 - In the admin API, a superuser account's `is_active`, `can_access_all_content` and `must_change_password` are changed by superusers only. The refusal is a `400` with a `detail`, re-checked on the locked row.
 - That API guard is `accounts/admin_views.py` `superuser_target_refusal`, used by `AdminUserDetailView.patch`, `AdminUserDeactivateView.post` and `AdminUserClearLockoutView.post`, which clears the sign-in lockout.

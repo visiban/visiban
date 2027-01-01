@@ -15,6 +15,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils import timezone
 
+from visiban.admin_actor import admin_actor_may, require_current_admin_actor
 from visiban.admin_row_version import (
     RowVersionAdminMixin,
     RowVersionField,
@@ -573,6 +574,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # Before any row lock or insert (see ``signup_lock``). The form
                 # checked the username before the lock.
                 lock_signup_email(obj.username)
+                require_current_admin_actor(request, User, "add")
                 if username_collides_with_email(obj.username):
                     raise UsernameTaken
                 super().save_model(request, obj, form, change)
@@ -628,7 +630,10 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             # The same lock set (``lock_admin_accounts``) the admin API takes
             # before a demotion or deactivation (#1956), so the two routes
             # queue against each other in one order.
-            locked = lock_admin_accounts(obj.pk)
+            # The actor's row is in the set too, as there, so the re-read of
+            # their standing below cannot move until this save commits (Rule 35).
+            locked = lock_admin_accounts(obj.pk, request.user.pk)
+            actor_now = require_current_admin_actor(request, User, "change")
             stored = next((u for u in locked if u.pk == obj.pk), None)
             # clean() compared row_version before this lock; compare it again
             # with the locked row so a submission made against an older state
@@ -667,10 +672,8 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # superuser, site-admin or all-content account, or the actor lost
                 # superuser status, since the form was built (the read-only
                 # fields were chosen from the row loaded at request start).
-                actor_now = User.objects.filter(pk=request.user.pk).first()
                 if (
-                    actor_now is not None
-                    and not actor_now.is_superuser
+                    not actor_now.is_superuser
                     and _is_protected_other_account(actor_now, stored)
                     and any(
                         getattr(obj, f) != getattr(stored, f)
@@ -682,9 +685,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 stored is not None
                 and obj.is_superuser
                 and not stored.is_superuser
-                and not User.objects.filter(
-                    pk=request.user.pk, is_superuser=True, is_active=True
-                ).exists()
+                and not actor_now.is_superuser
             ):
                 # Superuser status brings all-content access with it, and only
                 # a superuser grants that (#1830). The field is read-only for
@@ -798,7 +799,7 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             .order_by("pk")
         )
         actor_row = next((u for u in locked if u.pk == actor.pk), None)
-        if actor_row is None or not actor_row.is_active:
+        if not admin_actor_may(actor_row, User, "delete"):
             raise PermissionDenied
         # The groups the targets actively administer at this point, so for
         # those groups the last-admin count in ``user_deletion_refusals`` (and
@@ -1366,6 +1367,12 @@ class SuperuserOnlyGroupAdmin(RowVersionAdminMixin, GroupAdmin):
         with transaction.atomic():
             if change:
                 stored = AuthGroup.objects.select_for_update().filter(pk=obj.pk).first()
+            # A group's permissions reach every account in it, so the acting
+            # account is judged again once the lock is held (Rule 35).
+            actor = require_current_admin_actor(request, AuthGroup, "change" if change else "add")
+            if not actor.is_superuser:
+                raise PermissionDenied
+            if change:
                 self.check_row_version(form, stored)
                 self.keep_unchanged_fields(obj, form, stored)
             super().save_model(request, obj, form, change)

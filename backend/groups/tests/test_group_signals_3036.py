@@ -154,6 +154,8 @@ class GroupMemberRoleChangedSignalTests(TestCase):
         self.assertEqual(rx.calls, [])
 
     def test_ownership_transfer_promotion_sends(self):
+        # The administrator route acts for a superuser only.
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_superuser=True)
         with _Receiver(group_member_role_changed) as rx, self.captureOnCommitCallbacks(execute=True):
             transfer_group_ownership(
                 self.group.pk, self.member.pk, require_admin_role=False, require_active=True, actor=self.owner,

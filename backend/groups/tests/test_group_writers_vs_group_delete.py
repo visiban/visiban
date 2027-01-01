@@ -486,6 +486,7 @@ class BoardAdminSaveVsGroupDeleteTests(_GroupDeleteRaceBase):
         super().setUp()
         self.sub = Group.objects.create(name="S1719", owner=self.sender, parent=self.group)
         self.board = Board.objects.create(name="B1719", owner=self.sender, group=self.group)
+        User.objects.filter(pk=self.sender.pk).update(is_staff=True, is_superuser=True)
         BoardMembership.objects.create(board=self.board, user=self.sender, role=BoardMembership.Role.ADMIN)
         for target in ("boards.broadcast.broadcast_board_event", "boards.admin._broadcast_group_event"):
             patcher = patch(target)

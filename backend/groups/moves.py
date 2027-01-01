@@ -37,6 +37,7 @@ from dataclasses import dataclass
 
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
@@ -524,8 +525,13 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
         old_parent_id = fresh.parent_id
         if undo_of is not None:
             _consume_undo(undo_of, group.pk, actor)
+        # The person asking, as stored now: their account flags were read before
+        # the lock. None (gone or inactive) is refused by check_parent_change.
+        judged = actor if actor is SYSTEM else get_user_model().objects.filter(
+            pk=getattr(actor, "pk", None), is_active=True
+        ).first()
         try:
-            check_parent_change(new_parent, fresh, actor)
+            check_parent_change(new_parent, fresh, judged)
         except drf_serializers.ValidationError as exc:
             raise drf_serializers.ValidationError({"parent": exc.detail})
         new_parent_id = new_parent.pk if isinstance(new_parent, Group) else None

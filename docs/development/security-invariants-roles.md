@@ -1,6 +1,6 @@
 # Role and membership rules
 
-This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): group placement and ownership, board access answers, role values and planned child release.
+This page holds 9 rules of the [Security Invariants Registry](security-invariants.md): group placement and ownership, board access answers, role values, planned child release and when the caller of an access write is judged.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -70,7 +70,7 @@ through `BoardSerializer.recheck_group_under_lock`.
 - So a change to the caller's role or to the group's parent chain that committed since the first check refuses the placement.
 - It is a fresh read, not a wait: the placement lock is `FOR KEY SHARE` and a role change or removal takes `FOR NO KEY UPDATE` (`groups/services.py`), which do not conflict.
 - What remains is a change that commits after the second check. It serializes as "placement first, then the change", because the change reads nothing the placement writes.
-- Closing that would need a share lock on the caller's membership rows, which is deliberately not taken (the same accepted window as `lock_group_for_child_write` in `groups/services.py`).
+- Closing that would need a share lock on the caller's membership rows, which is deliberately not taken (the same accepted window as in Rule 35).
 - `boards/tests/test_group_placement_recheck_under_lock_2115.py` covers each surface.
 
 Exception: the Django admin board form is limited to staff accounts holding the
@@ -660,3 +660,45 @@ It checks that the listed non-admin writers call the shared check. It is a
 name-based guess: a role written through a variable not named like a membership,
 or by raw SQL, is not seen, and Django admin writes are covered by the admin's own
 tests, not this scan.
+
+## Rule 35: An access write judges the caller under its lock
+
+**Rule.** A write that changes a role, a membership, an owner, an invite, a share link,
+a board's or subgroup's place or an account access flag reads the caller's standing
+again from the database after it holds its row lock and before it writes. A caller who no
+longer has the standing gets `403`, and nothing is written.
+
+**Why.** The role checked when a request starts can be gone by the time its lock is
+granted, because the change it waited for may be the one that took the role away.
+
+- The account is read again too, not only the role. `request.user` carries the flags of the moment it was authenticated.
+- The helpers refuse an absent, anonymous or inactive caller.
+- The second check is a plain read. It locks no account or membership row, so the lock orders in Rule 11 and in [Lock order](service-layer-lock-order.md) don't change. A change to the caller that commits after that read is ordered after the write.
+- The two routes that lock account rows first (`lock_admin_accounts`) include the actor's row in that one pk-ordered statement.
+- Read paths are not affected.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Board member add, role change and removal | `boards/views/boards.py` `BoardViewSet.members`, `remove_member` | `boards/views/_helpers.py` `require_board_admin_reread`. The site-admin target rule uses the account it returns |
+| Board invite create, send and revoke | `boards/views/invites.py` `BoardInviteLinksMixin` | `require_board_admin_reread` |
+| Board share link create and rotate | `BoardViewSet.share` (POST) | `require_board_admin_reread` |
+| Board group change | `BoardViewSet.move_group`; `perform_update` when `group` is sent | `require_board_admin_reread`, plus the group checks of Rule 6 |
+| Board create in a group and imports | The placement surfaces of Rule 6 | `groups/views.py` `require_group_admin_reread`, or `BoardSerializer.recheck_group_under_lock` |
+| Group member role change and removal | `groups/views.py` `GroupViewSet.update_member` | `_recheck_member_change`, which calls `require_group_admin_reread` and repeats the site-admin target rule |
+| Group invite create, send and revoke | `GroupViewSet.invite_links`, `invite_link_send`, `revoke_invite_link` | `require_group_admin_reread` |
+| Subgroup create | `GroupViewSet.perform_create` | Group admin on the parent chain reloaded under its lock |
+| Group move and undo | `groups/moves.py` `reparent_group` | `check_parent_change` with the account read under the chain lock |
+| Group ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | `_require_transfer_actor`: an active account for the owner route, an active superuser for the admin route. An owner who changed meanwhile keeps the documented `400` |
+| Group delete | `GroupViewSet.destroy` | Owner and standing above it, judged under the subtree locks (Rule 18) |
+| Admin API account changes | `accounts/admin_views.py` `AdminUserDetailView.patch`, `AdminUserDeactivateView.post`; account create | `current_site_admin` or `actor_standing_refusal` |
+| Site invite create, send and revoke; board invite revoke by a site admin | `AdminInviteLinkListCreateView`, `AdminInviteLinkSendView`, `AdminInviteLinkRevokeView`, `AdminBoardInviteLinkRevokeView` | `actor_standing_refusal` |
+| Django admin: account add, change and delete; board change; board membership add, change and delete | `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardAdmin`, `BoardMembershipAdmin` | `visiban/admin_actor.py` `require_current_admin_actor`, `admin_actor_may`: active, staff and the model permission |
+| Django admin: permission group save | `accounts/admin.py` `SuperuserOnlyGroupAdmin.save_model` | `require_current_admin_actor`, and the account is still a superuser |
+| Joining by invite | `JoinBoardView`, `JoinGroupView` and the registration grants | The person joining needs no role; the sender is judged under the lock (Rule 2) |
+| MCP and WebSocket | No tool or frame writes a role, a membership, an owner, an invite or an account flag | Not applicable |
+| Management commands | Operator tools, no request user | Not covered by this rule |
+
+Coverage:
+
+- `boards/tests/test_board_access_write_order.py`, `groups/tests/test_group_access_write_order.py` and `accounts/tests/test_account_write_order.py`: on PostgreSQL, each write queued behind a change to its caller, and queued writes by a caller who still has the role. Everywhere, each helper without its input.
+- `accounts/tests/test_auth_entry_points.py` `CALLER_REREAD_PINS` checks that each function above still calls its helper.
