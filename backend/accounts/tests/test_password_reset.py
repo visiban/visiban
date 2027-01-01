@@ -305,10 +305,8 @@ class PasswordlessRecoveryEndToEndTests(TestCase):
         r = Client().post("/accounts/password/reset/", {"email": "second@example.com"})
 
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertNotIn("/password/reset/key/", mail.outbox[0].body)
-        self.assertNotIn("/reset-password/", mail.outbox[0].body)
-        self.assertIn("doesn't have a", mail.outbox[0].body)
+        # Not the account's own email either, so not even the provider hint.
+        self.assertEqual(mail.outbox, [])
 
     def test_reset_request_page_sends_link_for_verified_address(self):
         """Control for the test above: the verified address does get a link."""
@@ -326,10 +324,10 @@ class PasswordlessRecoveryEndToEndTests(TestCase):
 
         self._passwordless_with_two_addresses()
 
-        APIClient().post("/api/v1/auth/password/reset/", {"email": "second@example.com"})
+        response = APIClient().post("/api/v1/auth/password/reset/", {"email": "second@example.com"})
 
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertNotIn("/reset-password/", mail.outbox[0].body)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox, [])
 
     def test_password_account_reset_unaffected_by_unverified_address(self):
         """Accounts that already have a password keep the ordinary reset."""

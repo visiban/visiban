@@ -390,6 +390,12 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 !!! note "A canceled provider sign-in returns to the login page"
     Since 1.2.2 a sign-in that is canceled or fails at the provider returns to the app's login page with a message, not to a page of the backend. An invite the person came with is used again on the next try. Nothing to do.
 
+!!! note "Password reset mail goes only to the account email or a confirmed address"
+    Since 1.2.2 **Forgot password?** sends mail only when the address entered is the account's own email address, confirmed or not, or another address confirmed on the account. An address that was added to an account, or that an email change is waiting on, gets nothing until it is confirmed. Letter case doesn't matter.
+
+    - **Who notices:** someone who asks for a reset with an address they added and never confirmed. They should use the account's own email address.
+    - **An account with a blank email** can be reset only through an address confirmed on it. If there is none, set an email or a password for the person.
+
 ### Upgrading to 1.2.1
 
 These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.

@@ -79,6 +79,15 @@ class VisibanSignupForm(SignupForm):
         return email
 
 
+def same_address(a: str, b: str) -> bool:
+    """Whether two email addresses differ at most in letter case.
+
+    Both case mappings have to agree, so only letter case may differ.
+    """
+    a, b = (a or "").strip(), (b or "").strip()
+    return bool(a) and a.lower() == b.lower() and a.upper() == b.upper()
+
+
 def _has_verified_email(user, email: str) -> bool:
     """Whether ``user`` has proven they own ``email`` (a verified allauth row)."""
     from allauth.account.models import EmailAddress
@@ -207,7 +216,11 @@ class _ResetLinkGateMixin:
     HTML reset-request page (``VisibanResetPasswordForm``) so the two can never
     apply different rules:
 
-    - An account with a usable password gets the normal reset link.
+    - The requested address has to be the account's own email (``User.email``,
+      confirmed or not, so someone who never confirmed can still reset) or an
+      address confirmed on it. An account that only lists the address, waiting
+      for confirmation, gets no mail.
+    - An account with a usable password then gets the normal reset link.
     - An account with no usable password gets a real set-password link only
       when *the requested address* is verified on it (#1314). This is the
       recovery path for someone who can no longer reach the provider they
@@ -226,7 +239,10 @@ class _ResetLinkGateMixin:
         adapter = get_adapter(request)
         link_users = []
         for user in self.users:
-            if user.has_usable_password() or _has_verified_email(user, email):
+            verified = _has_verified_email(user, email)
+            if not verified and not same_address(user.email, email):
+                continue
+            if verified or user.has_usable_password():
                 link_users.append(user)
             else:
                 provider_names = [
@@ -276,8 +292,9 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
         original_users = self.users
         link_users = self._gate_reset_users(request, email)
         if original_users and not link_users:
-            # Every matching account got the alternate email. Don't fall
-            # through to allauth's "no account with this address" mail.
+            # Every matching account got the alternate email, or only lists the
+            # address unconfirmed. Don't fall through to allauth's "no account
+            # with this address" mail.
             return email
         self.users = link_users
         kwargs["token_generator"] = AddressBoundTokenGenerator(email)  # #1337

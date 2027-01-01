@@ -39,8 +39,10 @@ stays signed in.
 Users with a password-based account can reset their own password from the login page without administrator intervention.
 
 1. The user clicks **Forgot password?** on the login page and enters their email address.
-2. Visiban sends a reset link to the address. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
+2. Visiban sends a reset link to the address, if it is the account's own email address or another confirmed address on the account. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
 3. The user clicks the link, sets a new password (minimum 12 characters), and is redirected to the login page.
+
+**Addresses waiting for confirmation** (*changed in 1.2.2*): an address a user has added, or is changing to, gets no reset mail until it is confirmed. Until then the user enters the account's current email address, which works even if it was never confirmed. Letter case doesn't matter.
 
 **OAuth-only accounts** — if the email belongs to an account that has never set a password (signed up via Google, GitHub, GitLab, or OIDC and never used "Change password"):
 
