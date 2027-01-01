@@ -119,42 +119,6 @@ def listed_team_ids(swimlane, lane_board):
     return [uid for uid in team if uid in listed]
 
 
-def _assignable_roles():
-    from boards.models import BoardMembership
-    from boards.permissions import SITE_ADMIN
-
-    return (set(BoardMembership.Role.values) - {BoardMembership.Role.VIEWER}) | {SITE_ADMIN}
-
-
-def assignable_boards_by_member(team_ids, boards):
-    """``{user_id: {board_id, ...}}``: the boards in ``boards`` each member can be assigned on.
-
-    Same rule as ``boards.utils._get_assignable_member_ids`` (the card
-    ``assignee_id`` rule): an active user whose effective role there is not
-    viewer, owner and site admins included. It is resolved per *member* with
-    the batched ``get_board_roles`` (two queries each, none for a site admin),
-    so the cost follows the team size, which is capped, not the board count,
-    which is not (#2211 perf-check). ``boards`` must carry
-    ``GROUP_ANCESTOR_SELECT_RELATED``.
-    """
-    from accounts.models import User
-    from boards.permissions import get_board_roles
-
-    boards = [b for b in boards if b is not None]
-    out = {uid: set() for uid in team_ids}
-    if not boards or not team_ids:
-        return out
-    users = User.objects.in_bulk(team_ids)
-    allowed = _assignable_roles()
-    for uid in team_ids:
-        user = users.get(uid)
-        if user is None or not user.is_active:
-            continue
-        roles = get_board_roles(user, boards)
-        out[uid] = {pk for pk, role in roles.items() if role in allowed}
-    return out
-
-
 def default_assignees(team_ids, boards, caller, roles):
     """``{board_id: first of team_ids that caller may assign there, or None}`` (#2211).
 
@@ -212,8 +176,10 @@ def team_access(swimlane, viewer):
     can't be assigned on one of them is skipped when a child is created there.
     Board names are sent only for boards ``viewer`` can open (shared rule 5);
     the others are counted in ``hidden_count``. Fails closed (#1075): no lane
-    or no viewer gives no members. Queries follow the team size, not the
-    number of child boards (``assignable_boards_by_member``).
+    or no viewer gives no members. Who can be assigned is what ``viewer`` may
+    assign, the rule ``default_assignees`` picks by, except that a deactivated
+    member is always reported. The query count is fixed, whatever the number of
+    boards or members.
 
     Returns ``{"members": [{"id", "boards": [{"id", "name"}], "hidden_count"}]}``
     with one entry per team member who has at least one such board.
@@ -222,7 +188,7 @@ def team_access(swimlane, viewer):
         return {"members": []}
     from boards.models import Board, CardParentLink
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
-
+    from boards.services.reassignment import AccessSnapshot, reader_role_for
     from boards.utils import _get_assignable_member_ids
 
     team = team_member_ids(swimlane)
@@ -249,12 +215,15 @@ def team_access(swimlane, viewer):
     boards = list(
         Board.objects.filter(pk__in=board_ids).select_related(GROUP_ANCESTOR_SELECT_RELATED).order_by("name", "pk")
     )
-    roles = get_board_roles(viewer, boards) if boards else {}
-    by_member = assignable_boards_by_member(team, boards)
+    if not boards:
+        return {"members": []}
+    roles = get_board_roles(viewer, boards)
+    snapshot = AccessSnapshot(boards, user_ids=team)
     missing = {uid: {"id": uid, "boards": [], "hidden_count": 0} for uid in team}
     for board in boards:
+        reader = reader_role_for(viewer, roles.get(board.pk))
         for uid in team:
-            if board.pk in by_member[uid]:
+            if uid not in snapshot.inactive_ids and snapshot.reason_for_reader(board.pk, uid, reader) is None:
                 continue
             if roles.get(board.pk) is None:
                 missing[uid]["hidden_count"] += 1

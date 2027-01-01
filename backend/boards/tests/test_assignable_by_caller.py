@@ -11,7 +11,8 @@ from boards.models import (
     Board, BoardMembership, Card, CardChecklist, CardDimensionPlan, Column, CustomFieldDefinition, Swimlane,
     SwimlaneTeamMember,
 )
-from boards.services.reassignment import reader_role_for
+from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED
+from boards.services.reassignment import AccessSnapshot, reader_role_for
 from boards.utils import assignable_ids_for
 
 R = BoardMembership.Role
@@ -156,8 +157,23 @@ class AssignableByCallerTests(TestCase):
         for user, role in ((None, R.ADMIN), (None, None), (self.admin, None), (None, "site_admin"), (self.member, "x")):
             with self.subTest(user=user, role=role):
                 self.assertEqual(assignable_ids_for(self.board, user, role), narrow)
+        self.assertEqual(assignable_ids_for(self.board, self.site_admin, None), narrow)
         self.assertEqual(reader_role_for(None, "admin"), "admin")
         self.assertIsNone(reader_role_for(self.site_admin, None))
+
+    def test_the_reader_role_agrees_with_the_assignable_set(self):
+        plain = User.objects.create_user(username="ab_plain_site", password="pw", is_site_admin=True)
+        board = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=self.board.pk)
+        people = {u.pk for u in User.objects.all()}
+        snapshot = AccessSnapshot([board], user_ids=people)
+        for user in (plain, self.site_admin, self.admin):
+            for role in (*R.values, "site_admin", None):
+                with self.subTest(user=user.username, role=role):
+                    reader = reader_role_for(user, role)
+                    self.assertEqual(
+                        {pk for pk in people if snapshot.reason_for_reader(board.pk, pk, reader) is None},
+                        assignable_ids_for(board, user, role),
+                    )
 
 
 class AddChildAssigneeTests(TestCase):
@@ -225,6 +241,52 @@ class AddChildAssigneeTests(TestCase):
                 with self.subTest(team=[u.username for u in team], caller=caller.username):
                     pk = pick.pk if pick else None
                     self.assertEqual(self.picks(caller), (pk, pk))
+
+    def test_a_site_admin_with_an_ordinary_board_role_gets_the_full_pick(self):
+        caller = User.objects.create_user(username="ac_plain_site", password="pw", is_site_admin=True)
+        for board in (self.parent, self.child):
+            BoardMembership.objects.create(board=board, user=caller, role=R.MEMBER)
+        self.team(self.wide)
+        self.assertEqual(self.picks(caller), (self.wide.pk, self.wide.pk))
+
+    def warned(self, caller):
+        """``{user id: names of the child boards the lane's warning lists}``."""
+        api = APIClient()
+        api.force_authenticate(caller)
+        resp = api.get(f"/api/v1/boards/{self.parent.pk}/swimlanes/{self.lane.pk}/default-team-access/")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return {m["id"]: [b["name"] for b in m["boards"]] for m in resp.json()["members"]}
+
+    def test_the_lane_warning_follows_the_same_rule(self):
+        Board.objects.filter(pk=self.parent.pk).update(default_child_board=self.child)
+        plain = User.objects.create_user(username="ac_plain", password="pw")
+        gone = User.objects.create_user(username="ac_gone", password="pw", is_active=False)
+        for user in (plain, gone):
+            BoardMembership.objects.create(board=self.parent, user=user, role=R.MEMBER)
+        BoardMembership.objects.create(board=self.child, user=gone, role=R.MEMBER)
+        self.team(self.wide, plain, self.member, gone)
+        # Neither is on the child board, so a board admin reads the same for both.
+        self.assertEqual(self.warned(self.admin), {u.pk: ["Child"] for u in (self.wide, plain, gone)})
+        self.assertEqual(self.warned(self.site_admin), {u.pk: ["Child"] for u in (plain, gone)})
+
+    def test_the_lane_warning_costs_the_same_for_a_larger_team(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        Board.objects.filter(pk=self.parent.pk).update(default_child_board=self.child)
+
+        def count():
+            with CaptureQueriesContext(connection) as ctx:
+                self.warned(self.admin)
+            return len(ctx)
+
+        self.team(self.member)
+        before = count()
+        more = [User.objects.create_user(username=f"ac_more{i}", password="pw") for i in range(4)]
+        for user in more:
+            BoardMembership.objects.create(board=self.parent, user=user, role=R.MEMBER)
+        self.team(self.member, self.wide, *more)
+        self.assertEqual(count(), before)
 
     def test_an_absent_caller_or_role_gets_the_narrowest_pick(self):
         from boards.services.swimlane_team import default_assignee_id

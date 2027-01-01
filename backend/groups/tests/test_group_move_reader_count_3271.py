@@ -16,7 +16,7 @@ from groups import access_diff
 from groups.access_diff import compute_access_diff
 from groups.models import Group, GroupHistoryEntry, GroupMembership
 from groups.serializers import _PARENT_CHAIN_RELATED
-from groups.tests.test_group_move_ui_3031 import _Tree
+from groups.tests.test_group_move_ui_3031 import _Tree, _client
 
 FULL = 1
 BOARD_ADMIN = 2
@@ -112,3 +112,21 @@ class ReaderCountTests(_Tree, TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual((expected, response.json()["cards_unassigned"]), (FULL, FULL))
         self.assertEqual(self.board.cards.filter(assignee__in=(self.inactive, self.wide)).count(), 2)
+
+    def undo(self, *, leaving):
+        """Move with "Unassign now", then undo it; return who is assigned again. *leaving* quit Platform between."""
+        moved = self.move(self.backend.pk, user=self.mover, card_assignment="unassign")
+        self.assertEqual((moved.status_code, moved.json()["cards_unassigned"]), (200, BOARD_ADMIN))
+        GroupMembership.objects.filter(group=self.platform, user__in=leaving).delete()
+        undone = _client(self.mover).post(
+            f"/api/v1/groups/{self.team.pk}/history/{moved.json()['history_entry_id']}/undo/",
+        )
+        self.assertEqual(undone.status_code, 201, undone.content)
+        cards = self.board.cards.filter(assignee__in=(self.plat, self.wide))
+        return set(cards.values_list("assignee__username", flat=True))
+
+    def test_undo_gives_the_cards_back(self):
+        self.assertEqual(self.undo(leaving=()), {"plat", "wide"})
+
+    def test_undo_gives_back_only_cards_the_actor_may_assign(self):
+        self.assertEqual(self.undo(leaving=(self.plat, self.wide)), set())

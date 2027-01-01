@@ -267,10 +267,17 @@ class AccessSnapshot:
 
 
 def reader_role_for(user, role):
-    """The reader role *user*'s board *role* gives for a reason: ``site_admin`` for a site admin who
-    administers the board by any route. Any other role, and an absent user, is returned as it is."""
-    if role == "admin" and getattr(user, "is_site_admin", False) is True:
-        return "site_admin"
+    """The reader role *user*'s board *role* gives for a reason.
+
+    ``site_admin`` for a site admin with any role on the board, the readers
+    whose member list shows every account (``site_admin_roster_visible``), so
+    this agrees with ``boards.utils.assignable_ids_for``. Any other role, an
+    absent role and an absent user's role are returned as they are (#1075).
+    """
+    from boards.permissions import SITE_ADMIN, site_admin_roster_visible
+
+    if role is not None and site_admin_roster_visible(role, getattr(user, "is_site_admin", False)):
+        return SITE_ADMIN
     return role
 
 

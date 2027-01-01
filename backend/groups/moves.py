@@ -277,6 +277,17 @@ def _request_subtree_access_recheck(
     )
 
 
+def _reason_for_actor(snapshot, actor, roles):
+    """``reason(board_id, user_id)`` as *actor* sees it; the full rule for a system move, which has no actor."""
+    from boards.services.reassignment import reader_role_for
+
+    if getattr(actor, "pk", None) is None:
+        return snapshot.reason
+    return lambda board_id, user_id: snapshot.reason_for_reader(
+        board_id, user_id, reader_role_for(actor, roles.get(board_id)),
+    )
+
+
 def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
     """Give back the cards ``entry``'s move unassigned ("Unassign now"), where still safe.
 
@@ -284,7 +295,8 @@ def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
     makes (``boards.views.reassignment._assign_on_board``): a card is restored only
     while it is still unassigned and not archived (someone may have assigned or
     archived it since), only to a previous assignee who is assignable on that
-    board again after the undo, and only where the actor may assign there. The
+    board again after the undo, in the actor's view as for the unassignment, and
+    only where the actor may assign there. The
     write goes through ``card_services.update_card``, so it bumps ``version``
     and ``updated_at``, records the activity row and broadcasts ``card.updated`` on commit, exactly as a manual
     reassignment does. Links the move revoked are never restored.
@@ -321,6 +333,7 @@ def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
     }
     snapshot = AccessSnapshot(boards.values(), {r.previous_assignee_id for r in rows})
     roles = get_board_roles(actor, list(boards.values()))
+    reason = _reason_for_actor(snapshot, actor, roles)
     restored = 0
     # card.updated frames rendered in bulk per board after the writes, like
     # _unassign_cards (#3080).
@@ -337,7 +350,8 @@ def _restore_unassigned_cards(entry, actor, framed_board_ids=None):
             continue
         # Checked under the card lock (after the board locks), so the doc'd
         # lock order holds and the assignee check is not stale at the write.
-        if snapshot.reason(board.pk, row.previous_assignee_id) is not None:
+        previous = row.previous_assignee_id
+        if previous in snapshot.inactive_ids or reason(board.pk, previous) is not None:
             continue
         card = locked
         previous_assignee_id = row.previous_assignee_id
@@ -396,7 +410,7 @@ def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
     from boards.services import cards as card_services
     from boards.services.errors import CardServiceError
-    from boards.services.reassignment import AccessSnapshot, reader_role_for
+    from boards.services.reassignment import AccessSnapshot
     from boards.views._helpers import render_card_payloads
 
     from .models import GroupMoveUnassignment
@@ -421,12 +435,7 @@ def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
             continue
     snapshot = AccessSnapshot(boards.values(), {c.assignee_id for c in locked_cards if c.assignee_id})
     roles = get_board_roles(actor, list(boards.values()))
-
-    def reason(board_id, user_id):
-        # The actor's own view, which the preview counted; a system move has none.
-        if getattr(actor, "pk", None) is None:
-            return snapshot.reason(board_id, user_id)
-        return snapshot.reason_for_reader(board_id, user_id, reader_role_for(actor, roles.get(board_id)))
+    reason = _reason_for_actor(snapshot, actor, roles)
 
     unassigned = []
     deferred_by_board = {}

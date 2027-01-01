@@ -316,9 +316,11 @@ def assignable_ids_for(board, user, role):
     from boards.models import BoardMembership
     from boards.permissions import site_admin_roster_visible
 
-    if user is not None and site_admin_roster_visible(role, getattr(user, "is_site_admin", False)):
+    if user is None or role is None:
+        return _get_assignable_member_ids(board, site_admin_ids=())
+    if site_admin_roster_visible(role, getattr(user, "is_site_admin", False)):
         return _get_assignable_member_ids(board)
-    if user is not None and role == BoardMembership.Role.ADMIN:
+    if role == BoardMembership.Role.ADMIN:
         return _get_assignable_member_ids(board, listed_only=True)
     return _get_assignable_member_ids(board, site_admin_ids=())
 
