@@ -389,3 +389,12 @@ class AbsentInputTests(TestCase):
 
     def test_no_viewer_has_no_group_role(self):
         self.assertEqual(group_role_resolver(None)(SimpleNamespace(pk=1, parent=None)), (None, None))
+
+    def test_the_listed_source_reads_the_chain_only(self):
+        from groups.broadcast import _listing_source
+
+        inherited = {1: ("member", None), 9: ("admin", None)}
+        self.assertEqual(_listing_source([1, 2], inherited), 1)
+        self.assertEqual(_listing_source([1, 2], inherited, {2: "admin", 9: "admin"}), 2)
+        self.assertEqual(_listing_source([1, 2], inherited, {1: None}), None)
+        self.assertEqual(_listing_source([1, 2], {}), None)

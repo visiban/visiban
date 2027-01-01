@@ -378,7 +378,8 @@ def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
     Runs after the parent write, under the group chain lock. Each card is
     re-judged under its row lock against the post-move state (a fresh
     ``AccessSnapshot``), so a card reassigned meanwhile, or whose assignee is
-    assignable after all, is left alone. The write goes through
+    assignable after all, is left alone. "Assignable" is the actor's view, the
+    one the preview counted. The write goes through
     ``card_services.update_card``: it records the ``assignee_change`` activity
     and sends ``card.updated`` on commit, as a manual unassign does. A card
     the actor may not change there stays assigned (and flagged).
@@ -395,7 +396,7 @@ def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
     from boards.services import cards as card_services
     from boards.services.errors import CardServiceError
-    from boards.services.reassignment import AccessSnapshot
+    from boards.services.reassignment import AccessSnapshot, reader_role_for
     from boards.views._helpers import render_card_payloads
 
     from .models import GroupMoveUnassignment
@@ -420,13 +421,20 @@ def _unassign_cards(entry, card_ids, actor, framed_board_ids=None):
             continue
     snapshot = AccessSnapshot(boards.values(), {c.assignee_id for c in locked_cards if c.assignee_id})
     roles = get_board_roles(actor, list(boards.values()))
+
+    def reason(board_id, user_id):
+        # The actor's own view, which the preview counted; a system move has none.
+        if getattr(actor, "pk", None) is None:
+            return snapshot.reason(board_id, user_id)
+        return snapshot.reason_for_reader(board_id, user_id, reader_role_for(actor, roles.get(board_id)))
+
     unassigned = []
     deferred_by_board = {}
     for card in locked_cards:
         board = boards.get(card.board_id)
         if board is None or card.assignee_id is None or card.archived_at is not None:
             continue
-        if snapshot.reason(board.pk, card.assignee_id) is None:
+        if reason(board.pk, card.assignee_id) is None:
             continue
         previous_assignee_id = card.assignee_id
 
@@ -534,8 +542,7 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
                 fresh, destination, reader=actor if getattr(actor, "pk", None) else None,
             )
             if card_assignment == "unassign" and diff.unassign_card_count > UNASSIGN_MAX_CARDS:
-                # The refusal follows what would be written; the number in it
-                # is the actor's view, as in the preview (#3271).
+                # The number is the actor's view, as in the preview (#3271).
                 raise TooManyToUnassign(diff.reader_card_count, UNASSIGN_MAX_CARDS)
 
         Group.objects.filter(pk=group.pk).update(parent_id=new_parent_id)

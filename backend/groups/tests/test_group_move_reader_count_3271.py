@@ -95,8 +95,20 @@ class ReaderCountTests(_Tree, TestCase):
         entry = GroupHistoryEntry.objects.get(pk=response.json()["history_entry_id"])
         self.assertEqual(entry.cards_affected, LISTED)
 
-    def test_unassign_writes_only_the_full_rule_set(self):
+    def test_unassign_takes_the_cards_the_preview_counted(self):
+        expected = self.count(self.mover)
         response = self.move(self.backend.pk, user=self.mover, card_assignment="unassign")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["cards_unassigned"], FULL)
+        self.assertEqual((expected, response.json()["cards_unassigned"]), (BOARD_ADMIN, BOARD_ADMIN))
+        # Deactivated before the move too, so the move is not why that card needs someone.
+        self.assertTrue(self.board.cards.filter(assignee=self.inactive).exists())
+        self.assertFalse(self.board.cards.filter(assignee__in=(self.plat, self.wide)).exists())
+
+    def test_unassign_by_a_site_admin_keeps_an_assignee_with_full_access(self):
+        self.gadmin.can_access_all_content = True
+        self.gadmin.save(update_fields=["can_access_all_content"])
+        expected = self.count(self.gadmin)
+        response = self.move(self.backend.pk, user=self.gadmin, card_assignment="unassign")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((expected, response.json()["cards_unassigned"]), (FULL, FULL))
         self.assertEqual(self.board.cards.filter(assignee__in=(self.inactive, self.wide)).count(), 2)

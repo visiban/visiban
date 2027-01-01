@@ -412,8 +412,8 @@ def _listing_source(ancestor_ids, inherited, changed=None):
     """
     from .roles import highest_group_role
 
-    roles = {gid: role for gid, (role, _) in inherited.items()}
-    return highest_group_role(ancestor_ids, {**roles, **(changed or {})})[1]
+    roles = {g: (changed or {}).get(g, inherited.get(g, (None,))[0]) for g in ancestor_ids}
+    return highest_group_role(ancestor_ids, roles)[1]
 
 
 def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None):

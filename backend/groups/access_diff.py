@@ -32,10 +32,12 @@ from the old parent chain to the new one.
   with open assigned cards until the index and nightly scenario of #3148. The affected cards are
   then counted with one aggregate and their ids read up to
   ``UNASSIGN_MAX_CARDS + 1``: above the cap "Unassign now" is refused, so no
-  id past it is ever used. The full rule drives that action. The counts that
-  are shown to someone use ``reason_for_reader()`` (#3271):
-  ``reader_card_count`` for the given reader's role on each board, and
-  ``listed_card_count`` (no reader) for a number that is stored and shared.
+  id past it is ever used. With a reader, both the count they are shown
+  (``reader_card_count``) and the cards "Unassign now" takes follow
+  ``reason_for_reader()`` for their role on each board (#3271), so the two
+  name the same cards. ``listed_card_count`` (no reader) is for a number that
+  is stored and shared. Without a reader (a system move) the full rule picks
+  the cards.
 - **Links.** An estimate of the invite and share links the move revokes: those
   in the subtree whose creator (or enabler) holds admin on the moved group
   only through the old chain and not after. The move's own revocation
@@ -45,8 +47,8 @@ Query count is fixed for a subtree (depth is capped at six levels): one query
 per subtree level, one membership read, one board read, one (board, assignee)
 pair read, the ``AccessSnapshot`` reads, one card count and one bounded id read
 when any pair is affected, one site-admin read and two link counts. A reader
-adds the two ``get_board_roles`` reads (none for a site admin); the listed and
-reader counts each add one card count when they differ from the full one.
+adds the two ``get_board_roles`` reads (none for a site admin); the listed
+count adds one card count when it differs from the other.
 
 ``people_only=True`` (the "See who" list, #3080) computes only the people
 sets: no board, card, depth or link reads.
@@ -121,8 +123,9 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
 
     ``unassign_card_ids`` holds at most ``UNASSIGN_MAX_CARDS + 1`` ids, in pk
     order; ``unassign_card_count`` is the full count. ``reader`` is the user
-    who will be shown ``reader_card_count``; without one it equals
-    ``listed_card_count`` (never the full rule).
+    who will be shown ``reader_card_count`` and whose "Unassign now" takes
+    ``unassign_card_ids``; without one the count equals ``listed_card_count``
+    (never the full rule).
     """
     from boards.models import Board, BoardMembership, Card
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles
@@ -217,7 +220,12 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
                     match |= Q(board_id=board_id, assignee_id__in=sorted(assignee_ids))
                 return open_assigned.filter(match)
 
-            affected = judge(snapshot.reason, after.reason)
+            if reader is None:
+                affected = judge(snapshot.reason, after.reason)
+            else:
+                affected = judge_for({
+                    pk: reader_role_for(reader, role) for pk, role in get_board_roles(reader, boards).items()
+                })
             if affected:
                 matched = match_for(affected)
                 unassign_count = matched.count()
@@ -230,17 +238,8 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
                     return unassign_count
                 return match_for(found).count() if found else 0
 
-            # A count that is shown follows the role of whoever reads it on
-            # each board (#3271); the full rule above only drives the move.
-            listed = judge_for({})
-            listed_count = shown_count(listed)
-            reader_count = listed_count
-            if reader is not None:
-                seen = judge_for({
-                    pk: reader_role_for(reader, role) for pk, role in get_board_roles(reader, boards).items()
-                })
-                if seen != listed:
-                    reader_count = shown_count(seen)
+            listed_count = shown_count(judge_for({}))
+            reader_count = listed_count if reader is None else unassign_count
 
     # A subgroup on level six can have no children of its own.
     new_level = len(new_chain) + 1
