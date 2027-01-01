@@ -33,7 +33,7 @@ from visiban.sessions import (
     SessionUnavailable,
     outage_aware_store_class,
 )
-from visiban.utils import get_client_ip
+from visiban.utils import get_client_ip, peer_may_forward
 
 logger = logging.getLogger(__name__)
 
@@ -1307,3 +1307,66 @@ class CsrfCookieDomainMiddleware:
             SHARED_CSRF_COOKIE_NAME in request.COOKIES
             and settings.CSRF_COOKIE_NAME not in request.COOKIES
         )
+
+
+# ---------------------------------------------------------------------------
+# What the proxy in front says, and what it asks
+# ---------------------------------------------------------------------------
+
+
+class TrustedProxyMiddleware:
+    """Ignore ``X-Forwarded-For`` from a peer outside ``TRUSTED_PROXY_RANGES``.
+
+    The header is removed rather than checked by each reader, because DRF's
+    throttles read it themselves. With the setting unset nothing changes.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if "HTTP_X_FORWARDED_FOR" in request.META and not peer_may_forward(request.META):
+            del request.META["HTTP_X_FORWARDED_FOR"]
+        return self.get_response(request)
+
+
+#: The endpoint nginx asks before it accepts a large body.
+UPLOAD_CHECK_PATH = "/api/v1/auth/me/"
+UPLOAD_ACCOUNT_HEADER = "X-Visiban-Account"
+
+
+class UploadAccountMiddleware:
+    """Name the signed-in account on the answer to nginx's upload check.
+
+    nginx limits how many large bodies one account has in transit, and only the
+    backend can say whose a session or token is. DRF stores the account it
+    authenticated on the Django request, for a token too. A token refused for its
+    scope (403, which nginx lets through) is refused before that, so its owner is
+    looked up here. Without an account there is no header, and nginx then counts
+    the request toward a shared limit.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path_info == UPLOAD_CHECK_PATH:
+            user = self._refused_token_owner(request) if response.status_code == 403 else None
+            user = user or getattr(request, "user", None)
+            if user is not None and user.is_authenticated:
+                response[UPLOAD_ACCOUNT_HEADER] = str(user.pk)
+        return response
+
+    @staticmethod
+    def _refused_token_owner(request):
+        # Imported here: the models are not loaded when this module is.
+        from accounts.authentication import PAT_PREFIX, InvalidPersonalAccessToken, resolve_personal_access_token
+
+        scheme, _, token = request.META.get("HTTP_AUTHORIZATION", "").partition(" ")
+        if scheme != "Token" or not token.strip().startswith(PAT_PREFIX):
+            return None
+        try:
+            return resolve_personal_access_token(token.strip()).user
+        except InvalidPersonalAccessToken:
+            return None

@@ -70,6 +70,7 @@ Per-IP rate limits (the login throttle, the anonymous request ceiling, allauth's
 | Variable | Default | Description |
 |---|---|---|
 | `NUM_PROXIES` | `1` | Number of reverse proxies in front of the backend that append to `X-Forwarded-For` |
+| `TRUSTED_PROXY_RANGES` <span class="vb-version" title="Added in 1.3">1.3+</span> | unset | Comma-separated IPs and CIDR ranges of the proxies that connect to the backend. When set, `X-Forwarded-For` is read only on a connection from one of them |
 
 Limits and exceptions:
 
@@ -90,6 +91,22 @@ Limits and exceptions:
 - Count every proxy between the internet and the frontend Service, including the frontend nginx itself.
 - The value must equal the number of trusted proxy hops that append to `X-Forwarded-For`.
 - Each proxy (including the ingress controller) must be configured to preserve and append the upstream header; check your controller's forwarded-header settings in its documentation.
+
+### Accept the header only from your proxies
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+By default the backend reads `X-Forwarded-For` on every connection, whoever opened it. Where other machines or pods can reach the backend's port directly, set `TRUSTED_PROXY_RANGES` to the addresses your proxy connects from. On any other connection the header is ignored, and the connection's own address is used for the `/admin/` allowlist, the rate limits and the logs.
+
+```bash
+TRUSTED_PROXY_RANGES=172.18.0.0/16
+```
+
+- **What to list:** the address of the proxy that opens the connection to the backend, which is the bundled nginx, not your ingress controller, load balancer or visitors. `NUM_PROXIES` still decides which entry of the header is used.
+- **Docker Compose:** the production file doesn't publish the backend's port, so you rarely need this. Use the subnet of the Compose network: `docker network inspect visiban_default`.
+- **Helm:** set `backend.settings.trustedProxyRanges` to the range your frontend pods get addresses from. That is often the range of every pod in the cluster; a [network policy](helm-operations.md) is what keeps other pods away from the backend.
+- **Too narrow a range** makes every visitor appear to come from the proxy's address, so they share one rate limit and the `/admin/` allowlist stops matching. Check the client addresses after you change it.
+- **Errors:** an entry that isn't an address or a range (host bits set, as in `10.0.0.5/24`, included) stops startup. A connection whose own address can't be read isn't trusted.
 
 The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visitor, then the frontend nginx appends the tunnel pod). See [Public demo mode](demo-mode.md).
 
@@ -126,6 +143,8 @@ valkey:
 externalRedis:
   url: "redis://my-valkey-host:6379/0"
 ```
+
+**Your own proxy must pass the port on `/ws/`:** if browsers use a port other than 80 or 443, send the `Host` header with it (`proxy_set_header Host $http_host;` in nginx), because the page's address is compared with it, port included. The bundled nginx does this. If your proxy can't, add the page's address to `CSRF_TRUSTED_ORIGINS`.
 
 **The session cookie must reach `/ws/`** (since 1.3): the handshake authenticates with the same cookie as the REST API.
 

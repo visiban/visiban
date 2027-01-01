@@ -430,6 +430,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Drops X-Forwarded-For from a peer outside TRUSTED_PROXY_RANGES. First, so
+    # nothing below reads it.
+    "visiban.middleware.TrustedProxyMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -464,6 +467,9 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Names the account on the answer nginx asks for before a large upload.
+    # After AuthenticationMiddleware: it reads request.user.
+    "visiban.middleware.UploadAccountMiddleware",
     # A no-op unless CSRF_COOKIE_DOMAIN is, or recently was, set (#3579).
     "visiban.middleware.CsrfCookieDomainMiddleware",
     # Instance-wide read-only mode (#783). Must come AFTER
@@ -997,8 +1003,13 @@ SITE_ID = 1
 # rather than silently collapsing every visitor into one throttle bucket (or
 # letting clients choose their own). Unset keeps the pre-#1180 value of 1.
 from visiban.utils import parse_num_proxies as _parse_num_proxies  # noqa: E402
+from visiban.utils import parse_trusted_proxy_ranges as _parse_trusted_proxy_ranges  # noqa: E402
 
 _NUM_PROXIES = _parse_num_proxies(os.environ.get("NUM_PROXIES"))
+
+# Peers whose X-Forwarded-For is read, as ip_network objects; None (unset) is
+# every peer. See peer_may_forward in visiban/utils.py.
+TRUSTED_PROXY_RANGES = _parse_trusted_proxy_ranges(os.environ.get("TRUSTED_PROXY_RANGES"))
 
 # DRF
 REST_FRAMEWORK = {

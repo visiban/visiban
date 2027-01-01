@@ -12,8 +12,8 @@ the three proxy configs cannot drift apart:
   main process);
 - each shipped proxy config, and the exit-run load test, carries the same
   regex; each proxy's analytics
-  location forwards exactly the headers and timeouts its ``/api/`` location
-  does, so a request sees the same proxy behavior whichever process serves it.
+  location forwards exactly the headers and timeouts ``@visiban_api`` (where
+  ``/api/`` is proxied) does, so a request sees the same proxy behavior whichever process serves it.
 """
 
 import ast
@@ -194,9 +194,13 @@ class ProxyConfigParityTests(SimpleTestCase):
     def test_analytics_location_forwards_like_api(self):
         for path, conf in _configs():
             with self.subTest(config=path.name):
-                api = _location_block(conf, "location /api/ {")
+                api = _location_block(conf, "location @visiban_api {")
                 analytics = _location_block(conf, f"location ~ {ANALYTICS_PROCESS_PATH_REGEX} {{")
-                api_rest = [line for line in api if not line.startswith("proxy_pass ")]
+                api_rest = [line for line in api if not line.startswith(("proxy_pass ", "limit_conn"))]
+                # These routes are reads, so their bodies are kept small instead
+                # of being checked and counted as uploads are.
+                self.assertIn("client_max_body_size 1M;", analytics)
+                analytics.remove("client_max_body_size 1M;")
                 # The chart's location also shortens the connect timeout; that
                 # exact line is the only one /api/ does not carry (asserted in
                 # test_helm_analytics_has_its_own_connect_timeout_and_no_fallback).

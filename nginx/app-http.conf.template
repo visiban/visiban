@@ -72,6 +72,14 @@ map $request_uri $visiban_log_path {
     "~^(?<visiban_log_prefix>/api/(?:health|schema|share)|/api/v1/(?:admin|auth|boards|cards|git-lens|groups|needs-reassignment|notifications|users|version|webhooks)(?:/[0-9]{1,18})?|/ws/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:accounts|admin|assets|brand|confirm-email|forgot-password|join|login|mcp|media|needs-reassignment|reset-password|settings|share|static|welcome))/" "$visiban_log_prefix/*";
 }
 
+# The Host passed on for WebSocket handshakes. The backend compares it, port
+# included, with the page's origin. Some proxies write out :80 or :443, which a
+# browser leaves out of an origin, so those two are removed.
+map $http_host $visiban_ws_host {
+    default                                     $http_host;
+    "~^(?<visiban_ws_name>.+):(?:80|443)$"      $visiban_ws_name;
+}
+
 # Request bodies that need signed-in credentials before nginx stores them: 1 MB
 # and up, or of undeclared length (chunked). Smaller ones pass without a check.
 # 0 means no check. HTTP/1.1 only: an HTTP/2 body needs neither header, so
@@ -81,6 +89,18 @@ map "$http_transfer_encoding|$http_content_length" $visiban_body_check {
     "|"                    0;
     "~^\|0*[0-9]{1,6}$"    0;
 }
+
+# Large request bodies in transit are counted per account. The backend names the
+# account when it answers the credential check, never the client, so this key is
+# empty (not counted) only for a body that needs no check. If a check passed
+# without a name, the request counts toward one shared limit.
+map "$visiban_body_check|$visiban_body_account" $visiban_body_key {
+    default                      "unnamed";
+    "~^0\|"                      "";
+    "~^1\|(?<visiban_body_id>[0-9]+)$"  $visiban_body_id;
+}
+limit_conn_zone $visiban_body_key zone=visiban_uploads:1m;
+limit_conn_zone $visiban_body_key zone=visiban_imports:1m;
 
 # The first fields are in the order of nginx's own "combined" format.
 log_format visiban '$remote_addr - $remote_user [$time_local] '
@@ -127,9 +147,9 @@ server {
     client_max_body_size 35M;
 
     # nginx stores a whole body before it contacts the backend, so these limits
-    # decide what a client can make it hold. There is no limit_conn here on purpose:
-    # behind another proxy every visitor shares one $remote_addr, so a per-address
-    # limit would be one limit for the whole site.
+    # decide what a client can make it hold. The limits on bodies in transit count
+    # accounts, never addresses: behind another proxy every visitor shares one
+    # $remote_addr, so a per-address limit would be one limit for the whole site.
     client_body_timeout 30s;
 
     # Answers auth_request below, before nginx reads the body. A small body passes
@@ -191,7 +211,7 @@ server {
     # or backend when ANALYTICS_PROCESS_ENABLED=false; nginx resolves it at
     # startup.
     location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
-        auth_request /_visiban_body_check;
+        client_max_body_size 1M;
         proxy_pass         http://${ANALYTICS_UPSTREAM}:8000;
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
@@ -206,8 +226,21 @@ server {
     # IMPORT_ARCHIVE_MAX_BYTES (256 MiB, a ceiling the env cannot raise) +
     # 10 MB framing headroom. Only this exact path gets the larger body limit;
     # every other endpoint keeps the server-level limit above.
+    #
+    # nginx applies limit_conn before auth_request, so this location checks the
+    # caller and try_files (that path never exists) hands the request on, body
+    # still unread, to the named location that counts and proxies it. limit_conn
+    # there is the number of such bodies one account may have in transit.
     location = /api/v1/boards/import/ {
+        client_max_body_size 266M;
         auth_request /_visiban_body_check;
+        auth_request_set $visiban_body_account $upstream_http_x_visiban_account;
+        try_files /_visiban_none @visiban_import;
+    }
+
+    location @visiban_import {
+        limit_conn visiban_imports 3;
+        limit_conn_status 429;
         client_max_body_size 266M;
         proxy_pass         http://backend:8000;
         proxy_set_header   Host              $host;
@@ -222,6 +255,13 @@ server {
     # REST API
     location /api/ {
         auth_request /_visiban_body_check;
+        auth_request_set $visiban_body_account $upstream_http_x_visiban_account;
+        try_files /_visiban_none @visiban_api;
+    }
+
+    location @visiban_api {
+        limit_conn visiban_uploads 10;
+        limit_conn_status 429;
         proxy_pass         http://backend:8000;
         proxy_set_header   Host              $host;
         proxy_set_header   X-Real-IP         $remote_addr;
@@ -269,7 +309,7 @@ server {
         proxy_http_version     1.1;
         proxy_set_header       Upgrade           $http_upgrade;
         proxy_set_header       Connection        $connection_upgrade;
-        proxy_set_header       Host              $host;
+        proxy_set_header       Host              $visiban_ws_host;
         proxy_set_header       X-Real-IP         $remote_addr;
         proxy_set_header       X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header       X-Forwarded-Proto $visiban_forwarded_proto;

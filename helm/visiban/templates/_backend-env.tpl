@@ -393,22 +393,15 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: WEBHOOK_HOST_MAX_CONCURRENCY
   value: {{ $ctx.Values.backend.settings.webhookHostMaxConcurrency | int | toString | quote }}
 {{- end }}
-{{- /*
-  NUM_PROXIES (#1180, #1951). An explicit operator value always wins. When it
-  is unset, the chart's Ingress is enabled and the frontend Service is
-  ClusterIP (so traffic only reaches it through the ingress), the hop count is two: this
-  chart's frontend nginx appends one X-Forwarded-For entry and the ingress
-  controller in front of it appends another, so 2 is what lets per-IP limits
-  see the real client address. With ingress disabled and nothing set, nothing
-  is rendered and the backend keeps its own default of 1. `kindIs "invalid"`
-  is how a template sees YAML null (and a key missing under --reuse-values).
-*/}}
-{{- if not (kindIs "invalid" $ctx.Values.backend.settings.numProxies) }}
+{{- /* NUM_PROXIES: see visiban.numProxies in _helpers.tpl. */}}
+{{- with include "visiban.numProxies" $ctx }}
 - name: NUM_PROXIES
-  value: {{ $ctx.Values.backend.settings.numProxies | int | toString | quote }}
-{{- else if and (($ctx.Values.ingress | default dict).enabled) (eq (($ctx.Values.frontend.service | default dict).type | default "ClusterIP") "ClusterIP") }}
-- name: NUM_PROXIES
-  value: "2"
+  value: {{ . | quote }}
+{{- end }}
+{{- /* Empty (or a key missing under --reuse-values) renders nothing. */}}
+{{- with $ctx.Values.backend.settings.trustedProxyRanges }}
+- name: TRUSTED_PROXY_RANGES
+  value: {{ . | quote }}
 {{- end }}
 {{- /*
 Public share-board cache window (#2380, #1965). Unset (null) renders nothing, so

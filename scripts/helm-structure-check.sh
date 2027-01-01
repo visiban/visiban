@@ -2465,6 +2465,36 @@ check_num_proxies_default() {
 }
 
 # ---------------------------------------------------------------------------
+# 16b. Trusted proxy ranges and the admin sign-in rate render only when set.
+# ---------------------------------------------------------------------------
+check_client_address_settings() {
+  section "16b. trustedProxyRanges and frontend.adminSignInRate render only when set"
+  local got bad=0 conf render
+  got="$(backend_env_value TRUSTED_PROXY_RANGES)"
+  [ -z "$got" ] || { fail "trustedProxyRanges unset renders TRUSTED_PROXY_RANGES='$got', expected the variable to be absent"; bad=1; }
+  got="$(backend_env_value TRUSTED_PROXY_RANGES --set backend.settings.trustedProxyRanges=10.42.0.0/16)"
+  grep -qx 'deployment/backend=10.42.0.0/16' <<< "$got" || { fail "trustedProxyRanges=10.42.0.0/16 renders TRUSTED_PROXY_RANGES='${got:-<absent>}'"; bad=1; }
+  conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
+  if grep -q 'limit_req' <<< "$conf"; then fail "adminSignInRate unset still renders limit_req"; bad=1; fi
+  if ! render="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set frontend.adminSignInRate=5r/m --set backend.settings.numProxies=3 2>&1)"; then
+    fail "adminSignInRate=5r/m does not render: $(tail -1 <<< "$render")"; bad=1
+  else
+    conf="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' <<< "$render")"
+    grep -qF 'limit_req_zone $visiban_admin_sign_in zone=admin_login:1m rate=5r/m;' <<< "$conf" \
+      || { fail "adminSignInRate=5r/m does not declare its zone"; bad=1; }
+    grep -qF 'limit_req zone=admin_login burst=2 nodelay;' <<< "$conf" \
+      || { fail "adminSignInRate=5r/m is not applied to /admin/"; bad=1; }
+    # Two proxies stand in front of this nginx, so one entry is to the right.
+    grep -qF '(?:,[^,]*){1}$" $visiban_admin_address;' <<< "$conf" \
+      || { fail "the admin sign-in limit does not read the client address numProxies=3 names"; bad=1; }
+  fi
+  if helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set frontend.adminSignInRate=often >/dev/null 2>&1; then
+    fail "adminSignInRate=often renders; the schema must refuse it"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "both settings render nothing by default, and what they say when set"
+}
+
+# ---------------------------------------------------------------------------
 # 17. Optional feature flags render only when enabled (#1835).
 # ---------------------------------------------------------------------------
 backend_env_value() {
@@ -2889,6 +2919,7 @@ run_all_checks() {
   check_allowed_hosts_not_widened
   check_postgres_password_guard
   check_num_proxies_default
+  check_client_address_settings
   check_feature_flags
   check_pat_refuse_legacy_tokens
   check_email_verification
@@ -3577,7 +3608,10 @@ selftest_define_fixtures() {
     # values file (host set, backend unset) silently loses SMTP auth again.
     "email_password_wiring|11e email password gate ignores host|templates/_helpers.tpl|s/(and (eq \$b \"\") .Values.backend.email.host)/false/"
     # 16 (#1951): the ingress-enabled default stops being 2.
-    "num_proxies_default|16 ingress default changed|templates/_backend-env.tpl|s/  value: \"2\"/  value: \"1\"/"
+    "num_proxies_default|16 ingress default changed|templates/_helpers.tpl|s/^2$/1/"
+    # 16b: the range is not passed on; the limit ignores the proxies in front.
+    "client_address_settings|16b trusted ranges not passed on|templates/_backend-env.tpl|s/- name: TRUSTED_PROXY_RANGES/- name: TRUSTED_PROXY_OTHER/"
+    "client_address_settings|16b admin sign-in limit not applied|templates/frontend-configmap.yaml|/limit_req zone=admin_login/d"
     # 20 (#2067): the dispatcher egress policy stops excepting the internal
     # ranges, so "public egress" quietly includes the whole cluster.
     "dispatcher_egress_policy|20 dispatcher egress policy loses its except list|templates/webhook-dispatcher-networkpolicy.yaml|s/with \$np.denyCIDRs }}/with false }}/"

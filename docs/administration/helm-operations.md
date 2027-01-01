@@ -656,6 +656,21 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-c
 
 **How it works:** Both the frontend nginx config and Django's `AdminIPRestrictionMiddleware` enforce the allowlist, for defense in depth. Both accept CIDR ranges (for example `10.0.0.0/8`) as well as individual IPs. See [Secret Rotation](secret-rotation.md#helm).
 
+### Limit admin sign-in attempts
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+`frontend.adminSignInRate` limits how often one client address may submit the `/admin/` sign-in form, as an nginx rate. Two more attempts are allowed at once; the next gets a `429`. Other admin pages are not limited.
+
+```yaml
+frontend:
+  adminSignInRate: "5r/m"
+```
+
+**Why it's off by default:** an address is not always one person. nginx reads the client's address from `X-Forwarded-For` with `backend.settings.numProxies`, as the backend does. Where a load balancer or a node replaces client addresses with its own, everyone shares one, and a single client could use up the limit for every admin.
+
+**Before you turn it on,** look at the frontend pod's log. Each line ends with the forwarded addresses, and they should differ from visitor to visitor. A `kubectl port-forward` to the backend doesn't go through nginx, so it still works when the limit is reached.
+
 ## Uninstalling
 
 ```bash

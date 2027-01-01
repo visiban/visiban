@@ -1,0 +1,1 @@
+- The bundled nginx configs and the Helm chart pass the port in the `Host` header of WebSocket connections, so live updates on a port other than 80 or 443 are matched by the full address. Compose: re-run `./init-prod.sh` and recreate `nginx`.

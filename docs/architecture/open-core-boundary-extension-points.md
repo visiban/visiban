@@ -212,6 +212,14 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
     - It hands a `HEAD` request to everything after it as the `GET` of the same URL, extension views included ([Rule 29](../development/security-invariants-reads.md#rule-29-a-head-request-is-the-get-of-the-same-url)).
     - System check `accounts.E011` stops startup otherwise.
 
+- `MIDDLEWARE` must keep `visiban.middleware.TrustedProxyMiddleware` first (since 1.3).
+    - It removes `X-Forwarded-For` from a connection outside `TRUSTED_PROXY_RANGES`. Without it, DRF's throttles still read the header there.
+    - It does nothing while that setting is unset. There is no system check for it.
+
+- `MIDDLEWARE` must keep `visiban.middleware.UploadAccountMiddleware`, after `AuthenticationMiddleware` (since 1.3).
+    - It names the account on `GET /api/v1/auth/me/`, which nginx uses to [limit large uploads per account](../administration/limits-import.md#large-request-bodies). Without it all accounts share one limit.
+    - There is no system check for it.
+
 - `MIDDLEWARE` must keep `visiban.middleware.SignInMethodsMiddleware`, before `CsrfViewMiddleware` (since 1.3).
     - allauth's views accept `GET`, `HEAD` and `POST`; any other method gets `405`. This includes extension subclasses of them and added providers built on allauth's view classes.
     - DRF views are not affected, even where one inherits from an allauth view.

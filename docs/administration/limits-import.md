@@ -75,7 +75,7 @@ The hard ceiling is in code: a larger value is read as the ceiling. Fixed in cod
 
 Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsafe_entry`), a file whose SHA-256 does not match the manifest (`archive_checksum_mismatch`), a missing or unreadable `board.json` or `manifest.json`, or a newer `format_version` (`archive_invalid`), and a file the upload type check refuses (`archive_file_refused`). The [attachment limits](limits-attachments.md#attachment-limits) per card, per board and per site apply to the whole archive, with their own codes, before any file is written. Files written by an import that then fails are removed in the same request.
 
-- **Memory and disk:** an import keeps each checked file until it is stored. At most 32 MiB of one import's files stay in memory (8 MiB for any one file); the rest go to temporary files on the backend's disk, so allow `IMPORT_ARCHIVE_MAX_BYTES` of temporary space per running import. Export with files is streamed and never holds the archive in memory. A larger JSON export, with or without files, is written to a temporary file of its own size, removed when the export ends. In the production Docker Compose file the backend's `/tmp` is a `tmpfs`, so temporary files there count as memory.
+- **Memory and disk:** an import keeps each checked file until it is stored. At most 32 MiB of one import's files stay in memory (8 MiB for any one file); the rest go to temporary files on the backend's disk. The request body, the uploaded `.zip` and the checked files, which count at their uncompressed size, are each on disk while it runs: allow twice `IMPORT_ARCHIVE_MAX_BYTES` plus 1 GiB per running import. That is about 1.5 GiB with the defaults, and 3 GiB for the two that may run at once. Export with files is streamed and never holds the archive in memory. A larger JSON export, with or without files, is written to a temporary file of its own size, removed when the export ends. In the production Docker Compose file these files are on the `upload-tmp` volume, on the host's disk. There is nothing to back up in it. On Helm they are in the backend pod's `/tmp`, on the node's disk.
 - **Inline images:** one import cleans a bounded amount of inline image data (2,000,000 parsing steps, fixed in code). Images past the limit are imported as ordinary attachments with their bytes unchanged and counted in the import's warning; the import is not refused.
     - A screenshot takes tens to a few hundred steps and a photo about one step per 256 bytes of image data (a 5 MB photo about 20,000), so a full archive of ordinary photos (about a million steps for 256 MiB) stays below the limit.
     - The daily allowance counts the bytes stored, after cleaning.
@@ -91,11 +91,21 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
 |---|---|
 | Under `/api/`, not signed in | Just under 1 MB, with a declared length |
 | Under `/api/`, signed in with a session or a token | `35M`; `266M` on `/api/v1/boards/import/` |
-| `/accounts/`, `/mcp`, `/media/`, `/static/`, `/ws/` | `1M` |
+| `/accounts/`, `/mcp`, `/media/`, `/static/`, `/ws/`, and the board analytics routes under `/api/` | `1M` |
+
+One account can have this many bodies of 1 MB or more, or of undeclared length, in transit at once. One more gets a `429` from nginx, without a JSON body; send it again when another has finished.
+
+| Request | At once per account |
+|---|---|
+| `/api/v1/boards/import/` | 3 |
+| Everything else under `/api/`, such as attachment uploads | 10 |
+
+The limits count the account, whatever session, token or address it uses, so people behind one address don't share them. On Helm each frontend pod counts for itself.
 
 **How it works:** for a body of 1 MB or more, or a chunked one, nginx first asks `GET /api/v1/auth/me/` with the caller's cookie or token. Smaller requests cost no extra call.
 
 - **Backend unavailable:** if the backend can't answer that question, for example during a restart, the large request gets a `500`. Send it again.
+- **Who is counted:** the answer carries the account's id in an `X-Visiban-Account` header. If a backend answers without it, as 1.2 does, those requests share one limit until it is upgraded.
 - **Extensions:** an endpoint under `/api/` with its own kind of credentials can't receive a large or chunked body through the bundled nginx. Give its path its own `location`.
 
 **Temporary space:** bodies and large responses in transit share one directory.
